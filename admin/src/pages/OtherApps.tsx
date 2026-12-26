@@ -6,6 +6,7 @@ import { api, ApprovalPending, useApi } from '../api';
 import { noted } from '../noted';
 import { sure } from '../Ask';
 import { Off, SwitchHere } from '../TurnOn';
+import { CrossMoreCard } from './OutsideParts';
 
 type App = { id: string; name: string; switch: string; on: boolean; clientId: string; secretSet: boolean; bot: string; graph: string; backUrl: string | null; linked: number; sent7: number; failed7: number; waiting: number; note: string };
 type Who = { id: string; name: string; handle?: string } | null;
@@ -28,7 +29,7 @@ export function OtherApps() {
     <SwitchHere k={['shareApps', 'shareWhatsapp', 'shareInstagram', 'shareYoutube', 'shareSms', 'shareMail', 'shareOther']} /><p><a className="btn sm ghost" href="#/switchdesk">Who gets each app</a></p></Card>
     <Card title="Posting to other apps"><p className="muted">{q.data?.say ?? 'People link their own accounts. LoopVib never sees their password.'} Each app has its own switch, and starts off.</p><SwitchHere k={['crossPost', 'crossInbox']} />
     <p><a className="btn sm ghost" href="#/switchdesk">Who gets each feature</a> <a className="btn sm ghost" href="#/userapp">Most posts in a day and other limits</a></p>{q.error ? <Off r={q} /> : !q.data ? <p className="muted" role="status">Loading…</p> : null}</Card>
-    {q.data?.apps.map(a => <AppCard key={a.id} a={a} done={q.reload} />)}<Credit /><Blood /><Story /></>;
+    {q.data?.apps.map(a => <AppCard key={a.id} a={a} done={q.reload} />)}<CrossMoreCard /><Credit /><Blood /><Story /></>;
 }
 
 function AppCard({ a, done }: { a: App; done: () => void }) {

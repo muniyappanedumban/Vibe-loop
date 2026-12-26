@@ -60,8 +60,8 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
       {/* Brand block (approved preview): wordmark on a soft navy card; the card stays dark in both themes. */}
       {/* Colours, radius and alignment come from the chosen design (authLook, all 11 designs, light + dark). */}
       <DoorTop at={step === 'id' ? 0.3 : 0.7}><Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={look.hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.brand, { borderRadius: look.heroRadius, alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}>
-        <Text style={st.wordmark} accessibilityRole="header">LoopVib</Text>
-        <Text style={[st.wordmarkSub, { color: C.white }]}>HUSH & GLOW</Text>
+        <Text style={st.wordmark} accessibilityRole="header">{$t("app.screens.NewSignIn.loopvib", "LoopVib")}</Text>
+        <Text style={[st.wordmarkSub, { color: C.white }]}>{$t("app.screens.NewSignIn.hush_glow", "HUSH & GLOW")}</Text>
       </LinearGradient></Ev></DoorTop>
       <View style={[st.hero, { alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}><Text style={st.eyebrow}>{$t('app.screens.NewSignIn.welcome', 'Welcome back')}</Text>
         <Text style={st.h1}>{step === 'id' ? $t('app.screens.NewSignIn.title', 'Sign in to LoopVib') : $t('app.screens.NewSignIn.enter_code', 'Enter the code')}</Text>

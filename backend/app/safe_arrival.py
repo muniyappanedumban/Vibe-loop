@@ -266,6 +266,9 @@ def still_true(db: Session, uid: str, data: dict) -> bool:
     """Asked right before a later try of a push (deadletter), up to hours later."""
     p = _params(data)
     if not p:
+        x = data.get("params") if isinstance(data, dict) and data.get("route") == "HelpNow" else None
+        if isinstance(x, dict) and x.get("walk"):      # Walk me home, every push of it
+            from .walk_home import still as walks; return walks(db, x, uid)
         if h := _help(data):      # a call for help: not to somebody blocked since, not after the check is gone, not an hour late as if it were now
             if data["route"] == "HelpNow":
                 from .help_now import still

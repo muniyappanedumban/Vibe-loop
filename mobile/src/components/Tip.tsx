@@ -1,4 +1,5 @@
 // CAT10K M054.A05 contextual tips: a one-time hint next to the thing it explains. "Got it" hides it for good (this phone).
+import { inkOn } from '../lib/contrast';
 import { C, vfs, vsp } from '../theme/tokens';
 import { readOn } from '../lib/contrast';
 import React, { useEffect, useState } from 'react';
@@ -26,7 +27,7 @@ export function Tip({ id, text, app = 'glow', dark }: { id: string; text: string
 /** UX lane 1: the small NEW pill (also for the What's new row while something there is unseen). */
 export function NewPill({ style }: { style?: any }) {
   return <View accessible accessibilityLabel={$t('app.components.Tip.new_label', 'New')} style={[{ backgroundColor: C.pink, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, alignSelf: 'center' }, style]}>
-    <Text style={{ color: '#fff', fontSize: vfs(10), fontWeight: '800', letterSpacing: 0.4 }}>{$t('app.components.Tip.new', 'NEW')}</Text></View>;
+    <Text style={{ color: inkOn(C.pink), fontSize: vfs(10), fontWeight: '800', letterSpacing: 0.4 }}>{$t('app.components.Tip.new', 'NEW')}</Text></View>;
 }
 /** UX lane 1 (newMark, OFF): a NEW mark beside a new part, shown the first time the person sees it on this phone, then never again. */
 export function NewMark({ id, show = true, style }: { id: string; show?: boolean; style?: any }) {

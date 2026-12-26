@@ -80,6 +80,10 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Walk me home (walk_home.py, vl15, 26 Dec, walkHome OFF; tests/test_live27_city.py). Every name passes walk_home._with, which asks gone_for and the block. One exception, as in Help in danger: while a walk runs, the walker is still shown to the friends they chose for it, also when they are leaving LoopVib (never erased or stopped): an alarm must not open an empty page. After its end gone_for holds again": [
+        "GET /me/walk-home", "POST /me/walk-home", "PUT /me/walk-home", "POST /me/walk-home/fine", "POST /me/walk-home/more", "POST /me/walk-home/take", "POST /me/walk-home/off", "POST /me/walk-home/stop", "GET /walk-home/{wid}", "POST /walk-home/{wid}/answer"],
+    "festival words (festival_looks.words, festival_more.make, vl15, festivalLooks / festivalMaker OFF): approved greetings from the festival book; {name} is filled only with the caller's own name; no other person is read or shown, nothing is sent": ["GET /me/festivals/words", "GET /business/festivals", "POST /me/festivals/make"],
+    "Page 99 (26 Dec, OFF): the cells of the person's own bill or form, read from their own photo (raji_paper.row); and names of public accounts in another app that the person typed (cross_more.py). Nobody of LoopVib is named or written to": ["POST /raji/papers/row", "PUT /me/cross/rivals"],
     "Secret chat (secret_chat.py, vibeloop10, secretChat OFF): the phone says it has a text, inside a chat the person is in (get_conv); the answer is a count, nobody is named or written to": ["POST /conv/{cid}/secret/got"],
     "Search: categories and best results first (search_categories.py, search_ux.log_one, vibeloop10, searchCategories OFF): the log keeps words under a name that is new every day (_who); the answer holds counts of different people a day per word, never who. People in v3 pass the same doors as GET /search/all": ["GET /search/categories", "GET /search/v3"],
     "Look after an elder (family_care.py, elderCare OFF): the only name in the answer is that of the person's own medicine": ["PUT /me/elder/care"],
@@ -122,6 +126,7 @@ KEPT = {
     "suppliers (shop_supply.py, vibeloop8): names and phones of a store's own suppliers, typed by that store's managers, shown only to its stock people": ["PUT /shop/stores/{sid}/suppliers"],
     "loyalty points (shop_loyalty.py, vibeloop10): the only name is the store's own, on the caller's own points line; a store that left or is closed gets 404": ["POST /shop/points/spend", "GET /shop/points/stores"],
     "chat engines (engine_chat.py, vibeloop10, all OFF): get_conv/get_msg let only the members in; the only name is the caller's own, in the chat's own system line; the flame names the other member as the chat's own streak page does": ["PUT /conv/{cid}/vanish", "POST /conv/{cid}/flame/freeze"],
+    "crowd choir (engine_chat.py, LoopVib15, crowdChoir OFF): get_conv lets only the members in and the answer leaves out who is blocked or away (Away); hiding and taking back name nobody, and one's own voice can be taken back after leaving": ["PUT /conv/{cid}/choir", "PUT /conv/{cid}/choir/{uid}/hide", "DELETE /conv/{cid}/choir/{uid}"],
     "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
     "ride share link (track_links.py, vibeloop10, trackLinks OFF): lift_more.share_view answers only the rider, with the driver's first name and car, never a phone, plate or address": ["POST /lift/rides/{rid}/links", "GET /lift/rides/{rid}/links", "DELETE /lift/rides/{rid}/links/{token}"],
     "tracking link (track_links.py, vibeloop10, trackLinks OFF): only the driver's first name while bringing it, on a link the buyer made; ends with the buyer's account or the switch": ["POST /t/{token}"],
@@ -203,6 +208,9 @@ KEPT = {
         "GET /vibe-capsules", "POST /vibe-capsules", "POST /vibe-capsules/place", "POST /vibe-capsules/{cid}/arrived"],
     "the person's own: their avatar picture made for themselves, and their own Zap-count choice; neither names anybody else (tab vibeloop6)": [
         "POST /me/avatar-maker", "PUT /me/snap-score"],
+    "avatars in use (tab vibeloop15): `who` is one of our own DRAWN people (a name from our picture set, no account) or the caller's own avatar; the answers are that list, a picture, a sticker, a film job or a template of the caller's own; no account of anybody else is read or named": [
+        "GET /me/avatar/people", "GET /avatar-film/{mark}/{name}", "PUT /me/avatar/pictures", "POST /me/avatar-maker/person", "POST /me/avatar-stickers", "POST /me/avatar-stickers/preview", "POST /rji/studio/avatar",
+        "GET /studio/templates", "POST /studio/templates/{tid}/film", "POST /studio/projects/{did}/render"],
     "one search (R165, vibeloop9): people, authors and owners pass here()/away_sql and gone_for (_people, _authors_ok); the only name the checker sees is a travel place's name (_travel), which is a place, not a person": [
         "GET /search/all"],
     "seller edits own product; names nobody else (R72 product colours, vibeloop7)": [
@@ -319,7 +327,8 @@ KEPT = {
     "not a person: a place, plan, gift, tier, campaign, form, file, brand or Hood has that name; or one's own business": [
         "PUT /me/hush-business",
         "GET /sphere",   # R167.2: Hood and place names and counts; no person
-        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/archived", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
+        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/archived", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/campaigns/{cid}/report.pdf", "GET /business/campaigns/{cid}/outside-draft",      # the business's own campaign: totals, and its own words (page 99, 26 Dec)
+        "GET /business/experiments",
         "GET /earn/gifts", "GET /geo/pin/{pin}", "GET /geo/states", "GET /geo/states/{code}/districts", "GET /health/ready", "GET /lead-forms", "GET /me/earn/tiers", "GET /me/gifts",
         "GET /me/memberships", "GET /me/storage/duplicates", "GET /me/storage/large", "GET /me/subscription", "GET /metrics", "GET /money/plans", "GET /promos/slot",
         "GET /qr/scan/{tok}", "POST /business/billing/recharge", "POST /business/brands", "POST /business/brands/{bid}/archive", "POST /business/campaigns",
@@ -349,7 +358,7 @@ KEPT = {
         "GET /calls/links/{token}/preview",
     ],
     '_may_watch asks gone_for': [
-        "GET /live", "POST /live", "POST /live/{lid}/join",
+        "GET /live", "GET /live/scheduled/{lid}", "POST /live", "POST /live/{lid}/join",
     ],
     "the host's own live, and who helps or was removed in it": [
         "GET /live/{lid}/shield", "POST /live/{lid}/end", "POST /live/{lid}/mods", "POST /live/{lid}/remove", "POST /live/{lid}/unremove", "PUT /live/{lid}/calm", "PUT /live/{lid}/filter",

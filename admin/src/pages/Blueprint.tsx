@@ -2,6 +2,7 @@
    version, preview for a user at a time, publish now / scheduled / to a % or named users (a different staff member
    must publish), restore an old version, archive, phone preview, last-known-good + emergency rollback, internal testers,
    export/import between environments. API: /admin/blueprint (routes_blueprint.py). Switch: features.blueprint. */
+import { PersonBox } from './PersonBox';
 import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -74,7 +75,7 @@ export function Blueprint() {
       </Card>
       <Card title="Preview for a person">
         <div className="row">
-          <input placeholder="User id" value={prev.userId} onChange={e => setPrev({ ...prev, userId: e.target.value.trim() })} />
+          <PersonBox placeholder="Name, @name or ID" value={prev.userId} onChange={e => setPrev({ ...prev, userId: e.target.value })} />
           <input type="datetime-local" aria-label="At time (India)" value={prev.at} onChange={e => setPrev({ ...prev, at: e.target.value })} />
           <button className="btn sm ghost" disabled={!okScreen || !prev.userId} onClick={() => go(async () => {
             const at = prev.at ? `&at=${istToMs(prev.at)}` : '';

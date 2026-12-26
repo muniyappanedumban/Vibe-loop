@@ -18,6 +18,7 @@ import { useCovered } from '../../VaultGate';
 import { LivePhoto } from '../LivePhoto';
 import { Failed, small, useOnce } from '../LiveReal';
 import type { EnginePage } from './page';
+import { playPages } from './play';
 const K = 'app.components.engines.live27.crowd.';
 const by = () => $t(K + 'by', 'with {name}'), Note = ({ s }: { s: string }) => <Text style={[T.small, { color: C.inkSoft }]}>{s}</Text>;
 
@@ -85,6 +86,7 @@ export const crowdPages = (): EnginePage[] => [
   { key: 'thirdUmpire', title: $t(K + 'umpire', 'Third umpire'), sub: $t(K + 'umpire_sub', 'A game: out or not out'), icon: 'play', page: ThirdUmpire },
   { key: 'nextBall', title: $t(K + 'ball', 'Next ball'), sub: $t(K + 'ball_sub', 'A game: call it and build a streak'), icon: 'play', page: NextBall },
   { key: 'dayInSixty', title: $t(K + 'day', 'The day in sixty seconds'), sub: $t(K + 'day_sub', 'What waits, as moving words'), icon: 'clock', page: DayInSixty },
+  ...playPages(),
 ];
 /** A line in another screen that opens one of these pages. */
 export function EngineDoor({ k, title, sub, icon, navigation }: { k: LiveKey; title: string; sub?: string; icon: any; navigation: any }) { return useSwitch(k) ? <Row icon={icon} title={title} sub={sub} onPress={() => navigation.navigate('Engines', { kind: k })} /> : null; }

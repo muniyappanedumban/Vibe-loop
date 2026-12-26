@@ -17,6 +17,7 @@ import type { EdLayer } from '../lib/layerDoc';
 import { ARTS } from './MarkupSheet';
 import { CanvasArt } from '../components/CanvasArt';
 import { call, useSession } from '../lib/api';
+import { madeFrom } from '../lib/mineMark';
 import { uploadMedia } from '../lib/uploads';
 import { clipSource } from '../lib/showUrl';
 import { TrimBar } from '../components/TrimBar';
@@ -30,9 +31,9 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 
 async function fetchCopy(url: string, mime: string, ext: string): Promise<{ uri: string; size?: number }> {
   const { apiUrl, token } = useSession.getState(); const headers = { authorization: `Bearer ${token}` };
-  if (Platform.OS === 'web') { const r = await fetch(apiUrl + url, { headers }); if (!r.ok) throw new Error('fetch'); const b = await r.blob(); return { uri: URL.createObjectURL(b), size: b.size }; }
+  if (Platform.OS === 'web') { const r = await fetch(apiUrl + url, { headers }); if (!r.ok) throw new Error('fetch'); const b = await r.blob(); return { uri: madeFrom(URL.createObjectURL(b), url), size: b.size }; }
   const { File, Directory, Paths } = require('expo-file-system');
-  const f = await File.downloadFileAsync(apiUrl + url, new Directory(Paths.cache), { headers }); return { uri: f.uri, size: f.size ?? undefined };
+  const f = await File.downloadFileAsync(apiUrl + url, new Directory(Paths.cache), { headers }); return { uri: madeFrom(f.uri, url), size: f.size ?? undefined };
 }
 
 /** Resolves with the video to send (trimmed, or as it was), or null when the person cancels. */

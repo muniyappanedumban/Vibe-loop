@@ -2,6 +2,7 @@
    GET /admin/settings-registry · PUT {rules, was, reason} (a privacy, safety or money row waits for a second person: 202)
    POST /admin/settings-registry/rollback/{version} · GET /admin/settings-registry/{id}/choices (counts only, small groups folded).
    R185: search across sections; free/paid access and a rollout % per setting; preview for a place (GET {id}/preview) or one person (GET {id}/people/{uid}/preview, logged). */
+import { PersonBox } from './PersonBox';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -94,7 +95,7 @@ export function SettingsRegistry() {
         <input aria-label="State code" placeholder="State (KA)" maxLength={2} value={pv.state} onChange={e => setPv({ ...pv, state: e.target.value.toUpperCase() })} />
         <input aria-label="District id" placeholder="District (KA:bengaluru-urban)" value={pv.district} onChange={e => setPv({ ...pv, district: e.target.value })} />
         <input aria-label="PIN code" placeholder="PIN" inputMode="numeric" maxLength={6} value={pv.pin} onChange={e => setPv({ ...pv, pin: e.target.value.replace(/\D/g, '') })} />
-        <input aria-label="Person id (optional)" placeholder="Person id (optional)" value={pv.uid} onChange={e => setPv({ ...pv, uid: e.target.value })} />
+        <PersonBox aria-label="Person id (optional)" placeholder="Name, @name or ID (optional)" value={pv.uid} onChange={e => setPv({ ...pv, uid: e.target.value })} />
         <button className="btn sm" disabled={!pv.id} onClick={showPreview}>Preview</button>
       </div>
       {preview ? <ul className="small">

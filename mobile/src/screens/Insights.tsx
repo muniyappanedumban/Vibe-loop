@@ -1,3 +1,4 @@
+import { AlsoHere } from '../components/AlsoHere';
 import { MoneyTop } from '../components/MoneyTop';
 import { sayWith } from '../lib/sayWith';
 import { hueGround } from '../lib/contrast';
@@ -5,6 +6,7 @@ import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { plainKind } from '../lib/plainState';
 import { useSwitch, useConfig } from '../lib/config';
+import { QuietHead } from '../engines/QuietLook';
 import { goTo } from '../lib/guard';
 import { useSectionOn } from '../lib/useSection';
 import { liveSheet } from '../theme/liveSheet';
@@ -33,7 +35,7 @@ import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
 import { countWord } from '../lib/glowGaps';
 import { ActiveHoursCard } from './GlowCreator';
-import { date, rupees } from '../lib/locale';
+import { date, rupees, num } from '../lib/locale';
 import { count } from '../lib/plural';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
@@ -204,6 +206,7 @@ export function CreatorInsights() {
       {year ? <Row icon="chart" title={$t("app.screens.Insights.year_places", "Your year, best times and places")} onPress={() => goTo('Growth')} /> : null}
       <View style={st2.chips}>{WINDOWS.map(w => <Chip key={w} label={`${w} days`} active={days === w} onPress={() => setDays(w)} />)}</View>
       {a.err ? <LoadError msg={a.err} onRetry={a.reload} style={{ marginTop: 24 }} /> : !d ? <LoadState loading /> : (<>
+        <View style={{ marginTop: S.md }}><QuietHead who="numbers" big={num(d.totals.views, 0)} line={$t("app.engines.QuietLook.looked", "times people looked at your posts")} small={$t("app.engines.QuietLook.in_days", "In the last {n} days").replace('{n}', String(days))} /></View>
         <Card style={{ marginTop: S.md }}>
           <View style={st2.stats}>{stat('Posts', d.totals.posts)}{stat('Views', d.totals.views)}{d.totals.reach != null ? stat('Reach', d.totals.reach) : stat('Reactions', d.totals.reactions)}</View>
           <View style={st2.stats}>{d.totals.reach != null ? stat('Reactions', d.totals.reactions) : null}{stat('Comments', d.totals.comments)}{stat('Shares', d.totals.shares)}{stat('Saves', d.totals.saves)}</View>
@@ -256,6 +259,7 @@ export function PrivacyDashboard({ navigation }: any) {
         {x.securityEvents.length ? <CollapsibleSection screen="PrivacyDashboard" id="recent-account-activity" index={4} title={$t("app.screens.Insights.recent_account_activity", "Recent account activity")}>
           <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={plainKind(e.kind, $t)} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>
         </CollapsibleSection> : null}
+        <AlsoHere routes={['PrivacyCheckup', 'DataUse', 'RetentionView']} navigation={navigation} />
         <CollapsibleSection screen="PrivacyDashboard" id="your-controls" index={5} title={$t("app.screens.Insights.your_controls", "Your controls")}>
           <Card>
             <Row icon="download" title={$t("app.screens.Insights.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />

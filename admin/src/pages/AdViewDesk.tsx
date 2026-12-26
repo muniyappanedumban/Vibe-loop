@@ -1,6 +1,7 @@
 // "Ad view limits" (owner 15 Dec, ads-for-people preview): how often one person sees an ad (once, per day, per week, for good), a pause
 // after someone closes it, real counts per ad (shows, people, people who saw it more than once a day, clicks, closes, not interested,
 // reports by reason, installs) and one person's seen history for support. Server: ad_view_rules.py, switch adViewRules (OFF: 404 here).
+import { PersonBox } from './PersonBox';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
@@ -53,7 +54,7 @@ export function AdViewDesk() {
         <tbody>{views.days.map(d => <tr key={d.day}><td>{d.day}</td><td>{d.shows}</td><td>{d.people}</td><td>{d.repeatPeople}</td><td>{d.clicks}</td><td>{d.closes}</td><td>{d.notInterested}</td></tr>)}</tbody></table></div></> : null}
     {Object.keys(v.data.campaigns).length ? <p className="muted small">Ads with their own rule: {Object.entries(v.data.campaigns).map(([k, r]) => `${k} (${r.mode === 'once' ? 'once' : [r.perDay && `${r.perDay}/day`, r.perWeek && `${r.perWeek}/week`].filter(Boolean).join(', ') || 'repeat'})`).join(' · ')}</p> : null}
     <h4>One person's seen history</h4>
-    <div className="frow"><input aria-label="Person id" placeholder="Person id" value={uid} onChange={e => setUid(e.target.value.trim())} />
+    <div className="frow"><PersonBox aria-label="Person id" placeholder="Name, @name or ID" value={uid} onChange={e => setUid(e.target.value)} />
       <button className="btn sm ghost" disabled={busy || !uid} onClick={() => void run(async () => setSeen(await api<Seen>(`/admin/ads/seen/${encodeURIComponent(uid)}`)))}>Show</button></div>
     {seen ? (seen.events.length ? <ul className="small">{seen.events.map((e, i) => <li key={i}>{IST(e.at)} · {e.kind} · {e.name ?? e.campaign}</li>)}</ul> : <p className="muted small">No ad events for this person.</p>) : null}
   </Card>;

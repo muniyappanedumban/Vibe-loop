@@ -81,7 +81,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
-  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: glass ? glass.c.bg : C.bg }}>{glass && (!background || glassUnder) ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} scrollEnabled={!sh.held} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} onScrollBeginDrag={keep ? () => { sh.mine.current = true; } : undefined} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : [C.violet]} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far && !noTop} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
+  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: glass ? glass.c.bg : C.bg }}>{glass && (!background || glassUnder) ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : <FestBack page={key} />}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} scrollEnabled={!sh.held} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} onScrollBeginDrag={keep ? () => { sh.mine.current = true; } : undefined} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : [C.violet]} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far && !noTop} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
     <StatusVeil top={ins.top} color={C.bg} side="glow" />{/* L1793: scrolled content no longer runs under the phone clock and icons */}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: vsp(12), paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
@@ -181,17 +181,17 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
 /** R187 §27: a chip is 40 tall, so 2 more above and below makes a 44pt touch target; a long (Indic) label stays on one line inside it. */
 const PRESSED = { opacity: 0.7 };
 const CHIP_SLOP = { top: 2, bottom: 2 };
-export function Chip({ label, active, onPress, color = C.violet, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
+export function Chip({ label, active, onPress, color = C.violet, icon, says }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName; /** read out instead of the label */ says?: string }) {
   const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink); const sky = useSkyline('glow');
   // R190 full rebuild: quiet filled pills; the chosen one takes the accent.
   if (sky) return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, { height: tall(44, 1.4), borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }, pressed && PRESSED]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, { height: tall(44, 1.4), borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }, pressed && PRESSED]}>
       {(icon ?? skyWords(label).icon) ? <Icon name={(icon ?? skyWords(label).icon)!} size={14} color={active ? sky.c.onAccent : sky.c.inkSoft} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? sky.c.onAccent : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={skyWords(label).text} /></Text>
     </Pressable>
   );
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink }), pressed && PRESSED]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink }), pressed && PRESSED]}>
       {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: vfs(14), fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
     </Pressable>
@@ -406,6 +406,8 @@ export function useToast() {
 
 /** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */
 /** R166: a state's VibeMark, only when staff published art for it while VibeMarks is on; otherwise nothing at all (today's look). */
+const FestBack = ({ page }: { page?: string }) => { const { FestBack: B } = require('./FestivalDay'); return <B side="glow" page={page} />; };
+const FestMark = ({ children, size }: { children: React.ReactNode; size?: number }) => { const { FestMark: M } = require('./FestivalDay'); return <M size={size}>{children}</M>; };
 const StateMark = ({ id }: { id: string }) => { const { MarkOr } = require('./Mark'); return <MarkOr id={id} size={40}>{null}</MarkOr>; };
 export function LoadState({ loading, err, onRetry, empty, offline, mark, action, onAction }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean;
   /** R166: the VL_STATE_* mark for this screen's empty state (e.g. VL_STATE_NO_MESSAGES) */ mark?: string;
@@ -417,7 +419,7 @@ export function LoadState({ loading, err, onRetry, empty, offline, mark, action,
   const emptyBody = empty ? (sky
     ? <View style={{ alignItems: 'center', paddingVertical: sky.space.xl, paddingHorizontal: sky.space.l }}>
         {mark ? <StateMark id={mark} /> : null}
-        <View style={{ width: 56, height: 56, borderRadius: sky.radius.tile, backgroundColor: sky.c.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: sky.space.m }}><Icon name="spark" size={24} color={sky.c.inkSoft} /></View>
+        <View style={{ width: 56, height: 56, borderRadius: sky.radius.tile, backgroundColor: sky.c.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: sky.space.m }}><FestMark size={44}><Icon name="spark" size={24} color={sky.c.inkSoft} /></FestMark></View>
         <Text style={[T.small, { textAlign: 'center' }]}>{empty}</Text>
         <Tagline place="empty" style={{ textAlign: 'center', marginTop: sky.space.s }} />
         {next}

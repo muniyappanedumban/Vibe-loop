@@ -5,7 +5,7 @@ Nobody sees anything of another member unless that member shares it, one thing a
   GET    /family                      my family, or who asked me; what I share and what others share with me
   PUT    /family/asks {handle, rel}   the main person asks a friend
   POST   /family/{owner}/answer {yes}     DELETE /family/{uid}   the main person takes somebody off, or a member leaves (uid: the main person)
-  PUT    /family/share {share: [...]}     my own choice, for the family I am in
+  PUT    /family/share {item, on}         my own choice, one thing at a time, for the family I am in ({share: [...]}, the whole list, is for older apps)
   PUT    /family/{uid}/rel {rel}          the main person writes what somebody is to them
   GET|PUT /admin/family {shares, reason}  what may be shared at all; counts, no names
   GET    /admin/users/{uid}/family        for one person: in a family or not, how many, on hold. PUT {hold, reason}: the family is shut until it is lifted; DELETE ?reason= : staff take the person out
@@ -129,13 +129,14 @@ def answer(uid: str, b: YesIn, u: M.User = Depends(current_user), db: Session = 
     r.value = {**r.value, "state": "yes", "at": M.now_ms()}; _tell(db, o.id, f"{u.name or u.handle} is in your family now", ""); db.commit(); return shown(db, u)
 
 
-class ShareIn(BaseModel): share: list[str] = Field(max_length=20)
+class ShareIn(BaseModel): item: str | None = Field(None, max_length=20); on: StrictBool | None = None; share: list[str] | None = Field(None, max_length=20)
 @router.put("/family/share")
 def share(b: ShareIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """The whole list each time. Taking something back always works; only adding needs the switch."""
+    """One thing on or off; the rest stays as it is here, whatever the app remembers. Taking something back always works; only adding needs the switch."""
+    if (b.item is None or b.on is None) == (b.share is None): raise HTTPException(422, "Say what to share, and on or off")
     oid = home(db, u.id)
     if not oid: raise HTTPException(404, "You are in no family")
-    r = kv_lock(db, NS, oid if oid == u.id else f"{oid}:{u.id}"); v = dict(r.value or {}); had = set(v.get("share") or []); want = set(b.share)
+    r = kv_lock(db, NS, oid if oid == u.id else f"{oid}:{u.id}"); v = dict(r.value or {}); had = set(v.get("share") or []); want = set(b.share) if b.share is not None else had | {b.item} if b.on else had - {b.item}
     if want - had:
         _need(db, u)
         if want - had - set(_cfg(db)): raise HTTPException(404, "This can't be shared")

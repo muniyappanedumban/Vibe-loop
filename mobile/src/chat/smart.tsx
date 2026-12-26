@@ -59,7 +59,7 @@ export const tok = {
 /** R154: what is near a place somebody sent. Asked only on a tap, and only about the area (about 1 km): the exact point stays in the chat. */
 function NearPlace({ p, color }: { p: { lat: number; lng: number; name: string }; color: string }) {
   const on = useTravelOn('travel', 'hush'); if (!on) return null;
-  return <Pressable onPress={() => openRoute('TravelPlace', { name: p.name || 'Place', lat: Math.round(p.lat * 100) / 100, lng: Math.round(p.lng * 100) / 100 })} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color, fontWeight: '700' }}>What’s near</Text></Pressable>;
+  return <Pressable onPress={() => openRoute('TravelPlace', { name: p.name || 'Place', lat: Math.round(p.lat * 100) / 100, lng: Math.round(p.lng * 100) / 100 })} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color, fontWeight: '700' }}>{$t("app.chat.smart.what_s_near", "What’s near")}</Text></Pressable>;
 }
 function Countdown({ at }: { at: number }) {
   const [now, setNow] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
@@ -68,7 +68,7 @@ function Countdown({ at }: { at: number }) {
 }
 export function TokenCard({ tk, me, onOpenId, fresh, convId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void; /** it came a moment ago: it may move by itself once */ fresh?: boolean; convId?: string }) {
   const [open, setOpen] = useState(false); const fg = me ? '#fff' : CC.ink; const soft = me ? 'rgba(255,255,255,.8)' : CC.inkSoft;
-  if (tk.t === 'touch' || tk.t === 'bounce' || tk.t === 'beat' || tk.t === 'kolam' || tk.t === 'game' || tk.t === 'deck' || tk.t === 'swara') return <EngineCardView tk={tk} me={me} fresh={fresh} convId={convId} />;
+  if (tk.t === 'touch' || tk.t === 'bounce' || tk.t === 'beat' || tk.t === 'kolam' || tk.t === 'game' || tk.t === 'deck' || tk.t === 'swara' || tk.t === 'relay' || tk.t === 'line') return <EngineCardView tk={tk} me={me} fresh={fresh} convId={convId} />;
   if (tk.t === 'mystery') return (
     <Pressable onPress={() => setOpen(true)} style={{ minWidth: 200 }} accessibilityRole="button" accessibilityLabel={$t("app.chat.smart.reveal_mystery_drop", "Reveal Mystery Drop")}>
       <Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.mystery_drop", "Mystery Drop")}</Text>

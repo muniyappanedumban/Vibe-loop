@@ -133,6 +133,7 @@ WRITE_LIMITS = {
     "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
     "shared_board": (40, 900, 60),      # lines on a shared board
     "live_location_move": (12, 600, 60), # the sharer's phone while it runs
+    "walk_beat": (60, 900, 60),          # Walk me home: the walker's phone every few seconds, and at once when a finger lets go
     "lift":           (60, 600, 3600),   # lifts: ask, answer, steps, own-way drops
     "lift_search":    (30, 300, 3600),
     "shop_driver":    (120, 1200, 3600), # a driver's steps, papers and costs; the buyer's wishes
@@ -315,6 +316,7 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "sandbox_pay":  (30, 60),
     "story3d_guest": (60, 3600),    # POST /invitation/{token}/reply and /report: guests of one house or hall behind one address
     "web_promo":    (120, 60),      # GET /public/promos/web: the public site asks once a page load
+    "public_festival": (60, 60),    # GET /public/festival: the day's line of the website's home page, asked once per opening
     "public_legal": (60, 60),       # GET /public/legal: the registered business name, cached; a page load asks once (R111a)
     "track_link":   (60, 60),       # GET/POST /t/{token}: an order's tracking link (track_links.py); passwords can't be tried in bulk
     "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)

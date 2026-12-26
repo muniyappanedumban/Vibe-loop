@@ -1,0 +1,109 @@
+{
+ "id": "shortCoils",
+ "age": 24,
+ "says": "Short round coils, gold ear studs and a dark green top",
+ "body": "female",
+ "mix": [
+  0.8,
+  0.05,
+  0.15
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.35,
+  "nose/nose-scale-horiz": 0.35,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.6,
+  "mouth/mouth-lowerlip-volume": 0.6,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.6,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": 0.3,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": 0.45,
+  "head/head-scale-horiz": -0.05,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "head/head-round": 0.5,
+  "nose/nose-width3": 0.4
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.28,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.44,
+ "headSize": 1.1,
+ "turn": [
+  -7,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#663D27",
+  "flush": 0.5,
+  "lips": 0.75,
+  "lipTone": "#6E3430"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.34,
+  "arch": 0.25,
+  "thick": 0.25,
+  "angle": 0.04,
+  "colour": "#3E281D",
+  "long": 0.8
+ },
+ "hair": {
+  "colour": "#1A0F0B",
+  "comb": "crown",
+  "part": 0,
+  "long": [
+   0.55,
+   0.5,
+   0.45
+  ],
+  "lift": 0.9,
+  "hold": 1.6,
+  "fall": 0.3,
+  "volume": 0.12,
+  "curl": 0.05,
+  "wave": 0.2,
+  "curlFrom": 0.02,
+  "clump": 0.9,
+  "locks": 2600,
+  "points": 40,
+  "loose": 0.08,
+  "keep": 46000,
+  "line": -0.04
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#28584A",
+   "loose": 0.1
+  },
+  {
+   "piece": "earrings",
+   "kind": "stud"
+  }
+ ],
+ "frame": {
+  "muscle": 0.45,
+  "weight": 0.72
+ },
+ "seed": 32,
+ "light": {
+  "power": 1.18
+ }
+}

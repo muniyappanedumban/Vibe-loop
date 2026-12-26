@@ -6,6 +6,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
+import { useNavigation } from '@react-navigation/native';
+import { WalkPage } from '../components/engines/live27/cityWalk';
+import { isMine } from '../lib/live27/cityReal';
 import { Map } from '../chat/LiveLocation';
 import { Btn, Card, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -35,7 +38,10 @@ export async function startHelp(kind: 'danger' | 'breakdown') {
   const quick = await Promise.race([here(true), new Promise<null>(r => setTimeout(() => r(null), 4000))]); keep(await call<Mine>('POST', '/me/help-now/start', { kind, ...(quick ?? {}) }));
 }
 
-export function HelpNow({ route }: any) { const id: string | undefined = route?.params?.id; return id ? <HelpTold id={id} /> : <HelpMine />; }
+export function HelpNow({ route }: any) { const id: string | undefined = route?.params?.id; return id && route.params.walk ? <WalkNotice id={id} /> : id ? <HelpTold id={id} /> : <HelpMine />; }
+
+/** A notice of Walk me home comes the same way as a call for help. */
+function WalkNotice({ id }: { id: string }) { const nav = useNavigation<any>(); return <Screen scroll={!isMine(id, me())}><Header title={$t(K + 'walk', 'Walk me home')} /><WalkPage navigation={nav} route={{ params: { id } }} /></Screen>; }
 
 function HoldBtn({ busy, go }: { busy: boolean; go: () => void }) {
   const [p, setP] = useState(0), t = useRef<any>(null), from = useRef(0); const stop = () => { clearInterval(t.current); t.current = null; setP(0); }; useEffect(() => stop, []);
@@ -73,7 +79,8 @@ function HelpTold({ id }: { id: string }) {
   const url = `/help-now/${encodeURIComponent(id)}`; const [d, setD] = useState<Told | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false); const { toast, show } = useToast();
   const look = useCallback(() => { if (AppState.currentState === 'active') call<Told>('GET', url).then(v => { setD(v); setErr(null); }).catch(e => setErr(e?.message ?? 'Try again')); }, [url]); const over = d?.live === false;
   useEffect(() => { setD(null); look(); }, [look]); useEffect(() => { if (over) return; const t = setInterval(look, 10_000); return () => clearInterval(t); }, [look, over]);
-  const title = $t(K + 'title', 'Help in danger'); if (!d) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={look} /></Screen>;
+  const title = $t(K + 'title', 'Help in danger'); const dial = () => { Linking.openURL(tel('112')).catch(() => show($t(K + 'no_call', "This device can't place a call. Dial 112 from a phone."), 'err')); };
+  if (!d) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={look} />{err ? <Btn kind="danger" icon="shield" title={$t(K + 'call112_them', 'Call 112 for them')} onPress={dial} /> : null}{toast}</Screen>;
   if (!d.live) return <Screen><Header title={title} /><Card><Text style={T.body}>{$t(K + 'over', 'It is over. The place is no longer shared.')}</Text></Card></Screen>;
   const come = async () => { if (busy) return; setBusy(true); try { setD(await call<Told>('POST', `${url}/come`)); } catch (e: any) { show(e.message, 'err'); look(); } finally { setBusy(false); } };
   return <Screen><Header title={d.name} sub={d.kind === 'breakdown' ? $t(K + 'their_bike', 'The bike broke down') : $t(K + 'in_danger', 'Asked for help')} />
@@ -81,7 +88,7 @@ function HelpTold({ id }: { id: string }) {
       <Text style={[T.body, { marginTop: S.sm }]}>{!d.place ? $t(K + 'no_place', 'We do not know where they are.') : d.exact ? $t(K + 'seen', 'They were here at {t}.').replace('{t}', time(d.at ?? Date.now())) : $t(K + 'area', 'About one kilometre around this place. You see the exact place when you say you are coming.')}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{!d.coming ? <Btn small title={$t(K + 'come', 'I am coming')} disabled={busy} onPress={come} /> : <Text style={T.h3}>{$t(K + 'you_come', 'They know you are coming')}</Text>}{d.place ? <Btn small kind="ghost" icon="compass" title={$t(K + 'way', 'Show me the way')} onPress={() => openMapApp({ ...d.place!, name: d.name })} /> : null}</View>
       {d.others ? <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'others', '{n} more on the way').replace('{n}', String(d.others))}</Text> : null}</Card>
-    {d.kind === 'danger' ? <><Btn kind="danger" icon="shield" title={$t(K + 'call112_them', 'Call 112 for them')} onPress={() => { Linking.openURL(tel('112')).catch(() => show($t(K + 'no_call', "This device can't place a call. Dial 112 from a phone."), 'err')); }} /><Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'safe_first', 'Keep yourself safe first.')}</Text></> : null}{toast}</Screen>;
+    {d.kind === 'danger' ? <><Btn kind="danger" icon="shield" title={$t(K + 'call112_them', 'Call 112 for them')} onPress={dial} /><Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'safe_first', 'Keep yourself safe first.')}</Text></> : null}{toast}</Screen>;
 }
 
 /** While my call for help runs: the newest place goes out, and a bar says so. Mounted once in App.tsx. */

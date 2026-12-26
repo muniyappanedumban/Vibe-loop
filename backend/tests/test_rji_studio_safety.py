@@ -59,3 +59,13 @@ def test_ai_pictures_stay_off_until_an_engine_is_on_the_server(client, admin):
     assert got["textToImage"] is False and got["engines"]["textToImage"].startswith("none installed")
     r = client.put("/admin/rji/studio", headers=admin, json={"textToImage": True}); assert r.status_code == 409 and r.json()["detail"].startswith("Pictures from words can’t be turned on yet")
     assert client.get("/admin/rji/studio", headers=admin).json()["textToImage"] is False
+
+
+def test_the_months_clips_follow_the_limits_page_and_not_the_day(client, admin, riya, monkeypatch):
+    from app import rji_limits as L
+    client.put("/rji/settings", headers=riya, json={"switches": {"avatarVideo": True}}); cap = lambda: client.get("/rji/studio/capabilities", headers=riya).json()      # noqa: E731
+    d = cap(); before, tier = d["clipsPerMonth"], d["tier"]; assert client.put("/admin/rji/limits", headers=admin, json={tier: {"month": {"avatarVideo": before + 5}}}).status_code == 200
+    monkeypatch.setattr(L, "on", lambda db, u: False); assert cap()["clipsPerMonth"] == before
+    client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"avatarVideo": 1}}); assert cap()["clipsPerMonth"] == before      # one a day is not one a month
+    monkeypatch.setattr(L, "on", lambda db, u: True); assert cap()["clipsPerMonth"] == before + 5
+    media("sface2", "image", "f.jpg"); r = client.post("/rji/studio/avatar", headers=riya, json={"photoUrl": "/media/sface2.jpg", "script": "Namaste, ek test clip hai yeh.", "likeness": True}); assert r.status_code == 200 and r.json()["monthLeft"] == before + 4, r.text

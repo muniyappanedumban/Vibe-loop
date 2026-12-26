@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { RajiFestLine } from '../components/FestivalDay';
 import { rupees as amount, date, dateTime } from '../lib/locale';
 import { vfs, vsp } from '../theme/tokens';
 import { plainState, plainKind } from '../lib/plainState';
@@ -42,7 +43,7 @@ import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { inkOn } from '../lib/contrast';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Share, View, ScrollView, Linking, Platform } from 'react-native';
 import { syncAlways, setupNow, modelReady } from '../lib/rjiAlways';
@@ -56,6 +57,9 @@ import { useSkyline } from '../theme/skylineHooks';
 import * as Speech from 'expo-speech';
 import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
+import { PersonPick } from '../components/PersonPick';
+import { nextFor, picsOf, type Who } from '../lib/people';
+import { usePeople } from '../lib/usePeople';
 import { pickMedia } from '../lib/media';
 import * as Clipboard from 'expo-clipboard';
 import * as RjiLocal from '../lib/rjiLocal';
@@ -70,7 +74,7 @@ import { confirm } from '../lib/dialog';
 import { saveFile } from '../lib/savePng';
 import { talkOn } from './RajiTalk';
 import { RajiHelpMore } from './RajiHelpMore';
-import { KeepLine, RajiFault, RajiManyLangs, RajiMarks } from './RajiMind';
+import { KeepLine, RajiFault, RajiLinesLeft, RajiManyLangs, RajiMarks } from './RajiMind';
 import { changes, type Mark } from '../lib/textMarks';
 import { fromRji } from '../lib/clearSound';
 import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
@@ -127,9 +131,9 @@ export function RjiAi({ navigation, route }: any) {
     const redo = (again || editing) && !temp && !!cid && savedPair(lines); const base = again || editing ? lines.slice(0, Math.max(0, lastAsk(lines))) : lines;
     setBusy(true); setTxt(''); setEditing(false); setErr(null); voiceAgain.current = null; Speech.stop(); setLines([...base, { from: 'user', text: t }]);
     // The model on this phone (lib/rjiLocal) answers when the server has no model, or when there is no internet. Nothing is sent anywhere then.
-    // Words about self-harm or violence (lib/rajiCare): the care answer first, whatever answers after it.
-    const care = careLine(t, shownLang(useConfig.getState().cfg));
-    const onPhone = () => care?.how === 'care' ? Promise.resolve(null) : RjiLocal.answer([...base, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
+    // Words about self-harm or violence (lib/rajiCare): the care answer first, whatever answers after it. With 112 the small model on this phone says nothing: it can't be told to leave treatment out.
+    const care = careLine(t, shownLang(useConfig.getState().cfg), useConfig.getState().cfg.careRead);
+    const onPhone = () => care?.how === 'care' || care?.numbers[0] === '112' ? Promise.resolve(null) : RjiLocal.answer([...base, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
     const showPhone = (a: string | null) => live() && setLines(l => [...l, { from: 'rji', text: [care?.text, a].filter(Boolean).join('\n\n'), label: a ? 'RAJI · on this phone' : 'RAJI', source: a ? 'phone' : 'rules', actions: care?.actions ?? [] }]);
     // One door: with RAJI 1.0 on, the fixed rules (refusals, fixed answers, near me, makers) speak first; the rest goes to the chat as before.
     const rules = !topic && raji01 && askable(t) ? call<any>('POST', '/raji/ask', { text: t, rulesOnly: true, ...(notifyWhy ? { notifyWhy } : {}) }).then(a => ruleLine(a, t, $t)).catch(() => null) : Promise.resolve(null);
@@ -189,6 +193,7 @@ export function RjiAi({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={isDefault(as, 'name') ? $t("app.screens.RjiAi.rji_ai", "RAJI") : as.name} sub={isDefault(as, 'line') ? $t('app.screens.RjiAi.sub', 'Your personal agent, 24/7 · automated · never shares passwords, OTPs or card numbers') : `${as.line} · ${$t('app.screens.RjiAi.sub_safe', 'automated · never shares passwords, OTPs or card numbers')}`}
       right={<Chip label={tier[0].toUpperCase() + tier.slice(1)} active color={k.accent} onPress={plans ? () => navigation.navigate('RjiPlans') : undefined} />} />
+    <RajiFestLine />
     {wake === 'listening' ? <Tag label={$t('app.screens.RjiAi.wake_listening', 'Listening for “Hello RAJI” on this phone')} color={k.accent} bg={k.surface} /> : wake === 'unavailable' ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiAi.wake_unavailable', 'This phone cannot listen for “Hello RAJI” on its own. Use the Speak button.')}</Text> : null}
     {st?.stopped ? <Tag label={$t("app.screens.RjiAi.paused_by_vibeloop", "Paused by LoopVib")} color={C.pink} bg={C.dangerSoft} /> : null}
     {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.own_is_off', 'RAJI is switched off for you.')}</Text>
@@ -310,6 +315,7 @@ export function RjiSettings({ navigation, route }: any) {
         <RjiLeadsCard /><RajiLifeEntry navigation={navigation} />
         <RjiPlansRow navigation={navigation} />
         <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiPanel')} /></Card> : null}
+      <RajiLinesLeft k={k} />
       <Btn title={$t('app.screens.RjiSettings.stop', 'Stop all RAJI activity')} kind="danger" onPress={stopAll} disabled={busy} />
       {before ? <Btn title={$t('app.screens.RjiSettings.put_back', 'Turn my switches back on')} kind="ghost" onPress={putBack} disabled={busy} style={{ marginTop: 8 }} /> : null}
       <View style={{ height: 8 }} /><Btn title={s.paused ? $t('app.screens.RjiSettings.resume', 'Resume automations') : $t('app.screens.RjiSettings.pause', 'Pause all automations')} kind="ghost" onPress={() => pause(!s.paused)} disabled={busy} />
@@ -604,7 +610,7 @@ export function RjiSupport({ route }: any) {
   const everywhere = useConfig(x => (x.cfg.features as any).rjiEverywhere === true); const from: string | undefined = route?.params?.screen;   // the screen's name only, never what is on it
   useEffect(() => { const first = route?.params?.q; if (typeof first === 'string' && first) setQ(first); }, []);
   const ask = (text: string, voiceUrl?: string) => { setBusy(true); setErr(null);
-    const failed = (m: string) => { const c = careLine(text, shownLang(useConfig.getState().cfg)); if (c) setA({ answer: c.text, say: c.text, lang: c.lang, label: 'RAJI', actions: c.actions }); else setErr(m); };
+    const failed = (m: string) => { const c = careLine(text, shownLang(useConfig.getState().cfg), useConfig.getState().cfg.careRead); if (c) setA({ answer: c.text, say: c.text, lang: c.lang, label: 'RAJI', actions: c.actions }); else setErr(m); };
     if (superOn) { (voiceUrl ? call<AgentAnswer>('POST', '/rji/agent/voice', { url: voiceUrl }) : everywhere ? call<AgentAnswer>('POST', '/rji/ask', { text, screen: from }) : call<AgentAnswer>('POST', '/rji/agent', { text })).then(r => { if (r.heard) setQ(r.heard); if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 }); else if (r.speak?.engine === 'server' && r.speak.url) setUrl(r.speak.url); setA({ answer: r.kind === 'ticket' ? null : r.say, say: r.say, lang: r.lang, actions: r.actions,
       label: r.handledBy === 'person' ? (r.team?.online ? $t('app.screens.RjiSupport.team_on', 'RAJI · our team is online') : $t('app.screens.RjiSupport.team_away', 'RAJI · our team is away. They answer when they are back.')) : 'RAJI', next: r.ticket ? undefined : r.kind === 'ticket' ? r.next : undefined, ticket: r.ticket, contacts: r.ticket ? undefined : r.contacts }); })
       .catch(e => failed(e?.message ?? $t('app.screens.RjiAi.fb27', 'Not answered'))).finally(() => setBusy(false)); return; }
@@ -651,24 +657,27 @@ export function RjiStudio() {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiStudio === true); const k = useSky(); const fx = useConfig(x => (x.cfg.features as any).videoRender === true); const { toast, show } = useToast(); const navigation = useNavigation<any>();
   const [cap, setCap] = useState<StudioCap | null>(null); const [clips, setClips] = useState<Clip[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null); const [script, setScript] = useState(''); const [likeness, setLikeness] = useState(false); const [character, setCharacter] = useState(false);
+  const given = (useRoute<any>().params ?? {}) as { photoUrl?: string; character?: boolean; who?: string; script?: string }; const [chosen, setPerson] = useState<Who | null>(null), { people } = usePeople('clips', on), person = people ? chosen : null, fine = !person || (!!picsOf(people, person.who, person.wear) && (person.who !== 'mine' || nextFor(people?.mine, person.wear) === 'ready'));
+  useEffect(() => { if (typeof given.who === 'string' && given.who) setPerson({ who: given.who, wear: '' }); if (typeof given.script === 'string' && given.script) setScript(given.script.slice(0, 1500)); }, [given.who, given.script]); useEffect(() => { if (typeof given.photoUrl === 'string' && given.photoUrl) { setPhoto(given.photoUrl); setCharacter(given.character === true); } }, [given.photoUrl]);      // from My avatar: the person still says yes to the rest
   const load = () => Promise.all([call<StudioCap>('GET', '/rji/studio/capabilities'), call<{ items: Clip[] }>('GET', '/rji/studio/jobs')]).then(([c, j]) => { setCap(c); setClips(j.items); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb31', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (!m) return; setBusy(true); const up = await uploadMedia(m.uri, m.mime, m.name); setPhoto(up.url); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb32', 'Not uploaded')); } finally { setBusy(false); } };
-  const make = () => { if (!photo) return; setBusy(true); setErr(null);
-    call<Clip & { monthLeft: number }>('POST', '/rji/studio/avatar', { photoUrl: photo, script: script.trim(), likeness, character }).then(r => { show($t('app.screens.RjiAi.queued_left', 'It’s being made. {n} left this month.').replace('{n}', String(r.monthLeft))); setScript(''); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb33', 'Not queued'))).finally(() => setBusy(false)); };
+  const make = () => { if (!photo && !person) return; setBusy(true); setErr(null);
+    call<Clip & { monthLeft: number }>('POST', '/rji/studio/avatar', person ? { ...(photo ? { photoUrl: photo } : {}), who: person.who, wear: person.wear, script: script.trim() } : { photoUrl: photo, script: script.trim(), likeness, character }).then(r => { show($t('app.screens.RjiAi.queued_left', 'It’s being made. {n} left this month.').replace('{n}', String(r.monthLeft))); setScript(''); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb33', 'Not queued'))).finally(() => setBusy(false)); };
   const recSample = useVoiceRecorder(async f => { try { setBusy(true); const up = await uploadMedia(f.uri, 'audio/m4a', 'sample.m4a');
     await call('POST', '/rji/studio/voice-sample', { url: up.url, consentText: 'This is my own voice and I allow RAJI to clone it for my clips.' }); show($t('app.screens.RjiAi.sample_kept', 'Your voice sample is kept, as you allowed')); await load(); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb34', 'Not kept')); } finally { setBusy(false); } }, m => setErr(m), 90);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} /><Text style={T.small}>{$t('app.screens.RjiStudio.off', 'RAJI Studio is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} sub={$t('app.screens.RjiStudio.sub', 'A talking clip from your own photo and our voice, with subtitles. Marked as made with RAJI. Lips do not move yet.')} />
+    <Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} sub={person ? $t('app.screens.RjiStudio.sub_person', 'A drawn person says your words in our voice, with subtitles. The mouth moves with the loudness of the voice. Marked as made with RAJI.') : $t('app.screens.RjiStudio.sub', 'A talking clip from your own photo and our voice, with subtitles. Marked as made with RAJI. Lips do not move yet.')} />
     <LoadState loading={!cap && !err} err={err} onRetry={() => { setErr(null); load(); }} />
     {cap ? <>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiStudio.new', 'NEW CLIP')} · {cap.usedThisMonth}/{cap.clipsPerMonth} {$t('app.screens.RjiStudio.month', 'this month')}</Text>
-        <Btn small kind="ghost" title={photo ? $t('app.screens.RjiStudio.photook', 'Photo chosen · change') : $t('app.screens.RjiStudio.photo', 'Choose my photo')} disabled={busy} onPress={pick} style={{ marginTop: 6, marginBottom: 8 }} />
+        {people && (people.items.length || people.mine) ? <View style={{ marginTop: 8 }}><PersonPick place="clips" value={person} onChange={setPerson} />{person ? <Btn small kind="ghost" title={$t('app.screens.RjiStudio.no_person', 'Without a drawn person')} onPress={() => setPerson(null)} style={{ alignSelf: 'flex-start' }} /> : null}</View> : null}
+        <Btn small kind="ghost" title={photo ? $t('app.screens.RjiStudio.photook', 'Photo chosen · change') : person ? $t('app.screens.RjiStudio.photo_behind', 'A photo behind (optional)') : $t('app.screens.RjiStudio.photo', 'Choose my photo')} disabled={busy} onPress={pick} style={{ marginTop: 6, marginBottom: 8 }} />
         <Field placeholder={$t('app.screens.RjiStudio.script', 'What the clip should say (any Indian language)')} value={script} onChangeText={setScript} multiline />
-        <ToggleRow label={$t('app.screens.RjiStudio.likeness', 'This is me, or a character I made')} value={likeness} onChange={setLikeness} />
-        <ToggleRow label={$t('app.screens.RjiStudio.character', 'It is a drawn character, not a real face')} value={character} onChange={setCharacter} />
-        <Btn small style={{ marginTop: 8 }} title={$t('app.screens.RjiStudio.make', 'Make the clip')} disabled={busy || !photo || script.trim().length < 10 || !likeness} onPress={make} />
+        {person ? null : <><ToggleRow label={$t('app.screens.RjiStudio.likeness', 'This is me, or a character I made')} value={likeness} onChange={setLikeness} />
+        <ToggleRow label={$t('app.screens.RjiStudio.character', 'It is a drawn character, not a real face')} value={character} onChange={setCharacter} /></>}
+        <Btn small style={{ marginTop: 8 }} title={$t('app.screens.RjiStudio.make', 'Make the clip')} disabled={busy || script.trim().length < 10 || (person ? !fine : !photo || !likeness)} onPress={make} />
         {cap.limits.map(l => <Text key={l} style={[T.small, { color: k.soft, marginTop: 2 }]}>• {l}</Text>)}</Card>
       {cap.voiceClone || cap.hasVoiceSample ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiStudio.voice', 'MY VOICE')}</Text>
         <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{cap.voiceClone ? $t('app.screens.RjiStudio.cloneon', 'Voice clone is on.') : $t('app.screens.RjiStudio.cloneoff', 'Copying your voice is not available yet. You may keep a 20–90 s sample of your own voice now; you are asked again before it is ever used.')}</Text>

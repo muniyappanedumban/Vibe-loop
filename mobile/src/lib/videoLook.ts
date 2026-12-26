@@ -1,6 +1,7 @@
 // Videos page looks (owner 21 Dec; features.videoLooks, OFF = today). The admin picks the default (cfg.videoLook.look, A-D) and whether each
 // person may pick their own (cfg.videoLook.perPerson; the pick lives on this phone, gone at sign-out). Each look fixes the same six faults:
 // sound in the rail (never under Hands-free), one More, counts centred, name row then caption, no stray label, 8-pt spacing.
+import { latin } from './festLetters';
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { TextStyle, ViewStyle } from 'react-native';
@@ -71,6 +72,11 @@ export function useVideoFont(): string | undefined {
   const k = on ? (set?.perPerson && myFont != null ? myFont : admin) : '';
   useEffect(() => { if (k) loadFont(k); }, [k]);
   return k && ready.has(k) ? FAMILY[k] : undefined;
+}
+/** The letters of a festival (its `type`) for one short line: only for Latin words, so every Indian script keeps the phone's own letters and stays readable. {} until the file is ready. */
+export function useLetters(type: string | undefined, words: string): { fontFamily?: string; fontWeight?: 'normal' } {
+  const k = FAMILY[type as Exclude<FontKey, ''>] && latin(words) ? (type as Exclude<FontKey, ''>) : ''; const [, tick] = useState(0); useEffect(() => { const f = () => tick(x => x + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
+  useEffect(() => { if (k) loadFont(k); }, [k]); return k && ready.has(k) ? { fontFamily: FAMILY[k], fontWeight: 'normal' } : {};
 }
 export const usePerPersonFont = () => useConfig(c => (c.cfg.features as any)?.videoFonts === true && (c.cfg as any).videoLook?.perPerson === true);
 export const usePerPersonLook = () => useConfig(c => (c.cfg.features as any)?.videoLooks === true && (c.cfg as any).videoLook?.perPerson === true);

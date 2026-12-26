@@ -8,6 +8,11 @@ test('nothing is shown unless a switch is exactly true', () => {
   for (const f of [undefined, {}, { loopTrails: 'on', timeBox: 1 }]) assert.deepEqual(findsOn(f), []);
   assert.deepEqual(findsOn({ timeBox: true }).map(x => x.route), ['TimeBox']);
 });
+test('the main switch discovery off: Pulse, TimeBox and Start fresh are not offered, the others stay', () => {
+  const all = Object.fromEntries(FINDS.map(x => [x.key, true]));
+  assert.equal(findsOn({ ...all, discovery: true }).length, FINDS.length);
+  assert.deepEqual(findsOn({ ...all, discovery: false }).map(x => x.key), ['communityPremiere', 'dailyDigest', 'loopTrails', 'skillJourney', 'communityQuestions']);
+});
 test('every find opens a registered screen and has a server switch', () => {
   const reg = __RFS(new URL('../src/screens/extras/index.ts', import.meta.url), 'utf8').split('Audit B/59')[1]; const srv = __RFS(new URL('../../backend/app/feature_registry.py', import.meta.url), 'utf8');
   for (const x of FINDS) { assert.match(reg, new RegExp(`\\b${x.route}\\b`)); assert.ok(srv.includes(`"${x.key}"`), x.key); }

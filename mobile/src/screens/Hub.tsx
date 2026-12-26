@@ -1,4 +1,5 @@
 import { sayWith } from '../lib/sayWith';
+import { AlsoHere } from '../components/AlsoHere';
 import { hueGround } from '../lib/contrast';
 import { linkInk } from '../lib/linkInk';
 import { vfs, vsp } from '../theme/tokens';
@@ -9,7 +10,7 @@ import { ChannelTrailer } from '../components/VideoMore';
 import { tabAlias } from '../lib/tabs';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { MomentArt } from '../components/MomentArt';
-import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts';
+import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts'; import { FanNameRow } from '../components/engines/live27/city';
 import { ProfileTabs } from '../components/ProfileTabs';
 import { SkylineButton } from '../components/SkylineButtons';
 import { PromoSlot } from '../components/PromoSlot';
@@ -22,6 +23,7 @@ import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
 import { plain, useSwitch } from '../lib/config';
+import { QuietHead } from '../engines/QuietLook';
 import { flash } from '../lib/flash';
 import { WaOnProfile } from '../ideas/Hooks';
 import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
@@ -113,6 +115,7 @@ export function ContentHub({ navigation, route }: any) {
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
       <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ServiceStatus')}><Row icon="bolt" title={$t("app.screens.Hub.service_status", "Service status")} sub={$t("app.screens.Hub.is_something_down_right_now_check_here_f", "Is something down right now? Check here first")} /></Card>
       <TellUsRows navigation={navigation} app={module === 'hush' ? 'hush' : 'glow'} />
+      <View style={{ marginTop: -S.md, marginBottom: 12 }}><AlsoHere routes={['SafetyCentre', 'FeatureTour', 'Learn']} navigation={navigation} /></View>
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title={$t("app.screens.Hub.sos_lane", "SOS Lane")} sub={$t("app.screens.Hub.in_danger_call_112_cyber_crime_1930_wome", "In danger? Call 112 · Cyber crime 1930 · Women helpline 181")} />
       </Card>
@@ -232,8 +235,8 @@ export function CreatorProfile(props: any) {
   // your own link, or your own name in a list: your own page, never one with Follow and Message to yourself
   const own = useSession(s => !!s.activeId && s.activeId === props.route?.params?.id);
   useEffect(() => { if (own) props.navigation.popTo('Main', { screen: tabAlias('Profile') }); }, [own]);
-  if (own) return <Screen><Header title="Profile" /></Screen>;
-  return gone ? <Screen><Header title="Profile" /><Card><Text style={T.small}>You blocked this account. You can undo it in Muted &amp; blocked.</Text></Card></Screen> : <CreatorProfileShown {...props} />;
+  if (own) return <Screen><Header title={$t("app.screens.Hub.profile", "Profile")} /></Screen>;
+  return gone ? <Screen><Header title={$t("app.screens.Hub.profile", "Profile")} /><Card><Text style={T.small}>{$t("app.screens.Hub.you_blocked_this_account_you_can_undo_it", "You blocked this account. You can undo it in Muted & blocked.")}</Text></Card></Screen> : <CreatorProfileShown {...props} />;
 }
 function CreatorProfileShown({ navigation, route }: any) {
   const sky = useSkyline('glow');      // R190 Skyline: Follow and Message as the profile's two buttons; null (switch OFF) = today's buttons
@@ -283,7 +286,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       <View style={{ alignItems: 'flex-end', paddingHorizontal: vsp(20), paddingTop: vsp(8) }}><SearchEntry navigation={navigation} from="profile" who={{ id: srv?.user?.id ?? id, name: shown.name }} /></View>
       <ProfileHero ours={tabsOn} line={lineOn ? srv?.user?.moodDrop?.text : undefined} onMutuals={bothOn ? () => setBoth(v => !v) : undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: creatorOn && ident!.avatar ? ident!.avatar : (c as any).avatar, cover: srv?.user?.cover,
-          profileVideo: srv?.user?.profileVideo, theme: srv?.user?.theme, thanksFrame: srv?.user?.thanksFrame, aiPerson: srv?.user?.aiPerson, numbers: srv?.user?.parts?.numbers, song: srv?.user?.song, pronouns: srv?.user?.pronouns, ...(srv || !online() ? { posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0 } : {}), mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
+          profileVideo: srv?.user?.profileVideo, movingFace: srv?.user?.movingFace, theme: srv?.user?.theme, thanksFrame: srv?.user?.thanksFrame, aiPerson: srv?.user?.aiPerson, numbers: srv?.user?.parts?.numbers, song: srv?.user?.song, pronouns: srv?.user?.pronouns, ...(srv || !online() ? { posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0 } : {}), mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
         top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label={$t("app.screens.Hub.back", "Back")} onPress={() => navigation.goBack()} /><IconBtn dark name="more" label={$t("app.screens.Hub.more_options", "More options")} onPress={() => setMore(m => !m)} /></View>} />
       <View style={{ paddingHorizontal: vsp(20) }}>
       <ShortIdChip id={srv?.user?.shortId} onCopied={() => show('ID copied')} />
@@ -296,7 +299,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         {id ? <LocalHeroButton uid={id} /> : null}
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
         {(f as any).duoFeed === true && online() ? <Row icon="users" title={$t("app.screens.SocialMore.duo", "Videos for two")} sub={$t("app.screens.SocialMore.duo_row", "For friends: videos that suit you both")} onPress={() => { setMore(false); navigation.navigate('DuoFeed', { id }); }} /> : null}
-        <PostAlertRow uid={id} show={show} />
+        <PostAlertRow uid={id} show={show} /><FanNameRow uid={id} />
         <ProfileNote uid={id} />
         <ContactNoteRow userId={id} name={shown.name} navigation={navigation} />
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
@@ -304,7 +307,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md, ...(sky ? { color: sky.c.ink } : null) }}>{shown.bio}</Text> : null}
       {creatorOn && ident!.category ? <Text style={[T.small, { marginTop: 6, color: linkInk(), fontWeight: '700' }]}>{$t("app.screens.Hub.creator_category", "Creator · {c}").replace('{c}', ident!.category)}</Text> : null}
       {shownLinks.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{shownLinks.filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: linkInk(), fontWeight: '700' }} {...linkKey(() => { Linking.openURL(l).catch(() => {}); })} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>{l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
-      {v.count ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.vouched", "Vouched")} {Number(v.avg).toFixed(1)}<SkyGlyph name="star" off="★" size={12} /> by {v.count}</Text> : null}
+      {v.count ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.vouched", "Vouched")} {Number(v.avg).toFixed(1)}<SkyGlyph name="star" off="★" size={12} /> {$t('app.screens.Hub.by_n', 'by {n}').replace('{n}', () => String(v.count))}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
         <Pop motionKey="glow.follow_button" trigger={fl} style={{ flex: 1 }}>{sky ? <SkylineButton sky={sky} title={following ? `✓ ${fl}` : fl} outline={following} onPress={() => so.follow(id)} /> : <Btn small icon={following ? 'check' : undefined} title={fl} kind={following ? 'ghost' : 'prism'} onPress={() => so.follow(id)} />}</Pop>
         {online() ? (sky ? <SkylineButton sky={sky} outline title={dmGate === 'sent' ? 'Friend request sent' : dmGate === 'ask' ? 'Send friend request' : 'Message'} disabled={dmGate === 'sent'} onPress={message} />
@@ -387,8 +390,8 @@ export function ProductView({ navigation, route }: any) {
       {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title={$t("app.screens.Hub.open_your_file", "Open your file")} icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
         : <>{p.price.amount > 0 && sellOn ? <><RefundRule creatorId={p.creatorId} /><FeeLine kind="product" amount={p.price.amount} creatorId={p.creatorId} /></> : null}{sellOn || p.price.amount === 0 ? <Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={(colour?.price ?? p.price.amount) === 0 ? 'Get it' : payTitle(colour?.price != null ? rupees(colour.price) : p.price.display)} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', colour ? { productId: p.id, variantId: colour.id } : { productId: p.id }, show); }} /></Pop> : null}</>}
       {sellOn && p.kind === 'physical' && typeof p.stock === 'number' && p.stock > 0 && p.stock <= 5 ? <Mo motionKey="glow.r72_kiosk_shop_paid_files_stock_low_pulse" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t("app.screens.Hub.only_n_left", "Only {n} left").replace('{n}', String(p.stock))}</Text></Mo> : null}
-      {p.locked && sellOn ? <Text style={[T.small, { marginTop: 6 }]}>The file unlocks after your payment is confirmed.</Text> : null}
-      {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel={$t("app.screens.Hub.unlocked", "Unlocked")}>Unlocked — it's yours</Text></Stamp> : null}
+      {p.locked && sellOn ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Hub.the_file_unlocks_after_your_payment_is_c", "The file unlocks after your payment is confirmed.")}</Text> : null}
+      {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel={$t("app.screens.Hub.unlocked", "Unlocked")}>{$t("app.screens.Hub.unlocked_it_s_yours", "Unlocked — it's yours")}</Text></Stamp> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}${skyP ? ' stars' : '★'}` : ''}`}>
         {revErr ? <LoadState err={revErr} onRetry={load} /> : null}
         {r.items.map((x: any) => <Card key={x.id} style={skyP ? { marginBottom: 0, backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: skyP.c.line, borderRadius: 0, paddingHorizontal: 0 } : { marginBottom: 8 }}>{skyP ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} accessibilityLabel={`${x.rating} / 5`}>{[1, 2, 3, 4, 5].map(n => <Icon key={n} name="star" size={14} color={n <= x.rating ? skyP.c.accent : skyP.c.line} />)}<Text style={{ fontWeight: '700', color: skyP.c.ink, marginLeft: 4 }}>{x.verifiedPurchase ? '· Verified buyer' : ''}</Text></View> : <Text style={{ fontWeight: '700', color: C.ink }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text>}<Text style={{ marginTop: 4, color: C.ink }}>{x.text}</Text></Card>)}
@@ -448,6 +451,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
   const go = (slug: string) => navigation.navigate('HelpArticle', { slug });
   return (
     <View>
+      <QuietHead who="help" line={$t("app.engines.QuietLook.wrong", "What went wrong?")} small={$t("app.engines.QuietLook.wrong_small", "Say it in your own words, or write to a person.")} />
       {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
       <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.Hub.search_help_short", "Search help")} />
       {rajiOn ? <Btn small icon="spark" title={$t("app.screens.Hub.ask_raji", "Ask RAJI")} onPress={() => navigation.navigate('RajiAsk', q.trim().length >= 2 ? { text: q.trim() } : undefined)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
@@ -488,7 +492,7 @@ export function HelpArticle({ navigation, route }: any) {
           {(a.steps ?? []).map((st: any, i: number) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{i + 1}. {typeof st === 'string' ? st : st.text}</Text>)}</Card>
         {(a.actions ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{a.actions.map((x: any) => <Btn key={x.route} small title={x.label} onPress={() => { try { navigation.navigate(x.route); } catch {} }} />)}</View> : null}
         <Card style={{ marginBottom: 12 }}><Text style={T.h3}>{$t("app.screens.Hub.was_this_helpful", "Was this helpful?")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="Yes" icon="check" active={voted === true} onPress={() => vote(true)} /><Chip label="No" icon="close" active={voted === false} onPress={() => vote(false)} /></View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label={$t("app.screens.Hub.yes", "Yes")} icon="check" active={voted === true} onPress={() => vote(true)} /><Chip label={$t("app.screens.Hub.no", "No")} icon="close" active={voted === false} onPress={() => vote(false)} /></View>
           {voted === false ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.Hub.contact_support", "Contact support")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('ContactSupport')} /> : null}</Card>
         {nextG ? <Card style={{ marginBottom: 12 }} onPress={() => navigation.replace('HelpArticle', { slug: nextG.slug, module: guideMod })}><Text style={T.tiny}>{$t("app.screens.Hub.read_next", "READ NEXT")}</Text><Text style={T.h3}>{nextG.title}</Text>{nextG.minutes ? <Text style={T.small}>{nextG.minutes} {$t("app.screens.Hub.min", "min")}</Text> : null}</Card> : null}
         {(a.related ?? []).length ? <CollapsibleSection screen="HelpArticle" id="related" index={0} title={$t("app.screens.Hub.related", "Related")}><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></CollapsibleSection> : null}

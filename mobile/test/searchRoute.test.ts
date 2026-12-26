@@ -55,5 +55,5 @@ test('a place from search opens TravelPlace on the Glow side', () => {
 test('a business page hidden since the search says "not available", not an error', () => {
   const pro = readFileSync(new URL('../src/screens/pro/Pro.tsx', import.meta.url), 'utf8');
   assert.match(pro, /setStatus\(typeof e\?\.status === 'number' \? e\.status : null\)/);
-  assert.match(pro, /if \(status === 404\) return <Screen><Header title="Company" \/><Card><Text style=\{T\.body\}>\{\$t\('app\.screens\.CompanyPage\.not_available'/);
+  assert.match(pro, /if \(status === 404\) return <Screen><Header title=(?:"Company"|\{\$t\("[^"]+", "Company"\)\}) \/><Card><Text style=\{T\.body\}>\{\$t\('app\.screens\.CompanyPage\.not_available'/);
 });

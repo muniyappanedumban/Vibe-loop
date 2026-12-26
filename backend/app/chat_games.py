@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
 from .db import get_db
-from . import models as M
+from . import live_games as LG, models as M
 from .config_resolver import BASE
 from .security import current_user
 
@@ -57,8 +57,8 @@ ALIAS = {"mokshapatam": "snakeladder"}
 ALIAS_OF = {v: k for k, v in ALIAS.items()}
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
 def rules_version(gid: str) -> str: return _hl.sha256(_json.dumps(REG[gid]["rules"], ensure_ascii=False).encode()).hexdigest()[:12]
-SEATS = {"line3": 2, "guess": 1, "chain": 12, "finish": 12, "four": 2}        # the most who can play
-MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1, "finish": 1, "four": 2}
+SEATS = {"line3": 2, "guess": 1, "chain": 12, "finish": 12, "four": 2, **{k: v[0] for k, v in LG.KINDS.items()}}        # the most who can play
+MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1, "finish": 1, "four": 2, **{k: v[1] for k, v in LG.KINDS.items()}}
 BASE["features"].setdefault("finishMyLine", False)      # R164 L1267 Finish My Line: its own switch, OFF, on top of chatGames
 __import__("app.feature_registry", fromlist=["META"]).META["finishMyLine"] = ("hush", "vibeloop2", "normal", ["chatGames"])
 LINE_PARTS, LINE_PART = 30, 40   # Finish My Line: parts per sentence, characters per part
@@ -92,7 +92,7 @@ except ImportError: REFEREES = {}
 def refereed(g) -> bool: return g.game in REFEREES and g.conv_id.startswith("comp:")
 
 
-def play(game: str) -> str: return (REG.get(game) or {}).get("play", "turn")   # realtime → live ticks allowed (a judged one still moves in turns)   # R77: "realtime" games take ticks, no turn order
+def play(game: str) -> str: return "realtime" if game in LG.KINDS else (REG.get(game) or {}).get("play", "turn")   # realtime → live ticks allowed (a judged one still moves in turns)   # R77: "realtime" games take ticks, no turn order
 
 
 def engine(game: str) -> str: return game if game in SEATS else "rules" if game in RULES else ENGINE.get(game, "relay")
@@ -111,6 +111,9 @@ def game_open(db: Session, u: M.User, game: str) -> bool:
     if game == "four":      # the chat game of the social engines page: its own switch
         from .realtime import feature
         return bool(feature(db, u, "fourInRow"))
+    if game in LG.KINDS:      # the light games: the switch has the game's own name
+        from .realtime import feature
+        return bool(feature(db, u, game))
     if game in SEATS: return True
     game = ALIAS.get(SAME_SWITCH.get(game, game), SAME_SWITCH.get(game, game))
     if game in RETIRED: return False
@@ -140,6 +143,7 @@ def _conv(db: Session, cid: str, u: M.User) -> M.Conv:
 def game_json(g: M.GameSession, me: M.User) -> dict:
     st = dict(g.state or {}); st.pop("secret", None)          # the number to guess is the server's
     st.pop("_moved", None); st.pop("_again", None)
+    if g.game in LG.KINDS: st = LG.public(g, st, me.id)
     if judged(g.game) and hasattr(RULES[g.game], "public"): st = RULES[g.game].public(st, me.id)   # what this player may see
     return {"id": g.id, "convId": g.conv_id, "game": g.game, "players": g.players, "turn": g.turn, "version": g.version, "status": g.status,
             "state": st, "seats": seats(g.game), "minPlayers": min_players(g.game), "expiresAt": g.expires_at, "mine": me.id in (g.players or []), "again": (g.state or {}).get("_again"),
@@ -216,10 +220,13 @@ def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session =
     _on(db, u); c = _conv(db, cid, u); _game_on(db, u, b.game)
     from .routes_groups import can_post
     if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")      # a game is a card in the chat; anybody may join one
-    n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
-    if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
-    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "finish": {"line": []}, "four": {"cells": [None] * 42}, "relay": {"log": []}}[engine(b.game)]
-    g = M.GameSession(conv_id=c.id, game=b.game, players=[u.id], state=st, turn=u.id, created_by=u.id, expires_at=M.now_ms() + TTL_MS)
+    now = M.now_ms(); open_ = db.execute(select(M.GameSession.game, M.GameSession.players).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > now)).all()
+    if b.game in LG.SIDE:
+        same = [p for k, p in open_ if k == b.game]
+        if len(same) >= 3 or any(u.id in (p or []) for p in same): raise HTTPException(409, f"{LG.NAMES[b.game]} is open in this chat already")
+    elif sum(k not in LG.SIDE for k, _ in open_) >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
+    st = new_state(b.game, [u.id]) if judged(b.game) else LG.start(b.game) if b.game in LG.KINDS else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "finish": {"line": []}, "four": {"cells": [None] * 42}, "relay": {"log": []}}[engine(b.game)]
+    g = M.GameSession(conv_id=c.id, game=b.game, players=[u.id], state=st, turn=u.id, created_by=u.id, expires_at=LG.until(b.game, now) or now + TTL_MS)
     db.add(g); db.commit(); _tell(db, g); return game_json(g, u)
 
 
@@ -369,6 +376,7 @@ def _pass(g: M.GameSession) -> None:
 
 def left(g: M.GameSession, uid: str) -> None:
     """Somebody left an open game (they are out of g.players, the version is counted): it goes on without them, or ends. Leaving a judged game under way loses it."""
+    if g.game in LG.KINDS: LG.left(g, uid); return
     st = dict(g.state or {}); stay = humans(g)
     if seats(g.game) == 2 or not g.players or len(g.players) == min_players(g.game) - 1:      # fewer than that: still gathering players, the others go on waiting
         g.status = "done"
@@ -381,6 +389,36 @@ def left(g: M.GameSession, uid: str) -> None:
         if st.get("turn") == uid: st.update({k: v for k, v in (("pending", None), ("sixes", 0)) if k in st})      # their roll isn't played by the next one
         g.state = st; _pass(g)
     elif g.turn == uid: g.turn = g.players[0]
+
+
+def scrub(g: M.GameSession, uid: str) -> None:
+    """Nothing of this person stays in this game: not their seat, not their moves, not their name. An open one goes on without them, or ends."""
+    st = dict(g.state or {})
+    if "log" in st: st["log"] = [{"by": "gone", "m": {}, "at": x.get("at")} if x.get("by") == uid else x for x in (st["log"] or [])]
+    if "words" in st: st["words"] = [{**w, "by": "gone"} if w.get("by") == uid else w for w in (st["words"] or [])]
+    if st.get("winner") == uid: st.pop("winner")
+    if uid in ((st.get("claim") or {}).get("by"), (st.get("claim") or {}).get("winner")): st.pop("claim", None)
+    was = uid in (g.players or []); g.players = [p for p in (g.players or []) if p != uid]; g.state = st; g.version += 1
+    if g.game in LG.KINDS or (was and g.status == "open"): left(g, uid)
+    elif g.turn == uid: g.turn = g.players[0] if g.players else None
+    if f'"{uid}"' in (raw := _json.dumps(g.state)):      # a judged game names its players all over its state (seats, scores, result): the seat stays, the person doesn't
+        seats_ = (g.state or {}).get("players") or [uid]; seat = seats_.index(uid) if uid in seats_ else 0
+        g.state = _json.loads(raw.replace(f'"{uid}"', f'"gone{seat}"'))
+
+
+def left_chat(db: Session, cid: str, uid: str) -> None:
+    """Somebody left a group or was removed from it (routes_groups._drop): they leave its games too, in the same commit. The rows are locked as in a join, so a
+    join at the same moment is either seen here or finds them gone from the group."""
+    from .session_end import after_commit
+    for g in db.scalars(select(M.GameSession).where(M.GameSession.conv_id == cid).order_by(M.GameSession.id).with_for_update().execution_options(populate_existing=True)).all():
+        if uid not in (g.players or []) and f'"{uid}"' not in _json.dumps(g.state or {}): continue
+        scrub(g, uid); after_commit(db, _tell_later, g.id)
+
+
+def _tell_later(gid: str) -> None:
+    from .db import SessionLocal
+    with SessionLocal() as db:
+        if g := db.get(M.GameSession, gid): _tell(db, g)
 
 
 def outdated(g: M.GameSession) -> bool:
@@ -415,10 +453,11 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
     from .ratelimit import enforce_write, client_ip
     enforce_write("game_move", u.id, client_ip(req))
     _on(db, u); g = _get(db, gid, u, lock=True); _game_on(db, u, g.game)
-    if g.status != "open": raise HTTPException(409, "This game is over")
+    was = g.status
+    if was != "open" and not LG.takes_back(g, b.move): raise HTTPException(409, "This game is over")
     if u.id not in g.players: raise HTTPException(403, "Join the game first")
     if refereed(g): raise HTTPException(409, "The server keeps the score of this match")
-    if b.version != g.version: raise HTTPException(409, "Someone moved first — here's the game now")
+    if b.version != g.version and g.game not in LG.KINDS: raise HTTPException(409, "Someone moved first — here's the game now")
     if g.turn != u.id and (play(g.game) == "turn" or judged(g.game)): raise HTTPException(409, "It's not your turn")
     words = [] if judged(g.game) else [b.move] if isinstance(b.move, str) else [v for v in b.move.values() if isinstance(v, str)] if isinstance(b.move, dict) else []
     if words:
@@ -426,9 +465,9 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
         if chatless(g): raise HTTPException(400, "Matched games carry no words")   # strangers: no free text between them
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     if engine(g.game) == "finish": _finish(g, u.id, b.move, db)
-    else: {"line3": _line3, "four": _four, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
-    g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + (TTL_MS if g.conv_id.startswith("comp:") else 3600_000))      # a competition: silence loses, so the other one has a day
-    if g.status == "done":
+    else: {"line3": _line3, "four": _four, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules, **{k: LG.move for k in LG.KINDS}}[engine(g.game)](g, u.id, b.move)
+    g.version += 1; g.expires_at = g.expires_at if g.game in LG.SIDE else max(g.expires_at, M.now_ms() + (TTL_MS if g.conv_id.startswith("comp:") else 3600_000))      # a competition: silence loses, so the other one has a day
+    if g.status == "done" and was == "open":
         from . import game_history; game_history.note(db, g)
     if g.status == "done" and g.conv_id.startswith("comp:"):
         from . import competitions; competitions.on_result(db, g)          # R78: the signed result moves the bracket on, same transaction
@@ -464,7 +503,7 @@ def again(gid: str, req: Request, u: M.User = Depends(current_user), db: Session
         if judged(new.game): new.state = new_state(new.game, new.players)
     else:
         if not old.conv_id.startswith(MATCH):
-            n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == old.conv_id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
+            n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == old.conv_id, M.GameSession.game.not_in(LG.SIDE), M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
             if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
         new = M.GameSession(conv_id=f"{MATCH}{M.nid('mq')}"[:40] if old.conv_id.startswith(MATCH) else old.conv_id, game=old.game, players=[u.id], turn=u.id, created_by=u.id,
                             state=new_state(old.game, [u.id]) if judged(old.game) else {"log": []}, expires_at=M.now_ms() + (2 * 3600_000 if old.conv_id.startswith(MATCH) else TTL_MS))
@@ -481,7 +520,7 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     if u.id not in g.players: raise HTTPException(409, "You're not playing")
     loser = u.id if g.status == "open" else overdue(g)      # its time ran out: not whoever tidies up
     g.players = [p for p in g.players if p != u.id]; g.version += 1
-    if g.status == "open": left(g, u.id)
+    if g.status == "open" or g.game in LG.KINDS: left(g, u.id)
     if g.conv_id.startswith("comp:"):
         from . import competitions; loser and competitions.forfeit(db, g, loser)      # R78: leaving a competition game hands the match to the other side
     db.commit(); _tell(db, g); return game_json(g, u)
@@ -507,8 +546,9 @@ def one(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 @router.get("/conv/{cid}/games")
 def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); c = _conv(db, cid, u)
-    return [game_json(g, u) for g in db.scalars(select(M.GameSession).where(M.GameSession.conv_id == c.id).order_by(M.GameSession.at.desc()).limit(20))
-            if game_open(db, u, g.game)]
+    now = M.now_ms()
+    return [{**game_json(g, u), **({"status": "expired"} if g.status == "open" and g.expires_at <= now else {})}      # over at midnight, not only when the sweep comes by
+            for g in db.scalars(select(M.GameSession).where(M.GameSession.conv_id == c.id).order_by(M.GameSession.at.desc()).limit(20)) if game_open(db, u, g.game)]
 
 
 def sweep(db: Session) -> int:

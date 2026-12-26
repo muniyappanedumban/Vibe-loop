@@ -1,5 +1,6 @@
 // The day arc on Glow (features.dayArc, OFF): the stories of the last 24 hours stand on the ring of our logo at the hour when they were posted; the yellow dot is the sun.
 // Pull the sun, tap a face, or use the arrows: the person of that hour comes to the middle, and a tap opens their story. The stories, their order and who may see them stay as they are;
+// While a festival dresses the app, the sky has its colours in place of the hour's.
 // whoever has no place on the ring is in the usual row below it. Rules: arcRules.ts.
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo, useRef, useState } from 'react';
@@ -12,6 +13,8 @@ import { t as $t } from '../lib/config';
 import { clockTime } from '../lib/locale';
 import { circles } from '../lib/storyRow';
 import { creator, useSocial } from '../store/useSocial';
+import { whiteOn } from '../theme/festivalLook';
+import { wornFestival } from '../theme/festivalWear';
 import { liveSheet } from '../theme/liveSheet';
 import { S, T, vfs } from '../theme/tokens';
 import { arcOf, near, pull, skyOf, spot } from './arcRules';
@@ -33,7 +36,7 @@ export function DayArc({ navigation, row }: { navigation: any; /** the usual row
       onPanResponderGrant: () => box.current?.measure((_x: number, _y: number, _w: number, _h: number, px: number, py: number) => { from.current = { x: px, y: py }; }), onPanResponderMove: (_, g) => { if (g.dx || g.dy) to(g); }, onPanResponderRelease: rest, onPanResponderTerminate: rest });
   }, []);
   if (!on.length) return row;
-  const sunAt = f ?? on[on.length - 1]!.f, i = near(on, sunAt), cur = on[i]!, sky = skyOf(hourOf(cur.at)), who = (o: typeof cur) => creator(o.x.x.by, (o.x.x as any).authors), c = who(cur), sun = spot(sunAt);
+  const sunAt = f ?? on[on.length - 1]!.f, i = near(on, sunAt), cur = on[i]!, fest = wornFestival(), sky = fest ? whiteOn(fest) : skyOf(hourOf(cur.at)), who = (o: typeof cur) => creator(o.x.x.by, (o.x.x as any).authors), c = who(cur), sun = spot(sunAt);
   const when = (t: number) => (dayOf(t) === dayOf(now) ? clockTime(t) : $t(K + 'yesterday', 'Yesterday, {time}').replace('{time}', clockTime(t)));
   const open = () => navigation.navigate('Sparks', { start: cur.x.start }), step = (d: number) => setF(on[Math.max(0, Math.min(on.length - 1, i + d))]!.f);
   const line = (a: number, b: number) => { const [x1, y1] = spot(a), [x2, y2] = spot(b); return `M${x1 * w} ${y1 * h}A${0.41 * w} ${0.5 * h} 0 0 1 ${x2 * w} ${y2 * h}`; };

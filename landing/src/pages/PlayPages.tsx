@@ -85,7 +85,7 @@ export function ChildSafety() {
 export function Licences() {
   return (
     <Shell title="Free software in LoopVib" crumb="Free software" intro="LoopVib is made with free software that people all over the world wrote and shared. Thank you.">
-      <p>The list names all {licences.parts} parts that the phone app, the web app and this website are made with: the version, who wrote it and the full words of its licence. Each part stays under its own licence.</p>
+      <p>The list names all {licences.parts} parts that the phone app, the web app and this website are made with: the version, who wrote it and the full words of its licence. Each part stays under its own licence. At the end stand the {licences.android} parts of the Android app; some of them come from Google under its own terms.</p>
       <p><a className="btn" href="/licences.txt">Read the whole list</a></p>
       <h2>Which licences</h2>
       <ul>{licences.kinds.map(([kind, parts]) => <li key={kind}>{kind}: {parts}</li>)}</ul>

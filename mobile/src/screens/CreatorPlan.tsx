@@ -7,6 +7,7 @@ import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen, Section, Segmented, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
+import { useSwitch } from '../lib/config';
 import { useGet } from './CreatorBooks';
 import { PlannerDates } from './CreatorLearn';
 import { dateTime } from '../lib/locale';
@@ -30,6 +31,7 @@ type Series = { id: string; title: string; plan: Episode[]; posts: string[] };
 function SeriesList({ navigation, u: { busy, run } }: any) {
   const { a, load, wait } = useGet<{ items: Series[] }>('/me/series');
   const [title, setTitle] = useState(''); const [open, setOpen] = useState(''); const [ep, setEp] = useState(''); const [sure, setSure] = useState('');
+  const drops = useSwitch('dropSeries');   // S20.7: series made of posts that are out already; a list of its own, so both are shown
   const plan = (s: Series, next: Episode[]) => run(async () => { await call('PUT', `/me/series/${s.id}`, { plan: next }); setEp(''); load(); });
   return <>{wait ?? <>
     {a!.items.map(s => <Card key={s.id} style={{ marginBottom: 10 }}>
@@ -42,7 +44,8 @@ function SeriesList({ navigation, u: { busy, run } }: any) {
           <Btn small kind="danger" title={sure === s.id ? 'Yes, delete the series' : 'Delete'} disabled={busy} onPress={() => { if (sure !== s.id) return setSure(s.id); run(async () => { await call('DELETE', `/me/series/${s.id}`); load(); }, 'Deleted. Your posts stay.'); }} /></View></> : null}
     </Card>)}
     <Section title={$t("app.screens.CreatorPlan.new_series", "New series")}><Card><Field placeholder={$t("app.screens.CreatorPlan.name_of_the_series", "Name of the series")} value={title} onChangeText={setTitle} maxLength={80} />
-      <Btn small title={$t("app.screens.CreatorPlan.create", "Create")} disabled={busy || title.trim().length < 2} onPress={() => run(async () => { await call('POST', '/me/series', { title: title.trim() }); setTitle(''); load(); })} /></Card></Section></>}</>;
+      <Btn small title={$t("app.screens.CreatorPlan.create", "Create")} disabled={busy || title.trim().length < 2} onPress={() => run(async () => { await call('POST', '/me/series', { title: title.trim() }); setTitle(''); load(); })} /></Card></Section></>}
+    {drops ? <Card style={{ marginTop: S.md }}><Row icon="layers" title={$t("app.screens.CreatorPlan.post_series", "Series of your posts")} sub={$t("app.screens.CreatorPlan.post_series_sub", "Put posts that are already out in order")} onPress={() => navigation.navigate('DropSeries')} /></Card> : null}</>;
 }
 
 type Part = { heading: string; notes: string; researchIds: string[] };

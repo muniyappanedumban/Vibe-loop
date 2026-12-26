@@ -100,13 +100,14 @@ def _alarm(t: str) -> tuple[int, int, bool] | None:
     m = next((m for m in TIME.finditer(t) if m[1].isdigit() or m[3] or m[4]), None) if ALARM.search(t) else None      # "how do I set an alarm": "do" is 2 in Hindi, only with "baje"
     return (*hm, bool(TOMORROW.search(t))) if m and (hm := _hour(m)) else None
 
-def parse(text: str, cfg: dict, langs: bool = False) -> dict | None:
+def parse(text: str, cfg: dict, langs: bool = False, db: Session | None = None) -> dict | None:
     """The device intent in a sentence, or None. Each has `kind`, `say` (what RAJI confirms), `android` / `ios` URLs (None when the platform has none)."""
     t = " ".join(text.split())[:300].rstrip(".!?").rstrip(); a = cfg["actions"]      # one space between words and a length cap: every pattern below then runs in linear time (CodeQL py/polynomial-redos)
     lang = detect(t)
+    from .raji_care import told
     if a.get("sos", True) and danger(t):                         # first, before anything else: the dialler opens with the emergency number; the person presses call
         n = str(cfg.get("emergencyNumber") or "112")
-        return {"kind": "sos", "number": n, "say": f"Call {n} now? Your phone's dialler opens; you press call. RAJI cannot call for you or send your location." if lang in ("en", "hi-Latn") else raji_said.say("sos", lang).replace("112", n),
+        return {"kind": "sos", "number": n, "say": f"Call {n} now? Your phone's dialler opens; you press call. RAJI cannot call for you or send your location." if lang in ("en", "hi-Latn") else told(db, "sos", lang, n),
                 "android": f"tel:{n}", "ios": f"tel:{n}", "route": "EmergencyInfo"}
     if a.get("alarm") and (hm := _alarm(t)):
         h, mi, tomorrow = hm; when = f"{h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}"; when = when + (" tomorrow" if tomorrow else "") if lang == "en" else (raji_said.DAY_WORDS[lang][1] + ", " if tomorrow else "") + when
@@ -183,7 +184,7 @@ def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends
     if not s["switches"].get("phone"): raise switch_off("phone", "Phone actions are off in your RAJI settings")
     cfg = config(db); text, woke = strip_wake(b.text, cfg)
     from .realtime import feature as _ft
-    it = own(s, parse(text, cfg, langs=_ft(db, u, "rajiPayLang")))
+    it = own(s, parse(text, cfg, langs=_ft(db, u, "rajiPayLang"), db=db))
     if not it: return {"intent": None, "woke": woke, "say": "I did not find a phone action in that. Try: “set alarm 6 am tomorrow”, “open Maps”, “call Amma”, “pay 200 to name@upi”."}
     db.commit()      # the use gate() counted is saved only when the answer is there
     return {"intent": it, "woke": woke, "confirmRequired": True, "tier": g["tier"]}

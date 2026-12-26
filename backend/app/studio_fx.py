@@ -334,6 +334,8 @@ def _run(jid: str):
             try:
                 mf, url = (render._new_media(db, v["owner"], tmp, "image", "image/png", "png", None) if png else render._new_media(db, v["owner"], tmp, "video", "video/mp4", "mp4", None))
                 tmp = None; mf.public = False
+                from .avatar_use import pass_on
+                pass_on(db, v["owner"], mf.id, *(v.get(k) for k in ("audioUrl", "imageUrl", "imageUrl2", "videoUrl")))
                 db.commit(); _set(jid, status="done", mediaUrl=url)
             finally: db.close()
         except Exception as e: _set(jid, status="failed", error=render.say(e))

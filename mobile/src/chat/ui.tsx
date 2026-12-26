@@ -45,6 +45,7 @@ import { DSwitch } from '../components/ModuleSwitch';
 import { useSession, online } from '../lib/api';
 import { pullScreen } from '../lib/pulled';
 import { useScreenKey } from '../lib/usePulled';
+import { FestBack } from '../components/FestivalDay';
 import { useLexTitle, lexText, Lx } from '../lib/lexicon';
 
 export const ct = {
@@ -65,7 +66,7 @@ export function CScreen({ children, scroll = true, grow, bottom = 120, onRefresh
   const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const side = useSideRoom(); const left = useLeftRoom();
   const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingLeft: vsp(18) + left, paddingRight: vsp(18) + side, paddingBottom: bottom }, grow && { flex: 1 }, PAGE_COL]/* readable width on tablets and the web, as Glow's Screen */}>{children}</View>;
-  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: glass && ground === CC.bg ? glass.c.bg : ground }}>{glass && ground === CC.bg ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : [CC.teal]} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={ground} /><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
+  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: glass && ground === CC.bg ? glass.c.bg : ground }}>{glass && ground === CC.bg ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{ground === CC.bg ? <FestBack side="hush" page={key} /> : null}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : [CC.teal]} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={ground} /><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
     <StatusVeil top={ins.top} color={CC.bg} side="hush" />{/* L1793: scrolled content no longer runs under the phone clock and icons */}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(CC.coral), backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: vsp(12), paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.chat.ui.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
@@ -276,7 +277,7 @@ export function useCToast(bottom?: number) {   // bottom: keep the notice above 
   /** EM-14-017 Vibe Undo: pass `undo` to offer a 5-second Undo button. */
   const show = (m: string, err?: boolean, undo?: () => void) => { clearTimeout(tm.current); setT({ m, err, undo }); tm.current = setTimeout(() => setT(null), undo ? 5000 : err ? 4500 : 2600); };
   const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }, bottom != null ? { bottom: bottom + 12 } : null]} accessibilityLiveRegion="polite"><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={inkOn(t.err ? CC.coral : CC.ink)} /><Text style={{ color: inkOn(t.err ? CC.coral : CC.ink), fontWeight: '700', flex: 1 }}>{t.m}</Text>
-    {t.undo ? <Text onPress={() => { const u = t.undo; clearTimeout(tm.current); setT(null); u?.(); }} accessibilityRole="button" style={{ color: inkOn(t.err ? CC.coral : CC.ink), textDecorationLine: 'underline', fontWeight: '800', paddingHorizontal: vsp(8) }}>Undo</Text> : null}</View> : null;
+    {t.undo ? <Text onPress={() => { const u = t.undo; clearTimeout(tm.current); setT(null); u?.(); }} accessibilityRole="button" style={{ color: inkOn(t.err ? CC.coral : CC.ink), textDecorationLine: 'underline', fontWeight: '800', paddingHorizontal: vsp(8) }}>{$t("app.chat.ui.undo", "Undo")}</Text> : null}</View> : null;
   return { toast, show };
 }
 /** v6 pill segmented control for Hush (grey-sea track, white raised selection). */

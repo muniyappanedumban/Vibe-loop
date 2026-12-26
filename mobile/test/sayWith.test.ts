@@ -18,5 +18,5 @@ test('no text ends in a joining word with its value outside', () => {
   const root = new URL('../src/', import.meta.url).pathname; const bad: string[] = [];
   const R = /\$t\((['"])([\w.]+)\1, ?(['"])(?:[^'"`{}]* )?(?:until|by|from|to|for|in|at|with|about|after|before|up to)\3\)\} \$?\{(?!\$t|sayWith)/i;
   for (const f of readdirSync(root, { recursive: true }) as string[]) if (/\.tsx$/.test(f)) readFileSync(root + f, 'utf8').split('\n').forEach((l, i) => { const m = R.exec(l); if (m) bad.push(`${f}:${i + 1} ${m[2]}`); });
-  assert.deepEqual(bad, ['screens/extras/B3.tsx:172 app.screens.extras.B3.to']);
+  assert.deepEqual(bad, ['screens/extras/B3.tsx:174 app.screens.extras.B3.to']);
 });

@@ -75,15 +75,26 @@ function EditPart({ c, done, close }: { c: AdCamp; done: () => void; close: () =
     <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={save} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} disabled={busy} onPress={close} /></View></Part>;
 }
 
+type Draft = { name: string; fields: { name: string; value: string; letters?: number; most?: number | null }[]; checks: { ok: boolean; level: 'stop' | 'hint'; say: string }[]; ready: boolean; waits: string[]; note: string };
+/** How this campaign would look in another ad service (adsOutsideDraft, OFF). Only a draft to copy: nothing is sent and nothing is paid. */
+function Outside({ id }: { id: string }) {
+  const [to, setTo] = useState<string | null>(null); const q = useGet<Draft>(to ? `${path(id)}/outside-draft?to=${to}` : null), d = q.d;
+  return <Part title={$t(K + 'outside', 'Draft for other apps')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{[['meta', 'Meta'], ['google', 'Google'], ['work', $t(K + 'outside_work', 'Work network')]].map(([k, l]) => <Chip key={k} label={l} active={to === k} onPress={() => setTo(k)} />)}</View>
+    {!to ? <Text style={T.small}>{$t(K + 'outside_sub', 'See how this campaign would look there. Nothing is sent.')}</Text> : !d || q.err ? <Wait q={q} /> : <><Text style={T.h3}>{d.name}</Text>
+      {d.fields.map(f => <View key={f.name} style={{ paddingVertical: vsp(4) }}><Text style={T.small}>{f.name}{f.letters != null && f.most ? ` (${f.letters}/${f.most})` : ''}</Text><Text style={T.body} selectable>{f.value || '–'}</Text></View>)}
+      {d.checks.filter(x => !x.ok).map(x => <Text key={x.say} style={[T.small, x.level === 'stop' ? { color: C.danger } : null]}>{x.level === 'stop' ? $t(K + 'outside_fix', 'To put right: {t}').replace('{t}', x.say) : x.say}</Text>)}
+      <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'outside_waits', 'Sending is not possible. It would need: {t}').replace('{t}', d.waits.join('; '))}</Text><Text style={T.small}>{d.note}</Text></>}</Part>;
+}
+
 export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigation: any; onChanged: () => void }) {
-  const on = useSwitch('adsSamePages'), sales = useSwitch('adsEarnings'), why = useSwitch('adsDelivery'), who = useSwitch('adworks.audienceReport'), appeals = useSwitch('adworks.appeals');
+  const on = useSwitch('adsSamePages'), sales = useSwitch('adsEarnings'), why = useSwitch('adsDelivery'), who = useSwitch('adworks.audienceReport'), appeals = useSwitch('adworks.appeals'), pdf = useSwitch('adsReportPdf'), outside = useSwitch('adsOutsideDraft');
   const [open, setOpen] = useState(c.status === 'rejected'), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null); const files = useFiles(setMsg);
   const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { setMsg(await f()); } catch (e) { setMsg(e instanceof Error ? e.message : said(e)); } finally { setBusy(false); } };
   const copy = () => run(async () => {      // the ads of the first one come along; one that can't is said, the copy itself stays
-    const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0;
+    const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0, games = 0;
     const ads = await call<{ creatives: { id: string }[] }>('GET', `${path(c.id)}/creatives`).then(r => r.creatives, () => []);
-    for (const a of ads) await call('POST', `/business/creatives/${encodeURIComponent(a.id)}/copy`, { campaignId: now.id }).catch(() => { left++; });
-    navigation.push('BusinessCampaign', { id: now.id, ...(left ? { note: $t(K + 'copied_part', '{n} of the ads could not be copied. Add them again.').replace('{n}', String(left)) } : {}) }); return null; });
+    for (const a of ads) await call<{ gameLeftOut?: boolean }>('POST', `/business/creatives/${encodeURIComponent(a.id)}/copy`, { campaignId: now.id }).then(r => { if (r?.gameLeftOut) games++; }, () => { left++; });
+    navigation.push('BusinessCampaign', { id: now.id, ...(left || games ? { note: [left ? $t(K + 'copied_part', '{n} of the ads could not be copied. Add them again.').replace('{n}', String(left)) : '', games ? $t(K + 'copied_no_game', 'The small game could not come along. The ads are copied without it.') : ''].filter(Boolean).join(' ') } : {}) }); return null; });
   const ran = !['draft', 'pending', 'changes', 'rejected'].includes(c.status);
   const problems = <AdProblems c={c} navigation={navigation} copy={on && canCopy(c) && !busy ? copy : undefined} again={onChanged} />;      // adProblemCards (OFF): also while the More part is off
   if (!on) return problems;
@@ -94,12 +105,13 @@ export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigati
         {canEdit(c) && !edit ? <Btn small title={$t(K + 'edit', 'Change it')} icon="text" disabled={busy} onPress={() => setEdit(true)} /> : null}
         {canCopy(c) ? <Btn small kind="ghost" title={$t(K + 'copy', 'Make a copy')} icon="copy" disabled={busy} onPress={copy} /> : null}
         {ran ? <Btn small kind="ghost" title={$t(K + 'report', 'Save the report')} icon="download" disabled={busy || files.busy} onPress={() => { setMsg(null); void files.get(`${path(c.id)}/report.csv`, `campaign-${c.id}-report.csv`); }} /> : null}
+        {ran && pdf ? <Btn small kind="ghost" title={$t(K + 'report_pdf', 'Report as a PDF')} icon="download" disabled={busy || files.busy} onPress={() => { setMsg(null); void files.get(`${path(c.id)}/report.pdf`, `campaign-${c.id}-report.pdf`); }} /> : null}
       </View>{files.note}
       {msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: S.sm }]}>{msg}</Text> : null}
       {edit && canEdit(c) ? <EditPart c={c} close={() => setEdit(false)} done={() => { setEdit(false); onChanged(); }} /> : null}
       {appeals && c.status === 'rejected' ? <AppealPart id={c.id} /> : null}
       {ran && sales ? <Sales id={c.id} /> : null}{ran && why ? <Why id={c.id} /> : null}{ran && who ? <Who c={c} /> : null}
-      <History id={c.id} /></>}
+      {outside ? <Outside id={c.id} /> : null}<History id={c.id} /></>}
   </View>;
 }
 

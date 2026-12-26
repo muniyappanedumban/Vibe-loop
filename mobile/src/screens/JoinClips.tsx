@@ -168,7 +168,7 @@ export function JoinClips({ navigation, route }: any) {
           {(music || vo) && keepOrig ? <LevelBar label={$t("app.screens.JoinClips.clip_volume", "Clip sound")} value={levels.clips} disabled={phase === 'working'} onChange={v => setLevels(l => ({ ...l, clips: v }))} /> : null}
           {music ? <Chip label={$t("app.screens.JoinClips.fade_music", "Music fades in and out")} active={levels.fade} onPress={() => setLevels(l => ({ ...l, fade: !l.fade }))} /> : null}
         </Card> : null}
-        {waits && jobId ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title="Check again" onPress={() => follow(jobId)} /><Btn small kind="ghost" title="Start over" onPress={() => { setJobId(null); setWaits(''); setPhase('pick'); }} /></View></> : null}
+        {waits && jobId ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title={$t("app.screens.JoinClips.check_again", "Check again")} onPress={() => follow(jobId)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.start_over", "Start over")} onPress={() => { setJobId(null); setWaits(''); setPhase('pick'); }} /></View></> : null}
         <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || saving || clips.length < 2} onPress={join} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.JoinClips.up_to_10_clips_and_3_minutes", "Up to 10 clips and 3 minutes in total. Clips are fitted into the frame; clips without sound get silence.")}</Text>
       </>}

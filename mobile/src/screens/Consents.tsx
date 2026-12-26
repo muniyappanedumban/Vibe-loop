@@ -11,6 +11,7 @@ import { Screen, Header, Card, LoadState, Toggle, Btn, useToast } from '../compo
 import { SkeletonCard } from '../lib/motion';
 import { online } from '../lib/api';
 import { WorkConsentRow } from './MyWork';
+import { MyVoices } from '../components/MyVoices';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 import { websitePage } from '../lib/links';
 
@@ -22,9 +23,10 @@ export function Consents({ navigation }: any) {
   const histOn = useSwitch('consentHistory'); const [hist, setHist] = useState<{ document: string; version: string; accepted: boolean; at: number }[] | null>(null); const [histErr, setHistErr] = useState(false); const [opened, setOpened] = useState<string | null>(null); const thanks = websitePage('/licences');
   const loadHist = () => { setHistErr(false); call<{ items: any[] }>('GET', '/me/consents/history').then(r => setHist(r.items ?? [])).catch(() => setHistErr(true)); };
   const read = () => { setLoaded(false); load().finally(() => setLoaded(true)); }; useEffect(read, []);  // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (histOn) loadHist(); }, [histOn, c?.documents?.marketing?.at, c?.documents?.voice?.at]);      // a change here shows up in the list
+  useEffect(() => { if (histOn) loadHist(); }, [histOn, c?.documents?.marketing?.at, c?.documents?.voice?.at, c?.documents?.face?.at]);      // a change here shows up in the list
   const setMarketing = async (on: boolean) => { setBusy(true); try { await give('marketing', on); show(on ? $t('app.screens.Consents.offers_on', 'Offers and news are on') : $t('app.screens.Consents.offers_off', 'Withdrawn. No more offers or news')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const setVoice = async (on: boolean) => { setBusy(true); try { await give('voice', on); show(on ? $t('app.screens.Consents.voice_on', 'Voice help is on') : $t('app.screens.Consents.voice_off', 'Withdrawn. Voice help is off')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const setFace = async (on: boolean) => { setBusy(true); try { await give('face', on); show(on ? $t('app.screens.Consents.face_on', 'Your phone may look at the photos you choose') : $t('app.screens.Consents.face_off', 'Withdrawn. The avatar from your photos is deleted')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Consents.consents", "Consents")} sub={$t("app.screens.Consents.what_you_agreed_to_and_when", "What you agreed to, and when")} />
@@ -34,10 +36,11 @@ export function Consents({ navigation }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={T.h3}>{DOCS[d].title}</Text>
-                <Text style={[T.small, { marginTop: 2 }]}>{x.accepted ? $t('app.screens.Consents.accepted_v', 'Accepted version {v} · {when}').replace('{v}', String(x.acceptedVersion)).replace('{when}', when(x.at)) : x.acceptedVersion ? $t('app.screens.Consents.accepted_old', 'You accepted version {v}. The current one is {now}').replace('{v}', String(x.acceptedVersion)).replace('{now}', String(x.current)) : d === 'marketing' || d === 'voice' ? $t('app.screens.Consents.not_given', 'Not given') : $t('app.screens.Consents.not_yet', 'Not accepted yet')}</Text>
+                <Text style={[T.small, { marginTop: 2 }]}>{x.accepted ? $t('app.screens.Consents.accepted_v', 'Accepted version {v} · {when}').replace('{v}', String(x.acceptedVersion)).replace('{when}', when(x.at)) : x.acceptedVersion ? $t('app.screens.Consents.accepted_old', 'You accepted version {v}. The current one is {now}').replace('{v}', String(x.acceptedVersion)).replace('{now}', String(x.current)) : d === 'marketing' || d === 'voice' || d === 'face' ? $t('app.screens.Consents.not_given', 'Not given') : $t('app.screens.Consents.not_yet', 'Not accepted yet')}</Text>
               </View>
-              {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label={$t("app.screens.Consents.offers_and_news", "Offers and news")} /> : d === 'voice' ? <Toggle value={!!x.accepted} onChange={v => !busy && setVoice(v)} label={$t("app.screens.Consents.voice_help", "Voice help")} /> : null}
+              {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label={$t("app.screens.Consents.offers_and_news", "Offers and news")} /> : d === 'voice' ? <Toggle value={!!x.accepted} onChange={v => !busy && setVoice(v)} label={$t("app.screens.Consents.voice_help", "Voice help")} /> : d === 'face' ? <Toggle value={!!x.accepted} onChange={v => !busy && setFace(v)} label={$t("app.screens.Consents.face_label", "My avatar from my photos")} /> : null}
             </View>
+            {d === 'face' && x.acceptedVersion && !x.accepted ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={$t('app.screens.Consents.face_back', 'Take back my yes')} disabled={busy} onPress={() => void setFace(false)} /> : null}
             <Text style={[T.small, { marginTop: 6 }]}>{DOCS[d].what}</Text>
             <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" hitSlop={{ top: 13, bottom: 13 }} style={{ marginTop: 6 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.Consents.read_it", "Read it →")}</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
@@ -49,6 +52,7 @@ export function Consents({ navigation }: any) {
             </>; })() : null}
           </Card>); })}
         <WorkConsentRow navigation={navigation} />
+        <MyVoices />
         <Card style={{ marginTop: S.sm }}>
           <Text style={T.h3}>{$t("app.screens.Consents.withdraw_terms_or_privacy_consent", "Withdraw Terms or Privacy consent")}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Consents.these_are_needed_to_run_your_account_so_", "These are needed to run your account, so withdrawing them means leaving LoopVib. You can delete your account (with a grace period) and download your data first.")}</Text>

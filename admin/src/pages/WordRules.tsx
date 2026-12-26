@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Allowed } from './Allowed';
+import { AdPlaceRules } from './OutsideParts';
 
 function useSaved<T>(path: string, body: (v: T) => unknown) {
   const r = useApi<T>(path); const [v, setV] = useState<T | null>(null); const [from, setFrom] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
@@ -74,5 +75,5 @@ function Trails() { const s = useSaved<Trail>('/admin/glow/trails', v => ({ minI
   return <Box title="Trails" note="Posts people follow in order." s={s} ready={!!d} problem={bad}>{d ? <><div className="row">{num('minItems', 'Fewest posts')}{num('maxItems', 'Most posts')}<label className="small">Finished after <select value={d.completeRule} onChange={e => s.set({ ...d, completeRule: e.target.value as 'all' })}><option value="all">every post</option><option value="percent">a part of them</option></select></label>
     {d.completeRule === 'percent' ? num('percent', 'Percent') : null}</div><Lines label="Skills" v={d.skillCategories} on={x => s.set({ ...d, skillCategories: x })} /></> : null}</Box>; }
 
-const CARDS: [string, () => ReactNode][] = [['content', Links], ['content', Terms], ['moderation', AdWords], ['content', Assistant], ['content', Answers], ['support', Reasons], ['config', Premieres], ['config', Trails]];
+const CARDS: [string, () => ReactNode][] = [['content', Links], ['content', Terms], ['moderation', AdWords], ['moderation', AdPlaceRules], ['content', Assistant], ['content', Answers], ['support', Reasons], ['config', Premieres], ['config', Trails]];
 export const WordRules = () => <Allowed cards={CARDS} />;

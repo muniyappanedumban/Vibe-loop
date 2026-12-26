@@ -1,8 +1,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { mayAsk, relName, shareable, shareName, toggled, type FamilyDoc } from '../src/lib/family'; import { extraFolders, folderOf, KINDS, kindName } from '../src/chat/groupKinds';
+import { mayAsk, relName, shareable, shareName, shareOne, type FamilyDoc } from '../src/lib/family'; import { extraFolders, folderOf, KINDS, kindName } from '../src/chat/groupKinds';
 const t = (_: string, d: string) => d; const doc = (x: Partial<FamilyDoc>): FamilyDoc => ({ asks: [], family: null, canShare: ['plan', 'secret_thing'], most: 3, rels: ['partner'], ...x });
 test('only things this app can name are offered for sharing, and never chats', () => { assert.deepEqual(shareable(doc({}), t).map(x => x.k), ['plan']); for (const k of ['messages', 'chats', 'calls', 'place']) assert.equal(shareName(k, t), null); });
-test('sharing turns on and off one by one', () => { assert.deepEqual(toggled(['plan'], 'bills', true), ['bills', 'plan']); assert.deepEqual(toggled(['bills', 'plan'], 'plan', false), ['bills']); assert.equal(relName('partner', t), 'Partner'); assert.equal(relName(null, t), ''); });
+test('sharing turns on and off one by one', () => { assert.deepEqual(shareOne('bills', true), { item: 'bills', on: true }); for (const f of ['screens/FamilyPeople.tsx', 'components/engines/live27/home.tsx']) { const s = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.match(s, /'\/family\/share', shareOne\(/); assert.doesNotMatch(s, /\{ share: /); } assert.equal(relName('partner', t), 'Partner'); assert.equal(relName(null, t), ''); });
 test('only the main person asks, not on hold, not when full', () => {
   const f = (mine: boolean, hold: boolean, n: number) => doc({ family: { main: 'a', mine, hold, members: Array(n).fill({}) } }); assert.ok(mayAsk(doc({}))); assert.ok(mayAsk(f(true, false, 2))); assert.ok(!mayAsk(f(false, false, 2))); assert.ok(!mayAsk(f(true, true, 2))); assert.ok(!mayAsk(f(true, false, 3))); });
 test('a group kind is a folder; the folder a person chose wins', () => {

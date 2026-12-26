@@ -22,7 +22,7 @@ export function readSeen(raw: unknown): Seen | null {
   }
 }
 /** The words that go into the page: as data, never as code. */
-export const tellCode = (m: Tell): string => `window.eye&&window.eye(${JSON.stringify(m).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')});true;`;
+export const tellCode = (m: object): string => `window.eye&&window.eye(${JSON.stringify(m).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')});true;`;
 export const eyeAddress = (server: string, look: 'hand' | 'pose' | 'name', o: { back?: boolean; kind?: string; photo?: boolean } = {}): string => `${server.replace(/\/+$/, '')}/eye?do=${look}${o.back ? '&cam=back' : ''}${o.kind ? `&kind=${encodeURIComponent(o.kind)}` : ''}${o.photo ? '&photo=1' : ''}`;
 /** Only the camera page itself may open in it. */
 export const staysInEye = (server: string, url: string): boolean => url === 'about:blank' || url.startsWith(`${server.replace(/\/+$/, '')}/eye?`);

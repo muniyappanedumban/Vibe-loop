@@ -18,6 +18,7 @@ import { useSocial, creator, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { ago } from '../lib/util';
 import { LiveNow } from './LiveRoom';
+import { CurtainDoor } from '../components/engines/live27/shop';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { vibeStageOn } from '../lib/vibeStage';
@@ -75,6 +76,7 @@ function ScheduledLives({ navigation }: any) {
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {v.mine ? <>{canStart(v.at, Date.now()) ? <Btn small title={$t("app.screens.LiveLane.go_live_2", "Go live")} icon="bolt" onPress={() => start(v)} /> : null}<Btn small kind="ghost" title={$t("app.screens.LiveLane.cancel", "Cancel")} onPress={() => cancel(v)} /></>
           : <Mo motionKey="glow.r72_glow_live_live_reminder_bell" trigger={!!v.remindMe}><Btn small title={v.remindMe ? 'Reminded' : 'Remind me'} kind={v.remindMe ? 'lime' : 'ghost'} icon="bell" onPress={() => remind(v)} /></Mo>}
+        <CurtainDoor live={v.id} navigation={navigation} />
       </View>
     </Card>)}
     {bad || !list?.length ? <LoadState loading={!list && !bad} err={bad} onRetry={load} empty={$t("app.screens.LiveLane.no_upcoming_lives_yet", "No upcoming lives yet.")} /> : null}

@@ -24,7 +24,31 @@ def _stub(tmp_path, name):
     return {"bin": str(b), "model": str(m)}
 
 
-def test_admin_cannot_enable_without_a_real_engine(client, admin, on):
+@pytest.fixture()
+def lips(monkeypatch):
+    """As if a lips program with a licence for business use had been found: the wiring is proven, today's answer is tested below."""
+    from app import rji_avatar as A
+    monkeypatch.setitem(A.LICENCES, "lipSync", {**A.LICENCES["lipSync"], "business": True})
+
+
+def test_a_program_without_a_licence_for_business_never_runs(client, admin, riya, tmp_path, on, monkeypatch):
+    from app import rji_avatar as A
+    e = {"lipSyncEngine": _stub(tmp_path, "w2l"), "voiceCloneEngine": _stub(tmp_path, "ov")}
+    r = client.put("/admin/rji/studio", headers=admin, json=e); assert r.status_code == 200
+    lic = r.json()["licences"]; assert lic["lipSync"]["business"] is False and lic["voiceClone"]["business"] is True and all(x["source"] and x["licence"] and x["note"] for x in lic.values()) and lic["lipSync"]["instead"]
+    n = client.put("/admin/rji/studio", headers=admin, json={"lipSync": True}); assert n.status_code == 409 and "business" in n.json()["detail"]      # its files are there: still no
+    assert client.put("/admin/rji/studio", headers=admin, json={"voiceClone": True}).status_code == 200
+    from app.kvutil import kv_lock
+    with SessionLocal() as db: row = kv_lock(db, "rji", "studio", {}); row.value = {**row.value, "lipSync": True}; db.commit()      # switched on before we read the licence
+    cap = client.get("/rji/studio/capabilities", headers=riya).json(); assert cap["lipSync"] is False and cap["voiceClone"] is True
+    with pytest.raises(RuntimeError, match="engine_waiting"): A.lipsync({"engines": {"lipSync": e["lipSyncEngine"]}}, "a", "b", str(tmp_path / "o.mp4"))
+    monkeypatch.setitem(A.LICENCES, "voiceClone", {**A.LICENCES["voiceClone"], "business": None}); assert client.put("/admin/rji/studio", headers=admin, json={"voiceClone": True}).status_code == 409      # not settled is no yes
+    assert client.put("/admin/rji/studio", headers=riya, json={"voiceClone": True}).status_code == 403
+    here = os.path.join(os.path.dirname(__file__), "..", "..", "deploy", "rji-engines")
+    if os.path.isdir(here): assert "curl" not in (t := open(os.path.join(here, "install.sh"), encoding="utf-8").read()) and "WAV2LIP_GAN_URL" not in t
+
+
+def test_admin_cannot_enable_without_a_real_engine(client, admin, on, lips):
     assert client.put("/admin/rji/studio", headers=admin, json={"lipSync": True}).status_code == 409
     assert client.put("/admin/rji/studio", headers=admin, json={"voiceClone": True}).status_code == 409
     # registering a path whose files are absent is still not "installed"
@@ -41,7 +65,7 @@ def test_present_detects_real_files(tmp_path, on):
     assert rji_avatar.present({}, "voiceClone") is False
 
 
-def test_clone_needs_fresh_yes_and_lipsync_runs_when_installed(client, riya, admin, tmp_path, on):
+def test_clone_needs_fresh_yes_and_lipsync_runs_when_installed(client, riya, admin, tmp_path, on, lips):
     # owner installs both engines (stubs)
     client.put("/admin/rji/studio", headers=admin, json={"voiceCloneEngine": _stub(tmp_path, "openvoice"), "lipSyncEngine": _stub(tmp_path, "wav2lip")})
     assert client.put("/admin/rji/studio", headers=admin, json={"voiceClone": True, "lipSync": True}).status_code == 200   # now allowed
@@ -65,7 +89,7 @@ def test_clone_needs_fresh_yes_and_lipsync_runs_when_installed(client, riya, adm
         assert a.status_code == 200 and a.json()["cloneReady"] is True
 
 
-def test_work_renders_lipsynced_clip_with_cloned_voice(client, admin, tmp_path, on):
+def test_work_renders_lipsynced_clip_with_cloned_voice(client, admin, tmp_path, on, lips):
     """Drive the real _work pipeline through stub engines: a finished clip marked lip-synced + cloned voice (no fake)."""
     from app.render import media_dir
     from app.kvutil import kv_lock
@@ -106,7 +130,7 @@ def test_text_to_video_waits_until_an_engine_is_installed_then_renders(client, r
     with SessionLocal() as db:
         row = db.scalars(select(M.KV).where(M.KV.ns == "rji", M.KV.key.like("studio:%:" + j.json()["id"]))).one()
         rji_studio._work(db, row); v = dict(row.value)
-        assert v["status"] == "done" and v["out"].endswith(".mp4") and v["ai"] is True
+        assert v["status"] == "done" and v["workSec"] >= 0 and v["sec"] == 3 and v["out"].endswith(".mp4") and v["ai"] is True
         assert db.get(M.MediaFile, v["out"].split("/")[-1].split(".")[0]).scan_status == "pending"
     # switched off again: a queued job waits, it is never faked
     client.put("/admin/rji/studio", headers=admin, json={"textToVideo": False})

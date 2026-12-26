@@ -16,6 +16,7 @@ const files = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.tsx') ? [path.join(d, e.name)] : []);
 const list = files.length ? files.map(f => path.resolve(f)) : walk(path.join(ROOT, 'src'));
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'text';
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }; const plainEnt = s => s.replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_m, e) => ENT[e]);      // JSX reads &amp; as &, a string does not
 const worth = s => /[A-Za-z]{2,}/.test(s) && /^[A-Za-z]/.test(s.trim());
 const catalogue = {}; let total = 0, changed = 0; const touched = [];      // names of the files this run changed
 const split = [];      // text cut by an expression ('Only ', {n}, ' left'): word order differs by language, so these want one key with {n} by hand (vibeloop7)
@@ -28,7 +29,7 @@ for (const f of list) {
     let i = 2; while (used.has(`${k0}_${i}`) && used.get(`${k0}_${i}`) !== text) i++; used.set(`${k0}_${i}`, text); return `${k0}_${i}`; };
   const visit = n => {
     if (ts.isJsxText(n)) {
-      const raw = n.getFullText(sf); const text = raw.replace(/\s+/g, ' ').trim();
+      const raw = n.getFullText(sf); const text = plainEnt(raw.replace(/\s+/g, ' ').trim());
       if (text && worth(text) && !/[{}<>]/.test(text)) {
         const a = n.getFullStart() + raw.search(/\S/), b = n.getFullStart() + raw.replace(/\s+$/, '').length;   // only the words; spacing kept
         const k = key(text); catalogue[k] = text;
@@ -48,7 +49,7 @@ for (const f of list) {
   total += edits.length; changed++;
   if (!write) continue;
   let out = src; for (const [a, b, r] of edits.sort((x, y) => y[0] - x[0])) out = out.slice(0, a) + r + out.slice(b);
-  if (!/import \{ t as \$t \}/.test(out)) {
+  if (!/^import .*\bt as \$t\b/m.test(out)) {      // also when it stands beside other names: import { feature, t as $t }
     const rel = path.relative(path.dirname(f), path.join(ROOT, 'src/lib/config')).replace(/\\/g, '/'); const spec = rel.startsWith('.') ? rel : './' + rel;
     const firstImport = out.search(/^import /m); const at = firstImport < 0 ? 0 : firstImport;
     out = out.slice(0, at) + `import { t as $t } from '${spec}';\n` + out.slice(at);   // $t: no clash with local t / tr names

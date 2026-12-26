@@ -5,7 +5,7 @@ A reader is the key as a string literal, `features…​.key`, or `features["key
 import json, os, re
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFINE_ONLY = {"config_resolver.py", "feature_registry.py", "user_app.py", "config_seed.py",
-               "next_phase.py", "feature_controls.py",      # lists of ideas and of controls: naming a switch there gates nothing (26 Dec: three switches looked alive because of them)
+               "next_phase.py", "feature_controls.py", "avatar_parts.py",      # lists of ideas and of controls: naming a switch there gates nothing (26 Dec: three switches looked alive because of them)
                "defaultFeatures.ts"}      # the app's built-in "ON as shipped" table: it sets starting values and gates nothing (R114: switches with no reader stay not connected)
 
 

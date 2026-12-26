@@ -6,7 +6,7 @@ const WORDS: Record<NoticeGroup, string> = {
   money: 'payment earning subscription tip gift refund payout',
   work: 'business orders order biz_order store_order driver_job biz_update biz_reply onetap_request campaign hiring jobs internship meeting site_form coaching',
   account: 'security safety account approval copyright orbit test',
-  loopvib: 'system rji raji learn reminder addon',
+  loopvib: 'system rji raji learn reminder addon festival',
 };
 const OF = new Map((Object.keys(WORDS) as NoticeGroup[]).flatMap(g => WORDS[g].split(' ').map(k => [k, g] as const)));
 export const knownKind = (kind: string): boolean => OF.has(kind);

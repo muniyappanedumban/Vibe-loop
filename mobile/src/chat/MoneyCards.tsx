@@ -28,7 +28,7 @@ export function UpiAsk({ cid, onClose, show }: { cid: string; onClose: () => voi
   return <CCard style={{ gap: S.sm, marginBottom: S.sm }}>
     <Text style={ct.h3}>{$t('app.chat.Upi.ask', 'Ask for money by UPI')}</Text>
     {vpa === null ? <>
-      <CInput label={$t('app.chat.Upi.id', 'Your UPI ID')} placeholder="name@bank" autoCapitalize="none" autoCorrect={false} value={typed} onChangeText={setTyped} maxLength={320} />
+      <CInput label={$t('app.chat.Upi.id', 'Your UPI ID')} placeholder={$t("app.chat.MoneyCards.name_bank", "name@bank")} autoCapitalize="none" autoCorrect={false} value={typed} onChangeText={setTyped} maxLength={320} />
       <Text style={ct.small}>{$t('app.chat.Upi.id_why', 'Only the person you ask gets it, inside their UPI app.')}</Text>
       <CBtn small title={$t('app.chat.Upi.id_save', 'Save')} disabled={busy || !typed.trim()} onPress={() => run(call('PUT', '/me/upi-id', { upiId: typed.trim() }), r => setVpa(r.upiId))} />
     </> : <>

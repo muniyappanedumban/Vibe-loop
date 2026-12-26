@@ -73,7 +73,7 @@ def _places(db: Session, q: str) -> list[dict]:
     return [{"id": r.key, "name": f"{r.value['name']}, {r.value['city']}"} for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string() == "yes").order_by(M.KV.key)) if q.lower() in r.value["name"].lower()][:PAGE]
 def _in(role: str | None):
     return lambda db, uid: [b["id"] for b in belongs(db, uid) if role in (None, b["role"])] if on(db, db.get(M.User, uid)) else []
-PG.register("college", "Members of a college or training place", _in(None), _places); PG.register("student", "Its students", _in("student"), _places); PG.register("teacher", "Its teachers", _in("teacher"), _places)
+PG.register("college", "Members of a college or training place", _in(None), _places); PG.register("student", "Students of a college", _in("student"), _places); PG.register("teacher", "Teachers of a college", _in("teacher"), _places)
 def pub(v: dict, u: M.User | None = None) -> dict:
     out = {k: v.get(k) for k in ("id", "name", "kind", "city", "state_name", "state", "departments")}
     return {**out, "kindName": KINDS[v["kind"]], "run": u is not None and u.id in v["admins"], "askedToRun": u is not None and u.id in v.get("asked", [])}

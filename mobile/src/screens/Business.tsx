@@ -48,6 +48,7 @@ import { useMediaTray } from '../lib/media';
 import { campaignCounts } from '../lib/boostRules';
 import { AdQrCard } from '../components/AdQrCard';
 import { call, online, useSession } from '../lib/api';
+import { useSectionOn } from '../lib/useSection';
 import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProblem, type Enquiry, type Part } from '../lib/adEnquiry';
 import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
@@ -86,6 +87,7 @@ export function Business({ navigation }: any) {
   const st = useStyles(make_st, 'screens.Business.st');
   const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RAJI helps inside Ads Manager (OFF by default)
   const payOpen = useConfig(x => (x.cfg.features as any)?.money === true && (x.cfg.features as any)?.ads === true);      // payments closed: drafts only, and the page says so
+  const boostsOn = useSectionOn('Boosts');   // S20.7: everything promoted in one place
   const topups = usePayShown('ad_topup');      // owner 17 Dec, Z2: no top-up is seen unless the admin switched it on
   const held = useAdOptions()?.on.hold === true;
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
@@ -138,6 +140,7 @@ export function Business({ navigation }: any) {
             <Text style={T.small}>{isFreeAd(c) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : <>{sayWith($t('app.screens.Business.of', "{y} of {x}"), inr(c.budget), inr(c.spent))}</>} · {campaignCounts(c).impressions === 'Hidden' ? $t("app.screens.Business.few_yet", "views and clicks show once 50 people have seen it") : <>{campaignCounts(c).impressions} {$t("app.screens.Business.impressions", "impressions ·")} {campaignCounts(c).clicks} {$t("app.screens.Business.clicks", "clicks")}</>}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
           </Card></FadeInUp>)) : <Card><Text style={T.small}>{$t("app.screens.Business.no_campaigns_yet_create_one_it_starts_as", "No campaigns yet. Create one — it starts as a draft until you submit it for review.")}</Text></Card>}
         </CollapsibleSection>
+        {boostsOn ? <Card style={{ marginBottom: S.md }}><Row icon="bolt" title={$t("app.screens.Boost.my_boosts", "My Boosts")} sub={$t("app.screens.Business.boosts_sub", "Posts and stories you promoted")} onPress={() => navigation.navigate('Boosts')} /></Card> : null}
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
         {!topups ? <Card><Text style={T.body}>{$t('app.screens.Business.in_wallet', 'In your ad wallet: {x}').replace('{x}', inr(a.wallet))}</Text></Card> : <Card>
           <Text style={T.h3}>{$t("app.screens.Business.add_funds", "Add funds")}</Text>
@@ -273,7 +276,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{INTERESTS.map(i => <Chip key={i} label={i} active={interests.includes(i)} onPress={() => interests.length < 10 || interests.includes(i) ? toggle(interests, setInterests, i) : null} />)}</View>
         {placed ? <View style={{ marginTop: S.md }}>
           <Text style={T.h3}>{$t("app.screens.Business.where_it_runs", "Where it runs")}</Text><Text style={T.small}>{$t("app.screens.Business.nothing_chosen_all_of_india", "Nothing chosen: all of India.")}</Text>
-          {at ? null : <Field label={$t("app.screens.Business.towns", "Towns, with commas")} value={cities} onChangeText={setCities} maxLength={600} placeholder="Coimbatore, Erode" />}
+          {at ? null : <Field label={$t("app.screens.Business.towns", "Towns, with commas")} value={cities} onChangeText={setCities} maxLength={600} placeholder={$t("app.screens.Business.coimbatore_erode", "Coimbatore, Erode")} />}
           {townsNo ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{townsNo}</Text> : null}
           {rp?.enabled ? <><Row icon="pin" title={at ? at.label : $t("app.screens.Business.around_one_place", "Around one place")} sub={at ? `${km} km` : who.areas.length ? $t("app.screens.Business.areas_first", "Remove the small areas first") : undefined} onPress={() => { if (!who.areas.length) setPickAt(true); }} right={at ? <Btn small kind="ghost" title={$t("app.screens.Business.remove_place", "Remove")} onPress={() => setAt(null)} /> : undefined} />
             {at && circleOn ? <RadiusPick at={at} km={km} bg={rp.map} limits={rp} onKm={setKm} targeting={{ countries: ['IN'], interests, adultsOnly, ...narrow }} /> : null}

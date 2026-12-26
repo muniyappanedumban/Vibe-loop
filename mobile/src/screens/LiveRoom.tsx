@@ -29,6 +29,7 @@ import { mediaWords } from '../chat/callWords';
 import { LiveHelpers } from '../components/FoundParts';
 import { StageCard } from './VibeStage';
 import { CrowdLights } from '../components/engines/live27/craft';
+import { StreetDoor, StreetHost } from '../components/engines/live27/city';
 
 type Live = { id: string; title: string; mode?: 'video' | 'audio'; hostId: string; host?: { handle: string; name: string }; status: string; audience: string; startedAt: number; peakViewers?: number; url?: string; token?: string };
 const lk = () => { try { return require('livekit-client'); } catch { return null; } };
@@ -51,6 +52,7 @@ export function LiveNow({ navigation }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{(['video', 'audio'] as const).map(m => <Chip key={m} label={m === 'video' ? $t('app.screens.LiveRoom.video', 'Video') : $t('app.screens.LiveRoom.audio_room', 'Audio room')} active={mode === m} onPress={() => setMode(m)} />)}</View>
         <Btn title={$t("app.screens.LiveRoom.start_live", "Start live")} icon="live" disabled={title.trim().length < 3} onPress={start} />
       </Card>
+      {rows ? <StreetDoor navigation={navigation} /> : null}
       {rows?.length ? <DialDoor navigation={navigation} /> : null}
       {rows?.length ? rows.map(v => <Mo key={v.id} motionKey="glow.r72_glow_live_join_live_zoom" trigger={joining === v.id}><Card style={{ marginBottom: 8 }} onPress={() => { setJoining(v.id); navigation.navigate('LiveRoom', { id: v.id }); }}>
         <Row icon="live" title={v.title} sub={`${v.host?.name ?? $t('app.screens.LiveRoom.live', 'Live')} · ${v.mode === 'audio' ? $t('app.screens.LiveRoom.tag_audio', 'AUDIO') : $t('app.screens.LiveRoom.tag_live', 'LIVE')}${v.peakViewers ? ` · ${$t('app.screens.LiveRoom.at_peak', '{n} watching at peak').replace('{n}', String(v.peakViewers))}` : ''}`} /></Card></Mo>)
@@ -144,6 +146,7 @@ export function LiveRoom({ navigation, route }: any) {
         {folOn && mine && newFol > 0 ? <Mo motionKey="glow.r72_glow_live_new_follower_toast" trigger={newFol} style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{(newFol === 1 ? $t("app.screens.LiveRoom.one_new_follower", "1 new follower since you went live") : $t("app.screens.LiveRoom.n_new_followers", "{n} new followers since you went live")).replace('{n}', String(newFol))}</Text></Mo> : null}
         <StageCard id={id} host={!!mine} show={show} />
         <LiveExtras id={id} host={!!mine} show={show} fresh={tots} onTotals={t => flying.current?.total(Number(t.heart) || 0)} />
+        {mine && !ended ? <StreetHost id={id} /> : null}
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
         {(v as any)?.guest ? <Ev motionKey="glow.host_joins_guest" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.LiveRoom.you_re_a_guest_on_this_live_your_camera_", "You're a guest on this live — your camera and mic are on.")}</Text></Ev> : null}
         <Card style={{ maxHeight: 260, marginBottom: 8 }}>{stuck ? <Text style={[T.small, { marginBottom: 6, color: C.tangerine }]} accessibilityLiveRegion="polite">{$t('app.screens.LiveRoom.stuck', 'New comments are not coming in. Trying again…')}</Text> : null}<ScrollView ref={list} nestedScrollEnabled scrollEventThrottle={100} onScroll={e => { low.current = atEnd(e.nativeEvent); }} onContentSizeChange={() => { if (low.current) list.current?.scrollToEnd({ animated: !still }); }}>{msgs.length ? msgs.map(m => <Ev key={m.id} motionKey="glow.live_comments" kind="rise" when={m.at > (opened.current ?? Infinity)}><Text style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text><ReportFlag id={`livecomment:${m.id}`} mine={m.mine} /></Ev>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_comments_yet", "No comments yet.")}</Text>}</ScrollView></Card>

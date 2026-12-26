@@ -40,7 +40,7 @@ export function VibeLinkCard({ show, navigation }: { show: (m: string, err?: boo
         <CBtn small kind="coral" title={$t("app.chat.VibeLink.take_back", "Take it back")} disabled={busy} onPress={back} /></View></> : null}
     <View style={{ flexDirection: 'row' }}><CBtn small title={code ? $t("app.chat.VibeLink.again", "Make a new code") : $t("app.chat.VibeLink.make", "Make a code")} disabled={busy} onPress={make} /></View>
     <FieldRow>
-      <View style={{ flex: 1 }}><CInput label={$t("app.chat.VibeLink.enter", "Got a code?")} placeholder="ABCDE-FGH23" value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} maxLength={14} /></View>
+      <View style={{ flex: 1 }}><CInput label={$t("app.chat.VibeLink.enter", "Got a code?")} placeholder={$t("app.chat.VibeLinkCard.abcde_fgh23", "ABCDE-FGH23")} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} maxLength={14} /></View>
       <CBtn title={$t("app.chat.VibeLink.use", "Open chat")} disabled={busy || !linkCodeReady(typed)} onPress={use} /></FieldRow>
     {open.map(c => <CRow key={c.id} title={c.title} sub={$t("app.chat.VibeLink.ends", "Ends {when}").replace('{when}', dateTime(c.link!.until))} right={<CBtn small kind="coral" title={$t("app.chat.VibeLink.end", "End now")} disabled={busy} onPress={() => end(c.id)} />} />)}
   </CCard>;

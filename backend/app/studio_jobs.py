@@ -9,7 +9,7 @@ The work is done by an ENGINE. FFmpeg, Whisper and TTS binaries are downloads th
 Only the owner's own media can be a source (MediaFile.owner_id); an import is a new upload that the person says they own or have rights to.
 Admin (screen 72): BASE["studioTools"][tool] = {"on", "glow", "hush", "maxQuality", "perDay"}. Screen 73: GET /admin/studio/health.
 Ads (screen 74): a finished export marked forAds shows in the advertiser's creative library (GET /business/studio-creatives, adworks.studioCreatives OFF)."""
-import re, secrets
+import re, secrets, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -31,6 +31,7 @@ VIDEO_FORMATS, AUDIO_FORMATS, PHOTO_FORMATS, BITRATES = ("mp4", "webm", "mov"), 
 TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos", "colour", "shrink", "gif", "photo_change", "photos_pdf", "project")      # the five before the last have their own switches (studio_more.SWITCH)
 FROM_VIDEO = ("export", "cut_video", "import", "photos", "colour", "shrink", "gif"); FROM_PHOTO = ("photo_change", "photos_pdf"); MARKED = ("export", "cut_video", "colour", "shrink", "gif")
 EVERY, SPLIT_MOST, GIF_MOST, PHOTOS_MOST = (15, 30, 60, 90), 20, 15, 20
+WORKSHOP = "people3d"      # staff's 3D work lies in the same queue; people3d.py does it, and nobody's own list shows it
 DEFAULT = {t: {"on": True, "glow": True, "hush": False, "maxQuality": "4k", "perDay": 20} for t in TOOLS}
 DEFAULT["project"] |= {"hush": True, "maxQuality": "1080p", "maxMin": 10, "atOnce": 1}      # studio_project.py: how long a video may be, and how many one person has in the making
 MORE = {"maxMin": (1, 60), "atOnce": (1, 5)}
@@ -71,6 +72,9 @@ def _work(job: dict) -> dict:
         if ENGINE["name"] == "stub": raise EngineWaiting()
         from .studio_smart import look_at
         return look_at(job)
+    if job.get("type") == "tts":      # our own free voices (studio_voice.py); it needs no video engine
+        from .studio_voice import speak
+        return speak(job)
     return ENGINE["fn"](job)
 
 
@@ -103,6 +107,9 @@ def _tool(db: Session, u: M.User, tool: str, side: str) -> dict:
     return c
 
 
+class Turn(BaseModel): voice: str = Field(max_length=24); text: str = Field(min_length=1, max_length=600)
+
+
 class JobIn(BaseModel):
     type: Literal["export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos", "colour", "shrink", "gif", "photo_change", "photos_pdf"]
     src: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
@@ -115,7 +122,8 @@ class JobIn(BaseModel):
     temp: int = Field(default=0, ge=-100, le=100); tint: int = Field(default=0, ge=-100, le=100); strength: int = Field(default=100, ge=0, le=100); look: str | None = Field(default=None, max_length=60)      # colour
     size: Literal["big", "medium", "small"] | None = None      # photo_change
     srcs: list[str] | None = Field(default=None, max_length=20)      # photos_pdf: the photos, in order
-    text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=8)
+    text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=24)      # tts: the id of a voice (studio_voice.voices)
+    turns: list[Turn] | None = Field(default=None, min_length=1, max_length=16)      # tts: several people one after the other, each with a voice
     ownsRights: bool = False; forAds: bool = False; aiMade: bool = False
     watermark: Literal["brand", "custom", "none"] | None = None; title: str | None = Field(default=None, max_length=120)
 
@@ -175,7 +183,18 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
         if b.start is None or b.end is None or b.end <= b.start: raise HTTPException(400, "Choose a start before the end")
         if mf and mf.duration_sec and b.end > mf.duration_sec + 0.5: raise HTTPException(400, "The end is after the video ends")
         if b.cut == "remove" and mf and mf.duration_sec and mf.duration_sec - (min(b.end, mf.duration_sec) - b.start) < 1: raise HTTPException(400, "Leave at least a second")
-    if b.type == "tts" and not (b.text or "").strip(): raise HTTPException(400, "Write the text to read out")
+    if b.type == "tts":
+        from .ai_stop import refuse, refuse_own, spend
+        from .avatar_use import value
+        from .studio_voice import LONG, NO_VOICE, path_of, too_long, voices
+        refuse_own(u); refuse(db)
+        said = [t.text for t in b.turns] if b.turns else [b.text or ""]; most = int(value(db, u, "voiceLetters") or 1500)
+        if not all(x.strip() for x in said): raise HTTPException(400, "Write the text to read out")
+        if not voices() or not all(path_of(x or "") for x in ([t.voice for t in b.turns] if b.turns else [b.lang])): raise HTTPException(400, NO_VOICE)
+        if sum(map(len, said)) > most: raise HTTPException(400, f"Up to {most} letters in one go")
+        if too_long(said): raise HTTPException(400, LONG)
+        if (b.format or "wav") != "wav" and not can_make(b.format, "audio"): raise HTTPException(400, "This audio format can't be made yet")
+        spend(db, u, "studio_voice")
     return mf
 
 
@@ -212,10 +231,11 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
 
 
 def _add(db: Session, u: M.User, b: JobIn, run: dict, mark: dict | None) -> dict:
+    from .avatar_use import marks, mid_of
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": b.type, "src": b.src, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0,
            "params": {**b.model_dump(exclude={"type", "src", "side", "ownsRights", "forAds", "aiMade", "parts", "every"}, exclude_none=True), **run},
-           "forAds": b.forAds, "ai": b.aiMade or b.type == "tts", "watermark": mark}      # text → audio is AI-made: its label is locked on
+           "forAds": b.forAds, "ai": b.aiMade or b.type == "tts" or bool(marks(db, [mid_of(x) for x in (b.src, *(b.srcs or [])) if x])), "watermark": mark}      # text → audio is AI-made: its label is locked on
     db.add(M.KV(ns=NS, key=jid, value=job)); audit(db, u.handle, "studio.job", f"{jid} {b.type}")
     return job
 
@@ -228,9 +248,14 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
     from .studio_ffmpeg import can_make
     if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
     out = {}
-    for t in ("export", "convert_audio", "cut_video", "cut_audio", "photos", "colour", "shrink", "gif", *FROM_PHOTO):      # text to sound waits for a voice model
+    for t in ("export", "convert_audio", "cut_video", "cut_audio", "photos", "colour", "shrink", "gif", *FROM_PHOTO, "tts"):
         try: c = _tool(db, u, t, side)
         except HTTPException: continue
+        if t == "tts":      # only where one of our voices is installed
+            from .avatar_use import value
+            from .studio_voice import voices
+            if v := voices(): out[t] = {"formats": ["wav", *(x for x in ("mp3", "aac") if can_make(x, "audio"))], "voices": v, "maxLetters": int(value(db, u, "voiceLetters") or 1500)}
+            continue
         if t in FROM_PHOTO: out[t] = {"formats": ["jpg", "png", "webp"] if t == "photo_change" else ["pdf"]}; continue
         if t == "gif": out[t] = {"formats": ["gif"], "maxSec": GIF_MOST}; continue
         kind = "photo" if t == "photos" else "video" if t in ("export", "cut_video", "colour", "shrink") else "audio"
@@ -248,7 +273,7 @@ def _out(j: dict) -> dict:
 
 @router.get("/studio/jobs")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), literal_column("(kv.value ->> 'type')", String) != "project_look").order_by(kv_ms("at").desc()).limit(100))]      # looking through a file makes nothing to show
+    rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), literal_column("(kv.value ->> 'type')", String).not_in(("project_look", WORKSHOP))).order_by(kv_ms("at").desc()).limit(100))]      # looking through a file makes nothing to show
     return {"items": [_out(j) for j in sorted(rows, key=lambda j: -int(j.get("at") or 0))]}
 
 
@@ -258,7 +283,30 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if not r or r.value.get("owner") != u.id: raise HTTPException(404, "Not found")
     v = r.value
     view = link(db, v["out"], u.id) if v.get("out") else None
-    return {**_out(v), "view": view if view != v.get("out") else None}      # opens the private file for a few minutes, never stored; None while the file is still being checked
+    from .look_checks import file, film
+    return {**_out(v), **{k: v[k] for k in ("sec", "lines") if v.get(k) is not None}, **({"checks": film(v["checks"]) + file(db, v)} if v.get("checks") and v.get("status") == "done" else {}), "view": view if view != v.get("out") else None}      # opens the private file for a few minutes, never stored; None while the file is still being checked
+
+
+def _lane(lane: str | None) -> tuple:
+    t = literal_column("(kv.value ->> 'type')", String); return (t == "tts",) if lane == "voice" else (t != "tts",) if lane else ()
+
+
+def _nobodys(db: Session, j: dict, res: dict) -> None:
+    """Stopped or taken up again just as it was ready: nobody will see these files, so they go."""
+    from . import storage
+    from .avatar_keys import NS_PICTURE
+    names = []
+    for url in (res.get("out"), res.get("cover")):
+        if not url or url == j.get("src"): continue
+        name = url.split("/")[-1]; mf = db.get(M.MediaFile, name.split(".")[0])
+        if mf is None or mf.owner_id != j["owner"]: continue
+        if (k := db.get(M.KV, (NS_PICTURE, mf.id))): db.delete(k)
+        db.delete(mf); names.append(name)
+    if names: db.commit(); storage.erase(names, db); db.commit()
+
+
+
+def _others(): return literal_column("(kv.value ->> 'type')", String).is_distinct_from(WORKSHOP)
 
 
 def _requeue_lost(db: Session):
@@ -266,7 +314,7 @@ def _requeue_lost(db: Session):
     from .studio_ffmpeg import TIMEOUT
     # a batch is 4 jobs, and cutting silence runs the engine twice
     old = M.now_ms() - (8 * TIMEOUT + 600) * 1000; lost = []
-    for r in db.scalars(select(M.KV).where(*_where("status", "running")).limit(200).with_for_update(skip_locked=True)):
+    for r in db.scalars(select(M.KV).where(*_where("status", "running"), _others()).limit(200).with_for_update(skip_locked=True)):
         if int(r.value.get("startedAt") or 0) > old: continue
         t = int(r.value.get("tries") or 0) + 1; fail = t >= MAX_TRIES
         r.value = {**r.value, "tries": t, "status": "failed" if fail else "queued", "error": "It couldn't be made. Please try again." if fail else None}
@@ -280,19 +328,20 @@ def _requeue_lost(db: Session):
         settle_job(db, j)
 
 
-def run_once(db: Session, limit: int = 4) -> int:
-    """Take up to `limit` queued jobs (one server each: SKIP LOCKED) and hand them to the engine. Never holds a lock while the engine works."""
+def run_once(db: Session, limit: int = 4, lane: Literal["films", "voice"] | None = None) -> int:
+    """lane: words read aloud have their own worker, so no film ever waits for somebody's text; None takes both. Take up to `limit` queued jobs (one server each: SKIP LOCKED) and hand them to the engine. Never holds a lock while the engine works."""
     from .ai_stop import stopped
     if stopped(db): return 0
     from .studio_desk import waits
     _requeue_lost(db)
-    if waits(db): return 0      # staff stopped it, or the server is busy or nearly full: what waits stays in its place
-    rows = db.scalars(select(M.KV).where(*_where("status", "queued")).order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
+    if waits(db, lane): return 0      # staff stopped it, or the server is busy or nearly full: what waits stays in its place
+    rows = db.scalars(select(M.KV).where(*_where("status", "queued"), *_lane(lane), _others()).order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
     todo = []
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
     for j in todo:
-        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size"), **{k: res[k] for k in ("checks", "madeAt", "note", "cover") if k in res}, "progress": None}
+        res: dict = {}; began = time.monotonic()      # the jobs of a batch are made one after the other: startedAt is the same for all
+        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size"), **{k: res[k] for k in ("checks", "madeAt", "note", "cover", "sec", "lines") if k in res}, "progress": None}
         except EngineWaiting: upd = {"status": "queued", "reason": "engine_waiting"}      # nothing to run it with yet: it waits, never fails
         except Cancelled: upd = {"status": "cancelled", "doneAt": M.now_ms()}
         except CantMake as e:
@@ -303,17 +352,23 @@ def run_once(db: Session, limit: int = 4) -> int:
             upd = {"status": "queued" if t < MAX_TRIES else "failed", "tries": t, "error": None if t < MAX_TRIES else "It couldn't be made. Please try again."}
             if t >= MAX_TRIES and j["type"] != "project_look": db.add(M.Notice(user_id=j["owner"], kind="system", title="Your Studio job didn't finish", body="Please try again."))
             import logging; logging.getLogger("vibeloop.studio").warning("studio job %s failed (%s)", j["id"], type(e).__name__)
-        r = db.get(M.KV, (NS, j["id"]), with_for_update=True)
+        r = db.get(M.KV, (NS, j["id"]), with_for_update=True, populate_existing=True)
         if r and r.value.get("status") == "running" and r.value.get("startedAt") == j["startedAt"]: r.value = {**r.value, **upd}; n += upd["status"] == "done"      # taken up again meanwhile: the newer run counts
+        else: res = {**res, "lost": True}
+        if r and upd.get("reason") != "engine_waiting": r.value = {**r.value, "workSec": round(float(r.value.get("workSec") or 0) + time.monotonic() - began, 1)}      # what it really took, however it ended (studio_desk.took)
         if r:
             from .access_uses import settle; settle(db, r)
         if r and j.get("type") == "project" and r.value.get("status") in ("done", "failed", "cancelled"):
             from .studio_project import DOC
             if x := db.get(M.KV, (DOC, j["id"])): db.delete(x)
+            if upd["status"] == "done" and r.value["status"] == "done" and not (j.get("params") or {}).get("test"):
+                from .look_checks import count
+                count(db, "film", r.value.get("checks") or [])
         if r and str(j.get("type")).startswith("magic_") and r.value.get("status") in ("done", "failed"):
             from .magic_edit import settle_job
             settle_job(db, r.value)      # a failed edit is not counted and not charged
         db.commit()
+        if res.pop("lost", None): _nobodys(db, j, res)
     return n
 
 

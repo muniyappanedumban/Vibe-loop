@@ -1,3 +1,4 @@
+import { AlsoHere } from '../components/AlsoHere';
 import { t as $t } from '../lib/config';
 import { useConfig } from '../lib/config';
 // Vibe Safe (EM-14-019): scam awareness + where to report, in one place. Plain facts, real links — no fake controls.
@@ -33,6 +34,7 @@ export function VibeSafe({ navigation }: any) {
         <Row icon="bell" title={$t("app.screens.VibeSafe.lost_money_call_1930", "Lost money? Call 1930")} sub={$t("app.screens.VibeSafe.india_s_national_cyber_crime_helpline_re", "India’s national cyber-crime helpline; report fast")} onPress={() => Linking.openURL('tel:1930').catch(() => {})} />
         <Row icon="globe" title={$t("app.screens.VibeSafe.cybercrime_gov_in", "cybercrime.gov.in")} sub={$t("app.screens.VibeSafe.file_a_cyber_crime_complaint_online", "File a cyber-crime complaint online")} onPress={() => Linking.openURL('https://cybercrime.gov.in').catch(() => {})} />
       </Card>
+      <AlsoHere routes={['SafetyCentre']} navigation={navigation} />
       <Text style={[T.small, { marginBottom: 20 }]}>{$t("app.screens.VibeSafe.in_an_emergency_call_112", "In an emergency call 112.")}</Text>
     </Screen>
   );

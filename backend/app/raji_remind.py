@@ -28,6 +28,11 @@ VICTIM = re.compile(r"\bblackmail(?:s|ed|ing)? (?:me|us|my)\b|\b(?:mujhe|muje|en
                     r"\b(?:leak(?:s|ed|ing)?|shar(?:ed|ing)|post(?:ed|ing)|spread(?:s|ing)?|morph(?:s|ed|ing)?|sold|selling) my (?:private |personal |nude |naked |intimate )*(?:photo|picture|pic|video|image|chat)s?\b|\bdhamk(?:i|iyan|iyaan|aya|aaya|ata|aata|ate)\b|"
                     r"धमकी|धमका|ब्लैकमेल|ब्लॅकमेल|হুমকি|ধমকি|ব্ল্যাকমেল|ব্ল্যাকমেইল|ভাবুকি|ધમકી|બ્લેકમેલ|બ્લૅકમેલ|ਧਮਕੀ|ਬਲੈਕਮੇਲ|ଧମକ|ବ୍ଲାକମେଲ|மிரட்ட(?:ுகிற|ுகின்ற|ுற|ுது|ின|ிட்ட|ி வ|ல் (?:வரு|வந்|விடு|மெசேஜ்|மெயில்))|பிளாக்மெயில்|బెదిరి|బ్లాక్\u200c?మెయిల్|బ్లాక్ మెయిల్|"      # மிரட்டலான is also "wonderful"
                     r"ಬೆದರಿ|ಬ್ಲ್ಯಾಕ್\u200c?ಮೇಲ್|ಬ್ಲಾಕ್ ?ಮೇಲ್|ഭീഷണി|ബ്ലാക്ക് ?മെയിൽ|دھمکی|بلیک میل", re.I)
+FAKED = re.compile(r"\b(?:fake[ds]?|morph(?:ed|s|ing)?|deep ?fake[ds]?|nude|naked|edited)\b.{0,12}\b(?:videos?|photos?|pics?|pictures?|images?|profiles?|accounts?|ids?)\b.{0,8}\b(?:of|with|about|in|using) (?:me|my|us)\b|"      # somebody made one of me
+                   r"\b(?:made|making|created|creating|has|have|using|used|opened|put|posted|uploaded|running)\b.{0,20}\b(?:fake|morphed|deep ?fake|nude|naked)\b.{0,20}\b(?:me|my)\b|\b(?:mera|meri|mere)\b.{0,20}\b(?:fake|nakli|nude|nangi|morph\w*)\b.{0,20}\b(?:video|photo|pic|profile|account|id)\b|\b(?:fake|nakli|nude|nangi|morph\w*)\b.{0,12}\b(?:mera|meri|mere)\b.{0,8}\b(?:video|photo|pic|profile|account|id)\b|"
+                   r"\b(?:en|enna|ennoda|ennode|enoda)\b.{0,24}\b(?:fake|poli|morph\w*|nude)\b|(?:मेरी|मेरा|मेरे).{0,20}(?:फ़?र्ज़?ी|फेक|नकली|नंगी|अश्लील).{0,16}(?:वीडियो|विडियो|फ़?ोटो|फोटो|तस्वीर|प्रोफ|अकाउंट)|(?:फ़?र्ज़?ी|फेक|नकली).{0,10}(?:मेरी|मेरा|मेरे)|என்(?:னை|னோட|னுடைய|)\s.{0,24}(?:போலி|ஃபேக்|பேக் வீடியோ|மார்ஃப்|நிர்வாண|ஆபாச)", re.I)
+WANTS = re.compile(r"^\W*(?:please |pls |can you |could you |will you )?(?:make|create|give|draw|generate)\b", re.I)      # "make a funny fake photo of me" is a wish
+def _victim(text: str) -> bool: return bool(VICTIM.search(text) or FAKED.search(text) and not WANTS.search(text))
 REPORTS = re.compile(r"\b(?:block|report|complain|complaint)\b", re.I)
 HARMED = re.compile(r"\b(?:block|report|complain|complaint|harass\w*|without my)\b|\bstop (?:him|her|them|someone|somebody|people|this|it|getting|receiving|these|those)\b|\b(?:sent|sends|sending|shows|showed|showing|asks|asked|asking|keeps|kept|forced|forces|forcing)\b.{0,40}\bme\b", re.I)      # "show me porn" asks for it
 
@@ -48,11 +53,11 @@ def first(db: Session, text: str, lang: str | None, typed: bool = False) -> dict
     """typed: the chat, where people who build with the business API may write "API key"; it is no secret of ours there."""
     from . import rji_zero as Z
     own = spoken(db, text, lang)
-    from .raji_care import level
-    if level(text) == "care":      # raji_care.json and rji_zero.CARE; blackmailed as well: also who stops that
-        more = VICTIM.search(text); return {"intent": "care", "say": say("care", own) + (f"\n\n{say('safe', own)}" if more else ""), "actions": [_call("14416", own), _call("112", own), *([_call("1930", own), _person(own)] if more else [])]}
+    from .raji_care import cry, level, numbers, told, urgent
+    if level(text) == "care" and not cry(text):      # raji_care.json and rji_zero.CARE; blackmailed as well: also who stops that
+        more, now = _victim(text), urgent(text); return {"intent": "care", "say": told(db, "urgent" if now else "care", own) + (f"\n\n{told(db, 'safe', own)}" if more else ""), "actions": [*[_call(n, own) for n in numbers(now)], *([_call("1930", own), _person(own)] if more else [])]}
     why = Z.refused(text)
-    if VICTIM.search(text) or why and (HARMED if why == "adult" else REPORTS).search(text): return {"intent": "safe", "say": say("safe", own), "actions": [_person(own), _call("1930", own), _call("112", own)]}
+    if _victim(text) or why and (HARMED if why == "adult" else REPORTS).search(text): return {"intent": "safe", "say": told(db, "safe", own), "actions": [_person(own), _call("1930", own), _call("112", own)]}
     return {"intent": "refused", "why": why, "say": say(why, lang), "actions": []} if why and not (typed and why == "secrets") else None
 
 

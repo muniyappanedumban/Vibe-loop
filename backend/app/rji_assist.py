@@ -98,19 +98,35 @@ BASE["features"].setdefault("rajiMarks", False); META["rajiMarks"] = ("rji", "vi
 FACT = re.compile(r"\d+(?:[.,:]\d+)*|@\w+")
 
 def marks(was: str, now: str) -> list[dict]:
-    """[{op: same|change|add|gone, was, now}], word by word. Joined, the "now" parts are the new text and the "was" parts the old one."""
+    """[{op: same|change|add|gone, was, now}], word by word. Joined, the "now" parts are the new text and the "was" parts the old one, letter by letter, however long they are."""
     from difflib import SequenceMatcher
-    a, b = (re.findall(r"\s*\S+", x)[:900] for x in (was, now)); key = lambda L: [x.strip() for x in L]
+    a, b = (re.findall(r"\s*\S+|\s+$", x) for x in (was, now)); key = lambda L: [x.strip() for x in L]
+    if a == b: return [{"op": "same", "was": was, "now": now}] if was else []
+    if max(len(a), len(b)) > 900:      # too many words to compare one by one: the equal start and end, and one change between them
+        i, m = 0, min(len(a), len(b))
+        while i < m and a[i] == b[i]: i += 1
+        j = 0
+        while j < m - i and a[-1 - j] == b[-1 - j]: j += 1
+        cut = lambda L: ("".join(L[:i]), "".join(L[i:len(L) - j]), "".join(L[len(L) - j:])); x, y = cut(a), cut(b)
+        return [r for r in ({"op": "same", "was": x[0], "now": y[0]}, {"op": "change" if x[1] and y[1] else "gone" if x[1] else "add", "was": x[1], "now": y[1]}, {"op": "same", "was": x[2], "now": y[2]}) if r["was"] or r["now"]]
     return [{"op": {"equal": "same", "replace": "change", "insert": "add", "delete": "gone"}[op], "was": "".join(a[i:j]), "now": "".join(b[k:n])} for op, i, j, k, n in SequenceMatcher(None, key(a), key(b), autojunk=False).get_opcodes()]
 
 def facts_changed(was: str, now: str) -> list[str]:
     """Numbers, times and @names that are in only one of the two texts: a better spelling never changes these."""
-    return sorted(set(FACT.findall(was)) ^ set(FACT.findall(now)))[:10]
+    return sorted(set(FACT.findall(was)) ^ set(FACT.findall(now)))
 
+NO_BIG = re.compile(r"https?:|www\.|[\w-]+\.[a-z]|[@#/]|\w*@|(?:i|e)(?:phone|pad|pod|os|mail|book|bay|commerce|sim|kyc|visa)s?\b", re.I | re.A)      # a link, a tag, an address, "iPhone": never a capital at the start
+SHORT = re.compile(r"(?:\b(?:e\.g|i\.e|a\.m|p\.m|etc|vs|mr|mrs|ms|dr|st|no|rs|sr|jr|co|ltd|pvt|approx|min|max|dept|fig|vol|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)|\b[a-z]|\.\.)\.$", re.I)      # a full stop that ends no sentence
 def tidy(text: str) -> str:
     """Without a model only what is sure: a word written twice, two spaces, a space before a comma, a small letter at the start of an English sentence."""
-    t = re.sub(r"[ \t]{2,}", " ", text); t = re.sub(r" ([,.;!?])(?=\s|$)", r"\1", t); t = re.sub(r"\b(the|a|an|is|are|to|of|and|in|on|for|with|we|I|you|it|this) \1\b", r"\1", t, flags=re.I)
-    return re.sub(r"(^|[.!?] )([a-z])(?=[a-z' ])", lambda m: m[1] + m[2].upper(), t) if t.isascii() else t
+    t = re.sub(r"(?<=\S)[ \t]{2,}(?=\S)", " ", text); t = re.sub(r"(?<=\w) ([,.;!?])(?=\s|$)", r"\1", t)      # spaces at the start of a line are the person's own layout
+    t = re.sub(r"(?<!\S)(the|a|an|to|of|and|for|with|we|I|this) \1(?!\S)", r"\1", t, flags=re.I)      # "is is", "it it", "in in", "on on" and "you you" can be right
+    if not t.isascii(): return t
+    def big(m):
+        word = m[2]; before = t[:m.end(1)].rstrip()
+        if NO_BIG.match(word) or word != word.lower() or before and SHORT.search(before): return m[0]
+        return m[1] + word[0].upper() + word[1:]
+    return re.sub(r"(^|(?<=[a-z0-9)\"'][.!?]) )([a-z][^\s]*)", big, t)
 
 
 @router.post("/rji/assist")
@@ -143,9 +159,11 @@ def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Sessi
     if b.kind == "polish":
         from .realtime import feature
         if feature(db, u, "rajiMarks") is True:
-            new = r["text"] if out else tidy(text)
-            if out or new != text: r.update(available=True, text=new, marks=marks(text, new), factsChanged=facts_changed(text, new), foundBy="model" if out else "fixed rules", note=None if out else "Only what fixed rules are sure of. RAJI can't read for more right now.")
-            else: r["note"] = "Fixed rules found nothing to mark. RAJI can't read for more right now."
+            from .raji_mind_words import mine, tr
+            g = mine(db, u, text); new = r["text"] if out else tidy(text)
+            if out and (out.get("cut") or not rji_models.fits(rji_models.config(db), text) or len(new) < len(text) * .6): r["text"] = None; r["available"] = False; r["note"] = tr(g, "This text is too long to come back whole, so nothing was changed. Send a shorter part.")      # half a text must never look like a better one
+            elif out or new != text: r.update(available=True, text=new, marks=marks(text, new), factsChanged=facts_changed(text, new), foundBy="model" if out else "fixed rules", note=None if out else tr(g, "Only what fixed rules are sure of. RAJI can't read for more right now."))
+            else: r["note"] = tr(g, "Fixed rules found nothing to mark. RAJI can't read for more right now.")
     if b.kind == "reminders":                                        # times read by rule, with or without a model
         from .rji_auto import parse_when
         now = M.now_ms(); found = []

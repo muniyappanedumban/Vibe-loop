@@ -5,6 +5,7 @@ The admin types the prices (paise; from the supplier's price page, nothing is re
   traffic     GB sent from /media and /hls this month: counted only while the switch is on (before that the line says "not counted")
   transcoding minutes of video uploaded this month x the number of HLS sizes the admin expects
   TURN        voice and video call minutes this month x the bitrate below x the share of calls that need a relay
+  work        hours the server worked on films, clips and 3D people (studio_desk.took)
   SFU         group call minutes x people who joined (an upper bound: somebody who left early counts the whole call)
 Each line is quantity x price. Nothing is added to the bills on the Costs page: this is an estimate beside them.
 
@@ -28,14 +29,14 @@ router = APIRouter(tags=["costs"])
 SWITCH, NS, GB = "mediaCostModel", "mediacost", 10**9
 BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", ["admin"])
 DEFAULT = {"storagePerGBMonth": 0, "trafficPerGB": 0, "transcodePerMin": 0, "turnPerGB": 0, "sfuPerPersonMin": 0,
-           "hlsSizes": 4, "relaySharePct": 20, "voiceKbps": 40, "videoKbps": 800}
+           "workPerHour": 0, "hlsSizes": 4, "relaySharePct": 20, "voiceKbps": 40, "videoKbps": 800}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 
 class Rates(BaseModel):
     storagePerGBMonth: int = Field(ge=0, le=10_000_000, strict=True); trafficPerGB: int = Field(ge=0, le=10_000_000, strict=True)
     transcodePerMin: int = Field(ge=0, le=10_000_000, strict=True); turnPerGB: int = Field(ge=0, le=10_000_000, strict=True)
-    sfuPerPersonMin: int = Field(ge=0, le=10_000_000, strict=True); hlsSizes: int = Field(ge=1, le=8, strict=True)
+    sfuPerPersonMin: int = Field(ge=0, le=10_000_000, strict=True); workPerHour: int = Field(default=0, ge=0, le=10_000_000, strict=True); hlsSizes: int = Field(ge=1, le=8, strict=True)
     relaySharePct: int = Field(ge=0, le=100, strict=True); voiceKbps: int = Field(ge=8, le=512, strict=True); videoKbps: int = Field(ge=64, le=20_000, strict=True)
 
 class RatesIn(BaseModel):
@@ -79,6 +80,7 @@ def loop(stop):
 
 # ------------------------------------------------------------ the estimate
 def model(db: Session, month: str) -> dict:
+    from .studio_desk import took
     p = _rates(db); a, b = _span(month)
     stored = int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.scan_status != "blocked")) or 0)
     vid_s = float(db.scalar(select(func.coalesce(func.sum(M.MediaFile.duration_sec), 0)).where(M.MediaFile.kind == "video", M.MediaFile.at >= a, M.MediaFile.at < b)) or 0)
@@ -96,6 +98,7 @@ def model(db: Session, month: str) -> dict:
         {"part": "transcoding", "qty": round(vid_s / 60 * p["hlsSizes"], 1), "unit": "min", "price": p["transcodePerMin"]},
         {"part": "turn", "qty": round(relay_gb, 3), "unit": "GB", "price": p["turnPerGB"]},
         {"part": "sfu", "qty": round(sfu, 1), "unit": "person-min", "price": p["sfuPerPersonMin"]},
+        {"part": "work", "qty": round(sum(x["min"] for x in took(db, a, b)) / 60, 2), "unit": "hour", "price": p["workPerHour"]},
     ]
     for x in lines: x["cost"] = None if x["qty"] is None else round(x["qty"] * x["price"])
     return {"month": month, "lines": lines, "total": sum(x["cost"] or 0 for x in lines), "rates": p,

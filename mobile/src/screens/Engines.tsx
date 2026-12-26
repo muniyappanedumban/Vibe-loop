@@ -2,7 +2,7 @@
 // Each has its own admin switch (all OFF, backend app/social_engines.py) and is checked here, so an old link never opens one that is off.
 import React from 'react';
 import { Text } from 'react-native';
-import { useSwitch, t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import type { LiveKey } from '../lib/liveEngines';
 import { C, T } from '../theme/tokens';
 import { Card, Header, Row, Screen } from '../components/UI';
@@ -18,7 +18,7 @@ import { MirrorLens } from '../components/engines/MirrorLens';
 import { PhotoBooth } from '../components/engines/PhotoBooth';
 import { VibeDeck } from '../components/engines/VibeDeck';
 import { WeekRecap } from '../components/engines/WeekRecap';
-import { craftPages } from '../components/engines/live27/craft'; import { crowdPages } from '../components/engines/live27/crowd'; import { roadPages } from '../components/engines/live27/road'; import { shopPages } from '../components/engines/live27/shop'; import type { EnginePage } from '../components/engines/live27/page';
+import { cityPages } from '../components/engines/live27/city'; import { craftPages } from '../components/engines/live27/craft'; import { crowdPages } from '../components/engines/live27/crowd'; import { festPages } from '../components/engines/live27/fest'; import { homePages } from '../components/engines/live27/home'; import { movePages } from '../components/engines/live27/move'; import { roadPages } from '../components/engines/live27/road'; import { shopPages } from '../components/engines/live27/shop'; import type { EnginePage } from '../components/engines/live27/page';
 const K = 'app.screens.Engines.';
 export type { EnginePage };
 const live = (key: LiveKey, title: string, sub: string, icon: any): EnginePage => ({ key, title, sub, icon, page: LivePhoto });
@@ -60,10 +60,11 @@ export const enginePages = (): EnginePage[] => [
   live('sceneWords', $t(K + 'live_sceneWords', 'A scene from one line'), $t(K + 'live_sceneWords_sub', 'Write one line and see the place'), 'text'),
   { key: 'weekAura', title: $t(K + 'live_weekAura', 'Your week as a glow'), sub: $t(K + 'live_weekAura_sub', 'Loud days burn, calm days breathe'), icon: 'spark', page: WeekAura },
   { key: 'livingTicket', title: $t(K + 'live_livingTicket', 'Shiny travel keepsake'), sub: $t(K + 'live_livingTicket_sub', 'A ticket you saved, to tilt and tear'), icon: 'bookmark', page: LivingTicket },
-  ...crowdPages(), ...shopPages(), ...roadPages(), ...craftPages(),
+  ...crowdPages(), ...shopPages(), ...roadPages(), ...craftPages(), ...festPages(), ...homePages(), ...cityPages(), ...movePages(),
 ];
-function Page({ e, ...p }: any) { const on = useSwitch(e.key); const Body = e.page; return <Screen scroll={!e.own}><Header title={e.title} />{on ? <Body {...p} engine={e.key} /> : <OffNote text={$t(K + 'off', 'It opens here when it is switched on.')} />}</Screen>; }
-function Line({ e, navigation }: { e: EnginePage; navigation: any }) { return useSwitch(e.key) ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
+const useOn = (e: EnginePage) => useConfig(c => [e.key, ...(e.needs ?? [])].every(k => (c.cfg.features as any)?.[k] === true));      // with every switch it stands on, as the server asks
+function Page({ e, ...p }: any) { const on = useOn(e); const Body = e.page; return <Screen scroll={!e.own}><Header title={e.title} />{on ? <Body {...p} engine={e.key} /> : <OffNote text={$t(K + 'off', 'It opens here when it is switched on.')} />}</Screen>; }
+function Line({ e, navigation }: { e: EnginePage; navigation: any }) { return useOn(e) ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
 export function Engines({ navigation, route }: any) {
   const all = enginePages(); const e = all.find(x => x.key === route?.params?.kind); if (e) return <Page key={e.key} e={e} navigation={navigation} route={route} />;
   return <Screen><Header title={$t(K + 'title', 'Fun with photos and friends')} /><Text style={[T.small, { color: C.inkSoft, marginBottom: 8 }]}>{$t(K + 'why', 'Small things to make and play. Nothing is posted until you say so.')}</Text><Card>{all.map(x => <Line key={x.key} e={x} navigation={navigation} />)}</Card></Screen>;

@@ -25,6 +25,7 @@ CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),  
          ("track_link", "get", "/t/no-such-link", None),      # shared order/ride tracking page (vibeloop10)
          ("track_link", "post", "/t/no-such-link", {"password": ""}),
          ("site_form", "post", "/_site/s/no-such-site/form", {"name": "A", "contact": "a@b.in", "message": "Hello there"}),      # LoopVib Sites contact form (vibeloop9)
+         ("public_festival", "get", "/public/festival", None),      # the day's line on the website's home page (LoopVib15, 26 Dec)
          ("help_vote", "post", "/public/help/ask/vote", {"slug": "pay", "helpful": True})]      # Ask LoopVib was-this-helpful (vibeloop8 fold)      # R111a registered business name (vibeloop3; CE 2 Dec: new public bucket)
 
 @pytest.mark.parametrize("bucket,method,url,body", CALLS, ids=[c[2].split("?")[0] for c in CALLS])

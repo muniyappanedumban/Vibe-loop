@@ -46,8 +46,11 @@ def test_admin_off_wins(client, admin, riya):
 def test_crop_song_and_video_to_audio(client, admin, riya):
     cfg(client, admin, {"features": {"soundClips": True}})
     song = _file("clipsong0000000000000001", "audio")
+    from app.avatar_use import VOICE, mark, marks, mid_of
+    with SessionLocal() as db: mark(db, "usr_riya", mid_of(song), VOICE); db.commit()
     r = client.post("/sounds/clip", headers=riya, json={"mediaUrl": song, "start": 1, "end": 4})
     assert r.status_code == 200, r.text; d = r.json()
+    with SessionLocal() as db: assert marks(db, [mid_of(d["mediaUrl"])]) == {VOICE}      # a piece of a made voice is a made voice
     assert d["mediaUrl"].endswith(".m4a") and not d["fromVideo"] and 2.5 <= (d["durationSec"] or 0) <= 3.5
     vid = _file("clipvid00000000000000001", "video")
     r = client.post("/sounds/clip", headers=riya, json={"mediaUrl": vid, "start": 0, "end": 5}); assert r.status_code == 200, r.text
