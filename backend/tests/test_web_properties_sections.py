@@ -29,7 +29,8 @@ def test_switched_off_parts_are_named(client, monkeypatch):
 
 def test_the_new_look_is_off_by_default_and_only_on_the_website(client, monkeypatch):
     """landingRing (owner 26 Dec): the website's server learns it here, and the page from /app-config; no other site wears it."""
-    assert BASE["features"]["landingRing"] is False
+    assert BASE["features"]["landingRing"] is True      # owner 27 Dec: ON; the admin can still switch it off
+    monkeypatch.setitem(BASE["features"], "landingRing", False); cache.clear()
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
     monkeypatch.setattr(W, "state", lambda db: {k: {"key": k, "label": k, "url": f"https://{k}.vibeloop.example", "enabled": True} for k in ("landing", "web")})
     assert all("ring" not in p for p in client.get("/web-properties").json())

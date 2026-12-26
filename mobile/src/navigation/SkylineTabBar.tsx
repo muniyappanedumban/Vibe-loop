@@ -19,6 +19,7 @@ import { BrandRing } from '../components/BrandMark';
 const OWN_ICON: Record<string, IconName> = { home: 'home', watch: 'play', me: 'user', talks: 'chat', moods: 'wave', calls: 'mic', Home: 'home', Feed: 'home', Motion: 'play', Watch: 'play', Flicks: 'play', Profile: 'user', Me: 'user', Talks: 'chat', Chats: 'chat', Chat: 'chat', Moods: 'spark', Calls: 'mic', Circle: 'users', Explore: 'compass', Search: 'search', Shop: 'shop', Notifications: 'bell' };
 const ownIcon = (k: string): IconName => OWN_ICON[k] ?? OWN_ICON[k.replace(/Tab$/, '')] ?? 'spark';
 import type { useSkyline } from '../theme/skylineHooks';
+import { mainOf } from '../theme/skyline';
 
 export type SkyTab = { key: string; name: string; label: string; icon: IconName; focused: boolean; onPress: () => void; centre?: boolean;
   /** a module's own icon set (Hush: ChatIcon) */ iconEl?: (color: string, size: number) => React.ReactNode; /** unread count */ badge?: number };
@@ -33,13 +34,13 @@ export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: str
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 14), flexDirection: left ? 'row-reverse' : 'row', justifyContent: 'center', gap: 10 }]}>
       {/* Round D (owner 19 Dec): a slim pill with an icon and a small word per place, the chosen one in a blue circle; Make is a blue round button with the Sun ring */}
       <View style={[st.own, { borderRadius: 30 }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
-        {items.map(t => { const tint = t.focused ? c.onAccent : c.inkSoft; return <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={st.ownItem}>
-          <View style={[st.ownDot, t.focused ? { backgroundColor: c.accent } : null]}>{t.iconEl ? t.iconEl(tint, 20) : <Icon name={t.icon ?? ownIcon(t.key)} size={20} color={tint} />}</View>
+        {items.map(t => { const tint = t.focused ? mainOf(c).ink : c.inkSoft; return <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={st.ownItem}>
+          <View style={[st.ownDot, t.focused ? { backgroundColor: mainOf(c).fill } : null]}>{t.iconEl ? t.iconEl(tint, 20) : <Icon name={t.icon ?? ownIcon(t.key)} size={20} color={tint} />}</View>
           {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}{/* owner 19 Dec: icons only; the word is the accessibility name. The mark lies over the tab: in the flow it pushed the chosen icon up */}
           {t.badge ? <View style={[st.badge, { top: 0, right: 6, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>; })}
       </View>
-      <TourSpot id="glow.make"><Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, sky.mode === 'light' ? shadow.cta : null]}>
-        {make.icon ? <Icon name={make.icon} size={26} color={c.onAccent} /> : <BrandRing size={30} />}</LinearGradient></Pressable></TourSpot>
+      <TourSpot id="glow.make"><Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={mainOf(c).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, sky.mode === 'light' ? shadow.cta : null]}>
+        {make.icon ? <Icon name={make.icon} size={26} color={mainOf(c).ink} /> : <BrandRing size={30} />}</LinearGradient></Pressable></TourSpot>
     </View>
   </>);
 }
@@ -61,8 +62,8 @@ export function SkylineTabBar({ sky, items, onVideo }: { sky: Sky; items: SkyTab
         {glass && Platform.OS !== 'web' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.hero, overflow: 'hidden' }]}><View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: 0.78 }]} /><GlassBlur blur={glass.blur} /><View style={[StyleSheet.absoluteFill, { backgroundColor: glass.fill }]} /></View> : null}
         {items.map(t => { const tint = onVideo ? (t.focused ? '#fff' : 'rgba(255,255,255,0.72)') : !t.focused ? c.inkSoft : glass ? c.onAccent : c.accent; /* glass: the chosen tab is a filled pill like a chosen chip; two light tints on frost looked the same */ return t.centre ? (
           <Pressable key={t.key} onPress={() => { setMake(n => n + 1); t.onPress(); }} accessibilityRole="button" accessibilityLabel={say(t.label)} style={st.centreWrap}>
-            <Ev motionKey="glow.make_button" kind="pop" when={make > 0} trigger={make}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.centre, { borderRadius: radius.tile }, sky.mode === 'light' ? shadow.cta : null]}>
-              <Icon name="plus" size={24} color={c.onAccent} stroke={2.2} />
+            <Ev motionKey="glow.make_button" kind="pop" when={make > 0} trigger={make}><LinearGradient colors={mainOf(c).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.centre, { borderRadius: radius.tile }, sky.mode === 'light' ? shadow.cta : null]}>
+              <Icon name="plus" size={24} color={mainOf(c).ink} stroke={2.2} />
             </LinearGradient></Ev>
           </Pressable>
         ) : (

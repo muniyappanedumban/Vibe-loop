@@ -1,10 +1,11 @@
-"""Friend rings (features.friendRings, OFF): GET /friends says on which day each side last wrote to the other; without the switch it says nothing new."""
+"""Friend rings (features.friendRings, ON since 27 Dec): GET /friends says on which day each side last wrote to the other; without the switch it says nothing new."""
 from app.config_resolver import BASE
 from app.routes_micro import today
 from tests.conftest import login
 
 def test_each_half_is_what_that_person_did(client, riya, monkeypatch):
     f = lambda h: {x["id"]: x for x in client.get("/friends", headers=h).json()["friends"]}
+    monkeypatch.setitem(BASE["features"], "friendRings", False)
     mine = f(riya); assert mine and all("wrote" not in x for x in mine.values())
     monkeypatch.setitem(BASE["features"], "friendRings", True)
     conv = next(c for c in client.get("/conv", headers=riya).json() if c["id"] == "cv_u1"); assert not conv["group"]

@@ -14,5 +14,5 @@ test('in glass the composer and their bubbles are glass, and the ground shows th
 test('the encryption line and the times use the mode\'s soft ink', () => { assert.ok(s.includes('skySt && { color: skySt.c.inkSoft }')); assert.ok(s.includes('skyC?.inkSoft ?? CC.inkSoft')); });
 test('phone recheck 13 Dec: the time under a bubble clears the reaction; dark keeps readable words on the gradient', () => {
   assert.ok(s.includes('marginTop: Object.keys(reacts).length ? 18 : 2') && s.includes("skyG && isDark('chat') ? DEEP_SENT"));
-  const ui = __RFS(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.ok(ui.includes("kind === 'prism' ? sky.c.onAccent"));
+  const ui = __RFS(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.ok(ui.includes("kind === 'prism' ? mainOf(sky.c).ink"));
 });

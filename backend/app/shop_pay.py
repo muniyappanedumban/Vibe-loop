@@ -532,7 +532,7 @@ def settle(db: Session, o: O, p: P) -> SE | None:
     diff = [(a, p.store_id if a == OWED_TO else None, now_.get(a, 0) - had.get(a, 0)) for a in {*now_, *had}]
     if sum(d for *_, d in diff): log.error("shop money of %s doesn't add up: %s", p.id, diff); raise HTTPException(500, "The sums of this order don't add up. Nothing was booked")
     if any(d for *_, d in diff): post(db, "shop_settle", diff, f"shopset:{p.id}:{n}", p.id, o.number, test_mode(db, o))
-    comes = old.get("comes") or M.now_ms() + settle_days(db, v, db.get(S.ShopStore, p.store_id)) * DAY
+    comes = old.get("comes") or money_sending.next_day(money_sending.days_of(db, "store", p.store_id), M.now_ms() + settle_days(db, v, db.get(S.ShopStore, p.store_id)) * DAY)
     sums = {**x, "comes": comes, "booked": now_, "times": n, "sent": sent, "cashWith": cash, "till": _till(db, o), "test": test_mode(db, o)}; left = x["toStore"] - sent
     if row: row.sums, row.amount, row.state = sums, left, row.state if row.state == "held" else "paid" if sent and not left else "ready" if sent else row.state
     else: row = SE(part_id=p.id, store_id=p.store_id, sums=sums, amount=left, state="waiting"); db.add(row)
@@ -658,21 +658,30 @@ def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
 @router.get("/shop/stores/{sid}/money")
 def store_money(sid: str, cursor: int | None = None, limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .shop_base import store_of
-    store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid))
+    store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid)); more = sum(f.value["n"] for f in money_sending.fixes(db, "store", sid))
     rows = list(db.execute(select(SE, O.number).join(P, P.id == SE.part_id).join(O, O.id == P.order_id).where(SE.store_id == sid, *([SE.at < cursor] if cursor else [])).order_by(SE.at.desc()).limit(limit)))
-    return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now, "next": rows[-1][0].at if len(rows) == limit else None,
+    return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now + more, "next": rows[-1][0].at if len(rows) == limit else None,
             "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "storePays", "toStore", "sent")}} for x, n in rows]}
+
+NO_BANK = "Their bank account or UPI ID isn't checked yet. Check it on Payouts, then send"
+def bank_ok(db: Session, uid: str) -> bool:
+    """Were this person's payout details checked by our staff (payouts.py, the one place for it)? The only way round is the one that was there: finance switches the check off for everyone, with two people."""
+    from .payouts import kyc_ok
+    return kyc_ok(db, uid)
 
 def send(db: Session, store_id: str, ref: str, by: str) -> int:
     """Everything that is ready for this store went out together: released by the payment company, or sent by hand for cash our delivery people took. What the store owes us is counted off first; an order with an open complaint waits."""
-    lock(db, f"send:{store_id}"); rows = ready_rows(db, store_id, True); n = sum(x.amount for x in rows)
+    lock(db, f"send:{store_id}"); rows = ready_rows(db, store_id, True); test = bool(rows) and all((x.sums or {}).get("test") for x in rows); fs = [] if test else money_sending.fixes(db, "store", store_id, True); n = sum(x.amount for x in rows) + sum(f.value["n"] for f in fs)      # a correction is real money: never beside test orders
     if n <= 0: raise HTTPException(409, "Nothing is ready to send")
+    if h := money_sending.held(db, "store", store_id): raise HTTPException(409, f"All money of this store is held: {h['why']}")
     if (no := too_small(db, n)) and db.get(S.ShopStore, store_id).state == "open": raise HTTPException(409, no)      # a store that closed gets its last money, however small
-    if len({bool((x.sums or {}).get("test")) for x in rows}) > 1: raise HTTPException(409, "Test orders and real ones are mixed here. Hold the test ones first")
-    if db.scalar(select(SE.id).where(SE.ref == ref).limit(1)): raise HTTPException(409, "This reference was used before")
+    if not test and any((x.sums or {}).get("test") for x in rows): raise HTTPException(409, "Test orders and real ones are mixed here. Hold the test ones first")
+    if by != "sandbox" and not bank_ok(db, db.get(S.ShopStore, store_id).owner_id): raise HTTPException(409, NO_BANK)      # sandbox: pretended money of the test server only
+    if db.scalar(select(SE.id).where(SE.ref == ref).limit(1)) or money_sending.sent_row(db, "store", store_id, ref): raise HTTPException(409, "This reference was used before")
     online_ = sum(x.amount for x in rows if x.sums.get("cashWith") == "gateway" and x.sums.get("till") != "bank")      # paid to our own UPI ID: it goes out of our bank, as the cash does
+    money_sending.keep(db, "store", store_id, ref, by, [[x.id, x.amount] for x in rows], fs, online_, test)
     for x in rows: x.sums = {**x.sums, "sent": x.sums.get("sent", 0) + x.amount, "sentAt": M.now_ms()}; x.amount, x.state, x.ref = 0, "paid", ref
-    post(db, "shop_payout", [(OWED_TO, store_id, n), ("gateway_clearing", None, -online_), ("bank", None, online_ - n)], f"shopsend:{store_id}:{ref}", store_id, ref, bool(rows[0].sums.get("test")), by); s = db.get(S.ShopStore, store_id)
+    post(db, "shop_payout", [(OWED_TO, store_id, n), ("gateway_clearing", None, -online_), ("bank", None, online_ - n)], f"shopsend:{store_id}:{ref}", store_id, ref, test, by); s = db.get(S.ShopStore, store_id)
     db.add(M.Notice(user_id=s.owner_id, kind="payment", title="Money sent to your store", body=f"₹{PA.rupees(n)}, reference {ref}", route="ShopStoreMoney", params={"id": store_id})); db.flush(); return n
 
 
@@ -685,20 +694,38 @@ def driver_rows(db: Session, uid: str | None, a: int, b: int) -> list[dict]:
     every = int(settings(db)["driverDays"] or 0); own: dict = {}; now = M.now_ms(); held = set(db.scalars(complaint()))
     js = list(db.execute(select(J.id, J.driver_id, J.order_ref, J.pay_paise, J.over_at, E.memo, J.store_id).outerjoin(E, E.idem == "shopjob:" + J.id).where(J.state == "delivered", J.over_at >= a, J.over_at < b, *([J.driver_id == uid] if uid else [J.driver_id.is_not(None)])).order_by(J.over_at).limit(20_000)))
     for sid in {x[6] for x in js if x[6]}: own[sid] = near(db, "driverDays", s) if (s := db.get(S.ShopStore, sid)) else None      # other days for one store or place
-    wait = lambda sid: (every if own.get(sid) is None else own[sid]) * DAY  # noqa: E731
-    return [{"id": i, "driver": d, "job": i[-8:].upper(), "at": t, "earned": n, "comes": t + wait(sid), "state": "Sent" if m else "Waits for a complaint" if o in held else "Not set" if n is None else "Ready" if t + wait(sid) <= now else "Coming", "reference": m or ""} for i, d, o, n, t, m, sid in js]
+    on_ = money_sending.days_of(db, "driver"); came = lambda t, sid: money_sending.next_day(on_, t + (every if own.get(sid) is None else own[sid]) * DAY)  # noqa: E731
+    again = money_sending.turns(db, uid); memo = dict(db.execute(select(E.idem, E.memo).where(E.idem.in_([f"shopjob:{i}:{k}" for i, k in again.items()]))).all()) if again else {}      # the pay came back from the bank: only what was sent after that counts
+    out = []
+    for i, d, o, n, t, m, sid in js:
+        if i in again: m = memo.get(f"shopjob:{i}:{again[i]}")
+        c = came(t, sid); out.append({"id": i, "driver": d, "job": i[-8:].upper(), "at": t, "earned": n, "comes": c, "state": "Sent" if m else "Waits for a complaint" if o in held else "Not set" if n is None else "Ready" if c <= now else "Coming", "reference": m or ""})
+    return out
 
 def send_driver(db: Session, uid: str, ref: str, by: str) -> int:
     """Everything that is ready for this delivery person was sent. Never less because of a penalty: earned money is always released."""
-    lock(db, f"senddriver:{uid}"); rows = [x for x in driver_rows(db, uid, 0, M.now_ms() + 1) if x["state"] == "Ready" and x["earned"]]; n = sum(x["earned"] for x in rows)
-    if not rows: raise HTTPException(409, "Nothing is ready to send")
+    lock(db, f"senddriver:{uid}"); rows = [x for x in driver_rows(db, uid, 0, M.now_ms() + 1) if x["state"] == "Ready" and x["earned"]]; fs = money_sending.fixes(db, "driver", uid, True); more = sum(f.value["n"] for f in fs); n = sum(x["earned"] for x in rows) + more
+    if n <= 0: raise HTTPException(409, "Nothing is ready to send")
     if len(ref.strip()) < 4: raise HTTPException(422, "Write the reference")
+    if h := money_sending.held(db, "driver", uid): raise HTTPException(409, f"All money of this person is held: {h['why']}")
+    if not bank_ok(db, uid): raise HTTPException(409, NO_BANK)
     if (no := too_small(db, n)) and (w := db.get(M.User, uid)) and not w.suspended and SA.live(db, "shopDrivers"): raise HTTPException(409, no)
+    if money_sending.sent_row(db, "driver", uid, ref): raise HTTPException(409, "This reference was used before")
     from .models_shop_drivers import ShopJob as J
-    tests = set(db.scalars(select(J.id).join(P, P.id == J.order_ref).join(O, O.id == P.order_id).join(M.Order, M.Order.id == O.pay_order_id).where(J.id.in_([x["id"] for x in rows]), M.Order.test_mode.is_(True))))
+    tests = test_jobs(db, [x["id"] for x in rows]); turn = money_sending.turns(db, uid)
     held = set(db.scalars(select(J.id).join(P, P.id == J.order_ref).join(O, O.id == P.order_id).join(M.Order, M.Order.id == O.pay_order_id).where(J.id.in_([x["id"] for x in rows]), O.pay_way.not_in(("cash", "seller_upi")), M.Order.provider != "upi_direct")))      # the payment company has this money; everything else goes out of our bank
-    for x in rows: post(db, "shop_job_pay", [(CARRY, None, x["earned"]), ("gateway_clearing" if x["id"] in held else "bank", None, -x["earned"])], f"shopjob:{x['id']}", uid, ref, x["id"] in tests, by)
+    kept = []
+    for x in rows:
+        k = turn.get(x["id"], 0); till = "gateway_clearing" if x["id"] in held else "bank"; kept.append([x["id"], x["earned"], till, k])
+        post(db, "shop_job_pay", [(CARRY, None, x["earned"]), (till, None, -x["earned"])], f"shopjob:{x['id']}" + (f":{k}" if k else ""), uid, ref, x["id"] in tests, by)
+    if more: post(db, "shop_fix_pay", [("driver_payable", uid, more), ("bank", None, -more)], f"shopfixpay:{uid}:{ref}"[:120], uid, ref, False, by)
+    money_sending.keep(db, "driver", uid, ref, by, kept, fs, 0, bool(rows) and len(tests) == len(rows))
     db.add(M.Notice(user_id=uid, kind="payment", title="Your money was sent", body=f"₹{PA.rupees(n)}, reference {ref}", route="ShopDriverMoney")); db.flush(); return n
+
+def test_jobs(db: Session, ids: list[str]) -> set[str]:
+    """Which of these jobs were for a test payment."""
+    from .models_shop_drivers import ShopJob as J
+    return set(db.scalars(select(J.id).join(P, P.id == J.order_ref).join(O, O.id == P.order_id).join(M.Order, M.Order.id == O.pay_order_id).where(J.id.in_(ids or [""]), M.Order.test_mode.is_(True))))
 
 def driver_pay(db: Session, *, where: dict, km: float | None, grams: int = 0, goods: int = 0) -> int | None:
     """What a delivery person gets for this delivery, by the admin's rule "driver_pay" (desk Delivery people's fees). Kept on the job when it is made, so a later rule changes nothing. None: not set."""
@@ -785,7 +812,7 @@ def sweep(db: Session) -> dict:
     if sandbox.enabled():      # local and test server only: the pretended payment company releases test money by itself
         for sid in list(db.scalars(select(SE.store_id).where(SE.state == "ready").distinct().limit(500))):
             ids = ready_rows(db, sid)
-            if ids and all(x.sums.get("test") for x in ids) and (m := sum(x.amount for x in ids)) > 0 and not too_small(db, m): send(db, sid, sandbox.ref("SH", ",".join(sorted(x.id + str(x.sums.get("times")) for x in ids))), "sandbox")
+            if ids and not money_sending.held(db, "store", sid) and all(x.sums.get("test") for x in ids) and (m := sum(x.amount for x in ids)) > 0 and not too_small(db, m): send(db, sid, sandbox.ref("SH", ",".join(sorted(x.id + str(x.sums.get("times")) for x in ids))), "sandbox")
     db.commit()
     from .shop_fee_papers import sweep as fee_papers
     n["feePapers"] = fee_papers(db); return n
@@ -903,6 +930,7 @@ def loop(stop) -> None:
             with SessionLocal() as db: sweep(db)
         except Exception: log.exception("shop money clock")
 
+from . import money_sending  # noqa: E402  sending days, holds, corrections, payments that came back, questions
 from . import shop_pay_desks, shop_banner_money, code_desk  # noqa: E402,F401  the admin's desks, and the prices of banners
 
 
