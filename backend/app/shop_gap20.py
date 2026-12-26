@@ -121,13 +121,16 @@ def _desk(db: Session, a: M.User) -> None:
 
 @router.get("/admin/shop/fee-rules/clashes")
 def clashes(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
-    _desk(db, a); now = M.now_ms(); seen: dict = {}; out = []
+    _desk(db, a); return {"clashes": clash_rows(db, M.now_ms())}
+
+def clash_rows(db: Session, now: int) -> list[dict]:
+    seen: dict = {}; out = []
     for r in B.fee_rules(db):
         if not MO._live(r, now): continue
         k = (r["kind"], repr(sorted((x, sorted(v) if isinstance(v, (list, tuple)) else v) for x, v in (r.get("scope") or {}).items())), repr(r.get("hours")), repr(r.get("days")))
         if k in seen: out.append({"kind": r["kind"], "scope": r.get("scope") or {}, "rules": [seen[k], r["id"]], "counts": max(seen[k], r["id"])})
         else: seen[k] = r["id"]
-    return {"clashes": out}
+    return out
 
 class TryIn(BaseModel):
     kind: str = Field(max_length=16); where: dict = Field(default_factory=dict); base: int = Field(0, ge=0, le=10**10); metres: int = Field(0, ge=0, le=10**7); grams: int = Field(0, ge=0, le=10**8)

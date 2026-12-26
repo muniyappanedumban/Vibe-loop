@@ -3,9 +3,10 @@
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { t as $t, useFeature } from '../lib/config';
+import { t as $t, useFeature, useSwitch } from '../lib/config';
+import { BrandRing } from './BrandMark';
 import { C } from '../theme/tokens';
 import { Fx, useMotion } from '../lib/motion';
 
@@ -21,7 +22,16 @@ export function RajiOrb({ size = 86 }: { size?: number }) {
 
 export function RajiHero({ title, sub, onAsk }: { title: string; sub: string; onAsk: (q: string) => void }) {
   const asks = [$t('app.raji.c.ask1', 'Plan my Saturday'), $t('app.raji.c.ask2', 'Reply to my messages'), $t('app.raji.c.ask3', 'Find coffee near me')];
-  if (useFeature('lookCompact')) return <View style={{ marginBottom: vsp(8) }}>
+  const loop = useSwitch('loopLook'), compact = useFeature('lookCompact'), mo = useMotion('both.raji_orb_breath'), { width, height } = useWindowDimensions(), ring = height < 700 || width < 350 ? 120 : 200;
+  // LoopVib look (package, 27 Dec): the ring alone in the middle, one sentence, and the questions as pills. It moves only while the motion setting and the phone allow it.
+  if (loop) return <View style={{ alignItems: 'center', gap: vsp(20), paddingVertical: vsp(24) }}>
+    <Fx on={mo} kind="float" loop><BrandRing size={ring} line={C.violet} /></Fx>
+    <View style={{ alignItems: 'center', gap: 6 }}><Text accessibilityRole="header" style={{ color: C.ink, fontSize: vfs(ring === 200 ? 34 : 26), lineHeight: vfs(ring === 200 ? 42 : 34), fontWeight: '800', textAlign: 'center' }}>{$t('app.raji.c.loop_line', 'Say it. I do it. You decide.')}</Text>
+      <Text style={{ color: C.inkSoft, fontSize: vfs(15), lineHeight: 22, textAlign: 'center' }}>{`${title}. ${sub}`}</Text></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: vsp(8) }}>{asks.map(q => <Pressable key={q} accessibilityRole="button" onPress={() => onAsk(q)} style={{ minHeight: 44, paddingHorizontal: vsp(16), paddingVertical: 8, borderRadius: 40, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
+      <Text style={{ color: C.ink, fontSize: vfs(15), fontWeight: '600' }}>{q}</Text></Pressable>)}</View>
+  </View>;
+  if (compact) return <View style={{ marginBottom: vsp(8) }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(12), padding: vsp(12), borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
       <RajiOrb size={48} /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: C.ink, fontSize: vfs(17), fontWeight: '800' }}>{title}</Text><Text style={{ color: C.inkSoft, fontSize: vfs(13), marginTop: 2 }}>{sub}</Text></View></View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: vsp(8), marginTop: vsp(8) }}>{asks.map(q => <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} key={q} accessibilityRole="button" onPress={() => onAsk(q)}
