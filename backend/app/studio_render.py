@@ -389,6 +389,7 @@ def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, ext
         from .wm_copy import AT
         inp += ["-protocol_whitelist", "file", "-i", mark[0]]; g.append(f"{v}[{n}:v]overlay={AT[mark[1]]}[vm]"); v = "[vm]"; n += 1
     if label: inp += ["-protocol_whitelist", "file", "-i", label["path"]]; g.append(f"{v}[{n}:v]overlay={label['x']}:{label['y']}[vs]"); v = "[vs]"; n += 1      # the small word lies over everything, the whole film
+    from .cutroom import LOUDNORM
     a, low, plain = "[0:a]", [], []
     for k, s in enumerate(sounds):
         d = s["until"] - s["at"]; inp += [*(["-stream_loop", "-1"] if s["again"] else []), "-ss", f"{s['from']:.3f}", "-t", f"{d:.3f}", *SF.ONLY, "-i", s["path"]]
@@ -400,7 +401,7 @@ def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, ext
         from .timeline_render import duck_filter
         g += [f"{a}asplit=2[said][key]", "".join(low) + f"amix=inputs={len(low)}:normalize=0[bed]", duck_filter("normal")]; a = "[said]"; plain = ["[ducked]", *plain]
     if plain: g.append(a + "".join(plain) + f"amix=inputs={1 + len(plain)}:duration=first:dropout_transition=0:normalize=0[mix]"); a = "[mix]"
-    g.append(f"{a}{'loudnorm=I=-14:TP=-1.5:LRA=11,' if p.even else 'alimiter=limit=0.95,'}aresample={ARATE},apad,atrim=duration={total:.4f}[ao]")
+    g.append(f"{a}{LOUDNORM + ',' if p.even else 'alimiter=limit=0.95,'}aresample={ARATE},apad,atrim=duration={total:.4f}[ao]")
     g.append(f"{v}{f'fps={fps},' if fps != FPS else ''}format=yuv420p[vo]")
     return [*inp, "-filter_complex", ";".join(g), "-map", "[vo]", "-map", "[ao]", "-map_metadata", "-1", "-t", f"{total:.4f}", *enc, *(sound or ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]), out]
 

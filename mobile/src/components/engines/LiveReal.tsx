@@ -6,6 +6,7 @@ import { call, useSession } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
 import { shownLang } from '../../lib/config';
 import { bakeFrag, PLAIN } from '../../lib/glBake';
+import { madeFrom } from '../../lib/mineMark';
 import { monthsOf, weekOf, type Photo } from '../../lib/liveReal';
 import { date } from '../../lib/locale';
 import { picture } from '../../lib/picture';
@@ -45,7 +46,8 @@ export function VoiceSculpture({ levels, sec, at }: { levels: number[]; sec: num
 
 const fits = (s: string): string => { if (s.length >= 4e6) throw new Error(); return s; };   // the page takes no longer text (g_craft.js, photo1)
 /** A picture as text for the page: `side` is how wide it is needed. The server may give the whole photo (mediaSizes OFF), so it is made small here on the phone. */
-export async function small(url: string, side = 130): Promise<string> {
+export const small = async (url: string, side = 130): Promise<string> => madeFrom(await smaller(url, side), url);
+async function smaller(url: string, side: number): Promise<string> {
   const from = picture(url, side), most = Math.max(320, side * 2);
   if (Platform.OS === 'web') { const b = await (await fetch(from)).blob(), U = (globalThis as any).URL, o = U.createObjectURL(b);
     try { return fits((await bakeFrag(o, 0, 0, PLAIN, {}, most)).uri); } catch { /* as it came */ } finally { U.revokeObjectURL(o); }

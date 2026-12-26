@@ -137,7 +137,8 @@ def _set(jid: str, **kv):
     finally: db.close()
 
 
-LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11"  # #299: one consistent level for every mixed export
+# #299: one consistent level for every mixed export. Under 3 seconds of pure silence loudnorm gives numbers that are none, and the sound encoder stops: those become silence, every other value goes through as it is.
+LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11,aeval='if(lt(abs(val(ch)),16),val(ch),0)':c=same"
 
 
 def seconds(path: str) -> float | None:

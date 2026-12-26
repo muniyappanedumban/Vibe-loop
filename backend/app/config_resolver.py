@@ -227,6 +227,7 @@ from .handy_keys import NEW_KEYS as _HK   # Handy answers, owner's yes 26 Dec (v
 for _k in _HK: BASE["features"].setdefault(_k, False)
 from .engines27 import NEW_KEYS as _E27   # the live engines of 26 Dec (LoopVib15), all OFF
 for _k in _E27: BASE["features"].setdefault(_k, False)
+BASE["features"].setdefault("avatarWorkshop", False)     # LoopVib15: staff have invented 3D people drawn by a program the owner puts on the server (people3d.py)
 BASE["features"].setdefault("myAvatar", False)     # owner 26 Dec (LoopVib15): a person's own avatar from their own photo, worked out on the phone (my_avatar.py)
 BASE["features"].setdefault("avatarUse", False); BASE["features"].setdefault("studioVoice", False)     # what is made with it or with our drawn people, and words read aloud (avatar_use.py, studio_voice.py)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)

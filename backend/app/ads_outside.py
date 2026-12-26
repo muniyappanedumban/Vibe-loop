@@ -24,7 +24,7 @@ KEY, NS = "adsOutside", "adsoutside"
 DRAFT = "adsOutsideDraft"; BASE["features"].setdefault(DRAFT, False); META.setdefault(DRAFT, ("glow", "vibeloop15", "normal", ["adsManager"]))
 BASE["features"].setdefault(KEY, False); META[KEY] = ("glow", "vibeloop4", "normal", ["adsManager"])
 router = APIRouter(tags=["ads-outside"]); READ = perm("adreview")
-SERVICES = {"googleAnalytics": "Google Analytics", "googleAds": "Google Ads", "metaAds": "Meta ads (Facebook and Instagram)"}
+SERVICES = {"googleAnalytics": "Google Analytics", "googleAds": "Google Ads", "metaAds": "Meta ads"}
 WAIT = httpx.Timeout(15.0)
 SAYS = {"off": "Switched off", "needs_key": "Needs a key", "saved": "Key saved, not checked yet", "answered": "Answered", "refused": "Refused the last check"}
 
@@ -105,11 +105,11 @@ def outside(a: M.User = Depends(READ), db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------- the same campaign as a draft for another ad service (E077)
-PLACES = {"meta": "Meta ads (Facebook and Instagram)", "google": "Google Ads", "work": "LinkedIn ads"}
+PLACES = {"meta": "Meta ads", "google": "Google Ads", "work": "Ads on the work network"}
 OWNER = "The owner's yes: an ad there costs money, paid to that company"
-WAITS = {"meta": ["A Meta app with the right ads_management, allowed by Meta's app review", "The number of the owner's ad account, with a way to pay in it", "A Facebook Page the ad is shown from", OWNER],
+WAITS = {"meta": ["A Meta app with the right ads_management, allowed by Meta's app review", "The number of the owner's ad account, with a way to pay in it", "The page there that the ad is shown from", OWNER],
          "google": ["A Google Ads developer token with access to real accounts", "A sign-in (OAuth) of the ad account's owner", "The customer number of the owner's ad account, with a way to pay in it", OWNER],
-         "work": ["A LinkedIn app that was given the Advertising API", "A sign-in with the right rw_ads", "The number of the owner's ad account and of the company page", OWNER]}
+         "work": ["An app there that was given the Advertising API", "A sign-in with the right rw_ads", "The number of the owner's ad account and of the company page", OWNER]}
 # letters, as their own help pages give them (read 26 Dec 2026). (name of the field, where it comes from, letters shown without a cut, most letters or None)
 FIELDS = {"meta": (("Main text", "body", 125, None), ("Headline", "title", 40, None)), "google": (("Headline", "title", 30, 30), ("Description", "body", 90, 90)), "work": (("Text above the picture", "body", 150, 3000), ("Headline", "title", 70, 200))}
 GOALS = {"meta": {"reach": "Awareness", "local": "Awareness", "store_visits": "Awareness", "video_views": "Engagement", "engagement": "Engagement", "followers": "Engagement", "enquiries": "Leads", "leads": "Leads", "app_installs": "App promotion", "app_engagement": "App promotion", "sales": "Sales", "conversions": "Sales", "products": "Sales"},

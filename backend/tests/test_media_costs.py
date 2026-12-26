@@ -35,3 +35,12 @@ def test_traffic_not_kept_while_off(client, admin):
         before = (db.get(M.KV, (MC.NS, MC._month_now())) or M.KV(value={})).value or {}
         MC._flush(db); after = (db.get(M.KV, (MC.NS, MC._month_now())) or M.KV(value={})).value or {}
     assert before.get("trafficBytes") == after.get("trafficBytes")
+
+def test_server_work_has_its_own_price_and_an_old_page_still_saves(client, admin):
+    from app import studio_jobs as SJ
+    set_features(client, admin, mediaCostModel=True); put = lambda r, w: client.put("/admin/media-costs/rates", headers=admin, json={"rates": r, "was": w, "reason": "our own server"})      # noqa: E731
+    was = {k: v for k, v in client.get("/admin/media-costs/rates", headers=admin).json()["rates"].items() if k != "workPerHour"}; assert put(R, was).status_code == 200      # a page opened before the field was there
+    r = client.get("/admin/media-costs/rates", headers=admin).json()["rates"]; assert r["workPerHour"] == 0 and put({**r, "workPerHour": 600}, r).status_code == 200 and put({**r, "workPerHour": -1}, r).status_code == 422
+    now = M.now_ms()
+    with SessionLocal() as db: db.add(M.KV(ns=SJ.NS, key="sj_cost", value={"id": "sj_cost", "owner": "u1", "type": "people3d", "status": "done", "at": now, "startedAt": now, "doneAt": now + 5_400_000})); db.commit()
+    x = next(x for x in client.get("/admin/media-costs/model", headers=admin).json()["lines"] if x["part"] == "work"); assert x["qty"] == 1.5 and x["cost"] == 900

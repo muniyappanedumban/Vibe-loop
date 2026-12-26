@@ -73,3 +73,42 @@ def test_marks_come_together_and_nothing_comes_from_nothing(client, riya):
     with SessionLocal() as db:
         U.mark(db, "usr_riya", U.mid_of(b), U.AVATAR); U.pass_on(db, "usr_riya", U.mid_of(c), None, "", b); U.pass_on(db, "usr_riya", U.mid_of(c), a); db.commit(); assert U.marks(db, [U.mid_of(c)]) == {"Avatar", "AI-made"}
         U.pass_on(db, "usr_riya", "zz1", None, "/media/gone.jpg"); db.commit(); assert db.scalar(select(M.KV).where(M.KV.ns == "myavatarpic", M.KV.key == "zz1")) is None
+
+
+# ---------------------------------------------------------------- put together on the phone
+def sent(client, h, **more):
+    """A picture the phone made and uploads; (the answers without what differs every time, its address)."""
+    import io
+    from PIL import Image
+    f = io.BytesIO(); Image.new("RGB", (32, 32), "navy").save(f, "PNG"); b = f.getvalue()
+    s = client.post("/uploads", headers=h, json={"filename": "design.png", "size": len(b), "mime": "image/png", **more}); assert s.status_code == 200, s.text; sid = s.json()["uploadId"]
+    assert client.put(f"/uploads/{sid}/chunk?offset=0", headers=h, content=b).status_code == 200; r = client.post(f"/uploads/{sid}/complete", headers=h); assert r.status_code == 200, r.text; again = client.post(f"/uploads/{sid}/complete", headers=h).json(); assert again["url"] == r.json()["url"]
+    return ({k: v for k, v in s.json().items() if k != "uploadId"}, {k: v for k, v in r.json().items() if k != "url"}), r.json()["url"]
+def file_of(name=None, owner="usr_riya", **kw):
+    url = named(put("image", "jpg", "image/jpeg", None, owner=owner), name)
+    with SessionLocal() as db:
+        for k, v in kw.items(): setattr(db.get(M.MediaFile, U.mid_of(url)), k, v)
+        db.commit()
+    return U.mid_of(url)
+
+
+def test_a_picture_the_phone_made_says_what_is_in_it(client, riya, on):
+    raji, plain = file_of("rji-picture.jpg"), file_of("holiday.jpg"); ans, out = sent(client, riya, usedIds=[plain, raji]); assert says(out) == {"AI-made"} and posted(client, riya, out) is True
+    old, u0 = sent(client, riya); assert says(u0) == set() and posted(client, riya, u0) is False, "an app that sends no ids"
+    for ids in ([plain], [], ["zzz", "../x", "", "a" * 500]): a, u1 = sent(client, riya, usedIds=ids, mode="glow"); assert a == old == ans and says(u1) == set(), ids
+    _, second = sent(client, riya, usedIds=[U.mid_of(out)]); assert says(second) == {"AI-made"}, "through every step"
+    with SessionLocal() as db: assert raji not in str([r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "upload_mode"))]), "the ids are not kept"
+
+
+def test_a_file_of_somebody_else_says_nothing(client, riya, on):
+    shut = [file_of("rji-picture.jpg", "usr_admin"), file_of("rji-picture.jpg", "usr_admin", view_once=True, public=True), file_of("rji-picture.jpg", "usr_admin", public=True, scan_status="pending")]; old, _ = sent(client, riya)
+    for mid in shut: a, out = sent(client, riya, usedIds=[mid]); assert a == old and says(out) == set() and posted(client, riya, out) is False
+    seen = file_of("rji-picture.jpg", "usr_admin", public=True); a, out = sent(client, riya, usedIds=[seen]); assert a == old and says(out) == {"AI-made"}, "one that is open to everybody counts"
+    with SessionLocal() as db: db.add(M.KV(ns="paidMedia", key=seen, value={"at": 1})); db.commit()
+    a, out = sent(client, riya, usedIds=[seen]); assert a == old and says(out) == set(), "a sold file is private"
+
+
+def test_the_mark_of_the_avatar_never_takes_the_other_one_away(client, riya, monkeypatch):
+    from tests.test_my_avatar import ME, born
+    for k in ("myAvatar", "avatarMoods"): monkeypatch.setitem(BASE["features"], k, True)
+    from app.cache import cache; cache.clear(); born(ME, 1995); _, out = sent(client, riya, usedIds=[file_of("rji-picture.jpg")]); r = client.post("/me/avatar/picture", headers=riya, json={"url": out}); assert r.status_code == 200, r.text; assert says(out) == {"Avatar", "AI-made"}

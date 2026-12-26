@@ -133,6 +133,7 @@ WRITE_LIMITS = {
     "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
     "shared_board": (40, 900, 60),      # lines on a shared board
     "live_location_move": (12, 600, 60), # the sharer's phone while it runs
+    "walk_beat": (60, 900, 60),          # Walk me home: the walker's phone every few seconds, and at once when a finger lets go
     "lift":           (60, 600, 3600),   # lifts: ask, answer, steps, own-way drops
     "lift_search":    (30, 300, 3600),
     "shop_driver":    (120, 1200, 3600), # a driver's steps, papers and costs; the buyer's wishes

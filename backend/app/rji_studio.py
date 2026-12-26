@@ -14,7 +14,7 @@ Zero-cost and honest. What is built:
   worked by rji_auto.loop every tick (run_studio). Limits: catalogue avatarVideo (clips per month by tier: 2 on Free), maxSec admin.
   POST /rji/studio/avatar · GET /rji/studio/jobs · DELETE /rji/studio/jobs/{jid} · POST /rji/studio/voice-sample · DELETE /rji/studio/voice-sample
   GET /rji/studio/capabilities · admin GET/PUT /admin/rji/studio {maxSec, lipSync (off until an engine), voiceClone (off), perDayAll}"""
-import logging, os, secrets, subprocess
+import logging, os, secrets, subprocess, time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -49,6 +49,13 @@ def _month_key(uid: str) -> str:
     import datetime as dt
     return f"studio-month:{uid}:{dt.datetime.now(dt.timezone.utc).strftime('%Y-%m')}"
 
+def _cap(db: Session, u: M.User, tier: str) -> int:
+    """Clips a month: the number staff set for the plan under RAJI, Limits, while those limits are on; else the plan's own. The number under Entitlements is the limit of a day (rji_ai.gate) and never counts here."""
+    from . import rji_limits as L
+    from .rji_ai import CATALOGUE
+    own = L.limits(db, tier)["month"].get("avatarVideo") if L.on(db, u) else 0
+    return int(own or CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(tier)])
+
 class AvatarIn(BaseModel):
     photoUrl: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
     who: str | None = Field(default=None, pattern=r"^(mine|[A-Za-z0-9_]{1,24})$"); wear: str = Field(default="", pattern=r"^[A-Za-z]{0,24}$")      # a drawn person says it; the photo, if any, stands behind
@@ -61,7 +68,7 @@ def _mine(db: Session, u: M.User) -> list[dict]:
 
 @router.post("/rji/studio/avatar")
 def avatar(b: AvatarIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
-    from .rji_ai import CATALOGUE, gate, settings_of
+    from .rji_ai import gate, settings_of
     g = gate(db, u, "avatarVideo", risk="low"); s = settings_of(db, u); cfg = config(db)
     if b.who:
         from . import avatar_use as U
@@ -77,7 +84,7 @@ def avatar(b: AvatarIn, u: M.User = Depends(write_limit("upload_init")), db: Ses
     if mid is None: pass
     elif not m or m.owner_id != u.id or m.kind != "image": raise HTTPException(404, "Use a photo you uploaded")
     elif m.scan_status != "clean": raise HTTPException(409, "This photo is still being checked. Try again in a moment.")   # audit 12 Dec: the clip is saved as checked, so its source must be
-    cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
+    cap = _cap(db, u, g["tier"])
     used = kv_lock(db, NS, _month_key(u.id), {"n": 0})
     if int(used.value.get("n") or 0) >= int(cap): raise HTTPException(429, f"Your plan makes up to {cap} avatar clips a month")
     _one_more_today(db, cfg)
@@ -98,11 +105,11 @@ class TextVideoIn(BaseModel):
 def text_video(b: TextVideoIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     """Text to a short clip. Off until the admin turns it on, and that is possible only with an engine the owner installed. Counts in the same monthly clip limit."""
     from . import rji_avatar
-    from .rji_ai import CATALOGUE, gate
+    from .rji_ai import gate
     g = gate(db, u, "avatarVideo", risk="low"); cfg = config(db)
     if not (cfg.get("textToVideo") and rji_avatar.present(cfg, "textToVideo")): raise HTTPException(409, "Text to video is not available yet.")
     if not b.noRealPerson: raise HTTPException(400, "Confirm that no real person is shown or named. RAJI does not make clips of real people from text.")
-    cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
+    cap = _cap(db, u, g["tier"])
     used = kv_lock(db, NS, _month_key(u.id), {"n": 0})
     if int(used.value.get("n") or 0) >= int(cap): raise HTTPException(429, f"Your plan makes up to {cap} clips a month")
     _one_more_today(db, cfg)
@@ -239,6 +246,15 @@ def _person(db: Session, owner: M.User, j: dict, cfg: dict, out: str) -> dict:
     return {"sec": sec, "voice": "piper" if wav else "none (no voice for this language installed; captions only)", "words": words}
 
 def _work(db: Session, r: M.KV) -> None:
+    """One try, and how long it really took, however it ended (studio_desk.took)."""
+    key, tries, began = r.key, int(r.value.get("tries") or 0), time.monotonic()
+    try: _try(db, r)
+    finally:
+        db.rollback(); x = db.get(M.KV, (NS, key), with_for_update=True, populate_existing=True)
+        if x and int(x.value.get("tries") or 0) > tries: x.value = {**x.value, "workSec": round(float(x.value.get("workSec") or 0) + time.monotonic() - began, 1)}
+        db.commit()
+
+def _try(db: Session, r: M.KV) -> None:
     from . import rji_avatar
     from .render import media_dir, path_of
     from .rji_voice import _piper
@@ -372,11 +388,11 @@ def allow_clone(b: AllowIn, u: M.User = Depends(current_user), db: Session = Dep
 @router.get("/rji/studio/capabilities")
 def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .render import FFMPEG
-    from .rji_ai import CATALOGUE, gate
+    from .rji_ai import gate
     from . import local_ai
     from . import rji_avatar
     g = gate(db, u, "avatarVideo", count=False, switches=False); cfg = config(db)
-    cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
+    cap = _cap(db, u, g["tier"])
     used = db.get(M.KV, {"ns": NS, "key": _month_key(u.id)})
     smp = db.get(M.KV, {"ns": NS, "key": f"voicesample:{u.id}"})
     lip_live = bool(cfg["lipSync"]) and rji_avatar.present(cfg, "lipSync"); clone_live = _clone_there(cfg)
@@ -390,12 +406,12 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
 class EngineIn(BaseModel): bin: str = Field(min_length=1, max_length=400); model: str = Field(min_length=1, max_length=400)
 class CfgIn(BaseModel):
     maxSec: int | None = Field(default=None, ge=5, le=180); lipSync: bool | None = None; voiceClone: bool | None = None; textToVideo: bool | None = None; textToImage: bool | None = None; device: str | None = Field(default=None, pattern="^(cpu|gpu)$"); textVideoMaxSec: int | None = Field(default=None, ge=2, le=30); perDayAll: int | None = Field(default=None, ge=0, le=10000)
-    lipSyncEngine: EngineIn | None = None; voiceCloneEngine: EngineIn | None = None; textToVideoEngine: EngineIn | None = None; textToImageEngine: EngineIn | None = None      # owner-installed paths; registering does not turn it on
+    lipSyncEngine: EngineIn | None = None; voiceCloneEngine: EngineIn | None = None; textToVideoEngine: EngineIn | None = None; textToImageEngine: EngineIn | None = None; people3dEngine: EngineIn | None = None      # owner-installed paths; registering does not turn it on
 
 def _engine_status(cfg: dict) -> dict:
     from . import rji_avatar
     out = {}
-    for name, cls in (("lipSync", "Wav2Lip/SadTalker class"), ("voiceClone", "XTTS/OpenVoice class"), ("textToVideo", "open text-to-video class"), ("textToImage", "open text-to-picture class")):
+    for name, cls in (("lipSync", "Wav2Lip/SadTalker class"), ("voiceClone", "XTTS/OpenVoice class"), ("textToVideo", "open text-to-video class"), ("textToImage", "open text-to-picture class"), ("people3d", "Blender 4.5, for the staff's 3D workshop")):
         e = (cfg.get("engines") or {}).get(name) or {}
         out[name] = (f"installed: {e.get('bin')}" if rji_avatar.present(cfg, name) else (f"registered but files missing ({e.get('bin')})" if e.get("bin") else f"none installed ({cls}: owner's yes needed)"))
     return out
@@ -414,7 +430,7 @@ def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
     from . import rji_avatar
     row = kv_lock(db, NS, "studio", {}); v = dict(row.value or {}); v.setdefault("engines", {}); v["engines"] = dict(v["engines"])
-    for name, eng in (("lipSync", b.lipSyncEngine), ("voiceClone", b.voiceCloneEngine), ("textToVideo", b.textToVideoEngine), ("textToImage", b.textToImageEngine)):
+    for name, eng in (("lipSync", b.lipSyncEngine), ("voiceClone", b.voiceCloneEngine), ("textToVideo", b.textToVideoEngine), ("textToImage", b.textToImageEngine), ("people3d", b.people3dEngine)):
         if eng is not None:
             if not (rji_avatar.allowed_path(eng.bin) and rji_avatar.allowed_path(eng.model)): raise HTTPException(422, "An engine must be inside the server's engines folder (RJI_ENGINES_DIR)")
             v["engines"][name] = {"bin": eng.bin, "model": eng.model}       # register the owner's installed paths
@@ -423,4 +439,4 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
             raise HTTPException(409, f"{dict(lipSync='Lip-sync', voiceClone='Voice clone', textToVideo='Text to video', textToImage='Pictures from words')[name]} can’t be turned on yet: no engine is installed on the server. Put the program and its model there first, then fill in both paths here.")
     for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "textToImage", "device", "textVideoMaxSec", "perDayAll"):
         if getattr(b, k) is not None: v[k] = getattr(b, k)
-    row.value = v; audit(db, staff.handle, "rji.studio.config", ",".join(k for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "textToImage", "device", "textVideoMaxSec", "perDayAll", "lipSyncEngine", "voiceCloneEngine", "textToVideoEngine", "textToImageEngine") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
+    row.value = v; audit(db, staff.handle, "rji.studio.config", ",".join(k for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "textToImage", "device", "textVideoMaxSec", "perDayAll", "lipSyncEngine", "voiceCloneEngine", "textToVideoEngine", "textToImageEngine", "people3dEngine") if getattr(b, k) is not None)); db.commit(); return admin_get(db)

@@ -686,7 +686,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   costs: 'finance.read',
 };
 /** Does this staff member's role include a permission? A page asks only for what the role may read, so the rest of it still works. */
-const useMay = () => { const p = useContext(PermCtx)?.perms; return (k: string) => !!p?.includes(k); };
+export const useMay = () => { const p = useContext(PermCtx)?.perms; return (k: string) => !!p?.includes(k); };
 function CreatorIncome() { return <IncomeDesk may={useMay()} />; }
 type Slug = typeof PAGES[number][0];
 

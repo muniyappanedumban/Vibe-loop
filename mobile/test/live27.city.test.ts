@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { due, forPicture, heart, isMine, keyFor, lineOf, minsOf, minuteChoices, partOf, pickFriend, showOf, stateOf, BEAT_MS, AGAIN_MS, type Walk } from '../src/lib/live27/cityReal';
+const w = (x: Partial<Walk> = {}): Walk => ({ id: 'a:1', leftMs: 600_000, hold: true, n: 1, askMs: null, restMs: 0, told: null, heard: null, place: true, there: false, friends: [], ...x });
+test('a line of the window: only figures, whole points, not too many', () => {
+  assert.deepEqual(lineOf('000999'), [[0, 1]]); assert.equal(lineOf('0009990005')?.length ?? 0, 0);
+  for (const x of ['', '12345', 'abcdef', 5, null, '0'.repeat(246)]) assert.equal(lineOf(x), null);
+  const h = heart(); assert.equal(h.length, 2); assert.deepEqual(h[0].at(-1), h[1][0]); assert.ok(h.flat().every(p => p.every(v => v >= 0 && v <= 1)) && h.every(l => l.length <= 40));
+});
+test('how the walk stands: the server decides, and without a connection the phone claims nothing', () => {
+  assert.equal(stateOf(null, false, true), 'before'); assert.equal(stateOf(w(), true, true), 'hold'); assert.equal(stateOf(w(), false, true), 'rest');
+  assert.equal(stateOf(w({ hold: false }), true, true), 'rest');      // the server has not heard of the finger yet
+  assert.equal(stateOf(w({ askMs: 5000 }), false, true), 'ask'); assert.equal(stateOf(w({ told: 'letgo', askMs: null }), false, true), 'told'); assert.equal(stateOf(w({ told: 'lost' }), true, true), 'lost');
+  for (const x of [w(), w({ askMs: 5 }), w({ told: 'letgo' })]) assert.equal(stateOf(x, true, false), 'net');
+});
+test('when the phone speaks: at once on a change, again soon after a failure', () => {
+  const s = { now: 100_000, tried: 100_000 - 1000, ok: true, changed: false, busy: false };
+  assert.equal(due(s), false); assert.equal(due({ ...s, changed: true }), true); assert.equal(due({ ...s, tried: s.now - BEAT_MS }), true); assert.equal(due({ ...s, ok: false, tried: s.now - AGAIN_MS }), true);
+  assert.equal(due({ ...s, busy: true, tried: s.now - BEAT_MS }), false); assert.equal(due({ ...s, busy: true, tried: 0 }), true); assert.equal(due({ ...s, busy: true, changed: true, tried: 0 }), true);      // a finger that let go does not wait for a message that hangs
+});
+test('the drawn way: metres when a place was named, else the time; it never arrives by itself', () => {
+  assert.equal(partOf(w({ leftMs: 300_000 }), { metres: null, leftMs: 600_000 }), 0.5); assert.equal(partOf(w({ metres: 250 }), { metres: 1000, leftMs: 600_000 }), 0.75);
+  assert.equal(partOf(w({ metres: 0 }), { metres: 1000, leftMs: 1 }), 0.97); assert.equal(partOf(w({ metres: 5000 }), { metres: 1000, leftMs: 1 }), 0); assert.equal(minsOf(60_001), 2); assert.equal(minsOf(-5), 0);
+});
+test('friends: up to the admin number; what the picture is told', () => {
+  assert.deepEqual(pickFriend(['a'], 'b', 2), ['a', 'b']); assert.deepEqual(pickFriend(['a', 'b'], 'c', 2), ['a', 'b']); assert.deepEqual(pickFriend(['a', 'b'], 'a', 2), ['b']); assert.deepEqual(minuteChoices(60), [15, 30, 60]);
+  const f = forPicture([{ id: '1', name: 'Asha Rao', yes: true }, { id: '2', name: 'Dev', yes: null }]); assert.equal(f[0].name, 'Asha'); assert.equal(f[0].yes, true); assert.ok(!('yes' in f[1]));
+  assert.equal(isMine('u1:ab', 'u1'), true); assert.equal(isMine('u11:ab', 'u1'), false); assert.equal(isMine('u1:ab', null), false);
+});
+test('a key only for my own agreed stay that is not over; a show without a place', () => {
+  const r = { side: 'mine', kind: 'stay', state: 'yes', until: 10 }; assert.equal(keyFor(r, 5), true); for (const x of [{ side: 'shop' }, { kind: 'tour' }, { state: 'asked' }, { until: 4 }]) assert.equal(keyFor({ ...r, ...x }, 5), false);
+  const s = showOf({ id: 'l', title: 'T', host: 'Bala', hood: 'Mylapore', lights: 3, mine: false }, true); assert.deepEqual([s.name, s.lights, s.over], ['Bala', 3, true]); assert.ok(!('lat' in s));
+});

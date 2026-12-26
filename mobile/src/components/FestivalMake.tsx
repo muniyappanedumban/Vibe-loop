@@ -7,7 +7,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from './UI';
 const K = 'app.components.FestivalMake.';
 type Draft = { kind: string; text: string; note: string; /** what is not as they asked: it is English, or without a greeting */ left?: string };
-const KINDS = () => [['post', $t(K + 'post', 'Post')], ['carousel', $t(K + 'carousel', 'Carousel')], ['reel', $t(K + 'reel', 'Reel script')], ['subtitles', $t(K + 'subtitles', 'Subtitles')], ['hashtags', $t(K + 'hashtags', 'Hashtags')]] as const;
+const KINDS = () => [['post', $t(K + 'post', 'Post')], ['carousel', $t(K + 'carousel', 'Carousel')], ['reel', $t(K + 'reel', 'Video script')], ['subtitles', $t(K + 'subtitles', 'Subtitles')], ['hashtags', $t(K + 'hashtags', 'Hashtags')]] as const;
 export function FestivalMake({ id }: { id: string }) {
   const [open, setOpen] = useState(false), [kind, setKind] = useState('post'), [about, setAbout] = useState(''), [d, setD] = useState<Draft | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   if (!open) return <Btn small kind="ghost" icon="spark" title={$t(K + 'open', 'Write with RAJI')} onPress={() => setOpen(true)} style={{ alignSelf: 'flex-start' }} />;

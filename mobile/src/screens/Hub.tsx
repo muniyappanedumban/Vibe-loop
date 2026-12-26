@@ -9,7 +9,7 @@ import { ChannelTrailer } from '../components/VideoMore';
 import { tabAlias } from '../lib/tabs';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { MomentArt } from '../components/MomentArt';
-import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts';
+import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts'; import { FanNameRow } from '../components/engines/live27/city';
 import { ProfileTabs } from '../components/ProfileTabs';
 import { SkylineButton } from '../components/SkylineButtons';
 import { PromoSlot } from '../components/PromoSlot';
@@ -296,7 +296,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         {id ? <LocalHeroButton uid={id} /> : null}
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
         {(f as any).duoFeed === true && online() ? <Row icon="users" title={$t("app.screens.SocialMore.duo", "Videos for two")} sub={$t("app.screens.SocialMore.duo_row", "For friends: videos that suit you both")} onPress={() => { setMore(false); navigation.navigate('DuoFeed', { id }); }} /> : null}
-        <PostAlertRow uid={id} show={show} />
+        <PostAlertRow uid={id} show={show} /><FanNameRow uid={id} />
         <ProfileNote uid={id} />
         <ContactNoteRow userId={id} name={shown.name} navigation={navigation} />
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
