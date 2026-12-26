@@ -144,7 +144,7 @@ def test_what_the_person_chose():
     assert who({}) == "puthandu" and who({"mode": "india", "hide": ["ambedkar-jayanti"]}) == "holi" and who({"home": "KL", "hide": ["puthandu"]}) == "vishu" and who({"mode": "one", "one": "vishu"}) == "vishu" and who({"mode": "original"}) is None and who({"noFestivals": True}) is None
     assert F.person(p, {"mode": "still"}, "TN", d)["fall"] == "" and F.person(p, {}, "TN", d)["fall"] == "petals" and who({}, "") == "ambedkar-jayanti"
     e = v(("diwali", "2027-10-29", []), ("diwali", "2027-10-27", ["TN"]), ("onam", "2027-09-12", [])); one = lambda i, st, d: F.person(e, {"mode": "one", "one": i}, st, d); assert one("diwali", "UP", D(2027, 10, 26)) is None and one("diwali", "UP", D(2027, 10, 29))["main"] and one("onam", "PB", D(2027, 9, 12))["id"] == "onam"      # the person's own state's day; another state's only for what is not kept at home
-    k = v(("hola-mohalla", "2027-03-23", [])); assert F.person(k, {}, "PB", D(2027, 3, 23)) and F.person(k, {"communities": ["Hindu"]}, "PB", D(2027, 3, 23)) is None and F.person(k, {"district": "Ludhiana"}, "PB", D(2027, 3, 23)) is None
+    k = v(("hola-mohalla", "2027-03-23", [])); assert F.person(k, {}, "PB", D(2027, 3, 23)) and F.person(k, {"communities": ["Hindu"]}, "PB", D(2027, 3, 23)) is None and F.person(k, {"district": "Ludhiana"}, "PB", D(2027, 3, 23))["id"] == "hola-mohalla"      # a district takes nothing away
 
 
 def _at(monkeypatch, s): t = int(dt.datetime.fromisoformat(s + "+05:30").timestamp() * 1000); monkeypatch.setattr(M, "now_ms", lambda: t); return t
