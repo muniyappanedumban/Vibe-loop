@@ -65,6 +65,7 @@ import { TownBoardCard } from '../TownBoard';
 import { TownPollsCard } from '../TownPolls';
 import { TownCover, TownMediaTab } from '../TownMedia';
 import { TownFilesCard } from '../TownFiles';
+import { inr } from '../../lib/locale';
 
 export function Friends(p: any) { const simple = useSimple(); return simple && online() ? <PeopleSimple {...p} /> : <FriendsFull {...p} />; }   // simple version: one People page
 function FriendsFull({ navigation }: any) {
@@ -390,7 +391,7 @@ function HoodPaid({ tid, show }: { tid: string; show: (m: string, err?: boolean)
     <Text style={[ct.small, { marginBottom: S.sm }]}>{tiers.length ? $t('app.chat.People.paid_sub', 'Tie this Hood to one of your memberships. People who are already in stay.') : $t('app.chat.People.paid_none', 'Open a membership tier in Earn to make this Hood members-only.')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       <CChip label={$t('app.chat.People.paid_anyone', 'Anyone')} active={!st.tier} onPress={() => pick(null)} />
-      {tiers.map(x => <CChip key={x.id} label={`${x.name} · ₹${(x.price / 100).toLocaleString('en-IN')}`} active={st.tier?.id === x.id} onPress={() => pick(x.id)} />)}
+      {tiers.map(x => <CChip key={x.id} label={`${x.name} · ${inr(x.price)}`} active={st.tier?.id === x.id} onPress={() => pick(x.id)} />)}
     </View>
   </View>);
 }
