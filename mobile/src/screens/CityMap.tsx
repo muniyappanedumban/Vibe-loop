@@ -3,6 +3,9 @@
 // have their own admin switch. Only imported public places are shown: never a person, and the phone's own position is never asked for.
 import { inkOn } from '../lib/contrast';
 import { sayWith } from '../lib/sayWith';
+import { MAP_CORNER, MapMark, MapPin, MapRound, pinSize, signOf, useMapLook } from '../components/MapLook';
+import { MapMore } from '../components/MapMore';
+import { KeepPlace, usePlaceTools } from '../components/PlaceTools';
 import { AskRajiBtn } from '../components/AskRajiBtn';
 import { TourSpot } from '../components/Tour';
 import { vfs, vsp } from '../theme/tokens';
@@ -42,6 +45,7 @@ import { loadLook } from '../lib/city3dKeep';
 
 const H = 420;
 export function CityMap({ route, navigation }: any) {
+  const look = useMapLook(), own = usePlaceTools(look).places;
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const gHome = useSwitch('shopHome'), gGuide = useSwitch('shopHomeGuide'), guides = gHome && gGuide; const canSave = useTravelOn('travelList', side); const shopRent = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true); const listed = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).travelListings === true);
   const [info, setInfo] = useState<MapInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [w, setW] = useState(0); const [tilt, setTilt] = useState(false);
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
@@ -139,13 +143,11 @@ export function CityMap({ route, navigation }: any) {
   const in3 = info?.city3d && !flatWhy ? cityAt(info.city3d, mid) : null; const show3 = three && !!in3 && !!look3;
   const to3 = (a: At) => { setMid(a); if (z < 14) setZ(15); setThree(true); setTilt(false); };
   const layers = ['places', ...(info?.layers ?? [])]; const fp = filterParts(layer); const groups = activeFirst([...(info?.near ?? []), ...(info?.more ?? [])], layer);      // the chosen group leads the row, so it is never off the screen
+  const pinIcon = ((layer.startsWith('near:') ? NEAR_ICON[layer.slice(5)] ?? MORE_ICON[layer.slice(5)] : null) ?? 'pin') as any;
   const save = (p: TravelItem) => { if (busy) return; setBusy(true); call('POST', `/travel/list?side=${side}`, { place: p.name })
     .then(() => show($t("app.screens.CityMap.saved", "Saved to your travel list"))).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
-  return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.CityMap.title", "City view")} sub={$t("app.screens.CityMap.sub", "Public places on a map. Drag to move.")} />
-    <LoadState loading={!info && !err} err={err} onRetry={load} />
-    {info ? <>
-      {info.cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
+  // the LoopVib look puts the search and the map first and these tools under the map
+  const tools = <>
         {memOn ? <Chip label={$t('app.screens.CityMap.my_posts', 'My posts')} icon="pin" active={extra?.k === 'mine'} onPress={() => showExtra('mine')} /> : null}
         {tripOn ? <Chip label={$t('app.screens.CityMap.trip_story', 'Trip story')} icon="layers" active={extra?.k === 'trip'} onPress={() => showExtra('trip')} /> : null}
         {marksOn ? <Chip label={$t('app.screens.CityMap.marks', "People's marks")} icon="pin" active={extra?.k === 'marks'} onPress={() => showExtra('marks')} /> : null}
@@ -160,8 +162,13 @@ export function CityMap({ route, navigation }: any) {
         {makerOn ? <Chip label={$t('app.screens.TripStory.make', 'Make trip story')} icon="play" onPress={() => navigation.navigate('TripStory')} /> : null}
         {fogOn ? <Chip label={$t('app.engines.Mist.chip', 'My map in the mist')} icon="eye" active={fog && mist.k.on} onPress={() => (mist.k.on ? setFog(!fog) : navigation.navigate('MistMap', { side }))} /> : null}
         {rainOn ? <Chip label={$t('app.screens.CityMap.rain_roads', 'Rain and roads')} icon="pin" active={extra?.k === 'rain'} onPress={() => showExtra('rain')} /> : null}
-        {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />)}
-      </View> : null}
+  </>;
+  const layerChips = layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />);
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title={$t("app.screens.CityMap.title", "City view")} sub={$t("app.screens.CityMap.sub", "Public places on a map. Drag to move.")} />
+    <LoadState loading={!info && !err} err={err} onRetry={load} />
+    {info ? <>
+      {info.cities.length ? look ? layers.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>{layerChips}</View> : null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>{tools}{layerChips}</View> : null}
       {info.streets && !off ? <PlaceFind side={side} at={z >= 9 ? mid : null} ask={!!info.ask} onPick={toFound} onErr={m => show(m, 'err')} />
       : info.villages && !off ? <View style={{ marginBottom: S.sm }}>
         <TourSpot id="map.search"><Field placeholder={$t("app.screens.CityMap.find", "Town, village or PIN code")} value={vq} onChangeText={(v: string) => { setVq(v); setFound(null); }} onSubmitEditing={findVillage} returnKeyType="search" /></TourSpot>
@@ -173,7 +180,7 @@ export function CityMap({ route, navigation }: any) {
       {groups.length && !off ? <View style={{ marginBottom: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.CityMap.near_me", "Near me")}</Text>
           {guides && side === 'glow' ? <Btn small kind="ghost" icon="user" title={$t("app.screens.CityMap.guide", "Guides here")} onPress={() => navigation.navigate('HomeServices', { kind: 'city', lat: mid.lat, lng: mid.lng })} /> : null}
-          {info.near?.length ? <Btn small kind="ghost" icon="pin" disabled={locating} title={locating ? $t("app.screens.CityMap.finding", "Finding…") : $t("app.screens.CityMap.my_place", "Go to my place")} onPress={toMe} /> : null}</View>
+          {info.near?.length && !look ? <Btn small kind="ghost" icon="pin" disabled={locating} title={locating ? $t("app.screens.CityMap.finding", "Finding…") : $t("app.screens.CityMap.my_place", "Go to my place")} onPress={toMe} /> : null}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: vsp(8) }}>
           {groups.map(g => <Chip key={g.key} label={g.name} icon={(NEAR_ICON[g.key] ?? MORE_ICON[g.key] ?? 'pin') as any} active={layer === nearLayer(g.key)} onPress={() => pickLayer(nearLayer(g.key))} />)}
           {info.emergency ? <Chip label={$t("app.screens.CityMap.emergency", "Emergency help")} icon="shield" onPress={() => navigation.navigate('Emergency', { side })} /> : null}</ScrollView>
@@ -203,31 +210,38 @@ export function CityMap({ route, navigation }: any) {
       {show3 ? <City3dView side={side} at={mid} look={look3!} setLook={setLook3} name={in3!.name} moving={info.city3d!.moving} height={H} places={items} onPlace={pickPin} onMove={setMid} onFlat={() => setThree(false)} mapName={mapName(info)}
         onVideo={info.city3d!.video && !off ? a => navigation.navigate('StoryMaker', { mapVideo: { ...a, name: sel?.name ?? in3!.name } }) : undefined} /> :
       <View onLayout={e => setW(e.nativeEvent.layout.width)} {...drag.panHandlers} accessibilityLabel={$t("app.screens.CityMap.map", "Map")}
-        style={{ height: H, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: 1, borderColor: C.line }}>
+        style={{ height: H, borderRadius: look ? MAP_CORNER : R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: look ? 0 : 1, borderColor: C.line }}>
         <View pointerEvents="box-none" style={{ position: 'absolute', left: pl.left, top: pl.top, width: pl.w, height: pl.h, transform: up ? [{ perspective: TILT.perspective }, { rotateX: `${TILT.deg}deg` }] : undefined }}>
         {tiles.map(t => { const u = src(t); return u ? <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: u }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} /> : null; })}
         <RouteLine pts={way} mid={mid} z={z} w={w} h={H} />
         {fog && mist.k.on ? <MistLayer seen={mist.k.seen} mid={mid} z={z} w={pl.w} h={pl.h} me={mist.me} pulse={mist.fresh.at} /> : null}
-        {pins.map(p => <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
+        {look ? pins.map(p => { const s = pinSize(pins.length); return <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} accessibilityState={{ selected: sel?.id === p.i.id }} hitSlop={s < 44 ? 6 : 0}
+          style={{ position: 'absolute', left: p.left - s / 2, top: p.top - s / 2, zIndex: sel?.id === p.i.id ? 1 : 0, transform: up ? [{ rotateX: `-${TILT.deg}deg` }] : undefined }}><MapPin icon={signOf(p.i.kind) === 'pin' ? pinIcon : signOf(p.i.kind)} size={s} chosen={sel?.id === p.i.id} /></Pressable>; })
+        : pins.map(p => <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
           style={{ position: 'absolute', left: p.left - 15, top: p.top - 30, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: sel?.id === p.i.id ? C.pink : C.violet, borderWidth: 2, borderColor: '#fff', transform: up ? [{ rotateX: `-${TILT.deg}deg` }] : undefined }}>
           <Icon name="pin" size={15} color={inkOn(sel?.id === p.i.id ? C.pink : C.violet)} /></Pressable>)}
         </View>
-        <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>
+        {look ? <View style={{ position: 'absolute', right: 10, bottom: 44, gap: 8 }}>
+          {info.tilt ? <MapRound words={tilt ? '2D' : '3D'} active={tilt} label={tilt ? $t('app.screens.CityMap.flat', 'Flat map') : $t('app.screens.CityMap.tilt', '3D look')} onPress={() => setTilt(!tilt)} /> : null}
+          <MapRound icon="plus" label={$t('app.components.PlaceTools.nearer', 'Nearer')} onPress={() => setZ(zoomBy(z, 1))} /><MapRound icon={'minus' as any} label={$t('app.components.PlaceTools.farther', 'Farther')} onPress={() => setZ(zoomBy(z, -1))} />
+          {info.near?.length ? <MapRound icon={'target' as any} disabled={locating} label={$t('app.screens.CityMap.my_place', 'Go to my place')} onPress={toMe} /> : null}
+        </View> : <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>
           {([['plus', 1, 'Zoom in'], ['minus', -1, 'Zoom out']] as const).map(([n, d, l]) => <Pressable key={n} onPress={() => setZ(zoomBy(z, d))} accessibilityRole="button" accessibilityLabel={l}
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
             {n === 'plus' ? <Icon name="plus" size={20} color={C.ink} /> : <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: C.ink }} />}</Pressable>)}
           {info.tilt ? <Pressable onPress={() => setTilt(!tilt)} accessibilityRole="button" accessibilityState={{ selected: tilt }} accessibilityLabel={tilt ? $t('app.screens.CityMap.flat', 'Flat map') : $t('app.screens.CityMap.tilt', '3D look')}
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: tilt ? C.violet : C.surface, borderWidth: 1, borderColor: C.line }}>
             <Text style={{ fontWeight: '800', fontSize: vfs(13), color: tilt ? '#fff' : C.ink }}>{tilt ? '2D' : '3D'}</Text></Pressable> : null}
-        </View>
-        <View style={{ position: 'absolute', left: 6, bottom: 4, right: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>
+        </View>}
+        <View style={{ position: 'absolute', left: look ? 12 : 6, bottom: look ? 12 : 4, right: look ? 12 : 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {look ? <MapMark name={mapName(info)} /> : <Text maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>}{look ? <View style={{ flex: 1 }} /> : null}
           {credit ? <Pressable onPress={() => setCreditOpen(!creditOpen)} accessibilityRole="button" accessibilityLabel={$t("app.screens.CityMap.credit", "Map data credit")} accessibilityState={{ expanded: creditOpen }} hitSlop={12}
             style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface + "E6", borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink }}>i</Text></Pressable> : null}
           {credit && creditOpen ? <Text numberOfLines={2} accessibilityRole="link" onPress={() => openLinkSafely(MAP_LICENCE)} {...linkKey(() => openLinkSafely(MAP_LICENCE))} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{credit}</Text> : null}
         </View>
         {off ? <View style={{ position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: vsp(10), height: 28, borderWidth: 1, borderColor: C.line }}><Icon name="download" size={14} color={C.ink} /><Text style={{ color: C.ink, fontSize: vfs(12), fontWeight: '700' }}>{$t("app.screens.CityMap.offline", "Offline")}</Text></View> : null}
       </View>}
+      {look && info.cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>{tools}</View> : null}
       {!off && layer.startsWith('near:') ? <View style={{ marginTop: S.sm }}>
         {shopRent && layer === nearLayer('rental') ? <Btn small kind="ghost" icon="shop" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.shop_rent", "Vehicles from checked shops")} onPress={() => navigation.navigate('RentVehicles', { lat: mid.lat, lng: mid.lng })} /> : null}
         {listed && layer === nearLayer('parking') ? <Btn small kind="ghost" icon="shop" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.listed_parking", "Parking you can ask for")} onPress={() => navigation.navigate('StayFind', { kind: 'parking', lat: mid.lat, lng: mid.lng })} /> : null}
@@ -256,9 +270,11 @@ export function CityMap({ route, navigation }: any) {
           {info.sendPlace && !isGoal ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
           {canSave && !isGoal ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View>
+        {own && !isGoal && !/^(mark|post):/.test(sel.id) ? <View style={{ marginTop: S.sm }}><KeepPlace name={sel.name} at={{ lat: sel.lat, lng: sel.lng }} onErr={m => show(m, 'err')} /></View> : null}
         {dir && info.route && !off ? <RoutePanel key={`way-${sel.id}`} side={side} to={sel} middle={mid} myPlace={myPlace} onWay={onWay} onCost={info.cost ? (km, by) => navigation.navigate('TripCost', { side, km, by }) : undefined} /> : null}
         {info.reviews && !isGoal ? <PlaceReviews placeId={sel.id} side={side} /> : null}
         {info.suggest?.length && !off && !isGoal ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
+      {look ? <MapMore onGo={a => { setMid(a); setZ(16); setSel(null); }} onErr={m => show(m, 'err')} /> : null}
       {info.roadNotes && !off && z >= 9 ? <RoadReports side={side} at={mid} onGo={a => { setMid(a); setZ(14); }} /> : null}
       {info.suggest?.length && !off && z >= 14 ? <AddPlace side={side} kinds={info.suggest} at={mid} /> : null}
       {picks?.picks.length ? <Card style={{ marginTop: S.md, paddingVertical: vsp(4) }}><Text style={[T.small, { marginTop: 8, marginHorizontal: 12 }]}>{$t("app.screens.CityMap.picks", "Picked by our team · not an advertisement")}</Text>

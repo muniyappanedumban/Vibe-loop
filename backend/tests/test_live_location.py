@@ -36,6 +36,16 @@ def test_share_see_move_stop(client, riya, admin, monkeypatch):
     assert client.get(f"/live-location/{sid2}", headers=admin).status_code == 404 and client.post("/me/live-location/stop", headers=riya).json()["stopped"] == 1      # stopping always works
     assert "lat" not in row(sid2) and "to" not in row(sid2)
 
+def test_the_map_page_names_the_chat_and_keeps_a_locked_one_to_itself(client, riya, monkeypatch):
+    on(monkeypatch); cid = chat(); begin(client, riya, cid); names = lambda: [x["name"] for x in client.get("/me/live-location", headers=riya).json()["sharing"]]
+    with SessionLocal() as db: want = db.get(M.User, "usr_admin").name
+    assert want and names() == [want]
+    with SessionLocal() as db: c = db.get(M.Conv, cid); kept = c.state; c.state = {**(kept or {}), "usr_riya": {**(kept or {}).get("usr_riya", {}), "locked": True}}; db.commit()
+    try: assert names() == [""]
+    finally:
+        with SessionLocal() as db: db.get(M.Conv, cid).state = kept; db.commit()
+        client.post("/me/live-location/stop", headers=riya)
+
 def test_nobody_else(client, riya, admin, monkeypatch):
     on(monkeypatch); cid = chat(); sid = begin(client, riya, cid).json()["id"]
     with SessionLocal() as db: other = db.get(M.User, "u2").email

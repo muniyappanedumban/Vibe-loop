@@ -65,6 +65,14 @@ def longest(db: Session, u: M.User) -> int:
 def _mine(db: Session, uid: str) -> list[M.KV]:
     return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{uid}:", autoescape=True))) if r.value.get("until", 0) > M.now_ms() and not r.value.get("end")]
 
+def _chat_name(db: Session, u: M.User, cid: str) -> str:
+    """Whom this share goes to, for the list on the map page. A locked chat keeps its name to itself: empty."""
+    c = db.get(M.Conv, cid)
+    if not c or (c.state or {}).get(u.id, {}).get("locked"): return ""
+    if c.group: return c.title or ""
+    o = next((x for x in c.members or [] if x != u.id), None); p = db.get(M.User, o) if o else None
+    return p.name if p else ""
+
 def _over(v: dict, at: int | None = None) -> dict:
     """Ended: the place and the list of people go. The times, and who opened it, stay for a day."""
     return {"conv": v.get("conv"), "from": v.get("from"), "until": v.get("until"), "end": at or M.now_ms(), **({"seen": v["seen"]} if v.get("seen") else {})}
@@ -81,7 +89,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .user_app import setting
     rows = _mine(db, u.id)
     return {"available": _why_not(db, u) is None, "longest": longest(db, u), "groups": setting(db, "limits.liveLocationGroups", u) is True, "way": way_on(db, u), "seen": feature(db, u, SEEN) is True,
-            "sharing": [{"id": r.key, "convId": r.value["conv"], "until": r.value["until"]} for r in rows]}
+            "sharing": [{"id": r.key, "convId": r.value["conv"], "until": r.value["until"], "name": _chat_name(db, u, r.value["conv"])} for r in rows]}
 
 @router.post("/me/live-location/stop")
 def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

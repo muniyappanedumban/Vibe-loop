@@ -15,6 +15,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { LocationPicker, type PickedPlace } from '../components/LocationPicker';
 import { aboutMin, ageOf, choices, kmBetween, LOOK_MS, minutesLeft, running, SEND_MS, type Look, type Share } from '../lib/liveLocation';
 import { askPlace } from '../lib/placePerm';
+import { MapMark, useMapLook } from '../components/MapLook';
 import { FindEachOther } from '../components/engines/live27/roadRide';
 import { useTravelOn } from '../lib/travel';
 import { clockTime } from '../lib/locale';
@@ -39,6 +40,13 @@ const timeName = (m: number) => (m < 60 ? $t(K + 'minutes', '{n} minutes').repla
 export function useLiveHere(group: boolean): boolean {
   const on = useSwitch(), of = useSession(s => s.activeId), m = useMine(); useEffect(() => { if (on && of !== useMine.getState().of) load(); }, [on, of]);
   return on && m.of === of && m.d?.available === true && (!group || m.d.groups);
+}
+
+/** Who sees me now, for the map page: the running shares and the way to end them. null = the part is off for this person. */
+export function useSharing(): { list: Share[]; stop: (id?: string) => Promise<void> } | null {
+  const on = useLiveHere(false), d = useMine(s => s.d); const [, tick] = useState(0); useEffect(() => { if (!on) return; void load(); const id = setInterval(() => tick(x => x + 1), 30_000); return () => clearInterval(id); }, [on]);
+  if (!on || !d) return null;
+  return { list: running(d.sharing, Date.now()), stop: async id => { await call('POST', id ? `/live-location/${encodeURIComponent(id)}/stop` : '/me/live-location/stop'); await load(); } };
 }
 
 /** The way to a visit at home: the same share, from the visit's page. The server ends it at the door. */
@@ -71,13 +79,14 @@ export function LiveAsk({ cid, onClose, show, coded }: { coded?: boolean; cid: s
 
 /** Also the buyer's map of the shop (shop/ShopTrack.tsx). youName: the second pin's word. */
 export function Map({ at, you, bg, letter, tall, youName }: { youName?: string; at: { lat: number; lng: number }; you: { lat: number; lng: number } | null; bg?: Look['map']; letter: string; tall: boolean }) {
-  const [w, setW] = useState(0); const h = tall ? 300 : 150, z = 15; if (!bg?.url) return null;
+  const [w, setW] = useState(0), look = useMapLook(); const h = tall ? 300 : 150, z = 15, r = look ? 20 : 16; if (!bg?.url) return null;
   const pin = (p: { lat: number; lng: number }, t: string, c: string) => { const a = pinAt(p, at, z, w, h); return a.left < 0 || a.top < 0 || a.left > w || a.top > h ? null
-    : <View key={t} style={{ position: 'absolute', left: a.left - 16, top: a.top - 16, minWidth: 32, height: 32, borderRadius: 16, paddingHorizontal: vsp(6), alignItems: 'center', justifyContent: 'center', backgroundColor: c, borderWidth: 2, borderColor: '#fff' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(13) }}>{t}</Text></View>; };
-  return <View onLayout={e => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: CC.line }}>
+    : <View key={t} style={{ position: 'absolute', left: a.left - r, top: a.top - r, minWidth: r * 2, height: r * 2, borderRadius: r, paddingHorizontal: vsp(6), alignItems: 'center', justifyContent: 'center', backgroundColor: c, borderWidth: look ? 3 : 2, borderColor: '#fff' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(13) }}>{t}</Text></View>; };
+  return <View onLayout={e => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: h, borderRadius: look ? 18 : 16, overflow: 'hidden', backgroundColor: CC.line }}>
     {w ? tilesFor(at, z, w, h, 24).map(t => <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: tileUrl(bg.url, t) }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} />) : null}
-    {w && you ? pin(you, youName ?? $t(K + 'you', 'You'), '#1F5FD6') : null}{w ? pin(at, letter, '#5A55E0') : null}
-    {bg.credit ? <Text style={{ position: 'absolute', left: 6, bottom: 4, fontSize: vfs(10), color: '#14161c', backgroundColor: '#ffffffcc', paddingHorizontal: vsp(4), borderRadius: 4 }}>{bg.credit}</Text> : null}
+    {w && you ? pin(you, youName ?? $t(K + 'you', 'You'), look ? '#143A9E' : '#1F5FD6') : null}{w ? pin(at, letter, look ? '#2A66FA' : '#5A55E0') : null}
+    {look ? <View pointerEvents="none" style={{ position: 'absolute', left: 6, bottom: 6 }}><MapMark name="VibeMap" /></View> : null}
+    {bg.credit ? <Text style={{ position: 'absolute', ...(look ? { right: 6, bottom: 6, maxWidth: '55%' } : { left: 6, bottom: 4 }), fontSize: vfs(10), color: '#14161c', backgroundColor: '#ffffffcc', paddingHorizontal: vsp(4), borderRadius: 4 }}>{bg.credit}</Text> : null}
   </View>;
 }
 
@@ -89,7 +98,7 @@ function Openers({ list }: { list?: { name: string; at: number }[] }) {
 
 /** Under the message that started it: the map while it runs, one line after. */
 export function LiveCard({ sid, until, me, show, conv }: { sid: string; until: number; me: boolean; show: Show; conv?: string }) {
-  const on = useSwitch(), nav = useNavigation<any>(), maps = useTravelOn('travelMap', 'hush'), last = useMine(s => s.last), sharing = useMine(s => s.d?.sharing); const [d, setD] = useState<Look | null>(null), [tall, setTall] = useState(false), [busy, setBusy] = useState(false), [now, setNow] = useState(Date.now());
+  const lk = useMapLook(), on = useSwitch(), nav = useNavigation<any>(), maps = useTravelOn('travelMap', 'hush'), last = useMine(s => s.last), sharing = useMine(s => s.d?.sharing); const [d, setD] = useState<Look | null>(null), [tall, setTall] = useState(false), [busy, setBusy] = useState(false), [now, setNow] = useState(Date.now());
   const look = useCallback(() => { if (AppState.currentState !== 'active') return; setNow(Date.now()); call<Look>('GET', `/live-location/${encodeURIComponent(sid)}`).then(setD).catch((e: any) => { if (e?.status === 404) setD(null); }); }, [sid]);
   const live = on && until > now && d?.live !== false;
   useEffect(() => { if (!on) return; look(); }, [on, look]); useEffect(() => { if (!live) return; const t = setInterval(look, LOOK_MS); return () => clearInterval(t); }, [live, look]);
@@ -101,7 +110,8 @@ export function LiveCard({ sid, until, me, show, conv }: { sid: string; until: n
   return <CCard style={box}>
     <Map at={at} you={me ? null : last} bg={d.map} letter={(d.name ?? '?').trim().charAt(0).toUpperCase() || '?'} tall={tall} />
     {d.goal ? <Text style={ct.h3}>{[$t(K + 'way_to', 'On my way to {p}').replace('{p}', d.goal.name), d.metres != null ? $t(K + 'about', 'about {n} min').replace('{n}', String(aboutMin(d.metres))) : ''].filter(Boolean).join(', ')}</Text> : null}
-    <Text style={d.goal ? ct.small : ct.h3}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(d.until))}</Text>
+    {/* green while the phone still tells, amber when the place is old */}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>{lk ? <View accessible={false} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: a.kind === 'now' ? '#17D39A' : '#FFB21E' }} /> : null}<Text style={d.goal ? ct.small : ct.h3}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(d.until))}</Text></View>
     <Text style={ct.small}>{a.kind === 'now' ? $t(K + 'now', 'Updated just now') : (a.kind === 'min' ? $t(K + 'ago', 'Updated {n} min ago') : $t(K + 'old', 'Last place, {n} min ago. Their app may be closed.')).replace('{n}', String(a.n))}{km == null ? '' : ` · ${$t(K + 'away', '{n} km away').replace('{n}', km < 10 ? km.toFixed(1) : String(Math.round(km)))}`}</Text>
     {me ? <Openers list={d.seen} /> : d.tells ? <Text style={ct.small}>{$t(K + 'tells', '{p} can see that you opened this').replace('{p}', d.name ?? '')}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>

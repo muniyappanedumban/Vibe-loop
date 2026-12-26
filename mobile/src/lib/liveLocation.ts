@@ -1,5 +1,5 @@
 /** Live location in a chat (server live_location.py; switch liveLocation, OFF). Only rules here, no phone: test/liveLocation.test.ts. */
-export type Share = { id: string; convId: string; until: number };
+export type Share = { id: string; convId: string; until: number; name?: string };      // name: '' = a locked chat
 export type Look = { seen?: { name: string; at: number }[]; tells?: boolean; id: string; live: boolean; mine: boolean; until: number; name?: string; at?: number; lat?: number; lng?: number; map?: { url: string; credit?: string } | null; goal?: { name: string; lat: number; lng: number }; metres?: number | null; tell?: boolean };
 export const SEND_MS = 20_000, LOOK_MS = 20_000;
 export const choices = (longest: number): number[] => [15, 60, 480].filter(m => m <= longest);

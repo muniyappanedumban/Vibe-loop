@@ -7,6 +7,7 @@ import { Text, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip } from './UI';
+import { useMapLook, WayFacts } from './MapLook';
 import { call } from '../lib/api';
 import { At, pinAt } from '../lib/cityMap';
 import { WayDoors } from './engines/live27/roadRide';
@@ -32,7 +33,7 @@ export function RoutePanel({ side, to, middle, myPlace, onWay, onCost }: { side:
       .catch(e => { if (me !== live.current) return; setWays(null); onWay(null); setErr(e?.message ?? $t(K + 'fail', "Directions aren't available right now.")); })
       .finally(() => { if (me === live.current) setBusy(false); }); }, [from, by, noToll, to.lat, to.lng]);
   const mine = async () => { setBusy(true); const at = await myPlace(); setBusy(false); if (at) setFrom({ at, mine: true }); };
-  const w = ways?.[n];
+  const w = ways?.[n], look = useMapLook();
   return <Card style={{ marginTop: S.md }}>
     <Text style={T.h3}>{$t(K + 'title', "Directions")}</Text>
     <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'from', "Start from")}</Text>
@@ -44,8 +45,8 @@ export function RoutePanel({ side, to, middle, myPlace, onWay, onCost }: { side:
     <View accessibilityLiveRegion="polite">
       {busy ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'finding', "Finding the way…")}</Text> : null}
       {err ? <Text style={[T.body, { marginTop: S.sm, color: C.danger }]}>{err}</Text> : null}
-      {w && !busy ? <><Text style={[T.h2, { marginTop: S.sm }]}>{`${minutes(w.min)} · ${w.km} km`}</Text>
-        <Text style={T.small}>{[`${$t(K + 'reach', "Reach about")} ${reachAt(w.min, new Date())}`, w.toll ? $t(K + 'toll', "toll on the way") : '', w.ferry ? $t(K + 'ferry', "has a ferry") : ''].filter(Boolean).join(' · ')}</Text></> : null}
+      {w && !busy ? <>{look ? <WayFacts facts={[[`${w.km} km`, $t(K + 'by_road', 'By road')], [minutes(w.min), $t(K + 'about', 'About')], [reachAt(w.min, new Date()), $t(K + 'there_at', 'There at')]]} /> : <Text style={[T.h2, { marginTop: S.sm }]}>{`${minutes(w.min)} · ${w.km} km`}</Text>}
+        <Text style={T.small}>{[look ? '' : `${$t(K + 'reach', "Reach about")} ${reachAt(w.min, new Date())}`, w.toll ? $t(K + 'toll', "toll on the way") : '', w.ferry ? $t(K + 'ferry', "has a ferry") : ''].filter(Boolean).join(' · ')}</Text></> : null}
     </View>
     {ways && ways.length > 1 && !busy ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{ways.map((x, i) => <Chip key={i} label={`${$t(K + 'way', "Way")} ${i + 1} · ${minutes(x.min)}`} active={i === n} onPress={() => { setN(i); setAll(false); onWay(x); }} />)}</View> : null}
     {w && !busy ? <View style={{ marginTop: S.sm }}>
