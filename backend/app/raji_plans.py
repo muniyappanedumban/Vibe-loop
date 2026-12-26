@@ -12,7 +12,7 @@ import copy
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from . import ai, models as M, raji_topics as T
+from . import models as M, raji_topics as T
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
