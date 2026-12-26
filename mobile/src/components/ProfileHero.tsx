@@ -6,6 +6,7 @@ import { Seals } from './Seals';
 import { liveSheet } from '../theme/liveSheet';
 import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t, useFeature } from '../lib/config';
+import { count } from '../lib/plural';
 import { MotionArt } from './MotionArt';
 import { RipplePress, Shine, Settle, Drop, Mo } from '../lib/motionKit';
 import React from 'react';
@@ -47,7 +48,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
   const lc = useFeature('lookCompact');      // 19 Dec: a low 3:1 cover (lookCompact OFF = today)
   const video = abs(user.profileVideo); const [badCover, setBadCover] = React.useState<string | null>(null); const cover = abs(user.cover) === badCover ? null : abs(user.cover);   // a cover that fails to load falls back to the colours
   const m = user.mutuals; const names = m?.sample.map(x => x.name.split(' ')[0]) ?? [];
-  const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
+  const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${count(m.count - Math.min(2, names.length), $t("app.components.ProfileHero.other_one", "other"), $t("app.components.ProfileHero.other_other", "others"))}` : ''} you follow` : null;
   const base = profileLook(partOf('profile'), isDark()); const look = ours ? { ...(base ?? { cover: {}, statTiles: false, sheet: null, center: false }), nameOnCover: true } as NonNullable<typeof base> : base; const mid = look?.center ? { textAlign: 'center' as const } : null;   // R110: no design = today's header
   const paint = coverColours(user.theme), font = nameFont(user.theme, Platform.OS);   // P2: the owner's own look; none = as before
   const simple = useSimple(); const word = simple || isOwn() ? (x: string) => x : lexText;   // simple mode: Posts, Followers, Following
@@ -76,7 +77,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
         {mutualLine || user.mutualFriends ? (
           <Pressable onPress={onMutuals} disabled={!onMutuals} accessibilityRole={onMutuals ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
             {m?.sample.length ? <View style={{ flexDirection: 'row' }}>{m.sample.map((x, i) => <Mo key={x.id} motionKey="glow.r72_profile_creator_mutual_followers_stack" style={{ marginLeft: i ? -10 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.bg }}><View><Avatar name={x.name} hue={x.hue ?? 260} size={24} uri={abs(x.avatar) ?? undefined} /></View></Mo>)}</View> : null}
-            <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends && hushShown() ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
+            <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends && hushShown() ? `${count(user.mutualFriends, $t("app.components.ProfileHero.mutual_friend_one", "mutual friend"), $t("app.components.ProfileHero.mutual_friend_other", "mutual friends"))} in Hush` : null].filter(Boolean).join(' · ')}</Text>
           </Pressable>) : null}
         <View style={{ marginTop: S.md }}>
           {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>{m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} {$t("app.components.ProfileHero.followers", "followers")}</Text></Drop> : null; })()}
