@@ -93,6 +93,7 @@ IDENT = re.compile(r"^[a-z0-9_./:$?&=#@-]*$|^[A-Z][A-Za-z0-9]*(?:/|\.)\S*$")
 def hits(path, src):
     out = []
     for line, s in strings(path, src):
+        if re.fullmatch(r"app\.[\w.]+", s): continue      # the name of an app text; people see the text itself, which is checked
         key = bool(re.fullmatch(r"\S+", s)) and bool(re.search(r"[./_:]|[a-z][A-Z]", s))    # a path, key or route, not words
         found = [m[0] for m in B.finditer(s) if not (key and not re.search(r"https?:", s)) and not (s == m[0] and s.islower() and path.endswith((".ts", ".tsx", ".py")) and s in ("polaroid",))]
         if not key: found += [m[0] for m in N.finditer(s)] + [m[0] for m in LIFEREEL.finditer(s)]
@@ -133,7 +134,7 @@ def self_test():
            ("backend/app/a.py", 'x = "Open WhatsApp"'), ("backend/app/a.py", 'x = f"{n} Reels today"'), ("mobile/app.json", '{"d": "Like TikTok"}'), ("landing/i.html", "<p>Better than Facebook</p>"),
            ("mobile/a.tsx", "const a = `My LifeReel ${x}`;"), ("mobile/a.tsx", "<Row title=\"Polaroid\" />"), ("admin/a.ts", "label: 'Meta / Instagram import'"), ("mobile/a.tsx", "// don't\nconst t = 'Beat Snap';"),
            ("backend/app/a.py", 'f = f"LifeReel-{u}"'), ("backend/app/a.py", 'x = "Of your snap"'), ("mobile/a.tsx", "<Text>Tap a snap to open</Text>")]
-    good = [("mobile/a.tsx", "// like Instagram\nconst t = 'Hi';"), ("mobile/a.tsx", "import x from './Reels';"), ("backend/app/a.py", '"""Like Snapchat."""\nx = 1'), ("mobile/a.tsx", "<Text>Zaps and Blinks</Text>"), ("mobile/a.tsx", "<View /> /* like Snaps */ <View />"),
+    good = [("mobile/a.tsx", "// like Instagram\nconst t = 'Hi';"), ("mobile/a.tsx", "$t('app.screens.LifeReel.of_dreams_done', 'of {x} dreams done')"), ("mobile/a.tsx", "import x from './Reels';"), ("backend/app/a.py", '"""Like Snapchat."""\nx = 1'), ("mobile/a.tsx", "<Text>Zaps and Blinks</Text>"), ("mobile/a.tsx", "<View /> /* like Snaps */ <View />"),
             ("mobile/a.tsx", "nav('StoriesScreen'); const metadata = { meta: 1 };"), ("landing/i.html", '<meta name="twitter:card" content="x">'), ("mobile/a.tsx", "const k = 'polaroid';"), ("mobile/a.tsx", "<Text>Oops, a snapshot of super lovers</Text>"), ("mobile/a.tsx", "const t = 'Clips snap to the beat'; const k = 'snap';")]
     was = [("mobile/a.tsx", 1, "Snap", "Send a Snap")]; assert fresh(was, [("mobile/b.tsx", 9, "Snap", "Send a Snap"), ("web/a.tsx", 1, "Snap", "Snap"), ("backend/app/a.py", 1, "Reel", "Reel")]) == [(("web/a.tsx", 1, "Snap", "Snap"), True), (("backend/app/a.py", 1, "Reel", "Reel"), False)]
     err = [f"MISSED {p}: {s}" for p, s in bad if not hits(p, s)] + [f"FALSE ALARM {p}: {s} {hits(p, s)}" for p, s in good if hits(p, s)]
