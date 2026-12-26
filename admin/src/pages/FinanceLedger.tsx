@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { GstSeriesCard } from './OwnerPricing';
 import { Journal } from './Journal';
+import { SettlementList } from './Settlements';
 
 const inr = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -45,6 +46,7 @@ export function FinanceLedger() {
         </div>
         <p className="muted small">Fetches settlement reports from Razorpay / Cashfree and books gross, MDR and GST-on-fees into the journal. Safe to re-run: each settlement books once.</p>
       </Card>
+      <SettlementList test={test} />
       <Card title="Deferred subscription revenue" extra={def.data ? <Toggle label="Defer subscription revenue" on={def.data.enabled} onClick={() => run(() => api('/admin/finance/deferred/settings', { method: 'PUT', body: { enabled: !def.data!.enabled } }), () => 'Saved successfully.')} /> : null}>
         {def.error ? <p className="muted small">{missing(def.error) ? 'Deferred revenue arrives with the ledger update (LS-5).' : def.error}</p> : !def.data ? <p className="muted">Loading…</p> : (<>
           <div className="kpis">

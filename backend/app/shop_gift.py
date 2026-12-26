@@ -33,9 +33,10 @@ def _put(db: Session, uid: str, kind: str, amount: int, key: str, why: str, ref:
 
 def on_paid(db: Session, o: M.Order, rest: str) -> None:
     """From shop_pay.on_paid only (the verified payment). The card goes to the receiver; the buyer sees the order."""
+    from .journal import till
     from .shop_pay import post
     to, _, key = rest.partition(":"); to = to if db.get(M.User, to) else o.user_id
-    post(db, "shop_wallet", [("gateway_clearing", None, o.amount), ("shop_wallet", to, -o.amount)], f"shopgift:{o.id}", o.id, "a gift card", o.test_mode)
+    post(db, "shop_wallet", [(till(o), None, o.amount), ("shop_wallet", to, -o.amount)], f"shopgift:{o.id}", o.id, "a gift card", o.test_mode)
     _put(db, to, "gift_in", o.amount, f"order:{o.id}", "Gift card" + (" (test payment)" if o.test_mode else "") + ("" if to == o.user_id else " from a friend"), o.id)
 
 def spend(db: Session, u: M.User, order: S.ShopOrder) -> dict:

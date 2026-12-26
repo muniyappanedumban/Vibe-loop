@@ -174,7 +174,12 @@ def _utr(db, s, e):
         v = r.value or {}
         if s <= (v.get("at") or 0) < e: yield [_when(v["at"]), r.key, v.get("kind", ""), _rs(v.get("amount")), v.get("utr", ""), v.get("state", ""), v.get("by", ""), v.get("note", "")]
 
-FILES = {"refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payout-tax": _payout_tax, "payouts": _payouts, "utr-checks": _utr}
+def _settlements(db, s, e):
+    from .settlements import rows
+    yield ["paid out", "company", "its number", "utr", "amount", "fees", "gst on fees", "to our bank", "written down", "by", "taken back"]
+    for x in reversed(rows(db, s, e, most=ROWS + 1)): yield [_when(x["paidAt"]), x["company"], x["reference"], x["utr"], _rs(x["amount"]), _rs(x["fees"]), _rs(x["feeTax"]), _rs(x["toBank"]), _when(x["at"]), x["by"], "yes" if x["takenBack"] else ""]
+
+FILES = {"settlements": _settlements, "refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payout-tax": _payout_tax, "payouts": _payouts, "utr-checks": _utr}
 
 @router.get("/admin/money/files/{what}")
 def file(what: str, frm: int = Query(alias="from", ge=0), to: int = Query(ge=0), format: str = Query(default="csv", pattern="^(csv|xlsx)$"), a: M.User = Depends(READ), db: Session = Depends(get_db)):
@@ -240,6 +245,8 @@ def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db
     if (hi - lo).days > 366: raise HTTPException(400, "At most one year at once")
     s = int(dt.datetime.combine(lo - dt.timedelta(days=4), dt.time(), ZoneInfo("Asia/Kolkata")).timestamp() * 1000); e = int(dt.datetime.combine(hi + dt.timedelta(days=1), dt.time(), ZoneInfo("Asia/Kolkata")).timestamp() * 1000)
     books = [{"ref": x.ref, "amount": int(n), "day": day(x.at), "memo": x.memo} for x, n in db.execute(select(E, func.sum(L.amount)).join(L, L.entry_id == E.id).where(L.account == "bank", L.amount > 0, E.test_mode.is_(False), E.at >= s, E.at < e, E.reverses_id.is_(None), E.id.not_in(select(P.reverses_id).where(P.reverses_id.is_not(None)))).group_by(E.id).order_by(E.at, E.id))]
+    own = {k.key: (k.value or {}).get("utr") for k in db.scalars(select(M.KV).where(M.KV.ns == "utr_check", M.KV.key.in_([x["ref"] for x in books])))}; said = {k.key.partition(":")[2]: (k.value or {}).get("utr") for k in db.scalars(select(M.KV).where(M.KV.ns == "settlement"))}
+    for x in books: x["ref"] = own.get(x["ref"]) or said.get(x["ref"]) or x["ref"]      # the bank's text shows the UTR: of a payment to our own UPI ID, or of a payment company's payout
     left = list(b.rows); wait, same = [], 0
     for want in (True, False):      # first those that name the reference
         rest = []
@@ -266,8 +273,12 @@ def bank_day(start: dt.date, days: int) -> dt.date:
     return start
 
 @router.get("/admin/money/expected")
-def expected(a: M.User = Depends(READ), db: Session = Depends(get_db)):
-    """Live payments whose payout day is today or later, before the gateway's fee. A gateway without its days isn't guessed: it is named in `notSet`."""
+def expected(a: M.User = Depends(READ), db: Session = Depends(get_db)): return coming(db)
+
+def coming(db: Session) -> dict:
+    """Live payments whose payout day is today or later, before the gateway's fee. A gateway without its days isn't guessed: it is named in `notSet`.
+    late: what the payment companies still hold by our books beyond that, so its day is over. None while the days of one of them aren't set."""
+    from .journal import balances
     from .money_limits import get
     days = {g: get(db, f"settleDays_{g}") for g in GATEWAYS}; today = dt.datetime.now(ZoneInfo("Asia/Kolkata")).date(); out: dict = {}; none = {}
     day = func.to_char(func.to_timestamp(M.Order.paid_at / 1000.0).op("AT TIME ZONE")("Asia/Kolkata"), "YYYY-MM-DD")
@@ -276,4 +287,5 @@ def expected(a: M.User = Depends(READ), db: Session = Depends(get_db)):
         if not days[g]: none[g] = none.get(g, 0) + int(n); continue
         due = bank_day(dt.date.fromisoformat(d), days[g])
         if due >= today: x = out.setdefault((due.isoformat(), g), {"day": due.isoformat(), "gateway": g, "amount": 0, "payments": 0}); x["amount"] += int(n); x["payments"] += int(c)
-    return {"rows": [out[k] for k in sorted(out)], "days": days, "notSet": [{"gateway": g, "amount": n} for g, n in sorted(none.items())]}
+    late = None if none else max(0, balances(db).get("gateway_clearing", 0) - sum(x["amount"] for x in out.values()))
+    return {"rows": [out[k] for k in sorted(out)], "days": days, "late": late, "notSet": [{"gateway": g, "amount": n} for g, n in sorted(none.items())]}

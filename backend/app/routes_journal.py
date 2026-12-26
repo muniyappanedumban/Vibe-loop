@@ -74,9 +74,9 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     for o in db.scalars(select(M.Order).where(M.Order.status.in_(("paid", "refunded")))):
         cre = db.scalar(select(L.LedgerEntry).where(L.LedgerEntry.idem == f"order:{o.id}:creator"))
         plat = db.scalar(select(L.LedgerEntry).where(L.LedgerEntry.idem == f"order:{o.id}:platform"))
-        if cre: n["sales"] += bool(J.post(db, "sale", [("gateway_clearing", None, o.amount), ("creator_payable", o.creator_id, -cre.net), ("revenue_commission", None, -(o.amount - cre.net))],
+        if cre: n["sales"] += bool(J.post(db, "sale", [(J.till(o), None, o.amount), ("creator_payable", o.creator_id, -cre.net), ("revenue_commission", None, -(o.amount - cre.net))],
                                            idem=f"sale:{o.id}", ref=o.id, memo="backfill", currency=o.currency, test_mode=o.test_mode))
-        elif plat: n["sales"] += bool(J.post(db, "platform_sale", [("gateway_clearing", None, o.amount), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, -o.amount)],
+        elif plat: n["sales"] += bool(J.post(db, "platform_sale", [(J.till(o), None, o.amount), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, -o.amount)],
                                               idem=f"sale:{o.id}", ref=o.id, memo="backfill", currency=o.currency, test_mode=o.test_mode))
     for r in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "refund", L.LedgerEntry.account == "platform")):
         rid = (r.idem or "").split(":")[1] if r.idem.startswith("refund:") else None
@@ -84,7 +84,7 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
         if not rid or not o: continue
         cpart = db.scalar(select(L.LedgerEntry.net).where(L.LedgerEntry.idem == f"refund:{rid}:creator")) or 0
         amt = -r.gross
-        n["refunds"] += bool(J.post(db, "refund", [("gateway_clearing", None, -amt), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, amt + int(cpart))]
+        n["refunds"] += bool(J.post(db, "refund", [(J.till(o), None, -amt), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, amt + int(cpart))]
                                     + ([("creator_payable", o.creator_id, -int(cpart))] if cpart else []), idem=f"refund:{rid}", ref=rid, memo="backfill", test_mode=o.test_mode))
     for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "adjustment")):
         n["adjustments"] += bool(J.post(db, "adjustment", [("adjustments_expense", None, e.net), ("creator_payable", e.creator_id, -e.net)], idem=e.idem, ref=e.creator_id or "", memo="backfill"))
@@ -94,7 +94,7 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     try:
         from . import models_ads as A
         for w in db.scalars(select(A.AdWalletEntry)):
-            if w.kind == "topup": n["adTopups"] += bool(J.post(db, "ad_topup", [("gateway_clearing", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adtopup:{w.order_id}", ref=w.order_id or "", memo="backfill"))
+            if w.kind == "topup": n["adTopups"] += bool(J.post(db, "ad_topup", [(J.till(db.get(M.Order, w.order_id) if w.order_id else None), None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adtopup:{w.order_id}", ref=w.order_id or "", memo="backfill"))
             elif w.kind == "spend": n["adSpend"] += bool(J.post(db, "ad_spend", [("advertiser_wallet", w.advertiser_id, -w.amount), ("revenue_ads", None, w.amount)], idem=w.idem if w.idem.startswith("lead:") else "adspend:" + ("ev:" + w.idem.split(":", 1)[1] if w.idem.startswith("spend:") else w.idem), ref=w.campaign_id or "", memo="backfill"))
             elif w.kind == "refund": n["adRefunds"] += bool(J.post(db, "ad_refund", [("revenue_ads", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adrefund:{w.idem}" if w.idem.startswith("refund:") else w.idem, ref=w.campaign_id or "", memo="backfill"))
     except ImportError:

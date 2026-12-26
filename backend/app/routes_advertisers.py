@@ -335,7 +335,7 @@ def topup_returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
     n = max(0, min(amount, o.amount - topup_gone(db, o, rid)))
     if amount > n: alert(db, o, f"{amount - n} paise of {rid} went back beyond the top-up ({o.amount}); they are not in the books. Decide with the accountant")
     _topup_back(db, o, rid, n)
-    if n: journal.post(db, "refund", [("gateway_clearing", None, -n), ("advertiser_wallet", o.ref_id, n)], idem=f"refund:{rid}", ref=rid, memo=f"ad wallet top-up {o.id}", currency=o.currency, test_mode=o.test_mode)
+    if n: journal.post(db, "refund", [(journal.till(o), None, -n), ("advertiser_wallet", o.ref_id, n)], idem=f"refund:{rid}", ref=rid, memo=f"ad wallet top-up {o.id}", currency=o.currency, test_mode=o.test_mode)
 
 class CampaignIn(BaseModel):
     key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,60}$")   # the same try sent again (the answer was lost) gives the same draft

@@ -6,7 +6,7 @@ Entries are immutable: there is no update path; a correction is a reversal entry
 the journal is the book of record, and nightly reconciliation checks the two agree.
 
 Chart of accounts (normal balance in brackets):
-  gateway_clearing         [asset]     money collected by Razorpay/Cashfree, not yet settled to our bank
+  gateway_clearing         [asset]     money collected by a payment company, not yet settled to our bank (money paid to our own UPI ID is in `bank` at once: till())
   bank                     [asset]     our bank account (settlements in, creator payouts out)
   creator_payable          [liability] owed to creators (party = creator id)
   advertiser_wallet        [liability] prepaid ad balances (party = advertiser id) — not revenue until spent
@@ -97,6 +97,10 @@ def reverse(db: Session, entry_id: str, by: str, memo: str) -> JournalEntry | No
 # ---------------- event postings (called from the sub-ledger writers) ----------------
 REVENUE_FOR = {"subscription": "revenue_subscription"}
 
+def till(o: M.Order | None) -> str:
+    """Where the money of a payment is: with the payment company until it settles. Paid to our own UPI ID (pay_direct) it is in our bank from the start: finance saw it there."""
+    return "bank" if o is not None and o.provider == "upi_direct" else "gateway_clearing"
+
 def _tag(o: M.Order, memo: str) -> str:
     """Sandbox (staging simulator) money is labelled in the memo as well as flagged test_mode."""
     return f"[sandbox] {memo}" if (o.provider_ref or "").startswith("sbx_") else memo
@@ -113,7 +117,7 @@ def _gst(db: Session, source: str, ref: str, gross: int, party_id: str | None, t
 def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int, parts: dict[str, int] | None = None):
     tax = _gst(db, "commission", f"sale:{o.id}", commission, o.creator_id, o.test_mode, o.kind)  # our fee is a supply to the creator
     payable = [("creator_payable", p, -v) for p, v in parts.items()] if parts else [("creator_payable", o.creator_id, -creator_share)]  # PRD-165 split
-    post(db, "sale", [("gateway_clearing", None, o.amount), *payable, ("revenue_commission", None, -(commission - tax)),
+    post(db, "sale", [(till(o), None, o.amount), *payable, ("revenue_commission", None, -(commission - tax)),
                       ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, f"{product} by {o.user_id}"), currency=o.currency, test_mode=o.test_mode)
 
@@ -123,7 +127,7 @@ def on_platform_sale(db: Session, o: M.Order, product: str):
     if product == "subscription" and not db.scalar(select(JournalEntry.id).where(JournalEntry.idem == f"sale:{o.id}")):
         from . import deferral
         if deferral.schedule(db, o, o.amount - tax): acct = "deferred_revenue"  # LS-5: earned over the paid period
-    post(db, "platform_sale", [("gateway_clearing", None, o.amount), (acct, None, -(o.amount - tax)), ("tax_payable", None, -tax)],
+    post(db, "platform_sale", [(till(o), None, o.amount), (acct, None, -(o.amount - tax)), ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, product), currency=o.currency, test_mode=o.test_mode)
 
 def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part: int, platform_part: int, product: str, parts: dict[str, int] | None = None):
@@ -138,7 +142,7 @@ def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part
     if product == "subscription" and not db.scalar(select(JournalEntry.id).where(JournalEntry.idem == f"refund:{refund_id}")):
         from . import deferral
         from_def, rev_back = deferral.on_refund(db, o, rev_back)  # unearned part comes out of deferred revenue first
-    lines = [("gateway_clearing", None, -amount), (rev_acct, None, rev_back), ("deferred_revenue", None, from_def), ("tax_payable", None, tax_back)]
+    lines = [(till(o), None, -amount), (rev_acct, None, rev_back), ("deferred_revenue", None, from_def), ("tax_payable", None, tax_back)]
     if parts: lines += [("creator_payable", p, v) for p, v in parts.items()]  # PRD-165: each collaborator gives back their share
     elif creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
     post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=_tag(o, f"order {o.id}"), currency=o.currency, test_mode=o.test_mode)
@@ -156,7 +160,7 @@ def on_payout(db: Session, payout_id: str, creator_id: str, amount: int, paid: b
     else: post(db, "payout_return", [(a, p, -n) for a, p, n in lines], idem=f"payout_return:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
 
 def on_ad_topup(db: Session, o: M.Order):
-    post(db, "ad_topup", [("gateway_clearing", None, o.amount), ("advertiser_wallet", o.ref_id, -o.amount)], idem=f"adtopup:{o.id}", ref=o.id, memo=_tag(o, "ad wallet top-up"), test_mode=o.test_mode)
+    post(db, "ad_topup", [(till(o), None, o.amount), ("advertiser_wallet", o.ref_id, -o.amount)], idem=f"adtopup:{o.id}", ref=o.id, memo=_tag(o, "ad wallet top-up"), test_mode=o.test_mode)
 
 def on_ad_spend(db: Session, advertiser_id: str, amount: int, key: str, campaign_id: str):
     post(db, "ad_spend", [("advertiser_wallet", advertiser_id, amount), ("revenue_ads", None, -amount)], idem=f"adspend:{key}", ref=campaign_id)

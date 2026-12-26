@@ -114,6 +114,9 @@ def daily_checks(a: M.User = Depends(perm("finance.read")), db: Session = Depend
     row("unexpected_status_moves_24h", sum(1 for r in db.scalars(select(M.KV).where(M.KV.ns == "orderhist").limit(20000)) for x in (r.value or {}).get("steps", []) if x.get("unexpected") and x.get("at", 0) > now - DAY), "Order history")
     pp = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "pay_problem").limit(5000)) if (r.value or {}).get("state") == "open" and (r.value or {}).get("at", now) < now - 2 * DAY]
     row("payment_tickets_over_2_days", len(pp), "Problems with payments")
+    row("settlements_not_booked", db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "settle_wait")), "Ledger → payouts of the payment companies")
+    from .pay_more import coming
+    late = coming(db)["late"] or 0; row("bank_payouts_late", 1 if late >= 100 else 0, "Finance Centre → Money on its way to the bank", f"₹{late / 100:,.2f}" if late >= 100 else "")
     row("payout_exceptions", db.scalar(select(func.count()).select_from(M.Payout).where(M.Payout.status.in_(("failed", "reversed", "unclear")))), "Payouts")
     row("audit_log_gap_24h", 0 if db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.at > now - DAY)) else 1, "Action log", "no action written in 24 h")
     return {"at": now, "items": out, "allOk": all(x["ok"] for x in out)}

@@ -369,6 +369,7 @@ def _by_gateway(db: Session, s: int, e: int) -> dict:
         for l in db.scalars(select(JL).where(JL.entry_id == je.id)):
             if l.account == "gateway_clearing": x["settled"] += -l.amount
             elif l.account == "gateway_fees": x["fees"] += l.amount
+    if (own := out.get("upi_direct")): own["settled"] = own["taken"]      # our own UPI ID: the money was in our bank at once (journal.till), nothing waits
     return out
 
 @router.get("/admin/finance/settlements")
