@@ -29,6 +29,7 @@ import { useUnsavedGuard } from '../lib/unsaved';
 import { ErrandForm, errandOf, myPoint, noErrand, RequestsRow, VisitMore, type More } from './HomeMore';
 import { bold, failed, gap, head, useLoad, wrap } from './shop/bits';
 import { HandyRow } from '../handy/Row';
+import { DoorDoor } from '../components/engines/live27/craft';
 
 const e = encodeURIComponent;
 const K = 'app.home.';
@@ -163,7 +164,7 @@ export function HomeBooking({ navigation, route }: any) {
     <BookingMore id={v.id} store={v.store.id} helper={store} show={show} />
     <VisitMore key={v.id} v={v} store={store} busy={busy} go={go} show={show} />
     {last && v.state === 'asked' ? <Card style={gap}><Text style={bold()}>{$t(K + 'talk', 'Talk about the price')}</Text>{v.offers.map((o, i) => <Line key={i} a={(o.by === 'customer') !== store ? $t(K + 'you_said', 'You') : store ? $t(K + 'customer', 'Customer') : v.store.name} b={inr(o.amount)} strong={i === v.offers.length - 1} />)}</Card> : null}
-    <View style={[wrap, gap]}><B s="yes" t={last ? $t(K + 'yes_at', 'Yes, {p} for the work').replace('{p}', inr(last.amount)) : $t(K + 'yes', 'Yes, I come')} /><B s="agree" t={$t(K + 'agree', 'Yes to {p}').replace('{p}', inr(last?.amount))} /><B s="way" t={$t(K + 'go', 'I am on the way')} f={() => run(async () => put(await call<Visit>('POST', `/home/bookings/${e(id)}/way`, await myPoint())))} /><B s="here" t={$t(K + 'at_door', 'I am at the door')} f={() => run(async () => put(await call<Visit>('POST', `/home/bookings/${e(id)}/here`, await myPoint())))} /><B s="start" t={$t(K + 'start', 'Start the work')} />
+    <View style={[wrap, gap]}><DoorDoor v={v} /><B s="yes" t={last ? $t(K + 'yes_at', 'Yes, {p} for the work').replace('{p}', inr(last.amount)) : $t(K + 'yes', 'Yes, I come')} /><B s="agree" t={$t(K + 'agree', 'Yes to {p}').replace('{p}', inr(last?.amount))} /><B s="way" t={$t(K + 'go', 'I am on the way')} f={() => run(async () => put(await call<Visit>('POST', `/home/bookings/${e(id)}/way`, await myPoint())))} /><B s="here" t={$t(K + 'at_door', 'I am at the door')} f={() => run(async () => put(await call<Visit>('POST', `/home/bookings/${e(id)}/here`, await myPoint())))} /><B s="start" t={$t(K + 'start', 'Start the work')} />
       <B s="done" t={$t(K + 'done', 'It is finished')} f={() => sure('done', $t(K + 'done_q', 'Is the work finished?'))} /><B s="moreYes" t={$t(K + 'more_yes', 'Yes, {m} more for {p}').replace('{m}', hoursWord(v.extra?.minutes ?? 0, $t)).replace('{p}', inr(v.extra?.amount))} /><B s="moreNo" kind="ghost" t={$t(K + 'no', 'No')} />
       <B s="offer" kind="ghost" t={$t(K + 'other_price', 'Another price')} f={() => setAsk('offer')} /><B s="more" kind="ghost" t={$t(K + 'more', 'More time')} f={() => setAsk('more')} /><B s="change" kind="ghost" t={$t(K + 'change', 'Change the time')} f={() => { const ds = daysFrom(Date.now(), 30, []); times(dayOf(v.at), ds); }} />
       {v.chat ? <Btn small kind="ghost" icon="comment" title={$t(K + 'chat', 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: v.chat })} /> : null}{v.gate && v.state === 'yes' ? <Btn small kind="ghost" icon="shield" title={$t(K + 'pass', 'Gate pass')} disabled={busy} onPress={() => run(async () => setPass(pass ? null : await call('GET', `/home/bookings/${e(id)}/pass`)))} /> : null}

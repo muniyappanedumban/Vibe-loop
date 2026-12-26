@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { useFocusEffect } from '@react-navigation/native';
-import { t as $t, useConfig, useShownLang } from '../lib/config';
+import { t as $t, useConfig, useShownLang, useSwitch } from '../lib/config';
 import { call } from '../lib/api';
 import { permitted } from '../lib/pushTry';
 import { RajiScreen } from '../components/RajiScreen';
@@ -23,6 +23,7 @@ import { inkOn } from '../lib/contrast';
 import { Card, Text } from './rjiKit';
 import { useSkyline } from '../theme/skylineHooks';
 import { C, S, T } from '../theme/tokens';
+import { OrbLook } from '../components/engines/live27/craft';
 
 type Ask = { do: 'remind' | 'remember'; text: string; when?: string | null; dueAt?: number | null; trigger?: 'at' | 'daily' | 'weekly' };
 type Mine = { switches: Record<string, boolean>; lang: string; saveVoiceTranscripts?: boolean; speechRate?: number };
@@ -38,6 +39,7 @@ export function RajiTalk({ navigation }: any) {
   const load = () => { setErr(null); call<Mine>('GET', '/rji/settings').then(setMine).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.load', 'Could not load'))); };
   useFocusEffect(useCallback(() => { if (on) load(); }, [on]));      // also when they come back from RAJI settings: what was switched on there counts at once
   useEffect(() => { if (!live) return; const i = setInterval(() => setSec(s => s + 1), 1000); return () => clearInterval(i); }, [live]);
+  const orb = useSwitch('rajiOrb');
   const quiet = () => { turn.current++; Speech.stop(); setSpeaking(false); setBusy(false); };
   const end = () => { quiet(); setLive(false); setOffline(false); };
   useEffect(() => { const a = AppState.addEventListener('change', s => { if (s === 'background') end(); }); return () => { a.remove(); turn.current++; Speech.stop(); }; }, []);      // a real call or another app takes over: the talk ends
@@ -75,7 +77,7 @@ export function RajiTalk({ navigation }: any) {
   return <Screen>
     <Header title={title} sub={$t('app.screens.RajiTalk.sub', 'RAJI is an automated assistant. No sound is sent or kept.')} />
     <Card><View accessibilityLiveRegion="polite" style={{ alignItems: 'center', paddingVertical: S.lg }}>
-      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, borderWidth: state === 'listening' || state === 'speaking' ? 6 : 0, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: inkOn(accent), fontSize: vfs(22), fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>
+      {orb && can && !!mine && !blocked ? <><OrbLook state={state} line={state === 'speaking' ? said.current : ''} tap={() => { if (state === 'ended') void start(); else if (state === 'speaking' || state === 'thinking') quiet(); }} /><Text style={[T.small, { color: soft }]}>{live ? clock(sec) : ''}</Text></> : <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, borderWidth: state === 'listening' || state === 'speaking' ? 6 : 0, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: inkOn(accent), fontSize: vfs(22), fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>}
       {state === 'thinking' ? <View style={{ marginTop: S.md }}><RajiWait first={says} color={ink} /></View> : <Text style={[T.body, { color: ink, marginTop: S.md, textAlign: 'center' }]}>{says}</Text>}</View>
       {!can ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.cannot', 'This device cannot turn speech into words by itself. You can still type to RAJI.')}</Text>
         : blocked ? <Text style={[T.small, { color: soft, textAlign: 'center' }]}>{$t('app.screens.RajiTalk.allow_why', 'RAJI listens only while this page is open and you are talking. You can switch it off again in RAJI settings.')}</Text> : null}

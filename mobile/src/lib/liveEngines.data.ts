@@ -861,6 +861,345 @@ export const LIVE = {
     "by": 1
    }
   ]
+ },
+ "rajiOrb": {
+  "id": "orb",
+  "own": [
+   {
+    "s": "orbColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Blue",
+    "options": [
+     "Blue",
+     "Rose",
+     "Mint"
+    ]
+   }
+  ]
+ },
+ "holdYes": {
+  "id": "yes",
+  "own": [
+   {
+    "s": "yesHoldTenths",
+    "c": "h",
+    "t": "int",
+    "def": 12,
+    "min": 6,
+    "max": 24,
+    "by": 10
+   }
+  ]
+ },
+ "circleAsk": {
+  "id": "ask",
+  "own": [
+   {
+    "s": "circlePen",
+    "c": "p",
+    "t": "enum",
+    "def": "Blue",
+    "options": [
+     "Blue",
+     "Lime",
+     "Pink"
+    ]
+   }
+  ]
+ },
+ "wayRace": {
+  "id": "agents",
+  "own": [
+   {
+    "s": "raceSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "nightCurve": {
+  "id": "draw",
+  "own": [
+   {
+    "s": "nightThings",
+    "c": "n",
+    "t": "int",
+    "def": 5,
+    "min": 3,
+    "max": 6,
+    "by": 1
+   }
+  ]
+ },
+ "washFloor": {
+  "id": "wash",
+  "own": [
+   {
+    "s": "washJet",
+    "c": "r",
+    "t": "int",
+    "def": 27,
+    "min": 14,
+    "max": 44,
+    "by": 1
+   },
+   {
+    "s": "washDone",
+    "c": "f",
+    "t": "int",
+    "def": 93,
+    "min": 80,
+    "max": 99,
+    "by": 1
+   }
+  ]
+ },
+ "pointRoom": {
+  "id": "point",
+  "own": [
+   {
+    "s": "pointFault",
+    "c": "fx",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "stickyMarks": {
+  "id": "notes",
+  "own": [
+   {
+    "s": "marksShake",
+    "c": "sh",
+    "t": "int",
+    "def": 80,
+    "min": 0,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "marksInk",
+    "c": "c",
+    "t": "enum",
+    "def": "Lime",
+    "options": [
+     "Lime",
+     "Pink",
+     "White"
+    ]
+   }
+  ]
+ },
+ "doorEye": {
+  "id": "knock",
+  "own": [
+   {
+    "s": "doorKnock",
+    "c": "kn",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "lampMood": {
+  "id": "mood",
+  "own": [
+   {
+    "s": "lampFirst",
+    "c": "m",
+    "t": "enum",
+    "def": "Film night",
+    "options": [
+     "Film night",
+     "Party",
+     "Morning",
+     "Calm",
+     "Rainy"
+    ]
+   },
+   {
+    "s": "lampBright",
+    "c": "d",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "hallSeat": {
+  "id": "seat",
+  "own": [
+   {
+    "s": "seatFriends",
+    "c": "n",
+    "t": "int",
+    "def": 3,
+    "min": 1,
+    "max": 6,
+    "by": 1
+   },
+   {
+    "s": "seatFilm",
+    "c": "p",
+    "t": "enum",
+    "def": "Lake",
+    "options": [
+     "Lake",
+     "Neon street"
+    ]
+   }
+  ]
+ },
+ "filmChoices": {
+  "id": "direct",
+  "own": [
+   {
+    "s": "filmDrift",
+    "c": "dr",
+    "t": "int",
+    "def": 50,
+    "min": 0,
+    "max": 100,
+    "by": 100
+   },
+   {
+    "s": "filmBars",
+    "c": "br",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "scoreScene": {
+  "id": "score",
+  "own": [
+   {
+    "s": "scoreBeat",
+    "c": "b",
+    "t": "int",
+    "def": 84,
+    "min": 60,
+    "max": 130,
+    "by": 1
+   }
+  ]
+ },
+ "cameraRail": {
+  "id": "rail",
+  "own": [
+   {
+    "s": "railTenths",
+    "c": "s",
+    "t": "int",
+    "def": 46,
+    "min": 20,
+    "max": 90,
+    "by": 10
+   }
+  ]
+ },
+ "foleyPads": {
+  "id": "foley",
+  "own": [
+   {
+    "s": "foleySpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "foleyHelp",
+    "c": "help",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "stageLights": {
+  "id": "cue",
+  "own": [
+   {
+    "s": "crowdBeat",
+    "c": "b",
+    "t": "int",
+    "def": 110,
+    "min": 60,
+    "max": 150,
+    "by": 1
+   }
+  ]
+ },
+ "frontRow": {
+  "id": "front",
+  "own": [
+   {
+    "s": "rowBeat",
+    "c": "b",
+    "t": "int",
+    "def": 112,
+    "min": 80,
+    "max": 140,
+    "by": 1
+   }
+  ]
+ },
+ "endlessDive": {
+  "id": "dive",
+  "own": [
+   {
+    "s": "diveSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 80,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "peakRibbon": {
+  "id": "peaks",
+  "own": [
+   {
+    "s": "peakBest",
+    "c": "k",
+    "t": "int",
+    "def": 38,
+    "min": 10,
+    "max": 90,
+    "by": 100
+   }
+  ]
+ },
+ "photoWall": {
+  "id": "wall",
+  "own": [
+   {
+    "s": "wallCurve",
+    "c": "r",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 140,
+    "by": 100
+   },
+   {
+    "s": "wallTurn",
+    "c": "mir",
+    "t": "bool",
+    "def": true
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;
