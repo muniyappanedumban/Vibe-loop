@@ -116,6 +116,7 @@ import { HEART_MOJI } from '../bubblemoji';
 import { MessageInfo } from '../MessageInfo';
 import { MsgMenu } from '../MsgMenu';
 import { rajiMay } from '../../lib/msgMenu';
+import { rowSig } from '../../lib/draftMsg';
 import { useRajiMine } from '../../lib/rajiMine';
 import { EditHistory, EditNotice, forwardedWords } from '../EditHistory';
 import { behindLock, starBox } from '../starRules';
@@ -955,10 +956,8 @@ function useKeyboardOpen() {
 /** Messages drawn when a chat opens, and then in each step until all that are loaded are there. */
 const FIRST_ROWS = 25;
 const dateOf = (text: string) => { const k = parseToken(text); return k?.t === 'timer' ? { at: k.at, title: k.label } : null; };
-/** What can change a bubble's height, or must be seen again at once. */
 /** Sent in the last few seconds: a chat that opens with old files moves nothing. */
 const justNow = (at: number) => Date.now() - at < 5000;
-const rowSig = (m: Msg, look: string) => [look, m.text, m.plain, m.edited, m.deleted, m.reactions?.length ?? 0, m.starred, m.pinned, m.opened, m.status, m.failed, m.attachment?.url ? 1 : 0, m.poll?.options.map(o => o.votes).join()].join('|');
 // M22 albums: the batch's messages share ref {type:'album', id}; the first one draws the grid, the rest are folded into it.
 function AlbumGrid({ msgs, me, onOpen, onLong }: { msgs: any[]; me: boolean; onOpen: (m: any) => void; onLong: (m: any) => void }) {
   const [tapped, setTapped] = useState({ id: '', n: 0 }); const shown = msgs.slice(0, 4), more = msgs.length - shown.length, cap = msgs.find(x => x.text)?.text;
