@@ -153,7 +153,7 @@ def browse(district: str | None = Query(None, max_length=90), kind: str | None =
     from .leaving import gone_for
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({j.owner_id for j in got} or {""})))}   # one query for the page
     rows = [j for j in got if j.owner_id == u.id or not gone_for(u, owners.get(j.owner_id))]
-    return {"items": [_job_json(j) for j in rows], "next": rows[-1].created_at if len(rows) == PAGE else None}
+    return {"items": [_job_json(j) for j in rows], "next": got[-1].created_at if len(got) == PAGE else None}      # counted before people are left out
 
 
 @router.get("/jobs/mine")

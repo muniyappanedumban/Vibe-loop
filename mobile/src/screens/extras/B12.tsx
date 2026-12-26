@@ -17,6 +17,8 @@ import { Icon } from '../../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { TourSpot } from '../../components/Tour';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
+import { MoreRows } from '../../components/ShowMore';
 import { ago } from '../../lib/util';
 import { uploadMedia } from '../../lib/uploads';
 import { pickMedia } from '../../chat/media';
@@ -28,8 +30,8 @@ type U = { id: string; name: string; handle: string } | null;
 const DAY = 86_400_000;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -59,9 +61,15 @@ type Fit = { id: string; mediaUrl: string; caption: string; items: string[]; at:
 const CATS: { k: 'style' | 'colour' | 'vibe'; label: string }[] = [{ k: 'style', label: 'Style' }, { k: 'colour', label: 'Colour' }, { k: 'vibe', label: 'Vibe' }];
 export function FitCheck({ navigation }: any) {
   const { toast, show } = useToast(); const [mine, setMine] = useState(false);
-  const [d, err, reload] = useLoad<{ items: Fit[] }>(`/addons/b12/fits${mine ? '?mine=true' : ''}`); const { busy, run } = useAct(show, reload);
+  const path = `/addons/b12/fits${mine ? '?mine=true' : ''}`; const [d, err, reload] = useLoad<{ items: Fit[] }>(path); const { busy, run } = useAct(show, reload);
   const [caption, setCaption] = useState(''); const [items, setItems] = useState(''); const [photo, setPhoto] = useState<string | null>(null);
   const list = items.split(',').map(x => x.trim()).filter(Boolean);
+  const row = (f: Fit) => <Card key={f.id} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('FitCheckPost', { id: f.id })}>
+    <Photo url={f.mediaUrl} label={f.caption || 'Outfit photo'} />
+    <Text style={[T.tiny, { marginTop: 8 }]}>{f.user?.name ?? 'Someone'}{f.mine ? ' · YOU' : ''} · {ago(f.at)}</Text>
+    {f.caption ? <Text style={T.body}>{f.caption}</Text> : null}
+    <Text style={T.small}>{f.ratings ? CATS.map(c => `${c.label} ${f.averages[c.k]}`).join(' · ') + ` · ${f.ratings} rating${f.ratings === 1 ? '' : 's'}` : 'No ratings yet'}</Text>
+  </Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.fit_check", "Fit Check")} sub={$t("app.screens.extras.B12.show_today_s_outfit_people_rate_style_co", "Show today's outfit — people rate style, colour and vibe")} />
     <Card>
@@ -74,12 +82,7 @@ export function FitCheck({ navigation }: any) {
     </Card>
     <Chips><Chip label={$t("app.screens.extras.B12.everyone", "Everyone")} active={!mine} onPress={() => setMine(false)} /><Chip label={$t("app.screens.extras.B12.my_fits", "My fits")} active={mine} onPress={() => setMine(true)} /></Chips>
     {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Card><Empty text={mine ? 'You haven’t posted a fit yet.' : 'No fits yet — post the first one.'} /></Card>
-      : d.items.map(f => <Card key={f.id} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('FitCheckPost', { id: f.id })}>
-        <Photo url={f.mediaUrl} label={f.caption || 'Outfit photo'} />
-        <Text style={[T.tiny, { marginTop: 8 }]}>{f.user?.name ?? 'Someone'}{f.mine ? ' · YOU' : ''} · {ago(f.at)}</Text>
-        {f.caption ? <Text style={T.body}>{f.caption}</Text> : null}
-        <Text style={T.small}>{f.ratings ? CATS.map(c => `${c.label} ${f.averages[c.k]}`).join(' · ') + ` · ${f.ratings} rating${f.ratings === 1 ? '' : 's'}` : 'No ratings yet'}</Text>
-      </Card>)}
+      : <>{d.items.map(row)}<MoreRows path={path} first={d} row={row} /></>}
   </Screen>{toast}</View>;
 }
 export function FitCheckPost({ route, navigation }: any) {
@@ -112,8 +115,10 @@ type Note = { id: string; title: string; subject: string; text: string; at: numb
 export function StudyNotesExchange({ navigation }: any) {
   const { toast, show } = useToast(); const [subject, setSubject] = useState<string | null>(null); const [saved, setSaved] = useState(false);
   const qs = [subject ? `subject=${encodeURIComponent(subject)}` : '', saved ? 'saved=true' : ''].filter(Boolean).join('&');
-  const [d, err, reload] = useLoad<{ items: Note[]; subjects: string[] }>(`/addons/b12/notes${qs ? '?' + qs : ''}`); const { busy, run } = useAct(show, reload);
+  const path = `/addons/b12/notes${qs ? '?' + qs : ''}`; const [d, err, reload] = useLoad<{ items: Note[]; subjects: string[] }>(path); const { busy, run } = useAct(show, reload);
   const [f, setF] = useState({ title: '', subject: '', text: '' });
+  const row = (n: Note) => <Row key={n.id} icon="book" title={n.title} sub={`${n.subject} · ${n.user?.name ?? ''}${n.mine ? ' (you)' : ''} · ▲ ${n.upvotes} · ${ago(n.at)}`}
+    onPress={() => navigation.navigate('StudyNoteView', { id: n.id })} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.study_notes", "Study Notes")} sub={$t("app.screens.extras.B12.share_notes_with_your_fans_save_and_upvo", "Share notes with your Fans — save and upvote the best")} />
     <Card>
@@ -129,8 +134,7 @@ export function StudyNotesExchange({ navigation }: any) {
       {(d?.subjects ?? []).map(s => <Chip key={s} label={s} active={subject === s} onPress={() => setSubject(s)} />)}
     </Chips>
     {!d ? <Wait err={err} retry={reload} /> : <Card>
-      {d.items.map(n => <Row key={n.id} icon="book" title={n.title} sub={`${n.subject} · ${n.user?.name ?? ''}${n.mine ? ' (you)' : ''} · ▲ ${n.upvotes} · ${ago(n.at)}`}
-        onPress={() => navigation.navigate('StudyNoteView', { id: n.id })} />)}
+      {d.items.map(row)}<MoreRows path={path} first={d} row={row} />
       {!d.items.length ? <Empty text={saved ? 'Nothing saved yet.' : 'No notes yet — follow classmates or share your own.'} /> : null}
     </Card>}
   </Screen>{toast}</View>;

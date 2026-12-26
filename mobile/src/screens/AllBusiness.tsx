@@ -8,6 +8,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { dateTime } from '../lib/locale';
@@ -32,7 +33,7 @@ export function AllBusiness({ navigation }: any) {
   const [at, setAt] = useState(''); const [place, setPlace] = useState(''); const [pin, setPin] = useState(''); const [km, setKm] = useState(5); const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const [now, setNow] = useState(false); const [kind, setKind] = useState(''), [q, setQ] = useState(''), [d, setD] = useState<Page | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState<Item | null>(null);
   const saved = useLoad(() => (on ? call<{ items: Saved[] }>('GET', '/business-lists') : Promise.resolve({ items: [] as Saved[] })), [on]); const asked = useLoad(() => (on ? call<{ items: { id: string; name: string; what: string; state: string; at: number; answer: string }[] }>('GET', '/business-list/asked') : Promise.resolve({ items: [] })), [on]);
-  const load = async (page = 0) => { if (!at) return; setBusy(true); setErr(null); try { const r = await call<Page>('GET', listUrl(at, kind, q, page, now)); setD(o => (page && o ? { ...r, items: [...o.items, ...r.items] } : r)); } catch (x) { setErr(failed(x)); } finally { setBusy(false); } };
+  const ask = useNewest(); const load = async (page = 0) => { if (!at) return; setBusy(true); setErr(null); await ask(call<Page>('GET', listUrl(at, kind, q, page, now)), r => setD(o => (page && o ? { ...r, items: [...o.items, ...r.items] } : r)), x => setErr(failed(x))); setBusy(false); };
   useEffect(() => { setD(null); const t = setTimeout(() => { load(); }, q ? 300 : 0); return () => clearTimeout(t); }, [at, kind, q, now]);   // eslint-disable-line react-hooks/exhaustive-deps
   const near = (p: { lat: number; lng: number }, k: number) => { setHere(p); setKm(k); setPlace(''); setAt(`lat=${p.lat}&lng=${p.lng}&km=${k}`); };
   const nearMe = async () => { try { const p = (await askPlace(Location)).granted ? await placeNow(Location as any) : null; if (!p) { show($t(K + 'no_place', 'LoopVib may not use your place. Choose a district or a PIN code.'), 'err'); return; } near(p, km); } catch (x) { show(failed(x), 'err'); } };

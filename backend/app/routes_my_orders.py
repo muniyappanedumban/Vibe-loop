@@ -84,10 +84,10 @@ def my_orders(status: str | None = Query(default=None, pattern="^(pending|paid|f
     if before: q = q.where(M.Order.at < before)
     if kind: q = q.where(M.Order.kind == kind)
     from .money_pauses import sees
-    os_ = db.scalars(q.order_by(M.Order.at.desc()).limit(limit * 3 if status else limit)).all(); back = pay_words.given(db, [o.id for o in os_ if o.status == "paid"]) if sees(db, u, "refunds") else {}
-    rows = [order_json(o, db, back=back) for o in os_]
-    if status: rows = [r for r in rows if r["status"] == status][:limit]
-    return {"orders": rows, "next": rows[-1]["at"] if len(rows) == limit else None}
+    many = limit * 3 if status else limit; os_ = db.scalars(q.order_by(M.Order.at.desc()).limit(many)).all(); back = pay_words.given(db, [o.id for o in os_ if o.status == "paid"]) if sees(db, u, "refunds") else {}
+    rows = [order_json(o, db, back=back) for o in os_]; last = rows[-1]["at"] if len(rows) == many else None
+    if status: rows = [r for r in rows if r["status"] == status]; last = rows[limit - 1]["at"] if len(rows) >= limit else last; rows = rows[:limit]      # few of this kind among them: go on after the last one looked at
+    return {"orders": rows, "next": last}
 
 
 def own(db: Session, u: M.User, oid: str) -> M.Order:

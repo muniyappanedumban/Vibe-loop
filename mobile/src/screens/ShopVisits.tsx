@@ -5,6 +5,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
 import { savePng } from '../lib/savePng';
 
@@ -13,8 +14,8 @@ const failed = (e: any) => e?.message ?? $t(V + 'failed', 'Not done. Try again.'
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
 /** Loads `path` while `on`; `act` runs one request at a time and shows what went wrong. */
 function useThing<D>(on: boolean, path: string) {
-  const { toast, show } = useToast(); const [d, setD] = useState<D | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { call<D>('GET', path).then(x => { setD(x); setErr(null); }).catch(e => setErr(failed(e))); }, [path]);
+  const { toast, show } = useToast(); const [d, setD] = useState<D | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const ask = useNewest();
+  const load = useCallback(() => { ask(call<D>('GET', path), x => { setD(x); setErr(null); }, e => setErr(failed(e))); }, [path]);
   useEffect(() => { if (on) load(); }, [on, load]);
   const act = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   return { toast, show, d, setD, err, busy, load, act };

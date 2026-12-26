@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, ToggleRow, useToast } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
+import { MoreRows } from '../../components/ShowMore';
 import { ago, DAY, HOUR } from '../../lib/util';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
@@ -184,12 +185,14 @@ type Jar = { id: string; msgId: string; text: string; msgAt: number; at: number;
 type Cand = { id: string; text: string; at: number; sender: U; saved: boolean };
 function MemoryJarScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
-  const [d, err, reload] = useLoad<{ items: Jar[]; total: number }>(cid ? `/addons/b8/convs/${cid}/jar` : null);
+  const path = cid ? `/addons/b8/convs/${cid}/jar` : null; const [d, err, reload] = useLoad<{ items: Jar[]; total: number }>(path);
   const [cands, setCands] = useState<Cand[] | null>(null); const [pickErr, setPickErr] = useState<string | null>(null);
   const pick = () => { setPickErr(null); call<Cand[]>('GET', `/addons/b8/convs/${cid}/jar/candidates`).then(setCands).catch(e => setPickErr(e.message)); };
   const save = (c: Cand) => call('POST', `/addons/b8/convs/${cid}/jar`, { msgId: c.id }).then(() => { reload(); pick(); show('Dropped in the jar'); }).catch(e => show(e.message, 'err'));
   const remove = (j: Jar) => call('DELETE', `/addons/b8/jar/${j.id}`).then(() => { reload(); show('Removed'); }).catch(e => show(e.message, 'err'));
   if (!cid) return <Screen><Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} /><NoConv /></Screen>;
+  const row = (j: Jar) => <Row key={j.id} icon="heart" tint={C.pink} title={`“${j.text}”`} sub={`${j.sender?.name ?? 'Someone'} · ${when(j.msgAt)} · saved by ${j.mine ? 'you' : j.savedBy?.name}`}
+    right={j.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.remove", "Remove")} onPress={() => remove(j)} /> : undefined} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} sub={d ? `${d.total} saved moment${d.total === 1 ? '' : 's'} in this chat` : 'Favourite messages, kept together'} />
     {cands ? <Card>
@@ -200,8 +203,7 @@ function MemoryJarScreen({ route }: any) {
     </Card> : <Btn title={$t("app.screens.extras.B8.add_a_message", "Add a message")} icon="bookmark" onPress={pick} />}
     {pickErr ? <Text style={[T.small, { color: C.pink }]}>{pickErr}</Text> : null}
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MemoryJar" id="the-jar" index={0} title={$t("app.screens.extras.B8.the_jar", "The jar")}><Card>
-      {d.items.map(j => <Row key={j.id} icon="heart" tint={C.pink} title={`“${j.text}”`} sub={`${j.sender?.name ?? 'Someone'} · ${when(j.msgAt)} · saved by ${j.mine ? 'you' : j.savedBy?.name}`}
-        right={j.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.remove", "Remove")} onPress={() => remove(j)} /> : undefined} />)}
+      {d.items.map(row)}<MoreRows path={path} first={d} row={row} />
       {!d.items.length ? <Empty text="The jar is empty — save a message you love." /> : null}
     </Card></CollapsibleSection>}
   </Screen>{toast}</View>;

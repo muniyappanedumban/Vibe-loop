@@ -10,6 +10,7 @@ import { MonthFiles } from '../components/MonthFiles';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { C, T, S } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { useSwitch, t as $t } from '../lib/config';
 import { date, dateTime } from '../lib/locale';
 import { payShort, paySay, phaseOf, stepWords } from '../lib/paySay';
@@ -22,8 +23,8 @@ const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const rs = (v: string) => Math.round(Number(v || 0) * 100);
 
 function useGet<X>(on: boolean, path: string): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [e, setE] = useState<string | null>(null);
-  const load = () => { setE(null); if (on) call<X>('GET', path).then(x => { setD(x); setE(null); }).catch(x => setE(x.message)); };
+  const [d, setD] = useState<X | null>(null); const [e, setE] = useState<string | null>(null); const ask = useNewest();
+  const load = () => { setE(null); if (on) ask(call<X>('GET', path), x => { setD(x); setE(null); }, x => setE(x.message)); };
   useEffect(load, [on, path]); return [d, e, load];
 }
 function Part({ title, err, loading, retry, children }: { title: string; err?: string | null; loading?: boolean; retry?: () => void; children?: React.ReactNode }) {

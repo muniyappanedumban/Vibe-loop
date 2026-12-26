@@ -17,6 +17,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, ToggleRow, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
+import { MoreRows } from '../../components/ShowMore';
 import { SessionsLink } from '../LoopSessions';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
@@ -25,8 +27,8 @@ export type AddonEntry = { route: string; title: string; sub: string; icon: stri
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -48,11 +50,20 @@ function useAct() {
 type Pulse = { id: string; area: string; text: string; at: number; expiresAt: number; user: U; mine: boolean };
 export function LocalPulse() {
   const { toast, busy, run } = useAct(); const [area, setArea] = useState<string | null>(null);
-  const [d, err, reload] = useLoad<{ items: Pulse[] }>(`/addons/b3/pulse${area ? `?area=${encodeURIComponent(area)}` : ''}`);
+  const path = `/addons/b3/pulse${area ? `?area=${encodeURIComponent(area)}` : ''}`; const [d, err, reload] = useLoad<{ items: Pulse[] }>(path);
   const [areas, , reloadAreas] = useLoad<{ area: string; count: number }[]>('/addons/b3/pulse/areas');
   const [a, setA] = useState(''); const [txt, setTxt] = useState('');
   const refresh = () => { reload(); reloadAreas(); };
   const post = () => run(() => call('POST', '/addons/b3/pulse', { area: a.trim(), text: txt.trim() }), 'Posted to Local Pulse', () => { setTxt(''); refresh(); });
+  const row = (p: Pulse) => <Card key={p.id} style={{ marginBottom: S.sm }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Tag label={p.area} /><Text style={T.tiny}>{ago(p.at)}</Text></View>
+    <Text style={[T.body, { marginVertical: 6 }]}>{p.text}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Text style={T.small}>{name(p.user)} · fades {ago(p.expiresAt).replace(' ago', '')}</Text>
+      {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B3.delete", "Delete")} onPress={() => run(() => call('DELETE', `/addons/b3/pulse/${p.id}`), 'Deleted', refresh)} />
+        : <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B3.report", "Report")} onPress={() => run(() => call('POST', `/addons/b3/pulse/${p.id}/report`, { reason: 'Reported from Local Pulse' }), 'Thanks — our team will review it', refresh)} />}
+    </View>
+  </Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.local_pulse", "Local Pulse")} sub={$t("app.screens.extras.B3.what_s_happening_around_you_right_now", "What’s happening around you, right now")} />
     <Card>
@@ -65,16 +76,7 @@ export function LocalPulse() {
       {(areas || []).map(x => <Mo key={x.area} motionKey="glow.r72_discover_search_pulse_dots_twinkle"><Chip label={`${x.area} · ${x.count}`} active={area?.toLowerCase() === x.area.toLowerCase()} onPress={() => setArea(x.area)} /></Mo>)}
     </View>
     <CollapsibleSection screen="LocalPulse" id="latest" index={0} own title={area ? `In ${area}` : 'Latest'}>
-      {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Empty text="No live updates here. Updates fade after a few hours." /> : d.items.map(p =>
-        <Card key={p.id} style={{ marginBottom: S.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Tag label={p.area} /><Text style={T.tiny}>{ago(p.at)}</Text></View>
-          <Text style={[T.body, { marginVertical: 6 }]}>{p.text}</Text>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={T.small}>{name(p.user)} · fades {ago(p.expiresAt).replace(' ago', '')}</Text>
-            {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B3.delete", "Delete")} onPress={() => run(() => call('DELETE', `/addons/b3/pulse/${p.id}`), 'Deleted', refresh)} />
-              : <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B3.report", "Report")} onPress={() => run(() => call('POST', `/addons/b3/pulse/${p.id}/report`, { reason: 'Reported from Local Pulse' }), 'Thanks — our team will review it', refresh)} />}
-          </View>
-        </Card>)}
+      {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Empty text="No live updates here. Updates fade after a few hours." /> : <>{d.items.map(row)}<MoreRows path={path} first={d} row={row} /></>}
     </CollapsibleSection>
   </Screen>{toast}</View>;
 }

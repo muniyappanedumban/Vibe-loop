@@ -6,6 +6,8 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { Header, LoadState, Row, Screen } from '../components/UI';
+import { MoreButton, useLater } from '../components/ShowMore';
+import { onlyNew } from '../lib/nextPart';
 import { S, T } from '../theme/tokens';
 import { byDay, vibeTraceOn } from '../lib/vibeModules';
 
@@ -13,8 +15,8 @@ type Item = { kind: 'drop' | 'echo' | 'capsule'; id: string; at: number; text?: 
 
 export function VibeTrace({ navigation }: any) {
   const on = useConfig(s => vibeTraceOn(s.cfg.features));
-  const [d, setD] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!online()) return; setErr(null); call<{ items: Item[] }>('GET', '/me/vibe-trace').then(r => setD(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const [first, setFirst] = useState<{ items: Item[] } | null>(null); const later = useLater('/me/vibe-trace', first); const d = first ? [...first.items, ...onlyNew(first.items, later.answers.flatMap(r => r.items as Item[]), x => x.kind + x.id)] : null; const [err, setErr] = useState<string | null>(null);
+  const load = () => { if (!online()) return; setErr(null); call<{ items: Item[] }>('GET', '/me/vibe-trace').then(setFirst).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   const label = (x: Item) => x.kind === 'drop' ? (x.archived ? $t("app.screens.VibeTrace.archived_drop", "Archived Drop") : $t("app.screens.VibeTrace.drop", "Drop")) : x.kind === 'echo' ? $t("app.screens.VibeTrace.echo", "Echo") : $t("app.screens.VibeTrace.capsule", "Time Capsule");
   return <Screen onRefresh={on && online() ? async () => load() : undefined}>
@@ -25,5 +27,6 @@ export function VibeTrace({ navigation }: any) {
       <Text style={[T.tiny, { marginTop: S.md }]}>{niceDay(g.day)}</Text>
       {g.items.map(x => <Row key={x.kind + x.id} icon={x.kind === 'echo' ? 'bell' : 'library'} title={label(x)} sub={x.text ?? ''} onPress={x.kind === 'drop' ? () => navigation.navigate('PostDetail', { id: x.id }) : x.postId ? () => navigation.navigate('PostDetail', { id: x.postId }) : undefined} />)}
     </Mo>) : null}
+    {on && d ? <MoreButton of={later} /> : null}
   </Screen>;
 }

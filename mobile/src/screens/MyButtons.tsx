@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { Card, Field, Header, Screen, ToggleRow } from '../components/UI';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
 import { S, T } from '../theme/tokens';
 
@@ -11,7 +12,7 @@ type Off = Record<string, Record<string, boolean>>; type Found = { screen: strin
 const K = 'app.screens.MyButtons.';
 export function MyButtons() {
   const on = useSwitch('myButtons'); const [got, setGot] = useState(false); const [off, setOff] = useState<Off>({}); const [q, setQ] = useState(''); const [found, setFound] = useState<Found[]>([]); const [err, setErr] = useState('');
-  useEffect(() => { if (!on) return; const go = setTimeout(() => call<{ off: Off; found: Found[] }>('GET', `/me/buttons?q=${encodeURIComponent(q.trim())}`).then(r => { setOff(r.off); setFound(r.found); setGot(true); setErr(''); }).catch(e => setErr(e?.message ?? 'Not loaded')), q ? 300 : 0); return () => clearTimeout(go); }, [on, q]);
+  const ask = useNewest(); useEffect(() => { if (!on) return; const go = setTimeout(() => ask(call<{ off: Off; found: Found[] }>('GET', `/me/buttons?q=${encodeURIComponent(q.trim())}`), r => { setOff(r.off); setFound(r.found); setGot(true); setErr(''); }, e => setErr(e?.message ?? 'Not loaded')), q ? 300 : 0); return () => clearTimeout(go); }, [on, q]);
   const flip = (screen: string, words: string, show: boolean) => call<{ off: Off }>('PUT', '/me/buttons', { screen, words, on: show }).then(r => setOff(r.off)).catch(e => setErr(e?.message ?? 'Not saved'));
   const hidden = Object.entries(off).flatMap(([s, v]) => Object.keys(v).map(w => ({ screen: s, words: w })));
   if (!on) return <Screen><Header title={$t(K + 'title', 'My buttons')} /><Text style={T.small}>{$t(K + 'off', 'This is not available right now.')}</Text></Screen>;
