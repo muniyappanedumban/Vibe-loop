@@ -7,11 +7,11 @@ export function pollOf(q: string, options: { text: string; votes?: number }[], m
   const o = (options ?? []).map(x => ({ text: cut(x.text, 60), votes: shown ? Math.max(0, Number(x.votes) || 0) : 0 }));
   return o.length >= 2 && o.length <= 6 && o.every(x => x.text) ? { q: cut(q, 120), options: o, mine: typeof mine === 'number' ? mine : -1, open, shown } : null;
 }
-type M = { from: string; at: number; deleted?: boolean; automatic?: boolean };
+type M = { from: string; at: number; deleted?: boolean; automatic?: boolean; kind?: string };
 /** Messages of each member on this phone in the last 7, 30 and 90 days, the busiest first. Counts only, never words. */
 export function towersOf(members: { id: string; name: string }[], msgs: M[], me: string | null, now: number): { name: string; n: [number, number, number] }[] {
   const by = new Map<string, [number, number, number]>();
-  for (const m of msgs ?? []) { if (m.deleted || m.automatic) continue; const age = (now - m.at) / DAY; if (age > 90 || age < -1) continue; const id = m.from === 'me' && me ? me : m.from, n = by.get(id) ?? [0, 0, 0]; if (age <= 7) n[0]++; if (age <= 30) n[1]++; n[2]++; by.set(id, n); }
+  for (const m of msgs ?? []) { if (m.deleted || m.automatic || m.kind === 'system') continue; const age = (now - m.at) / DAY; if (age > 90 || age < -1) continue; const id = m.from === 'me' && me ? me : m.from, n = by.get(id) ?? [0, 0, 0]; if (age <= 7) n[0]++; if (age <= 30) n[1]++; n[2]++; by.set(id, n); }
   return members.map(p => ({ name: cut(p.name, 40), n: by.get(p.id) ?? (p.id === 'me' && me ? by.get(me) : undefined) ?? [0, 0, 0] as [number, number, number] })).filter(p => p.name).sort((a, b) => b.n[2] - a.n[2]).slice(0, 24);
 }
 type Live = { id: string; title: string; mode?: string; host?: { name?: string } | null; peakViewers?: number | null };
