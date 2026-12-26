@@ -6485,5 +6485,13 @@
   "reviewRules": {
     "name": "Rules for reviews",
     "line": "Staff take a review down only for a written reason. The writer is told why and can ask again."
+  },
+  "moreRewards": {
+    "name": "Points: visits, lifts, plans, campaigns",
+    "line": "Points also for visits, lifts and parcels, more for members or in a campaign. Limits and places are set by admin."
+  },
+  "friendRewards": {
+    "name": "Points for bringing a friend",
+    "line": "Both get points once, after the new person's first order or booking. Points are not money."
   }
 }
