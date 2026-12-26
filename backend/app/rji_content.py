@@ -72,6 +72,7 @@ def compose(b: ComposeIn, u: M.User = Depends(write_limit("assistant")), db: Ses
     from .rji_ai import gate
     g = gate(db, u, "chat"); idea, _ = mask(b.idea.strip()); lang = _lang_for(db, u, idea, b.lang)
     d = draft(db, u, g["tier"], b.kind, idea, lang)
+    db.commit()      # the use gate() counted is saved only when the answer is there
     return {"kind": b.kind, "lang": lang, **d, "aiMade": True, "note": "A draft. Edit it; nothing is posted until you post it." if d["source"] != "rules" else "This is built from your own words only. Edit it before posting."}
 
 
@@ -119,6 +120,7 @@ def video_plan(b: VideoIn, u: M.User = Depends(write_limit("assistant")), db: Se
     if b.voice and settings_of(db, u)["switches"].get("voiceReplies", True):
         from .rji_voice import speech_for
         speak = speech_for(db, u, " ".join(lines), lang)
+    db.commit()      # the use gate() counted is saved only when the answer is there
     return {"lang": lang, "durationSec": b.durationSec, "script": script, "storyboard": shots, "subtitlesSrt": _srt(lines, float(b.durationSec)), "thumbnailTexts": [t for t in dict.fromkeys(thumbs) if t],
             "voiceOver": speak, "title": title["text"], "next": ["Record the shots in order", "Add captions on the post: Captions → Auto", "Post or schedule it with RAJI"],
             "note": "A plan from your idea. The video is yours to record; nothing here is generated footage."}

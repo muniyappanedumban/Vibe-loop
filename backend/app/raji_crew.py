@@ -157,7 +157,8 @@ class RunIn(BaseModel): steps: list[Step] = Field(min_length=1, max_length=8)
 @router.post("/raji/skills/run", dependencies=[_gate("rajiSkills")])
 def run_skill(b: RunIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "rajiSkills"); from .rji_ai import gate
-    gate(db, u, "chat", switches=False); return {"steps": run_steps(db, u, [s.model_dump() for s in b.steps])}
+    gate(db, u, "chat", switches=False); out = run_steps(db, u, [s.model_dump() for s in b.steps]); db.commit()      # the use gate() counted is saved only when the answer is there
+    return {"steps": out}
 
 # ---------------------------------------------------------------- the skill maker (from one sentence, by fixed rules)
 class MakeIn(BaseModel): text: str = Field(min_length=6, max_length=300)
