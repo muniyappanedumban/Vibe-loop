@@ -78,7 +78,7 @@ export const APP_SCREENS: string[] = [
   'ShopDriverMoney', 'ShopGuides', 'ShopHelp', 'ShopHome', 'ShopHygiene', 'ShopKinds', 'ShopMine', 'ShopMyBanners', 'ShopNear', 'ShopOffers',
   'ShopOrder', 'ShopOrders', 'ShopParcel', 'ShopParcelNew', 'ShopParcels', 'ShopPlans', 'ShopPoints', 'ShopPrint', 'ShopPrintPrices',
   'ShopPrints', 'ShopProblem', 'ShopProduct', 'ShopRepeats', 'ShopReviews', 'ShopSearch', 'ShopSend', 'ShopSendSetup', 'ShopSettings',
-  'ShopStoreAdd', 'ShopStoreAlerts', 'ShopStoreDays', 'ShopStoreGrow', 'ShopStoreHome', 'ShopStoreKitchen', 'ShopStoreLinks', 'ShopStoreLogo', 'ShopStorePickups',
+  'ShopStoreAdd', 'ShopStoreAlerts', 'ShopStoreDays', 'ShopStoreGrow', 'ShopStoreHome', 'ShopStoreKitchen', 'ShopStoreLinks', 'ShopStoreLogo', 'ShopStorePantry', 'ShopStorePickups',
   'ShopStoreManyPictures', 'ShopStoreMoney', 'ShopStoreOffers', 'ShopStoreOneList', 'ShopStoreOpen', 'ShopStoreOrder', 'ShopStoreOrders',
   'ShopStorePage', 'ShopStorePapers', 'ShopStorePeople', 'ShopStoreProduct', 'ShopStoreProducts', 'ShopStoreSettings', 'ShopStoreStock',
   'ShopStores', 'ShopTrack', 'ShopVehicles', 'ShopVisit', 'ShopVisits', 'ShopWishes', 'ShoutoutSwap', 'SignIn', 'SilentCheck',
