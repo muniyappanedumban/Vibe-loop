@@ -7,6 +7,7 @@ import { useApi } from '../api';
 import { Off, SwitchHere } from '../TurnOn';
 import { ActiveMap } from './ActiveMap';
 import { MapTilesCard } from './MapTiles';
+import { Fresh } from '../Fresh';
 
 type Stats = { activeShares: number; activeSharers: number; preciseShares: number; started24h: number; positionsStored: number;
   ended24h: Record<'stopped' | 'hidden' | 'expired' | 'unfriended' | 'blocked', number>; retentionDays: number; staleAfterMin: number };
@@ -48,7 +49,7 @@ export function LocationPage() {
         <p className="note">Off by default until privacy/safety sign-off. When off: no new shares or updates and no positions served; members can still stop sharing.</p> <SwitchHere k={'orbit'} />
       </Card>
     </div>
-    <Card title="Orbit activity (totals only)">
+    <Card title="Orbit activity (totals only)" extra={<Fresh r={st} />}>
       {st.error ? <Off r={st} /> : <div className="kpis">
         {([['Active shares', st.data?.activeShares], ['People sharing now', st.data?.activeSharers], ['Precise shares', st.data?.preciseShares], ['Started (24 h)', st.data?.started24h],
            ['Stopped by owner (24 h)', st.data?.ended24h.stopped], ['Hidden by friend (24 h)', st.data?.ended24h.hidden], ['Expired (24 h)', st.data?.ended24h.expired],

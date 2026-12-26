@@ -47,7 +47,8 @@ import { PAGE_ACTIONS_ID, PageActions } from './PageHead';
 import { BulkPanel } from './pages/BulkPanel';
 import { ExportTray, exportLater } from './pages/ExportTray';
 import { envLine } from './envBanner';
-import { freshText } from './freshness';
+import { Fresh, PageFresh } from './Fresh';
+import { PageReads, ReadsCtx } from './pageReads';
 import { criticalLines, queueRows } from './dashQueues';
 import { numberHelp, pageOf } from './numberHelp';
 import { loadCols, saveCols, shownCols, type Cols } from './tableColumns';
@@ -715,11 +716,6 @@ function useAct() {
 /* ---------- primitives ---------- */
 const Demo = () => <span className="demo">Demo data</span>;
 const LivePill = () => <Pill tone="violet">Live data</Pill>;
-/** UX 55: "Updated N min ago" and Refresh, for any card that shows server numbers. */
-function Fresh({ at, reload, loading }: { at: number | null; reload: () => void; loading?: boolean }) {
-  const [now, setNow] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
-  return <span className="fresh"><small className="muted" role="status">{loading ? 'Loading…' : freshText(at, now)}</small><button className="btn sm ghost" disabled={loading} onClick={reload} aria-label="Refresh these numbers">Refresh</button></span>;
-}
 function Card({ title, extra, children, className = '' }: { title?: string; extra?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={'card ' + className}>{title && <header className="card-h"><h3>{title}</h3>{extra}</header>}{tablesWithColumns(children)}</section>;
 }
@@ -848,7 +844,7 @@ function Dashboard() {
   const act = useApi<{ series: { day: string; dau: number }[] }>(may('analytics.read') ? '/admin/analytics/active?days=7' : null);
   return <Gate rs={[ov, ...(may('config.read') ? [kill] : []), ...(may('audit.read') ? [audit] : [])]}>{() => {
     const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
-    const fresh = <Fresh at={ov.at} reload={ov.reload} loading={ov.loading} />; const crit = criticalLines(o, kills, health.data ? true : health.error ? false : null), work = queueRows(o);      // UX 55, 58
+    const fresh = <Fresh r={ov} />; const crit = criticalLines(o, kills, health.data ? true : health.error ? false : null), work = queueRows(o);      // UX 55, 58
     return <>
       {crit.length ? <div className="critbox" role="alert"><b>Needs someone now</b><ul>{crit.map(l => <li key={l.text}>{l.to ? <a className="link" href={`#/${l.to}`}>{l.text}</a> : l.text}</li>)}</ul></div> : null}
       <div className="hero">
@@ -868,13 +864,13 @@ function Dashboard() {
       </div>
       {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
-        {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<div className="row"><Fresh at={act.at} reload={act.reload} loading={act.loading} /><a className="link" href="#/analytics">More →</a></div>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
+        {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<div className="row"><Fresh r={act} /><a className="link" href="#/analytics">More →</a></div>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
         <Card title={work.total ? `Work that waits: ${work.total.toLocaleString('en-IN')}` : 'Work queues'} extra={fresh}>
           {work.waiting.length ? <ul className="queues">{work.waiting.map(q => <li key={q.key} className={q.bad ? 'bad' : ''}><a href={`#/${q.page}`}><Icon name={q.page} /><span>{q.name}</span><b>{q.n.toLocaleString('en-IN')}</b></a></li>)}</ul> : <p className="muted">Nothing waits for you.</p>}
           {work.empty.length ? <details className="mt"><summary className="small">{work.empty.length} empty</summary><p className="small">{work.empty.map((q, i) => <span key={q.key}>{i ? ' · ' : ''}<a className="link" href={`#/${q.page}`}>{q.name}</a></span>)}</p></details> : null}
         </Card>
       </div>
-      {audit.data ? <Card title="Recent admin activity" extra={<div className="row"><Fresh at={audit.at} reload={audit.reload} loading={audit.loading} /><a className="link" href="#/audit">Open the history →</a></div>}><AuditTable rows={audit.data} /></Card> : null}
+      {audit.data ? <Card title="Recent admin activity" extra={<div className="row"><Fresh r={audit} /><a className="link" href="#/audit">Open the history →</a></div>}><AuditTable rows={audit.data} /></Card> : null}
     </>;
   }}</Gate>;
 }
@@ -911,7 +907,7 @@ function Users() {
   };
   return <>{openId && <MemberDrawer id={openId} row={r.data?.find(x => x.id === openId)} changed={r.reload} close={() => setHp('open', null)} />}
     {bulkOn !== null ? <BulkPanel verb={bulkOn ? 'Suspend' : 'Restore'} rows={picked.map(u => ({ id: u.id, label: `${u.name} (${u.handle})` }))} send={bulkSend(bulkOn)}
-      onClose={changed => { setBulkOn(null); if (changed) { setSel([]); setWhy(''); r.reload(); toast('Saved successfully.'); } }} /> : null}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
+      onClose={changed => { setBulkOn(null); if (changed) { setSel([]); setWhy(''); r.reload(); toast('Saved successfully.'); } }} /> : null}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
     <div className="row mb" style={{ flexWrap: 'wrap' }}>{shown.map(([k, name, opts]) => <label key={k} className="small">{name} <select value={f[k] ?? ''} onChange={e => filter(k, e.target.value)}><option value="">Any</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
       <label className="small">State <select value={f.state ?? ''} onChange={e => filter('state', e.target.value)}><option value="">All of India</option>{(geo.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
       {hidden.length ? <button className="linkbtn" onClick={() => setAll(true)}>More filters</button> : null}
@@ -965,7 +961,7 @@ function Moderation() {
         <Kpi label="Escalated to T&S lead" value={String(all.filter(m => m.status === 'escalated').length)} />
         <Kpi label="Resolved" value={String(all.filter(m => m.status === 'approved' || m.status === 'removed').length)} />
       </div>
-      <Card title="Review queue" extra={<div className="row"><LivePill /><Tabs v={tab} set={setTab} opts={[['pending', 'Open'], ['all', 'All']]} /></div>}>
+      <Card title="Review queue" extra={<div className="row"><Fresh r={r} /><Tabs v={tab} set={setTab} opts={[['pending', 'Open'], ['all', 'All']]} /></div>}>
         <p className="note">Choose a reason code before approving, removing or escalating. The server refuses a decision without one. Removing takes the content down and tells both people. Your decision counts for every open report about the same thing.</p>
         <div className="mlist">{first(list, m => open(m) && m.id).map(m => <div key={m.id} className="mitem">
           <div className="thumb" />
@@ -1004,7 +1000,7 @@ function Payouts() {
       <p className="note">Each decision needs a one-time approval code, for this payout and this decision only. The creator is told.</p>
       <PayoutRail />
       {sending ? <PayoutSend key={sending} id={sending} close={() => setSending(null)} changed={r.reload} /> : null}
-      <Card title="Pending approvals" extra={<LivePill />}>
+      <Card title="Pending approvals" extra={<Fresh r={r} />}>
         <table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th /></tr></thead><tbody>
           {first(pend, p => p.id).map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b><Who id={p.creatorId}>{p.creator}</Who></b>{p.hold ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}<WorkLine q="payouts" id={p.id} at={p.at} label={`the payout ${p.id}`} /></td><td className="num"><PayoutAmount p={p} /></td><td className="muted">{when(p.at)}</td>
             <td className="r">{pending?.id === p.id ? <div className="confirm"><span>Approval token <code>{pending.tokenId}</code> · expires {when(pending.expiresAt)}</span>
@@ -1078,7 +1074,7 @@ function AuditTable({ rows, exact }: { rows: AuditRow[]; exact?: boolean }) {   
 function Audit() {
   const [q, setQ] = useState('');
   const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
-  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><PageActions><button className="btn sm ghost" onClick={() => exportLater('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => tell(e.message))}>Export CSV</button></PageActions></div>}>
+  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={setQ} ph="Search action, detail, actor" /><PageActions><button className="btn sm ghost" onClick={() => exportLater('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => tell(e.message))}>Export CSV</button></PageActions></div>}>
     <p className="note">Search of the saved history of admin actions (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <AuditTable rows={r.data} exact />}</Card>;
 }
@@ -1089,7 +1085,7 @@ function Privacy() {
   const { run, busy } = useAct();
   return <Gate rs={[r]}>{() => {
     return <div className="grid g2-1">
-      <Card title="Data subject requests" extra={<LivePill />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
+      <Card title="Data subject requests" extra={<Fresh r={r} />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
         {first(r.data!, x => x.status === 'pending' && x.id).map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}{x.status === 'pending' ? <WorkLine q="privacy" id={x.id} at={x.at} label={`the request ${x.id}`} /> : null}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} />{x.overdue ? <Pill tone="red">overdue</Pill> : null}{x.undated ? <Pill tone="gold">no waiting time</Pill> : null}{x.moneySince ? <Pill tone="gold">{`waits for money since ${when(x.moneySince)}`}</Pill> : null}{x.held ? <Pill tone="red">{`held since ${when(x.heldSince!)}: suspended`}</Pill> : null}{x.first ? <Pill tone="violet">{`1 of 2: ${x.first.action} by ${x.first.by}, until ${when(x.first.until)}${x.first.reason ? `: ${x.first.reason}` : ''}`}</Pill> : null}</td>
           <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={async () => await sure(`Start the waiting time of this request (${x.kind})? The person is told.`) && run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = await ask('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
         {!r.data!.length && <tr><td colSpan={6} className="empty">No privacy requests. Users file them from the mobile app’s privacy settings.</td></tr>}
@@ -1110,7 +1106,7 @@ function GuardianConsentCard() {
     const note = await ask(action === 'grant' ? 'How was the guardian verified? (kept in the audit log)' : 'Why is consent withdrawn?');
     if (note && note.trim().length >= 3) run(() => api(`/admin/users/${x.id}/guardian-consent`, { method: 'POST', body: { action, note } }), `${x.handle}: consent ${action === 'grant' ? 'recorded' : 'withdrawn'}`, r.reload);
   };
-  return <Card title="Guardian consent · under-18 accounts" extra={<LivePill />}>
+  return <Card title="Guardian consent · under-18 accounts" extra={<Fresh r={r} />}>
     <p className="note">With <b>Under-18s need parent/guardian consent</b> switched on (the card before this one), teens can read but cannot post, message or upload until a guardian confirms the emailed code, or you record offline verification here. Reporting harm is never blocked.</p>
     <div className="row"><select aria-label="consent status filter" value={f} onChange={e => setF(e.target.value)}><option value="">All</option>{['none', 'requested', 'granted', 'revoked'].map(x => <option key={x} value={x}>{cap(x)}{r.data ? ` (${r.data.counts[x] ?? 0})` : ''}</option>)}</select></div>
     <Gate rs={[r]}>{() => <table><thead><tr><th>User</th><th>Status</th><th>Guardian</th><th>Since</th><th /></tr></thead><tbody>
@@ -1137,7 +1133,7 @@ function Abuse() {
   return <>
     <p className="note">Rules and limits live in <a className="link" href="#/userapp">User App Settings → Global → spam.*</a>: new-account chat limit, bulk same-text detection, auto-restrict.</p>
     <div className="grid g2">
-      <Card title="Spam flags" extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
+      <Card title="Spam flags" extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {first(r.data.flags, f => f.status === 'open' && f.id).map(f => <div key={f.id} className="mitem"><Score v={f.user.score} />
             <div className="grow"><b><Who id={f.user.id}>{f.user.handle}</Who></b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>{f.status === 'open' ? <WorkLine q="spam" id={f.id} at={f.at} label={`the flag of ${f.user.handle}`} /> : null}
@@ -1162,7 +1158,7 @@ function Appeals() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (a: AppealRow, decision: 'uphold' | 'reverse') => run(() => api(`/admin/appeals/${a.id}/decide`, { method: 'POST', body: { decision, note: notes[a.id] ?? '' } }), `Appeal ${decision === 'reverse' ? 'reversed' : 'upheld'}`, r.reload);
   const what: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Blocked file', restrict: 'Spam restriction', item: 'Removed content' };
-  return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
+  return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
     <p className="note">Members appeal from the app (Account standing). Reversing lifts the suspension or restriction, restores the post, or clears the file. The member is notified either way.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
       {first(r.data, a => a.status === 'open' && a.id).map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
@@ -1210,7 +1206,7 @@ function ScanQueue() {
   return <>
     <p className="note">When <a className="link" href="#/userapp">“Hold new uploads until scanned or reviewed”</a> is on, new uploads are held until the <a className="link" href="#/plugs">Scanner plug</a> clears them or a moderator does here. Files on the hash blocklist are always refused, and an incident is opened.</p>
     <div className="grid g2-1">
-      <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
+      <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {first(r.data, m => m.status === 'pending' && m.id).map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
@@ -1234,7 +1230,7 @@ function ScanQueue() {
 type AddonStat = { on: boolean; week: number; alertedNow?: number };
 function ScheduledPostsCard() {
   const r = useApi<{ enabled: boolean; maxDays: number; maxPhotos: number; items: { id: string; author: string; text: string; publishAt: number; photos: number }[] }>('/admin/scheduled-posts');
-  return <Card title="Scheduled posts & multi-photo" extra={<LivePill />}>
+  return <Card title="Scheduled posts & multi-photo" extra={<Fresh r={r} />}>
     <p className="note">Posts people have planned for later. Only the author sees one until then. Whether people may do this, and how far ahead, is in <a className="link" href="#/userapp">App settings for people</a>.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <>
       <div className="row" style={{ gap: 8, marginBottom: 8 }}>{r.data.enabled ? <Pill tone="mint">scheduling on</Pill> : <Pill tone="gray">scheduling off</Pill>}<small>up to {r.data.maxDays} days ahead · max {r.data.maxPhotos} photos per post</small></div>
@@ -1274,7 +1270,7 @@ function Extras() {
     <div className="grid g2">{more.map(b => 'error' in b ? <Card key={b.n} title={`Batch ${b.n}`}><ApiErr msg={b.error} retry={() => location.reload()} /></Card>
       : <Card key={b.n} title={`${b.module === 'glow' ? 'Glow' : 'Hush'} · ${b.title}`} extra={<LivePill />}><div className="mlist">{b.items.map(i => <div key={i.flag} className="mitem"><div className="grow"><b>{i.name}</b><small>{codeWord(about[i.flag]?.purpose)}</small></div><small>{i.week} this week</small>{flip(i.flag, i.name, i.on)}</div>)}</div></Card>)}</div>
     <ScheduledPostsCard />
-    <Card title="Daily Spark questions" extra={<LivePill />}>
+    <Card title="Daily Spark questions" extra={<Fresh r={q} />}>
       <p className="note">Days without a custom question use the built-in rotation. Changing today's question keeps existing answers.</p>
       {q.error ? <ApiErr msg={q.error} retry={q.reload} /> : !q.data ? <p className="loading">Loading…</p> :
       <table><thead><tr><th>Day</th><th>Question</th><th>Answers</th><th /></tr></thead><tbody>
@@ -1299,7 +1295,7 @@ function Incidents() {
   return <>
     <p className="note">Playbooks: <code>docs/RUNBOOK.md</code>. Auto-opened for blocklisted uploads, scanner child-safety flags and mass-messaging waves.</p>
     <div className="grid g2-1">
-      <Card title={r.data ? `${r.data.length} ${status} incidents` : 'Incidents'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['active', 'open', 'investigating', 'resolved', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
+      <Card title={r.data ? `${r.data.length} ${status} incidents` : 'Incidents'} extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['active', 'open', 'investigating', 'resolved', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {first(r.data, i => i.status !== 'resolved' && i.id).map(i => <div key={i.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <div className="grow"><div className="row"><Pill tone={tone[i.severity] ?? 'gray'}>{i.severity}</Pill><b>{i.title}</b><St v={i.status} /></div>
@@ -1341,7 +1337,7 @@ function Revenue() {
         <Kpi label="Refunded" value={paise(rv.gross - rv.net)} sub="Processed refunds" />
       </div>
       <div className="grid g2-1">
-        <Card title="Platform fees by month" extra={<LivePill />}>{months.every(m => !m.orders)
+        <Card title="Platform fees by month" extra={<Fresh r={fin} />}>{months.every(m => !m.orders)
           ? <p className="empty">No paid orders yet. Fees appear here month by month once payments are on (live orders only; test and demo orders are left out).</p>
           : <div className="vbars">{months.map(m => <div key={m.month}><span className="num">{paise(m.fees)}</span><i style={{ height: (m.fees / max) * 160 }} /><small>{m.month}</small></div>)}</div>}</Card>
         <Card title="Platform fee">
@@ -1371,7 +1367,7 @@ function Announcements() {
       <button className="btn prism mt" disabled={busy || !t.trim() || !b.trim()} onClick={() => run(() => api<{ id?: string }>('/admin/announcements', { method: 'POST', body: { title: t.trim(), body: b.trim(), audience: aud } }), 'Broadcast sent', (x) => { setT(''); setB(''); r.reload(); if (listNew && x?.id) pick(x.id, true); })}><Icon name="announcements" size={16} />Broadcast</button>
       <p className="note">Sends an in-app notice to the chosen audience only (no push or e-mail). Creators = a published Drop, Flick or Blink, or a professional/organisation account; Fans = everyone else; Staff = staff roles.</p>
     </Card>
-    <Card title="Broadcasts" extra={<LivePill />}>{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
+    <Card title="Broadcasts" extra={<Fresh r={r} />}>{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
       <>{r.data.map(a => <div key={a.id} className="ann"><div className="row"><b>{a.title}</b><Pill tone="violet">{a.audience}</Pill>{wn.data?.ids.includes(a.id) ? <Pill tone="violet">What's new</Pill> : null}</div><p>{a.body}</p><small>{a.by} · {when(a.at)} IST</small>{ackOf(a.id) ? <div className="mt"><AckPeople aid={a.id} title={a.title} acks={ackOf(a.id)!.acks} /></div> : null}
         {wn.data ? <button className="btn sm ghost" disabled={busy} onClick={() => pick(a.id, !wn.data!.ids.includes(a.id))}>{wn.data.ids.includes(a.id) ? "Take off What's new" : "List on What's new"}</button> : null}</div>)}
         {!r.data.length && <p className="empty">No broadcasts yet.</p>}</>}</Card>
@@ -2020,7 +2016,7 @@ function LanguagesPage() {
             <div className="row"><button className="btn sm ghost" disabled={!ldDirty || busy} onClick={() => setLd(clone(lg.data!))}>Discard</button>
               <button className="btn sm prism" disabled={!ldDirty || busy} onClick={() => run(() => api('/admin/languages', { method: 'PUT', body: ld }), 'Saved successfully.', lg.reload)}>Save languages</button></div></div>
         </Card>
-        <Card title="Translation coverage">{ld.available.filter(l => l !== 'en').map(l => { const n = Object.keys(lr.data!.layers['lang:' + l]?.languages?.strings ?? {}).length;
+        <Card title="Translation coverage" extra={<Fresh r={lr} />}>{ld.available.filter(l => l !== 'en').map(l => { const n = Object.keys(lr.data!.layers['lang:' + l]?.languages?.strings ?? {}).length;
           return <a key={l} href={'#/languages?lang=' + l} className={'qrow langrow' + (l === code ? ' on' : '')}><span><b>{LANG_NAMES[l] ?? l}</b> <code>{l}</code></span><Bar v={n} max={Math.max(keys.length, 1)} /><span className="num">{n}/{keys.length}</span></a>; })}</Card>
       </div>
       <Card title={`Strings · lang:${code} (${LANG_NAMES[code] ?? code})`} extra={<div className="row"><Pill tone="violet">{done}/{keys.length} translated</Pill>{sDirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}<Search v={q} set={setQ} ph="Filter keys…" /></div>}>
@@ -2124,7 +2120,7 @@ function SmsStatus() {
   if (!rt.data) return null;
   const h = rt.data.hour, d = rt.data.day; const tone = (s: string) => s === 'delivered' ? 'mint' : s === 'failed' ? 'red' : 'gray';
   const saveTok = async () => { await api('/admin/otp/sms/settings', { method: 'PUT', body: { token: tok } }); setTok(''); rt.reload(); };
-  return <Card title="SMS delivery">
+  return <Card title="SMS delivery" extra={<Fresh r={rt} />}>
     {rt.data.alert && <p className="note bad" role="alert">{rt.data.alert}</p>}
     <div className="kpis">
       <Kpi label="Sent, last hour" value={String(h.sent)} sub={h.deliveredPct == null ? 'none yet' : `${h.deliveredPct}% delivered`} tone={h.failed ? 'bad' : 'good'} />
@@ -2157,7 +2153,7 @@ function OtpPage() {
       <SignInProblems />
       <SmsStatus />
       <div className="grid g2-1">
-        <Card title="OTP & login monitor" extra={<div className="row"><LivePill /><Tabs v={f} set={setF} opts={[['all', 'All'], ['limited', 'Rate-limited'], ['unverified', 'Unverified']]} /></div>}>
+        <Card title="OTP & login monitor" extra={<div className="row"><Fresh r={o} /><Tabs v={f} set={setF} opts={[['all', 'All'], ['limited', 'Rate-limited'], ['unverified', 'Unverified']]} /></div>}>
           <p className="note">Identifiers and IPs are masked by the server. Demo mode returns codes in the response; no email is sent.</p>
           <table><thead><tr><th>When</th><th>Identifier</th><th>IP</th><th>Attempts</th><th>Status</th></tr></thead><tbody>
             {shown.map(r => <tr key={r.id}><td className="small">{when(r.at)}</td><td className="mono">{r.identifier}</td><td className="mono small">{r.ip}</td><td className="num">{r.attempts}</td>
@@ -2183,7 +2179,7 @@ function IdentityPage() {
         <Kpi label="Handle changes" value={String(d.handleChanges.length)} sub={`${d.reserved.length} reserved handles`} />
       </div>
       <div className="grid g2">
-        <Card title="Accounts per email" extra={<LivePill />}>
+        <Card title="Accounts per email" extra={<Fresh r={r} />}>
           <table><thead><tr><th>Email (masked)</th><th>Accounts</th><th></th></tr></thead><tbody>{d.accountsPerEmail.slice(0, 12).map((x, i) => <tr key={i}><td className="mono">{x.email}</td>
             <td style={{ width: '40%' }}><Bar v={x.count} max={cap5} tone={x.count >= cap5 ? 'red' : 'prism'} /></td><td className="num r">{x.count}/{cap5}</td></tr>)}</tbody></table>
           {d.accountsPerEmail.length > 12 && <p className="note">+{d.accountsPerEmail.length - 12} more emails with fewer accounts.</p>}
@@ -2214,7 +2210,7 @@ function ChatPage() {
         <Kpi label="Conversations" value={String(s.convs)} /><Kpi label="Messages" value={String(s.messages)} /><Kpi label="Pending requests" value={String(s.requestsPending)} sub="Friend + message requests" />
         <Kpi label="Vibes (24h)" value={String(s.statuses24h)} /><Kpi label="Towns" value={String(s.towns)} sub={`${tw.data!.filter(t => t.suspended).length} suspended`} />
       </div>
-      <Card title="Towns" extra={<LivePill />}>
+      <Card title="Towns" extra={<Fresh r={tw} />}>
         <table><thead><tr><th>Town</th><th>Owner</th><th>Members</th><th>Access</th><th>Created</th><th>Status</th><th className="r">Suspend</th></tr></thead><tbody>
           {tw.data!.map(t => <tr key={t.id} className={t.suspended ? 'dim' : ''}><td><b title={t.id}>{t.name}</b></td><td className="mono">{t.owner ?? '—'}</td><td className="num">{t.members}</td>
             <td>{t.open ? <Pill tone="mint">open</Pill> : <Pill tone="violet">invite-only</Pill>}</td><td className="small">{when(t.at)}</td><td><St v={t.suspended ? 'suspended' : 'active'} /></td>
@@ -2279,7 +2275,7 @@ function CashFlowPage() {
         <Kpi label="Boost impressions" value={i.adImpressions.toLocaleString('en-IN')} sub={t.ads ? `Ad income ${paise(t.ads)} (when delivered)` : 'No ad income yet'} />
       </div>
       <div className="grid g2-1">
-        <Card title="Income by day" extra={<LivePill />}>{i.byDay.length ? <div className="vbars">{i.byDay.slice(-14).map(d => <div key={d.day}><span className="num">{paise(d.fees + d.subs)}</span><i style={{ height: ((d.fees + d.subs) / max) * 160 }} /><small>{d.day.slice(5)}</small></div>)}</div>
+        <Card title="Income by day" extra={<Fresh r={inc} />}>{i.byDay.length ? <div className="vbars">{i.byDay.slice(-14).map(d => <div key={d.day}><span className="num">{paise(d.fees + d.subs)}</span><i style={{ height: ((d.fees + d.subs) / max) * 160 }} /><small>{d.day.slice(5)}</small></div>)}</div>
           : <div className="empty"><b>No real income yet.</b><br />Nothing is counted until a payment provider confirms a payment with a signed webhook. Demo plans and products never count here.</div>}</Card>
         <Card title="Breakdown"><div className="kv"><span>Platform fees</span><b>{paise(t.fees)}</b><span>Backstage Pass</span><b>{paise(t.subs)}</b><span>Stash sales (creators)</span><b>{paise(t.store)}</b><span>Props (creators)</span><b>{paise(t.tips)}</b><span>Boosts</span><b>{paise(t.ads)}</b></div>
           <p className="note">{i.note}</p></Card>
@@ -2434,7 +2430,7 @@ function StashPage() {
   const r = useApi<{ products: ProductRow[]; orders: OrderRow[] }>('/admin/store');
   const { run, busy } = useAct();
   return <Gate rs={[r]}>{() => <>
-    <Card title={`Stash products · ${r.data!.products.length}`} extra={<LivePill />}>
+    <Card title={`Stash products · ${r.data!.products.length}`} extra={<Fresh r={r} />}>
       <table><thead><tr><th>Product</th><th>Creator</th><th>Price</th><th>Kind</th><th>Stock</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.products.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}><td><b>{p.title}</b> {p.demo && <Demo />}<br /><small className="muted">{p.desc}</small></td>
           <td className="mono">{p.creatorHandle}</td><td>{p.price.amount ? p.price.display : 'Free'}</td><td>{codeWord(p.kind)}</td><td>{p.stock ?? '∞'}</td>
@@ -2589,7 +2585,7 @@ function PromosPage() {
       setPct(null);
     };
     return <>
-      <Card title="Promos" extra={<div className="row"><LivePill />{cfgOk ? <><span className="small muted">Promos</span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /></> : null}<button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></div>}>
+      <Card title="Promos" extra={<div className="row"><Fresh r={list} />{cfgOk ? <><span className="small muted">Promos</span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /></> : null}<button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></div>}>
         <p className="note">Our own brand promotions — shown to everyone the targeting matches, labelled “From LoopVib”. Not ads: no sponsor, no money switch. {enabled ? '' : <b className="red">Promos are switched off for every country.</b>}</p>
         <table><thead><tr><th>Promo</th><th>Placements</th><th>Targeting</th><th>Schedule</th><th className="c">Priority</th><th>Status</th><th /></tr></thead><tbody>
           {list.data!.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}>
@@ -2658,7 +2654,7 @@ function UploadsPage() {
   const r = useApi<UploadRow[]>('/admin/uploads' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
   const { run, busy } = useAct(); const [pct, setPct] = useState<number | null>(null);
   const up = async (f?: File) => { if (!f) return; setPct(0); await run(() => uploadFile(f, setPct), 'Uploaded ' + f.name, r.reload); setPct(null); };
-  return <Card title={r.data ? `${r.data.length} files` : 'Uploads'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search file name or id" />
+  return <Card title={r.data ? `${r.data.length} files` : 'Uploads'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={setQ} ph="Search file name or id" />
     <label className="btn sm prism"><Icon name="uploads" size={14} />{pct !== null ? `Uploading ${pct}%` : 'Upload file'}<input type="file" hidden disabled={busy} onChange={e => up(e.target.files?.[0])} /></label></div>}>
     <p className="note">Resumable uploads up to 1 GB (5 MB chunks). Type is checked by extension <i>and</i> file contents; executables and scripts are refused. Videos for posts and Blinks must be 60 s or shorter.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
@@ -2828,8 +2824,8 @@ function RealtimePage() {
         <Kpi label="Fan-out" value={d.redis ? 'Redis' : 'Single node'} sub={d.redis ? 'pub/sub across workers' : 'in-process only'} tone={d.redis ? 'good' : ''} />
       </div>
       <div className="grid g2-1">
-        <Card title="Events per minute" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={r.reload}>Refresh</button></div>}><MinuteBars pts={d.eventsPerMinute ?? []} /><p className="note">Auto-refreshes every 10 s.</p></Card>
-        <Card title="By event type">{types.length ? types.map(([k, v]) => <div key={k} className="frow"><code className="grow">{k}</code><div style={{ width: 120 }}><Bar v={v} max={tmax} /></div><b>{n0(v)}</b></div>) : <p className="empty">No events yet.</p>}</Card>
+        <Card title="Events per minute" extra={<div className="row"><Fresh r={r} /></div>}><MinuteBars pts={d.eventsPerMinute ?? []} /><p className="note">Auto-refreshes every 10 s.</p></Card>
+        <Card title="By event type" extra={<Fresh r={r} />}>{types.length ? types.map(([k, v]) => <div key={k} className="frow"><code className="grow">{k}</code><div style={{ width: 120 }}><Bar v={v} max={tmax} /></div><b>{n0(v)}</b></div>) : <p className="empty">No events yet.</p>}</Card>
       </div>
       {d.note && <p className="note">{d.note}</p>}
     </>; }}</Gate>;
@@ -2882,15 +2878,15 @@ function AnalyticsPage() {
     <div className="row" style={{ marginBottom: 12 }}><span className="muted">Window</span>{[7, 30, 90].map(d => <button key={d} className={'btn sm ' + (days === d ? 'ink' : 'ghost')} onClick={() => setDays(d)}>{d} days</button>)}</div>
     <Gate rs={[act]}>{() => { const a = act.data!; const max = Math.max(1, ...a.series.map(x => x.dau)); const every = Math.max(1, Math.ceil(a.series.length / 10)); return <>
       <div className="kpis"><Kpi label="DAU" value={n0(a.dau)} sub={a.today} /><Kpi label="WAU" value={n0(a.wau)} /><Kpi label="MAU" value={n0(a.mau)} /><Kpi label="Stickiness" value={`${Math.round(a.stickiness * 100)}%`} sub="DAU ÷ MAU" tone={a.stickiness >= 0.2 ? 'good' : ''} /></div>
-      <Card title="Daily active accounts"><div className="vbars" style={{ gap: a.series.length > 14 ? 3 : 10 }}>{a.series.map((x, i) => <div key={x.day} title={`${x.day}: ${x.dau} active`} style={{ minWidth: 0 }}><span className="num">{x.dau || ''}</span><i style={{ height: Math.max(2, (x.dau / max) * 140) }} /><small>{i % every === 0 || i === a.series.length - 1 ? x.day.slice(5) : ''}</small></div>)}</div><p className="note">{a.note}</p></Card>
+      <Card title="Daily active accounts" extra={<Fresh r={act} />}><div className="vbars" style={{ gap: a.series.length > 14 ? 3 : 10 }}>{a.series.map((x, i) => <div key={x.day} title={`${x.day}: ${x.dau} active`} style={{ minWidth: 0 }}><span className="num">{x.dau || ''}</span><i style={{ height: Math.max(2, (x.dau / max) * 140) }} /><small>{i % every === 0 || i === a.series.length - 1 ? x.day.slice(5) : ''}</small></div>)}</div><p className="note">{a.note}</p></Card>
     </>; }}</Gate>
     <div className="grid g2">
-      <Gate rs={[ret]}>{() => <Card title="Retention cohorts" extra={<select value={unit} onChange={e => setUnit(e.target.value as any)}><option value="week">Weekly</option><option value="day">Daily</option></select>}>
+      <Gate rs={[ret]}>{() => <Card title="Retention cohorts" extra={<div className="row"><Fresh r={ret} /><select value={unit} onChange={e => setUnit(e.target.value as any)}><option value="week">Weekly</option><option value="day">Daily</option></select></div>}>
         <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Cohort</th><th className="num">Size</th>{ret.data!.cohorts[0]?.periods.map((_, i) => <th key={i} className="num">{unit === 'week' ? 'W' : 'D'}{i}</th>)}</tr></thead><tbody>
           {ret.data!.cohorts.map(c => <tr key={c.cohort}><td className="mono">{c.cohort}</td><td className="num">{c.size}</td>{Array.from({ length: ret.data!.cohorts[0]?.periods.length ?? 0 }, (_, i) => c.periods[i]).map((v, i) => <td key={i} className="num" style={{ background: heat(v ?? null), color: v != null && v > 55 ? '#fff' : undefined }}>{v == null ? '' : `${v}%`}</td>)}</tr>)}
         </tbody></table></div></Card>}</Gate>
       <Gate rs={[fun]}>{() => { const st = fun.data!.steps; const top = Math.max(1, st[0]?.users ?? 1); const label: Record<string, string> = { new: 'New accounts', returned: 'Came back another day', posted: 'Posted a Drop', messaged: 'Sent a Hush message' };
-        return <Card title={`Activation funnel · ${fun.data!.days} days`}>{st.map(x => <div key={x.step} className="frow"><span className="grow">{label[x.step] ?? x.step}</span><div style={{ width: 160 }}><Bar v={x.users} max={top} /></div><b>{n0(x.users)}</b><small className="muted"> {x.pct}%</small></div>)}</Card>; }}</Gate>
+        return <Card title={`Activation funnel · ${fun.data!.days} days`} extra={<Fresh r={fun} />}>{st.map(x => <div key={x.step} className="frow"><span className="grow">{label[x.step] ?? x.step}</span><div style={{ width: 160 }}><Bar v={x.users} max={top} /></div><b>{n0(x.users)}</b><small className="muted"> {x.pct}%</small></div>)}</Card>; }}</Gate>
     </div>
     <ModuleStats days={days} />
   </>;
@@ -2920,7 +2916,7 @@ function StickersPage() {
   return <Gate rs={[r]}>{() => { const d = r.data!; return <Card title={`${n0(d.total)} stickers`} extra={<div className="row">
       <select value={kind} onChange={e => { setKind(e.target.value); setPage(0); }}>{STICKER_KINDS.map(k => <option key={k} value={k}>{k ? codeWord(k) : 'All kinds'}</option>)}</select>
       <select value={status} onChange={e => { setStatus(e.target.value); setPage(0); }}>{['active', 'hidden', 'removed', ''].map(k => <option key={k} value={k}>{k ? codeWord(k) : 'Any status'}</option>)}</select>
-      <label className="row"><input type="checkbox" checked={reported} onChange={e => { setReported(e.target.checked); setPage(0); }} /> Reported only</label><LivePill /></div>}>
+      <label className="row"><input type="checkbox" checked={reported} onChange={e => { setReported(e.target.checked); setPage(0); }} /> Reported only</label><Fresh r={r} /></div>}>
     {d.items.length ? <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Sticker</th><th>Blink</th><th>Author</th><th className="num">Answers</th><th className="num">Reports</th><th>Status</th><th /></tr></thead><tbody>
       {d.items.map(s => <Fragment key={s.id}><tr>
         <td><Pill tone="gray">{s.kind}</Pill> <span>{stickerSummary(s)}</span><br /><small className="muted mono">{s.id} · {when(s.at)}</small></td>
@@ -2947,7 +2943,7 @@ function CopyrightPage() {
   const { run, busy } = useAct(); const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (id: string, action: 'takedown' | 'reject' | 'restore') => run(() => api(`/admin/copyright/${id}/decide`, { method: 'POST', body: { action, note: notes[id] ?? '' } }),
     { takedown: 'Post taken down — author notified', reject: 'Notice rejected', restore: 'Post restored — author notified' }[action], r.reload);
-  return <Gate rs={[r]}>{() => <Card title={`${r.data!.length} notices`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'taken_down', 'countered', 'rejected', 'restored', ''].map(x => <option key={x} value={x}>{x ? x.replace('_', ' ') : 'All'}</option>)}</select><LivePill /></div>}>
+  return <Gate rs={[r]}>{() => <Card title={`${r.data!.length} notices`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'taken_down', 'countered', 'rejected', 'restored', ''].map(x => <option key={x} value={x}>{x ? x.replace('_', ' ') : 'All'}</option>)}</select><Fresh r={r} /></div>}>
     {r.data!.length ? first(r.data!, n => ['open', 'countered'].includes(n.status) && n.id).map(n => <div key={n.id} className="frow" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6, borderBottom: '1px solid var(--line)', paddingBottom: 12, marginBottom: 12 }}>
       <div className="row" style={{ flexWrap: 'wrap' }}><St v={n.status} /><code>{n.id}</code><span>post <code>{n.postId}</code></span><span className="muted">{when(n.at)}</span>{n.authorStrikes ? <Pill tone={n.authorStrikes >= 3 ? 'bad' : 'amber'}>{n.authorStrikes} strike{n.authorStrikes > 1 ? 's' : ''}</Pill> : null}</div>{['open', 'countered'].includes(n.status) ? <WorkLine q="copyright" id={n.id} at={n.status === 'countered' ? n.counteredAt ?? n.at : n.at} label={`the notice ${n.id}`} /> : null}
       <div><b>{n.claimantName}</b> <span className="muted">{n.claimantEmail} · signed “{n.signature}”</span></div>
@@ -2974,7 +2970,7 @@ function RenderPage() {
         <Kpi label="Queued" value={c('queued')} sub={`${c('running')} running`} /><Kpi label="Rendered" value={c('done')} tone="good" />
         <Kpi label="Failed" value={c('failed')} tone={d.counts.failed ? 'bad' : ''} sub="after 3 attempts" /><Kpi label="Skipped" value={c('skipped')} sub="no video tool, or switched off" />
       </div>
-      <Card title="Jobs" extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'queued', 'running', 'done', 'failed', 'skipped', 'dropped'].map(x => <option key={x} value={x}>{x ? codeWord(x) : 'All'}</option>)}</select><LivePill /><button className="btn sm ghost" onClick={r.reload}>Refresh</button></div>}>
+      <Card title="Jobs" extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'queued', 'running', 'done', 'failed', 'skipped', 'dropped'].map(x => <option key={x} value={x}>{x ? codeWord(x) : 'All'}</option>)}</select><Fresh r={r} /></div>}>
         {d.items.length ? <table><thead><tr><th>Post</th><th>Status</th><th>Tries</th><th>Result</th><th>Updated</th><th /></tr></thead><tbody>
           {d.items.map(j => <tr key={j.postId}><td><code>{j.postId}</code></td><td><b>{codeWord(j.status)}</b></td><td>{j.attempts}</td>
             <td className="muted">{j.error ?? (j.out ? `${j.durationSec ? j.durationSec.toFixed(1) + ' s · ' : ''}${j.out}` : '—')}</td><td>{new Date(j.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
@@ -3009,7 +3005,7 @@ function FinancePage() {
       <BrandFigures />
       <MoneyFiles />
       <ExpectedPayouts /><BankCheck />
-      <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
+      <Card title="Income by stream · last 6 months (from the books)" extra={<Fresh r={inc} />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
         : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
         : <table><thead><tr><th>Stream</th><th className="r">Income</th></tr></thead><tbody>{inc.data.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{paise(x.total)}</td></tr>)}
             <tr><td><b>Total</b></td><td className="r num"><b>{paise(inc.data.total)}</b></td></tr></tbody></table>}</Card>
@@ -3062,7 +3058,7 @@ function CallsPage() {
   const [status, setStatus] = useState(''); const [media, setMedia] = useState(''); const [q, setQ] = useState('');
   const qs = new URLSearchParams(); if (status) qs.set('status', status); if (media) qs.set('media', media); if (q.trim()) qs.set('q', q.trim());
   const r = useApi<CallRow[]>('/admin/calls' + (qs.toString() ? '?' + qs : ''));
-  return <Card title={r.data ? `${r.data.length} calls` : 'Calls'} extra={<div className="row"><LivePill />
+  return <Card title={r.data ? `${r.data.length} calls` : 'Calls'} extra={<div className="row"><Fresh r={r} />
     <select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option>{['ringing', 'answered', 'ended', 'missed', 'rejected'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
     <select aria-label="Media" value={media} onChange={e => setMedia(e.target.value)}><option value="">Voice + video</option><option value="audio">Voice</option><option value="video">Video</option></select>
     <Search v={q} set={setQ} ph="Search handle or name" /></div>}>
@@ -3090,7 +3086,7 @@ function PushPage() {
           <Kpi label="Failed · 24h" value={n0(l.failed)} tone={l.failed ? 'bad' : ''} />
           <Kpi label="Skipped · 24h" value={n0(l.skipped)} sub={`Expo ${n0(t.byProvider?.expo)} · FCM ${n0(t.byProvider?.fcm)} phones`} />
         </div>
-        <Card title="Recent sends" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={r.reload}>Refresh</button></div>}>
+        <Card title="Recent sends" extra={<div className="row"><Fresh r={r} /></div>}>
           <table><thead><tr><th>Member</th><th>Kind</th><th>Result</th><th>Error</th><th>When</th></tr></thead><tbody>
             {(d.recent ?? []).map(x => <tr key={x.id}><td>{x.handle ?? <code>{x.userId}</code>}</td><td><code>{x.kind}</code></td><td>{x.ok ? <Pill tone="mint">{x.status || 'ok'}</Pill> : <Pill tone={x.status === 'skipped' ? 'gray' : 'red'}>{x.status || 'failed'}</Pill>}</td><td className="small muted">{x.error ?? '—'}</td><td className="muted">{when(x.at)}</td></tr>)}
             {!(d.recent ?? []).length && <tr><td colSpan={5} className="empty">No pushes sent yet. Members register Expo tokens from the app; then sends show here.</td></tr>}
@@ -3552,7 +3548,7 @@ function Console() {
   const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
   // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
-  const [afresh, setAfresh] = useState(0); useEffect(() => { const f = () => setAfresh(x => x + 1); addEventListener('vl-turned-on', f); return () => removeEventListener('vl-turned-on', f); }, []); useEffect(() => { const f = (e: Event) => setToast((e as CustomEvent<string>).detail); addEventListener('vl-said', f); return () => removeEventListener('vl-said', f); }, []);      // a part was turned on: the page loads again with it
+  const [reads] = useState(() => new PageReads()); const [afresh, setAfresh] = useState(0); useEffect(() => { const f = () => setAfresh(x => x + 1); addEventListener('vl-turned-on', f); return () => removeEventListener('vl-turned-on', f); }, []); useEffect(() => { const f = (e: Event) => setToast((e as CustomEvent<string>).detail); addEventListener('vl-said', f); return () => removeEventListener('vl-said', f); }, []);      // a part was turned on: the page loads again with it
   const hid = useHiddenPages(); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); (document.querySelector('.topsearch input') as HTMLInputElement | null)?.focus(); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);   // Cmd/Ctrl+K: the search box on every page
@@ -3585,8 +3581,8 @@ function Console() {
             <ReportFiles /><LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
-        <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}<div className="pagehead">{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : <span />}<div id={PAGE_ACTIONS_ID} className="row pageacts" /></div>{REPORT_PAGES.includes(slug) ? <p className="small muted reportnote">{REPORT_NOTE}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<Suspense fallback={<Card><p className="muted">Loading…</p></Card>}><View key={afresh} /></Suspense><HiddenParts /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
+        <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}<div className="pagehead">{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : <span />}<PageFresh reads={reads} /><div id={PAGE_ACTIONS_ID} className="row pageacts" /></div>{REPORT_PAGES.includes(slug) ? <p className="small muted reportnote">{REPORT_NOTE}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
+          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<Suspense fallback={<Card><p className="muted">Loading…</p></Card>}><ReadsCtx.Provider value={reads}><View key={afresh} /></ReadsCtx.Provider></Suspense><HiddenParts /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
       {mp.data ? <ExportTray /> : null}
       {mp.data?.perms.includes('config.read') ? <FindHelper canTeach={mp.data.perms.includes('config.write')} page={k => { const p = PAGES.find(x => x[0] === k); return p && !HIDDEN_PAGES.includes(k) && !hid.includes(k) ? { name: p[1], place: n20 ? sectionOf(k).replace(/^\d+ /, '') : groupOf(k), locked: !can(k) } : null; }} /> : null}
@@ -3749,7 +3745,7 @@ function PageList({ kinds, title, intro, extra }: { kinds: string[]; title: stri
   return <Gate rs={[list]}>{() => {
     const rows = list.data!.filter(p => kinds.includes(p.kind) && (mod === 'all' || p.module === mod || (mod !== 'both' && p.module === 'both')) && (!kind || p.kind === kind));
     return <>
-      <Card title={title} extra={<div className="row"><LivePill />{extra}<button className="btn sm prism" onClick={() => open('new:' + (kind || kinds[0]))}><Icon name="t-plus" size={14} />New</button></div>}>
+      <Card title={title} extra={<div className="row"><Fresh r={list} />{extra}<button className="btn sm prism" onClick={() => open('new:' + (kind || kinds[0]))}><Icon name="t-plus" size={14} />New</button></div>}>
         <p className="note">{intro}</p>
         <div className="row mb"><Tabs v={mod} set={setMod} opts={[['all', 'All modules'], ['glow', 'Glow'], ['hush', 'Hush'], ['both', 'Both only']]} />
           <select aria-label="kind filter" value={kind} onChange={e => setKind(e.target.value)}><option value="">All kinds</option>{kinds.map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
@@ -3834,7 +3830,7 @@ function SpeakUpPage() {
   const f = useFeatureSwitches();
   const openId = hp('open');
   return <>
-    <Card title="Speak Up desk" extra={<div className="row"><LivePill />{f.sw('speakUp', 'Speak Up')}</div>}>
+    <Card title="Speak Up desk" extra={<div className="row"><Fresh r={q} />{f.sw('speakUp', 'Speak Up')}</div>}>
       <p className="note">Reports and tickets from the apps (and the Hit Us Up form). <b>Self-harm</b> or anything marked urgent lands as <b>urgent</b> and the reporter is shown SOS Lane (112 · 1930 · 181) right away. Every status change or action is kept in the history and sends the reporter a notice.</p>
       {q.data && <div className="kpis k5 su"><Kpi label="Urgent & open" value={String(q.data.urgentOpen)} tone={q.data.urgentOpen ? 'bad' : 'good'} sub={q.data.urgentOpen ? 'Handle these first' : 'All clear'} />
         {(['open', 'reviewing', 'actioned', 'closed'] as const).map(s => <Kpi key={s} label={cap(s)} value={String(q.data!.counts[s] ?? 0)} />)}</div>}
