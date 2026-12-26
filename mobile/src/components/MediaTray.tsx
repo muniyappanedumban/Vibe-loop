@@ -2,6 +2,7 @@
 // progress, retry on failure, replace and remove, plus an add tile (Gallery · Photo · Record). Used by Make (Drops,
 // Blinks, Flicks), Moods, chat, comments and Edit profile so every surface picks media the same way.
 import { vfs, vsp } from '../theme/tokens';
+import { readOn } from '../lib/contrast';
 import { t as $t, useFeature } from '../lib/config';
 import { slotAfterDrag } from '../lib/touchLayers';
 import { liveSheet } from '../theme/liveSheet';
@@ -80,7 +81,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
         {!tray.full ? (
           <Pressable disabled={tray.locked} onPress={() => (camera ? setMenu(m => !m) : run('gallery'))} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaTray.add_photos_or_videos", "Add photos or videos")} style={[st.add, { width: size, height: size, borderColor: k.brand, backgroundColor: k.soft }]}>
             <Icon name="plus" size={24} color={k.brand} stroke={2.4} />
-            <Text style={[st.addT, { color: k.brand }]}>{tray.items.length ? `${tray.items.length}/${tray.max}` : 'Add'}</Text>
+            <Text style={[st.addT, { color: readOn(k.brand, k.soft) }]}>{tray.items.length ? `${tray.items.length}/${tray.max}` : 'Add'}</Text>
           </Pressable>) : null}
       </ScrollView>
       {menu && !tray.locked ? (

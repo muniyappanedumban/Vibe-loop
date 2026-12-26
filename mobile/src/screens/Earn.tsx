@@ -92,7 +92,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   return (
     <View style={{ marginTop: S.md }}>
       <Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
-        <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
+        <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(38), letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
         <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
         {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>{$t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.")}</Text> : null}

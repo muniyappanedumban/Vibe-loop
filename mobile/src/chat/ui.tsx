@@ -15,7 +15,7 @@ import { glassCard } from '../theme/skylineGlass';
 import { SkyGlassGround } from '../components/SkyGlassGround';
 import { skyHue, noGreen } from '../theme/skylineTheme';
 import { GlassBlur } from '../theme/GlassBlur';
-import { inkOn } from '../lib/contrast';
+import { inkOn, readOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
 import { t as $t, useConfig, useFeature } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
@@ -161,7 +161,7 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
   // R190 full rebuild (Hush): pills, one line. aqua = the brand gradient; ink = quiet accent fill; ghost = outline; coral = danger.
   if (sky) {
     const off = !!disabled && kind === 'aqua';   // as Glow's Btn: a switched-off main button is a quiet flat pill with readable words
-    const sfg = off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : sky.c.onAccent; const sh = small ? 40 : 50;
+    const sfg = off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? readOn(sky.c.accent, sky.c.surface2) : sky.c.onAccent; const sh = small ? 40 : 50;
     const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' || off ? sky.c.surface2 : kind === 'coral' ? sky.c.danger : undefined;
     const lines = titleLines(title); const content = <View style={{ minHeight: sh, paddingVertical: lines === 2 ? 4 : 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sky.space.s, paddingHorizontal: small ? sky.space.l : sky.space.xl }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={sfg} /> : null}<Text maxFontSizeMultiplier={1.4} numberOfLines={lines} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: sfg, fontWeight: '700', fontSize: small ? 13 : 15, fontFamily: sky.font.body, flexShrink: 1, textAlign: lines === 2 ? 'center' : undefined }}>{title}</Text></View>;
     return (

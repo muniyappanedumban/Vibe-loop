@@ -284,7 +284,7 @@ export function Section({ title, action, onAction, children }: { title: string; 
     <View style={{ marginTop: sky.space.xxl }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: sky.space.md, marginBottom: sky.space.md }}>
         <Text style={[sky.type.h3, { flex: 1, color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }]}>{typeof title === "string" ? lexText(title) : title}</Text>
-        {action ? <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={TAP44}><Text style={[sky.type.label, { color: sky.c.accent, fontWeight: '700', fontFamily: sky.font.body }]}>{action}</Text></Pressable> : null}
+        {action ? <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={TAP44}><Text style={[sky.type.label, { color: readOn(sky.c.accent, sky.c.bg), fontWeight: '700', fontFamily: sky.font.body }]}>{action}</Text></Pressable> : null}
       </View>
       {children}
     </View>

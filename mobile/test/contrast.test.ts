@@ -31,3 +31,6 @@ test('the money cards follow dark mode: no fixed white ground under letters that
   const r = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
   assert.match(r('lib/moneyLook.ts'), /lookTotal = \(\) => \(\{ \.\.\.lookCard\(\), backgroundColor: C\.surface \}\)/); assert.ok(!/ml \? \[C\.white/.test(r('screens/Transactions.tsx')));
 });
+test('the numbers of a business stand on the ground of the theme: a fixed light box hid them in dark mode', () => {
+  const s = readFileSync(new URL('../src/ads/cLook.tsx', import.meta.url), 'utf8'); assert.ok(!s.includes('LOOK.page')); assert.match(s, /backgroundColor: C\.bg, borderRadius: 12, padding: 8/);
+});

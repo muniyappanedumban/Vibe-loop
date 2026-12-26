@@ -1,4 +1,5 @@
 import { Header as PlainHeader } from '../../components/UI';
+import { readOn } from '../../lib/contrast';
 import { WarmHeader } from '../../components/WarmLook';
 import { ShopBar } from './ShopBar';
 // The shop, the buyer's side: the pieces its pages share. Skyline in light, dark and glass; wide screens show more products in a row.
@@ -102,7 +103,7 @@ export function Costs({ costs, total, gst, name, split }: { costs: Cost[]; total
 export function CartButton({ navigation }: { navigation: any }) {
   const n = useShop(s => s.cart); const soft = useSoft();
   return <Pressable onPress={() => navigation.navigate('ShopCart')} accessibilityRole="button" accessibilityLabel={$t('app.shop.cart_n', 'My cart, {n}').replace('{n}', String(n))} hitSlop={6}
-    style={{ minWidth: 44, height: 44, paddingHorizontal: vsp(12), borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}><Text maxFontSizeMultiplier={1.3} style={{ color: C.violet, fontWeight: '800' }}>{n > 0 ? $t('app.shop.cart_short_n', 'Cart {n}').replace('{n}', String(n)) : $t('app.shop.cart_short', 'Cart')}</Text></Pressable>;
+    style={{ minWidth: 44, height: 44, paddingHorizontal: vsp(12), borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}><Text maxFontSizeMultiplier={1.3} style={{ color: readOn(C.violet, soft), fontWeight: '800' }}>{n > 0 ? $t('app.shop.cart_short_n', 'Cart {n}').replace('{n}', String(n)) : $t('app.shop.cart_short', 'Cart')}</Text></Pressable>;
 }
 export const keepCart = (c: Cart): Cart => { useShop.setState({ cart: c.count }); return c; };
 export const putLine = (productId: string, variantId: string | null, qty: number, picks?: string[], cake?: { write: string; eggless: boolean; day?: string }) => shop.line(productId, variantId, qty, picks, cake).then(keepCart);
