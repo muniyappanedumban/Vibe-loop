@@ -158,6 +158,7 @@ GIVEN |= {k: (p, some(*f)) for k, (p, f) in _E26.GIVEN.items()}      # the engin
 BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
+    "what our staff noted on a request in a work queue: priority, who has it, when it is due (work of the company; it goes with the account)": "work_meta",
     "the code Google Play knows them by, and which plan belongs to which Google purchase (the plan is in the download)": "play_acct play_sub",
     "how often they did something today (Ask my town, cuts, blood help, posts to other apps)": "townaskday areacutday bloodday bloodtold crossday",
     "marks that point at other people's words or carts, and the ticks behind the medicine list": "townaskh cartfollow shopwordsent eldertook",

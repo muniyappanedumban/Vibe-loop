@@ -33,7 +33,7 @@ def test_a_wave_is_34_letters():
 def test_voice_wave(client, admin, riya, tmp_path):
     f = tmp_path / "a.m4a"; subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=440:duration=2", "-af", "afade=in:d=1.5", "-c:a", "aac", str(f)], check=True)
     url = upload(client, riya, "a.m4a", f.read_bytes(), durationSec=2)["url"]
-    m = client.post("/conv/cv_u1/messages", headers=riya, json={"kind": "voice", "text": "", "attachment": {"url": url, "durationSec": 2}}); assert m.status_code == 200, m.text
+    m = client.post("/conv/cv_u1/messages", headers=riya, json={"kind": "voice", "text": "", "durationSec": 2, "attachment": {"url": url}}); assert m.status_code == 200, m.text
     mid = m.json()["id"]; u1 = who(client, "u1"); get = lambda h: client.get(f"/messages/{mid}/wave", headers=h)
     assert get(u1).status_code == 404      # OFF
     set_features(client, admin, voiceLooks=True); w = get(u1).json()["wave"]

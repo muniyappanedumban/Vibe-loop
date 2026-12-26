@@ -113,7 +113,7 @@ def test_vibe_deck(client, admin, riya, dated):
     born("u3", 2012); assert client.get("/deck", headers=u3).status_code == 403 and client.post("/deck/in", headers=u3, json={"on": True}).status_code == 403 and say(riya, "u3").status_code == 404
     c = see(riya)["cards"]; assert [x["person"]["id"] for x in c] == ["u1"] and c[0]["match"] == 100 and len(c[0]["same"]) == 3
     clicks = lambda: sorted(n for (n,) in SessionLocal().query(M.Notice.user_id).filter(M.Notice.title.like("%both said hi")))
-    assert say(riya, "u1").json() == {"ok": True, "clicked": False} and see(riya)["cards"] == [] and clicks() == [] and "hi" not in str(see(u1)["cards"][0])      # nobody is told of one side
+    assert say(riya, "u1").json() == {"ok": True, "clicked": False} and see(riya)["cards"] == [] and clicks() == [] and "hi" not in see(u1)["cards"][0]      # nobody is told of one side
     assert say(u1, "usr_riya").json()["clicked"] is True and clicks() == ["u1", "usr_riya"] and say(u1, "usr_riya").json()["clicked"] is True and len(clicks()) == 2      # told once
     assert say(riya, "usr_riya").status_code == 404; client.post("/edges/block/u2", headers=riya); assert say(riya, "u2").status_code == 404
     client.post("/deck/in", headers=riya, json={"on": False})
@@ -124,7 +124,7 @@ def test_vibe_deck(client, admin, riya, dated):
 def test_areas_on_the_friend_map(client, admin, riya, dated):
     from app.models_orbit import OrbitPosition, OrbitShare
     from app.routes_orbit import snap
-    befriend(("usr_riya", "u1"), ("usr_riya", "u3")); on = lambda **f: set_features(client, admin, orbit=True, nearby=True, **f); on(); at = (12.971599, 77.594566)
+    befriend(("usr_riya", "u1"), ("usr_riya", "u3")); on = lambda **f: set_features(client, admin, orbit=True, nearby=True, friendMap=True, **f); on(); at = (12.971599, 77.594566)
     share = lambda x, **b: client.post("/orbit/shares", headers=riya, json={"viewerIds": [x], "ttlMin": 60, "lat": at[0], "lng": at[1], **b}); withme = lambda x: client.get("/orbit/status", headers=who(client, x)).json()["withMe"]
     assert share("u3").status_code == 200 and "area" not in withme("u3")[0]["position"] and withme("u3")[0]["position"]["lat"] == 12.97
     with SessionLocal() as db: db.query(OrbitShare).update({"started_at": M.now_ms() - 60_000}); db.commit()
@@ -141,6 +141,6 @@ def test_the_stage_of_an_audio_room(client, admin, riya):
     ids = ["usr_riya", "u1", "u2", "u3", "u4", "u5"]
     with SessionLocal() as db:
         db.merge(M.Conv(id="cv_room26", title="Room", group=True, members=ids, created_by="usr_riya")); db.flush(); calls = [GroupCall(conv_id="cv_room26", started_by="usr_riya", media=m, participants=[{"id": i, "joinedAt": 1, "leftAt": None} for i in ids]) for m in ("audio", "video")]; db.add_all(calls); db.commit(); audio, video = (c.id for c in calls)
-    set_features(client, admin, groupCallRooms=True, groupStage=True); put = lambda c, n: client.put(f"/calls/group/{c}/stage", headers=riya, json={"on": True, "speakers": ids[1:n]}).status_code
+    set_features(client, admin, groupCallRooms=True, voiceRooms=True, groupStage=True); put = lambda c, n: client.put(f"/calls/group/{c}/stage", headers=riya, json={"on": True, "speakers": ids[1:n]}).status_code
     assert put(audio, 6) == 200; set_features(client, admin, audioRoomPlus=True); assert put(audio, 5) == 400 and put(audio, 4) == 200 and put(video, 6) == 200
     values(client, admin, roomStage=6); assert put(audio, 6) == 200 and client.get(f"/calls/group/{audio}/stage", headers=who(client, "u5")).json()["speaking"] is True

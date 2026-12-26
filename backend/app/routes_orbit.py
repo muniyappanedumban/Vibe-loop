@@ -156,13 +156,14 @@ def _drop_unshared(db: Session, owner_id: str):
     if not _active(db, owner_id): db.execute(delete(OrbitPosition).where(OrbitPosition.owner_id == owner_id))
 
 
-def _store(db: Session, owner_id: str, lat: float, lng: float):
+def _store(db: Session, owner_id: str, lat: float, lng: float, starting: bool = False):
+    """starting: a share begins now, so the place is kept at once: an older, coarser one would show the wrong area for ten seconds."""
     shares = _active(db, owner_id)
     if not shares: raise HTTPException(409, "You're not sharing your location")
     exact = any(s.precision == "precise" for s in shares); area = None if exact else _area(db, db.get(M.User, owner_id)); d = 4 if exact else 2
     if area and any(s.started_at >= _area_since(db) for s in shares): lat, lng = snap(lat, lng, area); d = 6
     p = db.get(OrbitPosition, owner_id)
-    if p and now_ms() - p.at < MIN_UPDATE_MS: return p, True
+    if p and not starting and now_ms() - p.at < MIN_UPDATE_MS: return p, True
     if not p: p = OrbitPosition(owner_id=owner_id, lat=0, lng=0); db.add(p)
     p.lat, p.lng, p.at = round(lat, d), round(lng, d), now_ms()
     return p, False
@@ -233,7 +234,7 @@ def start(b: ShareIn, u: M.User = Depends(write_limit("orbit_share")), db: Sessi
         span = f"{b.ttlMin} min" if b.ttlMin < 60 else f"{b.ttlMin // 60} h" + (f" {b.ttlMin % 60} min" if b.ttlMin % 60 else "")
         chat_notice(db, v, "orbit", f"{u.name} is sharing their location with you", f"For {span}" + (f" · an area of about {area} m" if area else " · approximate area" if prec == "approx" else ""), "Orbit")
     db.flush()
-    if b.lat is not None and b.lng is not None: _store(db, u.id, b.lat, b.lng)
+    if b.lat is not None and b.lng is not None: _store(db, u.id, b.lat, b.lng, starting=True)
     db.commit()
     return status(u, db)
 

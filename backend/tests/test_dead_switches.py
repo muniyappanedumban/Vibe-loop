@@ -77,7 +77,8 @@ def test_dead_list_is_true_both_ways():
     listed = json.loads(re.search(r"DEAD_FEATURES: string\[\] = (\[.*?\]);", src, re.S).group(1))
     from app.feature_registry import registry
     parents = {r["key"]: list(r.get("dependsOn") or []) for r in registry()}
-    found = dead_features(BASE["features"], _readers_blob(), parents)
+    found = dead_features([k for k in BASE["features"] if not k.startswith("ai_toy")],      # the toys test_ai_platform.py registers in the same run
+                           _readers_blob(), parents)
     assert sorted(listed) == found, f"admin/src/deadSwitches.ts must be {found}"
 
 
