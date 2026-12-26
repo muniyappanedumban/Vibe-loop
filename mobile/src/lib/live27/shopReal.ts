@@ -1,6 +1,6 @@
 // What the live engines of the shop and the food are told: real facts only, null when there are not enough (test/live27.shop.test.ts). No screen, no words of its own.
 import { LEFT, stepsOf } from '../../shop/rules';
-import type { OrderPart, PartState, Product, Span, Store } from '../../shop/types';
+import type { Order, OrderPart, PartState, Product, Span, Store } from '../../shop/types';
 
 /** Pictures for the page: each address once, and which one a thing has (-1 = none). The page wants at least two, so a single one is sent twice. */
 export function pictureList(urls: (string | null | undefined)[], most = 24): { list: string[]; at: number[] } {
@@ -16,9 +16,13 @@ const KNOWN: [RegExp, string][] = [[/\bcheese|paneer/, 'f_L_chee'], [/lettuce|ca
 /** A drawn picture that really is that thing; '' = we have none, so its first letter stands there. */
 export const drawnOf = (name: string): string => { const n = name.toLowerCase(); return /powder|sauce|paste|leaves|stem|milkshake|coconut milk/.test(n) ? '' : KNOWN.find(([re]) => re.test(n))?.[1] ?? ''; };
 
+/** Only an order of the shop itself has times: one made outside has none, and one made in a business chat has its state but not when. */
+export const timed = (o: Pick<Order, 'id' | 'way'>): boolean => o.way !== 'outside' && !o.id.startsWith('biz-');
+/** The buyer fetches it. The code to collect comes only once the store said yes; the way they chose is there from the start. */
+export const fetched = (p: Pick<OrderPart, 'collect'> & Partial<Pick<OrderPart, 'service'>>): boolean => p.service === 'collect' || !!p.collect;
 /** The way of one part of an order. About-times only where the store's own times say so. */
-export function doorFacts(p: Pick<OrderPart, 'state' | 'steps' | 'collect' | 'times'>, word: (s: { state: PartState; at: number | null }) => string): { steps: { name: string; at: number | null; about: number | null }[]; over: boolean } | null {
-  let all = stepsOf(p); if (all.length > 7) all = [all[0], ...all.slice(-6)]; const about: Partial<Record<PartState, number | null>> = { packed: p.times?.ready.about, picked_up: p.times?.picked.about, delivered: p.times?.arrive.about };
+export function doorFacts(p: Pick<OrderPart, 'state' | 'steps' | 'collect' | 'times'> & Partial<Pick<OrderPart, 'service'>>, word: (s: { state: PartState; at: number | null }) => string): { steps: { name: string; at: number | null; about: number | null }[]; over: boolean } | null {
+  let all = stepsOf(fetched(p) && !p.collect ? { ...p, collect: { code: '', until: null } } : p); if (all.length > 7) all = [all[0], ...all.slice(-6)]; const about: Partial<Record<PartState, number | null>> = { packed: p.times?.ready.about, picked_up: p.times?.picked.about, delivered: p.times?.arrive.about };
   if (all.length < 2 || !all[0].at) return null; return { steps: all.map(s => ({ name: word(s), at: s.at, about: s.at ? null : about[s.state] ?? null })), over: LEFT.includes(p.state) };
 }
 /** When the food was packed, picked up and handed over; null while it is not packed or when the part ended early. */
@@ -64,9 +68,14 @@ export const othersShares = (of: Record<string, number>, me: string): { shares: 
 export function boxOf(v: unknown): { k: string; n: number }[] { return typeof v !== 'string' ? [] : v.split(',').map(s => s.split(':')).filter(([k, n]) => /^[a-z]{2,12}$/.test(k ?? '') && /^\d{1,3}$/.test(n ?? '') && +n > 0).map(([k, n]) => ({ k, n: +n })); }
 
 const plain = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
-/** "Onion" is at home for "Onions, sliced" and "Fresh onion". "Rice" is not for "Rice flour", nor "Milk" for "Coconut milk": the same words, only how it is cut or how big aside. */
+/** "Onion" is at home for "Onions, sliced", and "Rice" for "Basmati rice": what is at home is the whole thing asked for, or its last words. "Rice" is not for "Rice flour", nor "Milk" for "Coconut milk". */
 const HOW = new Set(['raw', 'fresh', 'chopped', 'sliced', 'grated', 'big', 'small', 'large', 'medium']);
-export function sameThing(have: string, asked: string): boolean { const w = (s: string) => plain(s.split(',')[0]).split(' ').filter(x => x && !HOW.has(x)).map(x => (x.length > 3 ? x.replace(/(?:oes|s)$/, m => (m === 'oes' ? 'o' : '')) : x)).sort().join(' '), a = w(have); return !!a && a === w(asked); }
+/** A word in front that makes it another thing, and last words that say only the form: flour, paste, powder. */
+const OTHER = new Set(['coconut', 'almond', 'soy', 'soya', 'oat', 'cashew', 'condensed', 'peanut', 'cocoa', 'sweet', 'spring', 'bell', 'ice', 'sesame', 'olive', 'mustard', 'chilli', 'chili', 'puffed', 'beaten', 'flattened', 'coffee', 'cauliflower', 'vegan']), FORM = new Set(['flour', 'sauce', 'paste', 'powder', 'seed', 'leave', 'leaf', 'water', 'juice', 'masala', 'vinegar', 'stock', 'syrup', 'soda', 'extract', 'essence']);
+export function sameThing(have: string, asked: string): boolean {
+  const w = (s: string) => plain(s.split(',')[0]).split(' ').filter(x => x && !HOW.has(x)).map(x => (x.length > 3 ? x.replace(/(?:oes|s)$/, m => (m === 'oes' ? 'o' : '')) : x)), a = w(have), b = w(asked), more = b.length - a.length; if (!a.length || more < 0) return false;
+  if (!more) return [...a].sort().join(' ') === [...b].sort().join(' '); return a.every((x, i) => x === b[more + i]) && !b.slice(0, more).some(x => OTHER.has(x)) && !(a.length === 1 && FORM.has(a[0]));
+}
 /** Checked recipes by what is missing, the fewest first. */
 export function fitting(recipes: { slug: string; title: string; has?: string[] }[], have: string[], most: number): { slug: string; title: string; miss: string[] }[] {
   return recipes.filter(r => r.has?.length).map(r => ({ slug: r.slug, title: r.title, miss: r.has!.filter(x => !have.some(h => sameThing(h, x))), n: r.has!.length })).filter(r => r.miss.length < r.n && r.miss.length <= most).sort((a, b) => a.miss.length - b.miss.length || a.title.localeCompare(b.title)).map(({ n: _n, ...r }) => r);
@@ -78,8 +87,11 @@ const HOT: [RegExp, number][] = [[/\b(no|not|zero|without)\b.*\b(spic|chil|mirch
 /** The choices of a dish that say how hot it is, calm to fire; fewer than two = there is nothing to dial. "Medium" alone is a size, so it counts only next to a word about spice. */
 export function spiceOf(choices: { id: string; name: string }[] | undefined): { id: string; name: string }[] {
   const l = (choices ?? []).map(c => ({ c, r: HOT.find(([re]) => re.test(c.name.toLowerCase()))?.[1] })).filter((x): x is { c: { id: string; name: string }; r: number } => x.r !== undefined); if (!l.some(x => x.r !== 2 && /spic|chil|mirch|mild|hot/.test(x.c.name.toLowerCase()))) return [];
-  const seen = new Set<number>(), one = l.filter(x => !seen.has(x.r) && !!seen.add(x.r)).sort((a, b) => a.r - b.r).map(x => ({ id: x.c.id, name: x.c.name })); return one.length > 1 ? one.slice(0, 6) : [];
+  const one = [...l].sort((a, b) => a.r - b.r).map(x => ({ id: x.c.id, name: x.c.name })); return new Set(l.map(x => x.r)).size > 1 && one.length <= 6 ? one : [];      // two of the same heat both stay, so turning the dial can untick either; more than six do not fit
 }
+/** Where a dish can be filed: cooked meals and home food are two kinds side by side. Batter and pickles are food, but no dish. */
+export const DISH_KINDS = ['meals', 'food'];
+export const isDish = (p: Pick<Product, 'kind' | 'km' | 'price'>): boolean => p.km !== null && p.price !== null && !['food.batter', 'food.pickles'].includes(p.kind ?? '');
 /** "07:30" → 450; null when it is no time. */
 export const minuteOf = (s: unknown): number | null => { const m = typeof s === 'string' ? /^([01]?\d|2[0-4]):([0-5]\d)$/.exec(s) : null; const n = m ? +m[1] * 60 + +m[2] : null; return n === null || n > 1440 ? null : Math.min(n, 1439); };
 /** A touch on the page: a number that really is a place in the list. */
