@@ -82,6 +82,9 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     kind narrows the feed before ranking/paging (e.g. Flicks = kind=video): video = motion posts or video uploads,
     photo = photo/carousel posts, text = thoughts."""
     tab_allowed(db, u, mode)
+    if plain:
+        from .realtime import feature
+        plain = feature(db, u, "photoWall") is True      # only for whoever has the wall: nobody reads the feed without its marks any other way
     cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.for_surface(RK.user_context(db, u, cfg), "flicks" if kind == "video" else "feed")      # Videos: its own weights (rankingProfiles)
     c = dec(cursor) if cursor else {}
     q = _base(db, u)
