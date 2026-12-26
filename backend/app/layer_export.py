@@ -318,6 +318,7 @@ def edited_on(db: Session, u: M.User) -> bool:
 def _render(db: Session, u: M.User, p: M.Post, item: int) -> tuple[M.MediaFile, str, list[int], list[str]]:
     """One of the author's own photos, with its edit and layers on it, as a new private file (not committed yet)."""
     from .media_rights import _items
+    from .realtime import feature
     its = _items(p)
     if item >= len(its): raise HTTPException(404, "No such photo")
     url = its[item].get("url") if isinstance(its[item], dict) else None
