@@ -50,6 +50,14 @@ def mode(db: Session, u: M.User | None, kind: str) -> str:
     if m == "seller" and feature(db, u, "paySellerUpi") is True: return "seller"
     return "gateway"
 
+def stopped(db: Session) -> bool:
+    """"Stop all payments" (pay_live.py) holds for every way to pay: nothing new is shown or begun. A UTR for what was begun is still taken."""
+    r = db.get(M.KV, ("money", "goLive")); return bool(r and isinstance(r.value, dict) and r.value.get("stopped") is True)
+
+def can(db: Session, u: M.User | None, kind: str) -> bool:
+    """Our own UPI ID takes this kind now. Asked wherever "is there any way to pay" was only a question about payment companies."""
+    return mode(db, u, kind) == "direct" and not stopped(db)
+
 def intent(db: Session, o: M.Order) -> dict:
     from .pay_accounts import active, of
     d = of(db, o.id) or _kv(db, "direct"); q = urlencode({"pa": d["upiId"], "pn": (d.get("payee") or "LoopVib")[:50], "am": f"{o.amount / 100:.2f}", "cu": "INR", "tn": o.id[:35], "tr": o.id[:35]})

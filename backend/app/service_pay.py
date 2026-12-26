@@ -37,7 +37,8 @@ def ready(db: Session, u: M.User | None) -> bool:
     if not money_pauses.shown(db, u, KIND): return False
     off = money_pauses.paused(db)
     if "purchases" in off or f"buy.{KIND}" in off or route_for(db, KIND) == "store" or connect.global_state(db).get("emergencyOff"): return False
-    return sandbox.enabled() or usable(db, checkout_provider(db))
+    from .pay_direct import can
+    return can(db, u, KIND) or sandbox.enabled() or usable(db, checkout_provider(db))
 
 def key(payer: str, host: str, mid: str) -> str: return f"{payer}:{host}:{mid}"
 
