@@ -26,4 +26,8 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "photoTable", "n": 0, "needs": [], "own": ["tableSlide"]},
     {"k": "photoCuts", "n": 0, "needs": [], "own": ["cutsSpeed", "cutsChange"]},
     {"k": "wallPaint", "n": 0, "needs": [], "own": ["wallRoller"]},
-    {"k": "sceneWords", "n": 0, "needs": [], "own": []}]]];
+    {"k": "sceneWords", "n": 0, "needs": [], "own": []},
+    {"k": "weekAura", "n": 0, "needs": ["weekRecap"], "own": []},
+    {"k": "livingTicket", "n": 0, "needs": ["travel", "travelTickets"], "own": ["ticketLook"]},
+    {"k": "voiceSculpture", "n": 0, "needs": ["voiceLooks"], "own": ["sculptTurn"]},
+    {"k": "photoTunnel", "n": 0, "needs": [], "own": ["tunnelDrift"]}]]];

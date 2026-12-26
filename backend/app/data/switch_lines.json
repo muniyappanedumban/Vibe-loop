@@ -6256,5 +6256,9 @@
   "photoTable": {"name": "Photos on a table", "line": "People's own photos lie on a table. They push them, pile them up, and tap one to pick it up."},
   "photoCuts": {"name": "Film cuts by hand", "line": "A finger slides from one photo to the next in one of eight film cuts, such as whip, ink or melt."},
   "wallPaint": {"name": "Try a wall colour", "line": "Roll a new colour on a photo of your own wall. The light of the room stays on it. It is a picture, not a promise of the shade."},
-  "sceneWords": {"name": "A scene from one line", "line": "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."}
+  "sceneWords": {"name": "A scene from one line", "line": "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."},
+  "weekAura": {"name": "Your week as a glow", "line": "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."},
+  "livingTicket": {"name": "Shiny travel keepsake", "line": "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."},
+  "voiceSculpture": {"name": "Voice note as a shape", "line": "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."},
+  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."}
 }

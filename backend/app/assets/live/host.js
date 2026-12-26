@@ -7,7 +7,7 @@ let v=null,parent0=null,last=0,acc=0,said='',err=0,fix=null,rec=null,seen=false;
 const out=m=>{const t=JSON.stringify(m);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(t);else if(window.parent!==window&&parent0)window.parent.postMessage(t,parent0);};
 if(!e){out({err:'unknown'});return;}
 const size=()=>{const w=innerWidth,h=innerHeight,k=min(w/W,h/H),d=min(devicePixelRatio||1,LV.run==='save'?1.25:2.5);for(const c of[cv,cut]){c.style.width=W*k+'px';c.style.height=H*k+'px';}const q=round(min(1080,W*k*d));if(cv.width!==q&&!rec){cv.width=q;cv.height=round(q*4/3);}};
-const begin=()=>{LV.shot=false;v=new View(e,O,cv).start();v.idle=LV.own||LV.album?0:9;};
+const begin=()=>{if(REAL.includes(e.id)&&!LV.data)return;LV.shot=false;v=new View(e,O,cv).start();v.idle=LV.own||LV.album||LV.data?0:9;};
 const at=ev=>{const r=cv.getBoundingClientRect();return[(ev.clientX-r.left)/r.width*W,(ev.clientY-r.top)/r.height*H];};
 /* ---- the picture as a file: drawn once more, larger, without buttons ---- */
 function shot(){const c=CV(1080,1440),k=[v.cv,v.x];try{LV.shot=true;v.cv=c.c;v.x=c.x;v.draw();}finally{v.cv=k[0];v.x=k[1];LV.shot=false;}v.draw();return c.c.toDataURL('image/jpeg',.92);}
@@ -23,7 +23,7 @@ const paint=ev=>{const[X,Y]=at(ev);Mine.dab(X,Y,fix==='keep');const x=cut.getCon
 let down=false;
 cut.onpointerdown=ev=>{down=true;cut.setPointerCapture(ev.pointerId);paint(ev);};cut.onpointermove=ev=>{if(down)paint(ev);};cut.onpointerup=cut.onpointercancel=()=>{if(!down)return;down=false;setTimeout(()=>{try{Mine.again();showCut();}catch(q){out({err:'photo'});}},20);};
 /* several photos: each a 3:4 piece at 540 x 720, in the order they were chosen */
-async function album(list){const A0=[];for(const u of list.slice(0,12)){if(typeof u!=='string'||!/^data:image\/(jpeg|png|webp);base64,/.test(u))throw 0;const p=Mine.crop(await im(u),540);const c=CV(540,720);c.x.drawImage(p.c,0,0,540,720);c.c._st=1;A0.push(c);}if(A0.length<2)throw 0;LV.album=A0;LV.turn++;begin();out({cut:true});}
+async function album(list,far){const A0=[],w=far?270:540;for(const u of list.slice(0,far?36:12)){if(typeof u!=='string'||!/^data:image\/(jpeg|png|webp);base64,/.test(u))throw 0;const p=Mine.crop(await im(u),w);const c=CV(w,w*4/3);c.x.drawImage(p.c,0,0,c.w,c.h);c.c._st=1;A0.push(c);}if(A0.length<2)throw 0;LV.album=A0;LV.turn++;begin();out({cut:true});}
 /* ---- what the app says ---- */
 const im=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u;});
 const known=(k,x)=>{const s=e.set.find(q=>q.k===k);if(!s)return;if(s.t==='r'){if(typeof x==='number'&&isFinite(x))O[k]=clamp(x,s.a,s.b);}else if(s.t==='k'){if(s.op.includes(x))O[k]=x;}else if(s.t==='b')O[k]=!!x;else if(typeof x==='string'){O[k]=x.slice(0,s.n);if(v&&v.S&&v.S.typed)v.S.typed(O[k]);}};
@@ -35,7 +35,9 @@ window.LVin=async m=>{try{
   if(['full','save','still'].includes(m.run)){LV.run=m.run;GLX.q=m.run==='full'?1:.7;size();}
   if(typeof m.sound==='boolean'){SND.on=m.sound;SND.live=m.sound;}
   if(typeof m.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(m.photo)){Mine.set(await im(m.photo));LV.turn++;begin();out({cut:true});}
-  if(Array.isArray(m.album))await album(m.album);
+  if(m.at===null||typeof m.at==='number')LV.at=m.at===null?null:clamp(m.at);
+  if(m.data&&typeof m.data==='object'&&REALLY[e.id]){const q=REALLY[e.id](m.data);if(!q)throw 0;if(Array.isArray(m.album))await album(m.album,true);LV.data=q;LV.turn++;begin();out({cut:true});}
+  else if(Array.isArray(m.album))await album(m.album);
   if(m.fix!==undefined&&Mine.photo){fix=m.fix==='keep'||m.fix==='drop'?m.fix:null;cut.style.display=fix?'block':'none';if(fix)showCut();else{LV.turn++;begin();}}
   if(m.again)begin();if(m.shot&&v)out({shot:shot(),w:1080,h:1440});if(m.clip){const S0=v&&v.S;if(S0&&S0.len){S0.again();clip(S0.len(),30);}else clip(+m.clip||5);}
 }catch(q){out({err:m&&(m.photo||m.album)?'photo':'page'});}};

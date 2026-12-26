@@ -30,6 +30,11 @@ ENGINES = [
     ("photoCuts", "cut", "glow", "normal", [], "Film cuts by hand", "A finger slides from one photo to the next in one of eight film cuts, such as whip, ink or melt."),
     ("wallPaint", "paint", "glow", "normal", [], "Try a wall colour", "Roll a new colour on a photo of your own wall. The light of the room stays on it. It is a picture, not a promise of the shade."),
     ("sceneWords", "write", "glow", "normal", [], "A scene from one line", "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."),
+    # part 3: something real of the person; without it nothing is drawn
+    ("weekAura", "aura", "glow", "normal", ["weekRecap"], "Your week as a glow", "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."),
+    ("livingTicket", "ticket", "glow", "normal", ["travel", "travelTickets"], "Shiny travel keepsake", "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."),
+    ("voiceSculpture", "sculpt", "hush", "normal", ["voiceLooks"], "Voice note as a shape", "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."),
+    ("photoTunnel", "tunnel", "hush", "normal", [], "Fly through a chat's photos", "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."),
 ]
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one). The path is defaults.social.<setting>; a whole number of the admin divided by the last field is what the page gets.
 OPTIONS = [
@@ -59,7 +64,11 @@ OPTIONS = [
     ("photoCuts", "cutsSpeed", "sp", "Film cuts by hand: speed (%)", "int", 100, "People can change it.", {"min": 40, "max": 200}, 100),
     ("photoCuts", "cutsChange", "au", "Film cuts by hand: another cut each time", "bool", True, "People can switch it off.", {}, 0),
     ("wallPaint", "wallRoller", "r", "Try a wall colour: size of the roller", "int", 30, "People can change it.", {"min": 14, "max": 46}, 1),
+    ("livingTicket", "ticketLook", "look", "Shiny travel keepsake: picture", "enum", "Dawn", "People can choose another.", {"options": ["Dawn", "Sunset", "City"]}, 0),
+    ("voiceSculpture", "sculptTurn", "sp", "Voice note as a shape: how fast it turns (%)", "int", 60, "0 = only by hand.", {"min": 0, "max": 200}, 100),
+    ("photoTunnel", "tunnelDrift", "sp", "Fly through a chat's photos: drift (%)", "int", 35, "0 = only by hand.", {"min": 0, "max": 100}, 100),
 ]
+IN_PLACE = ("voiceSculpture", "photoTunnel")      # they open inside a chat, under its lock, so they have no page of their own and RAJI has no way in
 CLIP = ("liveClipSecs", "Live photos: length of a saved clip (seconds)", 5, 2, 10)      # one value for all of them
 NEW_KEYS = [e[0] for e in ENGINES]
 BY_KEY = {e[0]: {"id": e[1], "name": e[5]} for e in ENGINES}
@@ -73,5 +82,6 @@ WORDS = {"rackFocus": ("move the focus", "rack focus"), "stepInside": ("step ins
          "studioLight": ("studio light", "face light"), "hologram": ("hologram",), "portalWindow": ("portal", "photo window"), "materialMe": ("gold me", "material me", "chrome me"), "timeSlice": ("time slice", "day in strips"),
          "titleBehind": ("title behind", "title behind me"), "multiMe": ("multi me", "many of me"), "longExposure": ("long exposure", "draw with light"), "innerWorld": ("inner world",), "colourWheels": ("colour wheels", "color wheels"),
          "filmPoster": ("film poster", "movie poster"), "dollyZoom": ("dolly zoom",), "struckMedal": ("medal", "medal maker"), "holoPass": ("shiny card", "holo pass"), "chromeName": ("chrome name", "name in metal"), "signGlass": ("sign my photo", "sign a photo", "sign photo"),
-         "photoTrailer": ("trailer", "trailer maker", "photo trailer"), "photoTable": ("photo table", "photos on a table"), "photoCuts": ("film cuts", "photo cuts"), "wallPaint": ("wall colour", "wall color", "paint my wall"), "sceneWords": ("type a scene", "scene maker")}
+         "photoTrailer": ("trailer", "trailer maker", "photo trailer"), "photoTable": ("photo table", "photos on a table"), "photoCuts": ("film cuts", "photo cuts"), "wallPaint": ("wall colour", "wall color", "paint my wall"), "sceneWords": ("type a scene", "scene maker"),
+         "weekAura": ("aura", "week glow"), "livingTicket": ("shiny ticket", "travel keepsake")}
 NAV = {w: ("Engines", BY_KEY[k]["name"], k, {"kind": k}) for k, ws in WORDS.items() for w in ws}
