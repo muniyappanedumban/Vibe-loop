@@ -49,7 +49,10 @@ class RivalIn(BaseModel): svc: Literal["instagram", "youtube"]; name: str = Fiel
 class RivalsIn(BaseModel): items: list[RivalIn] = Field(max_length=MOST)
 
 def _rivals(db: Session, u: M.User) -> tuple[list[dict], list[dict]]:
-    links = [l for l in P.live(db, u, skip=("telegram", "facebook", "threads"), posts=0) if not l["acc"]]; return links, [{"svc": l["svc"], "name": n} for l in links for n in l["rivals"]]
+    """One account of each app asks (the first that is linked); the names may stand on any of them."""
+    links: dict = {}
+    for l in P.live(db, u, skip=("telegram", "facebook", "threads"), posts=0): x = links.setdefault(l["svc"], l); x["rivals"] = list(dict.fromkeys([*x["rivals"], *l["rivals"]]))[:MOST]
+    return list(links.values()), [{"svc": l["svc"], "name": n} for l in links.values() for n in l["rivals"]]
 
 @router.get("/me/cross/rivals")
 def rivals(u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
@@ -70,9 +73,10 @@ def rivals(u: M.User = Depends(write_limit("react")), db: Session = Depends(get_
 def put_rivals(b: RivalsIn, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
     P._need(db, u); N.need(db, u, "crossRivals"); links, _ = _rivals(db, u); have = {l["svc"] for l in links}
     if any(i.svc not in have for i in b.items): raise HTTPException(409, "Link that app first")
-    for svc in have:
-        r = db.get(M.KV, (P.LINK, f"{u.id}:{svc}"), with_for_update=True)
-        if r: r.value = {**r.value, "rivals": list(dict.fromkeys(i.name.lstrip("@").lower() for i in b.items if i.svc == svc))}
+    for l in links:
+        for acc, _ in P._all(db, u.id, l["svc"]):
+            r = db.get(M.KV, (P.LINK, f"{u.id}:{P._tail(l['svc'], acc)}"), with_for_update=True)
+            if r: r.value = {**r.value, "rivals": list(dict.fromkeys(i.name.lstrip("@").lower() for i in b.items if i.svc == l["svc"])) if acc == l["acc"] else []}
     db.commit(); return {"names": _rivals(db, u)[1]}
 
 
@@ -85,7 +89,7 @@ def hide(b: HideIn, u: M.User = Depends(write_limit("message")), db: Session = D
     if not b.sure: raise HTTPException(409, "Say yes first: the comment goes out of sight for everybody there" if b.hide else "Say yes first: everybody there sees the comment again")
     if b.svc == "telegram": raise HTTPException(409, "Hide this one in the app itself")
     if not v or not v.get("to") or v.get("ended"): raise HTTPException(409, f"Link {X.NAMES[b.svc]} first")
-    j = N.get(db, P.JOB, f"{b.postId}:{tail}")
+    j = N.get(db, P.JOB, P._job_key(b.postId, b.svc, v))
     if j.get("by") != u.id or j.get("state") != "sent": raise HTTPException(404, "That comment is not under a post of yours")
     if not b.hide and b.id not in (v.get("hidden") or []): raise HTTPException(404, "That comment was not hidden here")
     c = P._cfg(db, b.svc); tok, to = P._open_link(v); secret = P.decrypt(c["secret"]); uid, handle = u.id, u.handle; db.commit()

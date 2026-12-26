@@ -7,19 +7,20 @@ import { t as $t, useConfig } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { saveFile } from '../lib/savePng';
 import { uploadMedia } from '../lib/uploads';
-import { addRow, asTable, type PaperRow, type What } from '../lib/papersTable';
+import { addRow, asTable, roomFor, type PaperRow, type What } from '../lib/papersTable';
 import { Btn, Chip, Field, Header, Screen, ToggleRow } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 
-const K = 'app.screens.PapersTable.'; const MOST = 200;
+const K = 'app.screens.PapersTable.';
 export function PapersTable() {
   const on = useConfig(x => ['rji', 'rjiScheduling', 'rajiPaper', 'papersTable'].every(k => (x.cfg.features as any)[k] === true)); const [what, setWhat] = useState<What>('bill'), [rows, setRows] = useState<PaperRow[]>([]), [open, setOpen] = useState<number | null>(null), [sure, setSure] = useState(false), [busy, setBusy] = useState(''), [err, setErr] = useState('');
-  const live = useRef(true); useEffect(() => () => { live.current = false; }, []); const failed = () => $t(K + 'failed', 'That did not work. Please try again.');
+  const live = useRef(true); const [left, setLeft] = useState<number | null>(null);      // papers RAJI still reads today; null: not known, or no limit
+  useEffect(() => { live.current = true; if (on) call<{ left: number | null }>('GET', '/raji/papers/left').then(r => { if (live.current) setLeft(r.left); }).catch(() => {}); return () => { live.current = false; }; }, [on]); const failed = () => $t(K + 'failed', 'That did not work. Please try again.');
   const take = async (from: 'camera' | 'gallery') => { if (busy) return; setErr(''); setSure(false);
-    try { const files = await pickMany(from, { allow: 'images', max: from === 'camera' ? 1 : 10, original: true });
-      for (const [i, f] of files.slice(0, MOST - rows.length).entries()) { if (!live.current) return; setBusy($t(K + 'reading', 'Reading paper {n} of {m}').replace('{n}', String(i + 1)).replace('{m}', String(files.length)));
-        const up = await uploadMedia(f.uri, f.mime, f.name); const r = await call<{ columns: string[]; cells: string[]; read: boolean }>('POST', '/raji/papers/row', { url: up.url, what }, 60000); if (!live.current) return; setRows(x => addRow(x, r)); }
+    try { const files = (await pickMany(from, { allow: 'images', max: from === 'camera' ? 1 : roomFor(rows.length, left), original: true })).slice(0, roomFor(rows.length, left));
+      for (const [i, f] of files.entries()) { if (!live.current) return; setBusy($t(K + 'reading', 'Reading paper {n} of {m}').replace('{n}', String(i + 1)).replace('{m}', String(files.length)));
+        const up = await uploadMedia(f.uri, f.mime, f.name); const r = await call<{ columns: string[]; cells: string[]; read: boolean; left?: number | null }>('POST', '/raji/papers/row', { url: up.url, what }, 60000); if (!live.current) return; setRows(x => addRow(x, r)); if (r.left !== undefined) setLeft(r.left); }
     } catch (e: any) { if (live.current) setErr(e?.message ?? failed()); } finally { if (live.current) setBusy(''); } };
   const table = asTable(rows, what); const change = (i: number, c: string, v: string) => { setSure(false); setRows(x => x.map((r, k) => k === i ? { ...r, cells: { ...r.cells, [c]: v } } : r)); };
   const save = async (as: 'xlsx' | 'csv') => { if (busy || !sure) return; setBusy($t(K + 'making', 'Making the file')); setErr(''); try { const r = await call<{ file: string; ext: string; mime: string }>('POST', '/raji/papers/file', { ...table, as, checked: true }, 30000); await saveFile(r.file, `papers-${Date.now()}`, r.ext, r.mime); } catch (e: any) { if (live.current) setErr(e?.message ?? failed()); } finally { if (live.current) setBusy(''); } };
@@ -34,6 +35,7 @@ export function PapersTable() {
         : <Text style={T.small}>{table.columns.filter(c => r.cells[c]).map(c => `${c}: ${r.cells[c]}`).join('\n')}</Text>}</Card>)}
     {rows.length ? <Card><ToggleRow label={$t(K + 'sure', 'I looked at every row and it is right')} value={sure} onChange={setSure} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><Btn title={$t(K + 'excel', 'Save as Excel')} disabled={!sure || !!busy} onPress={() => save('xlsx')} /><Btn kind="ghost" title={$t(K + 'csv', 'Save as CSV')} disabled={!sure || !!busy} onPress={() => save('csv')} /></View></Card> : null}
     {busy || err ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginVertical: S.sm }, err ? { color: C.pink } : null]}>{busy || err}</Text> : null}
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}><Btn kind={rows.length ? 'ghost' : undefined} title={$t(K + 'choose', 'Choose photos')} disabled={!!busy || !online() || rows.length >= MOST} onPress={() => take('gallery')} /><Btn kind="ghost" title={$t(K + 'take', 'Take a photo')} disabled={!!busy || !online() || rows.length >= MOST} onPress={() => take('camera')} /></View>
+    {left !== null ? <Text style={[T.small, { marginTop: S.md }]}>{left ? $t(K + 'left', 'Papers RAJI can still read for you today: {n}').replace('{n}', String(left)) : $t(K + 'none_left', 'RAJI has read all of today\'s papers for you. Come back tomorrow.')}</Text> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}><Btn kind={rows.length ? 'ghost' : undefined} title={$t(K + 'choose', 'Choose photos')} disabled={!!busy || !online() || !roomFor(rows.length, left)} onPress={() => take('gallery')} /><Btn kind="ghost" title={$t(K + 'take', 'Take a photo')} disabled={!!busy || !online() || !roomFor(rows.length, left)} onPress={() => take('camera')} /></View>
     <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'note', 'The photos are deleted after the reading. The table stays only on this page until you save the file.')}</Text></Screen>;
 }

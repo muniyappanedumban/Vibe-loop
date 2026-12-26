@@ -346,7 +346,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
         mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
         if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "view": __import__("app.media_links", fromlist=["link"]).link(db, media_url(mf), mf.owner_id), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
     d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
-         "leadForm": {**{k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")}, "keptDays": lead_days(db)} if cr.format == "lead_form" else None,
+         "leadForm": {**{k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")}, "keptDays": lead_days(db), **({"toList": True} if __import__("app.lead_list", fromlist=["told"]).told(db, cr.advertiser_id) else {})} if cr.format == "lead_form" else None,
          "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None,
          "event": (cr.lead_form or {}).get("event") if cr.format == "event" else None, "group": _group_card(db, cr) if cr.format == "group_invite" else None, "job": _job_card(db, cr) if cr.format == "job_ad" else None, "shop": _shop_card(db, cr) if cr.format in ("product_ad", "collection_ad") else None, "service": _service_card(db, cr) if cr.format == "service_ad" else None}
     if cr.cta == "Call now": d["phone"] = (cr.lead_form or {}).get("phone")
@@ -455,7 +455,7 @@ def edit_creative(crid: str, b: CreativeIn, u: M.User = Depends(current_user), d
 def submit_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c, cr = _own_creative(db, u, crid)
     from .ad_place_rules import look
-    if cr.status in ("draft", "rejected") and (pics := look(db, cr)): a, c, cr = _own_creative(db, u, crid); cr.safety = {**(cr.safety or {}), "pictures": pics}
+    if cr.status in ("draft", "rejected") and (pics := look(db, cr.media)): a, c, cr = _own_creative(db, u, crid); cr.safety = {**(cr.safety or {}), "pictures": pics}
     send(db, u, a, c, cr, lambda: db.commit()); db.commit()
     return cr_json(db, cr)
 
@@ -533,7 +533,7 @@ def _shown(db: Session, cr: AdCreative, u: M.User) -> bool:
     return db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cr.campaign_id, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression").limit(1)) is not None
 
 class LeadIn(BaseModel):
-    fields: dict = Field(default_factory=dict); consent: bool
+    fields: dict = Field(default_factory=dict); consent: bool; listSeen: bool = False      # the form told them about the business's own list (leadForm.toList)
 
 @router.post("/ads/creatives/{crid}/lead")
 def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -554,7 +554,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     try:
         with db.begin_nested(): db.add(lead); db.flush()
         from .biz_webhooks import enqueue      # L277 (bizWebhooks OFF): ids only, never the answers
-        from .lead_list import enqueue as to_list; to_list(db, cr.advertiser_id, lead.id)      # the business's own customer list (leadListLink, OFF)
+        from .lead_list import enqueue as to_list; to_list(db, cr.advertiser_id, lead.id, b.listSeen)      # the business's own customer list (leadListLink, OFF)
         enqueue(db, cr.advertiser_id, "lead.created", {"leadId": lead.id, "campaignId": cr.campaign_id, "creativeId": crid, "at": int(__import__("time").time())})
     except IntegrityError:
         return {"submitted": True, "duplicate": True}

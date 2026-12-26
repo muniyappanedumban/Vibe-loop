@@ -26,7 +26,7 @@ export function AdLeadForm({ form, sponsor, shown, onClose }: { form: AdForm; sp
     const mine = scope(); setBusy(true); setErr(null);
     try {
       await shown(); if (!same(mine)) return;      // never sent from another account than the one that filled it in
-      const r = await call<{ duplicate?: boolean; thankYou?: string }>('POST', `/ads/creatives/${form.id}/lead`, { fields: v, consent: true });
+      const r = await call<{ duplicate?: boolean; thankYou?: string }>('POST', `/ads/creatives/${form.id}/lead`, { fields: v, consent: true, ...(form.toList ? { listSeen: true } : {}) });
       setDone(r.duplicate ? $t("app.components.AdLeadForm.already", "You already sent your details to this business.") : r.thankYou || $t("app.components.AdLeadForm.sent", "Your details were sent."));
     } catch (e: any) { setErr(e?.message ?? $t("app.components.AdLeadForm.not_sent", "Your details could not be sent. Try again.")); } finally { setBusy(false); }
   };
@@ -35,6 +35,7 @@ export function AdLeadForm({ form, sponsor, shown, onClose }: { form: AdForm; sp
   return <View style={{ marginTop: 14 }}>
     {form.fields.map(k => <Field key={k} label={label[k]} value={v[k] ?? ''} maxLength={120} editable={!busy} onChangeText={x => setV(s => ({ ...s, [k]: x }))}
       keyboardType={k === 'phone' ? 'phone-pad' : k === 'email' ? 'email-address' : 'default'} autoCapitalize={k === 'email' ? 'none' : 'words'} />)}
+    {form.toList ? <Text style={[T.small, { color: C.ink, marginBottom: 10 }]}>{$t("app.components.AdLeadForm.to_list", "This business also copies your details to its customer list at another company. They stay there after they are deleted here.")}</Text> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ flex: 1 }}><Text style={T.small}>{agree}</Text><Text style={[T.small, { fontWeight: '700', color: C.ink }]} numberOfLines={2}>{sponsor}</Text></View>
       <Toggle value={ok} onChange={setOk} label={agree} />

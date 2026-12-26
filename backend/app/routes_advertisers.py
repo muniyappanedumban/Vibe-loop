@@ -583,6 +583,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
         goal_on(db, c.objective); never_gambling(c); KIND.may_run(db, c, sending=True); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at)
+        from .ad_place_rules import campaign_ok; campaign_ok(db, c)      # the areas may have changed since the ad was looked at (adsPictureArea, OFF)
         if FREE.is_free(c): FREE.sent(db, u, a, c); WZ.record(db, c, action, u.handle); audit(db, u.handle, "campaign.submit", f"{c.id} free"); return
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
@@ -1247,7 +1248,9 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     if b.action in ("pause", "cancel") and not b.note.strip() and SHOP.feature(db, None, "adsHold") is True: raise HTTPException(400, "Write the reason. The business reads it")
     if b.action in ("approve", "resume"): never_gambling(c); KIND.may_run(db, c)
-    if b.action == "approve": PPL.check_submit(db, c)
+    if b.action == "approve":
+        from .ad_place_rules import campaign_ok
+        PPL.check_submit(db, c); campaign_ok(db, c)
     if b.action == "approve" and _RV.approve(db, c, a, b.seen, b.note):
         audit(db, a.handle, "campaign.approve_first", f"{cid} {b.note}"); db.commit(); return {**cmp_json(c, True), "awaitingSecondApproval": True}
     if b.action != "approve": _RV.forget(db, c, "first", "hold")      # an approval from before this decision is over

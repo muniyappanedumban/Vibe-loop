@@ -52,8 +52,8 @@ def ours(u: str | None) -> str | None:
     if not u: return None
     try: p = urlsplit(u); h = p.hostname or ""; p.port
     except ValueError: return None
-    try: ours = ipaddress.ip_address(h).is_private and not ipaddress.ip_address(h).is_unspecified and not ipaddress.ip_address(h).is_link_local
-    except ValueError: ours = bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", h))
+    try: ip = ipaddress.ip_address(h); ip = getattr(ip, "ipv4_mapped", None) or ip; ours = ip.is_private and not ip.is_unspecified and not ip.is_link_local and ip != ipaddress.ip_address("fd00:ec2::254")
+    except ValueError: ours = bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", h)) and h.lower() not in ("instance-data", "metadata")      # the cloud's own page about this machine is never a place of ours
     return u if ours and p.scheme in ("http", "https") and not p.username else None
 def lt_url(lang: str | None = None) -> str | None:
     """Our translation: the place staff filled for the Indian languages when it is on, answers and knows this one (own_places.translateIndian), else LibreTranslate."""
@@ -134,11 +134,19 @@ def _engine(db: Session, u: M.User, text: str, target: str, source: str = "auto"
 def translate_text(text: str, target: str, source: str = "auto") -> dict:
     """One translation by our own model, without any per-person count: for server jobs that keep their own limit (dubbing on the render
     worker). Nothing is kept, nothing logged but the failure's kind. 503 missing or slow, 422 a language it lacks. The caller holds no row."""
-    base = lt_url(target)
+    from . import own_places
+    lt = ours(os.environ.get("LIBRETRANSLATE_URL")); own = own_places.place("translate", target) if source == "auto" or own_places.place("translate", source) else None
+    if own and lt and own != lt:      # our own place first; when it is down or lacks something, everything works as before
+        try: return _translated(own, text, target, source, 15)
+        except HTTPException: pass
+        own = None
+    return _translated(own or lt, text, target, source)
+
+def _translated(base: str | None, text: str, target: str, source: str, wait: float = 30) -> dict:
     if not base: raise HTTPException(503, "Translation isn't set up on this server yet.")
     if target not in CODES or (source != "auto" and source not in CODES): raise HTTPException(422, "This language can't be translated here yet.")
     try:
-        r = httpx.post(f"{base}/translate", json={"q": text, "source": source, "target": target, "format": "text"}, timeout=30)
+        r = httpx.post(f"{base}/translate", json={"q": text, "source": source, "target": target, "format": "text"}, timeout=wait)
     except httpx.TimeoutException: raise HTTPException(503, "Translation is slow right now. Try again in a moment.", headers={"Retry-After": "30"})
     except Exception: raise HTTPException(503, "Translation isn't reachable right now. Try again in a moment.", headers={"Retry-After": "30"})
     if getattr(r, "status_code", 200) == 400: raise HTTPException(422, "This language can't be translated here yet.")

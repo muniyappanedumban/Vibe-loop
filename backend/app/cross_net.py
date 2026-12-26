@@ -17,6 +17,7 @@ OAUTH = {
 }
 # What more is asked at the sign-in while a part is on (its own switch). Each needs the other app's review before people who don't work on our app can say yes to it.
 MORE = {"crossNumbers": {"facebook": "read_insights", "instagram": "instagram_manage_insights", "threads": "threads_manage_insights"}, "crossRivals": {"instagram": "instagram_manage_insights"}, "crossMentions": {"threads": "threads_manage_mentions"}}
+ONE_SIGN_IN = ("facebook", "instagram")      # one person's sign-in there covers both, and ending it ends both
 LONGEST = {"telegram": 1000, "instagram": 2200, "facebook": 5000, "threads": 500, "youtube": 4900}
 
 
@@ -62,7 +63,10 @@ def exchange(svc: str, cfg: dict, secret: str, code: str, back: str) -> dict:
     if not j.get("access_token"): raise Refused("The sign-in was not finished")
     if svc in ("facebook", "instagram"):
         l = ask("GET", f"{GRAPH}/{v}/oauth/access_token", params={"grant_type": "fb_exchange_token", "client_id": cfg["clientId"], "client_secret": secret, "fb_exchange_token": j["access_token"]})
-        return {"token": l.get("access_token") or j["access_token"], "until": int(time.time()) + int(l.get("expires_in") or 5_000_000)}
+        t = l.get("access_token") or j["access_token"]
+        try: signed = str(ask("GET", f"{GRAPH}/{v}/me", params={"fields": "id", "access_token": t}).get("id") or "") or None      # whose sign-in it is: unlinking one account must not end another's
+        except Refused: signed = None
+        return {"token": t, "signIn": signed, "until": int(time.time()) + int(l.get("expires_in") or 5_000_000)}
     if svc == "threads":
         l = ask("GET", f"{THREADS}/access_token", params={"grant_type": "th_exchange_token", "client_secret": secret, "access_token": j["access_token"]})
         return {"token": l.get("access_token") or j["access_token"], "until": int(time.time()) + int(l.get("expires_in") or 5_000_000)}
@@ -152,14 +156,15 @@ def _iso(s) -> int:
     try: return int(datetime.fromisoformat(str(s).replace("Z", "+00:00").replace("+0000", "+00:00")).timestamp() * 1000)
     except ValueError: return 0
 
-def comments(svc: str, cfg: dict, tok: dict, to: dict, rid: str) -> list[dict]:
-    """Under one post that LoopVib put there: [{id, by, text, at}]."""
+def comments(svc: str, cfg: dict, tok: dict, to: dict, rid: str, hidden=()) -> list[dict]:
+    """Under one post that LoopVib put there: [{id, by, text, at}]. hidden: the ids hidden here. YouTube lists only what everybody sees unless the held ones are asked for by name, so those are fetched too."""
     v = part(cfg.get("graph") or "v24.0")
     if svc == "facebook": d = ask("GET", f"{GRAPH}/{v}/{part(rid)}/comments", params={"fields": "id,from{name},message,created_time", "limit": 25, "order": "reverse_chronological", "access_token": to["token"]}); return [{"id": x["id"], "by": (x.get("from") or {}).get("name") or "Somebody", "text": x.get("message") or "", "at": _iso(x.get("created_time"))} for x in d.get("data") or []]
     if svc == "instagram": d = ask("GET", f"{GRAPH}/{v}/{part(rid)}/comments", params={"fields": "id,username,text,timestamp", "limit": 25, "access_token": to["token"]}); return [{"id": x["id"], "by": "@" + (x.get("username") or "somebody"), "text": x.get("text") or "", "at": _iso(x.get("timestamp"))} for x in d.get("data") or []]
     if svc == "threads": d = ask("GET", f"{THREADS}/v1.0/{part(rid)}/replies", params={"fields": "id,username,text,timestamp", "access_token": tok["token"]}); return [{"id": x["id"], "by": "@" + (x.get("username") or "somebody"), "text": x.get("text") or "", "at": _iso(x.get("timestamp"))} for x in d.get("data") or []]
     if svc == "youtube":
-        d = ask("GET", f"{GOOGLE}/youtube/v3/commentThreads", params={"part": "snippet", "videoId": rid, "maxResults": 25, "order": "time", "textFormat": "plainText"}, headers={"Authorization": f"Bearer {tok['token']}"})
+        get = lambda **more: ask("GET", f"{GOOGLE}/youtube/v3/commentThreads", params={"part": "snippet", "videoId": rid, "maxResults": 25, "order": "time", "textFormat": "plainText", **more}, headers={"Authorization": f"Bearer {tok['token']}"}).get("items") or []  # noqa: E731
+        seen = get(); had = {x["id"] for x in seen}; d = {"items": seen + ([x for x in get(moderationStatus="heldForReview", maxResults=100) if x["id"] in hidden and x["id"] not in had] if hidden else [])}
         return [{"id": x["id"], "by": s.get("authorDisplayName") or "Somebody", "text": s.get("textDisplay") or "", "at": _iso(s.get("publishedAt"))} for x in d.get("items") or [] for s in [x["snippet"]["topLevelComment"]["snippet"]]]
     return []
 
@@ -224,6 +229,9 @@ def numbers(svc: str, cfg: dict, tok: dict, to: dict, rid: str) -> dict:
     if svc == "threads":
         d = _insights(ask("GET", f"{THREADS}/v1.0/{part(rid)}/insights", params={"metric": "views,likes,replies,shares", "access_token": tok["token"]}))
         return {**out, "views": d.get("views"), "likes": d.get("likes"), "comments": d.get("replies"), "shares": d.get("shares")}
+    if svc == "facebook" and "_" not in str(rid):      # a video (or a photo) by itself, not the post on the page: it knows only likes and comments, and asking for more is refused
+        d = ask("GET", f"{GRAPH}/{v}/{part(rid)}", params={"fields": "likes.limit(0).summary(true),comments.limit(0).summary(true)", "access_token": to["token"]}); some = lambda k: _n(((d.get(k) or {}).get("summary") or {}).get("total_count"))  # noqa: E731
+        return {**out, "likes": some("likes"), "comments": some("comments")}
     if svc == "facebook":
         d = ask("GET", f"{GRAPH}/{v}/{part(rid)}", params={"fields": "shares,comments.limit(0).summary(true),reactions.limit(0).summary(true)", "access_token": to["token"]})
         try: seen = _insights(ask("GET", f"{GRAPH}/{v}/{part(rid)}/insights", params={"metric": "post_media_view", "access_token": to["token"]})).get("post_media_view")

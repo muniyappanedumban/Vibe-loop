@@ -28,7 +28,22 @@ router = APIRouter(tags=["raji"])
 KINDS = (("Electricity bill", r"electric|\bkwh\b|\btneb\b|tangedco|bescom|units consumed"), ("Water bill", r"water (?:bill|tax|charges)|jal board"), ("Gas bill", r"\blpg\b|gas (?:bill|cylinder)"), ("School fee", r"school|college|tuition"),
          ("Insurance", r"insurance|premium due|policy no"), ("Phone or internet bill", r"broadband|postpaid|mobile (?:no|number|bill)|internet"), ("Rent", r"\brent\b"), ("Doctor's visit", r"appointment|hospital|clinic|\bdr\.? "), ("Loan payment", r"\bemi\b|\bloan\b"), ("Bill", r"\bbill\b|invoice"))
 DUE = r"due (?:date|on|by)|last (?:date|day)(?: (?:for|of|to) \w+)?|pay(?:able)? (?:by|before|on or before)|on or before|appointment(?: date| on)?|valid (?:till|until|up ?to)|expir\w+(?: date| on)?|renew(?:al)? (?:date|by|on)"
-SUM = r"(?:total )?amount (?:due|payable)|net (?:amount|payable)|total payable|amount to be paid|bill amount|grand total|total|amount"
+# The words before the money, the surest first. A line that is only a part (sub total, tax) or a count is no answer, and two different answers are none.
+SUMS = (r"grand total|net (?:amount|payable|total)|amount (?:due|payable|to be paid)|total (?:due|payable)|bill amount", r"total(?: amount)?", r"amount")
+NOT_SUM = r"\b(?:items?|qty|quantity|units?|pcs|pieces|nos?|number|tax|taxable|[cs]?gst|discount|sav\w*|days?|kwh|after|before|previous|advance|round\w*|words)\b"
+MONEY = re.compile(r"([^\d\n]{0,24}?)(₹|\brs\.?|\binr)?[ \t]?(\d[\d,]{0,11})(?:\.(\d{1,2}))?(?!\d|[/.,-]\d)([^\n]*)")
+def money(low: str) -> int | None:
+    """What is to be paid, in paise. None when the paper doesn't say it clearly."""
+    for words in SUMS:
+        got = set()
+        for m in re.finditer(rf"\b(?:{words})\b", low):
+            if re.search(r"(?:\bsub[\s-]*|\b(?:tax|taxable|discount|[cs]?gst|previous|advance|round(?:ed)?(?: off)?) )$", low[:m.start()][-14:]): continue
+            a = MONEY.match(low[m.end():m.end() + 80])
+            if not a or re.search(NOT_SUM, re.sub(r"\([^)]*\)", "", a[1])) or re.match(r"\s*(?:%|(?:items?|pcs|pieces|units?|nos?|kwh|kg|days?)\b)", a[5]): continue
+            if not (a[2] or a[4]) and re.search(r"\d", a[5]): return None      # several bare numbers in the line: which one is the money?
+            got.add(int(a[3].replace(",", "")) * 100 + int((a[4] or "0").ljust(2, "0")))
+        if got: return got.pop() or None if len(got) == 1 else None
+    return None
 MON = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 DAY = re.compile(r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[-/. ]{1,2}(\d{1,2}|[A-Za-z]{3,9})[-/., ]{1,3}(\d{4}|\d{2})(?!\d)")
 
@@ -42,11 +57,9 @@ def days(text: str) -> list[date]:
 
 def facts(text: str, now: datetime) -> dict:
     """{kind, due, amount (paise), others, remind}. `due` only after words that say so; otherwise the days that are still to come are offered in `others`."""
-    low = text.lower(); kind = next((k for k, w in KINDS if re.search(w, low)), None); due = amount = None
+    low = text.lower(); kind = next((k for k, w in KINDS if re.search(w, low)), None); due = None; amount = money(low)
     for m in re.finditer(DUE, low):
         if d := days(text[m.end():m.end() + 45]): due = d[0]; break
-    for m in re.finditer(SUM, low):
-        if a := re.match(r"[^\d\n]{0,18}?(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,11})(?:\.(\d{2}))?(?![\d/-])", low[m.end():m.end() + 45]): amount = int(a[1].replace(",", "")) * 100 + int(a[2] or 0); break
     today = now.date(); return {"kind": kind, "due": due.isoformat() if due else None, "amount": amount or None, "others": [d.isoformat() for d in dict.fromkeys(days(text)) if d > today and d != due][:4], "remind": remind_at(due, now) if due else None}
 
 def remind_at(due: date, now: datetime) -> int | None:
@@ -69,16 +82,22 @@ def _door(db: Session, u: M.User) -> None:
 
 class ReadIn(BaseModel): url: str = Field(max_length=200, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
 
+def left(db: Session, u: M.User) -> int | None:
+    """How many papers RAJI still reads for this person today. None: no limit (our staff)."""
+    from .perms import is_staff
+    from .rji_ai import usage
+    from .rji_extra import config
+    return None if is_staff(u) else max(0, int(config(db)["papersPerDay"]) - int(usage(db, u.id).get("paper") or 0))
+
 def _text(b: ReadIn, u: M.User, db: Session) -> str:
     """The words on one photo of the person's own. The photo goes, read or not; one paper of today's allowance is used."""
     from . import photo_paper_extras as PP, read_text, render
-    from .perms import is_staff
-    from .rji_ai import count_use, usage
+    from .rji_ai import count_use
     from .rji_extra import config
-    m = PP._mine(db, u, b.url, "image"); most = int(config(db)["papersPerDay"])
-    if not is_staff(u) and int(usage(db, u.id).get("paper") or 0) >= most: raise HTTPException(429, f"RAJI reads {most} papers a day for you. Come back tomorrow.")
+    m = PP._mine(db, u, b.url, "image")
+    if left(db, u) == 0: PP._gone(db, m); db.commit(); raise HTTPException(429, f"RAJI reads {int(config(db)['papersPerDay'])} papers a day for you. Come back tomorrow.")      # also then the photo goes
     db.commit(); path = render.path_of(b.url)
-    if not path: raise HTTPException(409, "This photo isn't ready yet. Try again in a moment")
+    if not path: PP._gone(db, db.get(M.MediaFile, m.id)); db.commit(); raise HTTPException(409, "This photo could not be opened. Please choose it again")
     try:
         t = read_text.words(_straight(path) or path)
     finally: render.release(path)
@@ -133,13 +152,20 @@ def form_row(text: str) -> dict:
         if len(out) == 20: break
     return out
 
+def _table(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    _door(db, u)
+    if feature(db, u, "papersTable") is not True: raise HTTPException(404, "Not available")
+
+@router.get("/raji/papers/left")
+def papers_left(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Asked before photos are sent, so none is sent for nothing."""
+    _table(db, u); return {"left": left(db, u)}
+
 class RowIn(ReadIn): what: Literal["bill", "form"] = "bill"
 
 @router.post("/raji/papers/row")
 def row(b: RowIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
     """One photo to one line of the table. Nothing is kept here; the person looks at every cell before a file is made."""
-    from .realtime import feature
-    _door(db, u)
-    if feature(db, u, "papersTable") is not True: raise HTTPException(404, "Not available")
-    t = _text(b, u, db); cells = bill_row(t, datetime.now(IST)) if b.what == "bill" else form_row(t); got = [v for k, v in cells.items() if v]
-    return {"columns": list(cells), "cells": list(cells.values()), "read": len(got) > 0, "say": "Please check each cell." if got else "Nothing could be read on this paper. Type it yourself, or take the photo again in good light."}
+    _table(db, u); t = _text(b, u, db); cells = bill_row(t, datetime.now(IST)) if b.what == "bill" else form_row(t); got = [v for k, v in cells.items() if v]
+    return {"columns": list(cells), "cells": list(cells.values()), "left": left(db, u), "read": len(got) > 0, "say": "Please check each cell." if got else "Nothing could be read on this paper. Type it yourself, or take the photo again in good light."}

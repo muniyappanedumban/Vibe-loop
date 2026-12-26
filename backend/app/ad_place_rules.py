@@ -21,6 +21,7 @@ BASE["features"].setdefault(KEY, False); META.setdefault(KEY, ("glow", "vibeloop
 router = APIRouter(tags=["ads"]); MOD = perm("moderation"); log = logging.getLogger("vibeloop")
 NAMES = {c: n for c, n, *_ in STATES}
 DEFAULTS = {"minSide": 600, "readWords": True, "areas": []}
+AREA = ("area_rule", "area_mismatch")
 LONGEST_SHAPE, DARK = 3.0, 30      # a side three times the other; the middle light of the whole picture, 0 to 255
 
 
@@ -38,12 +39,12 @@ def _measure(path: str, read: bool) -> dict:
     t = read_text.words(path) if read else None
     return {"w": w, "h": h, "light": round(sum(px) / max(1, len(px))), "words": None if t is None else " ".join(t.split())[:1500]}
 
-def look(db: Session, cr) -> dict:
+def look(db: Session, media: list | None) -> dict:
     """{mediaId: {w, h, light, words}} of the ad's pictures. Commits first: nothing of the database is held while a picture is read. A file that can't be opened is {}."""
     from . import render
     from .routes_ad_creatives import media_url
     if not on(db): return {}
-    files = [(mf.id, media_url(mf)) for m in cr.media or [] if (mf := db.get(M.MediaFile, (m or {}).get("mediaId") or "")) and mf.kind == "image"]; read = rules(db)["readWords"]; out = {}
+    files = [(mf.id, media_url(mf)) for m in media or [] if (mf := db.get(M.MediaFile, (m or {}).get("mediaId") or "")) and mf.kind == "image"]; read = rules(db)["readWords"]; out = {}
     db.commit()
     for mid, url in files:
         path = render.path_of(url)
@@ -68,7 +69,9 @@ def flags(db: Session, cr, c, text: str, lists: dict) -> list[dict]:
     r = rules(db); out: list[dict] = []; seen = (cr.safety or {}).get("pictures") or {}; add = lambda level, code, detail: out.append({"level": level, "code": code, "detail": detail})  # noqa: E731
     for n, m in enumerate(cr.media or [], 1):
         p = seen.get((m or {}).get("mediaId") or "")
-        if p is None: continue      # not looked at yet: that happens when it is sent for review
+        if p is None:      # nobody and nothing looked at it: said, never passed as read
+            if (mf := db.get(M.MediaFile, (m or {}).get("mediaId") or "")) and mf.kind == "image": add("review", "picture_not_read", f"picture {n} was not looked at; a person looks at it")
+            continue
         if not p.get("w"): add("review", "picture_not_opened", f"picture {n} could not be opened"); continue
         w, h = p["w"], p["h"]
         if min(w, h) < r["minSide"]: add("review", "picture_small", f"picture {n} is {w} x {h}; {r['minSide']} on the short side looks sharp")
@@ -92,6 +95,19 @@ def flags(db: Session, cr, c, text: str, lists: dict) -> list[dict]:
     named = [s for s, n in NAMES.items() if s != "DH" and _says([n], low) and reaches(t, s) is False]
     if named: add("review", "area_mismatch", f"the ad names {', '.join(NAMES[s] for s in named)}, but it is not shown there")
     return out
+
+def of_campaign(db: Session, c) -> list[tuple]:
+    """[(ad, its area flags)] with the areas the campaign has now: they can be changed after an ad was looked at, and so can staff's rules."""
+    if not on(db): return []
+    from sqlalchemy import select
+    from .routes_ad_creatives import AdCreative, check
+    return [(cr, f) for cr in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status.in_(("pending", "approved")))) if (f := [x for x in check(db, cr, c) if x["code"] in AREA])]
+
+def campaign_ok(db: Session, c) -> None:
+    """Asked when a campaign is sent and when staff say yes to it. A block stops it; what a person should look at is written on the ad for staff."""
+    for cr, got in of_campaign(db, c):
+        if bad := next((x for x in got if x["level"] == "block"), None): raise HTTPException(400, f"Change the areas of the campaign first: {bad['detail']}")
+        cr.safety = {**(cr.safety or {}), "flags": [x for x in (cr.safety or {}).get("flags") or [] if x["code"] not in AREA] + got}
 
 
 class AreaIn(BaseModel):

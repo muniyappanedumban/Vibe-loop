@@ -2,6 +2,9 @@
 export type What = 'bill' | 'form';
 export type PaperRow = { cells: Record<string, string>; read: boolean };
 export const BILL = ['Paper', 'From', 'Bill number', 'Bill day', 'Last day', 'Amount', 'GST number'];      // raji_paper.BILL
+export const MOST = 200;
+/** How many photos may be chosen now: ten at a time, never past the table's end or what RAJI still reads today (null: no limit known). */
+export const roomFor = (have: number, left: number | null): number => Math.max(0, Math.min(10, MOST - have, left ?? 10));
 export const MOST_COLUMNS = 40;      // raji_save.TableIn
 
 /** One answer of the server becomes a row; columns and cells belong together by their place. */
