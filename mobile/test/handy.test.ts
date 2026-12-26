@@ -107,3 +107,10 @@ test('RAJI: a sentence is no question, and only what really does not fit is aske
 test('data that is left: the MB are shared out over the days they were meant for, so a day does not get more while they are used up', () => {
   assert.match(read('../src/handy/live/speed.ts'), /dietFor\(d\.mb, d\.days \?\? days, d\.min\)/); assert.match(read('../src/handy/live/DataLeft.tsx'), /days: n\.days/);
 });
+test('Glow by hand: day is no night, a train is no rain, a yes with "no problem", a phone number is no account', () => {
+  const x = 'I am DONE with all of you!!!'; assert.deepEqual([12, 22, 1].map(h => L.nightWait(x, h)), [0, 7, 22]); assert.equal(L.nightHeat('an abandoned house'), 0);
+  assert.match(ask('video-feeling-line', { a: 'The train came; we ate chocolate; you won\'t believe the badge' }), /^0 turns/); assert.match(ask('video-feeling-line', { a: 'It rained; we laughed' }), /^1 turn/);
+  assert.deepEqual([L.agreed(['yes', 'No problem', 'not ok', "I can’t"], 5), L.agreed(['why not', 'sure'], 3)].map(r => [r.yes, r.no]), [[2, 2], [2, 0]]);
+  assert.deepEqual(L.privateBits('my number is 919876543210').map(b => b.what), []); assert.deepEqual(L.privateBits('send it to 501002345678').map(b => b.what), ['an account number']);
+  assert.match(ask('video-series-gap', { a: '90, 80', m: 70 }), /list ends there/); assert.match(ask('video-series-gap', { a: '20, 10', m: 70 }), /Already on the first day/); assert.match(ask('make-rhyme-finder', { w: 'light', d: 'light, night' }), /^night rhymes best/);
+});

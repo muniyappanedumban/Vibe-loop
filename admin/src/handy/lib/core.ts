@@ -25,8 +25,8 @@ export const sameAsk = (a: string[]): { x: string; at: number[] }[] => {
 export const isQuestion = (x: string) => /\?|^\s*(who|which|what|where|when|how|why)\b/i.test(x);
 export const thankful = (x: string) => /\b(thank|worked|solved|got it|perfect|nandri|dhanyavaad|shukriya)/i.test(x.replace(/\b(not|never|no|nothing|\w+n['’]t)( \w+)? (thank|work|solv|perfect|got it)\w*/gi, ''));
 /** Minutes a hot post written late at night should wait; 0 = it goes out now. */
-export const nightHeat = (x: string) => (x.match(/!/g) || []).length * 8 + (/\b[A-Z]{3,}\b/.test(x) ? 25 : 0) + (/done|hate|never again|useless|sick of/i.test(x) ? 25 : 0);
-export const nightWait = (x: string, hour: number) => { const w = clamp(r0(nightHeat(x) * (hour >= 23 || hour < 5 ? 0.3 : 0.1)), 0, 30); return w >= 5 ? w : 0; };
+export const nightHeat = (x: string) => (x.match(/!/g) || []).length * 8 + (/\b[A-Z]{3,}\b/.test(x) ? 25 : 0) + (/\b(done|hate|never again|useless|sick of)\b/i.test(x) ? 25 : 0);
+export const nightWait = (x: string, hour: number) => { const w = clamp(r0(nightHeat(x) * (hour >= 23 || hour < 5 ? 0.3 : hour >= 21 ? 0.1 : 0)), 0, 30); return w >= 5 ? w : 0; };
 /** Swiping faster than watching: above 60 it is only skimming. */
 export const restless = (swipes: number, seconds: number) => swipes * Math.max(0, 6 - seconds);
 
@@ -42,7 +42,7 @@ export type Bit = { what: string; when: string; sec: number };      // sec 0: be
 const BITS: [RegExp, Bit][] = [
   [/\b(code|otp|passcode|lock)\b\D{0,16}\d{3,8}\b|\b\d{3,8}\b\D{0,12}\b(code|otp|passcode)\b/i, { what: 'a code', when: 'after 1 hour', sec: 3600 }],
   [/\b[\w.-]{2,}@[a-z][\w.]*/i, { what: 'a payment or mail address', when: 'after 1 day', sec: 86400 }],
-  [/\b\d{11,18}\b|\b(account|a\/c|acc)\b\D{0,16}\d{9,18}\b/i, { what: 'an account number', when: 'after 1 hour', sec: 3600 }],
+  [/\b(?!(?:91|0)[6-9]\d{9}\b)\d{11,18}\b|\b(account|a\/c|acc)\b\D{0,16}\d{9,18}\b/i, { what: 'an account number', when: 'after 1 hour', sec: 3600 }],
   [/\bpassword\b|\b(atm|upi|card|my) pin\b/i, { what: 'a password', when: 'do not send it at all', sec: 0 }],
   [/\b(flat|door|house) no|\bstreet\b|\bpin ?code\b/i, { what: 'an address', when: 'after 7 days', sec: 604800 }],
 ];
@@ -66,7 +66,7 @@ export const goodbyeAt = (a: number, b: number) => Math.max(1, Math.min(a, b) - 
 export const talkShare = (q: Pair[]) => { const s = q.map((x): Pair => [x[0], Math.max(0, x[1])]), all = sum(s.map(x => x[1])), list = s.map((x): Pair => [x[0], x[1] / (all || 1)]), low = [...list].sort((a, b) => a[1] - b[1])[0]; return { list, all, least: low && list.length > 1 && low[1] < 0.5 / list.length ? low[0] : null }; };
 
 // ---------------------------------------------------------------- Hush: groups
-export const agreed = (a: string[], people: number) => { const yes = a.filter(x => /\b(yes|ok|okay|fine|sure|done|agreed|seri|haan)\b/i.test(x)).length, no = a.filter(x => /\b(no|can't|cannot|not)\b/i.test(x)).length; return { yes, no, share: people ? yes / people : 0 }; };
+export const agreed = (a: string[], people: number) => { const against = (x: string) => /\b(no|can['’]t|cannot|don['’]t|not)\b/i.test(x.replace(/\bno (problem|issue|worries|doubt)s?\b|\bwhy not\b/gi, 'yes')), no = a.filter(against).length, yes = a.filter(x => !against(x) && /\b(yes|ok|okay|fine|sure|done|agreed|seri|haan|no (problem|issue|worries|doubt)s?|why not)\b/i.test(x)).length; return { yes, no, share: people ? yes / people : 0 }; };
 type Line = { id: string; from: string; text: string; at: number; note?: boolean };      // note: a line of the app itself ("Nila joined")
 /** The newest thing somebody proposed to a group, and what the others say to it: each person's newest answer counts once. null: nothing is proposed, or it was written down already. */
 export const proposal = (m: Line[], people: number): { id: string; x: string; yes: number; no: number; decided: boolean } | null => {
