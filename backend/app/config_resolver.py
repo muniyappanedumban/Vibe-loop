@@ -734,6 +734,20 @@ def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: s
         if "*" in z.get("countries", []) and not is_regional(z): return k
     return "IN-ALL"
 
+BASE["features"].setdefault("zoneParents", False)      # 27 Dec (zone_moves.py): the settings of the zones above count too
+def parents_on(ls: dict) -> bool: return ((ls.get("base") or {}).get("features") or {}).get("zoneParents", BASE["features"]["zoneParents"]) is True
+def parents(zs: dict, zone: str) -> list[str]:
+    """The zones above this one, the nearest first. A loop (refused when saving) ends it."""
+    out, k = [], (zs.get(zone) or {}).get("parent")
+    while k and k in zs and k != zone and k not in out: out.append(k); k = zs[k].get("parent")
+    return out
+def with_parents(ls: dict, zs: dict, zone: str) -> dict:
+    """zoneParents (OFF): the zone's layer with the layers of the zones above it underneath. Its own settings win. OFF, or nothing above has settings: the same layers."""
+    if not parents_on(ls) or not (up := [f"zone:{k}" for k in reversed(parents(zs, zone)) if ls.get(f"zone:{k}")]): return ls
+    mine: dict = {}
+    for k in [*up, f"zone:{zone}"]: mine = deep_merge(mine, copy.deepcopy(_expand(ls.get(k) or {})))
+    return {**ls, f"zone:{zone}": mine}
+
 def slab_for(followers: int, ss: list) -> str:
     for s in ss:
         if followers >= s.get("minFollowers", 0) and ("maxFollowers" not in s or followers <= s["maxFollowers"]): return s["key"]
@@ -1023,7 +1037,7 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
         if _MS.is_on(m["layers"]) and _MS.any_shapes(m["zones"]): point = _MS.pin_point(db, str(p["pin"]))
     zone = zone if zone in m["zones"] else zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""), point)
     camp = active_campaign(m.get("camps") or [], zone)
-    ls = m["layers"]; c = client or {}
+    ls = with_parents(m["layers"], m["zones"], zone); c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""          # bounded: never a raw client string in a cache key
     cver = c.get("version") if isinstance(c.get("version"), str) and APPVER_RE.match(c["version"]) else ""
     role = (getattr(user, "role", "") or "") if user and any(k.startswith("role:") for k in ls) else ""

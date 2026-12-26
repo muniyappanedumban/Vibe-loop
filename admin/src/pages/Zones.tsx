@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { ZoneMap } from './ZoneMap';
 import { ZoneHeat } from './ZoneHeat';
+import { MovePlaces, ZoneTry } from './ZoneTry';
 import { PLACE, code, stateZone, zoneWarnings, type Zone, type Zones as List } from '../zones';
 import { codeWord } from '../plainWords';
 
@@ -19,9 +20,9 @@ const forReview = (zs: [string, Record<string, unknown>][]) => Object.fromEntrie
 export function Zones() {
   const { Card, Pill } = KIT;
   const [saved, setSaved] = useState(''); const [tag, setTag] = useState(''); const [zs, setZs] = useState<List | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [past, setPast] = useState<Past[]>([]);
-  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [at, setAt] = useState<string | null>(null); const [nk, setNk] = useState('');
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [at, setAt] = useState<string | null>(null); const [nk, setNk] = useState(''); const [moves, setMoves] = useState(false);
   const load = useCallback(async () => { try {
-    const h = await api<{ tag: string; items: Past[] }>('/admin/zones/history'); setPast(h.items); setTag(h.tag);      // first: a change in between is refused, never overwritten
+    const h = await api<{ tag: string; items: Past[]; moves?: boolean }>('/admin/zones/history'); setPast(h.items); setTag(h.tag); setMoves(h.moves === true);      // first: a change in between is refused, never overwritten
     const z = Object.entries(await api<Record<string, Zone>>('/admin/zones')); setZs(z); setSaved(JSON.stringify(z));
     setNames(Object.fromEntries((await api<{ code: string; name: string }[]>('/geo/states')).map(s => [code(s.code), s.name])));
   } catch (e) { setMsg((e as Error).message); } }, []);
@@ -50,6 +51,7 @@ export function Zones() {
       </div>)}
       <form className="row mt" onSubmit={e => { e.preventDefault(); const k = nk.trim().toUpperCase(); if (/^[A-Z0-9_-]{1,30}$/.test(k) && !zs.some(x => x[0] === k)) { setZs([[k, { name: k, countries: [] }], ...zs]); setNk(''); } else setMsg('A new zone needs its own short name: letters, digits, - or _'); }}>
         <input aria-label="New zone" placeholder="NEW-ZONE" value={nk} onChange={e => setNk(e.target.value)} maxLength={30} /><button className="btn sm ghost" disabled={!nk.trim()}>Add zone</button></form>
+      {moves ? <ZoneTry zs={zs} dirty={dirty} /> : null}
       <ReviewSave was={forReview(JSON.parse(saved))} now={forReview(zs)} dirty={dirty} busy={busy} msg="Every save is kept in the history." onDiscard={() => setZs(JSON.parse(saved))} onSave={save} label="Save zones" />
     </Card>
     <div>
@@ -57,6 +59,7 @@ export function Zones() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, minmax(0, 1fr))', gap: 3 }}>{Object.entries(PLACE).map(([s, [r, c]]) => { const z = stateZone(zs, s); return <button key={s} type="button" aria-pressed={at === s} aria-label={`${names[s] ?? s}: ${z.key}`} title={`${names[s] ?? s}: ${z.key}`} onClick={() => setAt(at === s ? null : s)}
           style={{ gridRow: r + 1, gridColumn: c, background: hue(z.key), color: '#1a1a2e', border: at === s ? '2px solid #1a1a2e' : z.listed ? '1px solid transparent' : '1px dashed #555', borderRadius: 6, padding: '6px 0', fontSize: 11, overflow: 'hidden' }}><b>{s}</b><br /><small>{z.key.slice(0, 6)}</small></button>; })}</div>
         {at ? <label className="small">{names[at] ?? at} belongs to <select value={stateZone(zs, at).listed ? stateZone(zs, at).key : ''} onChange={e => move(at, e.target.value)}><option value="">no zone</option>{zs.map(([k]) => <option key={k} value={k}>{codeWord(k)}</option>)}</select></label> : null}</Card>
+      {moves ? <MovePlaces zs={zs} onMove={setZs} /> : null}
       <Card title="Overlaps and gaps">{warn.length ? <ul className="small">{warn.map(w => <li key={w}>{w}</li>)}</ul> : <p className="muted">None found.</p>}</Card>
       <Card title="Earlier versions">{past.length ? past.map(p => <div key={p.at} className="row small"><span className="grow">Until {when(p.at)}, changed by {p.by}: {Object.keys(p.zones).length} zones</span>
         <button className="btn sm ghost" onClick={() => { setZs(Object.entries(p.zones)); setMsg('Loaded. Check it, then save.'); }}>Use this</button></div>) : <p className="muted">No earlier versions yet.</p>}</Card>
