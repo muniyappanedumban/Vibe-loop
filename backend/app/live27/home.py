@@ -1,5 +1,7 @@
 """Live engines: festivals, birthdays, the pet and the family. The same shapes as in engines27.py; drawn by assets/live/g_home.js, the small server parts are in live_home.py.
-Sky, colour and kites open only on a festival day that staff confirmed and that is no quiet day (festival_looks.current)."""
+Sky, colour and kites open only on a festival day that staff confirmed and that is no quiet day (live_home.festival)."""
+import json
+from pathlib import Path
 # (key, id on the page, module, kind, needs, name, line)
 ENGINES = [
     ("lanternSky", "lantern", "glow", "normal", ["festivalLooks"], "Lantern sky", "On a festival of lamps people let one light go with a short wish. Everybody sees how many there are today, never whose they are."),
@@ -24,7 +26,11 @@ OPTIONS = [
 ]
 IN_PLACE = ("kiteDuel", "storyLamp")      # inside a chat, under its lock; no way in for RAJI
 WORDS = {"lanternSky": ("lantern sky", "let a light go"), "colourStorm": ("colour storm", "color storm"), "candleBlow": ("blow the candles", "birthday candles"), "petStar": ("pet star", "pet film"), "familyFrame": ("family frame", "old family photo")}
-# Which drawings of the festival catalogue belong to a sky of lamps, to colour and to kites (mobile/src/lib/live27/homeReal.ts has the last two too).
-LAMPS = ("page:diya", "page:lamprows", "page:riverlamps", "page:ghatlamps", "page:waterlamps", "page:earthlamps", "page:forestlamps", "page:fortlamps", "page:palmlamps", "page:butterlamps", "page:lantern", "page:starpaper", "page:palacelights", "page:duneslights", "riverlamps", "lamps", "lanterns", "candles")
-COLOURS = ("page:powder", "powder", "page:bluedust", "page:moondance")
-KITES = ("page:kites", "kites", "page:tilsun", "page:nightkites")
+# The festivals on whose own, confirmed day the sky of lamps, the colours and the kites open (festivals.json). Staff add or take away in App settings; mobile/src/lib/live27/homeReal.ts has the same two last lists.
+LAMPS = ("diwali", "karthigai-deepam", "dev-deepawali", "guru-nanak-jayanti", "shab-e-barat", "hanukkah", "aadi-perukku", "ganga-dussehra", "bali-jatra", "cheti-chand", "galdan-namchot", "saga-dawa")
+COLOURS = ("holi", "lathmar-holi", "hola-mohalla", "yaoshang")
+KITES = ("uttarayan", "makar-sankranti", "sankranti", "makara-sankranti-ka")
+_ALL = [f["id"] for f in json.loads((Path(__file__).resolve().parents[1] / "data/festivals.json").read_text("utf-8"))["festivals"] if not f.get("calm") and f["scene"] != "none"]
+_WHY = "It opens only on the festival's own day, after staff confirmed the date, never on a quiet day or for a planned look or a campaign."
+SETTINGS = [("defaults.social." + s, m, label, "multi", list(d), f"features.{k}: {_WHY}", {"options": _ALL}) for s, m, k, label, d in (
+    ("lampDays", "glow", "lanternSky", "Lantern sky: the festivals of lamps", LAMPS), ("colourDays", "glow", "colourStorm", "Colour storm: the festivals of colours", COLOURS), ("kiteDays", "hush", "kiteDuel", "Kite duel: the kite festivals", KITES))]

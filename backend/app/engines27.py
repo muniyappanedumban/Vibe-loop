@@ -86,7 +86,7 @@ MODULE = {e[0]: e[2] for e in ENGINES}
 META_ROWS = {e[0]: (e[2], "LoopVib15", e[3], e[4]) for e in ENGINES}
 LINES = {e[0]: {"name": e[5], "line": e[6]} for e in ENGINES}
 SETTINGS = [("defaults.social." + s, MODULE[k], label, kind, default, f"features.{k}: {help}", more) for k, s, _c, label, kind, default, help, more, _d in OPTIONS] \
-    + [("defaults.social." + CLIP[0], "glow", CLIP[1], "int", CLIP[2], "Where the phone can write one.", {"min": CLIP[3], "max": CLIP[4]})]
+    + [("defaults.social." + CLIP[0], "glow", CLIP[1], "int", CLIP[2], "Where the phone can write one.", {"min": CLIP[3], "max": CLIP[4]})] + _h.SETTINGS
 # What a person may say to RAJI ("open the light mixer"): the chat opens the page only while its switch is on.
 WORDS = {"rackFocus": ("move the focus", "rack focus"), "stepInside": ("step inside", "step inside a photo"), "lightMixer": ("light mixer",), "cinemagraph": ("cinemagraph", "moving part"),
          "studioLight": ("studio light", "face light"), "hologram": ("hologram",), "portalWindow": ("portal", "photo window"), "materialMe": ("gold me", "material me", "chrome me"), "timeSlice": ("time slice", "day in strips"),

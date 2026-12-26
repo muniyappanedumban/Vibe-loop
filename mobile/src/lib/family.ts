@@ -26,5 +26,6 @@ export function shareName(k: string, $t: Say): { title: string; sub: string } | 
   }
 }
 export const shareable = (d: FamilyDoc, $t: Say) => d.canShare.map(k => ({ k, words: shareName(k, $t) })).filter((x): x is { k: string; words: { title: string; sub: string } } => !!x.words);
-export const toggled = (now: string[], k: string, on: boolean): string[] => (on ? [...new Set([...now, k])] : now.filter(x => x !== k)).sort();
+/** One thing on or off. The server puts it to what is shared now: an older list on this phone never shares or hides anything else. */
+export const shareOne = (item: string, on: boolean) => ({ item, on });
 export const mayAsk = (d: FamilyDoc): boolean => (!d.family || (d.family.mine && !d.family.hold)) && (d.family?.members.length ?? 1) < d.most;
