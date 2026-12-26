@@ -128,3 +128,11 @@ test('the light games are offered only with their own switch, and all their word
   for (const [, w] of js.matchAll(/(?:cwSay|TR)\('([^']+)'/g)) assert.ok(all.includes(`'${w}':`) || all.includes(` ${w}: $t`), w!);
   for (const [, w] of js.matchAll(/T\(x,'([^']+)'/g)) assert.ok(all.includes(`'${w}':`) || all.includes(` ${w}: $t`), w!);
 });
+test('games of a chat: places, a door begun with others, taking a run back', async () => {
+  const { mayStart, placesUsed } = await import('../src/lib/chatGames'); const o = (...k: string[]) => k.map(game => ({ game, mine: false })) as any[];
+  assert.equal(placesUsed(o('ghostRun', 'laserLine', 'chain')), 1); assert.equal(mayStart(o('ghostRun', 'laserLine', 'chain'), 'line3'), true); assert.equal(mayStart(o('chain', 'chain', 'four'), 'line3'), false); assert.equal(mayStart(o('chain', 'chain', 'four'), 'ghostRun'), true);
+  assert.equal(mayStart([{ game: 'ghostRun', mine: true }], 'ghostRun'), false); assert.equal(mayStart(o('ghostRun', 'ghostRun', 'ghostRun'), 'ghostRun'), false);
+  const door: any = { game: 'secretDoor', status: 'open', players: ['a'], state: { together: true } }; assert.equal(waitingForPlayers(door), false); assert.equal(waitingForPlayers({ ...door, state: {} }), true);
+  const run: any = { game: 'ghostRun', status: 'done', players: ['a'], state: {} }; assert.equal(validMove(run, { drop: true }), true); assert.equal(validMove(run, { s: 1 }), false); assert.equal(validMove({ ...run, game: 'laserLine' }, { drop: true }), false);
+  const room = readFileSync(new URL('../src/components/engines/live27/play.tsx', import.meta.url), 'utf8'); assert.match(room, /s\.maker === me/); assert.doesNotMatch(room, /g\.players\[0\] === me && !open/);
+});

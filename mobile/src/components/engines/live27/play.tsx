@@ -58,7 +58,7 @@ function GhostRoom({ g, me, nameOf, move, navigation }: Rooms) {
     {others.length ? null : <Note s={$t(K + 'no_runs', 'No friend has shown a run yet. Run first, and show them yours.')} />}
     <Ghost run={cur ? { s: cur.s, x: cur.x, t: cur.t } : null} who={cur ? nameOf(cur.by) : ''} onRun={setMine} navigation={navigation} bare />
     {mine && g.status === 'open' ? <Btn title={shown ? $t(K + 'show_new', 'Show this run instead of my last one') : $t(K + 'show_run', 'Show this run to the players')} onPress={() => { move(mine); setMine(null); }} /> : null}
-    {shown && g.status === 'open' ? <Btn small kind="ghost" title={$t(K + 'take_back', 'Take my run back')} onPress={() => move({ drop: true })} /> : null}
+    {shown ? <Btn small kind="ghost" title={$t(K + 'take_back', 'Take my run back')} onPress={() => move({ drop: true })} /> : null}
     <Note s={$t(K + 'run_note', 'Only where you ran and when is shown, to the players of this game. It is gone when you take it back or leave.')} />
   </View>;
 }
@@ -88,7 +88,7 @@ function DoorRoom({ g, me, nameOf, move, navigation }: Rooms) {
   useEffect(() => onEvent('game.tick', (ev: any) => { const p = ev?.gid === g.id ? ev.m?.p : null, t = Array.isArray(p) ? turnOf(p.join()) : null; if (t && ringOwner(g.players, t.ring) === ev.from) setLive(x => ({ ...x, [t.ring]: t.at })); }) as any, [g.id, g.players]);
   const mine = [0, 1, 2, 3].map(i => !!me && ringOwner(g.players, i) === me), who = [0, 1, 2, 3].map(i => nameOf(ringOwner(g.players, i)));
   return <View style={{ gap: S.sm }}>
-    {g.players[0] === me && !open && g.status === 'open' ? <View style={{ gap: S.sm }}><Field label={$t(K + 'behind', 'What is behind the door')} value={say} maxLength={26} onChangeText={setSay} /><Btn small kind="ghost" title={$t(K + 'put_behind', 'Put it behind the door')} disabled={!say.trim()} onPress={() => { move({ say: say.trim() }); setSay(''); }} /></View> : null}
+    {!!me && s.maker === me && !open && g.status === 'open' ? <View style={{ gap: S.sm }}><Field label={$t(K + 'behind', 'What is behind the door')} value={say} maxLength={26} onChangeText={setSay} /><Btn small kind="ghost" title={$t(K + 'put_behind', 'Put it behind the door')} disabled={!say.trim()} onPress={() => { move({ say: say.trim() }); setSay(''); }} /></View> : null}
     {s.said && !open ? <Note s={$t(K + 'something', 'Something is written behind this door.')} /> : null}
     {open || two || s.together ? <Play engine="secretDoor" navigation={navigation} bare data={{ at: at.map((a, i) => (mine[i] ? a : live[i] ?? a)), mine, who, open, found: s.found ?? '' }} pad={open ? [] : [['left', $t(K + 'ring_left', 'Turn my ring left')], ['right', $t(K + 'ring_right', 'Turn my ring right')]]}
       onAct={(a, v) => { const t = turnOf(v); if (!t || !mine[t.ring] || g.status !== 'open') return; if (a === 'set') move(t); if (a === 'turn' && two) call('POST', `/games/${encodeURIComponent(g.id)}/tick`, { seq: ++seq.current, m: { p: [t.ring, t.at] } }).catch(() => {}); }} /> : null}
