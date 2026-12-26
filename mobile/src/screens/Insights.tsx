@@ -1,3 +1,4 @@
+import { MoneyTop } from '../components/MoneyTop';
 import { sayWith } from '../lib/sayWith';
 import { hueGround } from '../lib/contrast';
 import { topEdge } from '../lib/topEdge';
@@ -214,7 +215,7 @@ export function CreatorInsights() {
         </CollapsibleSection>
         <CollapsibleSection screen="CreatorInsights" id="earnings" index={1} title={$t("app.screens.Insights.earnings", "Earnings")}>
           <Card>
-            <Text style={T.h3}>{money(d.earnings.net, d.earnings.currency)} {$t("app.screens.Insights.net", "net")}</Text>
+            <MoneyTop who="creator earnings" label={$t("app.screens.Insights.earnings", "Earnings")} amount={money(d.earnings.net, d.earnings.currency)}><Text style={T.h3}>{money(d.earnings.net, d.earnings.currency)} {$t("app.screens.Insights.net", "net")}</Text></MoneyTop>
             <Text style={T.small}>{money(d.earnings.gross)} {$t("app.screens.Insights.gross", "gross ·")} {money(d.earnings.fees)} {$t("app.screens.Insights.fees", "fees ·")} {count(d.earnings.orders, $t("app.screens.Insights.paid_order_one", "paid order"), $t("app.screens.Insights.paid_order_other", "paid orders"))}</Text>
           </Card>
         </CollapsibleSection>

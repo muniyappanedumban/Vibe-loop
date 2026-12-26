@@ -1,3 +1,4 @@
+import { MoneyTop } from '../components/MoneyTop';
 import { arrows } from '../lib/rtlRules';
 import { withParams } from '../components/RouteGuard';
 // Delivery people of the shop (server shop_drivers.py; shop, shopDrivers, OFF): joining and papers, the day's jobs, nobody at home, the money of the day, safety.
@@ -218,6 +219,7 @@ export function DriverDay({ navigation }: any) {
     <View style={[wrap, gap]}>{[0, 1, 2, 3, 4, 5, 6].map(b => <Chip key={b} label={b === 0 ? $t(K + 'today', 'Today') : date(new Date(Date.now() - b * 86_400_000), { weekday: 'short', day: 'numeric' })} active={back === b} onPress={() => setBack(b)} />)}</View>
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
       {d.more ? <MyDay m={d.more} today={back === 0} show={show} again={load} navigation={navigation} /> : null}
+      {d.payPaise == null ? null : <MoneyTop who="driver day" label={$t(K + 'earned', 'You earned')} amount={rupeeText(d.payPaise)} style={gap}><></></MoneyTop>}
       <Card style={gap}>{WORKS.filter(([k]) => d.trips[k]).map(([k, name]) => <Row key={k} icon={k === 'stores' ? 'shop' : k === 'rides' ? 'user' : 'layers'} title={$t(K + 'work_' + k, name)} right={<Text style={T.h3}>{d.trips[k]}</Text>} />)}
         {Object.keys(d.trips).length ? null : <Text style={T.small}>{$t(K + 'no_trips', 'No trips on this day.')}</Text>}
         {d.back ? <Row icon="undo" title={$t(K + 'came_back', 'Taken back to the store')} right={<Text style={T.h3}>{d.back}</Text>} /> : null}

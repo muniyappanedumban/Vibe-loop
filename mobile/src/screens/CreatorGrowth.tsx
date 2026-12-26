@@ -1,13 +1,14 @@
 // R62 Creator Growth (owner-approved screens D, E–H, I–M, P, Q): hub, guides (help centre), per-post reach windows,
 // audience growth. Each row is OFF until LoopVib turns it on for this mode (Hush/Glow). Reports, never promises; organic and
 // paid always apart; counts under 5 people say "fewer than 5"; no age breakdown; where views came from is not measured.
+import { useMoneyTop } from '../components/MoneyTop';
 import { dateTime } from '../lib/locale';
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { nextStep } from '../lib/nextStep';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { Screen, Header, Card, Row, Btn, Chip, LoadState } from '../components/UI';
+import { StatStrip, Screen, Header, Card, Row, Btn, Chip, LoadState } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
 import { useNavigation } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
@@ -21,12 +22,12 @@ const useCfg = () => { const features = useConfig(x => x.cfg.features as Record<
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.CreatorGrowth.this_is_turned_off_by_vibeloop", "This is turned off by LoopVib.")}</Text></Screen>;
 
 export function CreatorGrowth({ navigation, route }: any) {
-  const mode = useMode(route); const cfg = useCfg(); const rows = visibleSections(cfg, mode); const [g, setG] = useState<any>(null);
+  const mode = useMode(route); const cfg = useCfg(); const rows = visibleSections(cfg, mode); const [g, setG] = useState<any>(null); const loop = useMoneyTop();
   useEffect(() => { if (rows.length && online()) call<any>('GET', '/me/growth?days=7').then(setG).catch(() => setG(null)); }, [rows.length]);
   if (!rows.length) return <Off title={$t("app.screens.CreatorGrowth.creator_growth", "Creator Growth")} />;
   const net = (g?.followers ?? []).reduce((a: number, x: any) => a + (typeof x.net === 'number' ? x.net : 0), 0);
   return <Screen><View testID="creator-growth"><Header title={$t("app.screens.CreatorGrowth.creator_growth", "Creator Growth")} sub={$t("app.screens.CreatorGrowth.learn_check_what_s_working_grow_a_real_a", "Learn, check what's working, grow a real audience.")} />
-    {g ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.md }}>
+    {g && loop ? <StatStrip style={{ marginBottom: S.md }} items={[{ label: $t("app.screens.CreatorGrowth.reach_last_7_days", "reach, last 7 days"), value: showCount(g.reach7d) }, { label: $t("app.screens.CreatorGrowth.followers_last_7_days", "followers, last 7 days"), value: net > 0 ? `+${net}` : String(net) }]} /> : g ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.md }}>
       <Card style={{ flex: 1 }}><Text style={T.h2}>{showCount(g.reach7d)}</Text><Text style={T.small}>{$t("app.screens.CreatorGrowth.reach_last_7_days", "reach, last 7 days")}</Text></Card>
       <Card style={{ flex: 1 }}><Text style={T.h2}>{net > 0 ? `+${net}` : net}</Text><Text style={T.small}>{$t("app.screens.CreatorGrowth.followers_last_7_days", "followers, last 7 days")}</Text></Card></View> : null}
     <Card>{rows.map(r => <Row key={r.key} title={r.title} onPress={() => navigation.navigate(r.route, { ...r.params, mode })} />)}</Card>
