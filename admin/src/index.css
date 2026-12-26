@@ -823,6 +823,7 @@ html[data-compact="1"] .grid { gap: 12px; }
 /* UX lane 5 (26 Dec): shared admin helpers */
 .changes { margin: 10px 0 0; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--surface); }
 .changes summary { cursor: pointer; font-weight: 600; font-size: 13px; min-height: 28px; display: flex; align-items: center; }
+/* UX 43: always in sight while a form has open changes */ .livechanges { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; } .livechanges .changes { margin: 0; max-height: 40vh; overflow-y: auto; box-shadow: 0 -8px 20px -16px rgba(17,17,19,.35); }
 .changes table { margin-top: 6px; } .changes td { padding: 6px 8px; overflow-wrap: anywhere; font-size: 13px; }
 .whyline { display: block; margin-top: 10px; } .whyline input { display: block; width: 100%; max-width: 520px; margin-top: 4px; }
 .envbar { padding: 6px 16px; font-size: 12.5px; font-weight: 700; letter-spacing: .2px; text-align: center; color: #fff; }

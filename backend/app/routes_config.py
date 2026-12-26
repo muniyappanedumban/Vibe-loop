@@ -7,7 +7,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import require, audit, current_user
+from .security import WHY, require, audit, current_user
 from . import config_resolver as R
 
 router = APIRouter()
@@ -151,7 +151,7 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
 
 @router.put("/admin/config/{layer_key}")
 def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20), why: str | None = Query(None, max_length=300)):
-    return save_layer(db, a, layer_key, override, was, why=(why or "").strip())
+    return save_layer(db, a, layer_key, override, was, why=(why or "").strip() or WHY.get())
 
 def _shop_ready(db: Session, layer_key: str, before: dict | None, after: dict | None) -> None:
     """A part of the shop is turned on only when what it waits for is filled in (shop_opening.py)."""
@@ -201,7 +201,7 @@ def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(
     r = db.get(M.KV, ("config", layer_key), populate_existing=True)
     if not r: raise HTTPException(404, "No such layer")
     SG.check(db, a, layer_key, r.value, None, was)
-    return CA.gate(db, a, layer_key, r.value, None) or remove_layer(db, a, layer_key)
+    return CA.gate(db, a, layer_key, r.value, None, WHY.get()) or remove_layer(db, a, layer_key)
 
 def remove_layer(db: Session, a: M.User, layer_key: str) -> dict:
     r = db.get(M.KV, ("config", layer_key))

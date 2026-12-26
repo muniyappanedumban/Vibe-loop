@@ -8,6 +8,8 @@ import { riskyChanges } from './settingsDiff';
 import { PEOPLE_FILTERS, PEOPLE_FIRST, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { activeCount, addSaved, readSaved, renameSaved, writeSaved, type Saved as SavedF } from './savedFilters';
 import { AskWindow, ask, sure, tell, typed } from './Ask';
+import { WhyDoor } from './WhyDoor';
+import { FormChanges } from './FormChanges';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';
 import { actionWords, codeWord, detailWords } from './plainWords';
@@ -1806,7 +1808,7 @@ function useLayerEditor() {
   const save = async () => {
     if (risk.high.length && !await typed(`Save ${risk.high.length} high-impact ${risk.high.length === 1 ? 'switch' : 'switches'} for ${layerName(layer)}: ${risk.high.map(keyInWords).join(', ')}.`, 'SAVE')) return;
     const q = was(lr.data?.layers[layer]), w = risk.risky.length && why.trim() ? `${q ? '&' : '?'}why=${encodeURIComponent(why.trim())}` : '';
-    return run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}${q}${w}`, { method: 'PUT', body: tagLike(draft, lr.data?.layers[layer]) }).catch(e => { setErr((e as Error).message); throw e; }),
+    return run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}${q}${w}`, { method: 'PUT', body: tagLike(draft, lr.data?.layers[layer]), asked: true }).catch(e => { setErr((e as Error).message); throw e; }),
       undefined, () => { setErr(null); setWhy(''); toast('Saved successfully.'); lr.reload(); });
   };
   const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}` + was(lr.data?.layers[layer]), { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
@@ -3545,7 +3547,7 @@ function useAuth() {
 }
 export default function App() {
   const tok = useAuth();
-  return tok ? <><Console /><StepUpSheet /><AskWindow /><AdminTour /></> : <Login />;
+  return tok ? <><Console /><StepUpSheet /><AskWindow /><WhyDoor /><FormChanges /><AdminTour /></> : <Login />;
 }
 function Console() {
   const route = useHash(); const { slug } = route;

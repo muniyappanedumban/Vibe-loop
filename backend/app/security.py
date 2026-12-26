@@ -1,4 +1,6 @@
 import hashlib, hmac, os, time, base64, jwt
+from contextvars import ContextVar
+from urllib.parse import unquote
 from fastapi import Depends, HTTPException, Header
 from sqlalchemy.orm import Session
 from .config import JWT_SECRET, APPROVAL_SECRET, ACCESS_TTL_MIN, APPROVAL_TTL_SEC, JWT_LEEWAY_SEC
@@ -154,5 +156,12 @@ def consume_approval(db: Session, user: M.User, signed: str, action: str, payloa
     tok.used_at = M.now_ms()
     return tok
 
+WHY: ContextVar[str] = ContextVar("vl_admin_why", default="")      # why a member of staff makes the change being answered (header X-Reason, set in middleware.py)
+def why_of(raw: str) -> str:
+    """X-Reason arrives percent-encoded (a header holds no Hindi or Tamil): one plain line of at most 300 characters."""
+    return " ".join("".join(c if c.isprintable() else " " for c in unquote(raw)).split())[:300]
 def audit(db: Session, actor: str, action: str, detail: str = ""):
-    db.add(M.Audit(actor=actor, action=action, detail=detail))
+    """The typed reason stands at the end of the line. A line that is only an id stays exact, because it is looked up by that id: there the reason is a line of its own."""
+    why = WHY.get(); why = "" if why and why in detail else why
+    db.add(M.Audit(actor=actor, action=action, detail=f"{detail} · Why: {why}" if why and " " in detail else detail))
+    if why and " " not in detail: db.add(M.Audit(actor=actor, action="admin.reason", detail=f"{action} {detail}: {why}".replace(" :", ":")))
