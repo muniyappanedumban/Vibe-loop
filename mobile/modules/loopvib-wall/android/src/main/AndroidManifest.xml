@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+  <application>
+    <!-- Both off until a person sets one from the app (features.liveWallpaper): an app without it offers no LoopVib wallpaper in the phone's list. Only the phone itself may start them. -->
+    <service android:name=".SkyWall" android:enabled="false" android:exported="true" android:label="@string/loopvib_wall_sky" android:permission="android.permission.BIND_WALLPAPER">
+      <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+      <meta-data android:name="android.service.wallpaper" android:resource="@xml/loopvib_wall" />
+    </service>
+    <service android:name=".FilmWall" android:enabled="false" android:exported="true" android:label="@string/loopvib_wall_film" android:permission="android.permission.BIND_WALLPAPER">
+      <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+      <meta-data android:name="android.service.wallpaper" android:resource="@xml/loopvib_wall" />
+    </service>
+  </application>
+</manifest>

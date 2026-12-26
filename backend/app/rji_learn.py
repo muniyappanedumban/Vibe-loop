@@ -22,7 +22,7 @@ STAFF = perm("config")
 ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks", "RjiIntegrations", "RjiShield", "RjiSupport", "RjiStudio", "RjiAds", "RjiWrite",
           "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites",
           "Handy", "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode",
-          "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall", "HandWrite", "NearChat", "KnowIt", "PoseCoach", "StarMap", "CalmSounds", "MathSteps", "SwaraTutor", "StudyDecks", "MakeSpace", "PhotoColours", "SoundAlert", "MistMap")
+          "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall", "HandWrite", "NearChat", "LiveWall", "KnowIt", "PoseCoach", "StarMap", "CalmSounds", "MathSteps", "SwaraTutor", "StudyDecks", "MakeSpace", "PhotoColours", "SoundAlert", "MistMap")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
     {"id": "chat",     "title": "Ask RAJI anything",          "body": "Type or speak a question. RAJI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
@@ -55,6 +55,7 @@ LESSONS = [
     {"id": "wall", "title": "Draw with your whole town", "body": "Everybody puts a few coloured tiles on one wall each day. When its time is over, the picture stays in the gallery.", "route": "TownWall", "needs": "townWall"},
     {"id": "handwrite", "title": "How do I write with my finger?", "body": "Choose your language and write one letter in the box. A sure letter goes into the text by itself; tap another one if it is wrong. Vowel signs are buttons below.", "route": "HandWrite", "needs": "handWrite"},
     {"id": "nearchat", "title": "How do I chat without internet?", "body": "Both phones go into the same Wi-Fi or the hotspot of one phone. One shows a code, the other scans it and shows the answer. Messages are gone when you close the page.", "route": "NearChat", "needs": "nearbyMesh"},
+    {"id": "livewall", "title": "How does my home screen follow the day?", "body": "Look at the sky of each hour and set it. On Android it moves behind your home screen; on other phones save it as a picture. Your own photo or video works on Android too.", "route": "LiveWall", "needs": "liveWallpaper"},
     {"id": "know", "title": "What is this bird or plant?", "body": "Point your camera at a bird, a plant, an insect or a thing. After a few looks it tells you the name. It can be wrong, so never eat something because of it.", "route": "KnowIt", "needs": "knowIt"},
     {"id": "pose", "title": "Move with the pose coach", "body": "Lean your phone on something and step back. It counts your squats and tells you when a yoga pose is right. The picture stays on your phone.", "route": "PoseCoach", "needs": "poseCoach"},
     {"id": "sky", "title": "The names of the stars", "body": "Hold your phone up in the dark. It shows which stars and planets are there, with their Indian names, and it works without internet.", "route": "StarMap", "needs": "starMap"},

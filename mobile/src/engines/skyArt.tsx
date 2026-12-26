@@ -14,7 +14,7 @@ const BY_STATE: Record<Land, string> = { hills: 'JK LA HP UK SK AR NL MN MZ TR M
 export const landOf = (state?: string | null): Land => (Object.keys(BY_STATE) as Land[]).find(k => BY_STATE[k].split(' ').includes(String(state ?? '').toUpperCase())) ?? 'fields';
 const PALM = 'M0 0c3-20 8-34 17-46', FRONDS = 'M17-46C3-58-10-56-19-45M17-46C9-61-3-68-17-66M17-46c1-15 9-22 22-23M17-46c12-9 25-7 34 4M17-46c11 0 19 7 23 19';
 /** 360 wide, 120 high, standing on the lower edge. `ink` is dark at night and softer by day; `lamp`: windows and lamps are lit. */
-function Scene({ land, ink, far, lamp }: { land: Land; ink: string; far: string; lamp: boolean }) {
+export function Scene({ land, ink, far, lamp }: { land: Land; ink: string; far: string; lamp: boolean }) {
   const light = lamp ? '#FFD27A' : 'none';
   if (land === 'hills') return <><Path d="M0 120V74l38-32 28 20 36-44 42 48 32-24 46 42 40-30 42 34 56-26v58z" fill={far} /><Path d="M102 18l-13 16 8-2 6 6 5-6 8 3zM38 42 28 50.500l7-.5 4 4 4-4 5 .5zM262 54l-9 7 6 0 4 3 4-4 5 1z" fill="#fff" fillOpacity={0.75} /><Path d="M0 120V96c42-20 78-18 122 0s92 12 130-6 82-10 108 4v26z" fill={ink} /><Path d="M40 98l7-20 7 20zM50 96l8-26 8 26zM288 92l7-20 7 20zM300 92l6-16 6 16z" fill={ink} /><Path d="M214 98V84l12-9 12 9v14z" fill={ink} /><Rect x={222} y={86} width={7} height={7} fill={light} /></>;
   if (land === 'coast') return <><Path d="M0 120V92h360v28z" fill={far} /><Path d="M0 100c14-5 26-5 40 0s26 5 40 0 26-5 40 0 26 5 40 0 26-5 40 0 26 5 40 0 26-5 40 0 26 5 40 0 26-5 40 0" stroke="#fff" strokeOpacity={0.28} strokeWidth={1.500} fill="none" /><Path d="M222 94h50l-9 11h-33zM245 92V60l22 30z" fill={ink} /><Circle cx={233} cy={99} r={lamp ? 1.8 : 0} fill={light} /><Path d="M0 120v-12c40-9 86-9 130 2 18 5 30 8 48 10z" fill={ink} />
@@ -24,7 +24,7 @@ function Scene({ land, ink, far, lamp }: { land: Land; ink: string; far: string;
   if (land === 'tea') return <><Path d="M0 120V80c60-26 120-22 180-4s120 14 180-10v54z" fill={far} /><Path d="M0 120v-18c60-16 120-14 180-4s120 8 180-6v28z" fill={ink} /><Path d="M10 104c50-12 100-12 164-1M200 105c50 4 100 0 156-9M20 112c60-10 110-8 170-1M210 113c50 3 100 0 146-7" stroke="#fff" strokeOpacity={0.14} strokeWidth={2.500} fill="none" /><Path d="M286 94V60M300 92V66" stroke={ink} strokeWidth={4} strokeLinecap="round" /><Circle cx={286} cy={54} r={14} fill={ink} /><Circle cx={301} cy={62} r={10} fill={ink} /></>;
   return <><Path d="M0 120V92c70-10 130-8 190 0s116 6 170-4v32z" fill={far} /><Path d="M0 120v-14c60-9 122-8 182-1s120 5 178-3v18z" fill={ink} /><Path d="M66 108V80" stroke={ink} strokeWidth={6} strokeLinecap="round" /><Circle cx={66} cy={66} r={18} fill={ink} /><Circle cx={51} cy={76} r={12} fill={ink} /><Circle cx={81} cy={75} r={13} fill={ink} /><Path d="M250 106V88l20-15 20 15v18zM246 90l24-19 24 19" fill={ink} stroke={ink} strokeWidth={3} strokeLinejoin="round" /><Rect x={265} y={92} width={9} height={14} fill={light} /><Path d="M306 106l3-22M300 106l-1-18M312 106l6-17" stroke={ink} strokeWidth={2.500} strokeLinecap="round" /></>;
 }
-const CLOUD = 'M18 40a13 13 0 0 1 2-25.900A18 18 0 0 1 54 16.500 12 12 0 0 1 58 40z';
+export const CLOUD = 'M18 40a13 13 0 0 1 2-25.900A18 18 0 0 1 54 16.500 12 12 0 0 1 58 40z';
 /** Goes round and round while `run`. */
 function useLoop(run: boolean, ms: number, back = false): Animated.Value {
   const v = useRef(new Animated.Value(0)).current, rm = useReduceMotion();
