@@ -1,4 +1,5 @@
 import { GroupStart } from '../../shop/NextShop';
+import { DuelDoor, SpiceDial } from '../../components/engines/live27/shop';
 import { linkInk } from '../../lib/linkInk';
 import { toIsoDate } from '../../lib/whenField';
 import { BestBeforeLine } from '../../shop/Gap20';
@@ -54,7 +55,7 @@ export function ShopProduct({ route, navigation }: any) {
     <RoomCard pid={d.id} onTurn={load} />
     <RunsSmall d={d} navigation={navigation} /><BestBeforeLine pid={d.id} />
     {cakeOn ? <View style={gap}><Text style={bold()}>{$t('app.shop.cake', 'Your cake')}</Text><Field label={$t('app.shop.cake_write', 'Written on the cake')} value={cake.write} onChangeText={w => setCake(c => ({ ...c, write: w }))} maxLength={40} /><ToggleRow label={$t('app.shop.cake_eggless', 'Eggless')} value={cake.eggless} onChange={(e: boolean) => setCake(c => ({ ...c, eggless: e }))} />{cakeDays ? <Field label={$t('app.shop.cake_day', 'For which day (DD-MM-YYYY)')} value={cake.day} onChangeText={day => setCake(c => ({ ...c, day }))} maxLength={10} /> : null}</View> : null}
-    {picksOf.length ? <View style={gap}><Text style={bold()}>{$t('app.shop.choices', 'How would you like it?')}</Text><View style={[wrap, gap]}>{picksOf.map(c => <Chip key={c.id} label={c.price ? `${c.name} +${rupees(c.price)}` : c.name} active={picks.includes(c.id)} onPress={() => setPicks(x => (x.includes(c.id) ? x.filter(y => y !== c.id) : [...x, c.id]))} />)}</View></View> : null}
+    {picksOf.length ? <View style={gap}><Text style={bold()}>{$t('app.shop.choices', 'How would you like it?')}</Text><View style={[wrap, gap]}>{picksOf.map(c => <Chip key={c.id} label={c.price ? `${c.name} +${rupees(c.price)}` : c.name} active={picks.includes(c.id)} onPress={() => setPicks(x => (x.includes(c.id) ? x.filter(y => y !== c.id) : [...x, c.id]))} />)}</View><SpiceDial d={d} picks={picks} onPick={setPicks} /></View> : null}
     {d.pieces || d.hours ? <View style={[wrap, gap]}>{d.pieces ? <Tag label={$t('app.shop.pieces', 'Special edition: {n} made').replace('{n}', num(d.pieces))} /> : null}{d.hours ? <Tag label={$t('app.shop.made', 'Made from {h}').replace('{h}', d.hours)} /> : null}</View> : null}
     {buttons}
     {shut ? <Like id={d.id} navigation={navigation} /> : null}
@@ -160,7 +161,7 @@ export function ShopCompare({ navigation }: any) {
   const add = async (id: string) => { if (busy) return; setBusy(true); try { await putLine(id, null, 1); show($t('app.shop.added', 'Added to the cart')); } catch (e) { if (needsSize(e)) navigation.push('ShopProduct', { id }); else show(failed(e), 'err'); } finally { setBusy(false); } };
   const col = { width: 150 };
   if (!on || ids.length < 2) return <ShopPage><Header title={$t("app.screens.shop.Product.compare", "Compare")} /><LoadState empty={on ? $t('app.shop.compare_two', 'Pick two products first: open one and tap Compare.') : $t('app.shop.part_off', 'This part is turned off.')} {...(on ? nextStep({ route: 'ShopHome', title: $t('app.next.shop', 'Look in the shop') }) : {})} /></ShopPage>;
-  return <ShopPage wide onRefresh={load} toast={toast}><Header title={$t('app.shop.compare_n', 'Compare {n}').replace('{n}', String(ids.length))} right={<CartButton navigation={navigation} />} />{state}
+  return <ShopPage wide onRefresh={load} toast={toast}><Header title={$t('app.shop.compare_n', 'Compare {n}').replace('{n}', String(ids.length))} right={<CartButton navigation={navigation} />} />{state}<DuelDoor a={ids[0]} b={ids[1]} navigation={navigation} />
     {d ? <ScrollView horizontal showsHorizontalScrollIndicator={false}><Card><View style={{ flexDirection: 'row', gap: S.md }}>{d.items.map(p => <View key={p.id} style={[col, { gap: 6 }]}><Pressable onPress={() => navigation.push('ShopProduct', { id: p.id })} accessibilityRole="button" accessibilityLabel={p.name}><Pic uri={p.picture} kind={p.kind} size={150} /><Text numberOfLines={2} style={[bold(), { marginTop: 6 }]}>{p.name}</Text></Pressable><Price price={p.price} was={p.was} /><Text style={T.small}>{p.store.name}</Text>
       {canBuy(p) ? <Btn small title={$t("app.screens.shop.Product.add_to_cart", "Add to cart")} disabled={busy} onPress={() => add(p.id)} /> : null}<Chip label={$t("app.screens.shop.Product.take_out", "Take out")} onPress={() => drop(p.id)} /></View>)}</View>
       {d.rows.map(r => { const same = r.values.every(x => x === r.values[0]); return <View key={r.name} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, marginTop: S.sm }}><Text style={T.small}>{r.name}</Text><View style={{ flexDirection: 'row', gap: S.md }}>{r.values.map((x, i) => <Text key={i} style={[col, { color: C.ink, fontWeight: same ? '400' : '700' }]}>{x ?? $t('app.shop.unknown', 'Not given')}</Text>)}</View></View>; })}</Card></ScrollView> : null}

@@ -21,7 +21,7 @@ const day = (ms: number) => date(ms);
 const rs = (p: number) => inr(p);
 
 export function TripTickets({ route, navigation }: any) {
-  const shine = useSwitch('livingTicket');
+  const shine = useSwitch('livingTicket'), golden = useSwitch('goldenSeat');
   const side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const { d, err, load, setD: set } = useGet<View_>(`/travel/tickets?side=${side}`); const { toast, show } = useToast();
   const [mode, setMode] = useState<Mode>('train'); const [frm, setFrm] = useState(''); const [to, setTo] = useState(''); const [when, setWhen] = useState(''); const [ref, setRef] = useState(''); const [seat, setSeat] = useState(''); const [busy, setBusy] = useState(false);
   const run = (f: () => Promise<View_>) => { if (busy) return; setBusy(true); f().then(v => set(v)).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
@@ -40,6 +40,7 @@ export function TripTickets({ route, navigation }: any) {
       {x.refund === 'none' ? <Btn small kind="ghost" title={w('cancelled', 'Cancelled: track the refund')} onPress={() => refund(x, 'waiting')} /> : null}
       {x.refund === 'waiting' || x.refund === 'asked' ? <Btn small kind="ghost" icon="check" title={w('got', 'Refund came')} onPress={() => refund(x, 'got')} /> : null}
       {shine ? <Btn small kind="ghost" icon="star" title={w('shine', 'Shiny keepsake')} onPress={() => navigation.navigate('Engines', { kind: 'livingTicket', ticket: x.id, side })} /> : null}
+      {golden && x.mode !== 'hotel' && x.frm && x.to ? <Btn small kind="ghost" icon="bulb" title={w('golden', 'Which window?')} onPress={() => navigation.navigate('Engines', { kind: 'goldenSeat', from: x.frm, to: x.to, start: x.start, side })} /> : null}
       <Btn small kind="ghost" icon="trash" title={w('remove', 'Remove')} onPress={() => drop(x)} /></View></View>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={w('title', 'My tickets')} sub={w('sub', 'Tickets and stays you booked anywhere, in one place. Only you see them.')} />

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { CCard, CBtn, CInput, CChip, ct, when } from './ui';
 import { CC } from './theme';
+import { LiquidDoor } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { call } from '../lib/api';
 import { MoreRows } from '../components/ShowMore';
 import { t as $t, useConfig } from '../lib/config';
@@ -29,6 +30,7 @@ export function TownPollsCard({ tid, role, show }: { tid: string; role: string |
           style={{ padding: vsp(8), borderRadius: 10, borderWidth: 1, borderColor: p.myVote === i ? CC.teal : CC.line }}>
           <Text style={{ color: CC.ink }}>{o.text}{can ? '' : ` · ${pollPct(o.votes, p.total)}% (${o.votes})`}</Text>
         </Pressable>))}
+      <LiquidDoor q={p.q} options={p.options} mine={p.myVote} open={can} shown={!can} vote={i => act(call('POST', `/towns/${tid}/polls/${p.id}/vote`, { option: i }))} />
       <Text style={ct.small}>{p.closed ? $t('app.chat.TownPolls.closed', 'Closed') : p.closesAt ? $t('app.chat.TownPolls.closes', 'Closes {when}').replace('{when}', when(p.closesAt)) : $t('app.chat.TownPolls.open', 'Open')}{` · ${$t('app.chat.TownPolls.votes', '{n} votes').replace('{n}', String(p.total))}`}</Text>
       <View style={{ flexDirection: 'row', gap: S.md }}>
         {!p.closed && (p.mine || data?.canManage) ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/close`))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t('app.chat.TownPolls.close', 'Close poll')}</Text></Pressable> : null}
