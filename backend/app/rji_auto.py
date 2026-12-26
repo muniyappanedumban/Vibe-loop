@@ -12,7 +12,9 @@ HOOKS   after_message(db, c, m, sender) from routes_chat (1:1 chats, after the b
 TASKS   KV ("rji", "tasks:<uid>") {items: [{id, owner, trigger: at|daily|weekly, dueAt (ms), tz: Asia/Kolkata, action: remind|summary, payload, approval,
         status: waiting|done|failed|paused, tries, result, error, at}]}: the brief's task fields. run_due(db) from the "rji" background loop (every 60 s) makes
         a Notice for remind/summary and re-plans a daily/weekly task; a failed one is retried 3 times then marked failed. Restart-safe: nothing is in memory.
-        Reminders from chat with a time word ("at 3 pm", "tomorrow", "in 2 hours") become tasks too (rji_chat.add_reminder calls plan_reminder).
+        Reminders from chat with a time ("at 3 pm", "kal subah 9 baje", "every Monday"; raji_said reads it in 13 languages) become tasks too (rji_chat.add_reminder calls
+        plan_reminder). A reminder and its task belong together: taking one away takes the other, and a reminder whose task is over is done (rji_chat._live).
+        Lock order everywhere: the reminders row, then the tasks row.
 INTEGRATIONS  KV ("rji", "integrations:<uid>"): per provider {status: connected|off|unavailable, at}. vibeloop_dm and vibeloop_comments are real
         (this server). email, sms are "unavailable" until the admin marks a provider configured in ("rji", "integrations") and that
         is OFF with no keys: no claim of a working integration is made (owner rule 17). Admin GET/PUT /admin/rji/integrations."""
@@ -22,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M
+from . import models as M, raji_said
 from .db import get_db, SessionLocal
 from .kvutil import kv_lock, kv_put
 from .perms import perm
@@ -40,7 +42,6 @@ PLAIN = {"en": "Thanks for your message. {name} will get back to you soon.", "hi
          "ta": "உங்கள் செய்திக்கு நன்றி. {name} விரைவில் உங்களைத் தொடர்புகொள்வார்.", "te": "మీ సందేశానికి ధన్యవాదాలు. {name} త్వరలో మీతో మాట్లాడతారు.", "kn": "ನಿಮ್ಮ ಸಂದೇಶಕ್ಕೆ ಧನ್ಯವಾದಗಳು. {name} ಶೀಘ್ರದಲ್ಲೇ ಉತ್ತರಿಸುತ್ತಾರೆ.",
          "ml": "നിങ്ങളുടെ സന്ദേശത്തിന് നന്ദി. {name} ഉടൻ മറുപടി നൽകും.", "mr": "तुमच्या संदेशासाठी धन्यवाद. {name} लवकरच उत्तर देतील.", "bn": "আপনার বার্তার জন্য ধন্যবাদ। {name} শিগগিরই উত্তর দেবেন।",
          "gu": "તમારા સંદેશ માટે આભાર. {name} ટૂંક સમયમાં જવાબ આપશે.", "pa": "ਤੁਹਾਡੇ ਸੁਨੇਹੇ ਲਈ ਧੰਨਵਾਦ। {name} ਜਲਦੀ ਜਵਾਬ ਦੇਣਗੇ।", "or": "ଆପଣଙ୍କ ବାର୍ତ୍ତା ପାଇଁ ଧନ୍ୟବାଦ। {name} ଶୀଘ୍ର ଉତ୍ତର ଦେବେ।"}
-TIME_AT = re.compile(r"\bat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", re.I); TIME_IN = re.compile(r"\bin (\d{1,3}) (minute|minutes|min|hour|hours|hr|hrs|day|days)\b", re.I)
 
 
 def _doc(db: Session, key: str) -> dict:
@@ -110,23 +111,33 @@ def get_autochat(u: M.User = Depends(current_user), db: Session = Depends(get_db
     admin allows self-sending for their plan only in picked chats (entitlement autoSend = basic)."""
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
-    return {"convIds": sorted(_autochat(db, u.id)), "note": "Picking a chat does not send by itself. RAJI sends in these chats only when your approval mode is 'Only chats I pick' (or Auto) and a rule is in Auto mode. Replies are labelled from RAJI."}
+    return {"convIds": sorted(_autochat(db, u.id)), "chats": _picked(db, u), "note": "Picking a chat does not send by itself. RAJI sends in these chats only when your approval mode is 'Only chats I pick' (or Auto) and a rule is in Auto mode. Replies are labelled from RAJI."}
+
+def _picked(db: Session, u: M.User) -> list[dict]:
+    """The picked chats by the other person's name: nobody can read an id. A hidden or locked chat doesn't tell its name (RAJI never works there)."""
+    out = []
+    for cid in sorted(_autochat(db, u.id)):
+        c = db.get(M.Conv, cid); them = next((m for m in (c.members or []) if m != u.id), None) if c and u.id in (c.members or []) else None; p = db.get(M.User, them) if them else None
+        hidden = bool(p) and _private_chat(db, u.id, cid); out.append({"id": cid, "name": p.name if p and not hidden else None, "state": "gone" if not p else "hidden" if hidden else "open"})
+    return out
 
 class AutoChatIn(BaseModel): on: bool = True
 
 @router.put("/rji/autochat/{conv_id}")
 def put_autochat(conv_id: str, b: AutoChatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .rji_ai import gate
-    g = gate(db, u, "autoReply", count=False)      # the feature must be on for this person; raises 404 otherwise
-    c = db.get(M.Conv, conv_id)
-    if not c or u.id not in (c.members or []): raise HTTPException(404, "Chat not found")
-    if c.group or len(c.members or []) != 2: raise HTTPException(409, "Auto-send applies to 1:1 chats only")
+    from .rji_ai import gate, on_for
+    if b.on:
+        gate(db, u, "autoReply", count=False)      # the feature must be on for this person; raises 404 otherwise
+        c = db.get(M.Conv, conv_id)
+        if not c or u.id not in (c.members or []): raise HTTPException(404, "Chat not found")
+        if c.group or len(c.members or []) != 2: raise HTTPException(409, "Auto-send applies to 1:1 chats only")
+    elif not on_for(db, u): raise HTTPException(404, "Not available")      # stopping always works: also with the switch off, a plan that ended or a chat that is gone
     row = kv_lock(db, NS, f"autochat:{u.id}", {"convIds": []})
     ids = set((row.value or {}).get("convIds") or [])
     ids.add(conv_id) if b.on else ids.discard(conv_id)
     row.value = {"convIds": sorted(ids)}
     audit(db, u.handle, "rji.autochat", f"{conv_id} {'on' if b.on else 'off'}"); db.commit()
-    return {"convId": conv_id, "on": b.on, "convIds": sorted(ids), "tier": g["tier"]}
+    return {"convId": conv_id, "on": b.on, "convIds": sorted(ids)}
 
 def _in_hours(h: dict | None, now: int) -> bool:
     if not h: return False
@@ -436,40 +447,40 @@ def drop(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
 
 
 # ---------------------------------------------------------------- tasks
-def parse_when(text: str, now: int) -> int | None:
-    """A time from plain words, IST: 'at 3 pm', 'at 15:30', 'tomorrow', 'in 2 hours'. None when there is none."""
-    t = dt.datetime.fromtimestamp(now / 1000, IST); low = text.lower()
-    if (m := TIME_IN.search(low)):
-        n, unit = int(m.group(1)), m.group(2)
-        return now + n * (60_000 if unit.startswith("min") else 3_600_000 if unit.startswith("h") else 86_400_000)
-    day = t + dt.timedelta(days=1) if "tomorrow" in low or "kal " in low + " " else t
-    wd = next((i for i, d in enumerate(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")) if re.search(rf"\bon {d}\b", low)), None)
-    if wd is not None: day = t + dt.timedelta(days=(wd - t.weekday()) % 7)      # "on friday at 18:00": this week's, or the next one when the time has passed
-    if (m := TIME_AT.search(low)):
-        h, mi, ap = int(m.group(1)), int(m.group(2) or 0), m.group(3)
-        if ap == "pm" and h < 12: h += 12
-        if ap == "am" and h == 12: h = 0
-        if not 0 <= h <= 23 or not 0 <= mi <= 59: return None
-        due = day.replace(hour=h, minute=mi, second=0, microsecond=0)
-        if due <= t: due += dt.timedelta(days=7 if wd is not None else 1)
-        return int(due.timestamp() * 1000)
-    if "tomorrow" in low or wd is not None:
-        due = day.replace(hour=9, minute=0, second=0, microsecond=0); return int((due if due > t else due + dt.timedelta(days=7 if wd is not None else 1)).timestamp() * 1000)
-    return None
+NO_TIME = "Say when, like 'at 6 pm', 'tomorrow' or 'in 2 hours'"
+OPEN_TASK = ("waiting", "paused", "held")
+
+def parse_when(text: str, now: int, soft: bool = False) -> int | None:
+    """A time from plain words, India time: 'at 3 pm', 'at 15:30', 'tomorrow', 'in 2 hours', 'kal subah 9 baje' (raji_said.moment). None when there is none. soft: the words answer "when?", so 'friday' alone is enough."""
+    try: m = raji_said.moment(text, now, soft)
+    except raji_said.HourlyRepeat: return None
+    return m.due if m else None
+
+def when_of(db: Session, text: str, when: str | None, now: int, need: bool = True) -> raji_said.Moment | None:
+    """The time a person gave for a reminder or a task, or a 422 with one sentence that says what is missing. RAJI repeats by the day or the week, never by the hour, and says so. need=False: no time is fine (None)."""
+    try: m = raji_said.time_of(text, when, now)
+    except raji_said.HourlyRepeat:
+        from .rji_languages import answers_in
+        raise HTTPException(422, raji_said.say("hourly", answers_in(db, detect(f"{when or ''} {text}"))))
+    if not m and need: raise HTTPException(422, NO_TIME)
+    return m
 
 def plan(db: Session, owner: M.User, action: str, due_at: int, payload: dict, trigger: str = "at", approval: str = "auto", more: dict | None = None) -> dict:
     row = kv_lock(db, NS, f"tasks:{owner.id}", {"items": []}); old = (row.value or {}).get("items") or []
-    items = [*[x for x in old if x.get("status") not in ("waiting", "paused", "held")][-20:], *[x for x in old if x.get("status") in ("waiting", "paused", "held")][-(MAX_TASKS - 21):]]      # the last finished ones stay: the person sees what ran
+    items = [*[x for x in old if x.get("status") not in OPEN_TASK][-20:], *[x for x in old if x.get("status") in OPEN_TASK][-(MAX_TASKS - 21):]]      # the last finished ones stay: the person sees what ran
     it = {"id": M.nid("task"), "owner": owner.id, "trigger": trigger, "conditions": {}, "action": action, "payload": payload, "permission": "granted", "approval": approval, "dueAt": due_at, "tz": "Asia/Kolkata",
           "status": "waiting", "tries": 0, "result": None, "error": None, "at": M.now_ms(), **(more or {})}
     items.append(it); row.value = {"items": items}; return it
 
 def plan_reminder(db: Session, owner: M.User, reminder: dict) -> dict | None:
-    """From rji_chat.add_reminder: a reminder with a time becomes a task that notifies at that time."""
-    when = reminder.get("when") or ""
-    due = parse_when(f"{reminder.get('text', '')} {'at ' + when if when and not when.lower().startswith(('at ', 'in ', 'tomorrow')) else when}", M.now_ms())
-    if not due: return None
-    it = plan(db, owner, "remind", due, {"text": reminder["text"], "reminderId": reminder["id"]}); reminder["dueAt"] = due; return it
+    """From rji_chat: a reminder with a time becomes a task that notifies then, and again when it repeats. None: it has no time and stays a note."""
+    return plan(db, owner, "remind", reminder["dueAt"], {"text": reminder["text"], "reminderId": reminder["id"]}, reminder.get("trigger") or "at") if reminder.get("dueAt") else None
+
+def forget_reminder(db: Session, uid: str, rid: str) -> int:
+    """A reminder is taken away or gets a new time: what was planned for it doesn't ring any more. What already rang stays in the list of tasks."""
+    row, items = _held(db, f"tasks:{uid}"); keep = [x for x in items if (x.get("payload") or {}).get("reminderId") != rid or x.get("status") not in OPEN_TASK]
+    if len(keep) != len(items): row.value = {"items": keep}
+    return len(items) - len(keep)
 
 class TaskIn(BaseModel):
     action: Literal["remind", "summary", "adsAlert"]; when: str = Field(min_length=1, max_length=80); text: str = Field(default="", max_length=300); trigger: Literal["at", "daily", "weekly"] = "at"
@@ -484,20 +495,29 @@ def tasks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/rji/tasks")
 def add_task(b: TaskIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .rji_ai import gate
-    g = gate(db, u, "scheduling", count=False); now = M.now_ms(); due = parse_when(b.when, now)
-    if not due: raise HTTPException(422, "Say when, like 'at 6 pm', 'tomorrow' or 'in 2 hours'")
+    from .rji_ai import gate, settings_of
+    g = gate(db, u, "scheduling", count=False); now = M.now_ms()
+    if b.action == "summary" and not settings_of(db, u)["switches"].get("notifications", True):
+        from .ai_stop import switch_off
+        raise switch_off("notifications", "Summing up your notifications is off in your RAJI settings")
+    m = when_of(db, b.text, b.when, now); trigger = m.trigger if b.trigger == "at" else b.trigger      # "every day at 9" said in the words counts too
     open_ = [x for x in _items(db, f"tasks:{u.id}") if x.get("status") in ("waiting", "held")]
     if isinstance(g["value"], int) and len(open_) >= g["value"]: raise HTTPException(429, f"Your plan keeps {g['value']} scheduled items.")
     from . import raji_tasks as RT
     more = RT.extras(RT.More(priority=b.priority, deadline=b.deadline, untilDays=b.untilDays), now) if RT.list_on(db, u) else {}
-    it = plan(db, u, b.action, due, {"text": b.text}, b.trigger, g.get("approval", "approve"), more); audit(db, u.handle, "rji.task", f"{it['id']} {b.action} {b.trigger}"); db.commit(); return it
+    it = plan(db, u, b.action, m.due, {"text": b.text}, trigger, g.get("approval", "approve"), more); audit(db, u.handle, "rji.task", f"{it['id']} {b.action} {trigger}"); db.commit(); return it
 
 @router.delete("/rji/tasks/{tid}")
 def drop_task(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
-    row = kv_lock(db, NS, f"tasks:{u.id}", {"items": []}); row.value = {"items": [x for x in ((row.value or {}).get("items") or []) if x["id"] != tid]}; db.commit(); return {"ok": True}
+    key = f"tasks:{u.id}"; rid = lambda x: (x.get("payload") or {}).get("reminderId")  # noqa: E731
+    mine = next((rid(x) for x in _items(db, key) if x["id"] == tid), None)      # looked at without a lock: the reminders row is always locked before the tasks row
+    told = kv_lock(db, NS, f"reminders:{u.id}", {"items": []}) if mine else None
+    row, items = _held(db, key); items = [x for x in items if x["id"] != tid]; row.value = {"items": items}
+    if told and not any(rid(x) == mine and x.get("status") in OPEN_TASK for x in items):      # nothing is planned for that reminder any more: it goes too
+        told.value = {**(told.value or {}), "items": [x for x in (told.value or {}).get("items") or [] if x["id"] != mine]}
+    db.commit(); return {"ok": True}
 
 def pause_all(db: Session, uid: str, on: bool) -> int:
     """From /rji/pause: waiting tasks are held, and come back when the pause ends."""
@@ -511,6 +531,8 @@ def _run_one(db: Session, owner: M.User, t: dict) -> str:
     if t["action"] == "remind":
         db.add(M.Notice(user_id=owner.id, kind="rji", title="Reminder from RAJI", body=(t["payload"].get("text") or "")[:200], route="RjiTasks", params={"id": t["id"]})); return "notified"
     if t["action"] == "summary":
+        from .rji_ai import settings_of
+        if not settings_of(db, owner)["switches"].get("notifications", True): return "off in your RAJI settings"
         n = db.scalar(select(M.Notice.id).where(M.Notice.user_id == owner.id, M.Notice.read == False).limit(1))  # noqa: E712
         unread = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(M.Notice).where(M.Notice.user_id == owner.id, M.Notice.read == False)) if n else 0  # noqa: E712
         waiting = len([x for x in _items(db, f"inbox:{owner.id}") if x.get("status") == "waiting"])

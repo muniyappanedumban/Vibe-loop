@@ -82,7 +82,7 @@ GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("auto
          "memory": ("memory",), "ads": ("ads", "adSpend"), "social": ("autoPost", "comments"), "background": ("automations",),
          "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops
-DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks", "web", "pictures")) for k in USER_SWITCHES},
+DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks", "web", "pictures", "externalApps", "sms")) for k in USER_SWITCHES},      # externalApps and sms count only while "phone" is on, and that is off
                     "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto", "awayText": "",
                     "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0, "elderMode": False, "wakeWord": False, "callVoice": False, "voice247": False, "memoryDays": 0}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
 NS = "rji"
