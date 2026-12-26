@@ -1994,6 +1994,8 @@ from . import shop_hoods as _shop_hoods; app.include_router(_shop_hoods.router) 
 from . import shop_many_pictures as _shop_many_pictures; app.include_router(_shop_many_pictures.router)  # owner 16 Dec: ad pictures of many products at once (shopManyPictures, OFF)
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
+from . import shop_days as _shop_days; app.include_router(_shop_days.router)  # special days of stores and staff (shopDays, OFF)
+from . import shop_pickup as _shop_pickup; app.include_router(_shop_pickup.router)  # collecting at the store, planned (shopPickupPlan, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person

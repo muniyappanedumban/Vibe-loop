@@ -9,12 +9,14 @@ from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_stock as K
 from .crypto_store import decrypt, encrypt
-from . import shop_admin as _SA
+from . import shop_admin as _SA, shop_slots as _SL
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 
 log = logging.getLogger("vibeloop.shop"); O, P, LN = S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
 ON_MOVE: list = []      # f(db, order, part, from_, to): in the same transaction; from_ is "" for a new order
+WORDS: list = []        # f(db, order, part, store, to) -> (title, line) instead of SAY, or None (shop_pickup: "Ready, come and collect")
+SWEEPS: list = []       # f(db): run by the clock every half minute, each in its own session
 PAY: dict = {}          # way -> f(db, u, order) -> what the pay page needs. Empty: every online way is closed
 PAY_WAYS = (("gift", "Gift card", "shopGifts", "Pays the whole order"), ("cash", "Cash on delivery", "shopCash", "Pay when it comes"), ("upi", "UPI", "shopUpi", None), ("cards", "Card or bank", "shopCards", None), ("seller_upi", "UPI to the store", "shopUpi", "Paid straight to the store's own UPI ID"))
 # (from, to) -> who: B buyer, S store, D driver, T the clock, A staff
@@ -63,6 +65,7 @@ def _room(db: Session, pt: dict, js: dict) -> None:
     if most is None: return
     sid = pt["store"].id; db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"shophour:{sid}"})
     n = db.scalar(select(func.count()).select_from(P).where(P.store_id == sid, P.at > M.now_ms() - B.HOUR, P.state.notin_(("cancelled", "refused")))) or 0
+    if n >= most and _SL.on(db, pt["store"]) and pt["way"]: raise _SL.full(db, pt["store"], pt["way"], f"{pt['store'].name} has all the orders it can make this hour", js)
     if n >= most: raise _reply("full", f"{pt['store'].name} has all the orders it can make this hour. Please try again a little later", js)
 
 IF_MISSING = ("similar", "call", "remove")
@@ -79,8 +82,9 @@ MISS_RULE = {"similar": "missSimilar", "call": "missCall", "remove": "missRemove
 def miss_ok(db: Session, u: M.User, s: S.ShopStore, k: str) -> bool:
     return B.on(db, u, "shopIfMissing", s) and B.rule(db, MISS_RULE[k], s) == 1
 
-def slots(db: Session, s: S.ShopStore, days: int | None = None) -> list[dict]:
+def slots(db: Session, s: S.ShopStore, days: int | None = None, way: str = "") -> list[dict]:
     """The next slots of a store, from one hour from now, for the buyer to choose."""
+    if _SL.on(db, s): return _SL.free(db, s, way, days)
     from datetime import datetime, timedelta
     n, f, l = (B.rule(db, k, s) for k in ("slotMin", "slotFirst", "slotLast"))
     if None in (n, f, l): return []
@@ -113,9 +117,11 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     if if_missing is not None and (if_missing not in IF_MISSING or not all(miss_ok(db, u, p["store"], if_missing) for p in parts.values())): if_missing = None   # OFF or not allowed there: not kept
     if later_at is not None:
         if not B.on(db, u, "shopLater"): raise HTTPException(404, "Not available")
-        if not M.now_ms() + B.HOUR <= later_at <= M.now_ms() + 30 * B.DAY: raise HTTPException(422, "Choose a time between one hour and 30 days from now")
+        plan = {sid for sid, p in parts.items() if _SL.on(db, p["store"])}
+        if len(plan) < len(parts) and not M.now_ms() + B.HOUR <= later_at <= M.now_ms() + 30 * B.DAY: raise HTTPException(422, "Choose a time between one hour and 30 days from now")
         for p in parts.values():          # owner 19 Dec, grocery: only a slot start the admin set, where shopSlots is open for that store
             if B.on(db, u, "shopSlots", p["store"]): slot_ok(db, p["store"], later_at)
+        for sid in sorted(plan): _SL.take(db, parts[sid]["store"], parts[sid]["way"], later_at, js)
         if not all(l["item"].offered_later for p in parts.values() for l in p["lines"]): raise HTTPException(409, "Not everything in the cart can be ordered for later")
     if order_way == "store": pay_way = "store"      # agreed with the store itself
     elif not (w := next((w for w in pay_ways(db, u, stores, q["total"]) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
@@ -208,7 +214,7 @@ def move(db: Session, part_id: str, to: str, by: str, who: str, why: str = "", k
     if to in S.OVER: p.door_code = p.collect_code = None
     if who != "D": _driver(db, o, p, s, frm, to)
     for f in ON_MOVE: f(db, o, p, frm, to)
-    title, line = SAY[to]
+    title, line = next((x for f in WORDS if (x := f(db, o, p, s, to))), SAY[to])
     if who != "B": B.tell(db, o.buyer_id, title, f"{o.number}: {s.name} {line}" + (f". {why.strip()}" if why.strip() and who in "SA" else "") if to != "cancelled" else f"{o.number} from {s.name}" + (". The store didn't answer in time" if who == "T" else f". {why.strip()}"), "ShopOrder", o.id)
     if who in "BTA":
         for uid in B.people_of(db, s, "orders"): B.tell(db, uid, title, o.number + (". It wasn't answered in time" if who == "T" else ""), "ShopStoreOrders", s.id)
@@ -417,6 +423,10 @@ def loop(stop) -> None:
             with SessionLocal() as db:
                 sweep(db); n += 1
                 if n % 30 == 1: papers(db)      # every 15 minutes
+            for f in SWEEPS:
+                try:
+                    with SessionLocal() as db: f(db)
+                except Exception: log.exception("shop clock: %s", f.__module__)
             from .shop_book import sweep as book_sweep
             with SessionLocal() as db: book_sweep(db)
             from .mobility import sweep as travel_sweep
