@@ -83,6 +83,9 @@ def today(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
         n = dict(db.execute(select(P.state, func.count()).join(O, O.id == P.order_id).where(P.store_id == sid, paid, O.way != "outside", P.state.not_in(S.OVER)).group_by(P.state)).all())
         out |= {"new": n.get("placed", 0), "toPack": n.get("accepted", 0), "ready": n.get("packed", 0), "onTheWay": n.get("picked_up", 0), "cameBack": n.get("came_back", 0),
                 "problems": db.scalar(select(func.count()).select_from(S.ShopProblem).join(P, P.id == S.ShopProblem.part_id).where(P.store_id == sid, S.ShopProblem.state.in_(("open", "staff"))))}
+    if has("orders", "help"):
+        from .shop_book_more import on_page
+        out |= on_page(db, u, s)
     if has("accounts"):
         t = db.execute(select(func.count(), func.sum(P.total)).join(O, O.id == P.order_id).where(P.store_id == sid, paid, O.way != "outside", P.at >= start, P.state.not_in(("refused", "cancelled")))).one(); out |= {"orders": t[0], "sold": int(t[1] or 0)}
     if has("stock", "products", "orders"):

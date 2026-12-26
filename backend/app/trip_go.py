@@ -50,7 +50,7 @@ def go(flat: float = Query(ge=6, le=38), flng: float = Query(ge=68, le=98), tlat
     if T.km(flat, flng, tlat, tlng) < 0.3: raise HTTPException(422, "These two places are next to each other.")
     ws = ways(db, (flat, flng), (tlat, tlng))
     if not T.may(db, u, "travelBookLinks", side): ws = [{**w, "sites": []} if w["by"] in STOP else w for w in ws]
-    return {"ways": ws, "stays": sites(db).get("stay") or [], "live": False, "credit": "© OpenStreetMap contributors"}
+    return {"ways": ws, "stays": sites(db).get("stay") or [], "live": False, "credit": __import__("app.map_shapes", fromlist=["x"]).CREDIT}
 
 
 # ---------- admin ----------

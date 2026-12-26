@@ -641,11 +641,12 @@ class Line(BaseModel):
 REF_SECTIONS = {"downloads"}
 class QuoteIn(BaseModel): items: list[Line] = Field(min_length=1, max_length=20)
 
-def _gst(db: Session, total: int) -> dict:
+def _gst(db: Session, total: int, kind: str = "service") -> dict:
+    """The GST inside a price, by the same reader as the books (tax_rules.rate_for). No rate set: no GST line."""
     from . import gst
-    s = gst.settings(db)
-    if not gst.on(db): return {"applied": False, "rateBps": 0, "taxable": total, "tax": 0}
-    taxable, tax = gst.split_inclusive(total, s["rateBps"]); return {"applied": True, "rateBps": s["rateBps"], "taxable": taxable, "tax": tax}
+    from .tax_rules import rate_for
+    if not gst.on(db) or (bps := rate_for(db, kind)) is None: return {"applied": False, "rateBps": 0, "taxable": total, "tax": 0}
+    taxable, tax = gst.split_inclusive(total, bps); return {"applied": True, "rateBps": bps, "taxable": taxable, "tax": tax}
 
 def qj(db: Session, q: ServiceQuote) -> dict:
     return {"id": q.id, "bookVersion": q.book_version, "lines": q.lines, "subtotal": q.subtotal, "discount": q.discount, "gst": _gst(db, q.total),

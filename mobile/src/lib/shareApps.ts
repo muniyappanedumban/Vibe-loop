@@ -3,9 +3,9 @@
 export type ShareApp = { id: string; name: string; needs: string; copy?: boolean; open: (text: string) => string };
 const e = encodeURIComponent;
 export const SHARE_APPS: ShareApp[] = [
-  { id: 'whatsapp', name: 'WhatsApp', needs: 'shareWhatsapp', open: t => `https://wa.me/?text=${e(t)}` },
-  { id: 'instagram', name: 'Instagram', needs: 'shareInstagram', copy: true, open: () => 'https://www.instagram.com/' },      // it takes no words from outside: they are copied first
-  { id: 'youtube', name: 'YouTube', needs: 'shareYoutube', copy: true, open: () => 'https://www.youtube.com/' },
+  { id: 'whatsapp', name: 'Chat app', needs: 'shareWhatsapp', open: t => `https://wa.me/?text=${e(t)}` },
+  { id: 'instagram', name: 'Photo app', needs: 'shareInstagram', copy: true, open: () => 'https://www.instagram.com/' },      // it takes no words from outside: they are copied first
+  { id: 'youtube', name: 'Video app', needs: 'shareYoutube', copy: true, open: () => 'https://www.youtube.com/' },
   { id: 'sms', name: 'SMS', needs: 'shareSms', open: t => `sms:?body=${e(t)}` },
   { id: 'mail', name: 'E-mail', needs: 'shareMail', open: t => `mailto:?subject=LoopVib&body=${e(t)}` },
 ];

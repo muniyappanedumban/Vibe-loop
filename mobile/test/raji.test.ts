@@ -17,7 +17,7 @@ test('questions left, and what may be asked', () => {
 });
 test('a card that is not out yet has no store button; a card shows only the links it has', () => {
   assert.deepEqual(storeLinks({ id: 'a', name: 'A', line: '', googlePlay: 'https://play.example/a', comingSoon: true }), []);
-  assert.deepEqual(storeLinks({ id: 'a', name: 'A', line: '', googlePlay: 'https://play.example/a' }), [{ label: 'Google Play', url: 'https://play.example/a' }]);
+  assert.deepEqual(storeLinks({ id: 'a', name: 'A', line: '', googlePlay: 'https://play.example/a' }), [{ label: 'Android app', url: 'https://play.example/a' }]);
   assert.deepEqual(storeLinks({ id: 'a', name: 'A', line: '' }), []);
 });
 test('the screen sits behind its switch, has no floating button and writes no answer itself', () => {

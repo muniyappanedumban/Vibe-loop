@@ -1588,6 +1588,7 @@ from . import travel; app.include_router(travel.router)  # R154 places and trave
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import trip_route, trip_local, trip_extras, photo_maker, my_style; [app.include_router(x.router) for x in (trip_route, trip_local, trip_extras, photo_maker, my_style)]  # directions by vehicle and trip cost (owner 14 Dec), OFF
 from . import travel_search; app.include_router(travel_search.router)  # VibeMap places by name, for you, in plain words, OFF
+from . import vibemap; app.include_router(vibemap.router)  # VibeMap control centre + Google Maps as a second source, OFF
 from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
 from . import moments; app.include_router(moments.router)  # Moments/Sparks: names, show time, replays, shorter Moods (vlq #335)
@@ -1948,9 +1949,10 @@ from . import meaning_search as _msr; app.include_router(_msr.router)  # meaning
 from . import raji_bills as _rbl; app.include_router(_rbl.router)  # RAJI bill due dates from the person's own paid list (rajiBillDue, OFF)
 from . import rji_connectors as _rcon; app.include_router(_rcon.router)  # RAJI outside connectors, OAuth (features.rajiConnectors, OFF)
 from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
-from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
+from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); app.include_router(_shop_pay.money_sending.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
 from . import shop_hubs as _shop_hubs; app.include_router(_shop_hubs.router)  # quick-delivery hubs (shopHubs, OFF)
+from . import shop_pantry as _shop_pantry; app.include_router(_shop_pantry.router)  # LoopVib15 27 Dec: ingredients, waste, what a dish needs (shopPantry, OFF)
 from . import shop_supply as _shop_supply; app.include_router(_shop_supply.router)  # suppliers, stock orders, return pickup (shopSuppliers, shopReturnPickup, OFF)
 from . import next_shop as _next_shop; app.include_router(_next_shop.router)  # next phase shop lane: starter list, helper record, trusted nearby, group buy (all OFF)
 from . import module_rules as _module_rules; app.include_router(_module_rules.router)  # rules, names, icons, hours of modules and sections (moduleRules, OFF)
@@ -1994,7 +1996,10 @@ from . import shop_hoods as _shop_hoods; app.include_router(_shop_hoods.router) 
 from . import shop_many_pictures as _shop_many_pictures; app.include_router(_shop_many_pictures.router)  # owner 16 Dec: ad pictures of many products at once (shopManyPictures, OFF)
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
+from . import shop_days as _shop_days; app.include_router(_shop_days.router)  # special days of stores and staff (shopDays, OFF)
+from . import shop_pickup as _shop_pickup; app.include_router(_shop_pickup.router)  # collecting at the store, planned (shopPickupPlan, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
+from . import shop_book_more as _shop_book_more, shop_tables as _shop_tables, shop_wait as _shop_wait; [app.include_router(x.router) for x in (_shop_book_more, _shop_tables, _shop_wait)]  # owner 27 Dec: tables, waiting list, rules and fee of a booking (tablePlan, tableWait, bookRules, bookFee, bookAgain, bookDays, all OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
@@ -2050,6 +2055,7 @@ from . import teacher_check as _teacher_check; app.include_router(_teacher_check
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)
 from . import profile_notes as _profile_notes; app.include_router(_profile_notes.router)  # a 24 h line on the profile (profileNotes, OFF)
 from . import route_index as _route_index; _route_index.install(app.router)  # last: each request asks only the routers that can answer its address
+from . import bookings_all as _bookings_all; app.include_router(_bookings_all.router)  # owner 27 Dec: all bookings in one list, first page numbers (bookingDesk OFF, staff)
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff

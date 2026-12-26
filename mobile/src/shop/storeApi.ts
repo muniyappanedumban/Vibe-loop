@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
+import type { Hours, ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -9,6 +9,13 @@ export type OneOrder = { key: string; source: string; sourceName: string; id: st
 export type HelpRow = { app?: string; title: string; sub: string; to: string; params: Record<string, unknown>; price?: number | null; picture?: string | null; url?: string };
 export type HelpAnswer = { say: string; rows: HelpRow[]; chips: { label: string; to: string; params: Record<string, unknown> }[]; from: string | null; person: boolean; heard?: string; speak?: { engine?: string; text?: string; lang?: string; rate?: number; url?: string } | null };
 export type StorePapersJson = { papers: { paper: string; name: string; how: 'needed' | 'optional'; state: 'missing' | 'looking' | 'again' | 'ended' | 'right'; until: number | null; why: string | null; doc: string | null; ask?: string | null; due?: number | null; photo?: boolean; number?: boolean; ends?: boolean; tries?: number; second?: boolean }[]; by: string; closed: boolean; ok: boolean };
+export type PantryItem = { id: string; name: string; unit: string; qty: number; low: number | null; price: number | null; supplierId: string | null; countedAt: number | null; countAgain: boolean; isLow: boolean; batches: { ends: string; qty: number; over: boolean; soon: boolean }[] };
+export type PantryOne = PantryItem & { dishes: { id: string; name: string; qty: number }[]; moves: { kind: string; qty: number; left: number; cost: number | null; why: string; ends: string | null; at: number }[]; next: string | null };
+export type Pantry = { items: PantryItem[]; mode: 'hand' | 'linked'; endDays: number | null; countDays: number | null; units: string[]; reasons: { id: string; name: string }[]; mayChoose: boolean };
+export type PantryDish = { id: string; name: string; state: string; parts: { itemId: string; name: string; unit: string; qty: number; short: boolean }[]; off: boolean };
+export type PantryWaste = { days: number; cost: number | null; withoutPrice: number; why: { id: string; name: string; times: number; cost: number | null }[]; items: { id: string; name: string; qty: number; unit: string; cost: number | null }[] };
+export type SpecialDay = { id: string; area?: string; name: string; from: string; to: string; closed: boolean; hours: string[][]; services: string[]; cutoffMin: number | null; most: number | null; offers: string[] | null; notice: string };
+export type StoreDays = { items: SpecialDay[]; staff: SpecialDay[]; names: { date: string; name: string }[]; services: { id: string; name: string }[] };
 export type ItemBody = Partial<Omit<Item, 'id' | 'storeId' | 'state' | 'variants' | 'stock'>> & { stock?: number | null; state?: 'draft' | 'live' | 'hidden' };
 export type SetupLine = { key: 'look' | 'hours' | 'area' | 'items' | 'payout'; done: boolean; waiting?: boolean; again?: boolean; to: string };
 export const keep = {
@@ -23,6 +30,21 @@ export const keep = {
   open: (id: string) => call<MyStore>('POST', at(id, '/open'), {}),
   close: (id: string) => call<MyStore>('POST', at(id, '/close'), {}),
   today: (id: string) => call<Today>('GET', at(id, '/today')),
+  days: (id: string) => call<StoreDays>('GET', at(id, '/days')),      // shopDays (OFF)
+  setDay: (id: string, b: Omit<SpecialDay, 'id' | 'area'> & { id?: string }) => call<StoreDays>('PUT', at(id, '/days'), b),
+  dropDay: (id: string, day: string) => call('DELETE', at(id, `/days/${e(day)}`)),
+  pantry: (id: string) => call<Pantry>('GET', at(id, '/pantry')),      // shopPantry (OFF)
+  pantryOne: (id: string, i: string) => call<PantryOne>('GET', at(id, `/pantry/${e(i)}`)),
+  pantryNew: (id: string, b: { name: string; unit: string; qty: number | null; low: number | null; price: number | null; key: string }) => call<PantryItem>('POST', at(id, '/pantry'), b),
+  pantryPatch: (id: string, i: string, b: { low: number | null }) => call<PantryItem>('PATCH', at(id, `/pantry/${e(i)}`), b),
+  pantryDrop: (id: string, i: string) => call('DELETE', at(id, `/pantry/${e(i)}`)),
+  pantryMove: (id: string, i: string, b: { kind: string; qty: number; key: string; cost?: number | null; endsOn?: string | null; why?: string; note?: string }) => call<PantryItem>('POST', at(id, `/pantry/${e(i)}/moves`), b),
+  pantrySet: (id: string, b: { mode: string; endDays: number | null; countDays: number | null }) => call('PUT', at(id, '/pantry/settings'), b),
+  pantryDishes: (id: string) => call<{ items: PantryDish[] }>('GET', at(id, '/pantry/dishes')),
+  pantryDish: (id: string, pid: string, parts: { itemId: string; qty: number }[]) => call<PantryDish>('PUT', at(id, `/pantry/dishes/${e(pid)}`), { parts }),
+  pantryWaste: (id: string, days: number) => call<PantryWaste>('GET', at(id, `/pantry/waste?days=${days}`)),
+  pickups: (id: string) => call<{ items: (StoreOrder & { ready: boolean; waiting: boolean })[]; ready: number; late: number; hours: Hours | null }>('GET', at(id, '/pickups')),      // shopPickupPlan (OFF)
+  setPickupHours: (id: string, hours: Hours | null) => call<{ hours: Hours | null }>('PUT', at(id, '/pickup-hours'), { hours }),
   setup: (id: string) => call<{ items: SetupLine[]; done: number; of: number }>('GET', at(id, '/setup')),      // shopSetupList (OFF)
   people: (id: string) => call<Person[]>('GET', at(id, '/staff')),
   setPerson: (id: string, who: string, role: Role) => call('PUT', at(id, `/staff/${e(who)}`), { role }),

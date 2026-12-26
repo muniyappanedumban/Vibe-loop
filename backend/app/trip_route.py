@@ -3,7 +3,7 @@
 Directions come from our own road server (Valhalla, MIT, on open map data): its address is TRAVEL_ROUTER_URL on the server or, when that is empty,
 the optional box in the admin (a public https address; owner 16 Dec). No company is asked that the staff did not choose. Without it the app opens the phone's own map. The two points are used for the answer only: not stored, not written to a log.
 Prices are what the staff typed, with the day they typed them; nothing typed = nothing shown, and the person types their own. No toll amount is ever guessed."""
-import logging, os
+import logging, os, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -26,9 +26,9 @@ MOST_KM = {"walk": 60, "two": 3000, "auto": 300, "car": 4500, "bus": 4500}
 PER_HOUR, MAX_STEPS = 120, 400
 # Typical figures to start from; the person changes them, and the staff edit the list. Not a claim by any maker.
 VEHICLES = [{"id": i, "kind": k, "name": n, "fuel": f, "per": p, "tank": t} for i, k, n, f, p, t in (
-    ("splendor", "two", "Hero Splendor", "petrol", 60, 9.8), ("activa", "two", "Honda Activa", "petrol", 45, 5.3), ("classic350", "two", "Royal Enfield Classic 350", "petrol", 35, 13), ("ola-s1-pro", "two", "Ola S1 Pro", "ev", 30, 4),
-    ("auto-cng", "auto", "Bajaj auto CNG", "cng", 35, 4), ("swift", "car", "Maruti Swift", "petrol", 20, 37), ("ertiga-cng", "car", "Maruti Ertiga CNG", "cng", 22, 10), ("creta-d", "car", "Hyundai Creta diesel", "diesel", 18, 50),
-    ("nexon-ev", "car", "Tata Nexon EV", "ev", 7, 40), ("innova", "car", "Toyota Innova Crysta", "diesel", 12, 55), ("ace", "car", "Tata Ace diesel", "diesel", 18, 30), ("traveller", "bus", "Force Traveller", "diesel", 10, 70))]
+    ("splendor", "two", "Everyday bike", "petrol", 60, 9.8), ("activa", "two", "Scooter", "petrol", 45, 5.3), ("classic350", "two", "Big bike (350 cc)", "petrol", 35, 13), ("ola-s1-pro", "two", "Electric scooter", "ev", 30, 4),
+    ("auto-cng", "auto", "Auto (CNG)", "cng", 35, 4), ("swift", "car", "Small car", "petrol", 20, 37), ("ertiga-cng", "car", "7-seat car (CNG)", "cng", 22, 10), ("creta-d", "car", "SUV (diesel)", "diesel", 18, 50),
+    ("nexon-ev", "car", "Electric car", "ev", 7, 40), ("innova", "car", "Big family car (diesel)", "diesel", 12, 55), ("ace", "car", "Small goods carrier (diesel)", "diesel", 18, 30), ("traveller", "bus", "Tempo traveller", "diesel", 10, 70))]
 
 
 def _server() -> str:
@@ -96,7 +96,12 @@ def route(b: RouteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     from .ratelimit import _deny, limiter
     if (retry := limiter.hit(f"route:{u.id}", PER_HOUR, 3600)): _deny(retry)
     db.commit()      # no connection is held while the road server works
-    return {"by": b.by, "ways": ask(b), "credit": "© OpenStreetMap contributors", "live": False}      # live False: no traffic, road work or weather
+    from .vibemap import counted
+    t0 = time.perf_counter(); said = True      # "no road between these two" is an answer
+    try: ways = ask(b)
+    except HTTPException as e: said = e.status_code == 404; raise
+    finally: counted("road", said, (time.perf_counter() - t0) * 1000)
+    return {"by": b.by, "ways": ways, "credit": __import__("app.map_shapes", fromlist=["x"]).CREDIT, "live": False}      # live False: no traffic, road work or weather
 
 
 # ---------- admin ----------

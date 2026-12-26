@@ -18,6 +18,8 @@ from . import grievance_desk as _GD  # noqa: E402  ADMIN-8 (mounted first so /qu
 router.include_router(_GD.router)
 from . import support_desk as _SD  # noqa: E402  EM-07 Vibe Desk (support tickets, conversation, routing, merge, CSAT)
 router.include_router(_SD.router)
+from . import support_kinds as _SK  # noqa: E402  27 Dec: kinds of tickets with their own times (supportKinds, OFF)
+router.include_router(_SK.router)
 from . import support_problems as _SP  # noqa: E402  R67: repeated support problems become an article or a task
 router.include_router(_SP.router)
 from .perms import perm, STAFF_ROLES
@@ -39,7 +41,7 @@ def register_target(kind: str, info, visible, remove=None, others_only: bool = F
     assert 1 <= len(kind) <= 10 and kind not in TARGETS
     REPORT_TARGETS[kind] = {"info": info, "visible": visible, "remove": remove, "others_only": others_only, "keep": keep, "insiders": insiders}
 def target_types() -> tuple: return TARGETS + tuple(REPORT_TARGETS)
-ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery") + ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback") + ("refund",)  # + EM-07 support categories; refund: payer refund requests (refund_requests.py)
+ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery") + ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback") + ("refund",) + ("booking", "table", "food", "takeaway", "delivery", "ride", "driver", "restaurant", "vendor", "refund_help", "subscription")  # + EM-07 support categories; refund: payer refund requests (refund_requests.py)
 STATUSES = ("open", "reviewing", "actioned", "closed", "assigned", "waiting", "internal", "escalated", "reopened")  # EM-07 adds the last five
 HIGH = {"harassment", "scam", "impersonation"}
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
@@ -77,7 +79,7 @@ def sla(t: M.Ticket, now: int | None = None) -> dict:
     now = now or M.now_ms(); h = t.history or []
     ack_at = t.at if t.category == "legal_order" else next((x["at"] for x in h[1:] if x.get("by")), None)  # staff-filed orders are acknowledged on intake
     res_at = next((x["at"] for x in h if x.get("status") in DONE), None)
-    ack_due, res_due = t.at + ACK_MS, t.at + resolve_window(t)
+    ack_due, res_due = __import__("app.support_kinds", fromlist=["x"]).sooner(t, t.at + ACK_MS, t.at + resolve_window(t))      # typed times per kind; never later than the law's
     return {"ackDueAt": ack_due, "ackAt": ack_at, "resolveDueAt": res_due, "resolvedAt": res_at,
             "ackOverdue": (ack_at or now) > ack_due, "resolveOverdue": (res_at or now) > res_due,
             "windowHours": resolve_window(t) // HOUR}
@@ -86,8 +88,8 @@ def overdue(t: M.Ticket, now: int) -> bool:
     s = sla(t, now); return t.status not in DONE and (s["ackOverdue"] or s["resolveOverdue"])
 
 def may_be_late(now: int):
-    """The open ones old enough to be overdue (the shortest limit is 2 hours), for SQL; overdue() then says which of them are."""
-    return M.Ticket.status.not_in(DONE), M.Ticket.at < now - min(ACK_MS, *RESOLVE_MS.values())
+    """The open ones old enough to be overdue (the shortest limit is 2 hours, or 15 minutes typed for a kind of support ticket), for SQL; overdue() then says which of them are."""
+    return M.Ticket.status.not_in(DONE), M.Ticket.at < now - min(ACK_MS, 15 * 60_000, *RESOLVE_MS.values())
 
 def rating_of(t: M.Ticket) -> dict | None:
     """EM-17-127: the reporter's latest rating after resolution. Stored as a history entry without "by"/"status", so it

@@ -263,7 +263,7 @@ def get_rcm(a: M.User = Depends(READ), db: Session = Depends(get_db)):
 
 @router.post("/admin/gst/rcm")
 def add_rcm(b: dict = Body(...), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    _on(db, a, "rcmBook"); why_ = _reason(b); amt, rate = b.get("amount"), b.get("rateBps", 1800)
+    _on(db, a, "rcmBook"); why_ = _reason(b); amt, rate = b.get("amount"), b.get("rateBps")
     if not isinstance(amt, int) or isinstance(amt, bool) or not 0 < amt <= 10**10 or not isinstance(rate, int) or not 0 <= rate <= 4000: raise HTTPException(422, "Type an amount, and a GST rate from 0 to 40 per cent")
     r = kv_lock(db, NS, "rcm", []); xs = list(r.value or [])
     x = {"id": M.nid("rcm"), "supplier": str(b.get("supplier") or "")[:80], "amount": amt, "rateBps": rate, "gst": amt * rate // 10_000, "at": M.now_ms(), "by": a.handle, "why": why_}
@@ -274,9 +274,12 @@ def add_rcm(b: dict = Body(...), a: M.User = Depends(FIN), db: Session = Depends
 def supply_split(buyerState: str = Query(max_length=30), amount: int = Query(ge=1, le=10**10), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "supplySplit")
     from .gst import STATE_BY_NAME, settings as G, split_inclusive
+    from .tax_rules import rate_for
     g = G(db); home = g.get("stateCode"); pos = STATE_BY_NAME.get(buyerState.upper(), buyerState if buyerState.isdigit() else None)
     if not pos: raise HTTPException(422, "Unknown state")
-    rate = int(g.get("rateBps") or 1800); taxable, tax = split_inclusive(amount, rate)
+    rate = rate_for(db, "service")
+    if rate is None: raise HTTPException(409, "No GST rate is set yet")
+    taxable, tax = split_inclusive(amount, rate)
     same = pos == home
     return {"placeOfSupply": pos, "taxable": taxable, **({"cgst": tax // 2, "sgst": tax - tax // 2} if same else {"igst": tax}),
             "why": "Buyer is in the same state as LoopVib: CGST + SGST" if same else "Buyer is in another state: IGST"}

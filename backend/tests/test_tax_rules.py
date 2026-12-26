@@ -23,6 +23,6 @@ def test_a_gst_rate_per_kind(client, admin, monkeypatch):
     assert client.put("/admin/finance/tax-rules", headers=admin, json={"rateBps": {"tip": 700}, "reason": "check the rate"}).status_code == 400
     assert client.put("/admin/finance/tax-rules", headers=admin, json={"rateBps": {"nope": 500}, "reason": "check the kind"}).status_code == 400
     with SessionLocal() as db:
-        kv_put(db, "money", "tax_rules", {"rateBps": {"tip": 500}}); kv_put(db, "money", "gst", {**gst.DEFAULTS, "enabled": True, "gstin": "33ABCDE1234F1Z5"}); db.commit()
+        kv_put(db, "money", "tax_rules", {"rateBps": {"tip": 500}}); kv_put(db, "money", "gst", {**gst.DEFAULTS, "rateBps": 1800, "enabled": True, "gstin": "33ABCDE1234F1Z5"}); db.commit()
         a = gst.snapshot(db, "platform", "rk:1", 10500, None, category="tip"); b = gst.snapshot(db, "platform", "rk:2", 11800, None, category="gift")
         assert (a.rate_bps, a.taxable, a.cgst + a.sgst) == (500, 10000, 500) and (b.rate_bps, b.taxable) == (1800, 10000); db.rollback()

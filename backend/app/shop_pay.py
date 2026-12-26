@@ -74,8 +74,14 @@ def rules(db: Session) -> list[dict]:
     from .shop_base import fee_rules
     return fee_rules(db)
 
+def zone_at(db: Session, lat, lng) -> dict:
+    """{"zone": key} for a point inside a zone the admin drew, else {}. Read by every price, so a fee or an offer for a zone counts there."""
+    from .zone_heat import zone_of
+    z = zone_of(db, lat, lng) if db is not None else None; return {"zone": z} if z else {}
+
 def where_of(s: S.ShopStore | None, uid: str, plan: str | None = None) -> dict:
-    w = {"person": uid} | ({"store": s.id, "state": s.state_code, "city": s.district, "pin": s.pin, "category": s.kind, "brand": s.brand_id} if s else {}) | ({"plan": plan} if plan else {})
+    from sqlalchemy.orm import object_session
+    w = {"person": uid} | ({"store": s.id, "state": s.state_code, "city": s.district, "pin": s.pin, "category": s.kind, "brand": s.brand_id, **zone_at(object_session(s), s.lat, s.lng)} if s else {}) | ({"plan": plan} if plan else {})
     return {k: v for k, v in w.items() if v}
 
 def post(db: Session, kind: str, lines: list, idem: str, ref: str, memo: str = "", test: bool = False, by: str = "system") -> None:
@@ -86,7 +92,7 @@ def our_gst(db: Session, kind: str = "shop_fee") -> int:
     """The rate finance set for this kind (GST & invoices, Tax rules), else the one GST rate."""
     from . import gst, tax_rules
     if not gst.on(db): return 0
-    r = tax_rules.rate_for(db, kind); return int(gst.settings(db)["rateBps"] or 0) if r is None else r
+    return tax_rules.rate_for(db, kind) or 0
 
 
 # ---------------------------------------------------------------- wallets
@@ -437,10 +443,10 @@ def make_bills(db: Session, o: O, p: P) -> None:
     s = db.get(S.ShopStore, p.store_id); now = M.now_ms(); t = test_mode(db, o); first = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.bill_no.is_not(None)).limit(1))
     fee = _fee(o) if first else None; b = buyer_gst.of(db, o.buyer_id)
     sellers = {s.id: _ours(db) if s.id in own(db) else {"name": s.name, "address": ", ".join(x for x in (s.address, s.town, s.pin) if x), "gstin": gst_no(db, s) if q.get("gst") else None, "state": _state2(s.state_code)}, "loopvib": _ours(db)}
-    part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0} if fee else None}
+    part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0, **({"lines": [{"kind": c.get("kind") or "buyer_fee", "name": c["name"], "gross": c["amount"], "tax": c.get("tax") or 0, "bps": c.get("bps") or 0} for c in fee["lines"]]} if fee.get("lines") else {})} if fee else None}
     if not sellers["loopvib"]["gstin"]:      # no GST number of our own yet: our lines carry no GST
-        whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0}; part["extra"] = [l if l["kind"] == "packing" or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
-    if not sellers[s.id]["gstin"]: part["items"] = [{**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if l["kind"] == "packing" or q["selfDelivery"] else l for l in part["extra"]]
+        whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0, "lines": [{**l, "tax": 0, "bps": 0} for l in whole["buyerFee"].get("lines") or []]}; part["extra"] = [l if l["kind"] in MO.HOME or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
+    if not sellers[s.id]["gstin"]: part["items"] = [{**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if l["kind"] in MO.HOME or q["selfDelivery"] else l for l in part["extra"]]
     n = _number(db, s, "inv", now); numbers = {s.id: n if sellers[s.id]["gstin"] else None, "loopvib": gst_series.assign(db, f"shop:{p.id}", "inv", now, t)}
     papers = PA.bills(whole, o.number, now, sellers, {"gstin": (b or {}).get("gstin"), "state": _state2((o.place or {}).get("state"))}, numbers, t)
     for d in papers: d["storeNo"] = n if d["who"] == s.id else None
@@ -495,14 +501,17 @@ def store_bill(sid: str, pid: str, format: Literal["json", "pdf", "xlsx", "png"]
 # ---------------------------------------------------------------- money to stores, and money back
 def _cash(o: O, p: P) -> str: return "store" if o.pay_way == "seller_upi" else "gateway" if o.pay_way != "cash" else "store" if p.service == "collect" or (p.quote or {}).get("selfDelivery") or (p.quote or {}).get("cashTo") == "store" else "driver"
 
-def _fee(o: O) -> dict | None: return next((c for c in o.costs or [] if c["key"] == "fee" and c["amount"]), None)
+def _fee(o: O) -> dict | None:
+    """What LoopVib takes from the buyer for this order: one line, or the sum of the fee and the convenience fee (lines)."""
+    ls = [c for c in o.costs or [] if c["key"] == "fee" and c["amount"]]
+    return None if not ls else ls[0] if len(ls) == 1 else {"key": "fee", "name": ls[0]["name"], "amount": sum(c["amount"] for c in ls), "tax": sum(c.get("tax") or 0 for c in ls), "bps": 0, "lines": ls}
 def _fee_at(db: Session, o: O, p: P) -> int:
     """Cash: our fee is paid at the first door (shop_orders.store_total)."""
     f = _fee(o); return f["amount"] if f and db.scalar(select(P.id).where(P.order_id == o.id).order_by(P.at, P.id).limit(1)) == p.id else 0
 
 def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
     """The journal's lines of one delivered part. They add up to nothing, with and without money back."""
-    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] != "packing") * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] != "packing") or 1) if carry else 0
+    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] not in MO.HOME) * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME) or 1) if carry else 0
     paid = q["total"] - gone; gift = x["gift"] + (q["freeDelivery"] if ours else 0)
     lines = {"adjustments_expense": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
@@ -532,7 +541,7 @@ def settle(db: Session, o: O, p: P) -> SE | None:
     diff = [(a, p.store_id if a == OWED_TO else None, now_.get(a, 0) - had.get(a, 0)) for a in {*now_, *had}]
     if sum(d for *_, d in diff): log.error("shop money of %s doesn't add up: %s", p.id, diff); raise HTTPException(500, "The sums of this order don't add up. Nothing was booked")
     if any(d for *_, d in diff): post(db, "shop_settle", diff, f"shopset:{p.id}:{n}", p.id, o.number, test_mode(db, o))
-    comes = old.get("comes") or M.now_ms() + settle_days(db, v, db.get(S.ShopStore, p.store_id)) * DAY
+    comes = old.get("comes") or money_sending.next_day(money_sending.days_of(db, "store", p.store_id), M.now_ms() + settle_days(db, v, db.get(S.ShopStore, p.store_id)) * DAY)
     sums = {**x, "comes": comes, "booked": now_, "times": n, "sent": sent, "cashWith": cash, "till": _till(db, o), "test": test_mode(db, o)}; left = x["toStore"] - sent
     if row: row.sums, row.amount, row.state = sums, left, row.state if row.state == "held" else "paid" if sent and not left else "ready" if sent else row.state
     else: row = SE(part_id=p.id, store_id=p.store_id, sums=sums, amount=left, state="waiting"); db.add(row)
@@ -581,7 +590,7 @@ def too_small(db: Session, n: int) -> str | None:
 def told(db: Session, r: S.ShopProblem) -> dict:
     """What both sides read after a yes or no: who decided, and how the money goes back. by hand: it was paid in cash, so the store gives it back itself."""
     x = next((x for x in ((db.get(M.KV, (BACK, r.part_id)) or M.KV(value={})).value or {}).get("refunds", []) if x["key"] == f"problem:{r.id}"), None) if r.state == "agreed" and r.want == "money" else None
-    return {"want": r.want, "byStaff": r.state in ("agreed", "refused") and any(l.startswith("LoopVib: ") for l in (r.answer or "").splitlines()), "back": {"amount": x["gross"] + x.get("buyerFee", 0), "byHand": x["state"] != "asked"} if x else None}
+    return {"want": r.want, "byStaff": r.state in ("agreed", "refused") and any(l.startswith("LoopVib: ") for l in (r.answer or "").splitlines()), "back": {"amount": x["gross"] + x.get("buyerFee", 0) - x.get("kept", 0), "byHand": x["state"] != "asked"} if x else None}
 
 SA.PARTS.setdefault("shopRefundSteps", ("Refund steps", "A buyer sees money going back step by step: asked, on the way, refunded, each with its day.", "Extras"))
 BASE["features"].setdefault("shopRefundSteps", False); META.setdefault("shopRefundSteps", ("core", "vibeloop8", "normal", [SA.MASTER]))
@@ -600,7 +609,7 @@ def refund_steps(db: Session, part_id: str) -> list[dict]:
     out = []
     for x in xs:
         r = rs.get(x.get("refundId") or ""); st = r.status if r else None; hand = x.get("state") == "by hand"
-        out.append({"amount": int(x.get("gross") or 0) + int(x.get("buyerFee") or 0), "asked": x.get("at"), "byHand": hand,
+        out.append({"amount": int(x.get("gross") or 0) + int(x.get("buyerFee") or 0) - int(x.get("kept") or 0), "asked": x.get("at"), "byHand": hand,
                     "sent": (sent.get(r.id) or (r.processed_at if st == "processed" else None)) if r and st in ("processing", "processed") else None,
                     "done": r.processed_at if st == "processed" else None, "stopped": st in ("failed", "rejected"), "stoppedAt": r.processed_at if st in ("failed", "rejected") else None})
     return out
@@ -613,9 +622,9 @@ def on_problem(db: Session, o: O, p: P, r: S.ShopProblem) -> None:
     if it and it["qty"] <= done.get(it["id"], 0): return
     money_back(db, p.id, {it["id"]: it["qty"] - done.get(it["id"], 0)} if it else None, {"damaged": "It came damaged", "wrong": "The wrong product came", "missing": "It didn't come", "spoilt": "It was spoilt"}.get(r.what, "The store agreed"), f"problem:{r.id}", "store", extras=it is None or len(p.quote["items"]) == 1)
 
-def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str, key: str, by: str, extras: bool = False, bank_took: bool = False) -> dict:
+def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str, key: str, by: str, extras: bool = False, bank_took: bool = False, person_left: bool = False) -> dict:
     """For a problem, a refusal or a cancelled part. back: {product id of the quote: pieces}, None = all that is left. extras: packing and delivery too (never came, or our or the store's fault).
-    Writes the credit notes, asks for the refund when it was paid in LoopVib, and lowers what the store gets. The same key again gives the same answer. The caller commits."""
+    Writes the credit notes, asks for the refund when it was paid in LoopVib, and lowers what the store gets. The same key again gives the same answer. person_left: the buyer cancelled it, so the rule kept on the order says what stays (cancel_rules.py). The caller commits."""
     p = db.scalar(select(P).where(P.id == part_id).with_for_update()); o = db.get(O, p.order_id) if p else None
     if not p or not (p.quote or {}).get("items"): raise HTTPException(404, "Not found")
     r = kv_lock(db, BACK, p.id); v = r.value or {}; done, refunds = dict(v.get("done") or {}), list(v.get("refunds") or [])
@@ -633,14 +642,23 @@ def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str,
         for d in [d for d in ds if d["kind"] == "bill"]:
             no = None
             if d["number"]: no = _number(db, s, "cn", now) if d["who"] == p.store_id else gst_series.assign(db, f"shopback:{p.id}:{len(refunds)}", "cn", now, d["test"])
-            c = PA.credit_note(d, {**x, "extra": x["extra"] + ([{"kind": "buyer_fee", "gross": fee, "tax": sum(c.get("tax") or 0 for c in o.costs if c["key"] == "fee"), "bps": 0}] if fee else [])}, now, no, why if len(why.strip()) >= 3 else "Money back", [y for y in ds if y["kind"] == "credit" and y["who"] == d["who"]])
+            c = PA.credit_note(d, {**x, "extra": x["extra"] + ([{"kind": c.get("kind") or "buyer_fee", "gross": c["amount"], "tax": c.get("tax") or 0, "bps": 0} for c in o.costs if c["key"] == "fee" and c["amount"]] if fee else [])}, now, no, why if len(why.strip()) >= 3 else "Money back", [y for y in ds if y["kind"] == "credit" and y["who"] == d["who"]])
             if c: ds.append(c)
         b.value = {"papers": ds}
-    if order_paid and x["gross"] + fee and not bank_took: x["refundId"] = start_refund(db, o.pay_order_id, x["gross"] + fee, f"{o.number}. {why}")
+    if person_left and order_paid and not bank_took:
+        from . import cancel_rules as CR
+        if n := CR.part_stays(o, p, x["gross"] + fee, bool(fee), now): x["kept"] = n; CR.book(db, o, p, n)
+    if order_paid and (send_ := x["gross"] + fee - x.get("kept", 0)) and not bank_took: x["refundId"] = start_refund(db, o.pay_order_id, send_, f"{o.number}. {why}")
     for k, n in back.items(): done[k] = done.get(k, 0) + n
     r.value = {"done": done, "refunds": [*refunds, x]}; db.flush()
     if p.state == "delivered": settle(db, o, p)
     return x
+
+def left_of(db: Session, o: O, p: P) -> tuple[int, bool]:
+    """(what would go back if this part ended now, was it the last one). The same sums as money_back."""
+    v = (db.get(M.KV, (BACK, p.id)) or M.KV(value={})).value or {}; done = v.get("done") or {}; back = {i["id"]: i["qty"] - done.get(i["id"], 0) for i in (p.quote or {}).get("items", []) if i["qty"] > done.get(i["id"], 0)}
+    more = not any(x["extra"] for x in v.get("refunds") or []); n = MO.refund(p.quote, back, done, more)["gross"] if back or more else 0
+    last = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.state.not_in(("refused", "cancelled"))).limit(1)); return n + (sum(c["amount"] for c in o.costs or [] if c["key"] == "fee") if last else 0), last
 
 def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
     """shop_orders.ON_MOVE, in the same transaction."""
@@ -653,26 +671,35 @@ def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
         if fee and (cash == "gateway" or _fee_at(db, o, p)):
             t = fee.get("tax") or 0; post(db, "shop_buyer_fee", [(HELD, None, fee["amount"]) if cash == "gateway" else (OWED_TO, p.store_id, fee["amount"]) if cash == "store" else ("receivable", None, fee["amount"]), ("revenue_commission", None, t - fee["amount"]), ("tax_payable", None, -t)], f"shopfee:{o.id}", o.id, o.number, test_mode(db, o))
     elif to in ("refused", "cancelled") and (o.pay_state in ("paid", "back_part") or papers(db, p)):
-        money_back(db, p.id, None, (p.steps or [{}])[-1].get("why") or "The order was cancelled", f"move:{to}", "system", extras=True)
+        money_back(db, p.id, None, (p.steps or [{}])[-1].get("why") or "The order was cancelled", f"move:{to}", "system", extras=True, person_left=to == "cancelled" and frm != "placed" and (p.steps or [{}])[-1].get("who") == "B")
 
 @router.get("/shop/stores/{sid}/money")
 def store_money(sid: str, cursor: int | None = None, limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .shop_base import store_of
-    store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid))
+    store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid)); more = sum(f.value["n"] for f in money_sending.fixes(db, "store", sid))
     rows = list(db.execute(select(SE, O.number).join(P, P.id == SE.part_id).join(O, O.id == P.order_id).where(SE.store_id == sid, *([SE.at < cursor] if cursor else [])).order_by(SE.at.desc()).limit(limit)))
-    return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now, "next": rows[-1][0].at if len(rows) == limit else None,
+    return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now + more, "next": rows[-1][0].at if len(rows) == limit else None,
             "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "storePays", "toStore", "sent")}} for x, n in rows]}
+
+NO_BANK = "Their bank account or UPI ID isn't checked yet. Check it on Payouts, then send"
+def bank_ok(db: Session, uid: str) -> bool:
+    """Were this person's payout details checked by our staff (payouts.py, the one place for it)? The only way round is the one that was there: finance switches the check off for everyone, with two people."""
+    from .payouts import kyc_ok
+    return kyc_ok(db, uid)
 
 def send(db: Session, store_id: str, ref: str, by: str) -> int:
     """Everything that is ready for this store went out together: released by the payment company, or sent by hand for cash our delivery people took. What the store owes us is counted off first; an order with an open complaint waits."""
-    lock(db, f"send:{store_id}"); rows = ready_rows(db, store_id, True); n = sum(x.amount for x in rows)
+    lock(db, f"send:{store_id}"); rows = ready_rows(db, store_id, True); test = bool(rows) and all((x.sums or {}).get("test") for x in rows); fs = [] if test else money_sending.fixes(db, "store", store_id, True); n = sum(x.amount for x in rows) + sum(f.value["n"] for f in fs)      # a correction is real money: never beside test orders
     if n <= 0: raise HTTPException(409, "Nothing is ready to send")
+    if h := money_sending.held(db, "store", store_id): raise HTTPException(409, f"All money of this store is held: {h['why']}")
     if (no := too_small(db, n)) and db.get(S.ShopStore, store_id).state == "open": raise HTTPException(409, no)      # a store that closed gets its last money, however small
-    if len({bool((x.sums or {}).get("test")) for x in rows}) > 1: raise HTTPException(409, "Test orders and real ones are mixed here. Hold the test ones first")
-    if db.scalar(select(SE.id).where(SE.ref == ref).limit(1)): raise HTTPException(409, "This reference was used before")
+    if not test and any((x.sums or {}).get("test") for x in rows): raise HTTPException(409, "Test orders and real ones are mixed here. Hold the test ones first")
+    if by != "sandbox" and not bank_ok(db, db.get(S.ShopStore, store_id).owner_id): raise HTTPException(409, NO_BANK)      # sandbox: pretended money of the test server only
+    if db.scalar(select(SE.id).where(SE.ref == ref).limit(1)) or money_sending.sent_row(db, "store", store_id, ref): raise HTTPException(409, "This reference was used before")
     online_ = sum(x.amount for x in rows if x.sums.get("cashWith") == "gateway" and x.sums.get("till") != "bank")      # paid to our own UPI ID: it goes out of our bank, as the cash does
+    money_sending.keep(db, "store", store_id, ref, by, [[x.id, x.amount] for x in rows], fs, online_, test)
     for x in rows: x.sums = {**x.sums, "sent": x.sums.get("sent", 0) + x.amount, "sentAt": M.now_ms()}; x.amount, x.state, x.ref = 0, "paid", ref
-    post(db, "shop_payout", [(OWED_TO, store_id, n), ("gateway_clearing", None, -online_), ("bank", None, online_ - n)], f"shopsend:{store_id}:{ref}", store_id, ref, bool(rows[0].sums.get("test")), by); s = db.get(S.ShopStore, store_id)
+    post(db, "shop_payout", [(OWED_TO, store_id, n), ("gateway_clearing", None, -online_), ("bank", None, online_ - n)], f"shopsend:{store_id}:{ref}", store_id, ref, test, by); s = db.get(S.ShopStore, store_id)
     db.add(M.Notice(user_id=s.owner_id, kind="payment", title="Money sent to your store", body=f"₹{PA.rupees(n)}, reference {ref}", route="ShopStoreMoney", params={"id": store_id})); db.flush(); return n
 
 
@@ -685,20 +712,38 @@ def driver_rows(db: Session, uid: str | None, a: int, b: int) -> list[dict]:
     every = int(settings(db)["driverDays"] or 0); own: dict = {}; now = M.now_ms(); held = set(db.scalars(complaint()))
     js = list(db.execute(select(J.id, J.driver_id, J.order_ref, J.pay_paise, J.over_at, E.memo, J.store_id).outerjoin(E, E.idem == "shopjob:" + J.id).where(J.state == "delivered", J.over_at >= a, J.over_at < b, *([J.driver_id == uid] if uid else [J.driver_id.is_not(None)])).order_by(J.over_at).limit(20_000)))
     for sid in {x[6] for x in js if x[6]}: own[sid] = near(db, "driverDays", s) if (s := db.get(S.ShopStore, sid)) else None      # other days for one store or place
-    wait = lambda sid: (every if own.get(sid) is None else own[sid]) * DAY  # noqa: E731
-    return [{"id": i, "driver": d, "job": i[-8:].upper(), "at": t, "earned": n, "comes": t + wait(sid), "state": "Sent" if m else "Waits for a complaint" if o in held else "Not set" if n is None else "Ready" if t + wait(sid) <= now else "Coming", "reference": m or ""} for i, d, o, n, t, m, sid in js]
+    on_ = money_sending.days_of(db, "driver"); came = lambda t, sid: money_sending.next_day(on_, t + (every if own.get(sid) is None else own[sid]) * DAY)  # noqa: E731
+    again = money_sending.turns(db, uid); memo = dict(db.execute(select(E.idem, E.memo).where(E.idem.in_([f"shopjob:{i}:{k}" for i, k in again.items()]))).all()) if again else {}      # the pay came back from the bank: only what was sent after that counts
+    out = []
+    for i, d, o, n, t, m, sid in js:
+        if i in again: m = memo.get(f"shopjob:{i}:{again[i]}")
+        c = came(t, sid); out.append({"id": i, "driver": d, "job": i[-8:].upper(), "at": t, "earned": n, "comes": c, "state": "Sent" if m else "Waits for a complaint" if o in held else "Not set" if n is None else "Ready" if c <= now else "Coming", "reference": m or ""})
+    return out
 
 def send_driver(db: Session, uid: str, ref: str, by: str) -> int:
     """Everything that is ready for this delivery person was sent. Never less because of a penalty: earned money is always released."""
-    lock(db, f"senddriver:{uid}"); rows = [x for x in driver_rows(db, uid, 0, M.now_ms() + 1) if x["state"] == "Ready" and x["earned"]]; n = sum(x["earned"] for x in rows)
-    if not rows: raise HTTPException(409, "Nothing is ready to send")
+    lock(db, f"senddriver:{uid}"); rows = [x for x in driver_rows(db, uid, 0, M.now_ms() + 1) if x["state"] == "Ready" and x["earned"]]; fs = money_sending.fixes(db, "driver", uid, True); more = sum(f.value["n"] for f in fs); n = sum(x["earned"] for x in rows) + more
+    if n <= 0: raise HTTPException(409, "Nothing is ready to send")
     if len(ref.strip()) < 4: raise HTTPException(422, "Write the reference")
+    if h := money_sending.held(db, "driver", uid): raise HTTPException(409, f"All money of this person is held: {h['why']}")
+    if not bank_ok(db, uid): raise HTTPException(409, NO_BANK)
     if (no := too_small(db, n)) and (w := db.get(M.User, uid)) and not w.suspended and SA.live(db, "shopDrivers"): raise HTTPException(409, no)
+    if money_sending.sent_row(db, "driver", uid, ref): raise HTTPException(409, "This reference was used before")
     from .models_shop_drivers import ShopJob as J
-    tests = set(db.scalars(select(J.id).join(P, P.id == J.order_ref).join(O, O.id == P.order_id).join(M.Order, M.Order.id == O.pay_order_id).where(J.id.in_([x["id"] for x in rows]), M.Order.test_mode.is_(True))))
+    tests = test_jobs(db, [x["id"] for x in rows]); turn = money_sending.turns(db, uid)
     held = set(db.scalars(select(J.id).join(P, P.id == J.order_ref).join(O, O.id == P.order_id).join(M.Order, M.Order.id == O.pay_order_id).where(J.id.in_([x["id"] for x in rows]), O.pay_way.not_in(("cash", "seller_upi")), M.Order.provider != "upi_direct")))      # the payment company has this money; everything else goes out of our bank
-    for x in rows: post(db, "shop_job_pay", [(CARRY, None, x["earned"]), ("gateway_clearing" if x["id"] in held else "bank", None, -x["earned"])], f"shopjob:{x['id']}", uid, ref, x["id"] in tests, by)
+    kept = []
+    for x in rows:
+        k = turn.get(x["id"], 0); till = "gateway_clearing" if x["id"] in held else "bank"; kept.append([x["id"], x["earned"], till, k])
+        post(db, "shop_job_pay", [(CARRY, None, x["earned"]), (till, None, -x["earned"])], f"shopjob:{x['id']}" + (f":{k}" if k else ""), uid, ref, x["id"] in tests, by)
+    if more: post(db, "shop_fix_pay", [("driver_payable", uid, more), ("bank", None, -more)], f"shopfixpay:{uid}:{ref}"[:120], uid, ref, False, by)
+    money_sending.keep(db, "driver", uid, ref, by, kept, fs, 0, bool(rows) and len(tests) == len(rows))
     db.add(M.Notice(user_id=uid, kind="payment", title="Your money was sent", body=f"₹{PA.rupees(n)}, reference {ref}", route="ShopDriverMoney")); db.flush(); return n
+
+def test_jobs(db: Session, ids: list[str]) -> set[str]:
+    """Which of these jobs were for a test payment."""
+    from .models_shop_drivers import ShopJob as J
+    return set(db.scalars(select(J.id).join(P, P.id == J.order_ref).join(O, O.id == P.order_id).join(M.Order, M.Order.id == O.pay_order_id).where(J.id.in_(ids or [""]), M.Order.test_mode.is_(True))))
 
 def driver_pay(db: Session, *, where: dict, km: float | None, grams: int = 0, goods: int = 0) -> int | None:
     """What a delivery person gets for this delivery, by the admin's rule "driver_pay" (desk Delivery people's fees). Kept on the job when it is made, so a later rule changes nothing. None: not set."""
@@ -785,7 +830,7 @@ def sweep(db: Session) -> dict:
     if sandbox.enabled():      # local and test server only: the pretended payment company releases test money by itself
         for sid in list(db.scalars(select(SE.store_id).where(SE.state == "ready").distinct().limit(500))):
             ids = ready_rows(db, sid)
-            if ids and all(x.sums.get("test") for x in ids) and (m := sum(x.amount for x in ids)) > 0 and not too_small(db, m): send(db, sid, sandbox.ref("SH", ",".join(sorted(x.id + str(x.sums.get("times")) for x in ids))), "sandbox")
+            if ids and not money_sending.held(db, "store", sid) and all(x.sums.get("test") for x in ids) and (m := sum(x.amount for x in ids)) > 0 and not too_small(db, m): send(db, sid, sandbox.ref("SH", ",".join(sorted(x.id + str(x.sums.get("times")) for x in ids))), "sandbox")
     db.commit()
     from .shop_fee_papers import sweep as fee_papers
     n["feePapers"] = fee_papers(db); return n
@@ -853,7 +898,7 @@ def stop_offer(sid: str, oid: str, u: M.User = Depends(write_limit("shop")), db:
 
 
 # ---------------------------------------------------------------- reports of one store
-MINE = ("store_sales", "store_fees", "to_stores", "gst", "money_back", "cash_book", "plans", "opening")
+MINE = ("store_sales", "store_fees", "to_stores", "gst", "money_back", "cash_book", "plans", "opening", "pickups")
 
 def file(name: str, rows: list[dict], fmt: str, filename: str): return file_of(PA.table(name, rows), fmt, filename)
 def file_of(t: dict, fmt: str, filename: str):
@@ -903,6 +948,7 @@ def loop(stop) -> None:
             with SessionLocal() as db: sweep(db)
         except Exception: log.exception("shop money clock")
 
+from . import money_sending  # noqa: E402  sending days, holds, corrections, payments that came back, questions
 from . import shop_pay_desks, shop_banner_money, code_desk  # noqa: E402,F401  the admin's desks, and the prices of banners
 
 

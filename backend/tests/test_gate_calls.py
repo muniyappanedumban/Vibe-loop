@@ -30,7 +30,7 @@ def _the_shop(client, admin, monkeypatch):
     from app import legal_settings as LS, models as M, models_shop as S, shop_pay as SP
     from app.cache import cache; from app.config_resolver import BASE
     from app.models_shop_drivers import ShopJob
-    for k in ("shop", "shopWallet", "shopDrivers"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("shop", "shopWallet", "shopDrivers", "shopSettle"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear(); monkeypatch.setattr(LS, "business_name", lambda db: "Gate Calls Pvt Ltd")
     r = client.put("/admin/company/account", headers=admin, json={"holder": "Gate Calls Pvt Ltd", "bank": "Sample Bank", "number": "998877665544", "again": "998877665544", "ifsc": "ABCD0123456", "reason": "gate calls"}); assert r.status_code == 202, r.text      # always a second person
     with SessionLocal() as db:
@@ -39,7 +39,7 @@ def _the_shop(client, admin, monkeypatch):
         x = S.ShopSettlement(part_id=p.id, store_id=s.id, amount=100, state="ready", sums={}); j = ShopJob(order_ref=p.id, work="stores", store_id=s.id, driver_id="u3", state="delivered", pay_paise=500, cash_taken=100, over_at=1); db.add_all([x, j, M.KV(ns=SP.BACK, key=p.id, value={"refunds": [{"key": "gate", "gross": 50, "tax": 0, "why": "gate calls", "at": 1, "state": "by hand"}]})]); SP.take(db, "u3", "driver", "penalty", 500, 0, "penalty:gate", "gate calls", "usr_admin", "gate"); db.merge(M.User(id="usr_gatewallet", handle="@gatewallet", name="Gate", email="gatewallet@example.com", password_hash="!")); db.flush(); SP.put(db, "usr_gatewallet", "driver", "add", 300, "gate"); SP.leave(db, "usr_gatewallet", "driver", "usr_gatewallet"); db.commit(); sid, pid, gone = s.id, p.id, [(M.KV, (SP.BACK, p.id)), (ShopJob, j.id), (S.ShopSettlement, x.id), (S.ShopOrderPart, p.id), (S.ShopOrder, o.id), (S.ShopStore, s.id)]
         line = SP.wallet(db, "u3", "driver")[-1]["key"]
     try:
-        for desk, rid, action, v in (("fees", "new", "add", {"kind": "checking", "amount": 5000}), ("banner-prices", "new", "add", {"unit": "day", "amount": 10000}), ("wallets", "driver:u3", "back", {"line": line, "amount": 100}), ("wallets", "driver:usr_gatewallet", "sent", {"ref": "UTR-GATE"}), ("to-stores", sid, "sent", {"ref": "UTR-GATE"}), ("to-drivers", "u3", "sent", {"ref": "UTR-GATE"}), ("to-drivers", "u3", "cash", {"ref": "SLIP-GATE", "amount": 100}),
+        for desk, rid, action, v in (("fees", "new", "add", {"kind": "checking", "amount": 5000}), ("banner-prices", "new", "add", {"unit": "day", "amount": 10000}), ("wallets", "driver:u3", "back", {"line": line, "amount": 100}), ("wallets", "driver:usr_gatewallet", "sent", {"ref": "UTR-GATE"}), ("to-stores", sid, "sent", {"ref": "UTR-GATE"}), ("to-stores", sid, "back", {"ref": "UTR-GATE"}), ("to-stores", sid, "fix", {"way": "more", "amount": 100}), ("to-drivers", "u3", "sent", {"ref": "UTR-GATE"}), ("to-drivers", "u3", "cash", {"ref": "SLIP-GATE", "amount": 100}),
                                      ("cash-back", pid, "paid", {"which": "gate", "amount": 50, "by": "loopvib", "how": "cash", "day": SP.PA.dt.datetime.now(SP.PA.IST).date().isoformat()}), ("lift-prices", "bike|TN", "price", {"start": 1000, "least": 100, "most": 900}), ("lift-prices", "bike|TN", "same", {})):
             r = client.post(f"/admin/shop/desks/{desk}/{rid}", headers=admin, json={"action": action, "reason": "gate calls", "values": v}); assert r.status_code in (200, 202), (desk, r.text)
     finally:

@@ -126,6 +126,7 @@ const Wayfinder = lazy(() => import('./pages/Wayfinder').then(m => ({ default: m
 const LearnRouteDesk = lazy(() => import('./pages/LearnRouteDesk').then(m => ({ default: m.LearnRouteDesk })));
 const ExperimentLog = lazy(() => import('./pages/ExperimentLog').then(m => ({ default: m.ExperimentLog })));
 const ShopDelivery = lazy(() => import('./pages/ShopDelivery').then(m => ({ default: m.ShopDelivery })));
+const BookingsAll = lazy(() => import('./pages/BookingsAll').then(m => ({ default: m.BookingsAll })));
 const ShopDispatch = lazy(() => import('./pages/ShopDispatch').then(m => ({ default: m.ShopDispatch })));
 const EarlyAccess = lazy(() => import('./pages/EarlyAccess').then(m => ({ default: m.EarlyAccess })));
 const SmartFilters = lazy(() => import('./pages/SmartFilters').then(m => ({ default: m.SmartFilters })));
@@ -251,6 +252,7 @@ const AppFeedbackPage = lazy(() => import('./pages/AppFeedback').then(m => ({ de
 const EarnBooksPage = lazy(() => import('./pages/EarnBooks').then(m => ({ default: m.EarnBooksPage })));
 const ChannelsPage = lazy(() => import('./pages/Channels').then(m => ({ default: m.ChannelsPage })));
 const LocationPage = lazy(() => import('./pages/Location').then(m => ({ default: m.LocationPage })));
+const VibeMapPage = lazy(() => import('./pages/VibeMap').then(m => ({ default: m.VibeMapPage })));
 const TravelPage = lazy(() => import('./pages/Travel').then(m => ({ default: m.TravelPage })));
 const MakerPage = lazy(() => import('./pages/Maker').then(m => ({ default: m.MakerPage })));
 const VitalsPage = lazy(() => import('./pages/Vitals').then(m => ({ default: m.VitalsPage })));
@@ -317,6 +319,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['appfeedback', 'App Feedback'],
   ['location', 'Map and location'],
   ['travel', 'Places and travel'],
+  ['vibemap', 'VibeMap control centre'],
   ['maker', 'Design and Story maker'],
   ['announcements', 'Announcements'],
   ['campaigns', 'Campaigns'],
@@ -420,6 +423,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['explog', 'Experiment Log'],
   ['shopdelivery', 'Shop Delivery'],
   ['shopdispatch', 'Dispatch Desk'],
+  ['bookall', 'Bookings, food and rides'],
   ['shop', 'Shop'],
   ['earlyaccess', 'Early Access'],
   ['reach', 'Vibe Reach'],
@@ -504,6 +508,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   learnroute: 'content.read',
   explog: 'config.read',
   shopdelivery: 'config.read',
+  bookall: 'shop_stores.read|shop_help.read|shop_drivers.read|config.read|support.read',
   shop: 'config.read|shop_stores.read|shop_drivers.read|shop_money.read|shop_help.read',
   earlyaccess: 'config.read',
   reach: 'marketing.read',
@@ -646,6 +651,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfeedback: 'analytics.read',
   location: 'privacy.read',
   travel: 'config.read',
+  vibemap: 'config.read',
   maker: 'config.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -3364,6 +3370,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   explog: ExperimentLog,
   shopdelivery: ShopDelivery,
   shopdispatch: ShopDispatch,
+  bookall: BookingsAll,
   shop: () => <><ShopDesk /><ShopStarter /><LiftQueuePlaces /><HelperSkillsSeen /><TravelPhrases /><TripFactsTables /></>,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
@@ -3437,6 +3444,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   limits: LimitsPage,
   location: LocationPage,
   travel: TravelPage,
+  vibemap: VibeMapPage,
   maker: MakerPage,
   moderation: Moderation,
   connections: ConnectionsDesk,

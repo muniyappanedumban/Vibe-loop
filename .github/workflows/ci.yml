@@ -112,7 +112,13 @@ jobs:
       - run: alembic upgrade head
       # The golden video tests (stitch, cutroom, render) need the real ffmpeg; without it they skip with a reason (local runs).
       - name: ffmpeg for the video tests
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y ffmpeg   # ffmpeg is in Ubuntu itself; the Microsoft list is not needed and sometimes answers 403
+        timeout-minutes: 8      # 27 Dec: it hung for 25 minutes on one machine; now each try is cut off and made again
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          get() { sudo timeout -k 10 150 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+          for _ in 1 2; do get update && get install -y ffmpeg && break; sudo dpkg --configure -a; done
+          ffmpeg -version | head -1
+          # ffmpeg is in Ubuntu itself; the Microsoft list is not needed and sometimes answers 403
       - name: pytest (this shard's files)
         env: { SHARD: "${{ matrix.shard }}" }
         run: |

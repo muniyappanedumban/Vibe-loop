@@ -97,7 +97,7 @@ export const plainChoice = (o: unknown): string => { const s = String(o); return
 export const keyInWords = words;
 const SHORT = new Set(['kyc', 'gst', 'tds', 'tcs', 'upi', 'sms', 'otp', 'cod', 'emi', 'pan', 'url', 'qr', 'pdf', 'csv', 'id', 'ip', 'cpc', 'cpm', 'cpv', 'cpl', 'cpa', 'cpi', 'ctr', 'nps', 'sla', 'dpdp', 'tv', 'vip', 'api', 'sac', 'hsn', 'b2b', 'b2c', 'faq', 'pin', 'cpu', 'gpu']);
 const SAID: Record<string, string> = { upi_direct: 'Our own UPI ID',
-  razorpay: 'Razorpay', phonepe: 'PhonePe', paytm: 'Paytm', cashfree: 'Cashfree', google_play: 'Google Play', app_store: 'App Store', rji: 'RAJI', raji: 'RAJI', loopvib: 'LoopVib', adworks: 'Paid ads',
+  razorpay: 'Razorpay', phonepe: 'PhonePe', paytm: 'Paytm', cashfree: 'Cashfree', google_play: 'Android app store', app_store: 'iPhone app store', rji: 'RAJI', raji: 'RAJI', loopvib: 'LoopVib', adworks: 'Paid ads',
   owner: 'Owner', super_admin: 'Platform admin', ops_admin: 'Operations admin', devops_admin: 'Server admin', read_only: 'Read only', in_app: 'In the app', opt_in: 'Said yes', opt_out: 'Said no', na: 'Does not apply', ok: 'OK',
 };
 const ID = /^(?:usr|org|ord|sub|cmp|adv|post|conv|plan|pay|inv|tkt)_/;

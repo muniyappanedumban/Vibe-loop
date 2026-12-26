@@ -40,13 +40,11 @@ ONLY = {                                        # file -> (the one word it may u
     "backend/app/raji_why.py": ("reels", "a word people type to say what doesn't work (matched, never shown)"),
     "backend/app/share_page.py": ("twitter", "twitter:* meta tags (web standard)"),
 }
-# Owner's yes, 26 Dec: a person connects their OWN account in these apps, or shows a button to their own chat there. The app has to be named, or nobody knows which account it is.
-OWN_ACCOUNT = {f: ("telegram", "instagram", "facebook", "youtube", "whatsapp") for f in ("mobile/src/ideas/Post.tsx", "mobile/src/ideas/Hooks.tsx", "admin/src/pages/OtherApps.tsx", "backend/app/post_tools.py", "backend/app/ideas26.py",
-    "backend/app/cross_post.py", "backend/app/cross_more.py", "backend/app/cross_net.py", "backend/app/erase_extra.py", "backend/app/data/switch_lines.json", "backend/app/data/feature_inventory.json", "backend/app/i18n_packs/_app_strings.json")}
+# Owner, 27 Dec 2026: "other app names also remove completely". The apps a person links or shares to have plain names now (Photo app, Video site, Chat app); these files only know the real names inside.
+OWN_ACCOUNT = {f: ("telegram", "instagram", "facebook", "youtube", "whatsapp") for f in ("admin/src/pages/OtherApps.tsx", "mobile/src/ideas/Post.tsx", "backend/app/post_tools.py", "backend/app/ideas26.py",
+    "backend/app/cross_post.py", "backend/app/cross_more.py", "backend/app/cross_net.py")}
 OWN_ACCOUNT["backend/app/cross_net.py"] += ("reels", "messenger")      # words of the other side's interface, never shown
-# Owner's own words, 26 Dec 2026, about 21:10, to vibeloop2: "also  other platform based share and post also admin control based admin on off based only ..now its showing dfalult
-# instagram whatsapp and youtube we need admin control base users only add this also completly ..with RAJI 1.0 also". Only the three apps named there, only where sharing and RAJI name them.
-SHARE_LIST = {"mobile/src/lib/shareApps.ts": ("instagram", "whatsapp", "youtube"), "backend/app/rji_chat.py": ("instagram", "youtube", "whatsapp")}
+SHARE_LIST = {"mobile/src/lib/shareApps.ts": ("instagram", "whatsapp", "youtube"), "backend/app/rji_chat.py": ("instagram", "youtube", "whatsapp")}      # ids, and words people type to RAJI
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
 }
@@ -82,3 +80,27 @@ def test_pending_list_only_shrinks():
     found = set(hits())
     stale = PENDING - found
     assert not stale, f"renamed already: remove from PENDING {sorted(stale)}"
+
+
+# Owner, 27 Dec 2026: no map maker, app store or payment app by name where people read. MAY: the one page the map data's licence (ODbL) asks for, and pages of ours for staff keys.
+MORE = re.compile(r"""(['"`>])([^'"`<>\n]*?(?:OpenStreetMap|Google Maps|Google Play|\bPlay Store|\bApp Store|Mapbox)[^'"`<>\n]*)""")
+MAY = {
+    "landing/src/pages/PlayPages.tsx": "the licence page: it must name the makers of the map data", "landing/src/content/company.ts": "the kind of a link, never shown", "landing/src/seo/structured.ts": "the kind of a link, never shown",
+    "landing/src/components/ProductCard.tsx": "the kind of a link, never shown", "backend/app/feature_registry.py": "names of switches for staff", "mobile/src/components/LocationPicker.tsx": "their terms ask for the name beside an answer of theirs (needs a key we don't have)",
+    "backend/app/i18n_packs/_app_strings.json": "the translators' copy of the app's words, made again from mobile/src at joining",
+}
+STAFF = ("admin/", "backend/app/providers/", "backend/app/data/feature_inventory.json", "backend/app/data/switch_lines.json", "backend/app/data/admin_", "backend/app/routes_", "backend/app/owner_setup.py", "backend/app/vibemap.py", "backend/app/play_billing.py",
+         "backend/app/settings_health.py", "backend/app/job_control.py", "backend/app/shop_opening.py", "backend/app/join_fee.py", "backend/app/export_kv.py")
+
+def test_no_map_store_or_payment_app_names_for_people():
+    bad = {}
+    for d in ("mobile/src", "web/src", "landing/src", "backend/app"):
+        for p in (ROOT / d).rglob("*"):
+            rel = p.relative_to(ROOT).as_posix()
+            if p.suffix not in EXT or "node_modules" in rel or ".test." in rel or rel in MAY or rel.startswith(STAFF): continue
+            text = p.read_text(encoding="utf-8", errors="ignore")
+            if p.suffix == ".py": text = re.sub(r'(?ms)^\s*""".*?"""', "", text)      # what a file or a function says about itself
+            for ln in text.splitlines():
+                if re.match(r"\s*(//|#|\*|/\*)", ln): continue
+                for m in MORE.finditer(re.sub(r"(^|\s)(//|# ).*$", "", ln) if p.suffix != ".json" else ln): bad.setdefault(rel, []).append(m.group(2)[:90])
+    assert not bad, f"names of other companies (owner, 27 Dec): {bad}"

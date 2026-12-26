@@ -205,8 +205,8 @@ def _write(db: Session, a: M.User, b: Brand, x: CardIn) -> dict:
     if x.kind not in KINDS: raise HTTPException(400, "Choose a kind from the list")
     links = {k: _safe(db, u) if (u := getattr(x, k).strip()) else "" for k in PLACES}
     if not any(links.values()): raise HTTPException(400, "Add at least one address")
-    if links["android"] and store_kind(links["android"]) != "play_store": raise HTTPException(400, "For Android use the app's page in the Play Store")
-    if links["ios"] and store_kind(links["ios"]) != "app_store": raise HTTPException(400, "For iPhone use the app's page in the App Store")
+    if links["android"] and store_kind(links["android"]) != "play_store": raise HTTPException(400, "For Android use the app's app store page for Android")
+    if links["ios"] and store_kind(links["ios"]) != "app_store": raise HTTPException(400, "For iPhone use the app's app store page for iPhone")
     if bad := [s for s in x.states if s.upper() not in {c for c, *_ in STATES}]: raise HTTPException(400, f"Unknown state: {bad[0][:20]}")
     if x.until and x.until <= (x.start or 0): raise HTTPException(400, "The end is before the start")
     for url in filter(None, [x.picture, *x.pictures]):
@@ -251,11 +251,11 @@ def desk_part(db: Session, b: Brand) -> dict:
     v = _of(b, db.get(M.KV, (NS, b.id))); st = v.get("state") or "none"; links = v.get("links") or {}; ch = v.get("checks") or {}; pics = v.get("pictures") or []; own = v.get("kind") and v.get("by")
     f = lambda key, name, value=None, kind="text", must=False, note="", **k: {"key": key, "name": name, "kind": kind, "must": must, "note": note, "value": value, **k}      # noqa: E731
     fields = [f("kind", "Kind", v.get("kind") if own else None, "choice", True, choices=[[k, n] for k, n in KINDS.items()]), f("what", "What they sell, in a few words", v.get("what"), must=True), f("web", "Website", links.get("web") or b.website, note="One address is enough: website or app page"),
-              f("android", "Their page in the Play Store", links.get("android")), f("ios", "Their page in the App Store", links.get("ios")), f("about", "More about them", v.get("about")), f("picture", "Picture", v.get("picture"), "paper", note="One you may use"),
+              f("android", "Their app store page for Android", links.get("android")), f("ios", "Their app store page for iPhone", links.get("ios")), f("about", "More about them", v.get("about")), f("picture", "Picture", v.get("picture"), "paper", note="One you may use"),
               *(f(f"pic{i + 1}", f"One more picture, {i + 1}", pics[i] if i < len(pics) else None, "paper") for i in range(3)), f("states", "Only in these states", ", ".join(v.get("states") or []) or None, note="Like TN, KA. Empty: all India"),
               f("from", "From", _date(v.get("from")), "date"), f("until", "Last day", _date(v.get("until")), "date"), f("order", "Place in the list", v.get("order"), "number", note="A smaller number stands higher")]
     said = lambda k: (ch.get(k) or {}).get("state") if (ch.get(k) or {}).get("url") == links[k] else None      # noqa: E731
-    return {"tags": [STATE[st]], "pictures": [x for x in (v.get("picture"), *pics) if x], "facts": [["Kind", "", KINDS.get(v.get("kind"), "Not set")], ["What", "", v.get("what") or "Not set"], *([n, {"gone": "The page is gone: not shown", "ok": "The page answers"}.get(said(k), "Not looked at yet"), links[k]] for k, n in (("web", "Website"), ("android", "Play Store"), ("ios", "App Store")) if links.get(k)),
+    return {"tags": [STATE[st]], "pictures": [x for x in (v.get("picture"), *pics) if x], "facts": [["Kind", "", KINDS.get(v.get("kind"), "Not set")], ["What", "", v.get("what") or "Not set"], *([n, {"gone": "The page is gone: not shown", "ok": "The page answers"}.get(said(k), "Not looked at yet"), links[k]] for k, n in (("web", "Website"), ("android", "Android app"), ("ios", "iPhone app")) if links.get(k)),
                       ["Where", "", ", ".join(v.get("states") or []) or "All India"], ["Days", "", f"{_date(v.get('from')) or 'At once'} to {_date(v.get('until')) or 'until you stop it'}"], ["Written by", "", v.get("by") or ""]] if v else [],
             "actions": [*([{"key": "yes", "name": "Yes, show this card", "seen": str(v.get("at"))}] if st in ("waiting", "stopped") and v.get("at") else []), {"key": "card", "name": "Change the card" if own else "Write the card", "fields": fields}, *([{"key": "look", "name": "Look at its pages now"}] if links else []), *([{"key": "stop", "name": "Stop the card", "danger": True}] if st in ("on", "waiting") else [])]}
 

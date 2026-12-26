@@ -208,6 +208,13 @@ def budget_gate(b: BudgetIn, a: M.User = Depends(RULE), db: Session = Depends(ge
     if b.total * MILLI < v.get("spent", 0): raise HTTPException(409, "More than this has been earned already")
     r.value = {"spent": v.get("spent", 0), "title": b.title, "source": b.source, "total": b.total, "from": b.from_, "to": b.to}; audit(db, a.handle, "income.budget", f"{b.name}: {v} -> {r.value} · {b.reason}"[:900]); db.commit(); return {"name": b.name, **r.value}
 
+def _choices(db: Session) -> dict[str, list[dict]]:
+    """What "for whom" can be, for the desk's lists and for the check of a new amount."""
+    from .creator_rewards import plan as rewards
+    from .geo_india import STATES as INDIA
+    return {"place": sorted(({"id": c, "name": n} for c, n, *_ in INDIA), key=lambda x: x["name"]), "plan": [{"id": i, "name": n} for i, n in db.execute(select(M.Plan.id, M.Plan.name).order_by(M.Plan.name))],
+            "level": [{"id": x["id"], "name": x.get("name") or x["id"]} for x in rewards(db)["levels"]]}
+
 class RateIn(In):
     source: str = Field(max_length=14); who: Literal["campaign", "person", "group", "level", "plan", "place", "everyone"] = "everyone"; whoId: str = Field("", max_length=60); kind: Literal["any", "video", "short", "long", "premium", "post", "story", "live", "watch"] = "any"
     category: str = Field("", max_length=30); amount: int = Field(ge=0, le=100_000_000); from_: int | None = Field(None, alias="from", ge=0); to: int | None = Field(None, ge=0); reason: str = Field(min_length=5, max_length=300)
@@ -215,7 +222,7 @@ def _rate(r: R, now: int) -> dict: return {"id": r.id, "source": r.source, "who"
 @router.get("/admin/income/rates")
 def rates(source: str = "", a: M.User = Depends(RATE), db: Session = Depends(get_db)):
     """Every version, the newest first."""
-    now = M.now_ms(); return {"items": [_rate(r, now) for r in db.scalars(select(R).where(*([R.source == source] if source else [])).order_by(R.starts_at.desc(), R.version.desc()).limit(500))]}
+    now = M.now_ms(); return {"items": [_rate(r, now) for r in db.scalars(select(R).where(*([R.source == source] if source else [])).order_by(R.starts_at.desc(), R.version.desc()).limit(500))], "choices": _choices(db)}
 @router.post("/admin/income/rates")
 def rate(b: RateIn, a: M.User = Depends(RATE), db: Session = Depends(get_db)):
     """A new amount from a moment on, never from before it was agreed. 0: these earn nothing. Views: paise for 1,000. Ads: basis points."""
@@ -227,6 +234,9 @@ def rate(b: RateIn, a: M.User = Depends(RATE), db: Session = Depends(get_db)):
     if b.who == "group":
         from .people_groups import valid
         if not valid(who): raise HTTPException(422, "This group isn't known")
+    if b.who in ("place", "plan", "level"):      # a word nobody has would be saved and never count: a state's name becomes its code
+        who = next((x["id"] for x in _choices(db)[b.who] if who.lower() in (x["id"].lower(), x["name"].lower())), "")
+        if not who: raise HTTPException(422, f"This {'state' if b.who == 'place' else b.who} isn't known. Choose it from the list")
     if b.who == "person":
         if not db.get(M.User, who): raise HTTPException(404, "That person wasn't found")
         if who == a.id: raise HTTPException(403, "Nobody sets their own amount")

@@ -3,7 +3,7 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from fastapi import HTTPException
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from . import models as M, models_shop as S, shop_admin as SA
 from .crypto_store import decrypt, encrypt
 from .leaving import gone_for
@@ -71,19 +71,22 @@ def check_holidays(v) -> list[dict]:
     if not ok: raise HTTPException(422, "Holidays: a first and a last day, at most 30")
     return v
 
-def open_now(s: S.ShopStore, at: int | None = None) -> dict:
-    """{"open", "until", "opensAt"}: the store's own hours and holidays in India's time. No hours filled in: closed, because nobody said when."""
+HOURS_ON = None      # shop_days: f(db, store, date, service) -> the times that count on this date (special days, OFF)
+def open_now(s: S.ShopStore, at: int | None = None, service: str = "") -> dict:
+    """{"open", "until", "opensAt"}: the store's own hours, holidays and special days in India's time. No hours filled in: closed, because nobody said when. service: only what counts for this way."""
     at = at or M.now_ms(); t = datetime.fromtimestamp(at / 1000, IST); now = t.hour * 60 + t.minute; h = s.hours or {}; off = (s.settings or {}).get("holidays") or []; day0 = t.replace(hour=0, minute=0, second=0, microsecond=0)
     free = lambda d: not any(x["from"] <= d.date().isoformat() <= x["to"] for x in off)  # noqa: E731
     if s.state != "open" or (s.settings or {}).get("paperEnded"): return {"open": False, "until": None, "opensAt": None}      # paperEnded: shop_needs.sweep
+    db = object_session(s) if HOURS_ON and isinstance(s, S.ShopStore) else None
+    spans = (lambda d: HOURS_ON(db, s, d.date(), service)) if db is not None else (lambda d: h.get(DAYS[d.weekday()], []) if free(d) else [])  # noqa: E731
     wait = max(at, s.paused_until or 0)
     if wait == at:
         for back in (0, 1):      # today's times, then yesterday's that go past midnight
             d = day0 - timedelta(days=back)
-            for a, b in h.get(DAYS[d.weekday()], []) if free(d) else ():
+            for a, b in spans(d):
                 x, y = _minute(a), _minute(b); y = y + 1440 if y <= x else y
                 if x <= now + back * 1440 < y: return {"open": True, "until": b, "opensAt": None}
-    starts = [int(d.timestamp() * 1000) + _minute(a) * MIN for k in range(32) if free(d := day0 + timedelta(days=k)) for a, b in h.get(DAYS[d.weekday()], []) if int(d.timestamp() * 1000) + (_minute(b) + (1440 if _minute(b) <= _minute(a) else 0)) * MIN > wait]
+    starts = [int(d.timestamp() * 1000) + _minute(a) * MIN for k in range(32) if (d := day0 + timedelta(days=k)) for a, b in spans(d) if int(d.timestamp() * 1000) + (_minute(b) + (1440 if _minute(b) <= _minute(a) else 0)) * MIN > wait]
     return {"open": False, "until": None, "opensAt": max(min(starts), wait) if starts else None}
 
 def seller_gone(db: Session, u: M.User | None, s: S.ShopStore) -> bool:
@@ -152,8 +155,11 @@ def live_rows(db: Session, model, kind_at=("from_at", "until_at")) -> list:
 def fee_rules(db: Session) -> list[dict]:
     """The admin's rules as shop_money reads them. While our GST is off (no number, or the switch), no fee has GST in it: the bill says "No GST was taken", so the price, the books and the bill must agree."""
     from . import gst
-    has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rate = {"gstBps": int(gst.settings(db)["rateBps"] or 0)} if has else {}      # a rule of ours that says no rate has our own one, as the books have
-    return [{**(rate if r.kind not in ("packing", "delivery", "courier", "driver_pay") else {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in live_rows(db, S.ShopFeeRule)]
+    has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rows = live_rows(db, S.ShopFeeRule)
+    from .tax_rules import fee_kind, rate_for
+    rate = {k: {"gstBps": rate_for(db, fee_kind(k)) or 0} for k in {r.kind for r in rows} - {"packing", "pickup", "delivery", "courier", "driver_pay", "table_fee"}} if has else {}      # a rule of ours that says no rate has our own one, as the books have
+    from .fee_more import plain
+    return [{**rate.get(r.kind, {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in plain(db, rows)]
 
 def per_person(rule: dict, code: str | None) -> int | None:
     """How often one person may use an offer. A code that says nothing: once. An offer without a code: no limit."""
@@ -172,7 +178,7 @@ def offers(db: Session, what: str = "shop") -> list[dict]:
     from .code_desk import _lift_rows, given
     out = []; rows = [o for o in live_rows(db, S.ShopOffer) if o.state == "live" and ((o.rule or {}).get("for") or "shop") == what]; gone = given(db, [o.id for o in rows if o.rule.get("budget")])
     for o in rows:
-        room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what == "shop" else len(_lift_rows(db, [o.id]))
+        room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what != "lift" else len(_lift_rows(db, [o.id]))
         sc = {**((o.rule or {}).get("scope") or {}), **({"store": o.store_id} if o.store_id else {})}
         out.append({**o.rule, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "room": room, "left": 0 if room == 0 else None if o.most_uses is None else o.most_uses - used, "by": "store" if o.store_id else "loopvib"})
     return out

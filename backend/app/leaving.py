@@ -10,7 +10,7 @@ DEACT_KEY = "_deactivatedAt"   # routes_deactivate.KEY (a server-owned settings 
 DEACT = "deactivated"      # self-deactivated accounts, beside users like LIST: hidden lists read this, never a scan of users
 WORDS = {"payment": "a payment that isn't finished", "payout": "a payout that isn't finished", "refund": "a refund that isn't finished",
          "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment", "session": "a paid session that hasn't taken place (hold it, or cancel it so the money goes back)",
-         "play": "a Google Play plan that still renews (we are stopping it, so you aren't charged again)"}
+         "play": "an app store plan that still renews (we are stopping it, so you aren't charged again)"}
 
 def leaving(u: M.User | None) -> bool:
     s = (u.settings if u else None) or {}; at = s.get("deleteAt")

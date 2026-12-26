@@ -3,7 +3,7 @@ travelStreets  streets, shops, areas and villages while typing, each with its ar
 travelForYou   places picked for one person, each with its reason; asked once, adults only, off and cleared by the person
 travelAsk      a place asked in plain words (RAJI calls find_places)
 Only the imported open map data is read: no outside service. A detail the data doesn't carry is said to be not known. A point sent here is used for that answer only."""
-import math, re
+import math, re, time
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
@@ -15,7 +15,7 @@ from .security import current_user
 from .travel import Side, TravelPlace
 
 router = APIRouter(tags=["travel"])
-CREDIT = "© OpenStreetMap contributors · India Post open data"
+from .map_shapes import CREDIT      # noqa: E402  the makers are named on our licence page
 WORDS = {"street": "Street", "area": "Area", "restaurant": "Food", "cafe": "Tea and coffee", "fast_food": "Quick food", "hotel": "Hotel", "guest_house": "Guest house", "hostel": "Hostel", "attraction": "Sight", "museum": "Museum", "gallery": "Gallery",
          "viewpoint": "Viewpoint", "peak": "Hill", "hospital": "Hospital", "clinic": "Clinic", "pharmacy": "Medical shop", "police": "Police", "fuel": "Fuel", "charging_station": "EV charging", "atm": "ATM", "bank": "Bank", "toilets": "Toilet",
          "drinking_water": "Drinking water", "library": "Library", "community_centre": "Community hall", "bus_station": "Bus stand", "station": "Railway station", "metro": "Metro station", "ferry_terminal": "Boat jetty", "aerodrome": "Airport",
@@ -75,8 +75,9 @@ def _at(lat: float | None, lng: float | None): return (lat, lng) if lat is not N
 def search(q: str = Query(min_length=2, max_length=60), lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180), side: Side = "glow",
            u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     T._need(db, u, "travelMap", side); T._need(db, u, "travelStreets", side)
-    at = _at(lat, lng); rows = lookup(db, u, q, at, side); rows += [v for v in villages(db, u, q, at, side) if not any(r["name"].lower() == v["name"].lower() and r["kind"] == "area" for r in rows)]
-    return {"found": rows, "source": CREDIT}
+    t0 = time.perf_counter(); at = _at(lat, lng); rows = lookup(db, u, q, at, side); rows += [v for v in villages(db, u, q, at, side) if not any(r["name"].lower() == v["name"].lower() and r["kind"] == "area" for r in rows)]
+    from .vibemap import counted
+    counted("search", True, (time.perf_counter() - t0) * 1000); return {"found": rows, "source": CREDIT}
 
 
 LANDMARKS = ("station", "metro", "bus_station", "hospital", "mall", "attraction", "marketplace", "cinema", "park", "library", "bank")

@@ -8,7 +8,7 @@ import httpx
 GRAPH, THREADS, GOOGLE, TG = "https://graph.facebook.com", "https://graph.threads.net", "https://www.googleapis.com", "https://api.telegram.org"
 HOSTS = frozenset({"graph.facebook.com", "graph.threads.net", "www.googleapis.com", "oauth2.googleapis.com", "api.telegram.org"})
 WAIT = httpx.Timeout(20.0)
-NAMES = {"telegram": "Telegram", "instagram": "Instagram", "facebook": "Facebook Page", "threads": "Threads", "youtube": "YouTube"}
+NAMES = {"telegram": "Channel app", "instagram": "Photo app", "facebook": "Social page", "threads": "Short posts app", "youtube": "Video site"}
 OAUTH = {
     "facebook": {"auth": "https://www.facebook.com/{v}/dialog/oauth", "token": GRAPH + "/{v}/oauth/access_token", "scope": "pages_show_list,pages_manage_posts,pages_read_engagement,pages_manage_engagement,pages_read_user_content,pages_messaging"},
     "instagram": {"auth": "https://www.facebook.com/{v}/dialog/oauth", "token": GRAPH + "/{v}/oauth/access_token", "scope": "pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_messages"},
@@ -131,7 +131,7 @@ def send(svc: str, cfg: dict, tok: dict, to: dict, text: str, link: str, pic: st
         else: i = ask("POST", f"{GRAPH}/{v}/{part(to['id'])}/feed", data={"message": text.strip() or link, "link": link, **t})["id"]
         return {"id": i, "url": f"https://www.facebook.com/{i}"}
     if svc == "instagram":
-        if not (pic or video): raise Refused("Instagram takes only a photo or a video")
+        if not (pic or video): raise Refused("The photo app takes only a photo or a video")
         t = {"access_token": to["token"]}; c = ask("POST", f"{GRAPH}/{v}/{part(to['id'])}/media", data={**({"media_type": "REELS", "video_url": video} if video else {"image_url": pic}), "caption": w, **t})["id"]
         _ready(f"{GRAPH}/{v}/{part(c)}", {"fields": "status_code", **t}, "status_code", tries, pause)
         i = ask("POST", f"{GRAPH}/{v}/{part(to['id'])}/media_publish", data={"creation_id": c, **t})["id"]; return {"id": i, "url": ask("GET", f"{GRAPH}/{v}/{part(i)}", params={"fields": "permalink", **t}).get("permalink")}
@@ -140,12 +140,12 @@ def send(svc: str, cfg: dict, tok: dict, to: dict, text: str, link: str, pic: st
         c = ask("POST", f"{THREADS}/v1.0/{part(to['id'])}/threads", data={**kind, "text": w, **t})["id"]
         if video or pic: _ready(f"{THREADS}/v1.0/{part(c)}", {"fields": "status", **t}, "status", tries, pause)
         i = ask("POST", f"{THREADS}/v1.0/{part(to['id'])}/threads_publish", data={"creation_id": c, **t})["id"]; return {"id": i, "url": ask("GET", f"{THREADS}/v1.0/{part(i)}", params={"fields": "permalink", **t}).get("permalink")}
-    if not path: raise Refused("YouTube takes only a video")
+    if not path: raise Refused("The video site takes only a video")
     h = {"Authorization": f"Bearer {tok['token']}"}; size = os.path.getsize(path)
     j = ask("POST", f"{GOOGLE}/upload/youtube/v3/videos", params={"uploadType": "resumable", "part": "snippet,status"}, headers={**h, "X-Upload-Content-Length": str(size), "X-Upload-Content-Type": "video/*"},
             json={"snippet": {"title": (title or "LoopVib").replace("<", "").replace(">", "")[:100], "description": w.replace("<", "").replace(">", "")}, "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}})
     up = {k.lower(): x for k, x in j["_headers"].items()}.get("location") or ""
-    if not up.startswith(GOOGLE + "/"): raise Refused("YouTube did not open the upload", again=True)
+    if not up.startswith(GOOGLE + "/"): raise Refused("The video site did not open the upload", again=True)
     with open(path, "rb") as f: i = ask("PUT", up, content=f, headers={**h, "Content-Length": str(size)}, timeout=httpx.Timeout(600.0))["id"]
     return {"id": i, "url": f"https://youtu.be/{i}"}
 

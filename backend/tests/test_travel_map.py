@@ -308,7 +308,7 @@ def test_the_map_has_its_own_name_from_the_admin(client, riya, admin, on):
     assert client.get("/travel/map", headers=riya).json()["mapName"] == "VibeMap"
     assert client.put("/admin/kv/settings/mapTiles", headers=admin, json={"on": True, "url": "https://tiles.example/{z}/{x}/{y}.png", "credit": "© OpenStreetMap contributors", "name": "  Our   Map  "}).status_code == 200
     cache.clear(); m = client.get("/travel/map", headers=riya).json()
-    assert m["mapName"] == "Our Map" and m["tiles"]["credit"] == "© OpenStreetMap contributors" and m["tiles"]["name"] == "Our Map"      # the credit always travels with the map
+    assert m["mapName"] == "Our Map" and m["tiles"]["credit"] == "Map data credits: loopvib.com/licences" and m["tiles"]["name"] == "Our Map"      # the credit always travels with the map
     with SessionLocal() as db: assert map_tiles(db)["name"] == "Our Map"
 
 

@@ -121,7 +121,7 @@ export function TwoFactor({ navigation }: any) {
         ) : !setup ? (
           <Card>
             <Text style={T.h3}>{$t("app.screens.Security.protect_your_id", "Protect your @ID")}</Text>
-            <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.Security.after_your_email_code_you_ll_also_enter_", "After your email code, you'll also enter a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy…).")}</Text>
+            <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.Security.after_your_email_code_you_ll_also_enter_", "After your email code, you'll also enter a 6-digit code from an authenticator app.")}</Text>
             <Btn title={busy ? 'Starting…' : 'Set up two-factor'} icon="lock" disabled={busy} onPress={start} />
           </Card>
         ) : (
