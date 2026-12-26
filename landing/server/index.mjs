@@ -9,7 +9,7 @@
 // Env: PORT, HOST, DIST_DIR, DATA_DIR, VIBELOOP_API_ORIGIN, CONTACT_WEBHOOK_URL, ALLOWED_ORIGINS (comma list), TRUST_PROXY=1
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { readFile, appendFile, mkdir, open } from 'node:fs/promises';
+import { readFile, appendFile, mkdir, open, rename, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, join, normalize, resolve } from 'node:path';
 import { brotliCompressSync, gzipSync, constants as zc } from 'node:zlib';
@@ -31,7 +31,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const COMPRESSIBLE = /^(text\/|application\/(json|xml|manifest)|image\/svg)/;
 
 // ---------- contact validation (mirrors src/lib/validation.ts) ----------
-const TOPICS = new Set(['support', 'creators', 'business', 'advertising', 'safety', 'press', 'other']);
+export const TOPICS = new Set(['support', 'creators', 'business', 'advertising', 'safety', 'press', 'partners', 'other']);      // the same list as the form's (tests/server/contact_topics.test.mjs)
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function validateContact(b) {
   const e = {};
@@ -123,6 +123,33 @@ export function proxyTarget(path, apiOrigin) {
   return out;
 }
 
+// The answers every visitor gets alike, on every page. Asked once for all of them and kept 15 seconds, so a busy day asks our API a few times a minute and
+// not once per visitor. While the API restarts or fails, the last good answer (at most 10 minutes old) stays. A signed-in request is never answered from here.
+export const SHARED = ['/app-config', '/web-properties', '/plain-names', '/legal/company', '/public/legal', '/_site/apps.json', '/public/taglines?place=website', '/public/help/ask/status'];
+const SHARED_MS = 15_000, LAST_GOOD_MS = 10 * 60_000, PAUSE_MS = 5_000;      // PAUSE: after a failure nobody waits for the next try
+const answers = new Map();      // address → { last, good, failed, asking }
+export const _resetShared = () => answers.clear();
+/** The website reads two things from the app's settings: the assistant's words, and which switches are on. The whole answer is 130 KB; this is 8. */
+export function smallConfig(text) {
+  try { const j = JSON.parse(text); return JSON.stringify({ assistant: j.assistant, features: Object.fromEntries(Object.entries(j.features ?? {}).filter(([, v]) => v === true)) }); } catch { return text; }
+}
+async function askShared(address, cfg) {
+  const r = await fetch(proxyTarget(address, cfg.apiOrigin), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+  const text = await r.text();
+  return { at: Date.now(), status: r.status, type: r.headers.get('content-type') || 'application/json', text: r.ok && address === '/app-config' ? smallConfig(text) : text };
+}
+export async function sharedAnswer(address, cfg, now = Date.now()) {
+  const k = `${cfg.apiOrigin} ${address}`; const a = answers.get(k) ?? {}; answers.set(k, a);
+  if (a.last && now - a.last.at < SHARED_MS) return a.last;
+  const lastGood = () => (a.good && now - a.good.at < LAST_GOOD_MS ? a.good : null);
+  if (a.failed && now - a.failed < PAUSE_MS) return lastGood();
+  a.asking ??= askShared(address, cfg).finally(() => { a.asking = null; });
+  let got = null; try { got = await a.asking; } catch { /* no answer */ }
+  if (!got || got.status >= 500 || got.status === 429 || !/json/.test(got.type)) { a.failed = now; return lastGood(); }
+  a.last = got; a.failed = 0; if (got.status < 300) a.good = got;
+  return got;
+}
+
 async function proxyApi(req, res, cfg) {
   if (!cfg.apiOrigin) return json(res, 503, { detail: 'LoopVib accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
@@ -132,6 +159,11 @@ async function proxyApi(req, res, cfg) {
   if (part && await sectionOff(cfg, part)) { req.resume(); return json(res, 404, { detail: 'Not found' }); }
   const target = proxyTarget(path, cfg.apiOrigin);
   if (!target) return json(res, 404, { detail: 'Not found' });
+  if (req.method === 'GET' && !req.headers.authorization && SHARED.includes(path)) {
+    const a = await sharedAnswer(path, cfg);
+    if (!a) return json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' });
+    res.writeHead(a.status, { 'Content-Type': a.type, 'Cache-Control': 'no-store' }); return res.end(a.text);
+  }
   const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
   if (req.headers.authorization) headers.authorization = req.headers.authorization;
   const fwd = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { method: req.method, headers, timeout: 15_000 }, r => {
@@ -215,10 +247,18 @@ export const PRODUCTS = {
   adsApp: [],
   adsWeb: [],
   statePages: ['/in'],      // next phase 57: one page per state, OFF
+  // Pages with a switch of their own, all OFF. Before 26 Dec they answered 200 with "We couldn't find that page" and stood in the sitemap.
+  compare: ['/compare'],
+  press: ['/press'],
+  status: ['/status'],
+  accessibility: ['/accessibility'],
+  stories: ['/stories'],
+  partners: ['/partners'],
+  enterprise: ['/enterprise'],
 };
 // Owner 19 Dec: "admin off, not shown; not shown by default". Until the API has answered once, every product behind a main switch is
 // treated as OFF (its pages 404 and leave the sitemap); after that the last answer stays, as before.
-const CLOSED = () => ({ at: 0, pages: Object.values(PRODUCTS).flat().map(x => x.slice(1)), off: [], gone: Object.keys(PRODUCTS) });
+const CLOSED = () => ({ at: 0, pages: Object.values(PRODUCTS).flat().map(x => x.slice(1)), staff: [], off: [], gone: Object.keys(PRODUCTS) });
 let hidden = CLOSED();
 /** Is this address inside one of the hidden pages ("features" hides "/features/hush", "features/raji" only itself)? */
 export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').replace(/\\/g, '/').replace(/\/index\.html$/i, ''); return pages.some(h => p === h || p.startsWith(h + '/')); };
@@ -226,9 +266,11 @@ export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').r
 export async function sectionOff(cfg, part, now = Date.now()) { await hiddenPages(cfg, now); return hidden.off.includes(part); }
 export async function hiddenPages(cfg, now = Date.now()) {
   // No admin address set (a build check or a copy without the app): the build's own pages are shown. With one set, nothing of a product shows until it answers.
-  if (!cfg.apiOrigin) { if (!hidden.at) hidden = { at: 1, pages: [], off: [], gone: [] }; return hidden.pages; }
+  if (!cfg.apiOrigin) { if (!hidden.at) hidden = { at: 1, pages: [], staff: [], off: [], gone: [] }; return hidden.pages; }
   if (now - hidden.at < 60_000) return hidden.pages;
-  hidden.at = now;
+  const first = !hidden.at; hidden.at = now;
+  if (first) await remembered(cfg);
+  let known = false;
   try {
     const r = await fetch(`${cfg.apiOrigin}/web-properties`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
     const j = r.ok ? await r.json() : null; const l = Array.isArray(j) ? j.find(x => x?.key === 'landing')?.look : null;
@@ -236,12 +278,30 @@ export async function hiddenPages(cfg, now = Date.now()) {
     if (r.ok) {
       hidden.off = (Array.isArray(p?.off) ? p.off : []).filter(x => typeof x === 'string' && SECTIONS.includes(x));
       hidden.gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter(x => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
-      hidden.pages = [...(Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x)), ...hidden.off.filter(x => SECTION_PAGES.includes(x)), ...hidden.gone.flatMap(k => PRODUCTS[k]).map(x => x.slice(1))];
+      hidden.staff = (Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x));
+      hidden.pages = pagesOf(hidden); known = true;
+      await remember(cfg);
     }
   } catch { /* the last answer stays */ }
+  if (!known) hidden.at = now - 55_000;      // no answer: asked again in 5 seconds, not in a minute
   return hidden.pages;
 }
-export const _resetHidden = () => { hidden = CLOSED(); };
+const pagesOf = h => [...h.staff, ...h.off.filter(x => SECTION_PAGES.includes(x)), ...h.gone.flatMap(k => PRODUCTS[k]).map(x => x.slice(1))];
+/** The last answer, kept in DATA_DIR. A release starts this website and the API together, and the API takes longer: without it every product page answered
+ *  "not found" until the API was up, to visitors and to search engines. Names we don't know are left out, as in an answer from the API. */
+const KEPT = 'last-switches.json'; let written = '';
+async function remembered(cfg) {
+  try {
+    const k = JSON.parse(await readFile(join(cfg.dataDir, KEPT), 'utf8')); const list = (v, ok) => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && ok(x));
+    if (!Array.isArray(k?.gone) || !Array.isArray(k.off) || !Array.isArray(k.staff)) return;
+    hidden.staff = list(k.staff, x => HIDEABLE.includes(x)); hidden.off = list(k.off, x => SECTIONS.includes(x)); hidden.gone = list(k.gone, x => Object.hasOwn(PRODUCTS, x)); hidden.pages = pagesOf(hidden);
+  } catch { /* nothing kept yet: every product stays closed until the first answer */ }
+}
+async function remember(cfg) {
+  const text = JSON.stringify({ staff: hidden.staff, off: hidden.off, gone: hidden.gone }); if (text === written || !cfg.dataDir) return;
+  try { await mkdir(cfg.dataDir, { recursive: true }); const to = join(cfg.dataDir, KEPT), part = `${to}.${process.pid}`; await writeFile(part, text, { mode: 0o600 }); await rename(part, to); written = text; } catch { /* a read-only copy: asked again after the next restart */ }
+}
+export const _resetHidden = () => { hidden = CLOSED(); written = ''; };
 /** sitemap.xml without the hidden pages' entries. */
 const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */

@@ -100,13 +100,20 @@ def landing_off(db: Session) -> list[str]:
     from .realtime import feature
     return [part for part, k in LANDING_PARTS.items() if feature(db, None, k) is False]
 
+# Pages of the website with a switch of their own, all OFF. Off, the page answers "not found" and leaves the sitemap.
+LANDING_PAGES = {"compare": "landingCompare", "press": "landingPress", "status": "landingStatus", "accessibility": "landingA11y", "stories": "landingStories", "partners": "landingPartners"}
+
+
 def landing_modules_off(db: Session) -> list[str]:
     """The products the admin has switched off (the main switches, and My Day). The public website then doesn't show them: no menu entry, card,
     picture or page. "ads" = neither the app's Ads Manager nor its website is on."""
     from . import config_resolver as R
     cfg = R.resolve(db, None); f, m = cfg["features"], cfg["modules"]; web = live(state(db).get("adsPortal") or {"enabled": False, "url": None}); app = f.get("adsManagerApp") is True
     on = {"glow": m.get("social") is True, "hush": m.get("chat") is True, "raji": f.get("rji") is True, "myDay": f.get("myDay") is True,
-          "ads": app or web, "adsApp": app, "adsWeb": web, "statePages": f.get("statePages") is True}
+          "ads": app or web, "adsApp": app, "adsWeb": web, "statePages": f.get("statePages") is True, "enterprise": landing_enterprise(db), **{page: f.get(k) is True for page, k in LANDING_PAGES.items()}}
+    if on["stories"]:      # on, but staff typed no story yet: there is nothing to show
+        from .site_look import shown
+        on["stories"] = any("|" in line for line in str(((shown(db, "landing") or {}).get("texts") or {}).get("stories") or "").splitlines())
     return [k for k, v in on.items() if not v]
 
 def landing_enterprise(db: Session) -> bool:

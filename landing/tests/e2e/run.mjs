@@ -1,4 +1,4 @@
-// End-to-end journeys against the BUILT site (npm run build && npm run preview). Usage: node tests/e2e/run.mjs [baseUrl]
+// End-to-end journeys against the BUILT site (npm run build && npm run preview). Usage: node tests/e2e/run.mjs [baseUrl] [words: only the checks with these words in their name]
 // Prints PASS/FAIL per check and writes evidence/e2e-report.json. Exit code 1 if anything failed.
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
@@ -6,14 +6,16 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { ROUTES } from '../../scripts/routes.mjs';
 
 const base = (process.argv[2] || 'http://localhost:5289').replace(/\/$/, '');
+const ONLY = process.argv[3] ?? '';
 const results = [];
 const check = async (name, fn) => {
+  if (!name.includes(ONLY)) return;
   try { const note = await fn(); results.push({ name, status: 'passed', note: note || '' }); console.log('PASS', name, note ? `— ${note}` : ''); }
   catch (e) { results.push({ name, status: 'failed', note: e.message.split('\n')[0] }); console.log('FAIL', name, '—', e.message.split('\n')[0]); }
 };
 const assert = (c, m) => { if (!c) throw new Error(m); };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME ? { channel: process.env.CHROME } : {});      // CHROME=chrome uses the installed Chrome
 const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const consoleErrors = [];
@@ -162,16 +164,18 @@ await check('No broken internal links', async () => {
 });
 
 await check('Accessibility: axe WCAG 2.2 AA on every route (light + dark)', async () => {
-  const issues = [];
-  for (const theme of ['light', 'dark']) {
-    await page.goto(base + '/'); await page.evaluate(t => localStorage.setItem('vl-theme', t), theme);
-    for (const r of ROUTES) {
-      await page.goto(base + r.path);
-      const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-      for (const v of res.violations) issues.push(`${theme} ${r.path}: ${v.id} (${v.nodes.length}) ${v.nodes[0]?.target}`);
+  const issues = [], left = ['light', 'dark'].flatMap(theme => ROUTES.map(r => [theme, r.path]));
+  await Promise.all(Array.from({ length: 4 }, async () => {      // four pages side by side: 200 scans take a quarter of the time
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); const p = await ctx.newPage(); let now = '';
+    for (let next; (next = left.shift());) {
+      const [theme, path] = next;
+      if (theme !== now) { await p.goto(base + '/'); await p.evaluate(t => localStorage.setItem('vl-theme', t), theme); now = theme; }
+      await p.goto(base + path);
+      const res = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+      for (const v of res.violations) issues.push(`${theme} ${path}: ${v.id} (${v.nodes.length}) ${v.nodes[0]?.target}`);
     }
-  }
-  await page.evaluate(() => localStorage.removeItem('vl-theme'));
+    await ctx.close();
+  }));
   assert(!issues.length, issues.slice(0, 8).join(' | ') + (issues.length > 8 ? ` … +${issues.length - 8}` : ''));
   return `${ROUTES.length * 2} page scans, 0 violations`;
 });
@@ -209,7 +213,7 @@ await check('Scroll-reveal: with motion on, every revealed element ends fully vi
   for (const r of ['/', '/about', '/creators', '/products/nxa-ride', '/safety']) {
     await p.goto(base + r);
     const tagged = await p.locator('.reveal').count();
-    await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 300) { window.scrollTo(0, y); await new Promise(res => setTimeout(res, 40)); } });
+    await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 300) { window.scrollTo(0, y); await new Promise(d => requestAnimationFrame(() => requestAnimationFrame(d))); await new Promise(res => setTimeout(res, 40)); } });
     await p.waitForTimeout(900);
     const left = await p.locator('.reveal:not(.is-in)').count();
     if (!tagged || left) hidden.push(`${r}: tagged ${tagged}, still hidden ${left}`);

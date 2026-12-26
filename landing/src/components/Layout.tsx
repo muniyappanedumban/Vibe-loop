@@ -10,6 +10,8 @@ import { brandLine, pathHidden, sectionOff, siteLang, useSiteLook, type SiteLook
 import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
+import { isMissing } from '../lib/missing';
+import { NotFound } from '../pages/Legal';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
 const shows = (look: SiteLook | null) => (to: string) => !pathHidden(look, to);
 
@@ -161,6 +163,10 @@ const FOOT = [
   { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
 ];
 
+/** Pages with a switch of their own (all OFF): in the footer only while the server says the switch is on, so a page that is on can be found. */
+const OWN_SWITCH: [string, string, string][] = [['/compare', 'Why LoopVib', 'landingCompare'], ['/stories', 'Creator stories', 'landingStories'], ['/partners', 'Partner with us', 'landingPartners'], ['/press', 'Press kit', 'landingPress'],
+  ['/accessibility', 'Accessibility', 'landingA11y'], ['/status', 'Is LoopVib working?', 'landingStatus']];
+
 type Fam = { play: string; ios: string; apps: { name: string; url: string }[] };
 /** Owner 15 Dec: the store links and sister apps staff set in admin (App Family). Nothing from the server: the fixed list stays. */
 function useFamily(): Fam | null {
@@ -185,7 +191,7 @@ function Footer({ look }: { look: SiteLook | null }) {
             {brandLine(look, 'brand.tagline') ? <p><strong>{brandLine(look, 'brand.tagline')}</strong></p> : null}
             <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in local groups.</p>
           </div>
-          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib on Google Play'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib on the App Store'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
+          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib on Google Play'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib on the App Store'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : []), ...(col.h === 'Company' ? OWN_SWITCH.filter(x => look?.live?.[x[2]] === true).map(x => [x[0], x[1]]) : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
               <h2>{col.h}</h2>
               <ul>{col.links.map(([to, label]) => <li key={to}>{to.startsWith('https://') ? <a href={to} rel="noopener">{label}</a> : <Link to={to}>{label}</Link>}</li>)}</ul>
@@ -227,7 +233,7 @@ function useReveal(pathname: string) {
 export function Layout() {
   const { pathname, hash } = useLocation();
   const look = useSiteLook();
-  useSeo();
+  useSeo(isMissing(pathname) ? '/__not-found__' : undefined);
   useVisit(pathname);       // page-open total for the admin; counted only while its switch is on
   useAssistantWords();      // the assistant's name and line from the admin, wherever a page prints them
   useEffect(() => {   // after useSeo: staff's words for the home page, and "hide from search" for every page
@@ -250,7 +256,7 @@ export function Layout() {
       <Announcement look={look} />
       <Header look={look} />
       <main id="main" tabIndex={-1}>
-        <Outlet />
+        {isMissing(pathname) ? <NotFound /> : <Outlet />}
       </main>
       <Footer look={look} />
       <HelpAsk />

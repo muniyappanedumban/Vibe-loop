@@ -8,7 +8,9 @@ import { config } from '../config';
 import { useSiteLook } from '../lib/siteLook';
 import { NotFound } from './Legal';
 
-const on = (look: ReturnType<typeof useSiteLook>, key: string) => look?.live?.[key] === true;
+/** Is this page on? A page that is off is answered with "not found" by the website's server. Here it shows as built until the switches are known, and also when
+ *  they can't be had: before 26 Dec the status page said "We couldn't find that page" exactly while the service was down. */
+const on = (look: ReturnType<typeof useSiteLook>, key: string) => !look?.live || look.live[key] === true;
 
 function Page({ label, title, lead, children }: { label: string; title: string; lead: string; children: React.ReactNode }) {
   return <>
@@ -58,9 +60,10 @@ const LEVEL: Record<string, string> = { operational: 'Working', info: 'Working',
 const PART: Record<string, string> = { api: 'Service', database: 'Saving and reading', realtime: 'Live updates', media: 'Photos and videos', payments: 'Payments', notifications: 'Notifications', calls: 'Calls' };
 export function Status() {
   const look = useSiteLook(); const [s, setS] = useState<'checking' | 'up' | 'down'>('checking'); const [pub, setPub] = useState<Pub | null>(null); const [n, setN] = useState(0);
-  const parts = on(look, 'statusPage');
+  const parts = look?.live?.statusPage === true;      // the parts have a switch of their own: asked for only when it is known to be on
   useEffect(() => {
     if (!on(look, 'landingStatus')) return;
+    if (!config.apiBaseUrl) { setS('down'); return; }      // a copy of the website without the app
     const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000); setS('checking'); setPub(null);
     const ask = parts ? fetch(`${config.apiBaseUrl}/status/public`, { signal: c.signal, credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then((j: Pub | null) => { if (j && j.overall in OVERALL) { setPub(j); return j.overall !== 'outage'; } return false; })
       : fetch(`${config.apiBaseUrl}/health/ready`, { signal: c.signal }).then(r => r.ok);
@@ -106,8 +109,9 @@ export function Partners() {
 export function Stories() {
   const look = useSiteLook();
   const rows = (look?.texts?.stories || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(([n, t]) => n && t);
-  if (!on(look, 'landingStories') || !rows.length) return <NotFound />;
+  if (!on(look, 'landingStories') || (look?.live && !rows.length)) return <NotFound />;
   return <Page label="Stories" title="Creators on LoopVib" lead="In their own words.">
     {rows.map(([n, t], i) => <blockquote key={i}><p>{t}</p><footer>{n}</footer></blockquote>)}
+    <p><CtaLink to="/creators" id="stories_creators">Tools for creators</CtaLink></p>
   </Page>;
 }

@@ -33,7 +33,7 @@ function page(route, { title, description, index }) {
     .replace(/(<meta name="robots" content=")[^"]*/, `$1${indexable && index ? 'index,follow,max-image-preview:large,max-snippet:-1' : 'noindex,follow'}`)
     .replace('<!--canonical-->', url ? `<link rel="canonical" href="${url}" /><link rel="alternate" hreflang="en-IN" href="${url}" /><link rel="alternate" hreflang="x-default" href="${url}" />` : '')
     .replace('<!--og:extra-->', `${url ? `<meta property="og:url" content="${url}" />` : ''}<meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="LoopVib — Post loud. Talk quiet. Stay in the loop." /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(description)}" /><meta name="twitter:image" content="${img}" />${ld}`);
-  return html.replace('<!--app-html-->', render(route || '/__not-found__'));
+  return (route ? html : html.replace(/<html/, '<html data-missing')).replace('<!--app-html-->', render(route || '/__not-found__'));      // data-missing: src/lib/missing.ts
 }
 
 for (const r of ROUTES) {

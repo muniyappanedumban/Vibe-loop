@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readLook } from '../../src/lib/siteLook';
+import { PRODUCTS, readLook } from '../../src/lib/siteLook';
 import { ENTERPRISE_POINTS, requestFormUrl } from '../../src/pages/Enterprise';
 import routes from '../../src/content/routes.json';
 
@@ -10,8 +10,9 @@ describe('LoopVib for Enterprise page', () => {
     expect(readLook([{ key: 'landing', enterprise: true }], 'landing', 0)?.enterprise).toBe(true);
     expect(readLook([{ key: 'web', enterprise: true }], 'landing', 0)).toBeNull();
   });
-  it('is not listed for search engines or prerendered while it is off by default', () => {
-    expect((routes as { path: string }[]).some(r => r.path === '/enterprise')).toBe(false);
+  it('is built like every page, and is one of the pages the website\'s server answers "not found" for while it is off', () => {
+    expect((routes as { path: string }[]).some(r => r.path === '/enterprise')).toBe(true);
+    expect(PRODUCTS.enterprise).toEqual(['/enterprise']);
   });
   it('links to the request form on the Ads Manager website, or shows no link without an address', () => {
     expect(requestFormUrl('https://ads.example/ads/')).toBe('https://ads.example/ads/#/enterprise');

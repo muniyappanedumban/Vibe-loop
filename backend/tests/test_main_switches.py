@@ -192,7 +192,8 @@ def test_the_public_website_is_told_which_products_are_off(client, admin, monkey
     assert client.put("/admin/web-properties/landing", headers=admin, json={"url": "https://www.loopvib.example/", "enabled": True, **WHY}).status_code == 200
     off = lambda: next(p for p in client.get("/web-properties").json() if p["key"] == "landing").get("modulesOff", [])
     for k in ("adsApp", "rji"): put(client, admin, k, False)
-    assert set(off()) == {"raji", "myDay", "ads", "adsApp", "adsWeb", "statePages"}              # Glow and Hush are on; next phase 57 is OFF
+    own = {"compare", "press", "status", "accessibility", "stories", "partners", "enterprise"}      # pages with a switch of their own, all OFF: their addresses answer "not found"
+    assert set(off()) == {"raji", "myDay", "ads", "adsApp", "adsWeb", "statePages"} | own              # Glow and Hush are on; next phase 57 is OFF
     monkeypatch.setitem(BASE["features"], "statePages", True); assert "statePages" not in off()
     assert put(client, admin, "rji", True).json()["on"] and "raji" not in off()
     assert put(client, admin, "adsApp", True).json()["on"]; assert "adsApp" not in off() and "ads" not in off() and "adsWeb" in off()
