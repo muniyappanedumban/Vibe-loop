@@ -236,11 +236,31 @@ export const LIVE = {
  },
  "filmPoster": {
   "id": "poster",
-  "own": []
+  "own": [
+   {
+    "s": "posterFirst",
+    "c": "ly",
+    "t": "int",
+    "def": 1,
+    "min": 1,
+    "max": 6,
+    "by": 1
+   }
+  ]
  },
  "dollyZoom": {
   "id": "dolly",
-  "own": []
+  "own": [
+   {
+    "s": "dollyPull",
+    "c": "pl",
+    "t": "int",
+    "def": 190,
+    "min": 80,
+    "max": 260,
+    "by": 100
+   }
+  ]
  },
  "struckMedal": {
   "id": "medal",
@@ -260,7 +280,17 @@ export const LIVE = {
  },
  "holoPass": {
   "id": "pass",
-  "own": []
+  "own": [
+   {
+    "s": "cardShine",
+    "c": "fo",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 160,
+    "by": 100
+   }
+  ]
  },
  "chromeName": {
   "id": "chrome",
@@ -365,11 +395,40 @@ export const LIVE = {
  },
  "sceneWords": {
   "id": "write",
-  "own": []
+  "own": [
+   {
+    "s": "scenePerson",
+    "c": "fr",
+    "t": "int",
+    "def": 100,
+    "min": 70,
+    "max": 130,
+    "by": 100
+   },
+   {
+    "s": "sceneRain",
+    "c": "wr",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 140,
+    "by": 100
+   }
+  ]
  },
  "weekAura": {
   "id": "aura",
-  "own": []
+  "own": [
+   {
+    "s": "auraSparks",
+    "c": "sk",
+    "t": "int",
+    "def": 26,
+    "min": 0,
+    "max": 60,
+    "by": 1
+   }
+  ]
  },
  "livingTicket": {
   "id": "ticket",
