@@ -10,6 +10,7 @@ import { View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CToggle, useCToast, ct } from '../ui';
 import { CC } from '../theme';
 import { call, online } from '../../lib/api';
+import { count } from '../../lib/plural';
 
 type Who = 'everyone' | 'friends' | 'nobody';
 const WHO: Who[] = ['everyone', 'friends', 'nobody'];
@@ -66,7 +67,7 @@ export function PrivacyCheckup({ navigation }: any) {
       {step(2, 'Who sees your profile photo', s.photoVisibility !== 'everyone', <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{WHO.map(w => <CChip key={w} label={label(w)} active={s.photoVisibility === w} onPress={() => set('photoVisibility', w)} />)}</View>)}
       {step(3, 'Typing indicator', true, <CToggle label={$t("app.chat.screens.PrivacyCheckup.show_when_i_m_typing", "Show when I'm typing")} value={!!s.typingVisible} onChange={v => set('typingVisible', v)} />)}
       {step(4, 'Two-step verification', !!mfa?.enabled, <CRow icon="shield" title={mfa?.enabled ? 'On' : 'Off — anyone with your code could sign in'} sub={mfa?.enabled ? `${mfa.recoveryCodesLeft} recovery codes left` : 'Add an authenticator app'} onPress={() => navigation.navigate('TwoFactor')} />)}
-      {step(5, 'Signed-in devices', (sess ?? 0) <= 2, <CRow icon="key" title={sess == null ? 'Checking…' : `${sess} device${sess === 1 ? '' : 's'} signed in`} sub={$t("app.chat.screens.PrivacyCheckup.sign_out_any_you_don_t_recognise", "Sign out any you don't recognise")} onPress={() => navigation.navigate('Devices')} />)}
+      {step(5, 'Signed-in devices', (sess ?? 0) <= 2, <CRow icon="key" title={sess == null ? 'Checking…' : `${count(sess, $t("app.chat.screens.PrivacyCheckup.device_one", "device"), $t("app.chat.screens.PrivacyCheckup.device_other", "devices"))} signed in`} sub={$t("app.chat.screens.PrivacyCheckup.sign_out_any_you_don_t_recognise", "Sign out any you don't recognise")} onPress={() => navigation.navigate('Devices')} />)}
       {step(6, 'Blocked people', true, <CRow icon="close" title={blocked == null ? 'Checking…' : `${blocked} blocked`} sub={$t("app.chat.screens.PrivacyCheckup.review_who_can_t_reach_you", "Review who can't reach you")} onPress={() => navigation.navigate('HushBlocked')} />)}
       <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.PrivacyCheckup.chat_lock_vault_and_message_privacy_are_", "Chat lock, Vault and message privacy are in Hush settings → Privacy and Security.")}</Text>
     </CScreen>{toast}</View>

@@ -104,6 +104,7 @@ const mb = (b: number) => sizeText(b) || '0 KB';
 
 // ---------------- hub ----------------
 import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
+import { count } from '../../lib/plural';
 const MARK_NAME: Record<string, string> = { ticks: 'Ticks', rings: 'Rings', face: 'Their face', words: 'Words' };
 export function HushSettings({ navigation, route }: any) {
   const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: the same 8 groups as Glow; "All settings" opens this page in full
@@ -274,7 +275,7 @@ export function HushNotifications() {
     try {
       const reg = await import('../../lib/push').then(m => m.registerPush());
       const r = await call<any>('POST', '/me/push-test');
-      show(r.sent ? `Test notification sent to ${r.devices} device${r.devices > 1 ? 's' : ''}` : reg.message || 'Notifications are not set up on this phone yet', !r.sent);
+      show(r.sent ? `Test notification sent to ${count(r.devices, $t("app.chat.screens.HushSettings.device_one", "device"), $t("app.chat.screens.HushSettings.device_other", "devices"))}` : reg.message || 'Notifications are not set up on this phone yet', !r.sent);
     } catch (e: any) { show(e.message, true); }
   };
   return (
@@ -489,7 +490,7 @@ export function HushStorage({ navigation }: any) {
     <CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.storage_data", "Storage & data")} />
       <CCard>
-        <CRow icon="clip" title={$t("app.chat.screens.HushSettings.your_uploads", "Your uploads")} sub={`${st.storage.uploads} file${st.storage.uploads === 1 ? '' : 's'} · ${mb(st.storage.bytes)} on LoopVib`} />
+        <CRow icon="clip" title={$t("app.chat.screens.HushSettings.your_uploads", "Your uploads")} sub={`${count(st.storage.uploads, $t("app.chat.screens.HushSettings.file_one", "file"), $t("app.chat.screens.HushSettings.file_other", "files"))} · ${mb(st.storage.bytes)} on LoopVib`} />
         {fOutbox ? <CRow icon="clock" title={$t("app.chat.screens.HushSettings.outbox", "Outbox")} sub={$t("app.chat.screens.HushSettings.messages_files_waiting_to_send", "Messages & files waiting to send")} onPress={() => navigation.navigate('Outbox')} /> : null}
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chat_settings", "Chat settings")} sub={$t("app.chat.screens.HushSettings.auto_download_storage_export", "Auto-download, storage, export")} onPress={() => navigation.navigate('HushChats')} />
       </CCard>
@@ -525,7 +526,7 @@ function StorageBreakdown({ navigation }: any) {
     </CCard> : null}
     <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.HushSettings.files_you_sent_by_chat", "Files you sent, by chat")}</Text>
-      {chats.length ? chats.slice(0, 10).map(r => <CRow key={r.convId} icon="folder" title={name(r.convId, r.title)} sub={`${r.files} file${r.files === 1 ? '' : 's'} · ${mb(r.bytes)}`} onPress={() => navigation.navigate('ChatMedia', { id: r.convId, title: name(r.convId, r.title) })} />)
+      {chats.length ? chats.slice(0, 10).map(r => <CRow key={r.convId} icon="folder" title={name(r.convId, r.title)} sub={`${count(r.files, $t("app.chat.screens.HushSettings.file_one", "file"), $t("app.chat.screens.HushSettings.file_other", "files"))} · ${mb(r.bytes)}`} onPress={() => navigation.navigate('ChatMedia', { id: r.convId, title: name(r.convId, r.title) })} />)
         : <Text style={ct.small}>{$t("app.chat.screens.HushSettings.you_haven_t_sent_any_files_yet", "You haven't sent any files yet.")}</Text>}
     </CCard>
     {d.largest.length ? <CCard style={{ marginTop: 12 }}>

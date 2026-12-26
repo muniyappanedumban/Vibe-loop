@@ -16,6 +16,7 @@ import { MoreRows } from '../../components/ShowMore';
 import { useConfig, useFeature } from '../../lib/config';
 import { VLEmoji } from '../../components/VLEmoji';
 import { ChannelThread, ThreadsToggle } from '../ChannelThread';
+import { count } from '../../lib/plural';
 
 type Channel = { id: string; name: string; about: string; public: boolean; subscribers: number; posts: number; lastPostAt: number | null;
   owner: { id: string; handle: string; name: string } | null; mine: boolean; subscribed: boolean; muted: boolean; suspended: boolean };
@@ -35,7 +36,7 @@ function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: R
       <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color={inkOn(CC.teal)} /></View>
       <View style={{ flex: 1 }}>
         <Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}{c.public ? '' : ' · private'}</Text>
-        <Text style={ct.small} numberOfLines={1}>{c.owner?.handle} · {c.subscribers} {$t("app.chat.screens.Channels.subscriber", "subscriber")}{c.subscribers === 1 ? '' : 's'}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>
+        <Text style={ct.small} numberOfLines={1}>{c.owner?.handle} · {count(c.subscribers, $t("app.chat.screens.Channels.subscriber", "subscriber"), $t("app.chat.screens.Channels.subscriber_other", "subscribers"))}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>
       </View>
       {right}
     </CCard>
@@ -114,7 +115,7 @@ export function Channel({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={c?.name ?? $t('app.chat.screens.Channels.channel', 'Channel')} sub={c ? `${c.owner?.handle ?? ''} · ${c.subscribers} subscriber${c.subscribers === 1 ? '' : 's'}${c.public ? '' : ' · private'}` : undefined} />
+      <CHeader title={c?.name ?? $t('app.chat.screens.Channels.channel', 'Channel')} sub={c ? `${c.owner?.handle ?? ''} · ${count(c.subscribers, $t("app.chat.screens.Channels.subscriber", "subscriber"), $t("app.chat.screens.Channels.subscriber_other", "subscribers"))}${c.public ? '' : ' · private'}` : undefined} />
       {err ? <View style={{ gap: 6, alignItems: 'flex-start' }}><Text style={{ color: '#C2334A' }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></View> : null}
       {!c && !err ? <ActivityIndicator color={CC.teal} /> : null}
       {c ? <>
