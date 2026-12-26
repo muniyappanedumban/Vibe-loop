@@ -148,6 +148,12 @@ def day(ms: int | None = None) -> str: from .activity import today; return today
 def wallet(db: Session, adv_id: str) -> int:
     return int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == adv_id)) or 0)
 
+def wallets(db: Session, ids) -> dict[str, int]:
+    """wallet() of many businesses in one question, for a list that only shows them."""
+    from .db import among
+    E = A.AdWalletEntry; got = {k: int(v or 0) for k, v in db.execute(select(E.advertiser_id, func.sum(E.amount)).where(among(E.advertiser_id, ids)).group_by(E.advertiser_id))}
+    return {i: got.get(i, 0) for i in ids}
+
 def wallet_add(db: Session, adv_id: str, kind: str, amount: int, idem: str, of: str | None = None, **kw) -> A.AdWalletEntry | None:
     """of: for a refund, the idem of the charge it gives back (a company's budgets get it back on the day it was charged)."""
     if db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == idem)): return None
@@ -176,10 +182,23 @@ def advertiser_type(db: Session, a: A.Advertiser) -> str:
     from .routes_account_mode import account_mode
     return "professional" if u and account_mode(db, u) in ("professional", "organisation") else "normal"
 
-def adv_json(a: A.Advertiser, db: Session) -> dict:
+def advs_json(rows: list[A.Advertiser], db: Session) -> list[dict]:
+    """adv_json() for a list: what the lines ask for is asked for together (500 businesses asked 3,000 questions one by one: vibeloop2, 26 Dec)."""
+    from .db import among
+    from .enterprise import EntCompany
+    from .kv_once import ahead
+    from .routes_account_mode import NS as ACCT_NS
+    ids, owners = [a.id for a in rows], [a.owner_id for a in rows]
+    people = list(db.scalars(select(M.User).where(among(M.User.id, owners))))      # held in a name, so each line finds its owner without asking
+    ahead(db, ACCT_NS, owners); ahead(db, "adv_kind", ids); slabs = _slabs(db, owners)
+    money, firms = wallets(db, ids), set(db.scalars(select(EntCompany.id).where(among(EntCompany.id, ids))))
+    out = [adv_json(a, db, {"wallet": money[a.id], "needsBrand": a.id in firms, "slab": slabs.get(a.owner_id)}) for a in rows]; del people; return out
+
+def adv_json(a: A.Advertiser, db: Session, known: dict | None = None) -> dict:
+    k = known if known is not None else {"wallet": wallet(db, a.id), "needsBrand": _needs_brand(db, a.id), "slab": _slabs(db, [a.owner_id]).get(a.owner_id)}
     return {"id": a.id, "advertiserType": advertiser_type(db, a), "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
             "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
-            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at, "needsBrand": _needs_brand(db, a.id), **_trust_fields(db, a)}
+            "status": a.status, "reviewNote": a.review_note, "wallet": k["wallet"], "at": a.at, "needsBrand": k["needsBrand"], **_trust_fields(db, a, k["slab"])}
 
 def _needs_brand(db: Session, aid: str) -> bool:
     """A company's campaign must name a brand (enterprise_budgets.branded): the form asks for it at its first step."""
@@ -188,14 +207,17 @@ def _needs_brand(db: Session, aid: str) -> bool:
 
 ADV_KINDS = ("individual", "business", "agency", "org", "political", "regulated")   # R132 (vibeloop3 web); advertiserType stays R26's derived normal/professional
 
-def _trust_fields(db: Session, a: A.Advertiser) -> dict:
-    """R132: trustedBusiness = an approved Trustcheck (trusted_business) on the owner while trust is ON; advertiserKind as the business chose."""
+def _slabs(db: Session, owners: list[str]) -> dict[str, str]:
+    """{owner: the size on their newest approved Trustcheck}, while trust is on."""
+    from .db import among
     from .realtime import feature
+    if not feature(db, None, "trust"): return {}
+    from .trust_models import TrustCheck as T
+    return dict(db.execute(select(T.user_id, T.slab).where(among(T.user_id, owners), T.kind == "trusted_business", T.status == "approved").order_by(T.decided_at.asc().nulls_last())).all())      # the last one read stands
+
+def _trust_fields(db: Session, a: A.Advertiser, slab) -> dict:
+    """R132: trustedBusiness = an approved Trustcheck (trusted_business) on the owner while trust is ON; advertiserKind as the business chose."""
     k = db.get(M.KV, ("adv_kind", a.id)); kind = (k.value or {}).get("kind") if k else None
-    slab = None
-    if feature(db, None, "trust"):
-        from .trust_models import TrustCheck
-        slab = db.scalar(select(TrustCheck.slab).where(TrustCheck.user_id == a.owner_id, TrustCheck.kind == "trusted_business", TrustCheck.status == "approved").order_by(TrustCheck.decided_at.desc()).limit(1))
     return {"trustedBusiness": slab is not None, "trustcheckSlab": slab, "advertiserKind": kind}
 
 class KindIn(BaseModel): kind: Literal[ADV_KINDS]  # type: ignore[valid-type]
@@ -1147,7 +1169,7 @@ def list_advertisers(status: str | None = None, type: str | None = Query(default
     cut = {} if may_see(db, a, "finance.write", "adreview.write", "users.write") else dict.fromkeys(("email", "phone", "address", "taxId", "representative"))
     from .routes_ad_billing import AdBilling as B      # the credit line finance gave a business (Ads desk, Businesses)
     rows = db.scalars(q).all(); line = {b.advertiser_id: {"creditLimit": b.credit_limit, "creditTermsDays": b.credit_terms_days} for b in db.scalars(select(B).where(B.advertiser_id.in_([x.id for x in rows] or [""])))}
-    return [{**adv_json(x, db), "creditLimit": 0, "creditTermsDays": 0, **line.get(x.id, {}), **cut} for x in rows]
+    return [{**j, "creditLimit": 0, "creditTermsDays": 0, **line.get(j["id"], {}), **cut} for j in advs_json(rows, db)]
 
 class VerifyIn(BaseModel):
     status: Literal["verified", "rejected", "suspended", "pending"]
