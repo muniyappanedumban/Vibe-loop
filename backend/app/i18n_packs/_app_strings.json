@@ -25200,5 +25200,6 @@
   "app.engines.Know.clear_ask": "Forget all your finds?",
   "app.engines.Know.clear_yes": "Forget them",
   "app.engines.Know.clear_no": "Keep them",
-  "app.engines.Know.care": "It can be wrong, and many plants of India are missing. Never eat or touch something because of this name. The picture stays on this phone and is not kept."
+  "app.engines.Know.care": "It can be wrong, and many plants of India are missing. Never eat or touch something because of this name. The picture stays on this phone and is not kept.",
+  "app.screens.shop.Find.chosen_by_our_team": "Chosen by our team"
 }

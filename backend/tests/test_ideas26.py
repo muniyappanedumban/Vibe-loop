@@ -238,7 +238,7 @@ def test_capsule_for_friends(client, people, on, told):
     assert client.delete(f"/capsule-pairs/{k}", headers=c).status_code == 200 and client.get("/me/capsule-pairs", headers=a).text.count("Our summer") == 2      # c only leaves it
     with SessionLocal() as db:
         from app.pairs_more import forget
-        assert "u2" not in str(db.get(M.KV, ("cappair", k)).value); forget(db, "usr_riya"); db.commit(); assert db.get(M.KV, ("cappair", k)) is None
+        assert "'u2'" not in str(db.get(M.KV, ("cappair", k)).value); forget(db, "usr_riya"); db.commit(); assert db.get(M.KV, ("cappair", k)) is None
 
 
 # ---------------------------------------------------------------- 5, 6, 13, 14, 15, 17
