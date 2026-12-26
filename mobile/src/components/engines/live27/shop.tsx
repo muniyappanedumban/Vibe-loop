@@ -5,18 +5,20 @@ import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { call, useSession } from '../../../lib/api';
 import { paiseOf } from '../../../lib/chatToolRules';
 import { t as $t, useConfig, useSwitch } from '../../../lib/config';
-import { boxOf, cityOf, doorFacts, drawnOf, albumOf, DISH_KINDS, duelRounds, fetched, fitting, isDish, minuteOf, othersShares, pantry, pictureList, placeIn, spiceOf, tableShares, timed, warmFacts, warmNow, type Dish } from '../../../lib/live27/shopReal';
+import { boxOf, cityOf, clothSaid, curtainLive, curtainSale, isCloth, jewelOf, shineOf, doorFacts, drawnOf, albumOf, DISH_KINDS, duelRounds, fetched, fitting, isDish, minuteOf, othersShares, pantry, pictureList, placeIn, spiceOf, tableShares, timed, warmFacts, warmNow, type Dish } from '../../../lib/live27/shopReal';
 import { startValues } from '../../../lib/liveEngines';
-import { clockTime, inr } from '../../../lib/locale';
+import { clockTime, dateTime, inr } from '../../../lib/locale';
 import { mediaUri } from '../../../lib/mediaUri';
 import { ingredientLine, type Recipe } from '../../../lib/myDayRecipes';
 import { addToBuy, type Buy } from '../../../lib/myDayRules';
 import { dayOf, MY_DAY_KEPT, readMyDayList, saveMyDayList, useMyDayList } from '../../../lib/myDayStore';
 import { useGet } from '../../../lib/useGet';
+import { keep } from '../../../shop/storeApi';
+import type { Room } from '../../../engines/roomRules';
 import { keepCart, needsSize, putLine, useLoad } from '../../../screens/shop/bits';
 import { shop, usePart, useShop } from '../../../shop/api';
 import { isVideo, kmText, NOTHING, notNow, spanText, starsText, stepWord } from '../../../shop/rules';
-import type { Order, OrderPart, Product } from '../../../shop/types';
+import type { Order, OrderPart, Product, ProductFull } from '../../../shop/types';
 import { moduleOfStore } from '../../../lib/tourRoutes';
 import { C, S, T } from '../../../theme/tokens';
 import { CBtn, CCard, CChip, CInput, ct } from '../../../chat/ui';
@@ -24,6 +26,7 @@ import { ListLoading } from '../../ListStates';
 import type { MyDayInfo } from '../../MyDayPart';
 import type { TagProduct } from '../../ProductTags';
 import { Btn, Card, Chip, Field, LoadState, Row, ToggleRow } from '../../UI';
+import { useIsFocused } from '@react-navigation/native';
 import { useCovered } from '../../VaultGate';
 import { LivePhoto } from '../LivePhoto';
 import { small } from '../LiveReal';
@@ -36,9 +39,9 @@ const Say = ({ text }: { text: string }) => (text ? <Text style={T.small} access
 const Start = ({ text, title, go }: { text: string; title?: string; go?: () => void }) => <View style={{ gap: S.sm }}><Text style={T.small}>{text}</Text>{title && go ? <Btn title={title} onPress={go} /> : null}</View>;
 
 /** The pictures of these things for the page, small and four at a time. `at`: which one each thing has. null while they load. */
-function usePictures(urls: (string | null | undefined)[], most = 24): { album?: string[]; at: number[] } | null {
+function usePictures(urls: (string | null | undefined)[], most = 24, side = 260): { album?: string[]; at: number[] } | null {
   const { list, at } = pictureList(urls.map(u => (u && !isVideo(u) ? mediaUri(u) ?? u : null)), most), key = list.join('\n'); const [r, setR] = useState<{ key: string; album?: string[]; to: number[] } | null>(null);
-  useEffect(() => { let on = true; (async () => { const got: (string | null)[] = []; for (let i = 0; i < list.length && on; i += 4) (await Promise.allSettled(list.slice(i, i + 4).map(u => small(u, 260)))).forEach(q => got.push(q.status === 'fulfilled' ? q.value : null)); if (on) setR({ key, ...albumOf(got) }); })(); return () => { on = false; }; }, [key]);      // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let on = true; (async () => { const got: (string | null)[] = []; for (let i = 0; i < list.length && on; i += 4) (await Promise.allSettled(list.slice(i, i + 4).map(u => small(u, side)))).forEach(q => got.push(q.status === 'fulfilled' ? q.value : null)); if (on) setR({ key, ...albumOf(got) }); })(); return () => { on = false; }; }, [key]);      // eslint-disable-line react-hooks/exhaustive-deps
   return r && r.key === key ? { album: r.album, at: at.map(i => (i < 0 ? -1 : r.to[i] ?? -1)) } : null;
 }
 /** The person's shopping list of My Day. It stays on this phone, and only where the planner is on and allowed for them. */
@@ -215,6 +218,74 @@ export function DishTable({ cid, members, onClose, show }: { cid: string; member
 }
 export function TableChip({ onPress }: { onPress: () => void }) { const on = useSwitch('dishTable'), upi = useSwitch('chatUpi'), split = useSwitch('splitBill'); return on && upi && split ? <CChip icon="send" label={$t(K + 'table', 'Share the bill at the table')} onPress={onPress} /> : null; }
 
+/* ---- style and shop shows ---- */
+const priced = (n: number | null) => (n === null ? '' : inr(n)), still = (p: { pictures?: string[]; picture: string | null }) => [...new Set([...(p.pictures ?? []), p.picture].filter((u): u is string => !!u && !isVideo(u)))];
+const fromShop = (navigation: any, text: string) => <Start text={text} title={lookShop()} go={() => navigation.navigate('ShopHome')} />;
+const toProduct = (navigation: any, p: { id: string; name: string; price: number | null }) => <Row key={p.id} icon="shop" title={p.name} sub={priced(p.price)} onPress={() => navigation.push('ShopProduct', { id: p.id })} />;
+function Fit({ navigation, route }: any) {
+  const id = route?.params?.id as string | undefined; const [at, setAt] = useState(0); const l = useLoad(async () => { if (!id) return null; const d = await shop.product(id); if (!still(d).length || !isCloth(d)) return { d, looks: [] };
+    const near = await call<{ items: Product[] }>('GET', `/shop/search?store=${encodeURIComponent(d.store.id)}&limit=60`).then(r => r.items, () => [] as Product[]), f = shineOf(clothSaid(d.details)), own = still(d).slice(0, 3).map(u => ({ p: d as Product, u, f })), more = near.filter(p => p.id !== d.id && isCloth(p) && p.price !== null && still(p).length).slice(0, 6 - own.length).map(p => ({ p, u: still(p)[0], f: '' })); return { d, looks: [...own, ...more] }; }, [id]);
+  const pics = usePictures((l.d?.looks ?? []).map(x => x.u), 6, 480); const none = $t(K + 'no_cloth', 'Open clothes or a cloth in the shop and choose this there.'); if (!id) return fromShop(navigation, none); if (!l.d) return l.state; if (!l.d.looks.length) return fromShop(navigation, none); if (!pics) return <ListLoading />;
+  const looks = l.d.looks.filter((_, i) => pics.at[i] >= 0), all = l.d.looks.map((x, i) => ({ x, p: pics.at[i] })).filter(q => q.p >= 0); if (!looks.length) return <LoadState err={$t(K + 'no_pictures', 'The pictures of the shop did not load.')} onRetry={l.load} />; const now = looks[Math.min(at, looks.length - 1)].p;
+  return <View style={gap}><LivePhoto engine="fitFilm" navigation={navigation} onAct={(n, v) => { const i = placeIn(v, looks.length); if (n === 'cloth' && i !== null) setAt(i); }} real={{ data: { close: 1, items: all.map(q => ({ name: q.x.p.name, price: priced(q.x.p.price), f: q.x.f, p: q.p })) }, album: pics.album }} />{toProduct(navigation, now)}<Text style={soft()}>{$t(K + 'fit_say', 'The cloth is drawn on your photo from the picture of the shop. It does not show the size or how it sits.')}</Text></View>;
+}
+function ClothTouch({ navigation, route }: any) {
+  const id = route?.params?.id as string | undefined, l = useLoad<ProductFull | null>(() => (id ? shop.product(id) : Promise.resolve(null)), [id]), d = l.d, pics = usePictures(d && isCloth(d) ? still(d) : [], 5, 480); const none = $t(K + 'no_cloth', 'Open clothes or a cloth in the shop and choose this there.'); if (!id) return fromShop(navigation, none); if (!d) return l.state; if (!isCloth(d) || !still(d).length) return fromShop(navigation, none); if (!pics) return <ListLoading />;
+  const said = clothSaid(d.details), looks = [...new Set(pics.at.filter(i => i >= 0))]; if (!looks.length) return <LoadState err={$t(K + 'no_pictures', 'The pictures of the shop did not load.')} onRetry={l.load} />;
+  return <View style={gap}><LivePhoto engine="clothTouch" navigation={navigation} real={{ data: { close: 1, name: d.name, price: priced(d.price), cloth: said, f: shineOf(said), looks }, album: pics.album, look: true }} />{toProduct(navigation, d)}</View>;
+}
+function JewelLight({ navigation, route }: any) {
+  const id = route?.params?.id as string | undefined, l = useLoad<ProductFull | null>(() => (id ? shop.product(id) : Promise.resolve(null)), [id]), d = l.d, j = d ? jewelOf(d.details) : null, pics = usePictures(j ? still(d!).slice(0, 1) : []); const none = $t(K + 'no_jewel', 'Open a jewel in the shop whose store wrote down a diamond, ruby, emerald or sapphire, and choose this there.');
+  if (!id) return fromShop(navigation, none); if (!d) return l.state; if (!j) return fromShop(navigation, none); if (!pics) return <ListLoading />;
+  return <View style={gap}><LivePhoto engine="jewelLight" navigation={navigation} real={{ data: { ...j, name: d.name, price: priced(d.price), p: pics.at[0] ?? -1 }, album: pics.album, look: true }} />{toProduct(navigation, d)}<Text style={soft()}>{$t(K + 'jewel_say', 'Stone, size and metal are what the store wrote. The light is drawn; the real stone can look different.')}</Text></View>;
+}
+/** On a product: what its own pictures and details allow. */
+export function ProductShows({ d, navigation }: { d: ProductFull; navigation: any }) {
+  const fit = useSwitch('fitFilm'), touch = useSwitch('clothTouch'), jewel = useSwitch('jewelLight'), cloth = isCloth(d) && still(d).length > 0; const door = (kind: string, icon: any, label: string) => <Chip key={kind} icon={icon} label={label} onPress={() => navigation.push('Engines', { kind, id: d.id })} />;
+  const l = [fit && cloth ? door('fitFilm', 'user', $t(K + 'd_fit', 'See the cloth on your photo')) : null, touch && cloth ? door('clothTouch', 'spark', $t(K + 'd_touch', 'Touch the cloth')) : null, jewel && jewelOf(d.details) ? door('jewelLight', 'spark', $t(K + 'd_jewel', 'Turn the stone in the light')) : null].filter(Boolean); return l.length ? <View style={wrap}>{l}</View> : null;
+}
+function Window({ navigation, route }: any) {
+  const id = route?.params?.store as string | undefined; const [at, setAt] = useState(-1); const l = useLoad(async () => { if (!id) return null; const [s, r] = await Promise.all([keep.seen(id) as Promise<{ name: string; open: boolean }>, call<{ items: Product[] }>('GET', `/shop/search?store=${encodeURIComponent(id)}&limit=60`)]); return { s, items: r.items.filter(p => p.price !== null).slice(0, 10) }; }, [id]);
+  const pics = usePictures((l.d?.items ?? []).map(p => p.picture), 10); if (!id) return fromShop(navigation, $t(K + 'no_window', 'Open the page of a store in the shop and choose its window there.')); if (!l.d) return l.state; if (!l.d.items.length) return <Start text={$t(K + 'window_empty', 'This store has nothing in its window yet.')} />; if (!pics) return <ListLoading />; const { s, items } = l.d, one = items[at];
+  return <View style={gap}><LivePhoto engine="livingWindow" navigation={navigation} onAct={(n, v) => { if (n === 'pick') setAt(placeIn(v, items.length) ?? -1); }} real={{ data: { store: s.name, open: s.open, items: items.map((p, i) => ({ name: p.name, price: priced(p.price), out: p.stock === 0, p: pics.at[i] })) }, album: pics.album, look: true }} />
+    {one ? toProduct(navigation, one) : null}<View>{items.filter(p => p !== one).map(p => toProduct(navigation, p))}</View></View>;
+}
+export function WindowDoor({ store, some, navigation }: { store: string; some: boolean; navigation: any }) { const on = useSwitch('livingWindow'); return on && some ? <View style={{ flexDirection: 'row', marginTop: S.md }}><Chip icon="shop" label={$t(K + 'd_window', 'Look into the window')} onPress={() => navigation.push('Engines', { kind: 'livingWindow', store })} /></View> : null; }
+
+/** Asked again and again while the page is in front; `secs` says when next. The last answer stays when the network is away. */
+function useAsk<X>(ask: (() => Promise<X>) | null, secs: (x: X | null) => number, dep: string) {
+  const here = useIsFocused(), [d, setD] = useState<X | null>(null), [err, setErr] = useState(''), [turn, setTurn] = useState(0); useEffect(() => { if (!ask || !here) return; let on = true, t: ReturnType<typeof setTimeout> | undefined; const go = async () => { let x: X | null = null; try { x = await ask(); if (on) { setD(x); setErr(''); } } catch (e: any) { if (on) setErr(e?.message ?? $t(K + 'failed', 'That did not work. Try again.')); } if (on) t = setTimeout(go, Math.max(3, secs(x)) * 1000); }; go(); return () => { on = false; if (t) clearTimeout(t); }; }, [dep, here, turn]);      // eslint-disable-line react-hooks/exhaustive-deps
+  return { d, err, again: () => setTurn(n => n + 1) };
+}
+type Planned = { id: string; title: string; at: number; reminders?: number; mine?: boolean; host?: { name: string } };
+function Curtain({ navigation, route }: any) { const id = route?.params?.id as string | undefined, live = route?.params?.live as string | undefined; return id ? <SaleCurtain key={id} id={id} navigation={navigation} /> : live ? <LiveCurtain key={live} id={live} navigation={navigation} /> : <Curtains navigation={navigation} />; }
+function Curtains({ navigation }: any) {
+  const on = useSwitch('scheduledLive'), l = useLoad<Planned[]>(() => (on ? call('GET', '/live/scheduled') : Promise.resolve([])), [on]); if (!l.d) return l.state; const sale = $t(K + 'curtain_how', 'A flash sale with a waiting room gets its curtain on the page of the product. A planned live gets one here.');
+  return l.d.length ? <View style={gap}><Text style={T.small}>{sale}</Text><View>{l.d.map(v => <Row key={v.id} icon="bell" title={v.title} sub={dateTime(v.at)} onPress={() => navigation.push('Engines', { kind: 'dropCurtain', live: v.id })} />)}</View></View> : fromShop(navigation, sale);
+}
+function SaleCurtain({ id, navigation }: { id: string; navigation: any }) {
+  const q = useAsk(() => call<Room>('GET', `/shop/products/${encodeURIComponent(id)}/room`).then(r => ({ r, c: curtainSale(r, Date.now()) })), x => x?.r.again ?? 15, id), l = useLoad(() => shop.product(id), [id]), pics = usePictures(l.d ? still(l.d).slice(0, 1) : [], 1, 480); if (!l.d) return l.state; if (!q.d) return q.err ? <LoadState err={q.err} onRetry={q.again} /> : <ListLoading />; if (!pics) return <ListLoading />;
+  const { r, c } = q.d, d = l.d, open = () => navigation.push('ShopProduct', { id }); if (!c) return <Start text={$t(K + 'curtain_gone', 'This sale is no longer planned.')} title={$t(K + 'see_product', 'See the product')} go={open} />;
+  return <View style={gap}><LivePhoto engine="dropCurtain" navigation={navigation} real={{ data: { ...c, close: 1, name: d.name, price: inr(r.price), at: dateTime(c.from), p: pics.at[0] ?? -1 }, album: pics.album, look: true }} /><Text style={soft()}>{$t(K + 'curtain_true', 'The start, the number left and the people in line come from the store and our server.')}</Text><Btn title={$t(K + 'curtain_line', 'To the product and its waiting room')} onPress={open} /></View>;
+}
+function LiveCurtain({ id, navigation }: { id: string; navigation: any }) {
+  const q = useAsk(() => Promise.all([call<Planned[]>('GET', '/live/scheduled?limit=100'), call<any[]>('GET', '/live?limit=100')]).then(([a, b]) => ({ c: curtainLive(id, a, b) })), () => 15, id); if (!q.d) return q.err ? <LoadState err={q.err} onRetry={q.again} /> : <ListLoading />; const c = q.d.c;
+  if (!c) return <Start text={$t(K + 'live_gone', 'This live is over, or its host took it back.')} title={$t(K + 'live_lane', 'Lives')} go={() => navigation.navigate('Live')} />;
+  return <View style={gap}><LivePhoto engine="dropCurtain" navigation={navigation} real={{ data: { ...c, live: true, at: dateTime(c.from), p: -1 }, look: true }} />{c.go ? <Btn title={$t(K + 'join_live', 'Join the live')} onPress={() => navigation.navigate('LiveRoom', { id })} /> : null}</View>;
+}
+/** In front of a flash sale (its card on the product page) and beside a planned live. */
+export function CurtainDoor({ navigation, ...params }: { id?: string; live?: string; navigation: any }) { const on = useSwitch('dropCurtain'); return on ? <Chip icon="spark" label={$t(K + 'd_curtain', 'Wait at the curtain')} onPress={() => navigation.push('Engines', { kind: 'dropCurtain', ...params })} /> : null; }
+
+/** The game of an ad: started by a tap, closed at once, its sponsor always named. It counts nothing and gives nothing. */
+export function AdGame({ game, by, name, picture }: { game?: string | null; by: string; name?: string | null; picture: string | null }) {
+  const on = useSwitch('playableAd'), [open, setOpen] = useState(false); if (!on || !picture || (game !== 'cold' && game !== 'wipe')) return null;
+  return <View style={{ gap: S.sm, padding: S.md }}><View style={wrap}><Chip icon={open ? 'close' : 'spark'} label={open ? $t(K + 'ad_close', 'Close the game') : $t(K + 'ad_play', 'Play with this ad')} active={open} onPress={() => setOpen(!open)} /></View>{open ? <GameNow game={game} by={by} name={name ?? ''} picture={picture} /> : null}</View>;
+}
+function GameNow({ game, by, name, picture }: { game: string; by: string; name: string; picture: string }) {
+  const pics = usePictures([picture], 1, 480), wide = useWindowDimensions().width - 96; if (!pics) return <ListLoading />; if (pics.at[0] < 0) return <Say text={$t(K + 'no_picture', 'The picture did not load.')} />;
+  return <><LivePhoto engine="playableAd" navigation={null} bare wide={Math.min(360, wide)} real={{ data: { close: 1, game, by, name, p: pics.at[0] }, album: pics.album, look: true }} /><Text style={soft()}>{$t(K + 'ad_say', 'This is an ad. The game is only for fun: nothing to win, nothing to pay.')}</Text></>;
+}
+
 export const shopPages = (): EnginePage[] => [
   { key: 'doorClock', title: $t(K + 't_doorClock', 'Door clock'), sub: $t(K + 's_doorClock', 'Your order on its way, step by step'), icon: 'clock', page: DoorClock },
   { key: 'partyBox', title: $t(K + 't_partyBox', 'Party in a box'), sub: $t(K + 's_partyBox', 'About enough of everything for your night'), icon: 'gift', page: Party },
@@ -231,4 +302,9 @@ export const shopPages = (): EnginePage[] => [
   { key: 'flameDial', title: $t(K + 't_flameDial', 'Flame dial'), sub: $t(K + 's_flameDial', 'How hot do you dare?'), icon: 'flame', page: Flame },
   { key: 'pauseShop', title: $t(K + 't_pauseShop', 'Pause and look'), sub: $t(K + 's_pauseShop', 'The products on a video, one at a time'), icon: 'shop', page: Paused },
   { key: 'hourMenu', title: $t(K + 't_hourMenu', 'Hour menu'), sub: $t(K + 's_hourMenu', 'Turn the clock and the dish changes'), icon: 'clock', page: Hours },
+  { key: 'fitFilm', title: $t(K + 't_fitFilm', 'Fit film'), sub: $t(K + 's_fitFilm', 'The cloth of a shop on your own photo'), icon: 'user', page: Fit },
+  { key: 'clothTouch', title: $t(K + 't_clothTouch', 'Cloth touch'), sub: $t(K + 's_clothTouch', 'Press the cloth and see it move'), icon: 'spark', page: ClothTouch },
+  { key: 'jewelLight', title: $t(K + 't_jewelLight', 'Jewel light'), sub: $t(K + 's_jewelLight', 'Turn a stone in the light'), icon: 'spark', page: JewelLight },
+  { key: 'livingWindow', title: $t(K + 't_livingWindow', 'Living shopfront'), sub: $t(K + 's_livingWindow', 'Look into the window of a store'), icon: 'shop', page: Window },
+  { key: 'dropCurtain', title: $t(K + 't_dropCurtain', 'Drop curtain'), sub: $t(K + 's_dropCurtain', 'Wait at the curtain and pull it up at the start'), icon: 'bell', page: Curtain },
 ];

@@ -4,10 +4,10 @@ const read = (n: string) => readFileSync(new URL(`../../backend/app/assets/live/
 function page(id: string, data: any, more: { still?: boolean; say?: Record<string, string>; album?: number; o?: object } = {}) {
   const texts: string[] = [], pics: string[] = [], acts: [string, unknown][] = []; const canvas = (): any => { const x: any = new Proxy({ canvas: null, measureText: (s: string) => ({ width: s.length * 0.1 }), getTransform: () => ({ a: 1, b: 0, d: 1, e: 0, f: 0 }), fillText: (s: string) => texts.push(s), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }), createImageData: (w: number, h: number) => ({ data: new Uint8Array(w * h * 4) }) } as any, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }); const c: any = { width: 360, height: 480, getContext: (k: string) => (k === '2d' ? x : null) }; x.canvas = c; return c; };
   const box: any = vm.createContext({ document: { createElement: canvas }, Image: class {}, setTimeout: () => 0, navigator: {}, cv: canvas(), act: (n: string, v: unknown) => { acts.push([n, v]); }, look: (n: string) => { pics.push(n); }, more, data });
-  vm.runInContext(`${read('core.js')}\n${read('real.js')}\n${read('g_shop.js')}
+  vm.runInContext(`const SH={};${read('core.js')}\n${read('real.js')}\n${read('g_shop.js')}
     const e=ENG.find(q=>q.id===${JSON.stringify(id)}),O={...fresh(e),...(more.o||{})};LV.act=act;img=n=>{look(n);return null;};LV.run=more.still?'still':'full';LV.say=more.say||{};if(more.album)LV.album=LL(more.album).map(()=>CV(270,360));
     if(data)LV.data=REALLY[e.id](data);const v=new View(e,O,cv).start();v.idle=0;
-    globalThis.P={v,LV,step:(n=1,dt=.05)=>{for(let i=0;i<n;i++){v.step(dt);NOW+=dt;}},tell:d=>{LV.data=REALLY[e.id](d);}};`, box);
+    globalThis.P={v,LV,step:(n=1,dt=.05)=>{for(let i=0;i<n;i++){v.step(dt);NOW+=dt;}},clothOn,really:n=>REALLY[n],tell:d=>{LV.data=REALLY[e.id](d);}};`, box);
   const P = box.P; return { ...P, acts, pics, S: P.v.S, draw: () => { texts.length = 0; P.v.draw(); return [...texts]; }, tap: (x: number, y: number) => { P.v.draw(); P.v.user(x, y, 0); P.v.user(x, y, 1); P.step(); P.v.user(x, y, 0); P.step(); } };
 }
 const things = (n: number, f: (i: number) => object = () => ({})) => Array.from({ length: n }, (_, i) => ({ name: `Thing ${i}`, p: -1, ...f(i) }));
@@ -41,4 +41,29 @@ test('the fridge tells the app its limit; the cart tells two lines of one name a
   const f = page('fridge', { have: things(1), dishes: [] }, { o: { mx: 3 } }); f.step(3); assert.deepEqual(f.acts, [['most', 3]]);
   const b = page('beat', { items: [{ name: 'Shirt' }, { name: 'Shirt' }] }); b.step(); b.tap(180, 70); assert.ok(b.draw().includes('1 things from your cart are playing'));
   const u = page('unbox', { name: 'Lamp', n: 1 }, { album: 2 }); let n = 0; u.v.x.clip = () => { n++; }; const cut = u.v; cut.draw(); cut.user(96, 262, 0); cut.user(96, 262, 1); for (let x = 96; x < 280; x += 20) { cut.user(x, 230, 1); u.step(); } u.step(40); n = 0; u.draw(); assert.equal(n, 1);
+});
+
+test('the cloth lies under the neck: not on the face, the hair or the arms', () => {
+  const w = 90, h = 120, D = new Uint8ClampedArray(w * h * 4), m = new Float32Array(w * h), paint = (x0: number, x1: number, y0: number, y1: number, c: number[]) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * w + x; m[i] = 1; D.set([...c, 255], i * 4); } };
+  const run = (cloth: number[], skin: number[], up = 0) => { D.fill(0); m.fill(0); paint(20, 70, 60, 120, cloth); paint(10, 20, 62, 120, skin); paint(70, 80, 62, 120, skin); paint(40, 50, 44, 60, skin); paint(34, 56, 20, 46, skin); paint(34, 56, 12, 20, [20, 16, 14]); const p = page('fit', { items: [{ name: 'A', p: 0 }] }), r = p.clothOn(D, m, w, h, up); return r && ((x: number, y: number) => r[y * w + x]); };
+  for (const [c, s] of [[[30, 60, 160], [120, 78, 52]], [[200, 30, 60], [224, 180, 150]], [[240, 240, 235], [70, 44, 30]]]) { const at = run(c, s)!; assert.ok(at(45, 100) > 0.9 && at(25, 100) > 0.9, 'cloth'); assert.ok(at(45, 30) === 0 && at(45, 15) === 0 && at(14, 100) < 0.2 && at(5, 100) === 0, 'not cloth'); }
+  const low = run([30, 60, 160], [120, 78, 52], -20)!; assert.equal(low(45, 72), 0); D.fill(0); m.fill(0); paint(20, 70, 8, 120, [120, 78, 52]); assert.equal(page('fit', { items: [{ name: 'A', p: 0 }] }).clothOn(D, new Float32Array(w * h), w, h, 0), null);
+});
+test('style and shop shows: nothing without real data, the words of the shop as they are, a limit on everything', () => {
+  for (const [id, d] of [['fit', { items: [{ name: 'A' }] }], ['cloth', { name: 'A', looks: [] }], ['jewel', { name: 'A', m: 4, stone: 'x' }], ['jewel', { name: 'A', m: 0 }], ['window9', { store: 'A', items: [] }], ['playad', { game: 'cold', p: 0 }], ['playad', { by: 'A', game: 'spin', p: 0 }], ['curtain', { name: 'A' }]] as [string, any][]) { const p = page('unbox', null); assert.equal(p.really(id)(d), null, id); }
+  const say = Object.fromEntries(['Pull it up', 'Now open', 'Open now', 'Closed now', 'Silk'].map(s => [s, '#' + s]));
+  const f = page('fit', { items: [{ name: 'Silk', price: '₹900', p: 0, f: 'Silk' }, { name: 'B', p: 1, f: '' }] }, { album: 2, say }); f.step(); assert.ok(f.draw().includes('Silk') && f.draw().includes('Now choose a photo of yourself')); assert.deepEqual(f.acts, [['own', 'f:Silk']]); f.tap(208, 410); assert.deepEqual(f.acts[1], ['cloth', 1]);
+  const j = page('jewel', { name: 'Ring', m: 1, stone: 'Ruby, lab grown', size: '0.5 carat', metal: 'Gold 18K', p: -1 }); j.step(); assert.ok(j.draw().includes('Ruby, lab grown, 0.5 carat, Gold 18K'));
+  const w = page('window9', { store: 'Open now', open: false, items: things(3, () => ({ price: '₹5' })) }, { say }); w.step(); let t = w.draw(); assert.ok(t.includes('Open now') && t.includes('#Closed now') && !t.includes('#Open now')); w.tap(180, 240); assert.deepEqual(w.acts, [['pick', 1]]); w.step(20); assert.ok(w.draw().includes('Tap to put it back')); w.tap(180, 240); assert.deepEqual(w.acts[1], ['pick', -1]);
+  const c = page('cloth', { name: 'Sari', cloth: '', f: '', looks: [0, 1] }, { album: 2 }); c.step(); assert.ok(c.draw().includes('The shop does not say which cloth it is'));
+});
+test('the game of an ad says it is an ad from the first to the last picture', () => {
+  for (const game of ['cold', 'wipe']) { const p = page('playad', { by: 'Citrus', game, p: 0 }, { album: 2 }); p.step(); assert.ok(p.draw().includes('Ad by Citrus')); for (let y = 90; y < 400; y += 60) for (let x = 80; x < 300; x += 60) if (!p.acts.length) p.tap(x, y); p.step(10); assert.ok(p.draw().includes('Ad by Citrus') && p.draw().includes(game === 'cold' ? 'Ice cold' : 'All clear')); assert.deepEqual(p.acts, [['done', true]]); assert.equal(p.v.say(), `Ad by Citrus. ${game === 'cold' ? 'Ice cold' : 'All clear'}`); }
+});
+test('the curtain opens only at the real start, and shows only true numbers', () => {
+  const now = Date.now(), d = (x: object) => ({ name: 'Lamp', price: '₹99', from: now + 60_000, until: now + 600_000, left: 7, wait: 12, at: '8 pm', skew: 0, p: -1, ...x }), pull = (p: any) => { p.v.user(180, 440, 0); p.v.user(180, 440, 1); for (let y = 440; y > 20; y -= 20) { p.v.user(180, y, 1); p.step(); } p.v.user(180, 20, 0); p.step(40); };
+  const p = page('curtain', d({})); p.step(); pull(p); let t = p.draw(); assert.deepEqual(p.acts, []); assert.ok(t.includes('Starts at 8 pm') && t.includes('12 waiting in line') && !t.includes('7 left')); p.tell(d({ skew: 61_000 })); p.step(); assert.ok(p.draw().includes('Pull it up')); pull(p); assert.deepEqual(p.acts, [['open', true]]); assert.ok(p.draw().includes('7 left')); p.tell(d({ skew: 61_000, left: 0 })); p.step(40); assert.ok(p.draw().includes('Everything is sold'));
+  const e = page('curtain', d({ from: now - 5, until: now - 1 })); pull(e); assert.deepEqual(e.acts, []); assert.ok(e.draw().includes('This has ended'));
+  const l = page('curtain', { name: 'Talk', from: now - 1000, live: true, asked: 3 }, { still: true }); pull(l); assert.deepEqual(l.acts, []); assert.ok(l.draw().includes('The host has not started yet') && l.draw().includes('3 asked to be reminded')); l.tell({ name: 'Talk', from: now - 1000, live: true, go: true }); l.tap(180, 200); l.step(60); assert.deepEqual(l.acts, [['open', true]]); assert.ok(l.draw().includes('It is live now'));
+  const q = page('curtain', d({ wait: 0 })); q.step(); t = q.draw(); assert.ok(!t.some((s: string) => /waiting|reminded/.test(s)));
 });

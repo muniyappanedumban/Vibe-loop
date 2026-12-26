@@ -479,6 +479,7 @@ def send(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, cr: AdCreative,
 def delete_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _, _, cr = _own_creative(db, u, crid)
     if db.scalar(select(AdLead.id).where(AdLead.creative_id == crid).limit(1)): raise HTTPException(409, "This creative has leads — keep it (pause the campaign instead)")
+    from .playable_ad import gone; gone(db, crid)
     db.delete(cr); audit(db, u.handle, "creative.delete", crid); db.commit()
     return {"deleted": True}
 
@@ -587,13 +588,13 @@ def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = De
 # ---------------- staff review ----------------
 @router.get("/admin/ads/creatives")
 def review_queue(status: str = Query("pending", pattern="^(draft|pending|approved|rejected)$"), a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
-    from .ad_review import sent_at
+    from .ad_review import sent_at; from .playable_ad import of as game_of
     rows = db.scalars(select(AdCreative).where(AdCreative.status == status).order_by(AdCreative.at).limit(200)).all()
     out = []; sent = sent_at(db, "creative.submit", [x.id for x in rows] if status == "pending" else [])
     for x in rows:
         adv = db.get(A.Advertiser, x.advertiser_id); c = db.get(A.Campaign, x.campaign_id)
         out.append({**cr_json(db, x), "sentAt": sent.get(x.id), "words": (x.lead_form or {}).get("words"),      # all of them, also while their switch is off: the yes covers every word that could be shown later
-                    "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}})
+                    "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}, **({"game": g} if (g := game_of(db, x.id)) else {})})
     return {"creatives": out}
 
 class ReviewIn(BaseModel):
@@ -616,6 +617,7 @@ def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Ses
             publish_for_review(db, mf, mf.owner_id if mf else "", f"File {n} of this ad")
     elif not b.note.strip(): raise HTTPException(400, "Tell the advertiser why it was rejected")
     cr.status = "approved" if b.action == "approve" else "rejected"; cr.review_note, cr.reviewed_by = b.note, a.handle
+    from .playable_ad import reviewed; reviewed(db, crid, b.action == "approve")
     adv = db.get(A.Advertiser, cr.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Ad creative {cr.status}", body=b.note or (c.name if c else ""), route="Business"))
     audit(db, a.handle, f"creative.{b.action}", f"{crid} {b.note}"); db.commit()

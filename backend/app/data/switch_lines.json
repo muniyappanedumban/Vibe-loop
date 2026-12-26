@@ -6400,5 +6400,11 @@
   "speechIndian": {"name": "Listening in more Indian languages", "line": "Captions and voice typing in languages like Odia and Maithili, from a program on a machine of our own."},
   "voiceIndian": {"name": "A voice in more Indian languages", "line": "Read aloud and RAJI speak languages that have no voice yet, from a program on a machine of our own."},
   "voiceOwnPlace": {"name": "My own voice, on our machine", "line": "RAJI Studio speaks with the person's own voice, only from their own sample and after their own yes."},
-  "translateIndian": {"name": "Translation in all 22 languages", "line": "Translation for all 22 languages of India from a program on a machine of our own."}
+  "translateIndian": {"name": "Translation in all 22 languages", "line": "Translation for all 22 languages of India from a program on a machine of our own."},
+  "fitFilm": {"name": "Fit film", "line": "A person puts the cloth of a product on their own photo. It is a drawing, not the real fit, and the photo stays on their phone."},
+  "clothTouch": {"name": "Cloth touch", "line": "The photo of a cloth in the shop becomes cloth that folds under the finger."},
+  "jewelLight": {"name": "Jewel light", "line": "A stone to turn in the light, drawn from the stone, size and metal the shop wrote on the product."},
+  "livingWindow": {"name": "Living shopfront", "line": "The page of a store gets a shop window with its own things in it. A tap picks one up."},
+  "playableAd": {"name": "Playable ad", "line": "An approved ad can hold a small game with its own picture. It always says it is an ad. Only for known adults, no reward."},
+  "dropCurtain": {"name": "Drop curtain", "line": "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."}
 }
