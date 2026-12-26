@@ -153,7 +153,7 @@ def _photo(db: Session, uid: str, pid: str, url: str | None) -> None:
 def may_see(db: Session, me: M.User, ref: str) -> bool:
     from .perms import user_perms
     r = db.get(M.KV, (CLAIM, ref))
-    return bool(r) and (ref.endswith(f":{me.id}") or "shop_stores.read" in user_perms(db, me) and SA.where_of(db, me).covers(r.value["st"] or None, r.value["di"] or None))
+    return bool(r) and (ref.endswith(f":{me.id}") or "shop_stores.read" in user_perms(db, me) and (w := SA.where_of(db, me)).opens("listings") and w.covers(r.value["st"] or None, r.value["di"] or None))
 @router.post("/business-list/{pid}/mine")
 def mine(pid: str, b: ClaimIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     _need(db, u); p = _place(db, pid); org = next(iter(_checked(db, owner=u.id)), None)

@@ -35,8 +35,9 @@ def seller(db: Session, a: M.User, rid: str) -> dict | None:
     if not s: return None
     r = N.look(db, s); n = db.scalar(select(func.count()).select_from(I).where(I.store_id == rid, I.state == "live")); block = ("block", "Close it for now")      # one person's quick stop; a stop for good is the Warnings desk: two warnings, proof, two people
     acts = {"waiting": [("yes", "Yes, open the store"), ("no", "No, send it back")], "open": [*([("seen", "Looked at it, all right")] if s.decided_at is None else []), block], "paused": [block], "blocked": [("free", "Open it again")], "refused": [("yes", "Yes, open the store")]}.get(s.state, []); ours = rid in own(db)
+    from . import staff_fields as SF
     if s.state in ("open", "paused", "waiting"): acts = [*acts, ("notown", "It is not our own store") if ours else ("own", "This is a store of our own")]      # the bill comes from our company, no fee to ourselves
-    return {"title": s.name, "tags": [s.state, *(["our own store"] if ours else []), *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason], *CK.facts(db, s), *TS.facts(db, s)],
+    return {"title": s.name, "tags": [s.state, *(["our own store"] if ours else []), *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason], *CK.facts(db, s), *TS.facts(db, s), *SF.facts(db, a, s.owner_id, "store", s.id)],
             "table": {"head": ["Paper", "", "How it stands", "Until"], "rows": [[p["name"], p["how"], SAYS[p["state"]], {"at": p["until"]} if p["until"] else ""] for p in r["papers"]]}, "actions": [*({"key": k, "name": x} for k, x in acts), *CK.paper_button(db, a, s), *TS.buttons(db, s)]}
 @SA.save("sellers")
 def sellers_save(db: Session, a: M.User, v: dict) -> None: CK.save(db, v)
@@ -159,9 +160,9 @@ def find(db: Session, a: M.User, q: str) -> list[dict]:
     """Stores and products for the search of the whole panel: what this person may open on the Shop page, in their places only."""
     if len(q.strip()) < 2 or not SA._may(db, a, "shop_stores"): return []
     w = SA.where_of(db, a); f = w.sql(ST.state_code, ST.district); near = [f] if f is not None else []; opened = SA.live(db); out = []
-    if SA._shown(db, SA.DESKS["sellers"], opened):
+    if w.opens("sellers") and SA._shown(db, SA.DESKS["sellers"], opened):
         out += [{"desk": "sellers", "id": s.id, "title": s.name, "sub": f"Store, {s.town or 'no place yet'}", "state": s.state} for s in db.scalars(select(ST).where(ST.state != "draft", or_(ST.name.icontains(q.strip(), autoescape=True), ST.id == q.strip()), *near).order_by(ST.name, ST.id).limit(10))]
-    if SA._shown(db, SA.DESKS["products"], opened):
+    if w.opens("products") and SA._shown(db, SA.DESKS["products"], opened):
         out += [{"desk": "products", "id": i.product_id, "title": p.title, "sub": f"Product of {s.name}", "state": i.state} for i, p, s in db.execute(select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id)
                 .where(I.state != "draft", or_(and_(*(I.find.contains(x, autoescape=True) for x in q.lower().split()[:6])), I.product_id == q.strip()), *near).order_by(I.sold.desc(), I.product_id).limit(10))]
     return out

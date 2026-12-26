@@ -489,6 +489,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfamily: 'marketing.read',
+  shopdispatch: 'shop_drivers.read',
+  effects: 'config.read',
   users: 'users.read',
   catalog10k: 'config.read',
   websites: 'config.read',
@@ -1088,8 +1090,8 @@ function Flags() {
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
-  const rules = useApi<{ enabled?: boolean; feeSwitches?: boolean }>('/admin/approvals/settings');   // not in the Gate: staff without finance.read still see the stops
-  const asked = useApi<{ target?: string; payload?: unknown }[]>('/admin/approvals/requests?status=pending');
+  const rules = useApi<{ enabled?: boolean; feeSwitches?: boolean }>(may('finance.read') ? '/admin/approvals/settings' : null);   // not in the Gate: staff without finance.read still see the stops
+  const asked = useApi<{ target?: string; payload?: unknown }[]>(may('finance.read') ? '/admin/approvals/requests?status=pending' : null);
   const [sent, setSent] = useState<string[]>([]);
   return <Gate rs={[kill]}>{() => {
     const waits = [...waitingStops(asked.data), ...sent];
@@ -1288,9 +1290,10 @@ function ScheduledPostsCard() {
 }
 
 function Extras() {
+  const may = useMay();
   const r = useApi<{ glow: Record<string, AddonStat>; hush: Record<string, AddonStat> }>('/admin/addons');
   const q = useApi<{ day: string; question: string; custom: boolean; answers: number }[]>('/admin/addons/spark'); const { run, busy } = useAct();
-  const [edit, setEdit] = useState<Record<string, string>>({}); const fc = useApi<{ items: { id: string; purpose?: string; switchOn: boolean }[] }>('/admin/features/center');
+  const [edit, setEdit] = useState<Record<string, string>>({}); const fc = useApi<{ items: { id: string; purpose?: string; switchOn: boolean }[] }>(may('config.read') ? '/admin/features/center' : null);
   const about = useMemo(() => Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i])), [fc.data]);
   const flip = (k: string, name: string, was: boolean) => { const on = about[k]?.switchOn ?? was;
     return <Toggle label={name} on={on} disabled={busy || !about[k]} onClick={() => run(async () => api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on: !on, reason: await noted(`${on ? 'Turn OFF' : 'Turn ON'}: ${name}`) } }), `${name} is ${on ? 'off' : 'on'} now`, fc.reload)} />; };
@@ -3283,7 +3286,7 @@ function SideNav({ pages, slug, badge, v2 = false, n20 = false, n14 = false }: {
 
 /** Learn Route: gives the page the same names, places and permissions as the menu this person sees. */
 function WayfinderPage() {
-  const say = useContext(ToastCtx); const mine = useContext(PermCtx); const hid = useHiddenPages(); const f = useApi<LayersRes>('/admin/config/layers').data?.layers.base?.features;
+  const say = useContext(ToastCtx); const mine = useContext(PermCtx); const hid = useHiddenPages(); const f = useApi<LayersRes>(mine?.perms.includes('config.read') ? '/admin/config/layers' : null).data?.layers.base?.features;
   const M = f?.adminMenu14 === true ? MENU14 : MENU20; const flat = f?.adminMenu14 !== true && f?.adminNav20 === false; const v2 = f?.adminLayoutV2 === true;      // the same order of choice as SideNav
   const place = (k: string) => flat ? (v2 ? v2GroupOf(k) : groupOf(k)) : M.of(k);
   const pages = PAGES.filter(([k]) => k !== 'wayfinder' && !HIDDEN_PAGES.includes(k) && !hid.includes(k)).map(([k, name]) => ({ key: k, name, help: HELP[k] ?? '', section: place(k), sub: !flat && hasFolders(M, M.of(k)) ? M.sub(k) : '',
@@ -3848,7 +3851,7 @@ function ReviewsPage() {
   const [type, setType] = useState<'' | 'vouch' | 'product' | 'partner'>((hp('type') as 'vouch') ?? '');
   const [status, setStatus] = useState(hp('status') ?? '');
   const r = useApi<ReviewRow[]>(`/admin/reviews?${type ? 'type=' + type + '&' : ''}${status ? 'status=' + status : ''}`);
-  const money = useApi<MoneySettings>('/admin/money/settings');
+  const may = useMay(); const money = useApi<MoneySettings>(may('finance.read') ? '/admin/money/settings' : null);
   const f = useFeatureSwitches();
   const { run, busy } = useAct();
   const storeOn = !!(money.data?.money && money.data?.store);

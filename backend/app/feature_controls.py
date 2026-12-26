@@ -34,6 +34,7 @@ NOBODY = {"rajiTopicLines", "rajiHelpers", "rajiTextVersions", "rajiFairTests", 
               # leadPriceRules: finance sets lead prices for the platform; one server-wide price list, no person (vibeloop5)
               # taglines: the public website lines (vibeloop7)
          
+          "shopStaffRoles",      # staff: three narrower ready roles for the Shop page (shop_roles.py)
           "bookingDesk",      # staff: every booking in one list (bookings_all.py)
           "problemDesk",      # staff: every problem in one list (shop_problems.py)
           "salesSplit",      # staff: the sales report by time, place and plan (sales_split.py)

@@ -1,5 +1,6 @@
 // My stores, and opening one with the LoopVib ID (owner's yes 16 Dec, "Selling"). Only the questions the kind of store needs; nothing is sent before the last page.
 import React, { useEffect, useState } from 'react';
+import { useOwnQuestions } from './OwnQuestions';
 import { linkInk } from '../lib/linkInk';
 import { Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, ToggleRow, useToast } from '../components/UI';
@@ -54,6 +55,7 @@ export function ShopStoreOpen({ navigation, route }: any) {
   const kinds = useLoad(on ? () => keep.kinds() : null, [on]), [s, setS] = useState<Partial<MyStore>>({ orderWays: ['loopvib'], ...(parent ? { parentId: parent } : {}) }), [at, setAt] = useState(0), [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [map, setMap] = useState(false), [sent, setSent] = useState<MyStore | null>(null);
   const asksWho = useSwitch('shopContact'), [who, setWho] = useState(NO_CONTACT);      // shopContact (OFF): who we may call
   useEffect(() => { if (id && asksWho) keep.contact(id).then(r => { if (r.contact) setWho(r.contact); }).catch(() => {}); }, [id, asksWho]);
+  const own = useOwnQuestions('store', s.id);
   const review = useSwitch('shopSetupReview'), [back, setBack] = useState(false);
   const part: Record<Service, boolean> = { quick: useSwitch(SWITCH.quick), standard: useSwitch(SWITCH.standard), courier: useSwitch(SWITCH.courier), collect: useSwitch(SWITCH.collect) }, links = useSwitch('shopLinks');
   useEffect(() => { if (id) keep.mine().then(r => { const x = r.items.find(y => y.id === id); if (x) setS(x); }).catch(e => show(failed(e), 'err')); }, [id]);
@@ -68,8 +70,8 @@ export function ShopStoreOpen({ navigation, route }: any) {
   const toLook = () => { if (no.length) return setTried(true); setTried(false); setBack(false); setAt(steps.length - 1); };
   const save = async () => { const b = bodyOf(s); const x = s.id ? await keep.change(s.id, b) : await keep.make(b); setS(v => ({ ...v, id: x.id })); return x; };
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
-  const send = () => run(async () => { if (asksWho && contactLacks(who).length) { setTried(true); show($t(K + 'ct_need', 'Say who we may call about the store'), 'err'); return; } const x = await save(); void kept.clear(); if (asksWho) await keep.setContact(x.id, who); try { setSent(await keep.send(x.id)); } catch (e) { if (!guidesFirst(e, navigation, 'store', x.id)) throw e; } });      // saved on the server: the phone's copy goes
-  const later = () => run(async () => { await save(); void kept.clear(); show($t(K + 'kept', 'Kept. You find it in My stores.')); setTimeout(() => navigation.goBack(), 700); });
+  const send = () => run(async () => { if (asksWho && contactLacks(who).length) { setTried(true); show($t(K + 'ct_need', 'Say who we may call about the store'), 'err'); return; } const x = await save(); void kept.clear(); await own.save(x.id); if (asksWho) await keep.setContact(x.id, who); try { setSent(await keep.send(x.id)); } catch (e) { if (!guidesFirst(e, navigation, 'store', x.id)) throw e; } });      // saved on the server: the phone's copy goes
+  const later = () => run(async () => { const x = await save(); void kept.clear(); await own.save(x.id); show($t(K + 'kept', 'Kept. You find it in My stores.')); setTimeout(() => navigation.goBack(), 700); });
   if (sent) return <View style={{ flex: 1 }}><Screen><Header title={sent.state === 'open' ? $t(K + 'is_open', 'Your store is open') : $t(K + 'checking', 'We are checking your store')} />
     <Card><Row icon="check" title={$t(K + 'c_sent', 'Details sent')} /><Row icon="clock" title={sent.state === 'open' ? $t(K + 'c_done', 'Checked') : $t(K + 'c_people', 'LoopVib looks at them')} sub={sent.state === 'open' ? undefined : $t(K + 'c_tell', 'You get a message with the answer')} /><Row icon="shop" title={$t(K + 'c_add', 'You can add products now')} sub={$t(K + 'c_see', 'People see them when your store is open')} /></Card>
     <Btn style={{ marginTop: S.md }} icon="plus" title={$t(K + 'first', 'Add my first product')} onPress={() => navigation.replace('ShopStoreAdd', { id: sent.id })} /><Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'to_store', 'Go to my store')} onPress={() => navigation.replace('ShopStoreHome', { id: sent.id })} /></Screen>{toast}</View>;
@@ -100,7 +102,7 @@ export function ShopStoreOpen({ navigation, route }: any) {
       {asksWho ? <Card style={{ marginTop: S.md }}><ContactFields v={who} put={setWho} tried={tried} /></Card> : null}
       {kind?.papers.length || kind?.ifHave.length ? <Card style={{ marginTop: S.md }}>{kind.papers.map(p => <Row key={p} icon="shield" title={p} sub={$t(K + 'paper_need', 'Needed by law for this kind of store')} />)}{kind.ifHave.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'paper_if', 'If you have them: {list}. You can add them later.').replace('{list}', kind.ifHave.join(', '))}</Text> : null}</Card> : null}
       <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'free_note', 'You see every fee before you agree to it.')}</Text></> : null}
-    <View style={{ marginTop: S.lg, gap: S.sm }}>{step === 'look' ? <><Btn title={$t(K + 'send', 'Send to be checked')} disabled={busy} onPress={send} /><Btn kind="ghost" title={$t(K + 'keep', 'Keep for later')} disabled={busy} onPress={later} /></> : <>{review && back ? <Btn title={$t(K + 'rv_back', 'Back to the summary')} onPress={toLook} /> : null}<Btn kind={review && back ? 'ghost' : undefined} title={$t(K + 'next', 'Next')} onPress={next} /></>}</View>
+    <View style={{ marginTop: S.lg, gap: S.sm }}>{step === 'look' ? <>{own.card}<Btn title={$t(K + 'send', 'Send to be checked')} disabled={busy} onPress={send} /><Btn kind="ghost" title={$t(K + 'keep', 'Keep for later')} disabled={busy} onPress={later} /></> : <>{review && back ? <Btn title={$t(K + 'rv_back', 'Back to the summary')} onPress={toLook} /> : null}<Btn kind={review && back ? 'ghost' : undefined} title={$t(K + 'next', 'Next')} onPress={next} /></>}</View>
   </Screen><LocationPicker visible={map} onClose={() => setMap(false)} onPick={p => { setMap(false); if (p?.lat != null) put({ lat: p.lat, lng: p.lng, ...(s.address ? {} : { address: p.place }) }); else if (p) show($t(K + 'no_spot', 'That place has no spot on the map. Choose another one.'), 'err'); }} />{toast}</View>;
 }
 const EditLink = ({ what, onPress }: { what: string; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'rv_edit_a', 'Edit {what}').replace('{what}', what)} onPress={onPress} hitSlop={8} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t(K + 'rv_edit', 'Edit')}</Text></Pressable>;

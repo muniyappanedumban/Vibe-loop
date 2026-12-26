@@ -46,11 +46,11 @@ def driver(db: Session, a: M.User, uid: str) -> dict | None:
     say = {"missing": "missing", "added": "to check", "accepted": "accepted", "renewing": "a new one to check", "again": "asked for again", "ended": "ended"}
     acts = [(k, t) for k, t in (("open", "Yes, may drive"), ("refuse", "No, not yet"), ("pause", "Pause")) if d.state in D.CAN[k]]
     if d.state in ("waiting", "open", "paused"): acts += [(f"stop_{w}" if w in (d.allowed or []) else f"allow_{w}", f"{'Stop' if w in (d.allowed or []) else 'Allow'}: {WORK[w]}") for w in WORKS if w in (d.works or []) or w in (d.allowed or [])]
-    from . import lift
+    from . import lift, staff_fields
     seen = hasattr(lift, "set_woman") and db.get(M.KV, (lift.WOMAN, uid)) is not None      # "Women only" in Lift: the driver's own word is not enough
     if hasattr(lift, "set_woman") and (seen or lift.is_woman(db, u)): acts.append(("notwoman", "Undo: papers seen, a woman") if seen else ("woman", "Papers seen: a woman"))
     return {"title": f"{u.name} {u.handle}", "tags": [*(["Papers seen: a woman"] if seen else []), dict(TABS)[d.state], *(["Online"] if d.on_since else []), *(["A store's own person"] if d.store_id else [])], "place": {"state": d.state_code, "district": g.district_id if g else None},
-            "facts": [["Vehicle", "", WHEELS.get(d.vehicle, d.vehicle)], ["Works near", f"up to {d.km} km", f"{d.town} {d.pin}".strip()], ["Wants", "", ", ".join(WORK[x] for x in d.works or [])], ["May do", "", ", ".join(WORK[x] for x in d.allowed or []) or "nothing yet"],
+            "facts": [*staff_fields.facts(db, a, uid, "driver"), ["Vehicle", "", WHEELS.get(d.vehicle, d.vehicle)], ["Works near", f"up to {d.km} km", f"{d.town} {d.pin}".strip()], ["Wants", "", ", ".join(WORK[x] for x in d.works or [])], ["May do", "", ", ".join(WORK[x] for x in d.allowed or []) or "nothing yet"],
                       ["Brought", "", n.get("delivered", 0)], ["Taken back", "", n.get("came_back", 0)], ["Gave back today", f"at most {D.cfg(db)['releasesDay']} a day, then only through Drivers who need help", gave], ["Running now", "a running job is always finished", run], ["Reason last time", "", d.reason or ""]],
             "table": {"head": ["Paper", "State", "Ends"], "rows": [{"id": p["kind"], "cells": [D.NAMES[p["kind"]], say[p["state"]], {"at": p["until"]} if p["until"] else ""]} for p in D.papers(db, uid, D.cfg(db)["papers"])]}, "actions": [{"key": k, "name": t} for k, t in acts]}
 

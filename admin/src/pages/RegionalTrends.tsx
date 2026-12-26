@@ -2,7 +2,7 @@
    ≥3 people), plus curation — pin a hashtag (optionally per state, until a date) or block one.
    GET /admin/trends/regional (analytics.read), GET/PUT /admin/trends/curation (content perm; audited). */
 import { useEffect, useState } from 'react';
-import { KIT } from '../App';
+import { KIT, useMay } from '../App';
 import { api, useApi } from '../api';
 import { addPin, addBlock, dayOf, type Cur } from '../trendCuration';
 
@@ -15,7 +15,7 @@ export function RegionalTrends() {
   const [state, setState] = useState('TN'); const country = ''; /* India-only: no country filter */ const [hours, setHours] = useState(24); const [msg, setMsg] = useState<string | null>(null);
   const qs = new URLSearchParams({ hours: String(hours), ...(state.trim() && { state: state.trim().toUpperCase() }), ...(country.trim() && { country: country.trim().toUpperCase() }) });
   const r = useApi<Res>(`/admin/trends/regional?${qs}`);
-  const cur = useApi<Cur>('/admin/trends/curation');
+  const cur = useApi<Cur>(useMay()('content.read') ? '/admin/trends/curation' : null);
   const [draft, setDraft] = useState<Cur | null>(null); useEffect(() => { if (cur.data) setDraft({ pinned: cur.data.pinned ?? [], blocked: cur.data.blocked ?? [] }); }, [cur.data]);
   const [tag, setTag] = useState(''); const [sts, setSts] = useState(''); const [day, setDay] = useState(''); const [blk, setBlk] = useState('');
   const dirty = !!draft && !!cur.data && JSON.stringify(draft) !== JSON.stringify({ pinned: cur.data.pinned ?? [], blocked: cur.data.blocked ?? [] });

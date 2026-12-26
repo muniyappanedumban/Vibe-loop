@@ -6492,6 +6492,8 @@
   "mapGoogleAddress": {"name": "Google: name of an area", "line": "Asked only when our own post office list doesn't know the area."},
   "mapGooglePicture": {"name": "Google: small map picture", "line": "The small map on a post with a place."},
   "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."},
+  "staffFormFields": {"name": "Own questions on forms", "line": "Staff add a question to the form for opening a store or delivering, and it shows at once. Off: only the usual form."},
+  "shopStaffRoles": {"name": "Restaurant, vendor and driver managers", "line": "The owner can give staff one of three narrower roles: only restaurants, only other stores, or only drivers. Off: they are not offered."},
   "bookingDesk": {"name": "All bookings in one list", "line": "Staff see orders, tables, visits, rides and parcels in one list with common words, a search, filters and the day's numbers."},
   "problemDesk": {"name": "All problems in one list", "line": "Staff see problems with orders, payments, lifts and visits in one list, take one, and keep notes only staff read."},
   "shopPriceMany": {"name": "All prices at once", "line": "A store changes all its prices by a percent after a look, puts them back, and sees its lowest price of 30 days."},

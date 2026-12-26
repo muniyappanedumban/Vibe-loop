@@ -22,9 +22,9 @@ import dataclasses, re
 from typing import Callable
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import and_, false, not_, or_, select
 from sqlalchemy.orm import Session
-from . import models as M
+from . import models as M, shop_roles
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
@@ -150,17 +150,28 @@ OPENING = {"Home services", "Banners", "Plans and fees", "Places", "Switches", "
 # ---------------------------------------------------------------- places
 @dataclasses.dataclass(frozen=True)
 class Where:
-    """The states and districts a staff member looks after; both empty = all of India."""
-    states: tuple[str, ...] = (); districts: tuple[str, ...] = ()
+    """The states and districts a staff member looks after; both empty = all of India. narrow: the part of the shop a ready role is for (shop_roles.py), None = every part."""
+    states: tuple[str, ...] = (); districts: tuple[str, ...] = (); narrow: shop_roles.Role | None = None
     @property
-    def all(self) -> bool: return not self.states and not self.districts
+    def everywhere(self) -> bool: return not self.states and not self.districts
+    @property
+    def all(self) -> bool: return self.everywhere and (self.narrow is None or self.narrow.food is None)      # everything there is: somebody for restaurants only never has it
+    def opens(self, desk: str) -> bool: return self.narrow is None or desk in self.narrow.desks
+    def sees(self, kind: str) -> bool: return self.narrow is None or kind in self.narrow.bookings
+    def takes(self, store) -> bool: return self.narrow is None or self.narrow.food is None or (store is not None and shop_roles.cooks(store.kind) is self.narrow.food)
     def covers(self, state: str | None, district: str | None = None) -> bool:
-        if self.all: return True
+        if self.everywhere: return True
         if self.districts and state in {d.split(":")[0] for d in self.districts}: return district in self.districts
         return bool(state) and state in self.states
     def sql(self, state_col, district_col):
         """A filter for a query, or None for all of India."""
-        if self.all: return None
+        if self.narrow is not None and self.narrow.food is not None and (of := getattr(state_col, "class_", None)) is not None:
+            from .models_shop import ShopStore
+            from .shop_orders import COOKS
+            if not issubclass(of, ShopStore): return false()      # drivers, lifts: not this role's
+            food = of.kind.op("~*")(COOKS.pattern); mine = food if self.narrow.food else not_(food); near = dataclasses.replace(self, narrow=None).sql(state_col, district_col)
+            return mine if near is None else and_(near, mine)
+        if self.everywhere: return None
         narrow = {d.split(":")[0] for d in self.districts}; whole = [s for s in self.states if s not in narrow]
         return or_(state_col.in_(whole), district_col.in_(self.districts))
 
@@ -173,7 +184,7 @@ def person(u, fallback: str = "Not there") -> dict | str:
 def where_of(db: Session, a: M.User) -> Where:
     if a.role == "owner": return Where()
     from .staff_security import scope
-    s = scope(db, a.id); return Where(tuple(s["zones"]), tuple(s.get("districts") or ()))
+    s = scope(db, a.id); return Where(tuple(s["zones"]), tuple(s.get("districts") or ()), shop_roles.role_of(db, a))
 
 
 AREA_NS = "shop_area"; KEY = re.compile(r"^(IN|[A-Z]{2}|[A-Z]{2}:[a-z0-9-]{1,80}|store:[A-Za-z0-9_-]{1,40})$")
@@ -245,6 +256,7 @@ def _find(db: Session, key: str, a: M.User) -> tuple[Desk, Where]:
     d = DESKS.get(key)
     if not d or not _shown(db, d, live(db)): raise HTTPException(404, "Not found")
     w = where_of(db, a)
+    if not w.opens(key): raise HTTPException(403, "Your role doesn't open this desk")
     if not d.by_place and not w.all: raise HTTPException(403, "This desk is about all of India, and your access covers some places only")
     return d, w
 
@@ -254,7 +266,7 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     """The desks this person may open. A desk that isn't built is not in the list."""
     opened, w = live(db), where_of(db, a)
     rows = [{"key": d.key, "name": d.name, "group": d.group} for d in sorted(DESKS.values(), key=lambda d: GROUPS.index(d.group))
-            if _may(db, a, d.area) and (not d.also or _may(db, a, d.also)) and (d.by_place or w.all) and _shown(db, d, opened)]
+            if _may(db, a, d.area) and (not d.also or _may(db, a, d.also)) and w.opens(d.key) and (d.by_place or w.all) and _shown(db, d, opened)]
     tiles = [t for f in TILES if (t := f(db, a, w)) and (t.get("desk") is None or any(r["key"] == t["desk"] for r in rows))] if opened else []
     return {"on": opened, "desks": rows, "tiles": tiles, "switches": _may(db, a, "config") and w.all, "places": _may(db, a, "config"), "roles": _may(db, a, "roles"),
             "where": {"states": w.states, "districts": w.districts}}
@@ -263,7 +275,7 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
 def waiting(db: Session, a: M.User) -> list[dict]:
     """For the admin's first page (work_meta.home): how many wait at each desk this person may open. The same numbers as on the shop's own first page."""
     if not live(db): return []
-    w = where_of(db, a); tiles = [t for f in TILES if (t := f(db, a, w)) and t.get("desk") in WORK and _may(db, a, (d := DESKS[t["desk"]]).area) and (d.by_place or w.all) and _shown(db, d, True)]
+    w = where_of(db, a); tiles = [t for f in TILES if (t := f(db, a, w)) and t.get("desk") in WORK and _may(db, a, (d := DESKS[t["desk"]]).area) and w.opens(d.key) and (d.by_place or w.all) and _shown(db, d, True)]
     return [{"key": f"shop-{t['desk']}", "name": f"Shop: {t['name']}", "page": "shop", "n": int(t["value"] or 0)} for t in tiles]
 
 
@@ -280,7 +292,7 @@ def read(key: str, request: Request, q: str = Query("", max_length=80), state: s
 
 def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:
     r = d.one(db, a, rid) if d.one else None; p = (r or {}).get("place") or {}
-    if not r or not w.covers(p.get("state"), p.get("district")): raise HTTPException(404, "Not found")      # the same answer for "not there" and "not yours"
+    if not r or not w.covers(p.get("state"), p.get("district")) or not w.takes(shop_roles.store_of(db, d.key, rid) if w.narrow and w.narrow.food is not None else None): raise HTTPException(404, "Not found")      # the same answer for "not there" and "not yours"
     return r
 
 @router.get("/admin/shop/desks/{key}/{rid}")
@@ -403,7 +415,8 @@ def parts(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db
 
 
 # ---------------------------------------------------------------- staff: a ready role and its places, saved together
-READY = {"shop_manager": "Shop manager", "shop_finance": "Shop finance", "shop_support": "Shop support", "shop_papers": "Shop paper checker"}      # = the permission groups of the same name
+READY = {"shop_manager": "Shop manager", "shop_finance": "Shop finance", "shop_support": "Shop support", "shop_papers": "Shop paper checker"}      # = the permission groups of the same name; three narrower ones in shop_roles.py (switch shopStaffRoles)
+NAMES = {**READY, **{k: r.name for k, r in shop_roles.ROLES.items()}}
 
 def _rights(perms) -> dict: return {k: f"{k}.write" in perms for k in ("shop_stores", "shop_drivers", "shop_money", "shop_help", "config")}
 
@@ -417,8 +430,8 @@ def staff(a: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)
         if not any(x.startswith("shop_") for x in p): continue
         w = where_of(db, u); names = [n["name"] for k in (*[s for s in w.states if not any(d.startswith(s + ":") for d in w.districts)], *w.districts) if (n := _names(db, k))]
         r = db.get(M.KV, ("custom_role", f"user:{u.id}")) if u.role == "custom" else None
-        out.append({"id": u.id, "handle": u.handle, "name": u.name, "role": READY.get((r.value or {}).get("name", "")) if r else None, "kind": u.role, "places": names, **_rights(p)})
-    return {"roles": [{"key": k, "name": n} for k, n in READY.items()], "people": out, "canGive": a.role == "owner"}
+        out.append({"id": u.id, "handle": u.handle, "name": u.name, "role": NAMES.get((r.value or {}).get("name", "")) if r else None, "kind": u.role, "places": names, **_rights(p)})
+    return {"roles": [{"key": k, "name": n} for k, n in {**READY, **shop_roles.offered(db)}.items()], "people": out, "canGive": a.role == "owner"}
 
 class StaffIn(BaseModel): role: str; states: list[str] = Field(default_factory=list, max_length=40); districts: list[str] = Field(default_factory=list, max_length=100); reason: str = Field(min_length=5, max_length=300)
 
@@ -431,12 +444,13 @@ def put_staff(uid: str, b: StaffIn, a: M.User = Depends(owner_only), db: Session
     from .staff_security import SCOPE_NS, scope
     ensure_seed(db); t = db.get(M.User, uid)
     if not t or t.id == a.id or t.role in ("owner", "super_admin", "security_admin") or marked(db, t.id): raise HTTPException(404, "User not found")
-    if b.role not in READY: raise HTTPException(400, "Unknown role")
+    if b.role not in READY and b.role not in shop_roles.offered(db): raise HTTPException(400, "Unknown role")
     if bad := [x for x in b.states if not db.get(GeoState, x)] + [x for x in b.districts if not db.get(GeoDistrict, x)]: raise HTTPException(400, f"No such place: {bad[0][:40]}")
-    if not db.get(M.KV, ("custom_role", f"def:{b.role}")): kv_put(db, "custom_role", f"def:{b.role}", {"label": READY[b.role], "groups": [b.role], "perms": sorted(PERMISSION_GROUPS[b.role]), "by": a.handle, "at": M.now_ms()})
+    new = shop_roles.ROLES.get(b.role)
+    if not db.get(M.KV, ("custom_role", f"def:{b.role}")): kv_put(db, "custom_role", f"def:{b.role}", {"label": NAMES[b.role], "groups": [] if new else [b.role], "perms": new.perms if new else sorted(PERMISSION_GROUPS[b.role]), "by": a.handle, "at": M.now_ms()})
     old = scope(db, uid); old.pop("set", None); cities = sorted(set(b.districts)); states = sorted({*b.states, *(d.split(":")[0] for d in cities)})
     kv_put(db, SCOPE_NS, uid, {**old, "zones": states, "districts": cities}); kv_put(db, "custom_role", f"user:{uid}", {"name": b.role}); t.role = "custom"
-    audit(db, a.handle, "shop.staff", f"{t.handle}: {READY[b.role]}, {', '.join([*states, *cities])[:160] or 'all of India'} · {b.reason.strip()}"); db.commit(); return {"said": "Saved"}
+    audit(db, a.handle, "shop.staff", f"{t.handle}: {NAMES[b.role]}, {', '.join([*states, *cities])[:160] or 'all of India'} · {b.reason.strip()}"); db.commit(); return {"said": "Saved"}
 
 
 # ---------------------------------------------------------------- history
