@@ -28,4 +28,6 @@ export function webParams(target: string, get: (k: string) => string | null): Re
   return out;
 }
 /** First screen. Signed out, everything except SignIn goes to onboarding. */
-export const startScreen = (target: string | null, mode: string, root: string): string => (target === 'SignIn' || target === 'Onboarding' ? target : mode === 'none' ? 'Onboarding' : root);
+/** `keyGone`: a browser keeps the sign-in only while its tab is open. Opened again later the app still knew the account but not its key: Home came up, and every page said "Sign in
+ *  required" with a Try again that could not help. It opens on the sign-in page now. */
+export const startScreen = (target: string | null, mode: string, root: string, keyGone = false): string => (target === 'SignIn' || target === 'Onboarding' ? target : mode === 'none' ? 'Onboarding' : keyGone ? 'SignIn' : root);

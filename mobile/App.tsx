@@ -122,7 +122,7 @@ import { PlayerHost } from './src/components/PlayerHost';   // the media player 
 import { MakeTab } from './src/screens/MakeStart';
 import { Home, Motion, Sparks } from './src/screens/Social';
 import { NewPost } from './src/screens/Studio';
-import { FlashHost } from './src/components/FlashHost';
+import { FlashHost } from './src/components/FlashHost'; import { flash } from './src/lib/flash';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
 import { LifeReel } from './src/screens/LifeReel';
@@ -412,13 +412,15 @@ export default function App() {
   const target = rawTarget ? (allowedWebTab(tabAlias(rawTarget)) ?? rawTarget) : rawTarget;   // a config alias may only lead to another tab
   const chatRoot = landOn(modules, module === 'chat' ? 'chat' : 'social') === 'chat' && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
-  const initial = startScreen(target, mode, root);
+  const keyGone = Platform.OS === 'web' && mode === 'online' && !useSession.getState().token;      // a browser tab opened again
+  const initial = startScreen(target, mode, root, keyGone);
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     // vl9 13 Dec: vibeloop://open/Chats from the Glow side opened Home; a tab name goes through its tab stack (Main / ChatMain).
     const go = (route: string, params?: any) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} };
     Linking.getInitialURL().catch(() => null).then(u => { void reopenLast(() => !u && !target && initial === root && navRef.getRootState()?.routes.length === 1, go); openIncoming(u, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
+    if (keyGone) flash($t('app.web.tab_closed', 'Please sign in again. This browser forgets you when its tab is closed.'), 'err', () => {}, $t('app.web.ok', 'OK'));
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
     else if (Object.keys(CHAT_TABS).includes(target)) {

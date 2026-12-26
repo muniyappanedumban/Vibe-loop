@@ -53,5 +53,6 @@ test('wiring: one list, calls really hold, links use the hold', () => {
 });
 test('signed out, a web address never shows the demo person', () => {
   for (const t of [null, 'Profile', 'Home', 'PostDetail', 'Settings', 'Today']) assert.equal(startScreen(t, 'none', 'Main'), 'Onboarding', String(t));
+  assert.equal(startScreen(null, 'online', 'Main', true), 'SignIn'); assert.equal(startScreen('Profile', 'online', 'Main', true), 'SignIn'); assert.equal(startScreen(null, 'none', 'Main', true), 'Onboarding');      // 26 Dec: a browser tab opened again, without its key
   assert.equal(startScreen('SignIn', 'none', 'Main'), 'SignIn'); assert.equal(startScreen('Profile', 'online', 'ChatMain'), 'ChatMain'); assert.equal(startScreen(null, 'demo', 'Main'), 'Main'); assert.equal(startScreen('Onboarding', 'online', 'Main'), 'Onboarding');
 });
