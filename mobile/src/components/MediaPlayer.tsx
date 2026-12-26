@@ -2,6 +2,7 @@
 // a progress bar (SeekBar), in-app fullscreen, mute, speed, quality when the server has HLS renditions (lib/stream.ts, the same
 // remembered choice as VideoClip), the post's own captions, picture-in-picture where the phone has it, and loading/error/retry.
 // One instance: a new `source` loads into the same player. Plain styling on purpose: it is restyled to the approved prototype.
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOneSound } from '../lib/oneSound';
 import { setFlickMuted, startsMuted } from '../lib/sound';
 import { SpeakerBtn } from './SpeakerBtn';
@@ -24,6 +25,7 @@ import { C, S, T } from '../theme/tokens';
 export type PlayerProps = { source: Source | null; captions?: Caption[]; autoPlay?: boolean; startAt?: number; onClose?: () => void };
 
 export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, onClose }: PlayerProps) {
+  const ins = useSafeAreaInsets();   // over the whole screen the bar stays above the phone's own buttons, and beside the camera hole when the phone lies on its side
   const [s, send] = useReducer(reduce, initial);
   const { src, renditions } = useStream(source?.uri ?? '');
   const [quality, setQuality] = useQuality();
@@ -61,7 +63,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
     <View pointerEvents="none" style={st.shade} />
     {/* play, pause and the time are on the seek bar; the row under it has the rest, so that full screen and close fit on a phone */}
     <SeekBar player={player} t={s.position} trim={null} paused={s.status !== 'playing'} onPaused={p => send({ t: p ? 'pause' : 'play' })} onSeek={x => send({ t: 'seek', to: x })} bottom={52} />
-    <View style={st.bar}>
+    <View style={[st.bar, s.fullscreen && { paddingBottom: S.xs + ins.bottom, paddingLeft: S.xs + ins.left, paddingRight: S.xs + ins.right }]}>
       <Pressable style={st.hit} onPress={() => seek(s.position - SEEK_STEP)} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.back10", "Back 10 seconds")}><Text style={st.btn}>−10</Text></Pressable>
       {s.length > 0 ? null : <Pressable style={st.hit} onPress={() => send({ t: 'toggle' })} accessibilityRole="button" accessibilityLabel={s.status === 'playing' ? $t("app.components.MediaPlayer.pause", "Pause") : $t("app.components.MediaPlayer.play", "Play")}><Icon name={s.status === 'playing' ? 'pause' : 'play'} size={26} color="#fff" /></Pressable>}
       <Pressable style={st.hit} onPress={() => seek(s.position + SEEK_STEP)} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.fwd10", "Forward 10 seconds")}><Text style={st.btn}>+10</Text></Pressable>
@@ -73,7 +75,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
       <Pressable style={st.hit} onPress={() => send({ t: 'fullscreen' })} accessibilityRole="button" accessibilityLabel={s.fullscreen ? $t("app.components.MediaPlayer.exit_full", "Exit full screen") : $t("app.components.MediaPlayer.full", "Full screen")}><Text style={[st.btn, { fontSize: vfs(22), lineHeight: 26 }]}>{s.fullscreen ? '⤡' : '⤢'}</Text></Pressable>
       {onClose ? <Pressable style={st.hit} onPress={() => { send({ t: 'close' }); onClose(); }} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.close", "Close")}><Icon name="close" size={22} color="#fff" /></Pressable> : null}
     </View>
-    {menu ? <View style={st.menu}>{(menu === 'speed' ? SPEEDS.map(x => [String(x), `${x}×`] as const) : (['auto', ...renditions] as string[]).map(q => [q, q === 'auto' ? $t("app.components.MediaPlayer.auto", "Auto") : q] as const)).map(([k, label]) =>
+    {menu ? <View style={[st.menu, s.fullscreen && { bottom: 56 + ins.bottom, right: S.sm + ins.right }]}>{(menu === 'speed' ? SPEEDS.map(x => [String(x), `${x}×`] as const) : (['auto', ...renditions] as string[]).map(q => [q, q === 'auto' ? $t("app.components.MediaPlayer.auto", "Auto") : q] as const)).map(([k, label]) =>
       <Pressable key={k} onPress={() => { if (menu === 'speed') send({ t: 'speed', to: Number(k) }); else setQuality(k); setMenu(null); }} accessibilityRole="button"><Text style={st.btn}>{label}</Text></Pressable>)}</View> : null}
   </View>;
   return s.fullscreen ? <MoModal visible animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={() => send({ t: 'fullscreen', on: false })}>{body}</MoModal> : body;

@@ -49,7 +49,7 @@ function SiteWindow({ go, onClose, onFilled }: { go: Going; onClose: () => void;
   const sky = useSkyline('glow'); const web = useRef<any>(null); const typed = useRef(false); const [n, setN] = useState<number | null>(null); const [away, setAway] = useState<string | null>(null); const [bad, setBad] = useState(false);
   const { WebView } = require('react-native-webview');
   const ink = sky?.c.ink ?? C.ink;
-  return <MoModal visible animationType="slide" onRequestClose={onClose}><SafeAreaView style={{ flex: 1, backgroundColor: sky?.c.bg ?? C.bg }}>
+  return <MoModal visible typed animationType="slide" onRequestClose={onClose}><SafeAreaView style={{ flex: 1, backgroundColor: sky?.c.bg ?? C.bg }}>
     <View style={{ padding: vsp(12), gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { color: ink, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{go.host}</Text>
         <Btn small kind={n === null ? 'danger' : 'ghost'} title={n === null ? $t(K + 'stop', 'Stop now') : $t(K + 'close', 'Close')} onPress={onClose} /></View>

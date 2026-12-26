@@ -1,5 +1,6 @@
 // Where a 1:1 call lives when it can be made small or a second person can be answered (callMini, callWaiting; both OFF): above all pages, so going to a chat,
 // changing tabs or pressing Back never ends it. With both switches off nothing is here and calls are the ordinary page they were.
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect } from 'react';
@@ -52,6 +53,6 @@ function Second({ ev, running, more, group }: { ev: any; running?: string; more:
   </View>;
 }
 const st = liveSheet(() => StyleSheet.create({
-  card: { position: 'absolute', top: 56, left: 12, right: 12, zIndex: 9, gap: 12, padding: vsp(14), borderRadius: 24, backgroundColor: '#14276E', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 18, elevation: 14 },
+  card: { position: 'absolute', top: topEdge(56), left: 12, right: 12, zIndex: 9, gap: 12, padding: vsp(14), borderRadius: 24, backgroundColor: '#14276E', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 18, elevation: 14 },
   b: { flexGrow: 1, flexBasis: '46%', minHeight: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(10) },
 }));

@@ -1,3 +1,4 @@
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { plainKind } from '../lib/plainState';
 import { useSwitch, useConfig } from '../lib/config';
@@ -374,8 +375,8 @@ function HighlightPlayer({ h, onClose }: { h: any; onClose: () => void }) {
         {film ? <View style={{ height: 360, borderRadius: 16, overflow: 'hidden' }}><VideoClip uri={mediaUri(b.mediaUrl)!} h={360} once sound onEnd={next} onError={next} /></View> : b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
         <Text style={{ color: '#fff', fontSize: vfs(22), fontWeight: '800', marginTop: 12 }}>{b.text}</Text>
       </Mo>
-      <Text style={{ position: 'absolute', top: 50, left: 24, color: '#fff', fontWeight: '700' }}>{h.title} · {i + 1}/{h.items.length}</Text>
+      <Text style={{ position: 'absolute', top: topEdge(50), left: 24, color: '#fff', fontWeight: '700' }}>{h.title} · {i + 1}/{h.items.length}</Text>
     </Pressable>
-    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.close", "Close")} style={{ position: 'absolute', top: 44, right: 20, padding: vsp(8) }}><Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.screens.Insights.close", "Close")}</Text></Pressable>
+    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.close", "Close")} style={{ position: 'absolute', top: topEdge(44), right: 20, padding: vsp(8) }}><Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.screens.Insights.close", "Close")}</Text></Pressable>
   </MoModal>;
 }

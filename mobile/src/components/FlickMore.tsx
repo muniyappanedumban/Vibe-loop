@@ -71,7 +71,7 @@ function FlickMoreRaw({ post: p, navigation, onHidden, onSound }: P) {
         <Mo motionKey="glow.r171_flick_more_open" trigger={open}><View style={s.btn}><Icon name="more" size={24} color="#fff" /></View></Mo></Pressable>
       {open ? <MoModal visible transparent animationType="slide" onRequestClose={close}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} onPress={close} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickMore.close", "Close")} />
-        <View style={s.sheet}><ScrollView>
+        <View style={s.sheet}><ScrollView keyboardShouldPersistTaps="handled">
           {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine, saveOn, algoOn, rajiOn, hasSound: !!p.sound?.id }).map(k => (
             <Pressable key={k} onPress={() => { setMsg(null); if (!online()) return setMsg($t("app.components.FlickMore.offline", "You are offline.")); act[k](); }} style={s.row} accessibilityRole="button">
               {k === 'remix' ? <Ev motionKey="glow.remix_button" kind="fan"><Icon name={LABEL[k][0] as any} size={18} color={C.ink} /></Ev> : <Icon name={LABEL[k][0] as any} size={18} color={C.ink} />}<Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' && rate != null ? ` · ${rate}×` : ''}</Text></Pressable>)) : null}

@@ -1,3 +1,4 @@
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { errCode } from '../lib/errCode';
@@ -32,7 +33,7 @@ export function SlowNetworkPill() {
   if (!slow || said) return null;
   return (
     <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={$t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
-      style={{ position: 'absolute', top: 54, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
+      style={{ position: 'absolute', top: topEdge(54), alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
     </View>
   );

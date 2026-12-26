@@ -24,7 +24,7 @@ export function MyLinks({ navigation }: any) {
   const base = (require('../lib/api') as any).API_URL ?? '';
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.MyLinks.title', 'My links')} />
-    <ScrollView contentContainerStyle={{ padding: S.md, gap: S.sm }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.md, gap: S.sm }}>
       {styleOn ? <Card>
         <Text style={T.h3}>{$t('app.screens.MyLinks.look', 'How link cards look')}</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: S.sm }}>

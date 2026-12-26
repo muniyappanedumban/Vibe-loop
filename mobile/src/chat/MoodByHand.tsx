@@ -36,7 +36,7 @@ export function MoodByHand({ open, onDone }: { open: boolean; onDone: (p: Picked
   const done = async () => { setBusy(true); setErr('');
     try { const { url } = await call<{ url: string }>('POST', '/media/mood-canvas', { top: GROUNDS[g][0], bottom: GROUNDS[g][1], strokes: toMarkup(strokes), layers }, 60000); close(await fetchCopy(url)); }
     catch (e: any) { setErr(e?.message || $t(K + 'failed', 'Your Mood could not be made. Try again.')); setBusy(false); } };
-  return <MoModal visible animationType="slide" onRequestClose={() => close(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
+  return <MoModal typed visible animationType="slide" onRequestClose={() => close(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
     <ScrollHostCtx.Provider value={host}><ScrollView scrollEnabled={!hold} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.lg, paddingTop: S.lg + ins.top }}>
       <Text style={T.h2} accessibilityRole="header">{$t(K + 'title', 'Your Mood')}</Text>
       <View style={{ alignSelf: 'center', marginTop: S.md }}>

@@ -61,8 +61,8 @@ export function MarkupSheet({ photo, onDone, draw = true, magic = false }: { pho
       close(await fetchCopy(url));
     } catch (e: any) { setErr(e?.message || $t('app.chat.MarkupSheet.failed', 'The drawing could not be added. Try again.')); setBusy(false); }
   };
-  return <MoModal visible animationType="slide" onRequestClose={() => close(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
-    <ScrollHostCtx.Provider value={host}><ScrollView scrollEnabled={!hold} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: S.xl + ins.top }}>
+  return <MoModal typed visible animationType="slide" onRequestClose={() => close(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
+    <ScrollHostCtx.Provider value={host}><ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!hold} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: S.xl + ins.top }}>
       <Text style={T.h2}>{magic ? $t('app.chat.MarkupSheet.title_edit', 'Edit the photo') : $t('app.chat.MarkupSheet.title', 'Draw on the photo')}</Text>
       {tools ? <PhotoEdit edit={edit} tools={tools} use="chat" onError={setErr} /> : handOn ? <View style={{ marginTop: S.md, alignSelf: 'center' }}>
         <View style={{ width: box.w, height: box.h, borderRadius: 12, overflow: 'hidden', backgroundColor: C.night }}>

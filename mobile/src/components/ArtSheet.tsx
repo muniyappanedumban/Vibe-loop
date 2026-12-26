@@ -48,12 +48,12 @@ export function ArtSheet({ pic, list, start, onClose, onUse }: { pic: Pic; list:
   const other = async () => { try { const f = await pickMedia('gallery', 'images'); if (f?.width && f.height) setHow(h => ({ ...h, second: { uri: f.uri, w: f.width!, h: f.height! } })); } catch (e: any) { setErr(e?.message ?? null); } };
   const word = (s: string) => ({ color: '#fff', fontSize: vfs(s === 'big' ? 20 : 13), fontWeight: (s === 'big' ? '800' : '500') as '800' | '500' });
   if (!x || !item) return null;
-  return <MoModal visible animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen"><View style={{ flex: 1, backgroundColor: '#0E0B14', paddingTop: ins.top + S.xs, paddingBottom: ins.bottom + S.sm }}>
+  return <MoModal visible typed animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen"><View style={{ flex: 1, backgroundColor: '#0E0B14', paddingTop: ins.top + S.xs, paddingBottom: ins.bottom + S.sm }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: S.lg }}>
       <Pressable onPress={onClose} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={word('small')}>{$t(K + 'cancel', 'Cancel')}</Text></Pressable>
       <Pressable onPress={use} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} style={{ minHeight: 44, minWidth: 84, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: S.lg }}>{busy ? <ActivityIndicator color="#0E0B14" /> : <Text style={{ fontWeight: '800', color: '#0E0B14', fontSize: vfs(14) }}>{$t(K + 'use', 'Use')}</Text>}</Pressable>
     </View>
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <View {...pan.panHandlers} style={{ width: W, height: H, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1D1826' }} accessible accessibilityRole="adjustable" accessibilityLabel={`${item.name}. ${x.does}`} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => pickId(swiped(keys, how.id, e.nativeEvent.actionName === 'increment' ? 1 : -1))}>
         {GLView ? <GLView pointerEvents="none" onContextCreate={begin} style={{ width: W * less, height: H * less, transform: [{ translateX: (W - W * less) / 2 }, { translateY: (H - H * less) / 2 }, { scale: 1 / less }] }} /> : null}</View>
     </View>

@@ -60,8 +60,8 @@ export function VideoTrimSheet({ video, onDone }: { video: PickedMedia | null; o
       onDone({ ...video, uri: got.uri, size: got.size ?? video.size, name: `trimmed-${Date.now()}.mp4`, mime: 'video/mp4', durationSec: end - start, ...(r.cover ? { coverUrl: r.cover } : {}) } as PickedMedia);
     } catch (e: any) { setErr(e?.message && e.message !== 'fetch' ? e.message : $t(K + 'failed', 'The video could not be trimmed. Try again, or send it as it is.')); setBusy(false); }
   };
-  return <MoModal visible animationType="slide" onRequestClose={() => onDone(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
-    <ScrollHostCtx.Provider value={host}><ScrollView scrollEnabled={!hold} style={{ flex: 1 }} contentContainerStyle={{ padding: S.lg, paddingTop: S.xl + ins.top }}>
+  return <MoModal typed visible animationType="slide" onRequestClose={() => onDone(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
+    <ScrollHostCtx.Provider value={host}><ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!hold} style={{ flex: 1 }} contentContainerStyle={{ padding: S.lg, paddingTop: S.xl + ins.top }}>
       <Text style={T.h2}>{$t(K + 'title', 'Trim the video')}</Text>
       <View style={{ marginTop: S.md, alignSelf: 'center' }}>
         <View style={{ width: box.w, height: box.h, borderRadius: 12, overflow: 'hidden', backgroundColor: C.night }}>

@@ -32,7 +32,7 @@ export function StudioExtras({ navigation }: any) {
     navigation.navigate('NewPost', { captured: [{ uri: r.uri, name: 'photo.jpg', mime: 'image/jpeg', size: 0, kind: 'image' }] }); } catch (e: any) { show(e?.message ?? 'Not opened', 'err'); } };
   const shown = made ? (made.view?.[made.url] ?? made.url) : null;
   return <Screen><Header title={$t('app.screens.StudioExtras.title', 'Studio extras')} onBack={() => navigation.goBack()} />
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 10 }}>
       <AskRajiBtn about={$t('app.screens.StudioExtras.raji', 'Help me with Studio extras: old photo fix, background blur, collage, brand kit')} />
       {tools.filter(t => f[t[0]] === true).map(t => <Btn key={t[0]} kind="ink" title={t[2]} disabled={busy} onPress={() => run(t[1], t[3])} />)}
       {busy ? <Text style={T.small}>{$t('app.screens.StudioExtras.working', 'Working on it…')}</Text> : null}

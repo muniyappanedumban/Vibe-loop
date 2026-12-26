@@ -34,7 +34,7 @@ export function PublishCheck({ open, facts, busy, progress, onPost, onClose }: {
     <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => { if (!busy) onClose(); }} accessibilityRole="button" accessibilityLabel={$t(K + 'close', 'Close')} />
     <View accessibilityViewIsModal style={{ maxHeight: height * 0.8, backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: S.lg }}>
       <Text style={[T.h3, { marginBottom: S.sm }]} accessibilityRole="header">{$t(K + 'title', 'Ready to go?')}</Text>
-      <ScrollView style={{ flexGrow: 0 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 8 }} accessible accessibilityLabel={`${$t(K + 'as', 'Posting as')}: ${facts.asName}`}>
           <Avatar name={facts.asName} hue={facts.asHue} size={36} />
           <View style={{ flex: 1 }}><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'as', 'Posting as')}</Text><Text style={[T.body, { color: C.ink, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{facts.asName}{facts.asHandle ? `  @${facts.asHandle}` : ''}</Text></View>

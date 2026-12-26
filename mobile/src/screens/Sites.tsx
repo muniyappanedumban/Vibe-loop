@@ -66,7 +66,7 @@ function Editor({ m, site, onDone, show }: { m: Mine; site: Partial<Site> & { ki
       if (m.raji) { const c = await call<{ notes: string[] }>('GET', `/me/sites/${r.id}/check`); setNotes(c.notes); if (c.notes.length) { setBusy(false); return; } }
       show($t('app.screens.Sites.saved', 'Saved')); onDone();
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  return <ScrollView contentContainerStyle={{ padding: S.md, gap: S.sm }}>
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.md, gap: S.sm }}>
     <Text style={T.h2}>{kindNames()[site.kind]}</Text>
     <Field label={site.kind === 'business' ? $t(K + 'business_name', 'Business name') : $t(K + 'name', 'Name')} value={title} onChange={setTitle} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{m.looks.map(l => <Btn key={l} small kind={l === look ? undefined : 'ghost'} title={lookNames()[l] ?? l} onPress={() => setLook(l)} />)}</View>
@@ -193,7 +193,7 @@ export function Sites() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.Sites.title', 'LoopVib Sites')} sub={$t('app.screens.Sites.sub', 'Resume websites, business sites, link pages and cards, each with its own link and QR.')} />
     <LoadState loading={!m && !err} err={err} onRetry={load} />
-    {m ? <ScrollView contentContainerStyle={{ padding: S.md, gap: S.sm }}>
+    {m ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.md, gap: S.sm }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {Object.entries(kindNames()).filter(([k]) => m.kinds[k]).map(([k, n]) => <Btn key={k} small title={`+ ${n}`} onPress={() => setEditing({ kind: k })} />)}
       </View>

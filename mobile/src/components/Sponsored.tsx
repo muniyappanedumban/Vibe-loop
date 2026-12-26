@@ -1,3 +1,4 @@
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { aboutLine, AdWordsLine } from '../ads/adExtras';
 import { altOf, captionEdit, wordsOf } from '../ads/adWords';
@@ -234,7 +235,7 @@ export function SponsoredPage({ ad, place, height, onHide, onDone, active = true
     <View style={{ height, backgroundColor: '#0B1022', justifyContent: 'flex-end' }}>
       {pages ? <StoryPages pages={pages} height={height} on={ev.on} hold={!!go?.busy || !!go?.form} onDone={() => { ev.end(); onDone?.(); }} /> : clip ? <View style={StyleSheet.absoluteFill}><VideoClip uri={clip} edit={captionEdit(ad, foot + 12)} h={height} sound active={ev.on} onEnd={ev.end} ctlTop={110} /></View> : img ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={altOf(ad)} /> : null}
       {pages ? null : <View pointerEvents="none" style={st.scrim} />}
-      <View style={{ position: 'absolute', top: 56, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ position: 'absolute', top: topEdge(56), left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={[st.logo, { backgroundColor: 'rgba(255,255,255,.15)' }]}><Icon name="shop" size={16} color="#fff" /></View>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: vfs(11), letterSpacing: 1 }}>{(ad.label || 'Sponsored').toUpperCase()}</Text></View>
         <AdMenu ad={ad} place={place} onHide={onHide} dark />
@@ -265,7 +266,7 @@ function StoryPages({ pages, height, on, hold, onDone }: { pages: AdPage[]; heig
     <View pointerEvents="none" style={st.scrim} />
     <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; go(x < 120); }}
       accessibilityRole="button" accessibilityLabel={`${word}. ${$t("app.components.Sponsored.next_page", "Next page")}`} accessibilityActions={[{ name: 'previous', label: $t("app.components.Sponsored.previous_page", "Previous page") }]} onAccessibilityAction={() => go(true)} />
-    <View pointerEvents="none" style={{ position: 'absolute', top: 44, left: 16, right: 16, flexDirection: 'row', gap: 4, zIndex: 2 }}>{pages.map((_, k) => <View key={k} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: k <= i ? '#fff' : 'rgba(255,255,255,.4)' }} />)}</View>
+    <View pointerEvents="none" style={{ position: 'absolute', top: topEdge(44), left: 16, right: 16, flexDirection: 'row', gap: 4, zIndex: 2 }}>{pages.map((_, k) => <View key={k} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: k <= i ? '#fff' : 'rgba(255,255,255,.4)' }} />)}</View>
     {p.video ? <KeptSpeaker style={{ position: 'absolute', right: 10, top: 106 }} /> : null}{/* over the touch area: under it a tap on the speaker went to the next page */}
     {p.title ? <Text pointerEvents="none" style={{ position: 'absolute', top: 132, left: 20, right: p.video ? 64 : 20, color: '#fff', fontWeight: '700', fontSize: vfs(18), textShadowColor: 'rgba(0,0,0,.8)', textShadowRadius: 6 }}>{p.title}</Text> : null}
   </View>;

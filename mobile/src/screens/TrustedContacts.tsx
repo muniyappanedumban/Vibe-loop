@@ -23,7 +23,7 @@ export function TrustedContacts({ navigation }: any) {
   const save = (ids: string[]) => call<any>('PUT', '/me/trusted-contacts', { ids }).then(r => { setMine(r.contacts.map((c: P) => c.id)); show($t('app.screens.TrustedContacts.saved', 'Saved')); }).catch(e => show(e?.message ?? 'Not saved', 'err'));
   const answer = (rid: string, yes: boolean) => call('POST', `/me/vouch-asks/${rid}`, { yes }).then(() => { setAsks(a => a.filter(x => x.rid !== rid)); show($t('app.screens.TrustedContacts.thanks', 'Thank you. Support will decide.')); }).catch(e => show(e?.message ?? 'Not sent', 'err'));
   return <Screen><Header title={$t('app.screens.TrustedContacts.title', 'Trusted contacts')} onBack={() => navigation.goBack()} />
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 12 }}>
       <LoadState loading={(!mine || !friends) && !err} err={err} onRetry={load} />
       <AskRajiBtn about={$t('app.screens.TrustedContacts.raji', 'How do trusted contacts and the safe word work?')} />
       {asks.map(a => <View key={a.rid} style={{ gap: 8 }}><Text style={T.body}>{$t('app.screens.TrustedContacts.ask', 'Support asks: is @{h} really your friend trying to get back into their account? Only answer if you are sure.').replace('{h}', a.handle ?? '')}</Text>

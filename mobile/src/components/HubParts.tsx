@@ -2,6 +2,7 @@
 // productWishlist: a heart on a product, kept on this phone (no server list, nobody else sees it).
 // productZoom: tap the product picture for a full-screen view with pinch zoom (the chat viewer's ZoomImage).
 // blogReadProgress: a thin line at the top of a post or news page showing how far you have read.
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -78,7 +79,7 @@ const s = liveSheet(() => StyleSheet.create({
   ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(0,0,0,0.15)' },
   heart: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10 },
-  close: { position: 'absolute', top: 50, right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
+  close: { position: 'absolute', top: topEdge(50), right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   track: { position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: 'transparent' },
   fill: { height: 3, backgroundColor: C.violet },
 }));

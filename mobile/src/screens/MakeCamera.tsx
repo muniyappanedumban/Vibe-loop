@@ -3,6 +3,7 @@
    limits.shortVideoMaxSec). What you take goes back to Make (route param `captured`), into the same media tray as the Gallery.
    The looks carousel is tab vibeloop5's ONE filter catalog (features.filterCatalog): drawn live with LensOverlay, the pick goes back as `lens`.
    Reduce Motion: no animation here. Needs a development build (expo-camera). */
+import { topEdge } from '../lib/topEdge';
 import { vfs } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
@@ -87,7 +88,7 @@ export function MakeCamera({ navigation }: any) {
     {/* what the crop keeps: shaded bars outside the chosen shape */}
     <View pointerEvents="none" style={[bar, { left: 0, right: 0, top: 0, height: g.y }]} /><View pointerEvents="none" style={[bar, { left: 0, right: 0, top: g.y + g.h, bottom: 0 }]} />
     <View pointerEvents="none" style={[bar, { left: 0, top: g.y, width: g.x, height: g.h }]} /><View pointerEvents="none" style={[bar, { right: 0, top: g.y, width: g.x, height: g.h }]} />
-    <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: modesOn && !prefs.toolsLeft ? 'row-reverse' : 'row', alignItems: 'center', gap: S.sm }}>
+    <View style={{ position: 'absolute', top: topEdge(50), left: 16, right: 16, flexDirection: modesOn && !prefs.toolsLeft ? 'row-reverse' : 'row', alignItems: 'center', gap: S.sm }}>
       <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.close", "Close camera")} hitSlop={10}><Icon name="close" size={26} color="#fff" /></Pressable>
       <View style={{ flex: 1 }} /><ProButton pro={pro} />
       <Pressable onPress={() => setFlash(f => (f === 'off' ? 'on' : 'off'))} accessibilityRole="switch" accessibilityState={{ checked: flash === 'on' }} accessibilityLabel={$t("app.screens.MakeCamera.flash", "Flash")} hitSlop={10}><Icon name="bolt" size={24} color={flash === 'on' ? '#FFD54A' : '#fff'} /></Pressable>

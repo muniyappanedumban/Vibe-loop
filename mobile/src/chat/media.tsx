@@ -1,5 +1,6 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
+import { topEdge } from '../lib/topEdge';
 import { useOneSound } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
 import { MovingOver } from '../components/MovingPhoto';
@@ -163,7 +164,7 @@ export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMed
         {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} cap={!!media.caption} hush={theme === 'hush'} onClose={onClose} />) : null}
         {media && untouched(media.photoEdit, media.edit) ? <Look360 uri={absUrl(media.uri)} kind={media.kind} side={theme} style={{ bottom: media.caption ? 110 : 40 }} /> : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(16) }}>{media.caption}</Text></View> : null}
-        {media ? <Text accessibilityRole="header" style={{ position: 'absolute', top: 52, alignSelf: 'center', color: '#fff', fontWeight: '700', fontSize: vfs(16) }}>{media.kind === 'video' ? $t('app.components.MediaViewer.video', 'Video') : $t('app.components.MediaViewer.photo', 'Photo')}</Text> : null}
+        {media ? <Text accessibilityRole="header" style={{ position: 'absolute', top: topEdge(52), alignSelf: 'center', color: '#fff', fontWeight: '700', fontSize: vfs(16) }}>{media.kind === 'video' ? $t('app.components.MediaViewer.video', 'Video') : $t('app.components.MediaViewer.photo', 'Photo')}</Text> : null}
         <Pressable onPress={onClose} style={st.close} accessibilityLabel={$t("app.chat.media.close_viewer", "Close viewer")} accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
       </SwipeDown>
     </MoModal>
@@ -195,6 +196,6 @@ const make_st = () => StyleSheet.create({
   play: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 8, paddingHorizontal: vsp(6), paddingVertical: vsp(2) }, badgeT: { color: '#fff', fontSize: vfs(11), fontWeight: '700' },
   pendT: { color: '#fff', fontWeight: '700', fontSize: vfs(12), textAlign: 'center', paddingHorizontal: vsp(10) },
-  close: { position: 'absolute', top: 44, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' },
+  close: { position: 'absolute', top: topEdge(44), right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' },
   cap: { position: 'absolute', left: 16, right: 16, bottom: 40, backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 12, padding: vsp(12) },
 });
