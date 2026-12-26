@@ -264,3 +264,4 @@ def end_old(db: Session) -> None:
     from sqlalchemy import delete
     now = M.now_ms(); db.execute(delete(M.KV).where(M.KV.ns == LISTEN, M.KV.value["at"].as_string() < str(now - STALE)))
     db.execute(delete(M.KV).where(M.KV.ns == TRY, M.KV.value["until"].as_string() < str(now))); db.commit()
+    from .engine_chat import choir_sweep; choir_sweep(db)

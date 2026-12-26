@@ -9,3 +9,5 @@ test('no screen prints a message\'s raw text in a one-line view', () => {
   for (const bad of ['{msg.replyTo.text}', 'title={m.plain ?? m.text}', 'remindFor.text}”', '${m.text.slice', 'sub={c.last?.text']) assert.ok(!src.includes(bad), bad);
   assert.equal(words({ id: '1', from: 'a', kind: 'text', text: '[[mystery:can you keep a secret]]', at: 1 }, 2), null);
 });
+
+test('a passed beat and a line to sing are plain words too, also cut short', () => { for (const t of ['[[relay:100|80000000|1]]', '[[line:' + 'c'.repeat(48) + ']]', '[[line:cccc']) assert.equal(shortWords(t), 'Special card'); assert.equal(shortWords('line: hello'), 'line: hello'); });
