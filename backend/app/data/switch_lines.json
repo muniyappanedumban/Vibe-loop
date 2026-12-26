@@ -6230,5 +6230,25 @@
   "shopPicks": {
     "name": "Chosen by our team",
     "line": "Products our team chose, in their own row on the first page of the shop. Nobody pays for it."
-  }
+  },
+  "rackFocus": {"name": "Move the focus", "line": "Tap the person or what is behind them, and the sharp part of the photo moves there, like a film camera."},
+  "stepInside": {"name": "Step inside a photo", "line": "Drag to look around inside one flat photo. The person stands in front and the place moves behind."},
+  "lightMixer": {"name": "Light mixer", "line": "Four lights on one photo, each pushed up or down after it was taken. The same photo can be night, dawn or party."},
+  "cinemagraph": {"name": "One moving part", "line": "People paint over the part of a photo that should move. The rest stays still."},
+  "studioLight": {"name": "Studio light", "line": "A lamp to hold and move around the face, in any colour, with a light from the back."},
+  "hologram": {"name": "Hologram", "line": "The person in a photo stands in a beam of light. Drag to look around them."},
+  "portalWindow": {"name": "Window in a photo", "line": "A round window in a photo that looks into another place. It can be moved and made bigger."},
+  "materialMe": {"name": "Gold, glass or marble me", "line": "Turns the person in a photo into chrome, gold, glass, marble, neon or pearl."},
+  "timeSlice": {"name": "A day in strips", "line": "One photo cut into strips, each in the light of another hour from sunrise to midnight."},
+  "titleBehind": {"name": "Title behind you", "line": "A word that stands behind the person in a photo, like a film title."},
+  "multiMe": {"name": "Many of me", "line": "Tap a spot and the person of the photo stands there too, up to the number you set."},
+  "longExposure": {"name": "Draw with light", "line": "The photo is dark and a finger is the torch. What the light touches can be seen."},
+  "innerWorld": {"name": "A place inside a person", "line": "A lake, a street or a room seen inside the shape of the person."},
+  "colourWheels": {"name": "Colour wheels", "line": "Three wheels for the shadows, the middle and the lights of a photo, as film people use them."},
+  "filmPoster": {"name": "Film poster", "line": "Turns a photo into a film poster, with six layouts and the person's own title."},
+  "dollyZoom": {"name": "World rushes in", "line": "The person stays the same size while the place behind them comes closer or goes away."},
+  "struckMedal": {"name": "Struck medal", "line": "Type the words, hit it once, and a metal medal is struck for somebody. It is a picture and has no money value."},
+  "holoPass": {"name": "Shiny card", "line": "A card with the person inside it and foil that shines where the finger is. It is a picture, not a ticket."},
+  "chromeName": {"name": "Name in metal", "line": "A name in liquid metal, with a light that people move around it."},
+  "signGlass": {"name": "Sign the photo", "line": "A person signs their own photo with ink that follows the speed of the hand."}
 }

@@ -53,6 +53,9 @@ NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip 
        **{k: ("EditProfile", "Edit profile") for k in ("edit profile", "profile settings", "profile editor")}, **{k: ("Friends", "Find people") for k in ("people", "find people", "friends", "people finder")}}
 PEOPLE = re.compile(r"^(?:find|search(?:\sfor)?|look\sfor|add)\s(?:new\s|my\s|some\s)?(?:people|friends|someone i know)$", re.I)
 
+from .engines27 import NAV as _LIVE  # noqa: E402
+NAV.update({k: v for k, v in _LIVE.items() if k not in NAV})      # the live engines (LoopVib15): each opens only while its switch is on
+
 def take_me(text: str, on=None) -> dict | None:
     """{label, route, params?, say} for a search or a named screen; None for anything else."""
     text = _flat(text)

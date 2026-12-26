@@ -1,11 +1,13 @@
 /** The Social engines page of the admin (owner, 26 Dec): what its choices mean in the settings that exist already. Pure, tested in test/enginesDesk.test.ts.
  *  Nothing is stored here: an engine's switch is features.<engine>, who may use it is the Feature Center's rule, its own values and how it runs are defaults.social.…,
  *  and "only the owner account" is the switch in the owner's own group of settings (role:owner). */
-import { ENGINE_GROUPS, type EngineRow } from './engineList';
+import { ENGINE_GROUPS as FIRST, type EngineRow } from './engineList';
+import { LIVE_GROUPS } from './engineListLive';
 import { whoLine, type Rule } from './newParts';
 import { getAt, historyOf, withValue, type LayerHist, type OneChange } from './settingHistory';
 
 export type Engine = EngineRow & { group: string };
+export const ENGINE_GROUPS: [string, EngineRow[]][] = [...FIRST, ...LIVE_GROUPS];
 export const ENGINES: Engine[] = ENGINE_GROUPS.flatMap(([group, rows]) => rows.map(r => ({ ...r, group })));
 export const KEYS = ENGINES.map(e => e.k);
 export const OWNER = 'role:owner';

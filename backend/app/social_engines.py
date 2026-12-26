@@ -139,5 +139,8 @@ RUNS = [("enginesSave", "Social engines: in power saver", "Less is drawn, for ph
 SETTINGS = [("defaults.social." + s, MODULE[k], label, kind, default, f"features.{k}: {help}", more) for k, s, label, kind, default, help, more in OPTIONS]
 CALM = ("cutoutBorder", "bounceClip", "beatCuts", "duetPlus", "voiceLooks", "dailyMoment")      # nothing in these moves by itself on the phone, so there is nothing to slow down
 MOVING = [k for k in NEW_KEYS if k not in CALM]
+try: from .engines27 import NEW_KEYS as _LIVE
+except ImportError: from engines27 import NEW_KEYS as _LIVE      # read alone, by a script
+MAY_RUN = MOVING + _LIVE      # the live photos (engines27.py) stand on the same admin page and run the same three ways
 ADULTS = ("friendMapAreas", "vibeDeck")      # adults only whatever the admin sets: routes_orbit._minor and engine_friends ask it on the server
-SETTINGS += [("defaults.social." + s, "global", label, "multi", [], help, {"options": MOVING}) for s, label, help in RUNS]
+SETTINGS += [("defaults.social." + s, "global", label, "multi", [], help, {"options": MAY_RUN}) for s, label, help in RUNS]

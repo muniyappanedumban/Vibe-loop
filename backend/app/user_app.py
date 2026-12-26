@@ -6,6 +6,7 @@ from .config import IS_PROD as _IS_PROD  # ENT-02: staff MFA is required by defa
 from fastapi import HTTPException
 from .v2common import LENS_KEYS
 from .social_engines import SETTINGS as _SOCIAL
+from .engines27 import SETTINGS as _LIVE
 
 FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
@@ -307,7 +308,7 @@ SETTINGS = [
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]
-SETTINGS += [_s(p, m, label, kind, d, True, h, **more) for p, m, label, kind, d, h, more in _SOCIAL]      # the social engines (owner 26 Dec): each engine's own values
+SETTINGS += [_s(p, m, label, kind, d, True, h, **more) for p, m, label, kind, d, h, more in _SOCIAL + _LIVE]      # the social engines (owner 26 Dec): each engine's own values
 # R96 (owner: everything admin-controlled) — vibeloop5's lane; defaults equal the old constants, bounds keep them sane
 SETTINGS += [
     _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),

@@ -54,7 +54,7 @@ export async function offScreen(w: number, h: number, go: (gl: any) => Promise<b
   } finally { try { await GLView.destroyContextAsync(gl); } catch {} }
 }
 
-const PLAIN = 'precision highp float; varying vec2 uv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,uv).rgb,1.0); }';
+export const PLAIN = 'precision highp float; varying vec2 uv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,uv).rgb,1.0); }';
 export type Pixels = { d: Uint8Array | Uint8ClampedArray; w: number; h: number };
 /** GL gives the bottom row first; everything else here counts from the top. */
 export function topFirst(d: Uint8Array, w: number, h: number): Uint8Array { const o = new Uint8Array(d.length), n = w * 4; for (let y = 0; y < h; y++) o.set(d.subarray((h - 1 - y) * n, (h - y) * n), y * n); return o; }
