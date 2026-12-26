@@ -47,7 +47,7 @@ BASE["features"].setdefault("searchNoneHelp", False); META["searchNoneHelp"] = (
 BASE["features"].setdefault("searchBestFirst", False); META["searchBestFirst"] = ("core", "vibeloop10", "normal", ["unifiedSearch"])      # owner 26 Dec: best match first, and a typing slip finds what was meant
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
-        "businesses", "products", "services", "offers", "partnerships", "audio", "helpers", "orders")      # R169 s10: business search is part of this one search, not a second one
+        "businesses", "products", "services", "offers", "partnerships", "audio", "items", "stores", "helpers", "orders")      # R169 s10: business search is part of this one search, not a second one
 MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
           ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
           ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"), ("businesses", "BUSINESS_OPPORTUNITIES"), ("services", "BUSINESS_OPPORTUNITIES"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
@@ -204,9 +204,12 @@ def _products(db, u, q, n):
     from .routes_money import feature_on
     if not feature_on(db, u, "store"): return []
     from .routes_search2 import esc
-    like = f"%{esc(q)}%"; P = M.Product
+    like = f"%{esc(q)}%"; P = M.Product; no_shop = ()
+    if SM._shop(db, u):      # what the Shop sells is said under "items", with its own card
+        from .models_shop import ShopItem
+        no_shop = (P.id.not_in(select(ShopItem.product_id)),)
     from .leaving import away_sql
-    rows = db.scalars(select(P).where(P.active == True, P.demo == False, away_sql(P.creator_id, u.id), or_(func.lower(P.title).like(like, escape="\\"), func.lower(P.desc).like(like, escape="\\"))).order_by(*_first(db, u, P.title, q, P.at.desc())).limit(n * 3)).all()  # noqa: E712
+    rows = db.scalars(select(P).where(P.active == True, P.demo == False, *no_shop, away_sql(P.creator_id, u.id), or_(func.lower(P.title).like(like, escape="\\"), func.lower(P.desc).like(like, escape="\\"))).order_by(*_first(db, u, P.title, q, P.at.desc())).limit(n * 3)).all()  # noqa: E712
     ok = _authors_ok(db, u, {p.creator_id for p in rows})
     return [{"id": p.id, "title": p.title, "price": p.price, "currency": p.currency, "kind": p.kind, "sellerId": p.creator_id} for p in rows if p.creator_id in ok][:n]
 
@@ -271,7 +274,7 @@ def finders():
             "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
             "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
             "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
-            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers, "partnerships": _partnerships, "helpers": SM.helpers, "orders": SM.orders}
+            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers, "partnerships": _partnerships, "items": SM.items, "stores": SM.stores, "helpers": SM.helpers, "orders": SM.orders}
 
 
 @router.get("/search/all")
