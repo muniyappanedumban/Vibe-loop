@@ -14,7 +14,9 @@ import { t as $t, useConfig } from '../lib/config';
 import { isLowEnd } from '../lib/deviceClass';
 import { lowBatteryNow } from '../lib/lowBattery';
 import { useReduceMotion } from '../lib/motion';
-import type { At } from '../lib/cityMap';
+import { MAP_LICENCE, type At } from '../lib/cityMap';
+import { openLinkSafely } from '../lib/linkSafety';
+import { linkKey } from '../lib/linkKey';
 import type { TravelItem } from '../lib/travel';
 import { BROWSER, CAM0, Cam, City, City3dData, Light, LIGHTS, LookPrefs, PHONE, build, built, degrees, dragCam, metres, nearer, nearestRun, onScreen } from '../lib/city3d';
 import { Art, Pick3d, Stage, shadowSize } from '../lib/city3dGl';
@@ -87,7 +89,7 @@ export function City3dView({ side, at, look, setLook, name, moving, height, plac
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 6, bottom: 4, right: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + 'E6', paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName}</Text>
           <Pressable onPress={() => setCredit(!credit)} accessibilityRole="button" accessibilityLabel={$t('app.components.City3dView.credit', 'Map data credit')} accessibilityState={{ expanded: credit }} hitSlop={12} style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface + 'E6', borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink }}>i</Text></Pressable>
-          {credit ? <Text numberOfLines={3} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + 'E6', paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{`${town.data?.credit ?? ''}. ${$t('app.components.City3dView.honest', 'Heights the map doesn’t give are guessed. Trees, cars and trains are for looks, not live.')}`}</Text> : null}</View>
+          {credit ? <Text numberOfLines={3} accessibilityRole="link" onPress={() => openLinkSafely(MAP_LICENCE)} {...linkKey(() => openLinkSafely(MAP_LICENCE))} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + 'E6', paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{`${town.data?.credit ?? ''}. ${$t('app.components.City3dView.honest', 'Heights the map doesn’t give are guessed. Trees, cars and trains are for looks, not live.')}`}</Text> : null}</View>
         {town.kept ? <Text style={{ position: 'absolute', left: 10, top: 10, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface, paddingHorizontal: vsp(10), paddingVertical: vsp(5), borderRadius: 14, overflow: 'hidden' }}>{$t('app.components.City3dView.offline', 'Offline')}</Text> : null}
       </CityPicture>}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: vsp(8) }} style={{ marginTop: S.sm }}>

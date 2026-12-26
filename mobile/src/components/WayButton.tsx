@@ -12,7 +12,7 @@ const K = 'app.components.WayButton.';
 export function WayButton({ to, title, style, disabled }: { to: Goal; title: string; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
   const pick = useSwitch('mapChoice'), own = useTravelOn('travelMap', 'glow'), { app: saved, set } = useMapApp(), nav = useNavigation<any>(); const app: MapApp = !pick || (saved === 'vibemap' && !own) ? 'phone' : saved;
   const go = () => (app === 'vibemap' ? nav.navigate('CityMap', { lat: to.lat, lng: to.lng, routeTo: to }) : openMapApp(to, app));
-  const all: [MapApp, string][] = [...(own ? [['vibemap', 'VibeMap'] as [MapApp, string]] : []), ['google', 'Google Maps'], ['phone', $t(K + 'phone', "Phone's map")]];
+  const all: [MapApp, string][] = [...(own ? [['vibemap', 'VibeMap'] as [MapApp, string]] : []), ['google', $t(K + 'other', 'Another map')], ['phone', $t(K + 'phone', "Phone's map")]];
   return <View style={style}><Btn small kind="ghost" icon="compass" style={{ alignSelf: 'flex-start' }} title={title} disabled={disabled} onPress={go} />
     {pick ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.xs }}>{all.map(([k, n]) => <Chip key={k} label={n} active={app === k} onPress={() => set(k)} />)}</View> : null}</View>;
 }

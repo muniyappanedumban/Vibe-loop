@@ -190,7 +190,7 @@ export function RjiAi() {
     {tab === 'Models' && <PaidAiCard />}
     {tab === 'Models' && <RjiModelRollbackCard onDone={() => run(async () => setModels(await api<Models>('/admin/rji/models')))} />}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>
-      <p className="muted">Order: the LoopVib server model (Ollama, free open models) → rules. Paid and outside AI is closed. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>
+      <p className="muted">Order: the LoopVib server model (free open models) → rules. Paid and outside AI is closed. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>
       <table className="tbl"><tbody>
         <tr><td>Server model on</td><td><Toggle on={models.serverOn} label="server on" disabled={busy} onClick={() => saveModels({ serverOn: !models.serverOn })} /></td></tr>
         <tr><td>Model server</td><td><select aria-label="model server" value={(models.servers ?? []).includes(models.serverUrl) ? models.serverUrl : ''} disabled={busy} onChange={e => e.target.value && saveModels({ serverUrl: e.target.value })}>

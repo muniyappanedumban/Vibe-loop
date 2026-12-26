@@ -42,7 +42,7 @@ def check(db: Session, kind: str):
         from .play_billing import ready
         if ready(db):
             if CHANNEL.get() != "play": return
-            raise HTTPException(409, "In this app you pay for this with Google Play. Nothing was charged.")
+            raise HTTPException(409, "In this app you pay for this through the app store. Nothing was charged.")
     raise HTTPException(409, "This purchase isn't available in the app yet. Nothing was charged.")
 
 

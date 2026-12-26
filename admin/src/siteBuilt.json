@@ -38,7 +38,7 @@
   {
    "id": "mobile",
    "q": "Is LoopVib available on mobile?",
-   "a": "LoopVib is built for Android and iPhone. Our other apps, NXA Ride and NXA Ride Partner, are on Google Play and the App Store."
+   "a": "LoopVib is built for Android and iPhone. Our other apps, NXA Ride and NXA Ride Partner, are ready for Android and iPhone."
   },
   {
    "id": "sign-in",
@@ -85,7 +85,7 @@
   {
    "id": "ride",
    "q": "How do I book a ride?",
-   "a": "Use NXA Ride for cabs, autos, bikes, EVs and parcels. It is on Google Play and the App Store."
+   "a": "Use NXA Ride for cabs, autos, bikes, EVs and parcels. It is ready for Android and iPhone."
   }
  ],
  "texts": {

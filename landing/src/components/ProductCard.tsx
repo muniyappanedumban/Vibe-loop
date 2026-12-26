@@ -6,8 +6,8 @@ import { type Product } from '../content/company';
 function StoreButton({ app, link }: { app: Product; link: Product['links'][number] }) {
   return (
     <a className="store-btn" href={link.href} target="_blank" rel="noopener noreferrer">
-      <span className="store-btn__small">{link.store === 'App Store' ? 'Download on the' : 'Get it on'}</span>{' '}
-      <span className="store-btn__big">{link.store}<span className="visually-hidden">: {app.name} (opens in a new tab)</span></span>
+      <span className="store-btn__small">Get the</span>{' '}
+      <span className="store-btn__big">{link.store === 'App Store' ? 'iPhone app' : 'Android app'}<span className="visually-hidden">: {app.name} (opens in a new tab)</span></span>
     </a>
   );
 }

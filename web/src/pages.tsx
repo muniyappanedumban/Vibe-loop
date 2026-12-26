@@ -590,8 +590,8 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <LinkHelp a={allowed} url={d.url} pick={url => set('url', url)} />
           <AdWords a={allowed} w={d.words ?? NO_WORDS} set={w => set('words', w)} video={d.type === 'sponsored_post'} picture={d.type === 'sponsored_post'} />
           {d.objective === 'app_installs' && <div className="grid2">
-            <Field label="Google Play link" hint="https://play.google.com/store/apps/details?id=…"><input type="url" value={d.androidUrl} onChange={e => set('androidUrl', e.target.value)} pattern="https://play\.google\.com/.*" /></Field>
-            <Field label="App Store link" hint="https://apps.apple.com/…"><input type="url" value={d.iosUrl} onChange={e => set('iosUrl', e.target.value)} pattern="https://apps\.apple\.com/.*" /></Field>
+            <Field label="Android app link" hint="https://play.google.com/store/apps/details?id=…"><input type="url" value={d.androidUrl} onChange={e => set('androidUrl', e.target.value)} pattern="https://play\.google\.com/.*" /></Field>
+            <Field label="iPhone app link" hint="https://apps.apple.com/…"><input type="url" value={d.iosUrl} onChange={e => set('iosUrl', e.target.value)} pattern="https://apps\.apple\.com/.*" /></Field>
           </div>}
         </>}
         {step === 1 && <>

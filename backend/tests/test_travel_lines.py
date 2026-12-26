@@ -34,7 +34,7 @@ def test_off_by_default(client, riya):
 
 def test_lines_in_order_and_no_live_times(client, riya, admin, lines, monkeypatch):
     monkeypatch.setattr(httpx, "stream", lambda *a, **k: pytest.fail("no outside service may be asked"))
-    r = near(client, riya).json(); x = r["lines"][0]; assert len(r["lines"]) == 1 and (x["ref"], x["stops"], x["near"]["name"]) == ("M1", 3, "Middle") and r["live"] is False and "OpenStreetMap" in r["credit"]
+    r = near(client, riya).json(); x = r["lines"][0]; assert len(r["lines"]) == 1 and (x["ref"], x["stops"], x["near"]["name"]) == ("M1", 3, "Middle") and r["live"] is False and "loopvib.com/licences" in r["credit"]
     assert [y["ref"] for y in near(client, riya, "travelBus").json()["lines"]] == ["7"] and near(client, riya, lat=12.9).json()["lines"] == []
     one = client.get("/travel/lines/testpur/1", headers=riya).json(); assert [p["name"] for p in one["stops"]] == ["North", "Middle", "South"] and one["live"] is False and one["says"] == L.NO_LIVE and not any(p["live"] for p in one["stops"])
     assert client.get("/travel/lines/testpur/1/times?stop=S2", headers=riya).json() == {"live": False, "times": [], "says": L.NO_LIVE}

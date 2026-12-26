@@ -39,7 +39,7 @@ export function VibeMapPage() {
         <p className="muted small">RAJI's desk shows the same list. A switch here is for everybody; for one state, city, plan or person use <a className="link" href="#/switches">All switches</a>.</p>
       </Card>
       <div className="grid g2">{d.services.map(tile)}</div>
-      <Card title="Google Maps, the second source" extra={<Pill tone={g.master.on ? 'mint' : 'gray'}>{g.master.on ? 'on' : 'off'}</Pill>}>
+      <Card title="A second map source" extra={<Pill tone={g.master.on ? 'mint' : 'gray'}>{g.master.on ? 'on' : 'off'}</Pill>}>
         <p className="note">VibeMap always answers first. Google is asked only for what our own map doesn't know, and Google charges your account for it. Its answers carry the words “Google Maps” and are shown as names: its rules don't allow them on another map.
           Google's own map inside the app is not built.</p>
         <p className="small">Key: <b>{g.key ? 'saved' : 'none'}</b> (<a className="link" href="#/plugs">All keys</a>) · Today: <b>{g.today}</b>{g.perDay ? ` of ${g.perDay}` : ''} questions, {g.failures} without an answer{g.here ? ' (this server only)' : ''}

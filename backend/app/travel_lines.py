@@ -15,6 +15,7 @@ from . import models as M, travel as T
 from .db import get_db
 from .kvutil import kv_lock
 from .perms import perm
+from .map_shapes import shown_credit
 from .security import audit, current_user
 
 router = APIRouter(tags=["travel"]); READ = perm("config"); WRITE = perm("config")
@@ -61,14 +62,14 @@ def near_lines(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le
         for x in _lines(db, sid, s["at"]):
             if x["mode"] not in MODES[layer]: continue
             k, st = min(((T.km(lat, lng, p["lat"], p["lng"]), p["name"]) for p in x["stops"]), key=lambda t: t[0])
-            if k <= REACH: out.append({"set": sid, **_head(x), "stops": len(x["stops"]), "near": {"name": st, "km": round(k, 1)}, "credit": s["credit"]})
+            if k <= REACH: out.append({"set": sid, **_head(x), "stops": len(x["stops"]), "near": {"name": st, "km": round(k, 1)}, "credit": shown_credit(s["credit"])})
     out.sort(key=lambda x: (x["near"]["km"], x["ref"], x["name"])); got = out[:SHOWN]; cs = list(dict.fromkeys(x.pop("credit") for x in out))
     return {"lines": got, "more": len(out) - len(got), "live": False, "credit": " · ".join(cs)}
 
 @router.get("/travel/lines/{sid}/{lid}")
 def line(sid: str, lid: str, side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s, x = _one(db, u, sid, lid, side); live = bool(_feed(db, sid, x["mode"])) and T.may(db, u, "travelLive", side)
-    return {**_head(x), "set": sid, "stops": [{"name": p["name"], "lat": p["lat"], "lng": p["lng"], "live": p["gid"] if live and p["gid"] else None} for p in x["stops"]], "credit": s["credit"], "date": s["date"], "live": live, "says": "" if live else NO_LIVE}
+    return {**_head(x), "set": sid, "stops": [{"name": p["name"], "lat": p["lat"], "lng": p["lng"], "live": p["gid"] if live and p["gid"] else None} for p in x["stops"]], "credit": shown_credit(s["credit"]), "date": s["date"], "live": live, "says": "" if live else NO_LIVE}
 
 @router.get("/travel/lines/{sid}/{lid}/times")
 def times(sid: str, lid: str, stop: str = Query(min_length=1, max_length=60), side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -79,7 +80,7 @@ def times(sid: str, lid: str, stop: str = Query(min_length=1, max_length=60), si
     try: got = ask(sid, f)
     except ValueError: return none
     now = int(time.time()); ts = sorted(t for rid, st, t in got["times"] if st == stop and (not x["gid"] or not rid or rid == x["gid"]) and now - 30 <= t <= now + 7200)[:3]
-    return {"live": True, "times": [max(0, (t - now) // 60) for t in ts], "at": got["at"] * 1000, "says": "" if ts else "The feed names none in the next two hours", "credit": f["credit"]}
+    return {"live": True, "times": [max(0, (t - now) // 60) for t in ts], "at": got["at"] * 1000, "says": "" if ts else "The feed names none in the next two hours", "credit": shown_credit(f["credit"])}
 
 # ---------------------------------------------------------------- a live feed (GTFS Realtime, trip updates)
 def _feed(db: Session, sid: str, mode: str | None = None) -> dict | None:
