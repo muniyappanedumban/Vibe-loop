@@ -11,7 +11,7 @@ from .models_shop_drivers import LIVE, WORKS, ShopDriver as SD, ShopJob as SJ
 WHEELS = {"two": "Two-wheeler", "three": "Three-wheeler", "four": "Car or van"}
 WORK = {"stores": "Stores", "food": "Food", "parcels": "Parcels", "rides": "Rides"}
 TABS = (("waiting", "To check"), ("open", "Working"), ("paused", "Paused"), ("refused", "Refused"), ("blocked", "Blocked"), ("draft", "Not sent yet"))
-SETS = {"maxKm": "How far from the work place (km)", "atOnce": "Orders at once", "offerSeconds": "Seconds to answer a job", "waitMinutes": "Minutes to wait at the door", "rings": "Rings before going back", "maxHours": "Hours on duty, then off by itself", "sameWayM": "Same way: metres between two doors", "addressDays": "Days the address is kept after a job"}
+SETS = {"maxKm": "How far from the work place (km)", "atOnce": "Orders at once", "offerSeconds": "Seconds to answer a job", "waitMinutes": "Minutes to wait at the door", "rings": "Rings before going back", "maxHours": "Hours on duty, then off by itself", "sameWayM": "Same way: metres between two doors", "addressDays": "Days the address is kept after a job", "releasesDay": "Jobs a driver may give back in a day"}
 
 def _where(q: SA.Ask, w: list) -> list:
     if (f := q.where.sql(SD.state_code, GeoPin.district_id)) is not None: w.append(f)
@@ -42,6 +42,7 @@ def driver(db: Session, a: M.User, uid: str) -> dict | None:
     d = db.get(SD, uid); u = db.get(M.User, uid) if d else None
     if not d or not u: return None
     g = db.get(GeoPin, d.pin) if d.pin else None; n = dict(db.execute(select(SJ.state, func.count()).where(SJ.driver_id == uid).group_by(SJ.state)).all()); run = sum(n.get(x, 0) for x in LIVE)
+    gave = (r.value.get("gave") or 0) if (r := db.get(M.KV, ("driverday", f"{uid}:{D._day()}"))) else 0
     say = {"missing": "missing", "added": "to check", "accepted": "accepted", "renewing": "a new one to check", "again": "asked for again", "ended": "ended"}
     acts = [(k, t) for k, t in (("open", "Yes, may drive"), ("refuse", "No, not yet"), ("pause", "Pause")) if d.state in D.CAN[k]]
     if d.state in ("waiting", "open", "paused"): acts += [(f"stop_{w}" if w in (d.allowed or []) else f"allow_{w}", f"{'Stop' if w in (d.allowed or []) else 'Allow'}: {WORK[w]}") for w in WORKS if w in (d.works or []) or w in (d.allowed or [])]
@@ -50,7 +51,7 @@ def driver(db: Session, a: M.User, uid: str) -> dict | None:
     if hasattr(lift, "set_woman") and (seen or lift.is_woman(db, u)): acts.append(("notwoman", "Undo: papers seen, a woman") if seen else ("woman", "Papers seen: a woman"))
     return {"title": f"{u.name} {u.handle}", "tags": [*(["Papers seen: a woman"] if seen else []), dict(TABS)[d.state], *(["Online"] if d.on_since else []), *(["A store's own person"] if d.store_id else [])], "place": {"state": d.state_code, "district": g.district_id if g else None},
             "facts": [["Vehicle", "", WHEELS.get(d.vehicle, d.vehicle)], ["Works near", f"up to {d.km} km", f"{d.town} {d.pin}".strip()], ["Wants", "", ", ".join(WORK[x] for x in d.works or [])], ["May do", "", ", ".join(WORK[x] for x in d.allowed or []) or "nothing yet"],
-                      ["Brought", "", n.get("delivered", 0)], ["Taken back", "", n.get("came_back", 0)], ["Running now", "a running job is always finished", run], ["Reason last time", "", d.reason or ""]],
+                      ["Brought", "", n.get("delivered", 0)], ["Taken back", "", n.get("came_back", 0)], ["Gave back today", f"at most {D.cfg(db)['releasesDay']} a day, then only through Drivers who need help", gave], ["Running now", "a running job is always finished", run], ["Reason last time", "", d.reason or ""]],
             "table": {"head": ["Paper", "State", "Ends"], "rows": [{"id": p["kind"], "cells": [D.NAMES[p["kind"]], say[p["state"]], {"at": p["until"]} if p["until"] else ""]} for p in D.papers(db, uid, D.cfg(db)["papers"])]}, "actions": [{"key": k, "name": t} for k, t in acts]}
 
 @SA.act("drivers")
@@ -84,7 +85,12 @@ def help_one(db: Session, a: M.User, rid: str) -> dict | None:
     if not u: return None
     g = db.get(GeoPin, d.pin) if d.pin else None; j = db.get(SJ, r.value["job"]) if r.value.get("job") else None; h = json.loads(D.C.decrypt(d.helper_enc)) if d.helper_enc else None
     return {"title": f"{u.name}: {'accident' if r.value['kind'] == 'accident' else 'something feels wrong'}", "tags": ["Done"] if r.value.get("done") else ["Open"], "place": {"state": d.state_code, "district": g.district_id if g else None},
-            "facts": [["What they wrote", "", r.value.get("note") or ""], ["Bringing", "", f"{j.from_name} to {j.to_area}" if j else "nothing"], ["Their person", "call only for this", f"{h['name']} {h['phone']}" if h else "not saved"]], "actions": [] if r.value.get("done") else [{"key": "done", "name": "Looked after"}]}
+            "facts": [["What they wrote", "", r.value.get("note") or ""], ["Bringing", "", f"{j.from_name} to {j.to_area}" if j else "nothing"], ["Their person", "call only for this", f"{h['name']} {h['phone']}" if h else "not saved"]], "actions": [] if r.value.get("done") else [{"key": "done", "name": "Looked after"}, *([{"key": "release", "name": "Take the job back from them"}] if j and j.driver_id == u.id and j.state == "taken" else [])]}
 @SA.act("driver-help")
 def help_done(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
-    r = kv_lock(db, "driverhelp", rid); r.value = {**r.value, "done": {"at": M.now_ms(), "what": reason}}; return {"said": "Done"}
+    r = kv_lock(db, "driverhelp", rid); said = "Done"
+    if action == "release":      # the driver has used up their own ones for today
+        j = db.scalar(select(SJ).where(SJ.id == r.value.get("job"), SJ.driver_id == rid.split(":")[0]).with_for_update().execution_options(populate_existing=True))
+        if not j or j.state != "taken": raise HTTPException(409, "Only a job whose packet is still at the store can be taken back")
+        D._step(db, j, "open", "admin"); D._tell(db, rid.split(":")[0], "The job was taken back", f"{j.from_name}: our team gives it to someone else", j.id, "DriverWork"); said = "Taken back. Other drivers can take it now"
+    r.value = {**r.value, "done": {"at": M.now_ms(), "what": reason}}; return {"said": said}

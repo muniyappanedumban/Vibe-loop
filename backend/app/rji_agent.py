@@ -250,7 +250,6 @@ def ev_put(b: EvIn, db: Session = Depends(get_db), staff=Depends(perm("config"))
 # RAJI only PLANS. It names the one setting from the settings list (settings_registry), says what it is now and what it would become, and hands the app
 # the owning route to call after the person confirms, plus the body that undoes it. RAJI never writes a setting itself, so every existing check stays.
 # No model: fixed commands. A command must START with an action word, so words inside a pasted message or page cannot start anything.
-import re as _re
 BASE["features"].setdefault("rjiDoIt", False)
 META["rjiDoIt"] = ("rji", "vibeloop10", "high", ["rji", "rjiEverywhere"])
 _START = _re.compile(r"^(please\s+)?(turn|switch|make|set|enable|disable|stop|start|allow|block|show|hide|lock|unlock|pause|resume|silence|use|hold|don'?t|do not)\b", _re.I)

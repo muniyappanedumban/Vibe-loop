@@ -1,3 +1,4 @@
+import { rowAt } from '../lib/rtl';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { hushShown } from '../lib/sides';
@@ -104,7 +105,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   </> });
   return (
     <View style={{ alignItems: 'center' }}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} focusable accessibilityLabel={$t("app.screens.LifeReel.lifereel_cards_swipe_or_use_arrow_keys", "Yearbook cards, swipe or use arrow keys")} {...({ tabIndex: 0 } as any)} style={{ width: w }} onScroll={e => setI(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={32}>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} focusable accessibilityLabel={$t("app.screens.LifeReel.lifereel_cards_swipe_or_use_arrow_keys", "Yearbook cards, swipe or use arrow keys")} {...({ tabIndex: 0 } as any)} style={{ width: w }} onScroll={e => setI(Math.round(rowAt(e.nativeEvent) / w))} scrollEventThrottle={32}>
         {cards.map(c => (
           <LinearGradient key={c.key} colors={c.colors as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.card, { width: w }]}>
             <FadeInUp key={`${c.key}-${i === cards.indexOf(c)}`}>{c.body}</FadeInUp>

@@ -43,7 +43,7 @@ LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji 
 def _label(db, u):      # the admin sets the name and version (rji_label.py); LABEL is only the default
     from .rji_label import label_for
     return label_for(db, u)
-SEED = json.load(open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8"))
+with open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8") as _f: SEED = json.load(_f)
 FACT_KEYS = tuple(SEED["facts"])
 _any = lambda words: "(?:" + "|".join(re.escape(w) for w in words) + ")"
 OWNER_WORD = _any(SEED["names"]); RIDE_WORD = _any(SEED["rideNames"])

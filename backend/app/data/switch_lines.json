@@ -635,10 +635,6 @@
     "name": "Data backup reminder",
     "line": "People can ask for a reminder every month or three months to download a copy of their data."
   },
-  "batchDrop": {
-    "name": "Send files together",
-    "line": "People can send several files in a Hush chat in one go."
-  },
   "bizAway": {
     "name": "Business away message",
     "line": "A business can set an automatic reply for messages that arrive outside its working hours."
@@ -5102,8 +5098,8 @@
     "line": "A monthly local-business story on the website, chosen by staff."
   },
   "tripStory": {
-    "name": "Trip story",
-    "line": "Your posts with a place from one trip, in order on a map, as a story you can share."
+    "name": "My last days on the map",
+    "line": "A map button that shows your own posts of the last three days, in order, with the distance. The story itself is made with Trip story maker."
   },
   "walkUnlock": {
     "name": "Walk-and-unlock offers",
@@ -5309,7 +5305,7 @@
     "name": "Keyword and title help before posting",
     "line": "Title ideas, caption shapes, 3-5 hashtags and a findability score; the creator chooses. Off as shipped."
   },
-  "keywordSignal": {"name": "Search: the best match first", "line": "Search shows the posts that are really about the searched words first, then the newest. Off as shipped."},
+  "keywordSignal": {"name": "Search: posts about the words first", "line": "Search shows the posts that are really about the searched words first, then the newest. Off as shipped."},
   "rajiBillDue": {
     "name": "Bills coming up",
     "line": "RAJI guesses the next date of a bill you pay every month, from your own payments. Off as shipped."

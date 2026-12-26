@@ -95,7 +95,7 @@ def times_each(db: Session) -> tuple[float, float] | None:
     from .cache import cache
     from .routes_advertisers import day
     def count() -> dict:
-        E = A.AdEvent; shows, pairs = 0, 0
+        E = A.AdEvent
         one = select(func.count().label("n")).where(E.kind == "impression", E.day >= day(M.now_ms() - 30 * DAY)).group_by(E.campaign_id, E.user_id).subquery()
         shows, pairs = db.execute(select(func.coalesce(func.sum(one.c.n), 0), func.count()).select_from(one)).one()
         return {"shows": int(shows), "pairs": int(pairs)}

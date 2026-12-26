@@ -134,7 +134,7 @@
   {"id":"move-meet-half-way","sec":"move","name":"Meet half-way","say":"Finds the town between two people where neither travels more.","how":"tool","uniq":true},
   {"id":"move-best-time-at-the-door","sec":"move","name":"Best time at the door","say":"Learns when somebody is usually home, so the driver comes once.","how":"tool","uniq":true},
   {"id":"move-no-empty-way-back","sec":"move","name":"No empty way back","say":"Finds a parcel for a driver who would drive home empty.","how":"tool","uniq":true},
-  {"id":"move-melt-timer","sec":"move","name":"Melt timer","say":"Tells the driver how long ice cream or flowers stay good.","how":"tool","uniq":true},
+  {"id":"move-melt-timer","sec":"move","name":"Melt timer","say":"Tells the driver how long ice cream stays good.","how":"tool","uniq":true},
   {"id":"move-whose-turn-to-earn","sec":"move","name":"Whose turn to earn","say":"The next job goes to the driver nearby who has earned least per hour.","how":"staff","uniq":true},
   {"id":"trip-shady-seat","sec":"trip","name":"Shady seat","say":"Tells you on which side of the bus or train to sit so the sun is not on you.","how":"tool","uniq":true},
   {"id":"trip-how-full-will-it-be","sec":"trip","name":"How full will it be","say":"Uses a temple's or park's own counts to say how full next Sunday will be.","how":"tool","uniq":false},

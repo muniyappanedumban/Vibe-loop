@@ -10,7 +10,7 @@ def test_shared_collection(client, riya):
     assert mine and mine[0]["mine"] is False and mine[0]["shared"]
     pid = client.post("/posts", headers=uf, json={"kind": "thought", "text": "beach shack list"}).json()["id"]
     assert client.post(f"/collections/{c['id']}/items", headers=uf, json={"postId": pid}).json()["count"] == 1
-    stranger = next(x for x in ("u1", "u2", "u3", "u4", "u5", "u6") if x != friend and client.post(f"/collections/{c['id']}/members", headers=riya, json={"userId": x}).status_code == 400) if True else None
+    stranger = next(x for x in ("u1", "u2", "u3", "u4", "u5", "u6") if x != friend and client.post(f"/collections/{c['id']}/members", headers=riya, json={"userId": x}).status_code == 400)
     if stranger:
         assert client.post(f"/collections/{c['id']}/items", headers=u(client, stranger), json={"postId": pid}).status_code == 404
     assert client.delete(f"/collections/{c['id']}/members/{friend}", headers=uf).json() == {"left": True}

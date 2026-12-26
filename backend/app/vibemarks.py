@@ -27,7 +27,7 @@ from .perms import perm
 BASE["features"].setdefault("vibeMarks", False)
 META["vibeMarks"] = ("core", "vibeloop6", "normal", [])
 router = APIRouter()
-LIB: list[dict] = json.load(open(os.path.join(os.path.dirname(__file__), "data", "vibemarks.json")))
+with open(os.path.join(os.path.dirname(__file__), "data", "vibemarks.json"), encoding="utf-8") as _f: LIB: list[dict] = json.load(_f)
 IDS = {r["id"]: r for r in LIB}
 NS, KEEP = "vibemark", 20
 
