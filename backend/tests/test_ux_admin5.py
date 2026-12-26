@@ -198,3 +198,34 @@ def test_who_acknowledged_an_announcement(client, admin):
     h = as_role(client, "moderator"); mine = expand_actions(set(DEFAULT_MATRIX["moderator"]))
     ok = bool({"content.read", "security.read"} & mine) and "users.read" in mine
     assert client.get("/admin/announcements/an_ux5/acks/people", headers=h).status_code == (200 if ok else 403)
+
+
+def test_the_reason_typed_for_a_change_stands_beside_it(client, admin):
+    """UX 45: the admin asks why once, for a change about money, keys or staff rights, and sends it as X-Reason (percent-encoded: a header holds no Tamil)."""
+    from urllib.parse import quote
+    def last(action):
+        with SessionLocal() as db: return [x.detail for x in db.query(M.Audit).filter(M.Audit.action == action).order_by(M.Audit.id.desc()).limit(1)]
+    say = {**admin, "X-Reason": quote("Festival offer\nபொங்கல்")}
+    was = client.get("/admin/money/settings", headers=admin).json()["feePercent"]
+    assert client.put("/admin/money/settings", headers=say, json={"feePercent": was + 1}).status_code == 200
+    assert last("money.settings")[0].endswith("· Why: Festival offer பொங்கல்") and f"feePercent: {was} → {was + 1}" in last("money.settings")[0]
+    assert client.put("/admin/money/settings", headers={**admin, "X-Reason": quote("Back again")}, json={"feePercent": was, "reason": "Back again"}).status_code == 200
+    assert last("money.settings")[0].count("Back again") == 1      # the page sent it in the body too: said once
+    lay = "/admin/config/role:moderator"
+    assert client.put(lay, headers=say, json={"features": {"games": False}}).status_code == 200 and "reason: Festival offer" in last("config.layer_put")[0]
+    assert client.delete(lay, headers={**admin, "X-Reason": quote("Not needed")}).status_code == 200
+    n = last("admin.reason"); client.get("/admin/money/settings", headers=say); assert last("admin.reason") == n      # looking at a page is no change
+    assert "· Why" not in str(last("work_meta.set")) and client.put("/admin/work-meta/orgs/o1", headers=admin, json={"priority": "high"}).status_code == 200 and "Why" not in last("work_meta.set")[0]
+
+
+def test_a_line_that_is_only_an_id_stays_exact_and_the_second_person_reads_why(client, admin):
+    from app.makerchecker import ApprovalRequest, gate
+    from app.security import WHY, audit
+    tok = WHY.set("The sum was wrong")
+    try:
+        with SessionLocal() as db:
+            audit(db, "@x", "campaign.hold", "cmp_1"); db.flush(); rows = [(x.action, x.detail) for x in db.query(M.Audit).order_by(M.Audit.id.desc()).limit(2)][::-1]
+            assert rows == [("campaign.hold", "cmp_1"), ("admin.reason", "campaign.hold cmp_1: The sum was wrong")]
+            gate(db, db.get(M.User, "u1"), "fee", "ux45.test", {}, 0, "Fee 5 to 7", always=True)
+            r = db.query(ApprovalRequest).filter(ApprovalRequest.target == "ux45.test").one(); assert r.summary == "Fee 5 to 7 · Why: The sum was wrong"; db.delete(r); db.commit()
+    finally: WHY.reset(tok)

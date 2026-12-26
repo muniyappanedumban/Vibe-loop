@@ -1930,7 +1930,7 @@ from . import main_switches; app.include_router(main_switches.router); app.add_m
 # The browser reads an answer only with this layer's header, so it stands outside all the others: a closed RAJI door, a full server (503), a slow one (504) and too many
 # calls (429) are then said in words in the admin panel, the Ads Manager and the web app, not as "no internet". A layer added below this line fails tests/test_browser_answers.py.
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Module", "X-Device-Name", "X-Platform", "X-Step-Up", "X-Private-Unlock", "X-Access-Key", "X-Chunk-SHA256", "X-App-Channel"],
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Module", "X-Device-Name", "X-Platform", "X-Step-Up", "X-Reason", "X-Private-Unlock", "X-Access-Key", "X-Chunk-SHA256", "X-App-Channel"],
                    expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After", "X-Next-Cursor", "X-Error-Code", "X-Config-Version", "X-Switch-Off", "X-Raji-Switch"], max_age=600)
 from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
 from . import support_age; app.include_router(support_age.router)  # R67 row 62: support ticket rules by age (features.supportAgeRules OFF; vibeloop5)

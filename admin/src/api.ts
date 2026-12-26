@@ -3,6 +3,8 @@ import { refusal, SWITCHED_OFF } from './refusal';
 import { noteClosed, noteOpen } from './switchedOff';
 export { SWITCHED_OFF };
 import { CHANGED, keepTags, withWas } from './settingsTag';
+import { LAYERS, REGISTRY, asksRegistry, changesOf, needs, withReason, type Needs } from './saveDoor';
+import type { Change } from './settingsDiff';
 import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
@@ -85,11 +87,41 @@ async function prove(need: StepUpNeed, tok: string | null, used?: string): Promi
 }
 export const setStepUpHandler = (h: typeof stepUpHandler) => { stepUpHandler = h; };
 
+/** UX 45: what a change about money, keys or staff rights is asked before it goes out (saveDoor.ts). The window is WhyDoor.tsx; null = cancelled, nothing is sent. */
+export type WhyNeed = Needs & { changes: Change[] };
+let whyHandler: ((n: WhyNeed) => Promise<string | null>) | null = null;
+export const setWhyHandler = (h: typeof whyHandler) => { whyHandler = h; };
+/** The newest answer of the admin addresses read on this visit: what stood there before a change. */
+const answers = new Map<string, unknown>();
+function noteRead(path: string, data: unknown) { if (!path.startsWith('/admin/') || path.includes('?')) return; answers.delete(path); answers.set(path, data); if (answers.size > 60) answers.delete(answers.keys().next().value!); }
+async function whyNeed(path: string, o: Opts): Promise<WhyNeed | null> {
+  if (asksRegistry(o.method, path)) for (const p of [REGISTRY, LAYERS]) if (!answers.has(p)) await api(p).catch(() => null);      // without them the server still decides who may
+  const reg = answers.get(REGISTRY) as { key: string; sensitivity?: string }[] | undefined, layers = (answers.get(LAYERS) as { layers?: Record<string, unknown> } | undefined)?.layers;
+  const n = needs(o.method, path, o.body, layers, k => Array.isArray(reg) ? reg.find(r => r.key === k)?.sensitivity : undefined);
+  if (!n.why && !n.high.length) return null;
+  const p = path.split('?')[0], layer = /^\/admin\/config\/([^/]+)$/.exec(p);
+  return { ...n, changes: changesOf(layer ? layers?.[decodeURIComponent(layer[1])] : answers.get(p), o.body) };
+}
 /** A page never says "Loading…" for ever: a read without an answer ends here. Changes have no limit, so nobody presses twice for one that is still running. */
 const READ_MS = 60_000;
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false, fresh = false): Promise<T> {
+/** asked: the page put its own questions (the settings editor, the Switch desk). why: the typed reason, kept beside the change in the history. */
+type Opts = { method?: string; body?: unknown; asked?: boolean; why?: string };
+export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
+  const write = (opts.method ?? 'GET') !== 'GET';
+  if (write && whyHandler && !opts.asked && opts.why === undefined) {
+    const n = await whyNeed(path, opts); const why = n ? await whyHandler(n) : '';
+    if (why === null) throw new ApiError('Not changed: nothing was sent.', 400);
+    opts = { ...opts, why, body: withReason(opts.body, why) };
+  }
+  net(write, 'start');
+  try { const d = await send<T>(path, opts); net(write, 'done'); return d; } catch (e) { net(write, 'failed'); throw e; }
+}
+/** Said to the page for the forms that show what is changed and not saved yet (formWatch.ts). */
+const net = (write: boolean, state: 'start' | 'done' | 'failed') => { if (typeof window !== 'undefined' && typeof CustomEvent === 'function') window.dispatchEvent?.(new CustomEvent('vl-net', { detail: { write, state } })); };
+async function send<T>(path: string, opts: Opts, stepUp?: string, retried = false, fresh = false): Promise<T> {
   const headers: Record<string, string> = {};
+  if (opts.why) headers['X-Reason'] = encodeURIComponent(opts.why);
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
   if (stepUp) headers['X-Step-Up'] = stepUp;
@@ -113,7 +145,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       if (stepUpHandler && !fresh) {      // fresh: this try already carried a proof given just now
         const { t, asked } = await prove(need, tok, stepUp);
         if (getToken() !== tok) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
-        if (t) return api<T>(path, opts, t, retried, asked);
+        if (t) return send<T>(path, opts, t, retried, asked);
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
@@ -126,12 +158,12 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path)) {
       const cur = getToken();
       if (cur !== tok) {   // the token changed while this call was out
-        if (sameSignIn(rotated, tok, cur)) return api<T>(path, opts, stepUp, true);   // a refresh of the SAME sign-in: use it, don't rotate again
+        if (sameSignIn(rotated, tok, cur)) return send<T>(path, opts, stepUp, true);   // a refresh of the SAME sign-in: use it, don't rotate again
         throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);  // another person's sign-in now: never retried as them
       }
       const t = await refreshOnce();
       if (t === OFFLINE) throw new ApiError('LoopVib isn’t answering right now. You are still signed in; try again.', 0);
-      if (t) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
+      if (t) return send<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
     }
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
     const ra = Number(res.headers.get('Retry-After'));
@@ -143,7 +175,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const r = (data as { request?: { id?: string; summary?: string } }).request;
     throw new ApprovalPending(`Sent for approval — a second staff member must approve it in Approvals${r?.summary ? ` (${r.summary})` : ''}.`, r?.id ?? '');
   }
-  keepTags(path, data);
+  keepTags(path, data); if (read) noteRead(path, data);
   return data as T;
 }
 /** Somebody else saved the settings first: load them again. */

@@ -26,7 +26,7 @@ from sqlalchemy import String, Integer, BigInteger, JSON, func, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
 from . import models as M
-from .security import audit
+from .security import WHY, audit
 
 DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True,
             "feeSwitches": True, "publicPosts": False, "appSettings": False, "everyMoneyMove": False, "expiryHours": 72}      # appSettings: settings changes wait for a second person (config_approval), also while "enabled" is off
@@ -83,6 +83,7 @@ def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amou
     if target == "makerchecker.settings" or always:   # always: a second person even when maker-checker is off (owner decision per endpoint)
         if _executing.get(): return None
     elif not needed(db, action, abs(amount) + earlier if earlier else amount): return None      # earlier: what the last day already moved (split requests)
+    why = WHY.get(); summary = f"{summary[:200]} · Why: {why}" if why and why not in summary else summary      # UX 45: whoever says yes reads why it was asked for
     r = ApprovalRequest(action=action, target=target, payload=payload, amount=amount, summary=summary[:300], requested_by=who.id, requested_handle=who.handle)
     db.add(r); db.flush(); audit(db, who.handle, f"approval.request", f"{r.id} {target} {summary}"); db.commit()
     return JSONResponse(status_code=202, content={"approvalRequired": True, "request": req_json(r),

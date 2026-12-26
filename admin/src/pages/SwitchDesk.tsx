@@ -88,7 +88,7 @@ export function SwitchDesk() {
     if (!asks && kids.length && !await sure(`Turn OFF ${w.name}? ${kids.join(', ')} ${kids.length === 1 ? 'needs' : 'need'} it and ${kids.length === 1 ? 'stops' : 'stop'} working while it is off.`)) return;
     if (why === null) return; if (why.trim().length < 5) { setNote('Not changed: write a reason of 5 characters or more.'); return; }
     setFlip(k); setNote(null);
-    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setNote(`Saved successfully. ${w.name} is now ${on ? 'ON' : 'OFF'}.`); }
+    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() }, asked: true }); setNote(`Saved successfully. ${w.name} is now ${on ? 'ON' : 'OFF'}.`); }
     catch (e) { setNote(e instanceof ApprovalPending ? `${w.name}: sent. A second person must approve it in Approvals before it changes.` : `Not changed: ${(e as Error).message}`); }
     finally { await loadAbout(); reloadSigns(); if (key === k) await load(k); setFlip(null); }
   };
