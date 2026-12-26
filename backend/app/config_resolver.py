@@ -956,18 +956,25 @@ def _person_cached(db: Session, user, k: tuple, compute):
     if len(_PERSON) >= _PERSON_MAX: _PERSON.clear()
     _PERSON[full] = (now + ttl, out); return out
 
+# "Was here a moment ago" is written once a minute for everybody who has the app open, and no rule reads it: it must not make the kept answers of all the
+# others be worked out again (load run, 26 Dec: with a few people in the app nothing was ever found kept). Everything else counts, as said above.
+_HERE = {"users": {"last_seen_at"}, "auth_sessions": {"last_seen"}}
+
+def _only_here(x) -> bool:
+    changed = set(_sa_inspect(x).committed_state); return bool(changed) and changed <= _HERE.get(x.__tablename__, set())
+
 def _wrote(sess, ctx, inst=None):
-    if sess.new or sess.dirty or sess.deleted: sess.info["wgen"] = True
+    if sess.new or sess.deleted or any(not _only_here(x) for x in sess.dirty): sess.info["wgen"] = True
 
 def _committed(sess):
     if sess.info.pop("wgen", None):
         from .cache import cache
         cache.incr(WRITE_GEN)
 
-from sqlalchemy import event as _ev
+from sqlalchemy import event as _ev, inspect as _sa_inspect
 from sqlalchemy.orm import Session as _S
 def _dml(st):      # writes that skip the unit of work (insert().on_conflict..., update(), delete() through db.execute)
-    if st.is_insert or st.is_update or st.is_delete: st.session.info["wgen"] = True
+    if (st.is_insert or st.is_update or st.is_delete) and getattr(getattr(st.statement, "table", None), "name", "") != "active_days": st.session.info["wgen"] = True      # active_days: the same "was here", once a day
 
 _ev.listen(_S, "before_flush", _wrote); _ev.listen(_S, "do_orm_execute", _dml); _ev.listen(_S, "after_commit", _committed)
 _ev.listen(_S, "after_rollback", lambda sess: sess.info.pop("wgen", None))
