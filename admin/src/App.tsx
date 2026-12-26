@@ -49,7 +49,7 @@ import { criticalLines, queueRows } from './dashQueues';
 import { numberHelp, pageOf } from './numberHelp';
 import { loadCols, saveCols, shownCols, type Cols } from './tableColumns';
 import { ColumnPicker } from './pages/ColumnPicker';
-import { tablesWithColumns } from './pages/AnyTable';
+import { Columns, tablesWithColumns } from './pages/AnyTable';
 import { roleChangeLines, type CanDo } from './staffScope';
 import { Campaigns } from './pages/Campaigns';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
@@ -1082,10 +1082,10 @@ function Flags() {
 }
 
 function AuditTable({ rows, exact }: { rows: AuditRow[]; exact?: boolean }) {      // exact: the code of the action under its words, for whoever searches the history
-  return <table><thead><tr><th>#</th><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead><tbody>
+  return <Columns><table><thead><tr><th>#</th><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead><tbody>
     {rows.map(a => <tr key={a.id}><td className="mono muted">{a.id}</td><td className="muted">{when(a.at)}</td><td>{a.actor}</td><td><span title={a.action} className={a.action.startsWith('kill') ? 'redc' : ''}>{actionWords(a.action)}</span>{exact ? <div className="small muted mono">{a.action}</div> : null}</td><td className="small" title={a.detail}>{detailWords(a.detail)}</td></tr>)}
     {!rows.length && <tr><td colSpan={5} className="empty">No entries.</td></tr>}
-  </tbody></table>;
+  </tbody></table></Columns>;
 }
 function Audit() {
   const [q, setQ] = useState('');

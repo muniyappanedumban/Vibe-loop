@@ -7,6 +7,7 @@ import { Off, Quiet } from '../TurnOn';
 import { ask, sure } from '../Ask';
 import { firstPick, importedSay, numbers, type Imported, type Utr } from '../utrModel';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { Columns } from './AnyTable';
 
 type Kind = { kind: string; name: string; mode: string };
 type Modes = { kinds: Kind[]; modes: string[]; direct: { upiId: string; payee: string; needs: string | null; qr?: string; bank?: string; accountSet?: boolean; accountEnd?: string; ifsc?: string } };
@@ -111,6 +112,6 @@ export function DailyChecks() {
 function StatementFiles() {
   const f = useApi<{ items: { hash: string; rows: number; paid: number; by: string; at: number }[] }>('/admin/money/utr-statement/files');
   if (!f.data?.items.length) return null;
-  return <><h4 className="mt">Bank statements imported</h4><table><thead><tr><th>When</th><th>By</th><th>Credits</th><th>Paid</th><th>File</th></tr></thead><tbody>
-    {f.data.items.map(x => <tr key={x.hash}><td>{when(x.at)}</td><td>{x.by}</td><td>{x.rows}</td><td>{x.paid}</td><td className="muted small">{x.hash.slice(0, 12)}</td></tr>)}</tbody></table></>;
+  return <><h4 className="mt">Bank statements imported</h4><Columns><table><thead><tr><th>When</th><th>By</th><th>Credits</th><th>Paid</th><th>File</th></tr></thead><tbody>
+    {f.data.items.map(x => <tr key={x.hash}><td>{when(x.at)}</td><td>{x.by}</td><td>{x.rows}</td><td>{x.paid}</td><td className="muted small">{x.hash.slice(0, 12)}</td></tr>)}</tbody></table></Columns></>;
 }
