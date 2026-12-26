@@ -117,6 +117,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'hush-chats', label: 'Chats & storage', icon: 'chat', module: 'chat', rows: [
     { route: 'BizApiPeople', label: 'Businesses that can message me', sub: 'Allow or stop each one', icon: 'users', needs: 'bizApiPeople' },
     { route: 'HushBusiness', label: 'Hush Business', sub: 'Your private business card, offers and groups', icon: 'users', needs: 'hushBusiness' },
+    { route: 'NearChat', label: 'Nearby chat', sub: 'With people next to you, without internet', icon: 'live', needs: 'nearbyMesh' },
     { route: 'BizInbox', label: 'Team inbox', sub: 'Answer customers together', icon: 'chat', needs: 'bizInbox' },
     { route: 'BizChatTools', label: 'Business chat tools', sub: 'Greeting, away, replies, labels, broadcasts', icon: 'chat', needs: 'bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast|bizCatalog|bizBooking' },
     { route: 'BizOrders', label: 'Orders and bookings', sub: 'With businesses you chat with, and from your customers', icon: 'shop', needs: 'bizCatalog|bizBooking' },
