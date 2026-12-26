@@ -45,7 +45,7 @@ export function ContactPicker({ first = '', most, busy, onFind, onBack }: { /** 
       </Pressable>
       {many && had.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: vsp(54), paddingBottom: vsp(10) }}>{c.numbers.map(n => { const on = had.includes(n);
         return <Pressable key={n} onPress={() => setTicks(t => tickNumber(t, c, n))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={showNumber(n)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: vsp(14), borderRadius: R.pill, borderWidth: 1.5, borderColor: on ? C.violet : C.line, backgroundColor: on ? C.violetSoft : 'transparent' }}>
-          <Text style={[T.small, { color: on ? C.violet : C.inkSoft, fontWeight: '700' }]}>{showNumber(n)}</Text></Pressable>; })}</View> : null}
+          <Text style={[T.small, { color: on ? linkInk() : C.inkSoft, fontWeight: '700' }]}>{showNumber(n)}</Text></Pressable>; })}</View> : null}
     </View>; };
   const search = $t(K + 'search', 'Search a name or number');
   const wait = state === 'reading' ? <View style={{ alignItems: 'center', paddingVertical: S.xl }}><ActivityIndicator color={C.violet} /><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'reading', 'Reading your contacts on this phone…')}</Text></View>

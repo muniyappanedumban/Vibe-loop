@@ -8,6 +8,7 @@ import { CallSound } from '../../../chat/CallMedia';
 import { call, useSession } from '../../../lib/api';
 import { t as $t, useSwitch } from '../../../lib/config';
 import { hoursOf, mayLook, onlineNow, plainLines, spotOf, stepsOf, withSteps, clockOf, type Face, type Step } from '../../../lib/live27/roadReal';
+import { isOpened } from '../../../lib/sendFxRule';
 import { MoModal } from '../../../lib/motion';
 import { onEvent, rtSend, useRealtime } from '../../../lib/realtime';
 import { S, T } from '../../../theme/tokens';
@@ -25,7 +26,7 @@ function Over({ title, onClose, children }: { title: string; onClose: () => void
 /** In the settings of a chat: play it as a film, see its last messages in other materials, touch together. */
 export function ChatLooks({ c }: { c: Conv }) {
   const film = useSwitch('chatCinema'), stuff = useSwitch('bubbleStuff'), touch = useSwitch('touchSync'), live = useSwitch('realtime'); const [open, setOpen] = useState<'' | 'film' | 'stuff' | 'touch'>(''); const msgs = useChat(s => s.msgs[c.id]), me = useMe();
-  if (c.request || !(film || stuff || touch)) return null; const close = () => setOpen(''), words = open === 'film' || open === 'stuff' ? plainLines(msgs ?? [], c, me, open === 'film' ? 16 : 6) : [];
+  if (c.request || !(film || stuff || touch)) return null; const close = () => setOpen(''), words = open === 'film' || open === 'stuff' ? plainLines(msgs ?? [], c, me, open === 'film' ? 16 : 6, isOpened) : [];
   return <>{film && mayLook(c) ? <Row icon="film" title={$t(K + 'film_door', 'Play as a film')} sub={$t(K + 'film_sub', 'The newest messages as a scene')} onPress={() => setOpen('film')} /> : null}
     {stuff && mayLook(c) ? <Row icon="layers" title={$t(K + 'stuff_door', 'Messages of glass and wood')} sub={$t(K + 'stuff_sub', 'The last six, each in its own material')} onPress={() => setOpen('stuff')} /> : null}
     {touch && live && !c.group && !c.self && c.members[0]?.id ? <Row icon="heart" title={$t(K + 'touch_door', 'Touch together')} sub={$t(K + 'touch_sub', 'Hold the same place on the glass, both of you')} onPress={() => setOpen('touch')} /> : null}
@@ -41,6 +42,7 @@ function TouchPage({ c, onClose }: { c: Conv; onClose: () => void }) {
   const tell = (s: { x: number; y: number; on: boolean }) => { spot.current = s; rtSend({ type: 'touch', convId: c.id, ...s }); };
   useEffect(() => { if (covered) return; tell(spot.current); const t = setInterval(() => tell(spot.current), 1200); return () => { clearInterval(t); }; }, [c.id, covered]);
   const hold = (on: boolean) => { setMine(on); tell({ x: at?.x ?? 0.5, y: at?.y ?? 0.625, on }); };      // the button holds where the friend is, so nobody has to aim
+  useEffect(() => { if (mine && at && !covered) tell({ x: at.x, y: at.y, on: true }); }, [mine, covered, at?.x, at?.y]);      // and goes along when they move
   return <Over title={$t(K + 'touch_door', 'Touch together')} onClose={onClose}><LivePhoto bare engine="touchSync" navigation={null} real={{ data: { friend: { name: p.name, hue: p.hue }, there: at ? { x: at.x, y: at.y, d: at.d } : null, mine: mine ? { x: at?.x ?? 0.5, y: at?.y ?? 0.625, d: true } : null }, look: true }} onAct={(n, v) => { if (n === 'open') setOpened(x => x + 1); const s = n === 'touch' ? spotOf(v) : null; if (s) tell(s); }} />
     <Text accessibilityLiveRegion="polite" style={{ color: '#fff', textAlign: 'center' }}>{opened ? $t(K + 'touch_done', 'The light opened for both of you.') : at ? $t(K + 'touch_there', '{name} is here').replace('{name}', p.name) : $t(K + 'touch_wait', 'Waiting for {name}. They see it when this chat is open.').replace('{name}', p.name)}</Text>
     <Btn kind="ghost" title={mine ? $t(K + 'touch_off', 'Let go') : $t(K + 'touch_on', 'Hold for me')} onPress={() => hold(!mine)} /></Over>;
@@ -52,8 +54,8 @@ function Invite({ c }: { c: Conv }) {
   return <>{at && !open ? <Btn small kind="ghost" icon="heart" title={$t(K + 'touch_invite', '{name} is holding the glass').replace('{name}', c.members[0].name)} onPress={() => setOpen(true)} /> : null}{open ? <TouchPage c={c} onClose={() => setOpen(false)} /> : null}</>;
 }
 /** The people of a group voice call around a table. The sound of everybody is played here as the tiles do. */
-export function RoundTable({ people, me, by, peers }: { people: { id: string; name: string; hue?: number }[]; me: string; by: string | null; peers: React.MutableRefObject<Map<string, any>> }) {
-  return <View style={{ width: '100%' }}>{people.filter(p => p.id !== me).map(p => <CallSound key={p.id} stream={peers.current.get(p.id)?.stream} />)}{people.length > 1 ? <LivePhoto bare wide={340} engine="roundTable" navigation={null} real={{ data: { people: people.slice(0, 9).map(p => ({ id: p.id, name: p.name, hue: p.hue ?? 190, me: p.id === me })), by: by ?? '' }, look: true }} /> : <Text style={{ color: '#fff', textAlign: 'center' }}>{$t(K + 'table_wait', 'The table fills when somebody joins.')}</Text>}</View>;
+export function RoundTable({ people, me, by, sure, peers }: { people: { id: string; name: string; hue?: number }[]; me: string; by: string | null; /** false: my own microphone can't be measured here, so "nobody" isn't said */ sure: boolean; peers: React.MutableRefObject<Map<string, any>> }) {
+  return <View style={{ width: '100%' }}>{people.filter(p => p.id !== me).map(p => <CallSound key={p.id} stream={peers.current.get(p.id)?.stream} />)}{people.length > 1 ? <LivePhoto bare wide={340} engine="roundTable" navigation={null} real={{ data: { people: people.slice(0, 9).map(p => ({ id: p.id, name: p.name, hue: p.hue ?? 190, me: p.id === me })), by: by ?? '', sure }, look: true }} /> : <Text style={{ color: '#fff', textAlign: 'center' }}>{$t(K + 'table_wait', 'The table fills when somebody joins.')}</Text>}</View>;
 }
 type Free = { who: { id: string; name: string; hue?: number } | null; start: number; end: number; me: boolean };
 /** In a group's plan: everybody's free hours, and what fits into them. Each person gives only their own. */
@@ -64,6 +66,7 @@ export function NightOut({ cid, plan, members, busy, onPlan, put }: { cid: strin
   const move = (a: number, b: number) => { if (!mine) return; const h = { start: Math.max(960, mine.start + a), end: Math.min(1560, mine.end + b) }; if (h.end - h.start >= 30) save(h); }, small = (title: string, f: () => void) => <Btn key={title} small kind="ghost" title={title} onPress={f} />;
   return <View style={{ gap: S.sm }}><Text style={T.h3}>{$t(K + 'night_title', 'When is everybody free?')}</Text>
     {rows.length ? <LivePhoto bare engine="nightOut" navigation={null} real={{ data: { free: rows.map(f => ({ name: f.me ? me.name : f.who?.name ?? '', hue: f.who?.hue ?? 215, me: f.me, from: f.start, to: f.end })), wait: Math.max(0, members - rows.length) }, look: true }} onAct={(n, v) => { if (n === 'free') { const h = hoursOf(v); if (h) save(h); } if (n === 'fit') setFit(stepsOf(v)); }} /> : <Text style={T.small}>{$t(K + 'night_none', 'Nobody has given free hours for this day yet.')}</Text>}
+    {rows.length > 8 ? <Text style={T.small}>{$t(K + 'night_more', 'The picture shows eight people. The hours of all {n} are counted.').replace('{n}', String(rows.length))}</Text> : null}
     {err ? <Text style={T.small} accessibilityLiveRegion="polite">{err}</Text> : null}
     {mine ? <><Text style={T.small}>{$t(K + 'night_mine', 'You are free from {a} to {b}').replace('{a}', clockOf(mine.start)).replace('{b}', clockOf(mine.end))}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{small($t(K + 'n_earlier', 'Start earlier'), () => move(-30, 0))}{small($t(K + 'n_later', 'Start later'), () => move(30, 0))}{small($t(K + 'n_end_earlier', 'End earlier'), () => move(0, -30))}{small($t(K + 'n_end_later', 'End later'), () => move(0, 30))}{small($t(K + 'n_back', 'Take my hours back'), () => save(null))}</View></>
       : <Btn small title={$t(K + 'night_give', 'Give my free hours')} onPress={() => save({ start: 1080, end: 1380 })} />}

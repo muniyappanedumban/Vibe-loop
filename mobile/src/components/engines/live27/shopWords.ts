@@ -53,6 +53,7 @@ export const shopWords = (): LiveWords => ({
     'The city wakes up crisp': $t(K + 'p90_the_city_wakes', 'The city wakes up crisp'), 'A lunch that needs a nap': $t(K + 'p91_a_lunch_that', 'A lunch that needs a nap'), 'Four o’clock and fried': $t(K + 'p92_four_oclock_and', 'Four o’clock and fried'),
     'Friends are on the stairs': $t(K + 'p93_friends_are_on', 'Friends are on the stairs'), 'Quiet, hot, yours': $t(K + 'p94_quiet_hot_yours', 'Quiet, hot, yours'), 'Nobody saw you at one': $t(K + 'p95_nobody_saw_you', 'Nobody saw you at one'),
     'Three am is for sugar': $t(K + 'p96_three_am_is', 'Three am is for sugar'), 'Nothing is made at this hour': $t(K + 'p97_nothing_is_made', 'Nothing is made at this hour'), 'Turn the clock with a finger': $t(K + 'p98_turn_the_clock', 'Turn the clock with a finger'),
-    '{n} dishes now': $t(K + 'p99_dishes_now', '{n} dishes now'),
+    '{n} dishes now': $t(K + 'p99_dishes_now', '{n} dishes now'), 'Not chosen yet': $t(K + 'p_not_chosen', 'Not chosen yet'), 'about, until you collect it': $t(K + 'p_until_collect', 'about, until you collect it'),
+    'from order to pick-up': $t(K + 'p_to_pick_up', 'from order to pick-up'), collected: $t(K + 'p_collected', 'collected'),
   },
 });

@@ -35,7 +35,7 @@ export const crowdWords = (): LiveWords => ({
     'Drag to look around, tap to zoom out': $t(K + 'p_drag_to_look_around', 'Drag to look around, tap to zoom out'), 'Tap to zoom in': $t(K + 'p_tap_to_zoom_in', 'Tap to zoom in'),
     '{n} people saw posts about it': $t(K + 'p_n_people_saw_posts', '{n} people saw posts about it'), 'See the posts': $t(K + 'p_see_the_posts', 'See the posts'),
     'Tap a storm to enter': $t(K + 'p_tap_a_storm_to', 'Tap a storm to enter'), 'Something is hidden here': $t(K + 'p_something_is_hidden_here', 'Something is hidden here'),
-    '{n} replies': $t(K + 'p_n_replies', '{n} replies'), 'around a post by {name}': $t(K + 'p_around_a_post_by', 'around a post by {name}'),
+    '{n} replies shown here': $t(K + 'p_n_replies_shown', '{n} replies shown here'), 'around a post by {name}': $t(K + 'p_around_a_post_by', 'around a post by {name}'),
     'Tap the one you like more': $t(K + 'p_tap_the_one_you', 'Tap the one you like more'), 'Level': $t(K + 'p_level', 'Level'),
     'The crowd leans this way': $t(K + 'p_the_crowd_leans_this', 'The crowd leans this way'), 'A game, not a real match': $t(K + 'p_a_game_not_a', 'A game, not a real match'),
     'Out or not out?': $t(K + 'p_out_or_not_out', 'Out or not out?'), 'Ball tracking': $t(K + 'p_ball_tracking', 'Ball tracking'),

@@ -1,5 +1,6 @@
 import { GroupStart } from '../../shop/NextShop';
 import { DuelDoor, SpiceDial } from '../../components/engines/live27/shop';
+import { linkInk } from '../../lib/linkInk';
 import { toIsoDate } from '../../lib/whenField';
 import { BestBeforeLine } from '../../shop/Gap20';
 import { TurnRound } from '../../engines/Spin';      // photos from all sides that turn with the finger (spin_view.py, OFF)
@@ -61,7 +62,7 @@ export function ShopProduct({ route, navigation }: any) {
     {d.way === 'online' ? <Text style={[T.small, gap]}>{$t("app.screens.shop.Product.you_buy_on_the_other_store_s_own_page_pa", "You buy on the other store’s own page. Payment, delivery and returns are with them.")}</Text> : null}
     <Card style={{ ...gap, paddingVertical: vsp(4) }}>
       {d.way !== 'online' ? <Row icon="archive" title={stock === null ? $t('app.shop.in_stock', 'In stock') : stock > 0 ? $t('app.shop.in_stock_n', 'In stock: {n}').replace('{n}', num(stock)) : $t('app.shop.sold_out', 'Sold out')} sub={wayText(d)} /> : null}
-      {d.way === 'online' ? null : d.ways.map(w => <Row key={w.id} icon={w.id === 'collect' ? 'shop' : w.id === 'quick' ? 'bolt' : 'send'} title={w.name} sub={w.open ? w.note ?? undefined : w.why ?? $t('app.shop.way_shut', 'Not possible now')} right={<Text style={{ color: w.open ? C.violet : C.inkSoft, fontWeight: '700' }}>{!w.open ? '' : w.fee === null ? '' : w.fee === 0 ? $t('app.shop.free', 'Free') : rupees(w.fee)}</Text>} />)}
+      {d.way === 'online' ? null : d.ways.map(w => <Row key={w.id} icon={w.id === 'collect' ? 'shop' : w.id === 'quick' ? 'bolt' : 'send'} title={w.name} sub={w.open ? w.note ?? undefined : w.why ?? $t('app.shop.way_shut', 'Not possible now')} right={<Text style={{ color: w.open ? linkInk() : C.inkSoft, fontWeight: '700' }}>{!w.open ? '' : w.fee === null ? '' : w.fee === 0 ? $t('app.shop.free', 'Free') : rupees(w.fee)}</Text>} />)}
       {rated ? <Row icon="star" title={starsText(d.stars, d.reviews, $t)} sub={$t("app.screens.shop.Product.only_people_who_received_it_can_rate_it", "Only people who received it can rate it")} onPress={() => navigation.navigate('ShopReviews', { id: d.id, name: d.name })} /> : null}
       <Row icon="shop" title={d.store.name} sub={[d.store.ours ? $t('app.shop.ours', 'Our own shop') : d.store.checked ? $t('app.shop.checked', 'Checked shop') : '', d.km === null ? '' : kmText(d.km), d.store.stars ? `★ ${d.store.stars.stars} (${d.store.stars.count})` : ''].filter(Boolean).join(', ') || undefined} onPress={toStore(navigation, d.store.id)} />
     </Card>

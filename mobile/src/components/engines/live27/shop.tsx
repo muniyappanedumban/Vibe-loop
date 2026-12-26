@@ -4,13 +4,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { call, useSession } from '../../../lib/api';
 import { paiseOf } from '../../../lib/chatToolRules';
-import { t as $t, useSwitch } from '../../../lib/config';
-import { boxOf, cityOf, doorFacts, drawnOf, albumOf, duelRounds, fitting, minuteOf, othersShares, pantry, pictureList, placeIn, spiceOf, tableShares, warmFacts, warmNow, type Dish } from '../../../lib/live27/shopReal';
+import { t as $t, useConfig, useSwitch } from '../../../lib/config';
+import { boxOf, cityOf, doorFacts, drawnOf, albumOf, DISH_KINDS, duelRounds, fetched, fitting, isDish, minuteOf, othersShares, pantry, pictureList, placeIn, spiceOf, tableShares, timed, warmFacts, warmNow, type Dish } from '../../../lib/live27/shopReal';
+import { startValues } from '../../../lib/liveEngines';
 import { clockTime, inr } from '../../../lib/locale';
 import { mediaUri } from '../../../lib/mediaUri';
 import { ingredientLine, type Recipe } from '../../../lib/myDayRecipes';
 import { addToBuy, type Buy } from '../../../lib/myDayRules';
-import { MY_DAY_KEPT, saveMyDayList, useMyDayList } from '../../../lib/myDayStore';
+import { dayOf, MY_DAY_KEPT, readMyDayList, saveMyDayList, useMyDayList } from '../../../lib/myDayStore';
 import { useGet } from '../../../lib/useGet';
 import { keepCart, needsSize, putLine, useLoad } from '../../../screens/shop/bits';
 import { shop, usePart, useShop } from '../../../shop/api';
@@ -44,7 +45,9 @@ function usePictures(urls: (string | null | undefined)[], most = 24): { album?: 
 function useBuy() {
   const on = useSwitch('myDayPlanner'), g = useGet<MyDayInfo>(on ? '/me/myday' : null), buy = useMyDayList<Buy[]>('shopping', []), p = g.d?.parts.planner; const n = useRef(0); const [said, setSaid] = useState('');
   const ok = on && MY_DAY_KEPT && !!p?.on && p.allowed && buy.ready && !buy.failed;
-  const add = async (lines: string[]) => { try { if (p?.usesLeft != null) await call('POST', '/myday/use/planner'); await saveMyDayList('shopping', lines.reduce((l, t) => addToBuy(l, t.replace(/,/g, ' '), () => `e${Date.now().toString(36)}${n.current++}`), buy.value)); setSaid($t(K + 'listed', 'It is on your shopping list in My Day.')); } catch (e: any) { setSaid(e?.status ? e.message : $t(K + 'not_kept', 'This phone could not save it. Try again.')); } };
+  // One after the other, each on the list as it is then. As in My Day, only the first of a day counts as a use.
+  const line = useRef<Promise<void>>(Promise.resolve()), counted = useRef(''), add = (lines: string[]) => (line.current = line.current.then(async () => { try { if (p?.usesLeft != null && counted.current !== dayOf()) { await call('POST', '/myday/use/planner'); counted.current = dayOf(); }
+    const old = await readMyDayList<Buy[]>('shopping', []); await saveMyDayList('shopping', lines.reduce((l, t) => addToBuy(l, t.replace(/,/g, ' '), () => `e${Date.now().toString(36)}${n.current++}`), old)); setSaid($t(K + 'listed', 'It is on your shopping list in My Day.')); } catch (e: any) { setSaid(e?.status ? e.message : $t(K + 'not_kept', 'This phone could not save it. Try again.')); } }));
   return { ok, add, said };
 }
 /** One more of a product, as the plus of the shop does it. A product with sizes opens instead. */
@@ -59,31 +62,31 @@ const ON_WAY = ['placed', 'accepted', 'packed', 'picked_up'];
 /** The parts of orders one of these pages can show: the one it was opened for, else those on their way. Asked again every 30 seconds, as the order page does. */
 function useParts(route: any, fits: (p: OrderPart) => boolean) {
   const id = route?.params?.order as string | undefined, part = route?.params?.part as string | undefined; const [pick, setPick] = useState<string | null>(part ?? null);
-  const l = useLoad<Order[]>(() => (id ? shop.order(id).then(o => [o]) : shop.orders('coming', '').then(r => r.items)), [id]); const all = (l.d ?? []).filter(o => o.way !== 'outside').flatMap(o => o.parts.map(p => ({ o, p }))).filter(x => fits(x.p)), one = all.find(x => x.p.id === pick) ?? all[0], live = !!one && ON_WAY.includes(one.p.state);
+  const l = useLoad<Order[]>(() => (id ? shop.order(id).then(o => [o]) : shop.orders('coming', '').then(r => r.items)), [id]); const all = (l.d ?? []).filter(timed).flatMap(o => o.parts.map(p => ({ o, p }))).filter(x => fits(x.p)), one = all.find(x => x.p.id === pick) ?? all[0], live = !!one && ON_WAY.includes(one.p.state);
   useEffect(() => { if (!live) return; const t = setInterval(l.load, 30_000); return () => clearInterval(t); }, [live, l.load]); return { ...l, all, one, setPick };
 }
 const names = (p: OrderPart) => p.lines.map(l => l.name).join(', ');
 const Others = ({ all, one, onPick }: { all: { o: Order; p: OrderPart }[]; one: string; onPick: (id: string) => void }) => (all.length > 1 ? <View><Text style={soft()}>{$t(K + 'other_order', 'Another order')}</Text>{all.filter(x => x.p.id !== one).slice(0, 6).map(x => <Row key={x.p.id} icon="archive" title={names(x.p)} sub={x.p.store.name} onPress={() => onPick(x.p.id)} />)}</View> : null);
 function DoorClock({ navigation, route }: any) {
   const { state, all, one, setPick, d } = useParts(route, p => !!doorFacts(p, () => 'x')); if (!d) return state; if (!one) return <Start text={$t(K + 'no_order', 'No order is on its way. When you order in the shop, its clock starts here.')} title={$t(K + 'my_orders', 'My orders')} go={() => navigation.navigate('ShopOrders')} />;
-  const { o, p } = one, f = doorFacts(p, s => stepWord(s, $t, !!p.collect))!, a = p.times?.arrive, last = [...p.steps].reverse()[0];
+  const { o, p } = one, f = doorFacts(p, s => stepWord(s, $t, fetched(p)))!, a = p.times?.arrive, last = [...p.steps].reverse()[0];
   const note = f.over ? last?.why ?? '' : a?.about && !a.at ? $t(K + 'about_at', 'The shop thinks: about {t}').replace('{t}', clockTime(a.about)) : '';
-  return <View style={gap}><LivePhoto key={p.id} engine="doorClock" navigation={navigation} real={{ data: { ...f, note, what: names(p) } }} /><Row icon="archive" title={names(p)} sub={p.store.name} onPress={() => navigation.push('ShopOrder', { id: o.id })} /><Others all={all} one={p.id} onPick={setPick} /></View>;
+  return <View style={gap}><LivePhoto key={p.id} engine="doorClock" navigation={navigation} real={{ data: { ...f, note, what: names(p), collect: fetched(p) } }} /><Row icon="archive" title={names(p)} sub={p.store.name} onPress={() => navigation.push('ShopOrder', { id: o.id })} /><Others all={all} one={p.id} onPick={setPick} /></View>;
 }
 function WarmClock({ navigation, route }: any) {
   const { state, all, one, setPick, d } = useParts(route, p => !!p.store.food && !!warmFacts(p)); const pics = usePictures([one?.p.lines[0]?.picture]); if (!d) return state;
   if (!one) return <Start text={$t(K + 'no_food', 'No food is on its way. When a kitchen packs your order, the minutes start here.')} title={$t(K + 'my_orders', 'My orders')} go={() => navigation.navigate('ShopOrders')} />; if (!pics) return <ListLoading />;
-  const { o, p } = one, w = warmFacts(p)!; return <View style={gap}><LivePhoto key={p.id} engine="warmClock" navigation={navigation} real={{ data: { ...w, name: names(p), p: pics.at[0] }, album: pics.album }} />
+  const { o, p } = one, w = warmFacts(p)!; return <View style={gap}><LivePhoto key={p.id} engine="warmClock" navigation={navigation} real={{ data: { ...w, name: names(p), p: pics.at[0], collect: fetched(p) }, album: pics.album }} />
     <Text style={soft()}>{$t(K + 'warm_why', 'It counts from the minute the kitchen marked it as packed. Nobody measures the food itself.')}</Text><Row icon="archive" title={names(p)} sub={p.store.name} onPress={() => navigation.push('ShopOrder', { id: o.id })} /><Others all={all} one={p.id} onPick={setPick} /></View>;
 }
 /** Under one part of an order: the ways into these pages, each only when it has something to show. */
 export function OrderDoors({ order, p, navigation }: { order: Order; p: OrderPart; navigation: any }) {
   const clock = useSwitch('doorClock'), warm = useSwitch('warmClock'), unbox = useSwitch('unboxMoment'), go = (kind: string) => navigation.navigate('Engines', { kind, order: order.id, part: p.id }); if (order.way === 'outside') return null;
-  return <>{clock && ON_WAY.includes(p.state) ? <Chip icon="clock" label={$t(K + 'door', 'See it as a clock')} onPress={() => go('doorClock')} /> : null}{warm && p.store.food && warmNow(p, Date.now()) ? <Chip icon="flame" label={$t(K + 'warm', 'Since the kitchen')} onPress={() => go('warmClock')} /> : null}{unbox && p.state === 'delivered' ? <Chip icon="gift" label={$t(K + 'unbox', 'Unbox it')} onPress={() => go('unboxMoment')} /> : null}</>;
+  return <>{clock && timed(order) && ON_WAY.includes(p.state) ? <Chip icon="clock" label={$t(K + 'door', 'See it as a clock')} onPress={() => go('doorClock')} /> : null}{warm && p.store.food && warmNow(p, Date.now()) ? <Chip icon="flame" label={$t(K + 'warm', 'Since the kitchen')} onPress={() => go('warmClock')} /> : null}{unbox && p.state === 'delivered' ? <Chip icon="gift" label={$t(K + 'unbox', 'Unbox it')} onPress={() => go('unboxMoment')} /> : null}</>;
 }
 function Unbox({ navigation, route }: any) {
   const id = route?.params?.order as string | undefined, l = useLoad<Order | null>(() => (id ? shop.order(id) : Promise.resolve(null)), [id]), p = l.d?.parts.find(x => x.id === route?.params?.part && x.state === 'delivered'), pics = usePictures(p?.lines.slice(0, 3).map(x => x.picture) ?? []);
-  if (id && !l.d) return l.state; if (!p) return <LivePhoto engine="unboxMoment" navigation={navigation} />; if (!pics) return <ListLoading />; return <LivePhoto engine="unboxMoment" navigation={navigation} real={{ data: { name: names(p) }, album: pics.album }} />;
+  if (id && !l.d) return l.state; if (!p) return <LivePhoto engine="unboxMoment" navigation={navigation} />; if (!pics) return <ListLoading />; return <LivePhoto engine="unboxMoment" navigation={navigation} real={{ data: { name: names(p), n: new Set(pics.at.filter(i => i >= 0)).size }, album: pics.album }} />;
 }
 
 /* ---- products ---- */
@@ -96,7 +99,7 @@ function Aisle({ navigation }: any) {
     <View><Text style={soft()}>{$t(K + 'in_street', 'In this street')}</Text>{items.slice(0, 10).map(p => <Row key={p.id} icon="shop" title={p.name} sub={[inr(p.price), p.store.name].join(' · ')} onPress={() => navigation.push('ShopProduct', { id: p.id })} />)}</View></View>;
 }
 function Surprise({ navigation }: any) {
-  const l = useLoad(() => shop.find({ ...NOTHING, kind: 'food', km: 10, stock: true }).then(r => r.items.filter(p => p.km !== null && p.price !== null && !notNow(p, $t)).slice(0, 18)), []); const pics = usePictures((l.d ?? []).map(p => p.picture), 18); const [at, setAt] = useState<number | null>(null);
+  const l = useLoad(async () => { const r = await Promise.all(DISH_KINDS.map(kind => shop.find({ ...NOTHING, kind, km: 10, stock: true }))); return uniq(r.flatMap(x => x.items)).filter(p => isDish(p) && !notNow(p, $t)).slice(0, 18); }, []); const pics = usePictures((l.d ?? []).map(p => p.picture), 18); const [at, setAt] = useState<number | null>(null);
   if (!l.d) return l.state; if (!l.d.length) return <Start text={$t(K + 'no_dish', 'No kitchen near your address sells a dish right now. Without an address in the shop we can’t know what is near.')} title={lookShop()} go={() => navigation.navigate('ShopHome')} />; if (!pics) return <ListLoading />; const one = at === null ? null : l.d[at];
   return <View style={gap}><LivePhoto engine="surpriseDish" navigation={navigation} onAct={(n, v) => { if (n === 'dish') setAt(placeIn(v, l.d!.length)); }} real={{ data: { dishes: l.d.map((p, i) => ({ name: p.name, store: p.store.name, price: inr(p.price), veg: p.veg === 'veg', p: pics.at[i] })) }, album: pics.album }} />
     {one ? <Row icon="flame" title={one.name} sub={[one.store.name, kmText(one.km!)].join(' · ')} onPress={() => navigation.push('ShopProduct', { id: one.id })} /> : <Btn kind="ghost" title={$t(K + 'lift', 'Lift the lid')} onPress={() => setAt(Math.floor(Math.random() * l.d!.length))} />}{l.d.every(p => !p.veg) ? <Text style={soft()}>{$t(K + 'no_mark', 'These kitchens did not mark what is vegetarian. Ask them before you order.')}</Text> : null}</View>;
@@ -104,7 +107,7 @@ function Surprise({ navigation }: any) {
 function CartBeat({ navigation }: any) {
   const l = useLoad(() => shop.cart().then(keepCart), []), lines = l.d?.parts.flatMap(p => p.lines).slice(0, 8) ?? [], pics = usePictures(lines.map(x => x.picture)); const [sound, setSound] = useState(false);
   if (!l.d) return l.state; if (!lines.length) return <Start text={$t(K + 'no_cart', 'Your cart is empty. Put something in, and it starts to play.')} title={lookShop()} go={() => navigation.navigate('ShopHome')} />; if (!pics) return <ListLoading />;
-  return <View style={gap}><LivePhoto engine="cartBeat" navigation={navigation} sound={sound} real={{ data: { items: lines.map((x, i) => ({ name: x.name, p: pics.at[i] })) }, album: pics.album }} /><ToggleRow label={$t(K + 'sound', 'Sound')} value={sound} onChange={setSound} /><Btn kind="ghost" icon="shop" title={$t(K + 'my_cart', 'My cart')} onPress={() => navigation.navigate('ShopCart')} /></View>;
+  return <View style={gap}><LivePhoto engine="cartBeat" navigation={navigation} sound={sound} real={{ data: { items: lines.map((x, i) => ({ name: [x.name, x.variant].filter(Boolean).join(' · '), p: pics.at[i] })) }, album: pics.album }} /><ToggleRow label={$t(K + 'sound', 'Sound')} value={sound} onChange={setSound} /><Btn kind="ghost" icon="shop" title={$t(K + 'my_cart', 'My cart')} onPress={() => navigation.navigate('ShopCart')} /></View>;
 }
 function Duel({ navigation, route }: any) {
   const two = useShop(s => s.compare), a = String(route?.params?.a ?? two[0] ?? ''), b = String(route?.params?.b ?? two[1] ?? ''), ok = !!a && !!b && a !== b, swap = route?.params?.swap === true; const l = useLoad<Product[]>(() => (ok ? Promise.all([shop.product(a), shop.product(b)]) : Promise.resolve([])), [a, b]), pics = usePictures((l.d ?? []).map(p => p.picture));
@@ -146,13 +149,13 @@ export function PauseDoor({ post, navigation }: { post: string; navigation: any 
 type List = { items: { slug: string; title: string; has?: string[] }[] };
 const noRecipes = () => $t(K + 'no_recipes', 'No recipes yet. Each one is checked by a named person before it is shown.');
 function Fridge({ navigation }: any) {
-  const g = useGet<List>('/myday/recipes'), buy = useBuy(); const [have, setHave] = useState<string[]>([]), [own, setOwn] = useState(''); const all = g.d?.items ?? [], shelf = useMemo(() => pantry(all), [g.d]), fits = fitting(all, have, 5);
+  const g = useGet<List>('/myday/recipes'), buy = useBuy(); const [have, setHave] = useState<string[]>([]), [own, setOwn] = useState(''); const all = g.d?.items ?? [], shelf = useMemo(() => pantry(all), [g.d]), fits = fitting(all, have, 5), sent = useConfig(c => (c.cfg.defaults as any)?.social), [most, setMost] = useState(() => Number(startValues('fridgeLight', sent).mx));      // most: how many may be missing, as the picture has it now
   if (g.err && !g.d) return <LoadState err={g.err} onRetry={g.load} />; if (!g.d) return <ListLoading />; if (!shelf.length) return <Start text={noRecipes()} />;
   const flip = (x: string) => setHave(h => (h.includes(x) ? h.filter(y => y !== x) : h.length < 12 ? [...h, x] : h)), open = (slug: string) => navigation.navigate('MyDayRecipes', { slug });
-  return <View style={gap}>{have.length ? <LivePhoto engine="fridgeLight" navigation={navigation} onAct={(n, v) => { const i = placeIn(v, fits.length); if (n === 'dish' && i !== null) open(fits[i].slug); }} real={{ data: { have: have.map(name => ({ name, k: drawnOf(name) })), dishes: fits.map((f, i) => ({ name: f.title, miss: f.miss, i })) } }} /> : <Text style={T.small}>{$t(K + 'tick', 'Tick what is at home. The light goes on with the first one.')}</Text>}
+  return <View style={gap}>{have.length ? <LivePhoto engine="fridgeLight" navigation={navigation} onAct={(n, v) => { const i = placeIn(v, fits.length); if (n === 'dish' && i !== null) open(fits[i].slug); if (n === 'most' && typeof v === 'number') setMost(v); }} real={{ data: { have: have.map(name => ({ name, k: drawnOf(name) })), dishes: fits.map((f, i) => ({ name: f.title, miss: f.miss, i })) } }} /> : <Text style={T.small}>{$t(K + 'tick', 'Tick what is at home. The light goes on with the first one.')}</Text>}
     <View style={wrap}>{[...have.filter(x => !shelf.includes(x)), ...shelf].map(x => <Chip key={x} label={x} active={have.includes(x)} onPress={() => flip(x)} />)}</View><Text style={soft()}>{$t(K + 'twelve', 'Up to 12 things. They stay on this page only.')}</Text>
     <View style={{ gap: S.sm }}><Field label={$t(K + 'something', 'Something else at home')} value={own} maxLength={24} onChangeText={setOwn} /><Btn small kind="ghost" title={$t(K + 'add', 'Add')} disabled={!own.trim() || have.length > 11 || have.includes(own.trim())} onPress={() => { flip(own.trim()); setOwn(''); }} /></View>
-    {fits.slice(0, 8).map(f => <Row key={f.slug} icon="book" title={f.title} sub={f.miss.length ? $t(K + 'missing', 'Missing: {a}').replace('{a}', f.miss.join(', ')) : $t(K + 'have_all', 'You have everything')} right={buy.ok && f.miss.length ? <Chip icon="plus" label={$t(K + 'to_list', 'To my list')} onPress={() => buy.add(f.miss)} /> : undefined} onPress={() => open(f.slug)} />)}<Say text={buy.said} /></View>;
+    {fits.filter(f => f.miss.length <= most).slice(0, 8).map(f => <Row key={f.slug} icon="book" title={f.title} sub={f.miss.length ? $t(K + 'missing', 'Missing: {a}').replace('{a}', f.miss.join(', ')) : $t(K + 'have_all', 'You have everything')} right={buy.ok && f.miss.length ? <Chip icon="plus" label={$t(K + 'to_list', 'To my list')} onPress={() => buy.add(f.miss)} /> : undefined} onPress={() => open(f.slug)} />)}<Say text={buy.said} /></View>;
 }
 function Apart({ navigation, route }: any) {
   const g = useGet<List>('/myday/recipes'), [slug, setSlug] = useState<string | null>(route?.params?.slug ?? null), at = slug ?? g.d?.items[0]?.slug ?? null, r = useGet<Recipe>(at ? `/myday/recipes/${encodeURIComponent(at)}` : null), buy = useBuy(); const [out, setOut] = useState<Record<string, boolean>>({}); useEffect(() => setOut({}), [at]);
@@ -188,7 +191,7 @@ export function SpiceDial({ d, picks, onPick }: { d: { name: string; picture: st
   const on = useSwitch('flameDial'), l = spiceOf(d.choices); const [open, setOpen] = useState(false); if (!on || l.length < 2) return null; return <View style={{ gap: S.sm, marginTop: S.md }}><View style={{ flexDirection: 'row' }}><Chip icon="flame" label={$t(K + 'spice', 'Choose the spice with a flame')} active={open} onPress={() => setOpen(!open)} /></View>{open ? <Dial d={d} l={l} picks={picks} onPick={onPick} /> : null}</View>;
 }
 function Dial({ d, l, picks, onPick }: { d: { name: string; picture: string | null }; l: { id: string; name: string }[]; picks: string[]; onPick: (f: (x: string[]) => string[]) => void }) {
-  const pics = usePictures([d.picture]); if (!pics) return <ListLoading />; const at = Math.max(0, l.findIndex(x => picks.includes(x.id))), ids = l.map(x => x.id);
+  const pics = usePictures([d.picture]); if (!pics) return <ListLoading />; const at = l.findIndex(x => picks.includes(x.id)), ids = l.map(x => x.id);
   return <LivePhoto engine="flameDial" navigation={null} bare onAct={(n, v) => { const i = placeIn(v, l.length); if (n === 'level' && i !== null) onPick(x => [...x.filter(y => !ids.includes(y)), ids[i]]); }} real={{ data: { levels: l.map(x => x.name), at, name: d.name, p: pics.at[0] }, album: pics.album, look: true }} />;
 }
 

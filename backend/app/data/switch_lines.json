@@ -4614,8 +4614,8 @@
     "line": "A post, or words and pictures, as a card for a story in 9 looks. Other people's posts only if they allow reposts. Needs Story maker."
   },
   "searchMore": {
-    "line": "One search also finds home helpers and your own shop orders. Nobody else's order is ever shown.",
-    "name": "Search: helpers and my orders"
+    "line": "Search also finds things and stores of the Shop, home helpers, your own orders and the parts of the app.",
+    "name": "Search: Shop, helpers, orders, app parts"
   },
   "rajiShopping": {
     "name": "RAJI shopping in Hush",
@@ -6334,58 +6334,20 @@
   "beatRain": {"name": "Beat the rain", "line": "A person says what falls and how long the way is. The app says how much longer it takes, and when. It is no forecast."},
   "brightWay": {"name": "The way with working lights", "line": "Ways to a place, with the broken street lights people of the town reported on them. Other lights are not known."},
   "riderHud": {"name": "Next turn on the road", "line": "The next turn of a way in big letters on a drawn road, following the person's place while the page is open."},
-  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. The lines are rough, about a kilometre."},
+  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."},
   "fareWave": {"name": "Busy hours as a wave", "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."},
-  "ai_raji_topic": {
-    "name": "RAJI finds the topic",
-    "line": "When no fixed rule knows a request, RAJI names its topic and the steps. Unsure: three buttons. Never for money or safety."
-  },
-  "rajiTopicLines": {
-    "name": "Sentences people give RAJI",
-    "line": "After a yes, one sentence at a time is kept without numbers or links so RAJI sorts better. People can take them back."
-  },
-  "rajiPlan": {
-    "name": "RAJI plans",
-    "line": "A wish becomes a list of steps the person can read, move, add to or take away."
-  },
-  "rajiConductor": {
-    "name": "RAJI goes through a plan",
-    "line": "One step for each tap, with a stop and a way to go on later. RAJI asks for a yes before it posts anything."
-  },
-  "rajiStory": {
-    "name": "RAJI short stories",
-    "line": "A short story in two to six parts from the person's own idea."
-  },
-  "rajiMarks": {
-    "name": "RAJI marks each change",
-    "line": "When RAJI makes a text better, people see every changed word and take or keep each one."
-  },
-  "rajiManyLangs": {
-    "name": "One text in many languages",
-    "line": "People pick up to eight languages and get the same text in each, one after the other."
-  },
-  "rajiSiteWords": {
-    "name": "RAJI writes website words",
-    "line": "A business gets a first draft for each box of its website page from its own points. Our team still checks the page."
-  },
-  "rajiFindFault": {
-    "name": "RAJI finds the fault",
-    "line": "Three short questions with buttons, then one clear next step."
-  },
-  "rajiTechHelp": {
-    "name": "RAJI technical help",
-    "line": "For “the camera is not working”, RAJI gives the steps and says when the fault is on our side."
-  },
-  "rajiFairTests": {
-    "name": "Fair questions for RAJI",
-    "line": "Staff ask every installed free writer the same questions and compare the right answers and the time."
-  },
-  "rajiTextVersions": {
-    "name": "Versions of RAJI's first lines",
-    "line": "Staff change how RAJI introduces itself. Each version is tested before it goes live and can go back in one tap."
-  },
-  "trainTwoPeople": {
-    "name": "Second person for training",
-    "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."
-  }
+  "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
+  "ai_raji_topic": {"name": "RAJI finds the topic", "line": "When no fixed rule knows a request, RAJI names its topic and the steps. Unsure: three buttons. Never for money or safety."},
+  "rajiTopicLines": {"name": "Sentences people give RAJI", "line": "After a yes, one sentence at a time is kept without numbers or links so RAJI sorts better. People can take them back."},
+  "rajiPlan": {"name": "RAJI plans", "line": "A wish becomes a list of steps the person can read, move, add to or take away."},
+  "rajiConductor": {"name": "RAJI goes through a plan", "line": "One step for each tap, with a stop and a way to go on later. RAJI asks for a yes before it posts anything."},
+  "rajiStory": {"name": "RAJI short stories", "line": "A short story in two to six parts from the person's own idea."},
+  "rajiMarks": {"name": "RAJI marks each change", "line": "When RAJI makes a text better, people see every changed word and take or keep each one."},
+  "rajiManyLangs": {"name": "One text in many languages", "line": "People pick up to eight languages and get the same text in each, one after the other."},
+  "rajiSiteWords": {"name": "RAJI writes website words", "line": "A business gets a first draft for each box of its website page from its own points. Our team still checks the page."},
+  "rajiFindFault": {"name": "RAJI finds the fault", "line": "Three short questions with buttons, then one clear next step."},
+  "rajiTechHelp": {"name": "RAJI technical help", "line": "For “the camera is not working”, RAJI gives the steps and says when the fault is on our side."},
+  "rajiFairTests": {"name": "Fair questions for RAJI", "line": "Staff ask every installed free writer the same questions and compare the right answers and the time."},
+  "rajiTextVersions": {"name": "Versions of RAJI's first lines", "line": "Staff change how RAJI introduces itself. Each version is tested before it goes live and can go back in one tap."},
+  "trainTwoPeople": {"name": "Second person for training", "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."}
 }

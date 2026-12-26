@@ -114,3 +114,8 @@ test('Glow by hand: day is no night, a train is no rain, a yes with "no problem"
   assert.deepEqual(L.privateBits('my number is 919876543210').map(b => b.what), []); assert.deepEqual(L.privateBits('send it to 501002345678').map(b => b.what), ['an account number']);
   assert.match(ask('video-series-gap', { a: '90, 80', m: 70 }), /list ends there/); assert.match(ask('video-series-gap', { a: '20, 10', m: 70 }), /Already on the first day/); assert.match(ask('make-rhyme-finder', { w: 'light', d: 'light, night' }), /^night rhymes best/);
 });
+test('Hush, day and family by hand: hours over midnight and with am and pm, promises, a business is no bus, the hall comes first', () => {
+  assert.match(ask('call-everybody-free', { a: '22-2; 11 pm - 1 am' }), /^12:00 am works for all \| 2 hours in common/); assert.match(ask('call-everybody-free', { a: '6-8 pm; 18-22' }), /^6:00 pm works for all \| 2 hours/); assert.match(ask('call-everybody-free', { a: 'nothing' }), /^Write the free hours/);
+  assert.match(ask('chat-promise-keeper', { a: 'I’ll bring it; let me know when; ok' }), /^1 promise .*Bring it$/); assert.equal(L.apology('Sorry I forgot, I’ll fix it')[2][1], true);
+  assert.match(ask('day-door-check', { a: 'business brunch, price list', r: 'Normal' }), /^Only keys/); assert.match(ask('raji-handover-note', { a: 'gave the OTP 447123' }), /Take out first/); assert.match(ask('raji-handover-note', {}), /No code or bank detail seen/); assert.match(ask('family-whose-turn-to-call', { a: 'You 9, Ravi 2' }), /^Your turn/); assert.match(ask('family-family-function-planner', { d: 75, g: 400 }), /^Do now: Book the hall/);
+});

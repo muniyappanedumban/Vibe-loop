@@ -54,8 +54,9 @@ def may_self_send(db: Session, owner: M.User, approval: str | None, conv_id: str
     """May a reply go out without the person's tap? Two locks, and a chat pick only ever NARROWS (vibeloop8 read, 12 Dec):
     the admin's "autoSend" value for the person's plan (off = never · basic = only in chats the person picked · advanced = as the person set), and
     the person's own approval mode (auto = everywhere · chat = only in chats they picked · approve/suggest = never). A comment has no chat: conv_id None."""
-    from .rji_ai import value_for
-    allowed = value_for(db, owner, "autoSend")[1]
+    from .rji_ai import entitlements, value_for
+    tier, allowed = value_for(db, owner, "autoSend")
+    if allowed != "off" and entitlements(db)["autoSend"][tier] == "basic": allowed = "basic"      # a number for one person says how often, never where
     if allowed == "off" or approval not in ("auto", "chat"): return False
     picked = bool(conv_id) and conv_id in _autochat(db, owner.id)
     if allowed == "basic" or approval == "chat": return picked
