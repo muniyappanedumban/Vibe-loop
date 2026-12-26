@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Text, JSON, ForeignKey, UniqueConstraint, Index, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
-from ..leaving import gone_for
+from ..leaving import gone_for, pre
 from ..db import get_db
 from .. import models as M
 from ..models import Base, nid, now_ms
@@ -345,7 +345,7 @@ def duel_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.hotTakeDuels", "Hot Take Duels")
     from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
-    return [duel_json(db, d, u) for d in db.scalars(select(Duel).order_by(Duel.at.desc()).limit(40)) if d.author_id not in blocked]
+    return [duel_json(db, d, u) for d in pre(blocked, db.scalars(select(Duel).order_by(Duel.at.desc()).limit(40)), "author_id", people=True) if d.author_id not in blocked]
 
 @router.get("/addons/b2/duels/{did}")
 def duel_get(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
