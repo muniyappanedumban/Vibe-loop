@@ -171,6 +171,8 @@ KNOWN = {"rji_vision.py": "asks", "meaning_search.py": "asks", "read_text.py": "
          "chat_markup.py": "never stopped: burns the person's own words and stickers into their own photo or video (ffmpeg), no AI",
          "duet_sync.py": "never stopped: compares small grey pictures of two videos to line them up (ffmpeg, no shell, 60 s), no AI",
          "engine_chat.py": "never stopped: how loud a voice note is, for its wave (ffmpeg, no shell, 30 s), no AI",
+         "see_files.py": "never stopped: looks at one photo or cleans one voice note on this server, in a separate program with a time limit (page 99); its own switches, nothing leaves the server",
+         "media_checks.py": "never stopped: reads how loud a recording is (ffmpeg, no shell, 25 s), no AI",
          "make_pictures.py": "never stopped: makes a short film from the staff's own drawn pictures (ffmpeg, no shell, 150 s), no AI",
          }
 def test_every_file_that_runs_a_program_is_known():

@@ -1,6 +1,6 @@
 // Photo Maker (owner yes 14 Dec 2026; server switch photoMaker, OFF): one's own photo as a comic, a sketch, a film still, a quote or a card.
 // Everything is drawn on this phone (lib/photoLooks, lib/glBake): the photo is not sent anywhere. One finished photo counts once, like a design.
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -20,7 +20,7 @@ const STRONG = [['soft', 0.15, 'Soft'], ['medium', 0.5, 'Medium'], ['strong', 0.
 export function PhotoMaker({ navigation, route }: any) {
   const [d, setD] = useState<Info | null>(null); const [err, setErr] = useState<string | null>(null); const [off, setOff] = useState(false); const [k, setK] = useState<Theme>('comic'); const [pic, setPic] = useState<Pic | null>(null); const [made, setMade] = useState<{ of: string; uri: string } | null>(null);
   const [one, setOne] = useState<string>(String(route?.params?.words ?? '').slice(0, ONE_MAX)); const [two, setTwo] = useState(''); const [power, setPower] = useState(0.5);
-  const { toast, show } = useToast(); const { width } = useWindowDimensions(); const sheet = useRef<SheetRef>(null); const job = useRef(0); const done = useRef(new Map<string, string>());
+  const extras = useSwitch('studioExtras'), newBack = useSwitch('newBackground') && extras; const { toast, show } = useToast(); const { width } = useWindowDimensions(); const sheet = useRef<SheetRef>(null); const job = useRef(0); const done = useRef(new Map<string, string>());
   const load = () => { setErr(null); call<Info>('GET', '/maker/photo').then(r => { setD(r); const o = openThemes(r.themes); const w = o.find(t => t.key === route?.params?.theme) ?? o.find(t => t.key === 'comic') ?? o[0]; if (w) setK(w.key); }).catch(e => { if (e?.status === 403) setOff(true); else setErr(e?.message ?? 'Could not load'); }); };
   useEffect(load, []);
   const frag = FRAG[k]; const id = pic ? `${pic.uri}|${frag ? k : 'plain'}|${frag ? power : 0}` : '';
@@ -45,6 +45,7 @@ export function PhotoMaker({ navigation, route }: any) {
       <View style={[row, { marginBottom: S.md }]}><Btn small kind={pic ? 'ghost' : undefined} icon="image" title={pic ? $t(K + 'change', 'Change photo') : $t(K + 'choose', 'Choose a photo')} onPress={() => pick('gallery')} />{Platform.OS !== 'web' ? <Btn small kind="ghost" icon="camera" title={$t(K + 'take', 'Take a photo')} onPress={() => pick('camera')} /> : null}</View>
       {pic ? <View accessibilityLabel={`${th?.name ?? ''} ${$t(K + 'preview', 'preview')}`} style={{ alignSelf: 'center', borderRadius: 12, overflow: 'hidden', opacity: ready ? 1 : 0.5, marginBottom: S.md }}><DesignSheet ref={sheet} ops={ops} w={SHEET.w} h={SHEET.h} shown={shown} photoUri={made?.uri ?? pic.uri} photo2Uri={pic.uri} /></View>
         : <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'start', 'Choose a photo of yours, then pick a look.')}</Text></Card>}
+      {newBack ? <Btn small kind="ghost" icon="wand" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={$t(K + 'new_back', 'New background')} onPress={() => navigation.navigate('StudioExtras')} /> : null}
       {pic && !ready ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'making', 'Making your picture…')}</Text> : null}
       <View style={[row, { marginBottom: S.md }]}>{themes.map(t => <Chip key={t.key} label={d.themes.find(x => x.key === t.key)?.name === t.name ? $t(`${K}t_${t.key}`, t.name) : t.name} active={k === t.key} onPress={() => setK(t.key)} />)}</View>
       {th ? <><Field label={$t(`${K}one_${k}`, th.one)} value={one} maxLength={ONE_MAX} onChangeText={setOne} /><Field label={$t(`${K}two_${k}`, th.two)} value={two} maxLength={TWO_MAX} onChangeText={setTwo} /></> : null}

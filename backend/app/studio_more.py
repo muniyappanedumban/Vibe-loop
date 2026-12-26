@@ -4,7 +4,9 @@ export sizes (magic-edit /sizes), Talk Card (voice_bits). New here, on the perso
   oldPhotoFix   POST /studio/old-photo {url}       less noise and dust, faded colour and contrast brought back
   photoBlur     POST /studio/blur-back {url, box?} the subject (the box, or the middle of the picture) kept sharp, the rest softly blurred
   colourCollage POST /studio/colour-collage {urls} 2-9 photos in one picture, ordered by colour (warm to cool)
-  brandKit      GET/PUT /me/brand-kit {colours, font, logo}  my colours, font and logo kept for the Studio
+  farBlur       ... and with the pack "far" (engine_packs.py) the blur grows with the distance; without it as before
+  brandKit      GET/PUT /me/brand-kit {colours, font, logo, words}  my colours, font, logo and words kept for the Studio (media_checks.py compares with them)
+  photo_tools.py  new background, enlarge, things in a photo
   postTemplate  GET /posts/{pid}/layout            the layout of a post I may see (format, caption place and colour, look), never its words or pictures
 Each new picture is private until posted (magic_edit.shown)."""
 from fastapi import APIRouter, Depends, HTTPException
@@ -19,6 +21,9 @@ from .feature_registry import META as _META
 router = APIRouter(tags=["studio-more"])
 from .studio_looks import SWITCH, NS, colour_vf, look_file, change_photo, photos_pdf, router as _looks      # noqa: F401  the earlier studio_more (looks, colour); kept, not duplicated
 router.include_router(_looks)
+from .photo_tools import router as _tools
+router.include_router(_tools)
+_BASE["features"].setdefault("farBlur", False); _META["farBlur"] = ("glow", "LoopVib15", "normal", ["photoBlur"])
 __all__ = ["router", "SWITCH", "NS", "colour_vf", "look_file", "change_photo", "photos_pdf"]
 for _k in ("studioExtras", "oldPhotoFix", "photoBlur", "colourCollage", "brandKit", "postTemplate"):
     _BASE["features"].setdefault(_k, False); _META[_k] = ("glow", "vibeloop3", "normal", [])
@@ -63,6 +68,15 @@ def blur_back(img, box=None):
     return (img * keep + cv2.GaussianBlur(img, (k, k), 0) * (1 - keep)).astype("uint8")
 
 
+def blur_far(img, far, box=None):
+    """far: see_files' grey picture, lighter = nearer. As near as the subject (the box, or the middle) stays sharp, and the blur grows behind it."""
+    import cv2, numpy as np
+    h, w = img.shape[:2]; d = cv2.resize(far, (w, h), interpolation=cv2.INTER_CUBIC).astype(np.float32) / 255; x0, y0, x1, y1 = box or (0.3, 0.25, 0.7, 0.85)
+    here = float(np.percentile(d[int(y0 * h):max(int(y0 * h) + 1, int(y1 * h)), int(x0 * w):max(int(x0 * w) + 1, int(x1 * w))], 60)); off = np.clip((here - 0.12 - d) / max(0.15, here - 0.12), 0, 1)[..., None]
+    s = max(2.0, min(h, w) / 90); some, much = (cv2.GaussianBlur(img, (0, 0), x).astype(np.float32) for x in (s, s * 2.5)); a, b = np.clip(off * 4, 0, 1), np.clip(off * 2 - 0.5, 0, 1)
+    return np.clip((img * (1 - a) + some * a) * (1 - b) + much * b, 0, 255).astype("uint8")
+
+
 def collage(imgs):
     import cv2, numpy as np, math
     def hue(i): return float(cv2.cvtColor(cv2.resize(i, (1, 1), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)[0, 0, 0])
@@ -88,7 +102,14 @@ def old_photo(b: PicIn, db: Session = Depends(get_db), u=Depends(current_user)):
 def blur_back_ep(b: PicIn, db: Session = Depends(get_db), u=Depends(current_user)):
     _on(db, u, "photoBlur")
     if b.box and not (0 <= b.box[0] < b.box[2] <= 1 and 0 <= b.box[1] < b.box[3] <= 1): raise HTTPException(400, "Bad box")
-    mf, img = _photo(db, u, b.url); return _out(db, u, blur_back(img, b.box), mf)
+    mf, img = _photo(db, u, b.url); far = None
+    from .realtime import feature
+    if feature(db, u, "farBlur") is True:
+        from . import engine_packs as EP, see_files, social_more as SM
+        if (file := EP.file_of(db, "far")) and SM._cutting.acquire(timeout=5):
+            try: far = see_files.ask("far", file, img)
+            finally: SM._cutting.release()
+    return _out(db, u, blur_back(img, b.box) if far is None else blur_far(img, far, b.box), mf)
 
 
 class UrlsIn(BaseModel):
@@ -104,11 +125,12 @@ def colour_collage(b: UrlsIn, db: Session = Depends(get_db), u=Depends(current_u
 
 class KitIn(BaseModel):
     colours: list[str] = Field(default_factory=list, max_length=6); font: str = Field(default="", max_length=40); logo: str = Field(default="", max_length=300)
+    words: list[str] = Field(default_factory=list, max_length=8)      # the brand's name and words that belong on what it posts
 
 
 @router.get("/me/brand-kit")
 def get_kit(db: Session = Depends(get_db), u=Depends(current_user)):
-    _on(db, u, "brandKit"); r = db.get(M.KV, ("brand_kit", u.id)); return r.value if r else {"colours": [], "font": "", "logo": ""}
+    _on(db, u, "brandKit"); r = db.get(M.KV, ("brand_kit", u.id)); return r.value if r else {"colours": [], "font": "", "logo": "", "words": []}
 
 
 @router.put("/me/brand-kit")
@@ -117,7 +139,9 @@ def put_kit(b: KitIn, db: Session = Depends(get_db), u=Depends(current_user)):
     if any(not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in b.colours): raise HTTPException(400, "Colours look like #RRGGBB")
     if b.logo:
         from . import magic_edit as ME; ME._own(db, u, b.logo)
+    old_app = "words" not in b.model_fields_set; b.words = list(dict.fromkeys(w for x in b.words if (w := " ".join(x.split())[:30])))
     r = db.get(M.KV, ("brand_kit", u.id)); v = b.model_dump()
+    if r and old_app: v["words"] = r.value.get("words") or []      # an app from before the words doesn't take them away
     if r: r.value = v
     else: db.add(M.KV(ns="brand_kit", key=u.id, value=v))
     db.commit(); return v

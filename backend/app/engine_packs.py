@@ -3,8 +3,10 @@ Staff press "Fetch" once. Every host of ours then takes them from the pinned add
   GET /engine-packs                      which packs are here (the app offers a part only when its files are)
   GET /engine-packs/{pack}/{mark}/{name} one file; {mark} is the start of its fingerprint, so a phone may keep it for good
   Staff: GET /admin/engine-packs · POST /admin/engine-packs/{pack} {on, reason}
+The packs in SERVER (26 Dec 2026, page 99) are for pictures and sounds that people give this server to work on: they stay here, are never given to a phone, and what needs them
+goes on in today's way while they are not here (file_of). LICENCES: what the code and what the trained file may be used for, each by itself, as their makers say.
 KV enginepack {pack} {on, by, at, note, noteAt}. What a host has is what lies whole in its own folder (MEDIA_DIR/.packs)."""
-import fcntl, gzip, hashlib, logging, os, threading, time
+import contextlib, fcntl, gzip, hashlib, logging, os, threading, time
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -33,7 +35,17 @@ PACKS: dict[str, tuple[str, tuple[str, ...], dict[str, tuple[str, int, str]]]] =
     "birds": ("Birds", ("knowIt",), {"birds.tflite": (_I + "mobilenet_v2_1.0_224_inat_bird_quant.tflite", 3579500, "350fcd8cf1df1560060d464595dfed8b174b05792788052896004848d9ad04f9")}),
     "plants": ("Plants and flowers", ("knowIt",), {"plants.tflite": (_I + "mobilenet_v2_1.0_224_inat_plant_quant.tflite", 5080439, "50edbcc050e602c0edad72c15bf6c0bcad4f0c4c287cc52408d090349839eed0")}),
     "insects": ("Insects and butterflies", ("knowIt",), {"insects.tflite": (_I + "mobilenet_v2_1.0_224_inat_insect_quant.tflite", 3655867, "0ebaeb474dccf56b8b818b014f0d6a8e22b35a45b491a659f0b5405c9c838282")}),
+    "cutout": ("Finer cut-outs", ("cleanCut",), {"cutout.onnx": ("https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx", 4574861, "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8")}),
+    "places": ("Where things are in a photo", ("thingPlaces",), {"places.onnx": ("https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx", 3659407, "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d")}),
+    "far": ("How far things are in a photo", ("farBlur",), {"far.onnx": ("https://github.com/isl-org/MiDaS/releases/download/v2_1/model-small.onnx", 66764249, "2d8c6cb8f415229daf1eb041024208e2608c9f98e17c81cc7c6ecb449c56fd58")}),
+    "quiet": ("Finer clean-up of voice notes", ("noteFiner",), {"quiet.onnx": ("https://raw.githubusercontent.com/Xiaobin-Rong/gtcrn/502ebfab64da7c4a9af78dcb9c6ceef1ebb01c73/stream/onnx_models/gtcrn_simple.onnx", 535190, "b4718df6228e7bdf1a8a435cf98f838636eb2fd331acabf86ba87c5192ebcb87")}),
 }
+SERVER = {"cutout", "places", "far", "quiet"}      # used by this server only
+# pack: (whose it is, the code, the trained file). Read at their makers on 26 Dec 2026.
+LICENCES = {"cutout": ("U-2-Net small, by Xuebin Qin and others", "Apache 2.0", "In the makers' repository under Apache 2.0, without terms of its own; trained on the DUTS pictures"),
+            "places": ("YOLOX nano, by Megvii", "Apache 2.0", "In the makers' release under Apache 2.0, without terms of its own; trained on the COCO pictures"),
+            "far": ("MiDaS 2.1 small, by Intel ISL", "MIT", "In the makers' release under MIT, without terms of its own; trained on a mix of picture sets"),
+            "quiet": ("GTCRN, by Xiaobin Rong", "MIT", "In the maker's repository under MIT, without terms of its own; trained on public speech and noise")}
 MIME = {"mjs": "text/javascript", "js": "text/javascript", "wasm": "application/wasm"}
 _whole: set[str] = set()                    # files this process has seen whole; nothing in the folder changes afterwards
 _busy = threading.Lock()
@@ -55,15 +67,28 @@ def has(pack: str, name: str) -> bool:
         _whole.add(p)
     return True
 def here(pack: str) -> bool: return all(has(pack, n) for n in PACKS[pack][2])
+def file_of(db: Session, pack: str) -> str | None:
+    """Where a server pack's one file lies; None while staff don't want it or it isn't here yet (then this host starts to get it)."""
+    if not wanted(db, pack): return None
+    if not here(pack): begin([pack]); return None
+    return _path(pack, next(iter(PACKS[pack][2])))
 def bytes_of(pack: str) -> int: return sum(f[1] for f in PACKS[pack][2].values())
 def wanted(db: Session, pack: str) -> bool: return bool(N.get(db, NS, pack).get("on"))
 
+
+@contextlib.contextmanager
+def _open(c: httpx.Client, url: str):
+    """GitHub answers a release file with one step to its own file host; no other step is followed."""
+    with c.stream("GET", url) as r:
+        to = httpx.URL(r.headers.get("location", "")) if r.status_code == 302 and httpx.URL(url).host == "github.com" else None
+        if to is None or to.scheme != "https" or not to.host.endswith(".githubusercontent.com"): yield r; return
+    with c.stream("GET", to) as r: yield r
 
 def _take(pack: str, name: str) -> None:
     """One file from its pinned address; anything that is not exactly the file we checked is thrown away."""
     url, size, mark = PACKS[pack][2][name]; p = _path(pack, name); part, seen, h = f"{p}.part", 0, hashlib.sha256()
     try:
-        with httpx.Client(timeout=30, follow_redirects=False, transport=_transport, headers={"user-agent": "engine-files/1"}) as c, c.stream("GET", url) as r, open(part, "wb") as f:
+        with httpx.Client(timeout=30, follow_redirects=False, transport=_transport, headers={"user-agent": "engine-files/1"}) as c, _open(c, url) as r, open(part, "wb") as f:
             if r.status_code != 200: raise ValueError(f"the address answered {r.status_code}")
             for piece in r.iter_bytes():
                 seen += len(piece)
@@ -113,18 +138,18 @@ def sweep(db: Session) -> None:
 
 def page_files(db: Session) -> dict:
     """For the camera page: {file: {url, size}} of every pack that is wanted and whole on this host."""
-    return {n: {"url": address(p, n), "size": f[1]} for p, (_, _, files) in PACKS.items() if here(p) and wanted(db, p) for n, f in files.items()}
+    return {n: {"url": address(p, n), "size": f[1]} for p, (_, _, files) in PACKS.items() if p not in SERVER and here(p) and wanted(db, p) for n, f in files.items()}
 
 
 @router.get("/engine-packs")
 def look(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {p: {"here": wanted(db, p) and here(p), "bytes": bytes_of(p)} for p in PACKS}
+    return {p: {"here": wanted(db, p) and here(p), "bytes": bytes_of(p)} for p in PACKS if p not in SERVER}
 
 @router.get("/engine-packs/{pack}/{mark}/{name}")
 def one(pack: str, mark: str, name: str, request: Request, db: Session = Depends(get_db)):
     """Open to everybody, like the app's own files: nothing in them is about a person. Only while staff want the pack."""
     f = PACKS.get(pack, ("", (), {}))[2].get(name)
-    if not f or mark != f[2][:12] or not wanted(db, pack): raise HTTPException(404, "Not available")
+    if not f or pack in SERVER or mark != f[2][:12] or not wanted(db, pack): raise HTTPException(404, "Not available")
     if not has(pack, name): begin([pack]); raise HTTPException(503, "Getting ready. Please try again in a minute.", headers={"Retry-After": "30"})
     p, kind = _path(pack, name), name.rsplit(".", 1)[-1]; h = {"cache-control": "public, max-age=31536000, immutable", "cross-origin-resource-policy": "same-origin", "vary": "accept-encoding"}
     if kind in MIME and "gzip" in (request.headers.get("accept-encoding") or "") and "range" not in request.headers and os.path.exists(f"{p}.gz"): p = f"{p}.gz"; h["content-encoding"] = "gzip"
@@ -134,7 +159,7 @@ def one(pack: str, mark: str, name: str, request: Request, db: Session = Depends
 def _rows(db: Session) -> list[dict]:
     from .public_discover import on
     return [{"key": p, "name": n, "for": list(uses), "on": wanted(db, p), "here": here(p), "bytes": bytes_of(p), "files": [{"name": k, "from": f[0].split("/")[2], "bytes": f[1], "mark": f[2][:12]} for k, f in files.items()],
-             "switched": [k for k in uses if on(db, k)], **{k: v for k, v in N.get(db, NS, p).items() if k in ("note", "noteAt", "at")}} for p, (n, uses, files) in PACKS.items()]
+             "server": p in SERVER, "licence": LICENCES.get(p), "switched": [k for k in uses if on(db, k)], **{k: v for k, v in N.get(db, NS, p).items() if k in ("note", "noteAt", "at")}} for p, (n, uses, files) in PACKS.items()]
 
 @router.get("/admin/engine-packs")
 def staff_look(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"packs": _rows(db), "busy": _busy.locked()}
@@ -145,7 +170,7 @@ class PackIn(BaseModel): on: bool; reason: str = Field(min_length=5, max_length=
 def staff_set(pack: str, b: PackIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     if pack not in PACKS: raise HTTPException(404, "No such files")
     r = kv_lock(db, NS, pack, {}); r.value = {"on": b.on, "by": a.id, "at": int(time.time() * 1000)}
-    if b.on and pack != "eye" and not wanted(db, "eye"): e = kv_lock(db, NS, "eye", {}); e.value = {"on": True, "by": a.id, "at": int(time.time() * 1000)}      # nothing works without it
+    if b.on and pack != "eye" and pack not in SERVER and not wanted(db, "eye"): e = kv_lock(db, NS, "eye", {}); e.value = {"on": True, "by": a.id, "at": int(time.time() * 1000)}      # nothing works without it
     audit(db, a.handle, "engines.pack", f"{pack} {'on' if b.on else 'off'}: {b.reason}"); db.commit()
-    if b.on: begin(["eye", pack] if pack != "eye" else ["eye"])
+    if b.on: begin(["eye", pack] if pack != "eye" and pack not in SERVER else [pack])
     return {"packs": _rows(db), "busy": _busy.locked()}

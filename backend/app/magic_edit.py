@@ -301,6 +301,18 @@ def fit(img, size: tuple[int, int], how: str, colour: str = "#000000"):
     base[y:y + sh, x:x + sw] = s[:sh, :sw]; return base
 
 
+ENLARGED = "Twice as wide and high. No detail was made up: a blurred photo stays blurred."
+
+def enlarge(img):
+    """Twice as wide and high, edges a little firmer. Every new point stays between the darkest and lightest of the old points around it, so nothing appears
+    that was not there. None: the result would be above MAX_SIDE."""
+    import cv2, numpy as np
+    h, w = img.shape[:2]
+    if max(h, w) * 2 > MAX_SIDE: return None
+    big = cv2.resize(img, (w * 2, h * 2), interpolation=cv2.INTER_LANCZOS4); k = np.ones((3, 3), np.uint8); lo, hi = (cv2.resize(f(img, k), (w * 2, h * 2), interpolation=cv2.INTER_NEAREST) for f in (cv2.erode, cv2.dilate))
+    return np.minimum(np.maximum(cv2.addWeighted(big, 1.35, cv2.GaussianBlur(big, (0, 0), 1.4), -0.35, 0), lo), hi)
+
+
 def shown(db: Session, made, uid: str) -> dict:
     """The picture just made is private until it is posted: its owner's own short link to look at it (the plain address opens nothing)."""
     from .media_links import view

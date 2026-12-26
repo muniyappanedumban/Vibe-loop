@@ -70,18 +70,35 @@ class PhotoIn(BaseModel):
 
 def _cut_busy() -> HTTPException: return HTTPException(503, "Busy just now. Please try again in a moment")
 
-def cut_out(img, out: str, side: int = 512, rim: int = 0, sense: int = 18) -> bool:
+def cut_file(db: Session, u: M.User) -> str | None:
+    """The file for finer edges (features.cleanCut, OFF; engine_packs "cutout"), or None: the cut by colour, as before."""
+    from . import engine_packs
+    return engine_packs.file_of(db, "cutout") if on(db, u, "cleanCut") else None
+
+def cut_out(img, out: str, side: int = 512, rim: int = 0, sense: int = 18, file: str | None = None) -> bool:
     """Writes the see-through PNG to `out`. False: nothing stands out (the helper's exit code 3). Too long or a helper that failed is our side: 503, never "your photo"."""
     import cv2
     src = out + ".in.png"
     try:
         if not cv2.imwrite(src, img): raise _cut_busy()
-        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "photo_cut.py"), src, out, str(int(side)), str(int(rim)), str(int(sense))], capture_output=True, timeout=CUT_SEC, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "LD_LIBRARY_PATH", "PYTHONPATH", "TMPDIR")}, "OMP_NUM_THREADS": "1"})
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "photo_cut.py"), src, out, str(int(side)), str(int(rim)), str(int(sense)), *([file] if file else [])], capture_output=True, timeout=CUT_SEC, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "LD_LIBRARY_PATH", "PYTHONPATH", "TMPDIR")}, "OMP_NUM_THREADS": "1"})
         if r.returncode not in (0, 3): logging.getLogger(__name__).warning("photo_cut ended with %s: %s", r.returncode, r.stderr[-300:].decode("utf-8", "replace")); raise _cut_busy()
         return r.returncode == 0 and os.path.isfile(out)
     except subprocess.TimeoutExpired: raise _cut_busy()
     finally:
         if os.path.isfile(src): os.unlink(src)
+
+def alpha_of(img, tmp: str, side: int, file: str | None = None):
+    """How much each point of the whole picture belongs to the subject (0-255), or None when nothing stands out. `tmp`: a free name for the helper's file."""
+    import cv2, numpy as np
+    try:
+        if not cut_out(img, tmp, side, file=file): return None
+        c = cv2.imread(tmp, cv2.IMREAD_UNCHANGED); ch, cw = c.shape[:2]; alpha = np.zeros(img.shape[:2], np.uint8)      # the cut comes back cropped: find where it was
+        if (ch, cw) == img.shape[:2]: y = x = 0
+        else: seen = (c[:, :, 3] > 200).astype(np.uint8); y, x = cv2.minMaxLoc(cv2.matchTemplate(img, c[:, :, :3], cv2.TM_SQDIFF, mask=cv2.merge([seen] * 3)))[2][::-1]
+        alpha[y:y + ch, x:x + cw] = c[:, :, 3]; return alpha
+    finally:
+        if os.path.isfile(tmp): os.unlink(tmp)
 
 def _stickers(db: Session, u: M.User) -> list[dict]:
     from .routes_media import signed_attachment
@@ -99,7 +116,7 @@ def photo_sticker(b: PhotoIn, u: M.User = Depends(write_limit("photo_sticker")),
     try:
         path = render.path_of(b.url)
         if not path: raise HTTPException(404, "This photo isn't here any more")
-        done = cut_out(ME.load(path), tmp, **({"rim": b.rim, "sense": b.sense} if on(db, u, "cutoutBorder") else {}))
+        done = cut_out(ME.load(path), tmp, file=cut_file(db, u), **({"rim": b.rim, "sense": b.sense} if on(db, u, "cutoutBorder") else {}))
     finally:
         _cutting.release(); render.release(path)
     if not done: raise HTTPException(422, "Nothing stands out in this photo. Try one with a clear subject in the middle")
