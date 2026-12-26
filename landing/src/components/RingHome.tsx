@@ -1,6 +1,6 @@
 /* The new look's home page (owner 26 Dec, features.landingRing, OFF): the first screen with Glow on one side and Hush on the other, and three demos to touch:
    the day as a ring, a name as a pattern, five feelings. Loaded only while the switch is on. People: our own 3D figures, nobody real. */
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { CtaLink } from './ui';
 import { SiteTagline } from './SiteTagline';
 import { MADE_IN } from '../content/company';
@@ -98,4 +98,17 @@ export function RingDemos({ look }: { look: SiteLook | null }) {
         <div className="feels">{FEELINGS.map(([n, c], k) => <button key={n} type="button" aria-pressed={f === k} style={css({ '--f': c })} onClick={() => setF(k)}><Face k={k} /><strong>{n}</strong></button>)}</div><Soon on={look?.live?.fiveFeels === true} /></div>
     </div></section>
   );
+}
+
+/** The main parts, one at a time. Arrow keys, Home and End move between the names, as in every list of tabs; the closed parts stay in the page for search and "find in page". */
+export function RingTabs({ tabs }: { tabs: { key: string; name: string; show: ReactNode }[] }) {
+  const [at, setAt] = useState(tabs[0]?.key); const on = tabs.some(x => x.key === at) ? at : tabs[0]?.key;
+  const keys = (e: KeyboardEvent, i: number) => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (to === undefined) return;
+    e.preventDefault(); const next = tabs[(to + tabs.length) % tabs.length]; setAt(next.key); document.getElementById(`rtab-${next.key}`)?.focus();
+  };
+  return <div className="rtabs">
+    <div role="tablist" aria-label="The main parts" className="rtabs__names">{tabs.map((x, i) => <button key={x.key} type="button" role="tab" id={`rtab-${x.key}`} aria-selected={x.key === on} aria-controls={`rpanel-${x.key}`} tabIndex={x.key === on ? 0 : -1} onClick={() => setAt(x.key)} onKeyDown={e => keys(e, i)}>{x.name}</button>)}</div>
+    {tabs.map(x => <div key={x.key} role="tabpanel" id={`rpanel-${x.key}`} aria-labelledby={`rtab-${x.key}`} hidden={x.key !== on}>{x.show}</div>)}
+  </div>;
 }
