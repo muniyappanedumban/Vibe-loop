@@ -35,6 +35,9 @@ _BASE["features"].setdefault("liftDriverDesk", False); _META.setdefault("liftDri
 
 
 # ---------------------------------------------------------------- the fees
+def _fare_lines(o: LO) -> list[dict]:
+    from .city_fare import lines
+    return lines(o)
 def _line(db: Session, kind: str, uid: str | None, service: str, state: str | None, district: str | None, base: int = 0, km: int = 0, plan: str | None = None) -> dict | None:
     """{amount, gst}, or None: not set, or switched off for these people by a rule (then it isn't taken: 0)."""
     w = {k: v for k, v in {"person": uid, "service": service, "state": state, "city": district, "plan": plan}.items() if v}; now = M.now_ms()
@@ -194,12 +197,12 @@ def receipt(oid: str, format: Literal["json", "pdf"] = "json", u: M.User = Depen
     o = _mine(db, u, oid); person = o.person_id == u.id
     if o.state != "done" and not o.fee and not o.driver_fee: raise HTTPException(404, "There is no receipt yet")
     f = db.scalar(select(F).where(F.once == f"{'person' if person else 'driver'}:{o.id}")); t = _tip(db, "parcel" if o.service == "parcel" else "lift", o.id)
-    out = {"number": o.number, "at": o.state_at, "from": o.from_name, "to": o.to_name, "km": o.km, "fare": o.price if o.state == "done" else None, "fee": {"amount": f.amount, "gst": f.gst, "state": STATE.get(f.state, f.state)} if f else None, "tip": t.amount if t else None,
+    out = {"number": o.number, "at": o.state_at, "from": o.from_name, "to": o.to_name, "km": o.km, "fare": o.price if o.state == "done" else None, **({"fareParts": ls} if o.state == "done" and (ls := _fare_lines(o)) else {}), "fee": {"amount": f.amount, "gst": f.gst, "state": STATE.get(f.state, f.state)} if f else None, "tip": t.amount if t else None,
            "note": "The fare and any thank-you go straight from the person to the driver. LoopVib's own part is only the fee."}
     if format == "json": return out
     from fastapi.responses import Response
     from .invoice_pdf import render_table
-    rows = [["Fare", "To the driver", PA.rupees(out["fare"])] if out["fare"] is not None else None, ["LoopVib fee, GST inside " + PA.rupees(f.gst), STATE.get(f.state, f.state), PA.rupees(f.amount)] if f else None, ["Thank-you", "To the driver" if person else "From the person", PA.rupees(t.amount)] if t else None]
+    rows = [["Fare", "To the driver", PA.rupees(out["fare"])] if out["fare"] is not None else None, *(["  " + x["name"], "", PA.rupees(x["amount"])] for x in out.get("fareParts") or []), ["LoopVib fee, GST inside " + PA.rupees(f.gst), STATE.get(f.state, f.state), PA.rupees(f.amount)] if f else None, ["Thank-you", "To the driver" if person else "From the person", PA.rupees(t.amount)] if t else None]
     return Response(render_table({"title": f"Lift {o.number}", "header": ["What", "", "Amount (₹)"], "rows": [r for r in rows if r], "total": ["", "", ""], "above": [PA.day_of(o.state_at), f"{o.from_name} to {o.to_name}, {o.km} km"], "below": [out["note"]]}), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{o.number}.pdf"', "Cache-Control": "no-store"})
 
 def rows(db: Session, a: int, b: int, uid: str | None = None) -> list[dict]:

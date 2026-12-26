@@ -22,7 +22,7 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from . import crypto_store as C, models as M
 from .config_resolver import BASE
 from .db import get_db
@@ -50,6 +50,8 @@ def _part(db: Session, j: ShopJob, old: str):
     from .shop_orders import on_job
     on_job(db, j, old)
 BEFORE_PICK: list = []      # f(db, job, code) before the packet leaves the store: raises when the store's code is wrong (shop_order_times.py)
+FIRST: list = []      # f(db, job ids) -> the ones staff put first (city_jobs)
+FITS: list = []      # f(db, driver, job) -> False when the job isn't for this driver (city_zone: the kinds of vehicle of an area)
 BEFORE_DROP: list = []      # f(db, job, driver) before "delivered": raises when a needed proof is missing (shop_parcel_more)
 MORE: list = []      # f(job) -> dict for the driver whose job it is: order number, times, whether a code is asked
 ON_STEP: list = [_part]  # f(db, job, old), in the same transaction: the order part follows its job
@@ -220,7 +222,7 @@ def job_view(j: ShopJob, full: bool, frm: tuple | None = None, vehicle: str | No
         to = json.loads(C.decrypt(j.to_enc)) if j.to_enc and j.state in LIVE else None; frm_ = to.pop("from", None) if to else None      # a parcel's sender lives there: sealed with the rest
         if j.state == "going_back": to = None      # on the way back nobody needs the other home any more
         o |= {"fromAddress": frm_ or j.from_addr, "fromAt": {"lat": j.from_lat, "lng": j.from_lng} if j.from_lat is not None else None, "to": to,
-              "toAt": {"lat": j.to_lat, "lng": j.to_lng} if to and j.to_lat is not None else None, "home": {k: v for k, v in j.home.items() if k not in ("allowed", "photo")} if j.home else j.home, "steps": j.steps, "needsPhoto": needs_photo(j), "photoThere": bool((j.home or {}).get("photo"))}
+              "toAt": {"lat": j.to_lat, "lng": j.to_lng} if to and j.to_lat is not None else None, "home": {k: v for k, v in j.home.items() if k not in ("allowed", "photo")} if j.home else j.home, "steps": j.steps, "needsPhoto": needs_photo(j), "photoThere": bool((j.home or {}).get("photo")), "codeFree": bool((j.home or {}).get("allowed") or (j.home or {}).get("buyer"))}
         for f in MORE: o |= f(j)
     return o
 
@@ -257,6 +259,7 @@ def cancel_job(db: Session, order_ref: str) -> str | None:
 
 def _fits(d: ShopDriver, j: ShopJob, frm: tuple | None) -> bool:
     if j.work not in (d.works or []) or j.work not in (d.allowed or []) or not carries(d.vehicle, j.vehicle): return False
+    if FITS and (db := object_session(d)) and not all(f(db, d, j) for f in FITS): return False
     if d.store_id or j.own_only: return bool(d.store_id) and d.store_id == j.store_id      # a shop's own person brings only that shop's things
     m = metres(*(frm or (d.lat, d.lng)), j.from_lat, j.from_lng)
     return m <= d.km * 1000 if m is not None else bool(d.pin) and d.pin == j.from_pin
@@ -305,7 +308,8 @@ def jobs(b: Near, u: M.User = Depends(write_limit("shop_place")), db: Session = 
             if u.id in (j.buyer_id, j.sender_id) or shut & {j.buyer_id, j.sender_id} or not _fits(d, j, here): continue
             near = [m for r in running if (m := metres(r.to_lat, r.to_lng, j.to_lat, j.to_lng)) is not None]
             free.append({**job_view(j, False, cen, d.vehicle), "sameWay": bool(near) and min(near) <= c["sameWayM"]})
-        free.sort(key=lambda x: (not x["sameWay"], x["away"] if x["away"] is not None else 10**9)); free = free[:20]
+        fs = {i for f in FIRST for i in f(db, [x["id"] for x in free])}; [x.update(first=True) for x in free if x["id"] in fs]
+        free.sort(key=lambda x: (x["id"] not in fs, not x["sameWay"], x["away"] if x["away"] is not None else 10**9)); free = free[:20]
     return {"online": d.on_since is not None, "running": [job_view(j, True, here, d.vehicle) for j in running], "free": free, "apps": [x for x in apps if x["state"] in OURS or d.on_since is not None and bring < c["atOnce"]], "offerSeconds": c["offerSeconds"], "atOnce": c["atOnce"], "waitMinutes": c["waitMinutes"], "rings": c["rings"]}
 
 def _job(db: Session, jid: str, u: M.User) -> ShopJob:
@@ -525,7 +529,7 @@ def track(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get
     return {"ref": ref, "state": j.state, "from": j.from_name, "steps": [{k: s.get(k) for k in ("to", "at", "why")} for s in j.steps], "driver": {"name": w.name.split(" ")[0], "vehicle": d.vehicle if d else None} if w and moving else None,
             "dueAt": j.due_at, "late": bool(j.due_at) and moving and M.now_ms() > j.due_at, **go, "live": LE.shown(spot), "store": {"lat": j.from_lat, "lng": j.from_lng} if spot and j.state == "taken" and j.from_lat is not None else None, "map": map_tiles(db) if spot else None,
             "home": {"lat": j.to_lat, "lng": j.to_lng} if spot and j.to_lat is not None else None, "code": C.decrypt(j.code_enc) if j.code_enc and j.state in ("picked", "at_door") else None,
-            "cashPaise": j.cash_paise, "wishes": (json.loads(C.decrypt(j.to_enc)).get("wishes") or {}) if j.to_enc and j.state not in OVER else None, "neighbour": (j.home or {}).get("neighbour")}
+            "cashPaise": j.cash_paise, "wishes": (json.loads(C.decrypt(j.to_enc)).get("wishes") or {}) if j.to_enc and j.state not in OVER else None, "neighbour": (j.home or {}).get("neighbour"), "got": bool((j.home or {}).get("buyer"))}
 
 @router.put("/shop-jobs/of/{ref}/wishes")
 def wishes(ref: str, b: Wishes, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):

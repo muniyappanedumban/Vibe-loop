@@ -2019,6 +2019,10 @@ from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # 
 from . import map_guard as _map_guard; app.include_router(_map_guard.router)  # service areas, fake and old places (vibeloop6, gap 6, OFF)
 from . import sms_track as _sms_track; app.include_router(_sms_track.router)  # SMS status, delivery reports, OTP desk rates (vibeloop6, 20 Dec, OFF)
 from . import zone_heat as _zone_heat; app.include_router(_zone_heat.router)  # zone heat, order zones, balancing suggestions (vibeloop6, 20 Dec, OFF)
+from . import city_jobs as _city_jobs; app.include_router(_city_jobs.router)  # giving deliveries: by itself, rounds, first, early, "I have it" (vibeloop15, OFF)
+from . import city_rides as _city_rides; app.include_router(_city_rides.router)  # planned rides: new time, rounds, weekly hours, limits (vibeloop15, OFF)
+from . import city_fare as _city_fare  # noqa: F401  # a ride's price in parts, waiting, kinds of vehicle (vibeloop15, OFF; desks only)
+from . import city_zone as _city_zone; app.include_router(_city_zone.router)  # zones that decide, closed days, one place checked (vibeloop15, OFF)
 from . import lift_rides as _lift_rides; app.include_router(_lift_rides.router)  # busy hours, hour packages, stops, book for someone (vibeloop6, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
 from . import lift_times as _lift_times  # noqa: F401  when the driver comes, the start and the arrival, and which codes are asked (liftTimes OFF)

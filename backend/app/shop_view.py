@@ -20,6 +20,7 @@ def visible(u: M.User):
             ST.settings["hygiene"]["hidden"].as_string().is_distinct_from("true"), ST.settings["hygiene"]["blocked"].as_string().is_distinct_from("true"))   # vl7 shop_hygiene.hidden
 def base(): return select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).join(M.User, M.User.id == ST.owner_id)
 
+WAY_GUARD: list = []      # f(db, store, way, at, ms) -> why this way can't be chosen at this address, or None
 class Look:
     """One request of one buyer: switches, stores, stock and taxes are asked once."""
     def __init__(self, db: Session, u: M.User, at: dict | None = None, when: int | None = None):
@@ -135,6 +136,7 @@ class Look:
             why = shut      # a closed store can be seen, not ordered from
             if w == "quick" and not why:
                 why = why_not(self.db, s, self.at, self.when or self.now) or (None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
+            for f in WAY_GUARD: why = why or f(self.db, s, w, self.at, self.when or self.now)      # vibeloop15 (city_zone): zones and closed days
             out[w] = why
         self._ways[s.id] = out; return out
     def clock(self, ms: int, short: bool = False) -> str:

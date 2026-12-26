@@ -6447,5 +6447,21 @@
   "scratchDeck": {"name": "Scratch deck", "line": "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."},
   "bassRoom": {"name": "Bass room", "line": "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."},
   "duetLine": {"name": "Duet line", "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."},
-  "answerSorter": {"name": "Second look at search answers", "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."}
+  "answerSorter": {"name": "Second look at search answers", "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."},
+ "zoneRules": {"name": "Zones: services and hours", "line": "A drawn zone can be switched off and can have its own services, vehicles and hours."},
+ "zoneClosed": {"name": "Not here, and closed days", "line": "Places where nothing new can be asked for, for good or between two dates."},
+ "rideFares": {"name": "Lift: least fare, time and night", "line": "A least fare, a price for the minutes, night and special days, and prices that begin on a day."},
+ "rideWaiting": {"name": "Lift: waiting is added", "line": "Waiting after the free minutes is added to the fare when the ride starts. It is said before the yes."},
+ "rideKinds": {"name": "Lift: kinds of vehicle", "line": "The team keeps the list of vehicle kinds, by name and seats, each with its own prices if wanted."},
+ "rideNewTime": {"name": "Lift: another time", "line": "For a planned ride either side can ask for another time. It changes only when the other side says yes."},
+ "rideRounds": {"name": "Lift: ask again in rounds", "line": "A planned request asks drivers again in rounds. After the last round the team looks for one."},
+ "rideHours": {"name": "Lift: a driver's weekly hours", "line": "Drivers say when they drive in a week. People see hours with some, few or no free drivers."},
+ "rideCaps": {"name": "Lift: how many rides", "line": "The most rides for one person on a day and for a district in an hour."},
+ "jobAuto": {"name": "Deliveries given by themselves", "line": "A delivery nobody took goes to the nearest free delivery person, who can give it back."},
+ "jobRounds": {"name": "Deliveries: ask again", "line": "A delivery nobody took asks again in rounds. After the last one the team and the store hear of it."},
+ "jobPriority": {"name": "Deliveries: put one first", "line": "The team can put a delivery first in every list."},
+ "jobEarly": {"name": "Call before the food is ready", "line": "A delivery person is called some minutes before the food is ready."},
+ "jobGotIt": {"name": "I have it", "line": "At the door the buyer can say they have it, and no code is needed. Not when there is cash to give."},
+ "orderSteps": {"name": "Every step of an order", "line": "The buyer sees each step with its real time: accepted, being made, ready, picked up, delivered."},
+ "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."}
 }

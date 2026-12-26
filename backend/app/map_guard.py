@@ -24,7 +24,8 @@ B.NUMBERS.setdefault("mapGuardStaleSec", (120, 15, 1800, "Map guard: a driver's 
 def km(a: float, b: float, c: float, d: float) -> float:
     p = math.radians; x = math.sin(p(c - a) / 2) ** 2 + math.cos(p(a)) * math.cos(p(c)) * math.sin(p(d - b) / 2) ** 2
     return 12_742 * math.asin(math.sqrt(x))
-def areas(db: Session) -> list[dict]: r = db.get(M.KV, (NS, KEY)); return list((r.value or {}).get("areas") or []) if r else []
+def every(db: Session) -> list[dict]: r = db.get(M.KV, (NS, KEY)); return list((r.value or {}).get("areas") or []) if r else []      # with the "not here" areas and closures of city_zone (kind "closed")
+def areas(db: Session) -> list[dict]: return [x for x in every(db) if x.get("kind") != "closed"]
 def use_zones(db: Session) -> bool: r = db.get(M.KV, (NS, KEY)); return bool((r.value or {}).get("useZones")) if r else False
 def inside(db: Session, lat: float, lng: float) -> bool:
     """Inside a circle, or (20 Dec, AUDIT20 Z-05) inside one of the admin's drawn zones when "use the zones" is chosen. Neither set: no limit."""
@@ -50,4 +51,4 @@ class AreasIn(BaseModel): areas: list[Area] = Field(max_length=200); useZones: b
 def get_areas(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"areas": areas(db), "useZones": use_zones(db)}
 @router.put("/admin/map-guard/areas")
 def put_areas(b: AreasIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
-    r = kv_lock(db, NS, KEY, {}); r.value = {"areas": [x.model_dump() for x in b.areas], "useZones": b.useZones}; audit(db, a.handle, "map_guard.areas", f"{len(b.areas)}{' +zones' if b.useZones else ''}"); db.commit(); return {"areas": areas(db), "useZones": use_zones(db)}
+    r = kv_lock(db, NS, KEY, {}); r.value = {"areas": [*(x.model_dump() for x in b.areas), *(x for x in (r.value or {}).get("areas") or [] if x.get("kind") == "closed")], "useZones": b.useZones}; audit(db, a.handle, "map_guard.areas", f"{len(b.areas)}{' +zones' if b.useZones else ''}"); db.commit(); return {"areas": areas(db), "useZones": use_zones(db)}
