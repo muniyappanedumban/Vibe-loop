@@ -1,7 +1,7 @@
 // "Know it" (features.knowIt, OFF; owner yes 26 Dec 2026): point the camera at a bird, a plant, an insect or a thing and read its name, also the one people use in their own language. The camera page (Eye.tsx) looks,
 // knowRules.ts puts a few looks together. No picture leaves the phone; the list of finds (name and day, no picture, no place) stays on this phone.
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Text, useWindowDimensions, View } from 'react-native';
 import { shownLang, t as $t, useConfig } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { isLowEnd } from '../lib/deviceClass';
@@ -18,19 +18,10 @@ import { Eye, filesFor, whyWord, type EyeRef } from './Eye';
 import { far, type Seen } from './eyeRules';
 import { useKept } from './keep';
 import { add, KINDS, ownName, readFinds, together, type Find, type Kind, type Look } from './knowRules';
-import { forget, smallCopy } from './smallCopy';
+import { asText } from './smallCopy';
 
 const K = 'app.engines.Know.', EVERY: string[] = [...KINDS], AWAY = 10 * 60_000;
 const kindWord = (k: Kind): string => ({ things: $t(K + 'things', 'Things'), birds: $t(K + 'birds', 'Birds'), plants: $t(K + 'plants', 'Plants'), insects: $t(K + 'insects', 'Insects') })[k];
-/** A small copy of a photo as text for the camera page; it goes nowhere else. */
-async function asText(uri: string, w: number, h: number): Promise<string | null> {
-  const c = await smallCopy(uri, w, h, 640); if (!c) return null;
-  try {
-    if (Platform.OS !== 'web') { const { File } = require('expo-file-system'); return `data:image/jpeg;base64,${await new File(c.uri).base64()}`; }
-    const b = await (await fetch(c.uri)).blob(); return await new Promise(ok => { const r = new (globalThis as any).FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(null); r.readAsDataURL(b); });
-  } catch { return null; } finally { forget(c.uri); }
-}
-
 export function KnowIt() {
   const may = useChoice('knowKinds', EVERY), most = useMost('knowFinds', 100), list = KINDS.filter(k => may.includes(k)), lang = useConfig(c => shownLang(c.cfg)) || 'en', { width } = useWindowDimensions(), here = useScreenFocused();
   const [finds, keep] = useKept<Find[]>('finds', [], readFinds), [pick, setPick] = useState<Kind>('things'), kind = list.includes(pick) ? pick : list[0], [on, setOn] = useState(false), [size, setSize] = useState<number | null>(null), [load, setLoad] = useState<number | null>(null), [ready, setReady] = useState(false);
@@ -46,7 +37,7 @@ export function KnowIt() {
     if (m.t !== 'name' || m.k !== kindNow.current) return; if (m.photo) { looks.current = []; hold.current = true; setStill(true); return setNow(together([m.l], 1)); } if (hold.current) return;
     looks.current = [...looks.current.slice(-3), m.l]; setNow(together(looks.current));
   };
-  const photo = async () => { const p = await (away.current = true, pickMedia('gallery', 'images')).catch(() => null).finally(() => { away.current = false; }); if (!p) return; const d = await asText(p.uri, p.width ?? 0, p.height ?? 0); if (d) { setNo(''); eye.current?.tell({ t: 'photo', d }); } else setNo($t(K + 'bad_photo', 'This photo could not be opened.')); };
+  const photo = async () => { const p = await (away.current = true, pickMedia('gallery', 'images')).catch(() => null).finally(() => { away.current = false; }); if (!p) return; const d = await asText(p.uri, p.width ?? 0, p.height ?? 0, 640); if (d) { setNo(''); eye.current?.tell({ t: 'photo', d }); } else setNo($t(K + 'bad_photo', 'This photo could not be opened.')); };
   const title = $t(K + 'title', 'Know it'); if (isLowEnd()) return <Page title={title}><Card><Text style={T.body}>{$t(K + 'weak', 'This phone is not strong enough for it.')}</Text></Card></Page>;
   if (!kind) return <Page title={title}><Card><Text style={T.body}>{$t(K + 'nothing', 'There is nothing to choose at the moment.')}</Text></Card></Page>;
   const w = Math.min(width - S.lg * 2, 520), top = now.list[0], own = top ? ownName(top.latin, lang) : null, got = !!top && finds.some(f => f.k === kind && f.name === top.name);

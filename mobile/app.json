@@ -14,6 +14,7 @@
         "LSApplicationQueriesSchemes": ["nxaride"],
         "UIViewControllerBasedStatusBarAppearance": false,
         "NSFaceIDUsageDescription": "LoopVib uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you.",
+        "NSLocalNetworkUsageDescription": "LoopVib finds the phones next to you in the same Wi-Fi when you use the nearby chat.",
         "NSMotionUsageDescription": "LoopVib counts your steps only when you turn on step counting in My Day. The count stays on this phone."
       }
     },
