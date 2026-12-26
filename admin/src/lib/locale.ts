@@ -12,6 +12,9 @@ export const inr = (paise?: number | null) => rupees(paise);
 export const rupees = (paise?: number | null, sign = '₹') => (paise == null ? '—' : `${sign}${(paise / 100).toLocaleString(LOCALE, { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`);
 export const date = (t: number | Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(t).toLocaleDateString(LOCALE, { timeZone: IST, ...o });
 /** The one clock style for chats: 9:46 pm, India time. */
+/** The same day and clock in the words of the person's language (names of days and months), always India's time. */
+export const dateIn = (lang: string | null | undefined, t: number | Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => { try { return new Date(t).toLocaleDateString(`${lang || 'en'}-IN`, { timeZone: IST, ...o }); } catch { return date(t, o); } };
+export const clockIn = (lang: string | null | undefined, t: number | Date) => { try { return new Date(t).toLocaleTimeString(`${lang || 'en'}-IN`, { timeZone: IST, hour: 'numeric', minute: '2-digit' }); } catch { return clockTime(t); } };
 export const clockTime = (t: number | Date) => new Date(t).toLocaleTimeString(LOCALE, { timeZone: IST, hour: 'numeric', minute: '2-digit' });
 export const dateTime = (t: number | Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) => new Date(t).toLocaleString(LOCALE, { timeZone: IST, ...o });
 /** The same moment shown in India time, labelled so nobody mistakes it for their local time. */

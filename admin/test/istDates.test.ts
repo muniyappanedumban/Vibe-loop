@@ -9,10 +9,10 @@ const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).f
 
 test('every date the admin formats is India time', () => {
   const bad: string[] = [];
-  for (const f of files('src')) readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+  for (const f of files('src')) { const text = readFileSync(f, 'utf8'), named = /const IST = 'Asia\/Kolkata'/.test(text); text.split('\n').forEach((l, i) => {      // named: lib/locale.ts writes timeZone: IST
     const date = /new Date\(.*\)\.toLocale(Date|Time)?String\(/.test(l) || /\.toLocale(Date|Time)String\(/.test(l) || /Intl\.DateTimeFormat\(/.test(l);
-    if (date && !/Asia\/Kolkata/.test(l)) bad.push(`${f}:${i + 1} (date not in India time)`);
+    if (date && !/Asia\/Kolkata/.test(l) && !(named && /timeZone: IST\b/.test(l))) bad.push(`${f}:${i + 1} (date not in India time)`);
     if (/\.toLocaleString\(\s*(\)|undefined)/.test(l)) bad.push(`${f}:${i + 1} (number or date in the device's locale, not en-IN)`);   // vibeloop3 LOW
-  });
+  }); }
   assert.deepEqual(bad, []);
 });
