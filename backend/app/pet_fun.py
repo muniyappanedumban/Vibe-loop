@@ -232,6 +232,9 @@ def diet(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
 class DietRow(BaseModel): species: str = Field(max_length=12); fromKg: float = Field(ge=0, le=200); toKg: float = Field(gt=0, le=200); grams: int = Field(gt=0, le=5000); meals: int = Field(2, ge=1, le=6)
 class DietIn(BaseModel): rows: list[DietRow] = Field(max_length=200)
 
+@router.get("/admin/pets/diet")
+def admin_diet_now(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"diet": cfg(db).get("diet") or []}
+
 @router.put("/admin/pets/diet")
 def admin_diet(b: DietIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     row = kv_lock(db, "config", CFG); v = dict(row.value or {}); v["diet"] = [r.model_dump() for r in b.rows if r.toKg > r.fromKg]; row.value = v

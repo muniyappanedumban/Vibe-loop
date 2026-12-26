@@ -203,7 +203,7 @@ export const chat = {
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
   async sendEncrypted(convId: string, peerId: string, text: string, { sendId, ...meta }: { replyTo?: string; sendAt?: number; viewOnce?: boolean; sendId?: string } = {}) {
-    import('../lib/safeWord').then(m => m.checkSafeWord(text)).catch(() => {});   // owner 21 Dec: safe word (on the phone only)
+    if (!sendId) heed(text);
     if (feature('sealedSender') && !meta.replyTo && !meta.sendAt && !meta.viewOnce && (await (await import('./sealedSender')).sendSealedSender(peerId, text))) { await withSealedSender(convId); return { keyChanged: false } as any; }   // L1514: without my name, when I hold their key
     const me = useSession.getState().activeId; const { enc, keyChanged } = await encryptFor(peerId, text, feature('messageFranking')); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id: sendId ?? id, kind: 'text', enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
   /** features.e2eeMedia: photos/videos sealed on this phone, their keys inside one encrypted message. Needs the network: nothing waits in the outbox with a key in it. */
@@ -214,20 +214,20 @@ export const chat = {
     await wrap(once(sendKey(convId, { text: files.map(f => f.url).join(), replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', enc, encFiles: files.map(f => f.url), ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
   /** Words in an encrypted chat: sent now, or, without a connection, kept locked on this phone in the order they were written. They are encrypted for the others only when they go, so a new security code is still asked about. */
   async sendOrKeep(convId: string, text: string, meta: { replyTo?: string; sendAt?: number; viewOnce?: boolean }, now: () => Promise<{ keyChanged?: boolean } | void>): Promise<{ keyChanged?: boolean }> {
-    const mine = scope(), may = !meta.sendAt && !meta.viewOnce, path = `/conv/${convId}/messages`; let id = newMsgId();
+    heed(text); const mine = scope(), may = !meta.sendAt && !meta.viewOnce, path = `/conv/${convId}/messages`; let id = newMsgId();
     const keep = () => { const lock = may && same(mine) ? lockOwn(text) : null; if (!lock) return false; enqueue({ id, kind: 'msg', path, body: { id, kind: 'text', lock, ...(meta.replyTo ? { replyTo: meta.replyTo } : {}) }, label: 'Message' }, mine.account); return true; };
     if (may && textsWaiting(useOutbox.getState().items, mine.account, path).length && keep()) return {};
     try { return (await now()) ?? {}; } catch (e: any) { id = e?.sendId ?? id; if (isNetworkError(e) && keep()) return {}; throw e; }
   },
   /** R23 Sealed (v3, Megolm) send: members read from the server (sealToConv). Throws NewDeviceError when someone has a new device. */
-  async sendSealed(convId: string, text: string, { sendId, ...meta }: { replyTo?: string; sendAt?: number; viewOnce?: boolean; sendId?: string } = {}) { const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
+  async sendSealed(convId: string, text: string, { sendId, ...meta }: { replyTo?: string; sendAt?: number; viewOnce?: boolean; sendId?: string } = {}) { if (!sendId) heed(text); const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
     const enc = await S.sealToConv(convId, me, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 3 }), id => call('POST', `/conv/${convId}/messages`, { id: sendId ?? id, kind: 'text', sealed: enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); },
   /** features.sealedViewOnce: the receiver's "opened" ack. The server deletes the ciphertext and its files; this phone keeps only the tombstone. */
   async ackSealedOnce(convId: string, id: string) { await wrap(call('POST', `/messages/${id}/open`)); useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: dropOnce(s.msgs[convId] ?? [], id) } })); chat.refreshMsg(convId, id).catch(() => {}); },
   async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number; look?: { lens?: string | null; layers?: any[] } | null }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[]; pics?: (string | null)[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean; silent?: boolean; selfie?: boolean; round?: boolean; effect?: string }, file?: UploadFile, told = false) {
-    if (body.text) import('../lib/safeWord').then(m => m.checkSafeWord(body.text)).catch(() => {});
+    heed(body.text);
     const by = scope(); await mayGoPlain(get().convs.find(c => c.id === convId), outKind(body, file), told); if (!same(by)) throw new Error('Not sent');   // encrypted chats: words never leave from here
     let id = newMsgId(); const mine = scope();   // the author is whoever was active when it was sent
     const ahead = file || body.sendAt ? [] : textsWaiting(useOutbox.getState().items, mine.account, `/conv/${convId}/messages`);   // earlier words still wait: this goes behind them
@@ -314,6 +314,8 @@ export const chat = {
   async saveProfile(p: Partial<Profile>) { const r = await wrap(call<Profile>('PATCH', '/me/profile', p)); set(s => ({ profile: r, ...got(s, 'profile') })); return r; },
   async changeHandle(handle: string) { const r = await wrap(call<any>('POST', '/me/handle', { handle })); await shown(chat.loadAll()); return r; },
 };
+/** The safe word (features.safeWord, OFF; the word is only on this phone). Asked for all words the person sends, in every kind of chat; not again when kept words go out later. */
+function heed(text?: string) { if (text) import('../lib/safeWord').then(m => m.checkSafeWord(text)).catch(() => {}); }
 export const uname = (u: CUser | string | undefined, friends: CUser[] = []) => (typeof u === 'string' ? (u === 'me' ? 'You' : friends.find(f => f.id === u)?.name ?? '') : u?.name ?? '');
 export const memberOf = (c: Conv, id: string) => c.members.find(m => m.id === id);
 

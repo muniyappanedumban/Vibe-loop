@@ -154,6 +154,16 @@ def admin_ban(mid: str, b: BanIn, staff: M.User = Depends(perm("content.write"))
     elif (r := db.get(M.KV, (BAN, k))): db.delete(r)
     audit(db, staff.handle, "match_vibes.ban" if b.on else "match_vibes.unban", k); db.commit(); return {"ok": True}
 
+@router.get("/admin/match-vibes/{mid}/messages")
+def admin_messages(mid: str, staff: M.User = Depends(perm("content.read")), db: Session = Depends(get_db)):
+    """The room as its fans read it now, newest first, with who wrote each line: without it staff could not take one message out or keep somebody out."""
+    from .kvutil import kv_ms
+    m = _match(db, mid); of = lambda ns: M.KV.key.startswith(f"{m['id']}:", autoescape=True) & (M.KV.ns == ns)      # noqa: E731
+    rows = db.scalars(select(M.KV).where(of(MSG)).order_by(kv_ms("at").desc()).limit(100)).all(); out = {k.partition(":")[2] for k in db.scalars(select(M.KV.key).where(of(BAN)))}
+    who = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_({r.value.get("by") or "" for r in rows} or {""}))).all())
+    return {"items": [{"id": r.key.partition(":")[2], "by": r.value.get("by"), "handle": who.get(r.value.get("by")), "text": r.value.get("text"), "at": r.value.get("at"), "keptOut": r.value.get("by") in out} for r in rows]}
+
+
 @router.delete("/admin/match-vibes/{mid}/messages/{msg}")
 def admin_remove(mid: str, msg: str, staff: M.User = Depends(perm("content.write")), db: Session = Depends(get_db)):
     r = db.get(M.KV, (MSG, f"{mid[:24]}:{msg[:20]}"))

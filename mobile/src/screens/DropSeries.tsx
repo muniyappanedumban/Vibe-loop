@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
+import { flash } from '../lib/flash';
 import { t as $t } from '../lib/config';
 import { Btn, Card, Chip, Field, Header, Screen, LoadState } from '../components/UI';
 import { S, T } from '../theme/tokens';
@@ -28,7 +29,7 @@ export function DropSeries({ route, navigation }: any) {
     (editing ? call('PUT', `/me/drop-series/${editing}`, body) : call('POST', '/me/drop-series', body))
       .then(() => { setTitle(''); setPick([]); setEditing(null); setMsg($t('app.screens.DropSeries.saved', 'Series saved')); load(); })
       .catch((e: any) => setMsg(e?.message ?? $t('app.screens.DropSeries.not_saved', 'That didn’t save. Try again.'))).finally(() => setBusy(false)); };
-  const remove = (sid: string) => { setBusy(true); call('DELETE', `/me/drop-series/${sid}`).then(() => { setOpen(null); load(); }).catch(() => {}).finally(() => setBusy(false)); };
+  const remove = (sid: string) => { setBusy(true); call('DELETE', `/me/drop-series/${sid}`).then(() => { setOpen(null); load(); }).catch((e: any) => flash(e?.message || $t('app.ux6.not_removed', 'Not removed. Try again.'), 'err')).finally(() => setBusy(false)); };
   // without words: what it is and the day, so two photos aren't both called "photo"
   const label = (d: Drop) => (d.text ?? '').trim().slice(0, 40) || [d.mediaKind === 'video' || d.kind === 'motion' ? $t('app.screens.DropSeries.video', 'Video') : d.kind === 'thought' ? $t('app.screens.DropSeries.post', 'Post') : $t('app.screens.DropSeries.photo', 'Photo'), d.at ? dateTime(new Date(d.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' · ');
   /** The posts it has now come first: saving a new title must not empty it. */

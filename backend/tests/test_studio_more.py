@@ -22,4 +22,4 @@ def test_routes(client, riya, monkeypatch):
     assert client.put("/me/brand-kit", headers=riya, json={"colours": ["red"]}).status_code == 400
     assert client.put("/me/brand-kit", headers=riya, json={"colours": ["#112233"], "font": "Sans"}).json()["font"] == "Sans"
     pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "secret words"}).json()["id"]
-    t = client.get(f"/posts/{pid}/template", headers=riya).json(); assert "secret" not in str(t)
+    r = client.get(f"/posts/{pid}/layout", headers=riya); assert r.status_code == 200 and r.json()["kind"] == "thought" and "secret" not in str(r.json())

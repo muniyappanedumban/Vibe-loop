@@ -106,7 +106,11 @@ _of_org, _of_person = _staff("org", _org_ok), _staff("person", _person_ok)
 def admin_ticket(cid: str, name: str, a: M.User = Depends(perm("support")), db: Session = Depends(get_db)): return _of_ticket(cid, name, a, db)
 def _report_ok(db: Session, rid: str, f: M.MediaFile, name: str) -> bool:
     from .report_desk import content
-    r = db.get(M.Report, rid); return r is not None and _in(content(db, r.target)["media"], name)
+    r = db.get(M.Report, rid)
+    if r is None: return False
+    if _in(content(db, r.target)["media"], name): return True
+    own = db.get(M.KV, ("report_proof", rid))      # the pictures the person added to their report (proofKeeper, safety_more.py)
+    return own is not None and f.owner_id == r.reporter_id and f.id in (own.value or {}).get("media", [])
 
 @router.get("/admin/case-files/report/{cid}/{name}")
 def admin_report(cid: str, name: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)): return _staff("report", _report_ok)(cid, name, a, db)

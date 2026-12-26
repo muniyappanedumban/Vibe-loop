@@ -114,5 +114,8 @@ def test_every_switch_has_a_plain_line_and_none_uses_old_or_machine_words():
     assert [k for k in keys if not FC.about(k)["purpose"]] == []
     inv = FC.inventory(); k = next(k for k in inv if inv[k].get("purpose"))
     assert FC.about(k)["purpose"] == inv[k]["purpose"]                      # Part A's list wins where it has the switch
+    seen: dict = {}
+    for k in keys: seen.setdefault(FC.about(k)["name"].strip().lower(), []).append(k)
+    assert {n: ks for n, ks in seen.items() if len(ks) > 1} == {}      # two switches with one name can't be told apart in the admin (26 Dec: nine pairs)
     assert not [k for k in keys if FC.about(k).get("notReady")]      # a line may only say "not built" when test_dead_switches.WAITING names it
     assert not re.search(r"\bRJI\b", json_text := " ".join(v["name"] + " " + v["line"] for v in lines.values())) and "RAJI" in json_text

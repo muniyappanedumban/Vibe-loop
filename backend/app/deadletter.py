@@ -20,7 +20,12 @@ router = APIRouter()
 OPS = perm("ops")
 BACKOFF_MIN = [1, 5, 30, 120, 720]
 HELP_MIN = [1, 1, 2, 5, 10, 15, 20]   # a call for help is written before its first try, and is worth nothing after an hour
-URGENT = ("SilentCheck", "SafeArrival")
+HELP = ("SilentCheck", "HelpNow")      # calls for help: params.help says which
+URGENT = (*HELP, "SafeArrival")
+def duty(db: Session, by: str, call: str, route: str, who: list[str], title: str, body: str, loud=lambda uid: True, more: dict | None = None) -> list[int]:
+    """The duty to tell, written with the call itself: one letter for each person. now(ids) sends them after the commit; the loop tries again while the call is still true (safe_arrival.still_true)."""
+    rows = [DeadLetter(source="push", ref=f"help:{call}:{i}"[:80], next_at=now_ms(), payload={"uid": i, "by": by, "kind": "addon", "title": title, "body": body, "data": {"route": route, "params": {**(more or {}), "help": call}}, "module": None, "force": loud(i)}) for i in who]
+    db.add_all(rows); db.flush(); return [r.id for r in rows]
 def _route(d) -> str | None:
     x = d.payload.get("data") if isinstance(d.payload, dict) else None
     return x.get("route") if isinstance(x, dict) else None
@@ -49,7 +54,7 @@ def _retry_push(p: dict) -> bool:
     from .db import SessionLocal
     from .safe_arrival import came_through, still_true
     with SessionLocal() as db:
-        if not still_true(db, p["uid"], p.get("data") or {}): return "over" if isinstance(p.get("data"), dict) and p["data"].get("route") == "SilentCheck" else True   # nothing to say any more; a call for help that wasn't sent never counts as taken
+        if not still_true(db, p["uid"], p.get("data") or {}): return "over" if isinstance(p.get("data"), dict) and p["data"].get("route") in HELP else True   # nothing to say any more; a call for help that wasn't sent never counts as taken
     ok = push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), force=p.get("force") is True, **({"only": p.get("tokenKey"), "row": p.get("row")} if p["kind"] == "campaign" else {}))   # rows stored before have no "force": not forced, as they were
     if ok:
         with SessionLocal() as db: came_through(db, p["uid"], p.get("data") or {})
@@ -74,7 +79,7 @@ def _attempt(db: Session, d: DeadLetter):
     d.attempts += 1
     if ok == "over": d.status = "dropped"
     elif ok: d.status = "done"
-    elif _route(d) == "SilentCheck" and d.attempts <= len(HELP_MIN): d.next_at = now_ms() + HELP_MIN[d.attempts - 1] * 60_000; d.error = (err or d.error)[:500]
+    elif _route(d) in HELP and d.attempts <= len(HELP_MIN): d.next_at = now_ms() + HELP_MIN[d.attempts - 1] * 60_000; d.error = (err or d.error)[:500]
     elif d.attempts >= len(BACKOFF_MIN): d.status = "dropped"; d.error = (err or d.error)[:500]; _given_up(d)
     else: d.next_at = now_ms() + BACKOFF_MIN[d.attempts] * 60_000; d.error = (err or d.error)[:500]
 

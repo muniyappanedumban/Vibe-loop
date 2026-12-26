@@ -178,7 +178,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
           {p.scheduled ? null : <ReelList pid={p.id} navigation={navigation} show={show} />}
-          {tplOn ? <Btn small kind="ghost" icon="palette" title={$t('app.screens.PostMedia.use_layout', 'Use this layout')} style={{ marginBottom: S.sm }} onPress={() => call<any>('GET', `/posts/${p.id}/template`).then(t => navigation.navigate('NewPost', { template: t })).catch(e => show(e?.message ?? 'Not available', 'err'))} /> : null}
+          {tplOn ? <Btn small kind="ghost" icon="palette" title={$t('app.screens.PostMedia.use_layout', 'Use this layout')} style={{ marginBottom: S.sm }} onPress={() => call<any>('GET', `/posts/${p.id}/layout`).then(t => navigation.navigate('NewPost', { template: t })).catch(e => show(e?.message ?? 'Not available', 'err'))} /> : null}
           {p.by === me || p.by === 'me' ? <PostKeywords pid={p.id} /> : null}
           <ThoughtLinks p={p} show={show} />
           <PhotoTags p={p} navigation={navigation} show={show} />

@@ -395,6 +395,7 @@ export default function App() {
     startWellbeingNudges();   // R4 reminders the person set themselves
     registerEngine();      // RAJI on the phone: only says the engine is there, nothing is opened or downloaded
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
+    import('./src/lib/safeWord').then(m => m.sendAlarm()).catch(() => {});      // an alarm that still waits for a connection
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
     // After sign-in, token restore or an account switch, fetch the signed-in config at once (the profile's language,
     // per-person switches): otherwise the pre-login config stays until the next refresh or a reload.

@@ -2845,7 +2845,7 @@
     "line": "A place page shows a Street view button that opens street pictures of the spot."
   },
   "travelTrips": {
-    "name": "Trip planner",
+    "name": "Trips page",
     "line": "People get a Trips page where they plan a trip as days with stops."
   },
   "travelWays": {
@@ -2897,7 +2897,7 @@
     "line": "People get one page gathering open jobs, work shifts, skill sessions, collaboration requests and new business leads."
   },
   "vibeCapsule": {
-    "name": "Time capsules",
+    "name": "Time capsules on a post or to myself",
     "line": "People can write a time capsule to themselves or on their own post that stays sealed until the date they pick."
   },
   "vibeCapsulePlace": {
@@ -4033,7 +4033,7 @@
     "line": "Points for orders."
   },
   "shopReviews": {
-    "name": "Reviews",
+    "name": "Product reviews in the shop",
     "line": "Stars and words from buyers."
   },
   "shopRaji": {
@@ -4053,8 +4053,8 @@
     "line": "Stores and delivery people keep money for LoopVib's plans and fees only."
   },
   "shopCash": {
-    "name": "Cash on delivery",
-    "line": "The buyer pays at the door."
+    "name": "Cash on delivery: offered in the shop",
+    "line": "The buyer pays at the door. Also needs payments, money's own cash rule and a highest amount."
   },
   "shopUpi": {
     "name": "UPI",
@@ -4530,8 +4530,8 @@
     "line": "With payments on, people can see and pay this: creator and brand editions. Off: it is hidden and refused; a payment under way is finished."
   },
   "cashDelivery": {
-    "name": "Cash on delivery",
-    "line": "A shop order can be paid in cash at the door, up to the highest amount set by the team."
+    "name": "Cash on delivery: allowed by payments",
+    "line": "Money's own rule: a shop order may be paid in cash at the door, up to the highest amount set by the team. The shop's switch offers it."
   },
   "cashDriver": {
     "name": "Cash to the driver",
@@ -5804,7 +5804,7 @@
     "line": "Everyday words of a state with how to say them, typed by our team. Admin fills them per state."
   },
   "travelGems": {
-    "name": "Hidden gems",
+    "name": "Hidden gems near me",
     "line": "Good places near you that few people have saved yet, from our own map."
   },
   "travelReelPlan": {

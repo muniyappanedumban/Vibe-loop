@@ -8,6 +8,7 @@ import { C, T } from '../theme/tokens';
 import { Card, Btn, Screen, Header, Chip, Field, Row, useToast } from './UI';
 import { t as $t, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
+import { flash } from '../lib/flash';
 import { pageSideOpen } from '../lib/sides';
 
 export function FeedbackPrompt({ app }: { app: 'glow' | 'hush' }) {
@@ -15,7 +16,7 @@ export function FeedbackPrompt({ app }: { app: 'glow' | 'hush' }) {
   useEffect(() => { if (online()) call<{ due: boolean }>('GET', `/feedback/due?app=${app}`).then(r => setDue(r.due)).catch(() => {}); }, [app]);
   const sky = useSkyline(app); const on = sky ? sky.c.accent : C.violet, off = sky ? sky.c.surface2 : C.line, ink = sky ? sky.c.ink : C.ink;   /* the score dots follow the side the card is on */
   if (!due || !pageSideOpen(app)) return null;      // that side is switched off
-  const send = (s: number | null) => call('POST', '/feedback', { app, score: s, note: s ? note : '' }).catch(() => {}).finally(() => (s ? setDone(true) : setDue(false)));
+  const send = (s: number | null) => call('POST', '/feedback', { app, score: s, note: s ? note : '' }).then(() => (s ? setDone(true) : setDue(false)), (e: any) => (s ? flash(e?.message || $t('app.ux6.not_sent', 'Not sent. Try again.'), 'err') : setDue(false)));      // "Thank you" only when it arrived; "Not now" always closes
   if (done) return <Card style={{ marginBottom: 12 }}><Text style={T.body}>Thank you — a person on our team reads these.</Text></Card>;
   return (
     <Card style={{ marginBottom: 12 }}>

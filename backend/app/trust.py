@@ -702,7 +702,7 @@ def staff_seals(show: Literal["all", "on", "soon", "ended", "taken"] = "all", af
     xs = db.execute(q.order_by(S.user_id, S.type).limit(51)).all(); more, xs = len(xs) > 50, xs[:50]
     paid = {(o.user_id, o.type) for o in db.scalars(select(TrustSealOrder).where(TrustSealOrder.user_id.in_([s.user_id for s, _ in xs]), TrustSealOrder.refunded == False))} if xs else set()  # noqa: E712
     state = lambda s: "taken" if s.status == "revoked" else "ended" if not _live(s, now, grace) else "soon" if s.until and s.until < soon else "on"
-    return {"items": [{"userId": s.user_id, "handle": h, "type": s.type, "state": state(s), "from": s.from_at, "until": s.until, "paid": (s.user_id, s.type) in paid, "reason": s.revoked_reason or None} for s, h in xs],
+    return {"items": [{"userId": s.user_id, "handle": h, "type": s.type, "state": state(s), "from": s.from_at, "until": s.until, "paid": (s.user_id, s.type) in paid, "reason": s.revoked_reason or None, "checkId": s.check_id or None} for s, h in xs],
             "next": f"{xs[-1][0].user_id}:{xs[-1][0].type}" if more else None}
 
 @router.post("/admin/trust/seals/{uid}/{t}/revoke")

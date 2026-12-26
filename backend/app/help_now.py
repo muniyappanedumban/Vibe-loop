@@ -53,6 +53,25 @@ def _place(db: Session, u: M.User, lat, lng) -> dict:
     return {"lat": round(lat, 5), "lng": round(lng, 5), "at": M.now_ms()} if lat is not None and lng is not None and allowed(db, u) else {}
 def _tell(db: Session, uid: str, title: str, body: str, ref: str | None = None) -> None: db.add(M.Notice(user_id=uid, kind="safety", title=title, body=body, route="HelpNow", params={"id": ref} if ref else {}))
 
+LOUD_PER_HOUR = 5      # as in Silent Check: the first five in an hour go past every switch, later ones are ordinary pushes
+def _hour(db: Session, uid: str) -> list[dict]: return [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == CALL, M.KV.key.startswith(uid + ":", autoescape=True))) if r.value["from"] > M.now_ms() - 3_600_000]
+def _alarm(db: Session, u: M.User, key: str, who: list[str], title: str, body: str, before: list[dict]) -> list[int]:
+    """In the app, and on the phone past quiet hours and Focus, tried again while it runs."""
+    from .deadletter import duty
+    for i in who: _tell(db, i, title, body, key)
+    return duty(db, u.id, key, "HelpNow", who, title, body, lambda i: sum(i in v["told"] for v in before) < LOUD_PER_HOUR, {"id": key})
+def still(db: Session, key: str, uid: str) -> bool:
+    """Asked before each later try: it runs, this person was told, and nobody blocked the other since."""
+    r = db.get(M.KV, (CALL, key), populate_existing=True); return bool(r and _live(r.value) and uid in r.value["told"] and not _apart(db, uid, key.split(":")[0]))
+def tell_staff(ids, title: str, body: str, loud: bool) -> None:
+    """Staff at work: a private block between them and the one who asks hides no call for help. The words name nobody."""
+    from .push import queue
+    for i in ids: queue(i, "addon", title, body, {"route": "Notifications", "params": {}, "must": True, "staff": True}, force=loud)
+
+def _push(uid: str, title: str, body: str, loud: bool = False, route: str = "HelpNow") -> None:
+    from .push import queue
+    queue(uid, "addon", title, body, {"route": route, "params": {}, "must": True}, force=loud)
+
 def view(db: Session, u: M.User) -> dict:
     s = _set(db, u.id); who = _seen(db, u, [t["id"] for t in s["trusted"]] + s["asks"]); r = _running(db, u.id); d = db.get(ShopDriver, u.id)
     return {"trusted": [{"id": t["id"], "name": who[t["id"]].name, "ok": t["ok"]} for t in s["trusted"] if t["id"] in who], "asks": [{"id": i, "name": who[i].name} for i in s["asks"] if i in who and not _apart(db, u.id, i)], "nearOk": s["nearOk"], "who": {**WHO, **s["who"]}, "driver": bool(d and d.state == "open"),
@@ -79,7 +98,7 @@ def ask(b: AskIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
         if len(s["trusted"]) >= TRUSTED: raise HTTPException(409, f"At most {TRUSTED} people")
         a.value = {**s, "trusted": [*s["trusted"], {"id": o.id, "ok": False}]}; c.value = {**t, "asks": [*[i for i in t["asks"] if i != u.id], u.id][-50:]}
         _tell(db, o.id, "Can I tell you in danger?", f"{u.name} wants you as a trusted person. You say yes or no.")
-    db.flush(); out = view(db, u); db.commit(); return out
+    db.flush(); out = view(db, u); db.commit(); _push(o.id, "Can I tell you in danger?", "Open it to say yes or no"); return out
 @router.delete("/me/help-now/trusted/{uid}")
 def remove(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Always, also with the switch OFF: mine goes, or I stop being somebody's."""
@@ -117,12 +136,16 @@ def start(b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not danger and "lat" not in at: raise HTTPException(409, "We need your place to find somebody near you")
     trusted = [i for i in _seen(db, u, [t["id"] for t in s["trusted"] if t["ok"]]) if not _apart(db, u.id, i)] if danger and who["trusted"] else []
     near = [i for i in (_near(db, u, at) if who["near"] or not danger else []) if i not in trusted]; team = danger and who["team"]
-    key = f"{u.id}:{secrets.token_hex(8)}"; db.add(M.KV(ns=CALL, key=key, value={"kind": b.kind, "from": M.now_ms(), "until": M.now_ms() + B.rule(db, "helpMin") * B.MIN, "told": {**{i: "trusted" for i in trusted}, **{i: "near" for i in near}}, "coming": [], "team": team, **at}))
-    for i in trusted: _tell(db, i, f"{u.name} needs help", "Open it to see where they are. In danger, call 112.", key)
-    for i in near: _tell(db, i, "Somebody near you needs help", f"{first}: {'in danger' if danger else 'the bike broke down'}. Can you come?", key)
-    if team:
-        for i in db.scalars(select(M.User.id).where(M.User.role.in_(("owner", "super_admin", "admin", "ops_admin", "support", "support_manager")), M.User.suspended.is_(False)).limit(50)): db.add(M.Notice(user_id=i, kind="safety", title="Somebody asked for help", body="Open Shop, Help in danger, in the admin", route="Notifications"))
-    db.flush(); out = view(db, u); db.commit(); return out
+    before = _hour(db, u.id); key = f"{u.id}:{secrets.token_hex(8)}"; db.add(M.KV(ns=CALL, key=key, value={"kind": b.kind, "from": M.now_ms(), "until": M.now_ms() + B.rule(db, "helpMin") * B.MIN, "told": {**{i: "trusted" for i in trusted}, **{i: "near" for i in near}}, "coming": [], "team": team, **at}))
+    letters = _alarm(db, u, key, trusted, f"{u.name[:60]} needs help", "Open it to see where they are. In danger, call 112.", before) + _alarm(db, u, key, near, "Somebody near you needs help", f"{first}: {'in danger' if danger else 'the bike broke down'}. Can you come?", before)
+    from .perms import staff_with
+    staff = [x.id for x in staff_with(db, "shop_help.write", "support.write")] if team else []
+    for i in staff: db.add(M.Notice(user_id=i, kind="safety", title="Somebody asked for help", body="Open Shop, Help in danger, in the admin", route="Notifications"))
+    db.flush(); out = view(db, u); db.commit()
+    from . import deadletter, push
+    push._submit(deadletter.now, letters)
+    tell_staff(staff, "Somebody asked for help", "Open Shop, Help in danger, in the admin", len(before) < LOUD_PER_HOUR)
+    return out
 def _end(r: M.KV) -> None: r.value = {k: r.value[k] for k in ("kind", "from", "until", "told", "coming", "team")} | {"end": M.now_ms()}
 
 class At(BaseModel): lat: float = Field(ge=-90, le=90); lng: float = Field(ge=-180, le=180)
@@ -135,11 +158,14 @@ def place(b: At, u: M.User = Depends(write_limit("live_location_move")), db: Ses
     at = _place(db, u, b.lat, b.lng); r.value = {k: v for k, v in r.value.items() if k not in ("lat", "lng", "at")} | at; db.commit(); return {"live": bool(at)}
 @router.post("/me/help-now/stop")
 def stop(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Always, also with the switch OFF."""
+    """Always, also with the switch OFF. It is taken back as loudly as it came."""
+    told: list[str] = []; first = u.name.split(' ')[0]; calls = _hour(db, u.id)
     if r := _running(db, u.id):
         r = kv_lock(db, CALL, r.key); told = list(r.value["told"]); _end(r)
-        for i in told: _tell(db, i, f"{u.name.split(' ')[0]} is fine now", "They ended the call for help.")
-    db.commit(); return {"running": None}
+        for i in told: _tell(db, i, f"{first} is fine now", "They ended the call for help.")
+    db.commit()
+    for i in told: _push(i, f"{first} is fine now", "They ended the call for help.", sum(i in v["told"] for v in calls) <= LOUD_PER_HOUR)
+    return {"running": None}
 
 def _told(db: Session, hid: str, u: M.User) -> tuple[M.KV, M.User]:
     r = db.get(M.KV, (CALL, hid)); who = db.get(M.User, hid.split(":")[0]) if r else None
@@ -158,8 +184,11 @@ def look(hid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
 def come(hid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r, who = _told(db, hid, u); r = kv_lock(db, CALL, hid)
     if not _live(r.value): raise HTTPException(409, "It is over. They are fine, or the time has ended")
-    if u.id not in r.value["coming"]: r.value = {**r.value, "coming": [*r.value["coming"], u.id]}; _tell(db, who.id, f"{u.name.split(' ')[0]} is coming", "They see where you are now."); db.flush()
-    out = card(db, r, who, u); db.commit(); return out
+    new = u.id not in r.value["coming"]
+    if new: r.value = {**r.value, "coming": [*r.value["coming"], u.id]}; _tell(db, who.id, f"{u.name.split(' ')[0]} is coming", "They see where you are now."); db.flush()
+    out = card(db, r, who, u); db.commit()
+    if new: _push(who.id, "New message", "Open LoopVib to see it")      # whoever stands next to them may read their locked screen: nothing about help
+    return out
 
 def sweep(db: Session) -> int:
     """The time is over: the place goes. A month later the row does."""

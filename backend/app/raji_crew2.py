@@ -122,7 +122,7 @@ def run_due(db: Session, now: int | None = None) -> int:
             if wd not in p["days"] or hr != p["hour"] or p.get("last") == day or p["skill"] not in mine: continue
             out = run_steps(db, u, mine[p["skill"]]["steps"]); p["last"] = day; done += 1
             rr = kv_lock(db, NS, f"sched:runs:{uid}", {"items": []}); rr.value = {"items": ([{"plan": p["id"], "name": p["name"], "at": now, "steps": out}] + list((rr.value or {}).get("items") or []))[:30]}
-            db.add(M.Notice(user_id=uid, kind="raji", title="RAJI finished a skill", body=p["name"][:120], route="RjiAi", params={"open": "RajiCrew", "tab": "schedule"}))
+            db.add(M.Notice(user_id=uid, kind="rji", title="RAJI finished a skill", body=p["name"][:120], route="RjiAi", params={"open": "RajiCrew", "tab": "schedule"}))
         row.value = {"items": items}; db.commit()
     return done
 
