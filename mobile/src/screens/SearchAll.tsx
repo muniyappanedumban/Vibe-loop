@@ -5,12 +5,12 @@ import { SkyTop } from '../lift/look';
 import { PromoSlot } from '../components/PromoSlot';
 import { glowShown } from '../lib/sides';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
-import { Screen, Header, Card, Chip, Row, useToast, KeptReset } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, useToast, KeptReset, IconBtn } from '../components/UI';
 import { useKept } from '../lib/recovery';
-import { C, S, T, TAP44 } from '../theme/tokens';
+import { C, S, T } from '../theme/tokens';
 import { resultRoute } from '../lib/searchRoute';
 import { useSkyline } from '../theme/skylineHooks';
 import { searchLook } from '../lib/searchSkyline';
@@ -117,7 +117,7 @@ export function SearchAll({ navigation, route }: any) {
       {err ? <Card style={{ marginBottom: S.md }}><Text style={T.small}>{err}</Text><Chip label={$t(K + 'retry', 'Try again')} onPress={() => { setErr(''); setTries(n => n + 1); }} /></Card> : null}
       {q.trim() && sugg.length && !(noneHelp && d && !cats.length) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{sugg.map(x => <Chip key={'s' + x.kind + x.text} label={x.text} onPress={() => setQ(x.text)} />)}</View> : null}
       {!q.trim() && mine.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{mine.map(r => oneOff ? <View key={'r' + r} style={{ flexDirection: 'row', alignItems: 'center' }}><Chip label={r} onPress={() => setQ(r)} /><Pressable onPress={() => dropOne(r)} hitSlop={6} accessibilityRole="button" accessibilityLabel={$t('app.screens.Connect.remove_recent', 'Remove {q} from recent searches').replace('{q}', r)} style={TAP44}><Icon name="close" size={14} color={C.inkSoft} /></Pressable></View> : <Chip key={'r' + r} label={r} onPress={() => setQ(r)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{mine.map(r => oneOff ? <View key={'r' + r} style={{ flexDirection: 'row', alignItems: 'center' }}><Chip label={r} onPress={() => setQ(r)} /><IconBtn name="close" size={32} label={$t('app.screens.Connect.remove_recent', 'Remove {q} from recent searches').replace('{q}', r)} onPress={() => dropOne(r)} /></View> : <Chip key={'r' + r} label={r} onPress={() => setQ(r)} />)}</View>
         <Chip label={$t(K + 'clear', 'Clear history')} onPress={clearAll} /></Card> : null}
       {!q.trim() && trend.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}

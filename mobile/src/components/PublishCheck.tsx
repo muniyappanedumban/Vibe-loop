@@ -37,7 +37,7 @@ export function PublishCheck({ open, facts, busy, progress, onPost, onClose }: {
       <ScrollView style={{ flexGrow: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 8 }} accessible accessibilityLabel={`${$t(K + 'as', 'Posting as')}: ${facts.asName}`}>
           <Avatar name={facts.asName} hue={facts.asHue} size={36} />
-          <View style={{ flex: 1 }}><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'as', 'Posting as')}</Text><Text style={[T.body, { color: C.ink, fontWeight: '700' }]} numberOfLines={1}>{facts.asName}{facts.asHandle ? `  @${facts.asHandle}` : ''}</Text></View>
+          <View style={{ flex: 1 }}><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'as', 'Posting as')}</Text><Text style={[T.body, { color: C.ink, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{facts.asName}{facts.asHandle ? `  @${facts.asHandle}` : ''}</Text></View>
         </View>
         <Line icon="eye" label={$t(K + 'who', 'Who sees it')} value={facts.who} />
         <Line icon="clock" label={$t(K + 'when', 'When')} value={facts.when} />

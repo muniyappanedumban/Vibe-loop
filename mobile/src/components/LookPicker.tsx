@@ -71,7 +71,7 @@ export function LookPicker({ uri, hue = 220, kind = 'photo', value, onPick, stre
         <View style={{ width: 64, height: 80, borderRadius: 14, overflow: 'hidden', borderWidth: 2, borderColor: on ? (dark ? '#fff' : C.violet) : 'transparent' }}>
           {n !== undefined && tiles ? <Image source={{ uri: tiles.uri }} accessible={false} style={{ position: 'absolute', width: 60 * tiles.cols, height: 76 * tiles.rows, left: -60 * (n % tiles.cols), top: -76 * Math.floor(n / tiles.cols) }} resizeMode="stretch" /> : <Media uri={x.art ? from?.uri : uri} hue={hue} lens={x.art ? 'none' : x.key} h={76} radius={12} city="CITY" />}
           {x.locked ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Icon name="lock" size={16} color="#fff" /></View> : null}</View>
-        <Text style={{ color: ink, opacity: on ? 1 : 0.75, fontSize: vfs(11), fontWeight: on ? '800' : '500', marginTop: S.xs }} numberOfLines={1}>{x.name}</Text></Pressable>; })}
+        <Text style={{ color: ink, opacity: on ? 1 : 0.75, fontSize: vfs(11), fontWeight: on ? '800' : '500', marginTop: S.xs }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.name}</Text></Pressable>; })}
     </ScrollView>
     {onStrength && base !== 'none' ? <View style={{ paddingHorizontal: dark ? S.lg : 0 }}><SlideBar dark={dark} label={$t('app.components.LookPicker.strength', 'Strength')} min={20} max={100} step={5} value={Math.round((strength ?? 1) * 100)} onChange={v => onStrength(v / 100)} /></View> : null}
     {open && from ? <ArtSheet pic={from} list={arts as ArtItem[]} start={open} onClose={() => setOpen(null)} onUse={p => { setOpen(null); art!.onMade(p); }} /> : null}

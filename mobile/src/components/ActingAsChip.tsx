@@ -49,8 +49,8 @@ export function ActingAsChip({ navigation, side = 'glow', compact }: { navigatio
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 4, paddingRight: 12, borderRadius: 22, backgroundColor: P.surface, borderWidth: 1, borderColor: P.line, opacity: pressed ? 0.7 : 1, maxWidth: '100%' })}>
         <Avatar name={a.name} hue={a.hue} size={30} uri={a.avatar} />
         <View style={{ flexShrink: 1 }}>
-          <Text style={[T.small, { color: P.ink, fontWeight: '700' }]} numberOfLines={1}>{label}</Text>
-          {a.handle ? <Text style={[T.tiny, { color: P.inkSoft }]} numberOfLines={1}>{a.kind === 'creator' ? $t(K + 'creator_profile', 'Creator profile') + ' · ' : ''}@{a.handle}</Text> : null}
+          <Text style={[T.small, { color: P.ink, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label}</Text>
+          {a.handle ? <Text style={[T.tiny, { color: P.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{a.kind === 'creator' ? $t(K + 'creator_profile', 'Creator profile') + ' · ' : ''}@{a.handle}</Text> : null}
         </View>
         <Icon name="chevron" size={14} color={P.inkSoft} />
       </Pressable>
