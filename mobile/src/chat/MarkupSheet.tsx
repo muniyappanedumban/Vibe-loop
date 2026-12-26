@@ -1,6 +1,7 @@
 // L1706: draw on a photo before sending it in a chat (features.chatMarkup, OFF). The R187 drawing box (DrawPad) lies over the whole
 // photo; "Send with drawing" uploads the photo, the server burns the strokes in (POST /media/markup, the export renderer) and the
 // copy comes back as a local file, so the chat's usual send, offline queue and progress stay the same. "Send as is" skips it.
+import { madeFrom } from '../lib/mineMark';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,11 +32,11 @@ export async function fetchCopy(url: string): Promise<PickedPhoto> {
   const name = `drawn-${Date.now()}.jpg`;
   if (Platform.OS === 'web') {
     const r = await fetch(apiUrl + url, { headers }); if (!r.ok) throw new Error($t('app.chat.MarkupSheet.failed', 'The drawing could not be added. Try again.'));
-    const b = await r.blob(); return { uri: URL.createObjectURL(b), name, mime: 'image/jpeg', size: b.size };
+    const b = await r.blob(); return { uri: madeFrom(URL.createObjectURL(b), url), name, mime: 'image/jpeg', size: b.size };
   }
   const { File, Directory, Paths } = require('expo-file-system');
   const f = await File.downloadFileAsync(apiUrl + url, new Directory(Paths.cache), { headers });
-  return { uri: f.uri, name, mime: 'image/jpeg', size: f.size ?? undefined };
+  return { uri: madeFrom(f.uri, url), name, mime: 'image/jpeg', size: f.size ?? undefined };
 }
 
 /** Resolves with the photo to send (drawn on, or as it was), or null when the person cancels. */

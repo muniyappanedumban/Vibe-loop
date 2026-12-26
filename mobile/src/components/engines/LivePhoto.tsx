@@ -1,5 +1,6 @@
 // The live engines (owner 26 Dec 2026, all OFF; backend app/engines27.py and app/live_page.py). One page for all of them: our own server gives the drawing page, a locked web view
 // (phones) or frame (web app) shows it, and the person's photo is handed to it on the phone. The photo is not uploaded; the finished picture goes to Create and nothing is posted by itself.
+import { madeFrom } from '../../lib/mineMark';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, Text, View, useWindowDimensions } from 'react-native';
 import { useSession } from '../../lib/api';
@@ -44,9 +45,11 @@ const words = (): Record<string, string> => ({
 /** The picked photo as text for the page, not larger than it needs. */
 async function asText(f: { uri: string; width?: number; height?: number; name?: string }, most = 1600): Promise<string> {
   if (f.name?.startsWith(MINE)) { if (f.uri.startsWith('data:image/png')) return f.uri; if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); return `data:image/png;base64,${await F.readAsStringAsync(f.uri, { encoding: 'base64' })}`; } }      // my own avatar keeps its see-through background: the page cuts along it
-  const p = await bakeFrag(f.uri, f.width ?? 0, f.height ?? 0, PLAIN, {}, most); if (p.uri.startsWith('data:')) return p.uri;
-  const F: any = await import('expo-file-system/legacy'); const b = await F.readAsStringAsync(p.uri, { encoding: 'base64' }); F.deleteAsync(p.uri, { idempotent: true }).catch(() => {}); return `data:image/jpeg;base64,${b}`;
+  const p = await bakeFrag(f.uri, f.width ?? 0, f.height ?? 0, PLAIN, {}, most); if (p.uri.startsWith('data:')) return p.uri;      // bakeFrag has noted what is in it
+  const F: any = await import('expo-file-system/legacy'); const b = await F.readAsStringAsync(p.uri, { encoding: 'base64' }); F.deleteAsync(p.uri, { idempotent: true }).catch(() => {}); return madeFrom(`data:image/jpeg;base64,${b}`, p.uri);
 }
+/** Every picture that the page was given, however deep it lies. */
+const inPage = (x: unknown): string[] => (typeof x === 'string' ? (x.startsWith('data:') ? [x] : []) : x && typeof x === 'object' ? Object.values(x).flatMap(inPage) : []);
 async function asPlace(data: string, name: string): Promise<string> { if (Platform.OS === 'web') return data; const F: any = await import('expo-file-system/legacy'); const to = `${F.cacheDirectory}${name}`; await F.writeAsStringAsync(to, data.slice(data.indexOf(',') + 1), { encoding: 'base64' }); return to; }
 
 /** Made around a sound: a button offers it, it starts silent. The value is the switch of the engine itself that must be on, '' = none. */
@@ -75,8 +78,8 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
     if (m.act) { act.current?.(m.act, m.val!); return; }
     if (m.err) { free(); setErr(m.err === 'photo' ? $t(K + 'bad_photo', 'This photo could not be opened. Try another one.') : m.err === 'clip' ? $t(K + 'no_clip', 'This phone could not save a clip. The picture still works.') : cant()); return; }
     try {
-      if (m.shot) { const uri = await asPlace(m.shot, `live-${Date.now()}.jpg`); free(); if (live.current) await toCreate(navigation, { uri, w: m.w ?? 1080, h: m.h ?? 1440 }, engine); }
-      if (m.clip) { const name = `live-${Date.now()}.mp4`, uri = await asPlace(m.clip, name); free(); if (live.current) navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri, name, mime: 'video/mp4', kind: 'video', width: m.w, height: m.h, durationSec: m.sec }] } }, { pop: true }); }
+      if (m.shot) { const uri = madeFrom(await asPlace(m.shot, `live-${Date.now()}.jpg`), ...inPage(picture.current)); free(); if (live.current) await toCreate(navigation, { uri, w: m.w ?? 1080, h: m.h ?? 1440 }, engine); }
+      if (m.clip) { const name = `live-${Date.now()}.mp4`, uri = madeFrom(await asPlace(m.clip, name), ...inPage(picture.current)); free(); if (live.current) navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri, name, mime: 'video/mp4', kind: 'video', width: m.w, height: m.h, durationSec: m.sec }] } }, { pop: true }); }
     } catch { free(); if (live.current) setErr(cant()); }
   }, [engine, first, me?.handle, navigation, say, run]);
   useEffect(() => { if (Platform.OS !== 'web') return; const W: any = globalThis; const f = (e: any) => { if (e.source === frame.current?.contentWindow) on(e.data); }; W.addEventListener('message', f); return () => W.removeEventListener('message', f); }, [on]);

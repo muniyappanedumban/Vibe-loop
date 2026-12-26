@@ -139,7 +139,8 @@ def picture(b: PictureIn, u: M.User = Depends(write_limit("pref")), db: Session 
     """The page of the avatar has just uploaded a picture of it: that one file is marked, so a post with it says so (ai_label.py). Only a file of one's own."""
     ready(db, u); mid = b.url.split("/")[-1].split(".")[0]; m = db.get(M.MediaFile, mid)
     if not m or m.owner_id != u.id: raise HTTPException(404, "Not found")
-    kv_put(db, K.NS_PICTURE, mid, {"by": u.id, "at": M.now_ms()}); db.commit(); return {"ok": True}
+    from .avatar_use import AVATAR, mark, marks
+    mark(db, u.id, mid, AVATAR, *marks(db, [mid])); db.commit(); return {"ok": True}      # what the file already says stays
 
 
 @router.delete("/me/avatar")

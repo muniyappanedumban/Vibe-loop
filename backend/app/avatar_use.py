@@ -142,6 +142,21 @@ def pass_on(db: Session, uid: str, mid: str, *sources) -> None:
     if (ids := {mid_of(x) for x in sources if isinstance(x, str) and x}) and (got := marks(db, ids)): mark(db, uid, mid, *got, *marks(db, [mid]))
 
 
+def used_in(db: Session, uid: str, ids) -> bool:
+    """The phone put a picture together itself and says which kept files are in it: is one of them made by a machine? Only files this person may open count, and
+    the caller tells nobody: an id of somebody else's private file does nothing and says nothing."""
+    from . import media_scope as MS
+    from .routes_media import is_paid
+    for m in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_({str(i) for i in ids or []}))).all() if ids else []:
+        if not marks(db, [m.id]): continue
+        if m.owner_id == uid: return True
+        if m.view_once or m.kind == "sealed" or m.scan_status != "clean": continue
+        if m.public and not is_paid(db, m.id):
+            if MS.is_open(db, m) or MS.may_view(db, m, uid): return True
+        elif db.scalar(select(M.Conv.id).join(M.MediaGrant, M.MediaGrant.conv_id == M.Conv.id).where(M.MediaGrant.media_id == m.id, M.has_member(M.Conv.members, uid)).limit(1)): return True
+    return False
+
+
 def mid_of(url: str) -> str: return str(url).split("/")[-1].split("?")[0].split(".")[0]
 
 
