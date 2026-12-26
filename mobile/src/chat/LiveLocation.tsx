@@ -130,6 +130,6 @@ export function LiveShareHost() {
       {n > 1 ? <CBtn small kind="ghost" title={open ? $t(K + 'close', 'Close') : $t(K + 'who_sees', 'Who sees it')} onPress={() => setOpen(!open)} /> : null}
       <CBtn small title={n > 1 ? $t(K + 'stop_all', 'Stop all') : $t(K + 'stop_short', 'Stop')} onPress={stop} /></View>
     {open && n > 1 ? <CCard style={{ width: '94%', maxWidth: 420, marginTop: S.xs, gap: S.sm }}>{list.map(s => { const name = (shown(s.convId) ? convs.find(c => c.id === s.convId)?.title : null) ?? $t(K + 'a_chat', 'A chat'); return (
-      <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><View style={{ flex: 1, minWidth: 0 }}><Text style={ct.h3} numberOfLines={1}>{name}</Text><Text style={ct.small}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(s.until))}</Text></View>
+      <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><View style={{ flex: 1, minWidth: 0 }}><Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text><Text style={ct.small}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(s.until))}</Text></View>
         <CBtn small kind="ghost" title={$t(K + 'stop_short', 'Stop')} onPress={() => one(s.id)} /></View>); })}</CCard> : null}</View>;
 }
