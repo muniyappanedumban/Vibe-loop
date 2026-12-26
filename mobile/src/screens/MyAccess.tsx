@@ -68,7 +68,7 @@ function WalletBody() {
       {!w.history.length ? <Text style={T.body}>Nothing added or used yet.</Text>
         : <Card style={ml?.card}>{w.history.map(e => { const l = walletLine(e); return <Row key={e.id} icon={e.kind === 'credit' ? 'plus' : e.kind === 'expire' ? 'clock' : 'cash'} title={l.title} sub={l.sub} />; })}</Card>}
       {more ? <Btn kind="ghost" title={busy ? $t('app.loading', 'Loading…') : $t('app.wallet.older', 'Older')} disabled={busy} onPress={() => load(w.history[w.history.length - 1]?.at)} style={{ marginTop: S.sm }} /> : null}
-      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+      {err ? <LoadState err={err} onRetry={() => load()} /> : null}
     </>}
   </Screen>;
 }

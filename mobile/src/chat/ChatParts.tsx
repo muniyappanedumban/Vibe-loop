@@ -11,6 +11,7 @@ import { itemId, useCatalogOn } from '../lib/catalog10k';
 import { t as $t, useConfig } from '../lib/config';
 import { pickMedia, uploadPicked } from '../lib/media';
 import { useGet } from '../lib/useGet';
+import { Again } from './Again';
 import { ago } from '../lib/util';
 import { S } from '../theme/tokens';
 
@@ -93,12 +94,12 @@ const did = (x: Did) => { const off = /^0 /.test(x.detail ?? '');      // 0 minu
 const long = (x: Did) => ['muted', 'restricted', 'keywords'].includes(x.action) && !/^0 /.test(x.detail ?? '') ? x.detail : '';
 /** Group info, for its admins: who muted whom and when. */
 export function GroupLog({ cid, members, admin }: { cid: string; members: { id: string; name: string }[]; admin: boolean }) {
-  const on = useCatalogOn(itemId(30, 10, 1), 'hush') && admin; const [open, setOpen] = useState(false); const { d, err } = useGet<{ items: Did[] }>(on && open ? `/conv/${cid}/group/modlog` : null);
+  const on = useCatalogOn(itemId(30, 10, 1), 'hush') && admin; const [open, setOpen] = useState(false); const { d, err, load } = useGet<{ items: Did[] }>(on && open ? `/conv/${cid}/group/modlog` : null);
   if (!on) return null;
   const who = (id?: string | null) => id ? members.find(m => m.id === id)?.name ?? $t(K + 'left', 'Someone who left') : '';
   return <CCard style={{ marginBottom: 10 }}>
     <CRow icon="clock" title={$t(K + 'log', 'What admins did here')} onPress={() => setOpen(v => !v)} />
-    {open ? err ? <Text style={ct.small}>{err}</Text> : !d ? <Text style={ct.small}>{$t(K + 'loading', 'Loading…')}</Text>
+    {open ? err ? <Again text={err} onPress={load} /> : !d ? <Text style={ct.small}>{$t(K + 'loading', 'Loading…')}</Text>
       : d.items.length ? d.items.slice(0, 50).map((x, i) => <CRow key={i} title={`${who(x.by)} ${did(x)} ${who(x.target)}`.trim()} sub={[long(x), ago(x.at)].filter(Boolean).join(' · ')} />)
       : <Text style={ct.small}>{$t(K + 'log_none', 'Nothing yet.')}</Text> : null}
   </CCard>;

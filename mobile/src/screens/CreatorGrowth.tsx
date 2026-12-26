@@ -35,10 +35,10 @@ export function GuideList({ navigation, route }: any) {
   const mode = useMode(route); const section = String(route?.params?.section ?? 'learningCentre'); const cfg = useCfg();
   const key = ({ growth: 'learningCentre', video: 'videoGuide', captions: 'captionGuide', algorithm: 'algorithmGuide', ads: 'adsGuide' } as Record<string, string>)[section] ?? 'learningCentre';
   const on = sectionOn(cfg, mode, key); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState('');
-  useEffect(() => { if (on && online()) call<any>('GET', `/learn/guides?module=${mode}&section=${section}`).then(r => setItems(r?.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }, [on, mode, section]);
+  const load = () => { if (!on || !online()) return; setErr(''); call<any>('GET', `/learn/guides?module=${mode}&section=${section}`).then(r => setItems(r?.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }; useEffect(load, [on, mode, section]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.guides", "Guides")} />;
   return <Screen><View testID="guide-list"><Header title={$t("app.screens.CreatorGrowth.guides", "Guides")} sub={$t("app.screens.CreatorGrowth.written_by_the_vibeloop_team", "Written by the LoopVib team")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {err ? <LoadState err={err} onRetry={load} /> : null}
     {items && !items.length ? <LoadState empty={$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")} /> : null}
     {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text><Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
   </View></Screen>;
@@ -47,11 +47,11 @@ export function GuideList({ navigation, route }: any) {
 /** No post chosen yet: the person's own newest posts, one tap to the numbers of each. */
 function PickPost({ mode, against }: { mode: 'hush' | 'glow'; against?: string }) {
   const navigation = useNavigation<any>(); const me = useSession(x => x.activeId); const [own, setOwn] = useState<{ id: string; text?: string; at: number; mediaKind?: string | null }[] | null>(null); const [err, setErr] = useState('');
-  useEffect(() => { if (me && online()) call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => setOwn(r.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }, [me]);
+  const load = () => { if (!me || !online()) return; setErr(''); call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => setOwn(r.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }; useEffect(load, [me]);
   const day = (at: number) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const kind = (k?: string | null) => (k === 'video' ? $t("app.components.SaveMedia.video", "Video") : k === 'image' ? $t("app.components.SaveMedia.photo", "Photo") : $t("app.screens.CreatorLearn.drop", "Drop"));
   return <Screen><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={against ? $t("app.screens.CreatorGrowth.pick_other", "Choose the post to compare with") : $t("app.screens.CreatorGrowth.pick_post", "Choose a post to see its numbers")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {err ? <LoadState err={err} onRetry={load} /> : null}
     {own && !own.length ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.no_posts", "You haven't posted yet.")}</Text> : null}
     {own?.length ? <Card>{own.filter(p => p.id !== against).slice(0, 20).map(p => <Row key={p.id} icon="chart" title={(p.text ?? '').split('\n')[0].slice(0, 60) || kind(p.mediaKind)} sub={day(p.at)} onPress={() => against ? navigation.replace('ReachWindows', { postId: against, other: p.id, mode }) : navigation.push('ReachWindows', { postId: p.id, mode })} />)}</Card> : null}
   </Screen>;
@@ -59,17 +59,17 @@ function PickPost({ mode, against }: { mode: 'hush' | 'glow'; against?: string }
 
 /** Two of the person's own posts side by side, at the same age (features.comparePosts, OFF). The numbers are the ones Analytics shows for each. */
 function TwoPosts({ ids }: { ids: [string, string] }) {
-  const me = useSession(x => x.activeId); const [d, setD] = useState<WinRow[][] | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [w, setW] = useState<Win | null>(null); const [err, setErr] = useState(''); const [start, setStart] = useState<(number | undefined)[]>([]);
+  const me = useSession(x => x.activeId); const [d, setD] = useState<WinRow[][] | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [w, setW] = useState<Win | null>(null); const [err, setErr] = useState(''); const [start, setStart] = useState<(number | undefined)[]>([]); const [nth, setNth] = useState(0);
   useEffect(() => { if (!online()) return; let live = true;
     Promise.all(ids.map(i => call<{ windows: WinRow[]; opening?: OpeningResult }>('GET', `/posts/${encodeURIComponent(i)}/insights`))).then(r => { if (live) { const x = r.map(y => y.windows); setD(x); setStart(r.map(y => y.opening?.stayed)); setW(sameAge(x[0], x[1])); } }).catch(e => { if (live) setErr(e?.message ?? 'Could not load'); });
     if (me) call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => { if (live) setNames(Object.fromEntries((r.items ?? []).map((p: any) => [p.id, (p.text ?? '').split('\n')[0].slice(0, 40)]))); }).catch(() => undefined);
-    return () => { live = false; }; }, [ids[0], ids[1], me]);
+    return () => { live = false; }; }, [ids[0], ids[1], me, nth]);
   const at = (i: 0 | 1) => d?.[i].find(x => x.label === w); const a = at(0), b = at(1); const both = WINDOWS.filter(x => d?.every(y => y.some(r => r.label === x && r.reached)));
   const cell = (v: any, win: boolean) => <Text style={[T.body, { flex: 1, textAlign: 'right', fontWeight: win ? '800' : '400' }]}>{showCount(v)}</Text>;
   const line = (l: string, x: any, y: any) => { const m = more(x, y); return <View style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(6) }}><Text style={[T.body, { flex: 1.3 }]}>{l}</Text>{cell(x, m === 'a')}{cell(y, m === 'b')}</View>; };
   const name = (i: 0 | 1) => names[ids[i]] || `${$t("app.screens.CreatorGrowth.post_n", "Post")} ${i + 1}`;
   return <Screen><View testID="two-posts"><Header title={$t("app.screens.CreatorGrowth.compare", "Compare two posts")} sub={$t("app.screens.CreatorGrowth.compare_sub", "Both at the same age")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {err ? <LoadState err={err} onRetry={() => { setErr(''); setNth(n => n + 1); }} /> : null}
     {d && !w ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.too_new", "One of these posts is too new. Look again 15 minutes after it was posted.")}</Text> : null}
     {both.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{both.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View> : null}
     {a && b ? <Card><View style={{ flexDirection: 'row', gap: 8, paddingBottom: vsp(6) }}><View style={{ flex: 1.3 }} />{([0, 1] as const).map(i => <Text key={i} numberOfLines={2} style={[T.small, { flex: 1, textAlign: 'right' }]}>{name(i)}</Text>)}</View>

@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CNotReady, CRow, CSegmented, useCToast, ct } from '../ui';
+import { Again } from '../Again';
 import { CC } from '../theme';
 import { S } from '../../theme/tokens';
 import { call } from '../../lib/api';
@@ -49,7 +50,7 @@ export function BizInboxChat({ navigation, route }: any) {
   const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [pick, setPick] = useState(false); const [log, setLog] = useState<Log[] | null>(null); const [older, setOlder] = useState<Line[]>([]); const [more, setMore] = useState<boolean | null>(null);
   const load = useCallback(() => { if (!on) return; call<One>('GET', `/biz-inbox/${id}`).then(x => { setD(x); setNo(null); }).catch(e => { setNo(said(e)); if (e?.status === 404 || e?.status === 403) setD(null); }); call<Box>('GET', '/biz-inbox').then(setBox).catch(() => {}); }, [on, id]);
   useFocusEffect(useCallback(() => { load(); const h = setInterval(load, 10_000); return () => clearInterval(h); }, [load]));
-  if (!on || !d) return <CScreen><CHeader title={$t('app.chat.BizInbox.title', 'Team inbox')} /><Text style={ct.small}>{no ?? $t('app.chat.BizInbox.loading', 'Loading…')}</Text></CScreen>;
+  if (!on || !d) return <CScreen><CHeader title={$t('app.chat.BizInbox.title', 'Team inbox')} />{no ? <Again text={no} onPress={load} /> : <Text style={ct.small}>{$t('app.chat.BizInbox.loading', 'Loading…')}</Text>}</CScreen>;
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); load(); } catch (e) { show(said(e), true); } finally { setBusy(false); } };
   const mine = d.assignee?.id === box?.me; const taken = !!d.assignee && !mine; const give = (userId: string | null) => run(async () => { await call('POST', `/biz-inbox/${id}/assign`, { userId }); setPick(false); });
   const seen = new Set(d.messages.map(m => m.id)); const all = [...older.filter(m => !seen.has(m.id)), ...d.messages];

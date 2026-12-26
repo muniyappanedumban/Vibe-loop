@@ -150,7 +150,7 @@ function Activity() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: vsp(8) }}>
         {['', 'tip', 'gift', 'membership', 'digital', 'refund', 'payout', 'adjustment'].map(k => <Chip key={k || 'all'} label={k ? KIND_LABEL[k] : 'All'} active={kind === k} onPress={() => setKind(k)} />)}
       </ScrollView>
-      {err ? <Text style={{ color: C.danger }}>{err}</Text> : null}
+      {err ? <LoadError msg={err} onRetry={() => load(items.length ? next : null)} /> : null}
       {items.map(e => (
         <Card key={e.id} style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

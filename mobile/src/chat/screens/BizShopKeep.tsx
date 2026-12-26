@@ -4,6 +4,7 @@ import { usePayShown } from '../../lib/payShown';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { CBtn, CCard, CChip, CHeader, CInput, CRow, CScreen, CSegmented, CToggleRow, ct, useCToast } from '../ui';
+import { Again } from '../Again';
 import { CC } from '../theme';
 import { pickMedia } from '../media';
 import { When } from '../../screens/MyPlans';
@@ -69,7 +70,7 @@ export function BizOrders({ navigation }: any) {
   const older = async () => { if (!d || busy) return; setBusy(true); try { const r = await call<{ items: Row[]; more: boolean }>('GET', `/me/biz-orders?side=${side}&before=${d.items[d.items.length - 1].at}`); setD({ items: [...d.items, ...r.items], more: r.more }); } catch (e) { show(failed(e), true); } setBusy(false); };
   return <View style={{ flex: 1 }}><CScreen><CHeader title={$t('app.chat.BizOrders.title', 'Orders and bookings')} />
     <CSegmented value={side} onChange={setSide} style={{ marginBottom: S.md }} options={[{ key: 'shop', label: $t('app.chat.BizOrders.from_customers', 'From customers') }, { key: 'buyer', label: $t('app.chat.BizOrders.mine', 'Mine') }]} />
-    {!d ? <Text style={ct.small}>{no ?? loading()}</Text> : !d.items.length ? <Text style={ct.small}>{$t('app.chat.BizOrders.empty', 'Nothing here yet.')}</Text> : null}
+    {!d ? no ? <Again text={no} onPress={() => { void load(side); }} /> : <Text style={ct.small}>{loading()}</Text> : !d.items.length ? <Text style={ct.small}>{$t('app.chat.BizOrders.empty', 'Nothing here yet.')}</Text> : null}
     {d?.items.map(x => <CCard key={x.id} style={{ marginBottom: S.sm }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={[ct.h3, { flex: 1 }]}>{x.with ?? $t('app.chat.BizOrders.left', 'Someone who left')}</Text><Text style={[ct.small, { fontWeight: '700' }]}>{orderWord(x.status, $t)}</Text></View>
       <Text style={ct.small}>{x.kind === 'booking' && x.when ? `${$t('app.chat.BizOrders.booking', 'Booking')} · ${whenText(x.when)}` : `${x.items.map(i => `${i.qty} × ${i.title}`).join(', ')} · ${rupeesOf(x.total) ?? ''}`}</Text>
