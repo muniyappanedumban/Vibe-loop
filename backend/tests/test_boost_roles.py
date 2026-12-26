@@ -168,6 +168,8 @@ def _doors(root):
 # The shop and our own apps (16 Dec), read by vibeloop9: a store isn't a business account. Every route with a store asks shop_base.store_of (its owner or the role the owner gave, the same 404
 # for everybody else), or shop_print.store_for / shop_base.store_open for a customer; a buyer's or a driver's own order, booking, parcel or job is found by their own id. Media files are opened by media_scope's rules.
 SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home/requests/{bid}/{word}", 
+    # money sent to a store (vl15, 27 Dec): shop_base.store_of with the "accounts" role first; one store's own payments and questions
+    "money_sending.py:store_sent /shop/stores/{sid}/money/sent", "money_sending.py:store_statement /shop/stores/{sid}/money/statement", "money_sending.py:store_ask /shop/stores/{sid}/money/ask",
     # home services (vibeloop8): _ours lets in only the two sides of that visit, the store side through store_of; the helper's own page asks store_of for "manager"
     "home_services.py:gate_pass /home/bookings/{bid}/pass", "home_services.py:move /home/bookings/{bid}/{step}", "home_services.py:one /home/bookings/{bid}", "home_services.py:page /home/stores/{sid}", "home_services.py:put_page /home/stores/{sid}", "home_services.py:receipt /home/bookings/{bid}/receipt",
     
