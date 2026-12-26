@@ -12,6 +12,7 @@
     "react/set-state-in-effect": "off",
     "react/use-memo": "off",
     "no-control-regex": "off",
+    "no-misleading-character-class": ["warn", { "allowEscape": true }],
     "no-unused-expressions": "off",
     "no-useless-escape": "off",
     "unicorn/no-new-array": "off",

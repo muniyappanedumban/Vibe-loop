@@ -33,5 +33,5 @@ def self_test():
 
 if __name__ == "__main__":
     self_test(); base, head = (rows(json.load(open(p))) for p in sys.argv[1:3]); found = new(base, head)
-    for r in found: print(f"::error file={os.path.relpath(r['filename'])},line={r['location']['row']}::{r['code']}: {r['message']}")
+    for r in found: at = f"{os.path.relpath(r['filename'])}"; row = r["location"]["row"]; print(f"::error file={at},line={row}::{at}:{row} {r['code']}: {r['message']}")      # the log shows only the words after ::
     print(f"lint: {len(base)} before, {len(head)} now, {len(found)} new"); sys.exit(1 if found else 0)
