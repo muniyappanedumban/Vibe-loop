@@ -10,6 +10,7 @@ import { Bills } from './PersonBilling';
 import { due, ruleLine, rulesProblem, STEPS, WHEN_WORDS, DO_WORDS, type AgeRule, type Sla } from '../supportDue';
 import { codeWord } from '../plainWords';
 import { SavedFilterBar } from './SavedFilterBar';
+import { Fresh } from '../Fresh';
 
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number; sla?: Sla };
@@ -165,7 +166,7 @@ function Reports() {
   const { Card, Gate, Kpi } = KIT; const [err, setErr] = useState('');
   const [days, setDays] = useState(30); const r = useApi<Report>(`/admin/support/reports?days=${days}`);
   return <Gate rs={[r]}>{() => { const x = r.data!; return <>
-    <Card title="Overview" extra={<div className="row"><select aria-label="Period" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>
+    <Card title="Overview" extra={<div className="row"><Fresh r={r} /><select aria-label="Period" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>
       {x.file ? <button className="btn sm ghost" onClick={() => { setErr(''); downloadCsv(`/admin/support/reports.csv?days=${days}`, `vibeloop-support-${days}-days.csv`).catch(e => setErr((e as Error).message)); }}>Download</button> : null}</div>}>
       {err ? <p className="small" role="alert">{err}</p> : null}
       {x.onlyNewest ? <p className="small" role="status">There are more tickets in this period. Only the newest {x.onlyNewest} are counted: choose a shorter period for complete numbers.</p> : null}

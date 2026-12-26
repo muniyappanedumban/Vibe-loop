@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, useContext, useRef } from 'react';
+import { ReadsCtx } from './pageReads';
 import { refusal, SWITCHED_OFF } from './refusal';
 import { noteClosed, noteOpen } from './switchedOff';
 export { SWITCHED_OFF };
@@ -248,6 +249,8 @@ export function useApi<T>(path: string | null) {
   useShows(data !== null && !error ? path : null);
   const reload = useCallback(() => { if (failed.has(again)) tryAllAgain(); else again(); }, [again]);
   useSettingsChanged(useCallback(() => { if (path === '/admin/config/layers') reload(); }, [path, reload]));
+  const page = useContext(ReadsCtx), me = useRef({});      // UX 55: the page's own "Updated N min ago" counts this read
+  useEffect(() => { if (!page || !path) return; page.put(me.current, { at, loading, reload }); const who = me.current; return () => page.drop(who); }, [page, path, at, loading, reload]);
   return { data, error, off, loading, reload, at };
 }
 

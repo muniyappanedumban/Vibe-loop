@@ -11,6 +11,7 @@ import { api, useApi } from '../api';
 import { Off, SwitchHere } from '../TurnOn';
 import { codeWord } from '../plainWords';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { Fresh } from '../Fresh';
 
 const pct = (x: number | null | undefined) => x == null ? '—' : `${Math.round(x * 1000) / 10}%`;
 const ms = (x: number | null | undefined) => x == null ? '—' : x < 60_000 ? `${Math.round(x / 100) / 10} s` : `${Math.round(x / 360_000) / 10} h`;
@@ -74,7 +75,7 @@ export function PulsePage() {
   const { Card, Gate, Kpi } = KIT;
   const [days, setDays] = useState(7); const r = useApi<any>(`/admin/pulse/overview?days=${days}`);
   return <Gate rs={[r]}>{() => { const d = r.data; return <div className="grid">
-    <Card title="Vibe Pulse" extra={<select value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 30, 90].map(x => <option key={x} value={x}>Last {x} day{x > 1 ? 's' : ''}</option>)}</select>}>
+    <Card title="Vibe Pulse" extra={<div className="row"><Fresh r={r} /><select value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 30, 90].map(x => <option key={x} value={x}>Last {x} day{x > 1 ? 's' : ''}</option>)}</select></div>}>
       <div className="kpis"><Kpi label="Active today" value={String(d.people.activeToday)} sub={`${d.people.activeInWindow} in window`} />
         <Kpi label="Hush messagers" value={String(d.modules.hushMessagers)} /><Kpi label="Glow posters" value={String(d.modules.glowPosters)} />
         <Kpi label="Crash-free" value={pct(d.app.crashFreeShare)} sub={`${d.app.sessions} sessions`} /></div></Card>

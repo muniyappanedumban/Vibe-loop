@@ -20,6 +20,7 @@ import { ReachStop } from './ReachStop';
 import { Calm } from '../calmView';
 import { codeWord } from '../plainWords';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { Fresh } from '../Fresh';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; at?: number; sentAt?: number | null; reviewNote: string; label?: string;
@@ -68,7 +69,7 @@ export function AdsDesk() {
   return (
     <div className="grid">
       {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{perms.some(p => p === 'marketing' || p === 'marketing.write') ? <AdBundles /> : null}{fin ? <AdsControls /> : null}{fin ? <PlacesAds /> : null}{fin ? <AdsMoney write={perms.includes('finance.write')} /> : null}{perms.some(p => p.startsWith('moderation')) ? <AdViewDesk /> : null}{perms.some(p => p.startsWith('config')) ? <p className="muted small">The Business API has its own page: <a className="link" href="#/bizapi">Business API</a>.</p> : null}{fin ? <ShopAds /> : null}{perms.some(p => p.startsWith('marketing')) ? <FestivalDates /> : null}{perms.some(p => p.startsWith('marketing')) ? <><WebAdsCard can={perms.includes('marketing.write')} /><NextAdsCard can={perms.includes('marketing.write')} /><MarketingCard can={perms.includes('marketing.write')} /><SeasonTipsCard can={perms.includes('marketing.write')} /><AdsPlusCard can={perms.includes('marketing.write')} money={perms.some(p => p.startsWith('finance'))} /></> : null}
-      {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
+      {money ? <Card title="Ads revenue" extra={<div className="row"><Fresh r={all} />{sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}</div>}>
         <div className="kpis">
           <Kpi label={`Ad spend (${all.data!.length < 500 ? 'all' : 'newest 500'} campaigns)`} value={inr(totals.spend)} />
           <Kpi label="Impressions" value={totals.imp.toLocaleString('en-IN')} />

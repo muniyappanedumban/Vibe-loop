@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { GstSeriesCard } from './OwnerPricing';
 import { Journal } from './Journal';
+import { Fresh } from '../Fresh';
 
 const inr = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -26,7 +27,7 @@ export function FinanceLedger() {
   const p = pos.data?.period;
   return (
     <>
-      <Card title="Payment company fees and payouts to us" extra={<div className="row" style={{ gap: 8, alignItems: 'center' }}><Toggle label="Include test money" on={test} onClick={() => setTest(!test)} />{pos.data ? <Pill tone={pos.data.trialBalanced ? 'green' : 'red'}>{pos.data.trialBalanced ? 'books balanced' : 'books NOT balanced'}</Pill> : null}</div>}>
+      <Card title="Payment company fees and payouts to us" extra={<div className="row" style={{ gap: 8, alignItems: 'center' }}><Fresh r={pos} /><Toggle label="Include test money" on={test} onClick={() => setTest(!test)} />{pos.data ? <Pill tone={pos.data.trialBalanced ? 'green' : 'red'}>{pos.data.trialBalanced ? 'books balanced' : 'books NOT balanced'}</Pill> : null}</div>}>
         {pos.error ? <p className="muted small">{missing(pos.error) ? 'Fees & settlements arrive with the ledger update (LS-6/7).' : pos.error}</p> : !p ? <p className="muted">Loading…</p> : (<>
           <div className="kpis">
             <Kpi label={`Net billings · ${from} → ${to}`} value={inr(p.netBillings)} sub={`${inr(p.billings)} billed · ${inr(p.refunds)} refunded`} />
@@ -45,7 +46,7 @@ export function FinanceLedger() {
         </div>
         <p className="muted small">Fetches settlement reports from Razorpay / Cashfree and books gross, MDR and GST-on-fees into the journal. Safe to re-run: each settlement books once.</p>
       </Card>
-      <Card title="Deferred subscription revenue" extra={def.data ? <Toggle label="Defer subscription revenue" on={def.data.enabled} onClick={() => run(() => api('/admin/finance/deferred/settings', { method: 'PUT', body: { enabled: !def.data!.enabled } }), () => 'Saved successfully.')} /> : null}>
+      <Card title="Deferred subscription revenue" extra={def.data ? <div className="row"><Fresh r={def} /><Toggle label="Defer subscription revenue" on={def.data.enabled} onClick={() => run(() => api('/admin/finance/deferred/settings', { method: 'PUT', body: { enabled: !def.data!.enabled } }), () => 'Saved successfully.')} /></div> : null}>
         {def.error ? <p className="muted small">{missing(def.error) ? 'Deferred revenue arrives with the ledger update (LS-5).' : def.error}</p> : !def.data ? <p className="muted">Loading…</p> : (<>
           <div className="kpis">
             <Kpi label="Unearned balance" value={inr(def.data.balance)} sub="paid in advance, not yet revenue" />
