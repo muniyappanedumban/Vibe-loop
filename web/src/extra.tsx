@@ -335,13 +335,17 @@ function LocationPanel({ x, set, radiusOn: rOn, km: [kMin, kMax] }: { x: ExtraTa
   const add = (k: 'states' | 'pins' | 'excludeStates' | 'excludePins', v: string) => {
     const cur = multi ? l(x[k]) : []; if (cur.includes(v)) return;
     const base = multi ? x : { ...x, states: '', pins: '', excludeStates: k.startsWith('exclude') ? x.excludeStates : '', excludePins: k.startsWith('exclude') ? x.excludePins : '' };
-    set({ ...base, [k]: [...cur, v].join(', ') }); setQ(''); setPin(null); setPlaces([]);
+    set({ ...base, [k]: [...cur, v].join(', ') }); search('');
   };
   const drop = (k: 'states' | 'pins' | 'excludeStates' | 'excludePins', v: string) => set({ ...x, [k]: l(x[k]).filter(y => y !== v).join(', ') });
+  // One question a moment after the last letter; an older answer never replaces a newer one; nothing found and no answer are said.
+  const turn = useRef(0), later = useRef(0); const [said, setSaid] = useState<'' | 'none' | 'failed'>(''); useEffect(() => () => { turn.current = -1; window.clearTimeout(later.current); }, []);
   const search = (v: string) => {
-    setQ(v); setPin(null); setPlaces([]);
-    if (/^[1-9]\d{5}$/.test(v)) { api<typeof pin>(`/geo/pin/${v}`).then(setPin).catch(() => setPin(null)); return; }
-    if (v.trim().length >= 3 && !/^\d+$/.test(v)) { setBusy(true); api<{ items: typeof places }>(`/places/search?q=${encodeURIComponent(v.trim())}`).then(d => setPlaces(d.items.slice(0, 5))).catch(() => {}).finally(() => setBusy(false)); }
+    setQ(v); setPin(null); setPlaces([]); setSaid(''); setBusy(false); window.clearTimeout(later.current); const n = ++turn.current, mine = () => n === turn.current, t = v.trim();
+    const isPin = /^[1-9]\d{5}$/.test(t); if (!isPin && (t.length < 3 || /^\d+$/.test(t))) return; setBusy(true);
+    later.current = window.setTimeout(() => { (isPin ? api<typeof pin>(`/geo/pin/${t}`).then(r => { if (mine()) setPin(r); })
+      : api<{ items: typeof places }>(`/places/search?q=${encodeURIComponent(t)}`).then(d => { if (!mine()) return; setPlaces(d.items.slice(0, 5)); if (!d.items.length) setSaid('none'); }))
+      .catch(e => { if (mine()) setSaid((e as { status?: number })?.status === 404 ? 'none' : 'failed'); }).finally(() => { if (mine()) setBusy(false); }); }, isPin ? 0 : 300);
   };
   const stHits = q.trim().length >= 2 ? (st.data ?? []).filter(s => s.name.toLowerCase().includes(q.trim().toLowerCase()) || s.code.toLowerCase() === q.trim().toLowerCase()).slice(0, 6) : [];
   const chips = (k: 'states' | 'pins' | 'excludeStates' | 'excludePins', label: (v: string) => string, cls: string) => l(x[k]).map(v =>
@@ -352,12 +356,14 @@ function LocationPanel({ x, set, radiusOn: rOn, km: [kMin, kMax] }: { x: ExtraTa
       <legend className="field__label">Where <span className="muted small">(optional — leave empty for all of India)</span></legend>
       <div className="row"><label className="check"><input type="radio" checked={!multi} onChange={() => setMulti(false)} /> One place</label><label className="check"><input type="radio" checked={multi} onChange={() => setMulti(true)} /> Several places</label></div>
       <input className="loc__search" value={q} onChange={e => search(e.target.value)} placeholder="Search a state, city, area or 6-digit PIN code" aria-label="Search location" />
-      {(stHits.length > 0 || pin || places.length > 0 || busy) && <ul className="loc__hits" role="listbox">
+      {(stHits.length > 0 || pin || places.length > 0 || busy || said) && <ul className="loc__hits" role="listbox">
         {stHits.map(s => <li key={s.code}><span><b>{s.name}</b> <span className="muted small">state / UT</span></span><span><button type="button" className="btn btn--sm" onClick={() => add('states', s.code)}>Include</button><button type="button" className="btn btn--link" onClick={() => add('excludeStates', s.code)}>Exclude</button></span></li>)}
         {pin && <li><span><b>{pin.pin}</b> <span className="muted small">{pin.district ?? ''}{pin.state ? `, ${pin.state.name}` : ''}</span></span><span><button type="button" className="btn btn--sm" onClick={() => add('pins', pin.pin)}>Include</button><button type="button" className="btn btn--link" onClick={() => add('excludePins', pin.pin)}>Exclude</button></span></li>}
-        {places.map(p => <li key={`${p.lat},${p.lng}`}><span><b>{p.name}</b> <span className="muted small">{p.address}</span></span>{rOn ? <button type="button" className="btn btn--sm" onClick={() => { set({ ...x, polygon: null, radius: { lat: +p.lat.toFixed(4), lng: +p.lng.toFixed(4), km: clampKm(x.radius?.km ?? 10, kMin, kMax), minKm: Math.min(x.radius?.minKm ?? 0, Math.max(0, clampKm(x.radius?.km ?? 10, kMin, kMax) - 1)), label: p.name.slice(0, 80) } }); setQ(''); setPlaces([]); }}>Around here</button>
+        {places.map(p => <li key={`${p.lat},${p.lng}`}><span><b>{p.name}</b> <span className="muted small">{p.address}</span></span>{rOn ? <button type="button" className="btn btn--sm" onClick={() => { set({ ...x, polygon: null, radius: { lat: +p.lat.toFixed(4), lng: +p.lng.toFixed(4), km: clampKm(x.radius?.km ?? 10, kMin, kMax), minKm: Math.min(x.radius?.minKm ?? 0, Math.max(0, clampKm(x.radius?.km ?? 10, kMin, kMax) - 1)), label: p.name.slice(0, 80) } }); search(''); }}>Around here</button>
           : (() => { const t = placeTargets(p.address || p.name, st.data ?? []); return <span>{t.state && <button type="button" className="btn btn--sm" onClick={() => add('states', t.state!.code)}>Add {t.state.name}</button>}{t.pin && <button type="button" className="btn btn--sm" onClick={() => add('pins', t.pin!)}>Add PIN {t.pin}</button>}{!t.state && !t.pin && <span className="muted small">no state or PIN in this result</span>}</span>; })()}</li>)}
         {busy && <li className="muted small">Searching…</li>}
+        {said === 'none' && !stHits.length && <li className="muted small" role="status">Nothing found for “{q.trim()}”. Try another spelling, a bigger place or the PIN code.</li>}
+        {said === 'failed' && <li className="small" role="alert">The search did not answer. <button type="button" className="btn btn--link" onClick={() => search(q)}>Try again</button></li>}
       </ul>}
       {any > 0 && <div className="chips">{chips('states', name, '')}{chips('pins', v => v, '')}{chips('excludeStates', v => `not ${name(v)}`, 'chip--no')}{chips('excludePins', v => `not ${v}`, 'chip--no')}</div>}
       <details className="muted small"><summary>Type codes instead</summary>
