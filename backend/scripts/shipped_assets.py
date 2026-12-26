@@ -25,6 +25,7 @@ FAMILIES = [
     ("festival-pictures", "image", "Festival drawings", ["backend/app/assets/live/fest/*", "backend/app/assets/festback/*", "mobile/assets/festival/*"], dict(OURS, evidence="backend/app/assets/live/g_fest.js draws them")),
     ("live-things", "image", "Things and food on the live pages", [LIVE + "o_*", LIVE + "f_*"], dict(OURS, evidence="backend/scripts/shipped_assets.py: the same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines, stage/a; its THIRD-PARTY.md says they were made for LoopVib")),
     ("live-places", "image", "Places on the live pages", [LIVE + "s_*", LIVE + "land.webp"], dict(OURS, evidence="backend/scripts/shipped_assets.py: the same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines, stage/a; its THIRD-PARTY.md says they were made for LoopVib")),
+    ("site-backgrounds", "image", "Two backgrounds of the website's first page", ["landing/public/ring/b_*.webp"], dict(OURS, evidence="The same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines 2, ui/public/a; its THIRD-PARTY.md lists what comes from others and says everything else was made for LoopVib")),
     ("neutral-head", "model3d", "Neutral head, the start of every 3D head", ["backend/app/assets/eye/head.json"], dict(holder="Google", source="open_license", licence="Apache-2.0", licenceUrl="https://www.apache.org/licenses/LICENSE-2.0", evidence="THIRD_PARTY_NOTICES: MediaPipe canonical face model")),
     ("own-avatar-wear", "image", "Clothes and backgrounds of My own avatar", ["backend/app/data/avatar_wear.json"], dict(OURS, evidence="backend/app/data/avatar_wear.json: numbers and colours, drawn by our own code")),
     ("app-icons", "image", "LoopVib logo and app icons", ["mobile/assets/icon*.png", "mobile/assets/android-icon*.png", "mobile/assets/favicon.png", "mobile/assets/splash-icon.png", "mobile/assets/notification-icon.png", "*/public/favicon.*", "*/public/apple-touch-icon.png", "landing/public/loopvib-*", "backend/app/static/*.png"], dict(OURS, evidence="scripts/brand/make_logo.py")),
@@ -120,6 +121,10 @@ def build(root: Path) -> dict:
     made = {p.stem for p in (root / MADE / "people").glob("*.json") if not p.name.startswith("w_")} if (root / MADE / "people").is_dir() else set(); ids = busts(root)
     for pid, rid in [*ids.items(), *((r, r) for r in sorted(made - set(ids.values())))]:
         files = [x for x in [f"{PEOPLE}{pid}.webp"] if x in here] + (pictures(rid) if rid in made else [])
+        site, own = f"landing/public/ring/p_{rid}.webp", f"{LIVE}p_{rid}.webp"
+        if site in here and own in files:      # the website's first page shows the same person, not an older drawing of the same name
+            if (root / site).read_bytes() != (root / own).read_bytes(): raise Stop(f"{site}: not our 3D person; copy {own} over it")
+            files.append(site)
         if not files: continue      # a recipe without a picture is not shipped
         if rid not in made: raise Stop(f"{pid}: its recipe {MADE}people/{rid}.json is missing")
         out.append(person(root, pid, rid, files, row))
