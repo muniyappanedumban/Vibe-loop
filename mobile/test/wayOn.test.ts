@@ -31,7 +31,7 @@ const PAGES: [string, RegExp, number][] = [
   ['chat/screens/BizChatTools.tsx', /<Again text=\{no\} onPress=\{load\}/g, 3],
   ['chat/screens/BizShopKeep.tsx', /<Again text=\{no\} onPress=/g, 1],
   ['chat/screens/BizInbox.tsx', /<Again text=\{no\} onPress=\{load\}/g, 1],
-  ['chat/screens/SafetyNumber.tsx', /<Again text=\{err\} onPress=\{load\}/g, 1],
+  ['chat/screens/SafetyNumber.tsx', /<LoadState loading=\{!err\} err=\{err\} onRetry=\{load\}/g, 1],
   ['chat/screens/ChatMedia.tsx', /<Again text=\{err\} onPress=/g, 1],
 ];
 for (const [f, look, n] of PAGES) test(`${f}: an error has a way on`, () => assert.equal(read(f).match(look)?.length ?? 0, n));

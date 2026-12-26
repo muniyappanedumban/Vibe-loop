@@ -5,13 +5,14 @@ import { Linking, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
+import { date } from '../lib/locale';
 import { buy, catchUp, plans, playHere, prices, type PlayPlans as Got } from '../lib/playBilling';
 import { onSale, periodWords, standing, type PlayMine, type PlayPrice } from '../lib/playRule';
 import { Btn } from './UI';
 import { Card } from './CompactCard';
 
 const K = 'app.components.PlayPlans.';
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (ms: number) => date(ms, { day: 'numeric', month: 'long', year: 'numeric' });
 function per(p: string): string {
   const x = periodWords(p); if (!x) return '';
   const one = { day: $t(K + 'a_day', 'a day'), week: $t(K + 'a_week', 'a week'), month: $t(K + 'a_month', 'a month'), year: $t(K + 'a_year', 'a year') }[x.unit];

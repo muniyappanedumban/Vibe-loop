@@ -1,8 +1,9 @@
 // Tax held back from a payout (server: payout_tax.py; switch payoutTax, OFF). The server works it out. The app shows it before the person signs, and nobody signs for an amount the server hasn't answered for. Pure, no phone needed.
+import { rupees } from './locale';
 type Say = (key: string, english: string) => string;
 /** Paise. on false: no tax is held back from anybody. */
 export type Held = { on: boolean; amount?: number; tax?: number; net?: number };
-export const rs = (paise: number): string => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const rs = (paise: number): string => rupees(paise);
 /** needs: the server said that tax is held back from payouts. rupees: what the person typed. */
 export const isKnown = (needs: boolean | undefined, h: Held | null, rupees: number): boolean => !needs || (!!h && (!h.on || h.amount === Math.round(rupees * 100)));
 /** What stands under the amount: held back, what arrives, and why. */

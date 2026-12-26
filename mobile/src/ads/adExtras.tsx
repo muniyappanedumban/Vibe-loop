@@ -10,7 +10,7 @@ import { Btn, Chip, Field, LoadError, Row, Tag } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { moduleCall, online } from '../lib/api';
 import { useSwitch, t as $t } from '../lib/config';
-import { num } from '../lib/locale';
+import { date, num } from '../lib/locale';
 import { aboutOf, asksFor, ASK_MAX, ASK_MIN, formatName, isFreeAd, kindOf, LANGUAGES, linkName, linkPreview, linkShape, mayRenew, placeName, readAllowed, readCaptions, readLinkCheck, readTags,
   rulesOf, SAY_TONE, sayOf, tagProblem, ways, WORD_MAX, type Allowed, type FreeOf, type LinkCheck, type Say, type Way, type Words, type WordsForm } from './adWords';
 
@@ -143,7 +143,7 @@ const KIND_WORDS: Record<string, () => string> = { retail: () => $t(K + 'k_retai
 /** For "Why this ad": the kind of business and the last day, as the ad itself tells them. Empty when the server sends none. */
 export function aboutLine(ad: unknown): string {
   const a = aboutOf(ad), k = a ? KIND_WORDS[a.category]?.() : ''; if (!a) return '';
-  return [k ? $t(K + 'about_kind', 'Kind of business: {k}.').replace('{k}', k) : '', a.until ? $t(K + 'about_until', 'It runs until {d}.').replace('{d}', new Date(a.until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' })) : ''].filter(Boolean).join(' ');
+  return [k ? $t(K + 'about_kind', 'Kind of business: {k}.').replace('{k}', k) : '', a.until ? $t(K + 'about_until', 'It runs until {d}.').replace('{d}', date(a.until, { day: 'numeric', month: 'long', year: 'numeric' })) : ''].filter(Boolean).join(' ');
 }
 /** The words as people see them on the ad. `light`: white text over a picture. */
 export function AdWordsLine({ w, light }: { w: Words; light?: boolean }) {

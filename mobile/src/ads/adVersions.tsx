@@ -7,6 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Field } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { moduleCall } from '../lib/api';
+import { dateTime } from '../lib/locale';
 import { t as $t, useSwitch } from '../lib/config';
 import type { Part } from '../lib/adEnquiry';
 import { datesProblem, formatName, istText, readIst } from './adWords';
@@ -15,7 +16,7 @@ import { SayTag } from './adExtras';
 const call = moduleCall('ads'); const K = 'app.ads.versions.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 export const MOST_VERSIONS = 10;      // the server's own limit for one campaign
 type Camp = { id: string; status: string; startAt: number; endAt: number };
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (ms: number) => dateTime(ms, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const no = (e: any) => e?.message || $t(K + 'net', 'That didn’t go through. Check your connection and try again.');
 const shown = (p: Part) => (p.showFrom && p.showUntil ? $t(K + 'both', 'Shown from {a} until {b}') : p.showFrom ? $t(K + 'from', 'Shown from {a}') : p.showUntil ? $t(K + 'until', 'Shown until {b}') : $t(K + 'always', 'Shown as long as the ad runs'))
   .replace('{a}', p.showFrom ? when(p.showFrom) : '').replace('{b}', p.showUntil ? when(p.showUntil) : '');
