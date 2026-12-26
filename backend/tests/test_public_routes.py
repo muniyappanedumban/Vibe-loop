@@ -8,6 +8,7 @@ PUBLIC = {
     "GET /engine-packs/{pack}/{mark}/{name}",      # engine_packs: free vision files, the same for everyone; only while staff want the pack (all OFF), the address holds the file's fingerprint
     "GET /avatar-film/{mark}/{name}",      # the drawn pictures of our invented people, from a fixed list (avatar_use.py): nothing about a person
     "GET /eye", "GET /eye/{mark}/{name}",      # eye_page: our own camera page, the page of my own avatar (no camera) and their scripts, nothing about a person; "not found" until staff switch a pack on; its rules let it send nothing anywhere
+    "GET /avatar-people/{mark}/{pid}.webp",      # avatar_maker: a ready picture of an invented person that ships with the app (a dictionary, never a path on the disk), the same bytes for everybody: nothing about anyone; which ones a person is offered needs a sign-in
     "GET /live-engine", "GET /live-engine/{mark}/{name:path}",      # live_page: our own drawing page and its fixed files (a dictionary, never a path on the disk), nothing about a person; its rules let it send nothing anywhere, the photo stays on the phone; the switches (all OFF) decide in the app who gets it
     "GET /cross/{svc}/back",      # cross_post (crossPost OFF): the other app sends the browser back here; works only with the one-time state saved at the start (10 min), which names the person
     "GET /rji/connect/{svc}/back",      # rji_connectors (rajiConnectors OFF): the outside service sends the browser back here; works only with the one-time state saved at start (10 min), which names the person
