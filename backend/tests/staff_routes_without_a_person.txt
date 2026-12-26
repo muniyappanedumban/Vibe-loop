@@ -405,3 +405,7 @@
 /admin/campaigns/{cid}/report.pdf
 /admin/places/{kind}
 /admin/places/{kind}/check
+/admin/look-checks/people/{pid}/picture
+/admin/people3d/jobs/{jid}
+/admin/people3d/jobs/{jid}/file/{name}
+/admin/rights/assets/{aid}/picture

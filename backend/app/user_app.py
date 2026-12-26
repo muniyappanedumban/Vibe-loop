@@ -351,7 +351,7 @@ for _n in range(2, 19):  # add-on batches contribute their own switches
 from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
 SETTINGS += _SES
 from .avatar_keys import SETTINGS as _MA  # noqa: E402
-SETTINGS += [_s(p, m, w, t, d, True, h, **more) for p, m, w, t, d, h, more in _MA]      # my own avatar (owner 26 Dec)
+SETTINGS += [_s(p, m if m in ("glow", "hush") else "global", w, t, d, True, h, **more) for p, m, w, t, d, h, more in _MA]      # my own avatar (owner 26 Dec)
 from .avatar_use_keys import SETTINGS as _MU  # noqa: E402
 SETTINGS += [_s(p, m, w, t, d, True, h, **more) for p, m, w, t, d, h, more in _MU]      # and what is made with it
 from .engines26 import CHOICES as _E26C, LIMITS as _E26L

@@ -237,6 +237,8 @@ def _drop(c: M.Conv, uid: str):
     if db:
         from .group_calls import left_group
         left_group(db, c.id, uid)      # V2 audit B/15: out of the group is out of its live call
+        from .chat_games import left_chat
+        left_chat(db, c.id, uid)       # and out of its games, with everything of theirs in them
     for rid in (g.get("rooms") or []):  # HGV2-11: leaving a group also leaves its rooms
         r = db.get(M.Conv, rid) if db else None
         if r and uid in r.members: _drop(r, uid)

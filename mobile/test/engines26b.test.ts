@@ -97,7 +97,7 @@ test('a person is told the right thing at each moment of a sale', () => {
 // ---------------------------------------------------------------- how it sits in the app
 test('the new parts are joined where people meet them, each behind its own switch', () => {
   const social = src('src/screens/Social.tsx'); for (const c of ['DrawCard', 'MadeGameCard']) assert.equal(social.match(new RegExp(`<${c} post=\\{p\\}`, 'g'))?.length, 2, `${c} in the feed and over a video`); assert.match(social, /features\?\.fairDraw === true \?/);
-  assert.match(src('src/screens/shop/Product.tsx'), /<RoomCard pid=\{d\.id\} onTurn=\{load\} \/>/); assert.match(src('src/engines/Room.tsx'), /return on && flash \? <Line/); assert.match(src('src/lib/sectionSwitches.ts'), /ShopFlash: \['shop', 'shopFlash'\]/); assert.match(src('src/shop/StoreHome.tsx'), /<StockAhead id=\{id\}/); assert.match(src('src/engines/Ahead.tsx'), /useSwitch\('stockForecast'\)/);
+  assert.match(src('src/screens/shop/Product.tsx'), /<RoomCard pid=\{d\.id\} onTurn=\{load\} navigation=\{navigation\} \/>/); assert.match(src('src/engines/Room.tsx'), /return on && flash \? <Line/); assert.match(src('src/lib/sectionSwitches.ts'), /ShopFlash: \['shop', 'shopFlash'\]/); assert.match(src('src/shop/StoreHome.tsx'), /<StockAhead id=\{id\}/); assert.match(src('src/engines/Ahead.tsx'), /useSwitch\('stockForecast'\)/);
   const paths = src('src/components/PostPaths.tsx'); assert.match(paths, /if \(counts && online\(\) && post\?\.id\) call\('POST'/); assert.match(paths, /if \(!on \|\| rows\.length < 2\) return null;/);
 });
 test('the exact place is asked only for a tap, and only where the server says so', () => {

@@ -65,6 +65,14 @@ def reviewed(db: Session, crid: str, yes: bool) -> None:
     if r and isinstance(r.value, dict): r.value = {**r.value, "ok": yes}
 
 
+def copied(db: Session, u: M.User, src, new) -> dict:
+    """A copy of the ad takes the game along, not yet looked at by staff; where it cannot, the answer says so. The caller commits."""
+    g = of(db, src.id)
+    if not g: return {}
+    if not _on(db, u) or not fits(db, new): return {"gameLeftOut": True}
+    db.merge(M.KV(ns=NS, key=new.id, value={"game": g, "ok": False})); return {"game": g}
+
+
 def gone(db: Session, crid: str) -> None:
     if r := db.get(M.KV, (NS, crid)): db.delete(r)
 

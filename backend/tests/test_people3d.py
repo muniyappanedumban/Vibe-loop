@@ -87,7 +87,7 @@ def _gone(pid):
         except ProcessLookupError: return True
     return False
 
-@pytest.mark.parametrize("why", ["time", "stop", "off", "server"])
+@pytest.mark.parametrize("why", ["time", "stop", "off", "server", "emergency"])
 def test_the_limit_stop_the_switch_and_a_closing_server_end_everything_it_started(client, admin, shop, why, monkeypatch):
     import threading
     turned(client, admin, shop); shop.how("slow"); jid = order(client, admin).json()["id"]; stop = threading.Event(); real = P._alive
@@ -97,11 +97,17 @@ def test_the_limit_stop_the_switch_and_a_closing_server_end_everything_it_starte
         if why == "stop": assert client.post(f"/admin/studio/work/{jid}/stop", headers=admin).status_code == 200
         if why == "off": assert client.put("/admin/config/base", headers=admin, json={"features": {"avatarWorkshop": False}}).status_code == 200
         if why == "server": stop.set()
+        if why == "emergency":
+            with SessionLocal() as db: db.merge(M.KV(ns="kill", key="ai_generation", value={"on": True})); db.commit()
     monkeypatch.setattr(P, "_alive", alive)
     if why == "time": monkeypatch.setattr(SD, "rules", lambda db, r=SD.rules: {**r(db), "people3dMaxMin": .07})
     t = time.monotonic(); go(stop); assert time.monotonic() - t < 25 and _gone(int((shop.data / "child").read_text())); j = job(jid)
     assert j["status"] == {"time": "failed", "stop": "cancelled"}.get(why, "queued") and int(j["tries"]) == 0
     if why == "off": assert go() is None and job(jid)["status"] == "queued"      # what waits doesn't start while it is off
+    if why == "emergency":
+        assert go() is None and client.get("/admin/people3d", headers=admin).json()["waits"] == "stopped" and order(client, admin).status_code == 503 and client.post(J, headers=admin, json={"do": "test"}).status_code == 503
+        with SessionLocal() as db: db.merge(M.KV(ns="kill", key="ai_generation", value={"on": False})); db.commit()
+        shop.how("fine"); assert go() == jid and job(jid)["status"] == "done"      # nothing was lost
 
 def test_nights_days_and_a_full_day(client, admin, shop):
     turned(client, admin, shop); shop.dark["on"] = False; import datetime as dt; hour = dt.datetime.now(P.IST).hour; jid = order(client, admin).json()["id"]

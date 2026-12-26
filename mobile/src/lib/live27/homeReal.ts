@@ -1,8 +1,12 @@
 // Live engines of the festivals, birthdays, pets and the family: the rules of their pages. Pure (test/live27.home.test.ts): no network, no words of its own.
-/** The drawings of the festival catalogue that belong to colour and to kites; the same lists as in backend/app/live27/home.py (tests/test_live27_home.py compares them). The server decides again. */
-export const COLOURS = ['page:powder', 'powder', 'page:bluedust', 'page:moondance'];
-export const KITES = ['page:kites', 'kites', 'page:tilsun', 'page:nightkites'];
-export const fits = (f: { scene?: string } | null | undefined, list: string[]): boolean => !!f?.scene && list.includes(f.scene);
+/** The kite festivals, when the settings bring none; the same list as in backend/app/live27/home.py (tests/test_live27_home.py compares them). */
+export const KITES = ['uttarayan', 'makar-sankranti', 'sankranti', 'makara-sankranti-ka'];
+/** Is this the own day of one of them? Only for showing the way in: the server asks for the confirmed day again. */
+export const kiteFest = (f: { id: string; main?: boolean } | null | undefined, days: unknown): boolean => !!f && f.main === true && (Array.isArray(days) ? days : KITES).includes(f.id);
+/** The longest the microphone listens for the candles. */
+export const MIC_MOST = 30_000;
+/** May my kite be told now? Flying together: five times a second while a finger moves it, else every two seconds, and a cut string at once. Nobody there yet: a call every four seconds while the friend is online or I am playing; nothing at all while they are away. */
+export const kiteDue = (s: { there: boolean; /** what is known of the friend; not known = they may hide it */ online?: boolean; touch: boolean; cut: boolean; since: number }): boolean => s.there ? s.cut || s.since >= (s.touch ? 200 : 2000) : s.online !== false && s.since >= 4000 && (s.touch || s.online === true);
 export type Kite = { x: number; y: number; w: number; n: number; c: number };
 const share = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1, small = (v: number) => Number.isInteger(v) && v >= 0 && v <= 99;
 const kite = (x: number, y: number, w: number, n: number, c: number): Kite | null => (share(x) && share(y) && share(w) && small(n) && small(c) && c < 3 ? { x, y, w, n, c } : null);

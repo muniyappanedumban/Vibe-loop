@@ -96,7 +96,8 @@ def newest(db: Session) -> dict:
 
 def allow(db: Session, p: dict) -> None:
     """The guard for a new job and for "Try again" on the desk. The caller has the lock of the rules, so two at once can't both take the last place of a day."""
-    c = _cfg(db); r = SD.rules(db); k = can(c)
+    from .ai_stop import refuse
+    refuse(db); c = _cfg(db); r = SD.rules(db); k = can(c)
     if k is None: raise HTTPException(409, "The program is not installed on this server")
     if p["person"] not in shipped_people() or p["person"] not in k["people"]: raise HTTPException(404, "Only people of our own list can be drawn")
     if bad := next((x for x in p["as"] if x not in k["kinds"]), None): raise HTTPException(409, f"The installed program can't make {bad} yet")
@@ -185,8 +186,10 @@ class SwitchedOff(Exception): pass
 def _alive(j: dict, part: float) -> None:
     """Still wanted? Stop on the desk, a deleted account and the switch end it within seconds."""
     from . import jobs
+    from .ai_stop import stopped
     from .db import SessionLocal
     with SessionLocal() as db:
+        if stopped(db): raise SwitchedOff()      # the emergency stop: back to its place, made again when the stop is off
         r = db.get(M.KV, (SJ.NS, j["id"]), with_for_update=True)
         if not r or r.value.get("status") != "running" or r.value.get("startedAt") != j["startedAt"]: raise SJ.Cancelled()
         if j["params"]["do"] == "make" and not on(db): raise SwitchedOff()

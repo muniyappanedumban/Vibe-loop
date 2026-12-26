@@ -4,7 +4,7 @@ stopped(db)     asked where a job starts and again by every worker before every 
 refuse(db)      503 with one sentence, before anything is written
 hold(ns, key)   a worker meets the stop: the job stays queued and is marked; resume() starts it again when the stop is off. Nothing is lost or failed.
 own_off(u)      the person's switch: captions made by the server, and Saathi. Trimming, joining and effects are not AI and go on.
-A job that already runs is not broken off. The safety check of uploads, reading a file's length and removing its location data are never stopped."""
+A job that already runs is not broken off, only a drawing of the 3D workshop (people3d.py): it may take an hour, so it goes back to its place within seconds. The safety check of uploads, reading a file's length and removing its location data are never stopped."""
 import logging
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, StrictBool
