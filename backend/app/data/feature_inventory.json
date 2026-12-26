@@ -5550,6 +5550,13 @@
   "place": "Me",
   "status": "development"
  },
+ "poseCoach": {
+  "name": "Pose coach",
+  "purpose": "Counts squats and push-ups and says whether a yoga pose is right. The picture stays on the phone and is not kept.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
  "handSigns": {
   "name": "Hand signs in Videos",
   "purpose": "A hand moved up brings the next video, an open palm stops it, a thumb up likes it. The picture stays on the phone.",

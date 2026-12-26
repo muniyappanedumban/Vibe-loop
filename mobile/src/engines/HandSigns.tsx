@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { call } from '../lib/api';
 import { buzz } from '../lib/comfort';
 import { t as $t, useSwitch } from '../lib/config';
 import { isLowEnd } from '../lib/deviceClass';
@@ -13,8 +12,8 @@ import { Btn } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { C, R, S, T, vfs } from '../theme/tokens';
 import { useChoice, useMost } from './choice';
-import { Eye } from './Eye';
-import { far, type Seen, type Why } from './eyeRules';
+import { Eye, filesFor, whyWord } from './Eye';
+import { far, type Seen } from './eyeRules';
 import { handStep, HANDS, IN_VIDEOS, noHand, SIGNS, type Sign } from './gestureRules';
 
 const K = 'app.engines.HandSigns.', SIDE = 72, RING = 2 * Math.PI * 33, EVERY: string[] = SIGNS.filter(s => IN_VIDEOS[s]);
@@ -22,15 +21,13 @@ export type HandAct = 'next' | 'back' | 'pause' | 'like';
 export const useHandSigns = (): boolean => useSwitch('handSigns') && !isLowEnd();
 const signWord = (s: Sign): string => ({ swipeUp: $t(K + 'up', 'Hand up: next video'), swipeDown: $t(K + 'down', 'Hand down: the one before'), palm: $t(K + 'palm', 'Open palm: stop or go on'), up: $t(K + 'thumb', 'Thumb up: like'), love: $t(K + 'love', 'Thumb, first and little finger: like') } as Partial<Record<Sign, string>>)[s] ?? '';
 const did = (a: HandAct): string => ({ next: $t(K + 'did_next', 'Next video'), back: $t(K + 'did_back', 'The one before'), pause: $t(K + 'did_pause', 'Stop or go on'), like: $t(K + 'did_like', 'Liked') })[a];
-const whyWord = (w: Why): string => ({ old: $t(K + 'old', 'This phone’s system is too old for hand signs.'), camera: $t(K + 'no_camera', 'Hand signs need the camera. You can allow it in your phone’s settings.'), busy: $t(K + 'busy', 'Another app or a call is using the camera.'), nocamera: $t(K + 'none', 'No camera was found.'),
-  offline: $t(K + 'offline', 'You are offline. The first time needs the internet.'), wait: $t(K + 'soon', 'Not ready yet. Please try again in a minute.') } as Partial<Record<Why, string>>)[w] ?? $t(K + 'broke', 'It did not start. Please try again.');
 
 export function HandSigns({ top, onAct }: { top: number; onAct: (a: HandAct) => void }) {
   const may = useChoice('handKinds', EVERY), hold = useMost('handHold', HANDS.hold), signs = SIGNS.filter(s => IN_VIDEOS[s] && may.includes(s));
   const [ask, setAsk] = useState(false), [on, setOn] = useState(false), [size, setSize] = useState<number | null>(null), [says, setSays] = useState(''), [part, setPart] = useState(0), [ready, setReady] = useState(false); const st = useRef(noHand()), act = useRef(onAct), quiet = useRef<any>(0); act.current = onAct;
   useEffect(() => () => clearTimeout(quiet.current), []);
   const tell = (w: string, ms = 1400) => { setSays(w); clearTimeout(quiet.current); if (ms) quiet.current = setTimeout(() => setSays(''), ms); };
-  const open = () => { setAsk(true); setSays(''); setSize(null); call<Record<string, { here: boolean; bytes: number }>>('GET', '/engine-packs').then(p => setSize(p.eye?.here && p.hands?.here ? p.eye.bytes + p.hands.bytes : 0)).catch(() => setSize(-1)); };
+  const open = () => { setAsk(true); setSays(''); setSize(null); void filesFor('hands').then(setSize); };
   const start = () => { setAsk(false); st.current = noHand(); setReady(false); setPart(0); setOn(true); tell($t(K + 'opens', 'Opening…'), 0); };
   const seen = (m: Seen) => {
     if (m.t === 'load') return tell($t(K + 'loads', 'Loading {n}%').replace('{n}', String(far(m.a, m.b))), 0);
@@ -54,6 +51,6 @@ export function HandSigns({ top, onAct }: { top: number; onAct: (a: HandAct) => 
       <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: S.lg, gap: S.md }}><Text style={T.h2}>{$t(K + 'title', 'Move videos with your hand')}</Text>
         {signs.map(s => <View key={s} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><Icon name={IN_VIDEOS[s] === 'like' ? 'heart' : IN_VIDEOS[s] === 'pause' ? 'pause' : 'motion'} size={18} color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{signWord(s)}</Text></View>)}
         <Text style={T.small}>{$t(K + 'private', 'Put the phone down and sit in front of it. The camera looks for your hand only while the round picture of you is there. The picture stays on this phone.')}</Text>
-        {size === 0 ? <Text style={T.body}>{$t(K + 'not_here', 'This is not ready yet. Please look again later.')}</Text> : size === -1 ? <Text style={T.body}>{whyWord('offline')}</Text> : <Text style={T.small}>{size === null ? $t(K + 'looks', 'One moment…') : $t(K + 'once', 'The first time it loads {n} MB. After that it is on your phone.').replace('{n}', num(size / 1_000_000))}</Text>}
+        {size === 0 ? <Text style={T.body}>{$t(K + 'not_here', 'This is not ready yet. Please look again later.')}</Text> : size === -1 ? <Text style={T.body}>{whyWord('offline')}</Text> : <Text style={T.small}>{size === null ? $t(K + 'looks', 'One moment…') : $t(K + 'once', 'The first time it loads {n} MB. After that it is on your phone.').replace('{n}', num(size))}</Text>}
         <Btn title={$t(K + 'start', 'Start the camera')} disabled={!size || size < 0} onPress={start} /></View></MoModal></View>;
 }
