@@ -711,6 +711,426 @@
     "mark": null,
     "box": false
    }
+  },
+  {
+   "id": "personWish",
+   "name": "Festival greeting",
+   "use": "Festivals",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 1,
+   "most": 10,
+   "clips": [
+    {
+     "sec": 4,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "wish",
+     "label": "Words at the top",
+     "hint": "Happy Pongal"
+    },
+    {
+     "key": "from",
+     "label": "From",
+     "hint": "The Kumar family"
+    }
+   ],
+   "texts": [
+    {
+     "key": "wish",
+     "when": "all",
+     "sec": 0,
+     "x": 0.5,
+     "y": 0.12,
+     "scale": 1.2,
+     "color": "#FFD500"
+    },
+    {
+     "key": "from",
+     "when": "end",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.2,
+     "scale": 0.8,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": true
+   },
+   "people": [
+    {
+     "x": 0.5,
+     "y": 1,
+     "scale": 1,
+     "frame": "none",
+     "flip": false,
+     "rest": "laugh"
+    }
+   ],
+   "say": {
+    "label": "What the person says",
+    "hint": "Happy Pongal to you and your family",
+    "most": 300
+   }
+  },
+  {
+   "id": "personTalk",
+   "name": "Somebody tells it",
+   "use": "Work",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 1,
+   "most": 10,
+   "clips": [
+    {
+     "sec": 5,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "head",
+     "label": "Headline",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "head",
+     "when": "start",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.12,
+     "scale": 1.1,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": true
+   },
+   "people": [
+    {
+     "x": 0.5,
+     "y": 1,
+     "scale": 1.05,
+     "frame": "none",
+     "flip": false
+    }
+   ],
+   "say": {
+    "label": "What the person says",
+    "hint": "",
+    "most": 1500
+   }
+  },
+  {
+   "id": "personShow",
+   "name": "Business presentation",
+   "use": "Work",
+   "shape": "16:9",
+   "fit": "fit",
+   "least": 1,
+   "most": 20,
+   "clips": [
+    {
+     "sec": 6,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "head",
+     "label": "Title",
+     "hint": ""
+    },
+    {
+     "key": "end",
+     "label": "Last line",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "head",
+     "when": "start",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.14,
+     "scale": 1.1,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "end",
+     "when": "end",
+     "sec": 4,
+     "x": 0.42,
+     "y": 0.45,
+     "scale": 1,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": true
+   },
+   "people": [
+    {
+     "x": 0.87,
+     "y": 0.96,
+     "scale": 0.9,
+     "frame": "circle",
+     "flip": false
+    }
+   ],
+   "say": {
+    "label": "What the person says",
+    "hint": "",
+    "most": 1500
+   }
+  },
+  {
+   "id": "personTeach",
+   "name": "Lesson",
+   "use": "Learning",
+   "shape": "16:9",
+   "fit": "fit",
+   "least": 1,
+   "most": 10,
+   "clips": [
+    {
+     "sec": 8,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "topic",
+     "label": "Topic",
+     "hint": ""
+    },
+    {
+     "key": "end",
+     "label": "Remember this",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "topic",
+     "when": "start",
+     "sec": 5,
+     "x": 0.6,
+     "y": 0.14,
+     "scale": 1.1,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "end",
+     "when": "end",
+     "sec": 5,
+     "x": 0.6,
+     "y": 0.45,
+     "scale": 1,
+     "color": "#FFD500"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": true
+   },
+   "people": [
+    {
+     "x": 0.16,
+     "y": 1,
+     "scale": 1.1,
+     "frame": "none",
+     "flip": false
+    }
+   ],
+   "say": {
+    "label": "What the person says",
+    "hint": "",
+    "most": 1500
+   }
+  },
+  {
+   "id": "personAd",
+   "name": "Shop ad",
+   "use": "Shop",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 1,
+   "most": 10,
+   "clips": [
+    {
+     "sec": 4,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "name",
+     "label": "Product",
+     "hint": ""
+    },
+    {
+     "key": "price",
+     "label": "Price",
+     "hint": "Rs 499"
+    },
+    {
+     "key": "where",
+     "label": "Where to buy",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "name",
+     "when": "all",
+     "sec": 0,
+     "x": 0.5,
+     "y": 0.11,
+     "scale": 1.2,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "price",
+     "when": "all",
+     "sec": 0,
+     "x": 0.5,
+     "y": 0.19,
+     "scale": 1.1,
+     "color": "#FFD500"
+    },
+    {
+     "key": "where",
+     "when": "end",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.27,
+     "scale": 0.8,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": true
+   },
+   "people": [
+    {
+     "x": 0.5,
+     "y": 1,
+     "scale": 0.95,
+     "frame": "none",
+     "flip": false
+    }
+   ],
+   "say": {
+    "label": "What the person says",
+    "hint": "",
+    "most": 600
+   }
+  },
+  {
+   "id": "personStory",
+   "name": "Two people talk",
+   "use": "Stories",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 1,
+   "most": 10,
+   "clips": [
+    {
+     "sec": 5,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "title",
+     "label": "Title",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "title",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.12,
+     "scale": 1.2,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": true
+   },
+   "people": [
+    {
+     "x": 0.28,
+     "y": 1,
+     "scale": 0.85,
+     "frame": "none",
+     "flip": false
+    },
+    {
+     "x": 0.72,
+     "y": 1,
+     "scale": 0.85,
+     "frame": "none",
+     "flip": true
+    }
+   ],
+   "say": {
+    "label": "What they say, one line each",
+    "hint": "Meena: Did you eat?",
+    "most": 1500
+   }
   }
  ]
 }

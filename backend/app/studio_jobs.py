@@ -71,6 +71,9 @@ def _work(job: dict) -> dict:
         if ENGINE["name"] == "stub": raise EngineWaiting()
         from .studio_smart import look_at
         return look_at(job)
+    if job.get("type") == "tts":      # our own free voices (studio_voice.py); it needs no video engine
+        from .studio_voice import speak
+        return speak(job)
     return ENGINE["fn"](job)
 
 
@@ -103,6 +106,9 @@ def _tool(db: Session, u: M.User, tool: str, side: str) -> dict:
     return c
 
 
+class Turn(BaseModel): voice: str = Field(max_length=24); text: str = Field(min_length=1, max_length=600)
+
+
 class JobIn(BaseModel):
     type: Literal["export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos", "colour", "shrink", "gif", "photo_change", "photos_pdf"]
     src: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
@@ -115,7 +121,8 @@ class JobIn(BaseModel):
     temp: int = Field(default=0, ge=-100, le=100); tint: int = Field(default=0, ge=-100, le=100); strength: int = Field(default=100, ge=0, le=100); look: str | None = Field(default=None, max_length=60)      # colour
     size: Literal["big", "medium", "small"] | None = None      # photo_change
     srcs: list[str] | None = Field(default=None, max_length=20)      # photos_pdf: the photos, in order
-    text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=8)
+    text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=24)      # tts: the id of a voice (studio_voice.voices)
+    turns: list[Turn] | None = Field(default=None, min_length=1, max_length=16)      # tts: several people one after the other, each with a voice
     ownsRights: bool = False; forAds: bool = False; aiMade: bool = False
     watermark: Literal["brand", "custom", "none"] | None = None; title: str | None = Field(default=None, max_length=120)
 
@@ -175,7 +182,14 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
         if b.start is None or b.end is None or b.end <= b.start: raise HTTPException(400, "Choose a start before the end")
         if mf and mf.duration_sec and b.end > mf.duration_sec + 0.5: raise HTTPException(400, "The end is after the video ends")
         if b.cut == "remove" and mf and mf.duration_sec and mf.duration_sec - (min(b.end, mf.duration_sec) - b.start) < 1: raise HTTPException(400, "Leave at least a second")
-    if b.type == "tts" and not (b.text or "").strip(): raise HTTPException(400, "Write the text to read out")
+    if b.type == "tts":
+        from .avatar_use import value
+        from .studio_voice import NO_VOICE, path_of, voices
+        said = [t.text for t in b.turns] if b.turns else [b.text or ""]; most = int(value(db, u, "voiceLetters") or 1500)
+        if not all(x.strip() for x in said): raise HTTPException(400, "Write the text to read out")
+        if not voices() or not all(path_of(x or "") for x in ([t.voice for t in b.turns] if b.turns else [b.lang])): raise HTTPException(400, NO_VOICE)
+        if sum(map(len, said)) > most: raise HTTPException(400, f"Up to {most} letters in one go")
+        if (b.format or "wav") != "wav" and not can_make(b.format, "audio"): raise HTTPException(400, "This audio format can't be made yet")
     return mf
 
 
@@ -212,10 +226,11 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
 
 
 def _add(db: Session, u: M.User, b: JobIn, run: dict, mark: dict | None) -> dict:
+    from .avatar_use import marks, mid_of
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": b.type, "src": b.src, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0,
            "params": {**b.model_dump(exclude={"type", "src", "side", "ownsRights", "forAds", "aiMade", "parts", "every"}, exclude_none=True), **run},
-           "forAds": b.forAds, "ai": b.aiMade or b.type == "tts", "watermark": mark}      # text → audio is AI-made: its label is locked on
+           "forAds": b.forAds, "ai": b.aiMade or b.type == "tts" or bool(marks(db, [mid_of(x) for x in (b.src, *(b.srcs or [])) if x])), "watermark": mark}      # text → audio is AI-made: its label is locked on
     db.add(M.KV(ns=NS, key=jid, value=job)); audit(db, u.handle, "studio.job", f"{jid} {b.type}")
     return job
 
@@ -228,9 +243,14 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
     from .studio_ffmpeg import can_make
     if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
     out = {}
-    for t in ("export", "convert_audio", "cut_video", "cut_audio", "photos", "colour", "shrink", "gif", *FROM_PHOTO):      # text to sound waits for a voice model
+    for t in ("export", "convert_audio", "cut_video", "cut_audio", "photos", "colour", "shrink", "gif", *FROM_PHOTO, "tts"):
         try: c = _tool(db, u, t, side)
         except HTTPException: continue
+        if t == "tts":      # only where one of our voices is installed
+            from .avatar_use import value
+            from .studio_voice import voices
+            if v := voices(): out[t] = {"formats": ["wav", *(x for x in ("mp3", "aac") if can_make(x, "audio"))], "voices": v, "maxLetters": int(value(db, u, "voiceLetters") or 1500)}
+            continue
         if t in FROM_PHOTO: out[t] = {"formats": ["jpg", "png", "webp"] if t == "photo_change" else ["pdf"]}; continue
         if t == "gif": out[t] = {"formats": ["gif"], "maxSec": GIF_MOST}; continue
         kind = "photo" if t == "photos" else "video" if t in ("export", "cut_video", "colour", "shrink") else "audio"
@@ -258,7 +278,7 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if not r or r.value.get("owner") != u.id: raise HTTPException(404, "Not found")
     v = r.value
     view = link(db, v["out"], u.id) if v.get("out") else None
-    return {**_out(v), "view": view if view != v.get("out") else None}      # opens the private file for a few minutes, never stored; None while the file is still being checked
+    return {**_out(v), **{k: v[k] for k in ("sec", "lines") if v.get(k) is not None}, "view": view if view != v.get("out") else None}      # opens the private file for a few minutes, never stored; None while the file is still being checked
 
 
 def _requeue_lost(db: Session):
@@ -292,7 +312,7 @@ def run_once(db: Session, limit: int = 4) -> int:
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
     for j in todo:
-        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size"), **{k: res[k] for k in ("checks", "madeAt", "note", "cover") if k in res}, "progress": None}
+        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size"), **{k: res[k] for k in ("checks", "madeAt", "note", "cover", "sec", "lines") if k in res}, "progress": None}
         except EngineWaiting: upd = {"status": "queued", "reason": "engine_waiting"}      # nothing to run it with yet: it waits, never fails
         except Cancelled: upd = {"status": "cancelled", "doneAt": M.now_ms()}
         except CantMake as e:

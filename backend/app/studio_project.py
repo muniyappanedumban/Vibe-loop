@@ -8,7 +8,7 @@ It builds on what is there: a project is the Studio draft (routes_drafts.py, kin
 The saved document is only numbers, words and the person's own file addresses. It is checked here before it can be made, and nothing in it is
 ever a command. The original files are never changed."""
 import json, re, secrets
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import String, literal_column, select
@@ -29,8 +29,9 @@ URL = r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$"
 FPS, MAX_CLIPS, MAX_EXTRA, MAX_SOUND, MAX_LAYER, MAX_CAPS = 30, 200, 40, 20, 40, 600
 # What staff can turn off one by one, for everyone, one app, one plan or one kind of account (studioTools.project.parts). Cutting and joining is the editor itself.
 PARTS = {"templates": "Ready-made films", "words": "Words from speech", "second": "Second language", "clean": "Less noise", "smart": "Make it better: pauses, repeats and a plan", "shorts": "Long to short", "away": "Background away", "steady": "Steady picture", "extra": "Extra clips and pictures", "subs": "Subtitle files",
-         "bars": "Name bars, arrows and a progress bar", "moves": "Moving captions", "follow": "Follow a face or thing", "finish": "Cover, pictures a second, sound and file kind",
+         "bars": "Name bars, arrows and a progress bar", "person": "A person in the film", "fall": "Falling shapes", "moves": "Moving captions", "follow": "Follow a face or thing", "finish": "Cover, pictures a second, sound and file kind",
          "styles": "My styles", "brand": "My brand", "raji": "RAJI helps", "help": "Help"}
+WITH = ("person", "fall")      # these two are only there while features.avatarUse is on for the person (avatar_use.py)
 SHAPES = {"9:16": (9, 16), "16:9": (16, 9), "1:1": (1, 1), "4:5": (4, 5)}
 JOINS = ("none", "fade", "black", "slide", "wipe")
 JOIN_SEC = 0.5
@@ -90,6 +91,16 @@ class Cover(BaseModel):
         return self
 
 
+class PersonLayer(BaseModel):
+    """A drawn person over the film: `mine`, the person's own avatar, or one of our people. x and y: the middle and the lower edge. act: the mouth follows a voice, or not. rest: the face while silent."""
+    who: str = Field(pattern=r"^(mine|[A-Za-z0-9_]{1,24})$"); wear: str = Field(default="", pattern=r"^[A-Za-z]{0,24}$"); x: float = Field(default=0.5, ge=-0.5, le=1.5); y: float = Field(default=1, ge=0, le=1.5); scale: float = Field(default=1, ge=0.3, le=2)
+    flip: bool = False; frame: Literal["none", "circle"] = "none"; back: str = Field(default="#22345F", pattern=r"^#[0-9A-Fa-f]{6}$"); act: Literal["talk", "still"] = "talk"; rest: Literal["plain", "laugh"] = "plain"
+
+
+class FallLayer(BaseModel):
+    what: Literal["petals", "stars", "rain", "confetti", "diyas"]; colours: list[Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]] = Field(min_length=1, max_length=3); many: int = Field(default=12, ge=1, le=60)
+
+
 class Project(BaseModel):
     model_config = {"extra": "ignore"}
     v: Literal[2]; title: str = Field(default="", max_length=120); shape: Literal["9:16", "16:9", "1:1", "4:5"] = "9:16"; fit: Literal["fill", "fit", "soft"] = "fill"
@@ -104,6 +115,14 @@ class Project(BaseModel):
         if s > MAX_SOUND: raise ValueError(f"at most {MAX_SOUND} sounds")
         for i in items(self, "broll", "music", "sfx", "voice"):
             if not re.fullmatch(URL, str((i.model_extra or {}).get("src") or "")): raise ValueError("every extra clip and sound is a file of yours")
+        with_ = {"person": (PersonLayer, 4, "people"), "fall": (FallLayer, 1, "falling shapes")}; seen = dict.fromkeys(with_, 0)
+        for i in items(self, "overlay"):
+            la = (i.model_extra or {}).get("layer")
+            if not isinstance(la, dict) or la.get("kind") not in with_: continue
+            kind, most, what = with_[la["kind"]]; seen[la["kind"]] += 1
+            try: kind.model_validate(la)
+            except ValidationError as e: raise ValueError(f"{what}: {e.errors()[0]['loc'][0]} is not right") from None
+            if seen[la["kind"]] > most: raise ValueError(f"at most {most} {what}")
         return self
 
 
@@ -156,7 +175,12 @@ def _on(db: Session, u: M.User):
 
 def parts(db: Session, u: M.User, side: str = "glow") -> dict[str, bool]:
     from .studio_jobs import _tool
-    p = _tool(db, u, "project", side).get("parts") or {}; mine = own_off(db, u.id); return {k: p.get(k) is not False and k not in mine for k in PARTS}
+    p = _tool(db, u, "project", side).get("parts") or {}; mine = own_off(db, u.id); people = _people(db, u); return {k: p.get(k) is not False and k not in mine and (k not in WITH or people) for k in PARTS}
+
+
+def _people(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, u, "avatarUse") is True
 
 
 def own_off(db: Session, uid: str) -> set[str]:
@@ -164,14 +188,14 @@ def own_off(db: Session, uid: str) -> set[str]:
     r = db.get(M.KV, (MINE, uid)); return set((r.value.get("off") if r else None) or []) & set(PARTS)
 
 
-class MineIn(BaseModel): off: list[Literal[tuple(PARTS)]] = Field(max_length=20)      # type: ignore[valid-type]
+class MineIn(BaseModel): off: list[Literal[tuple(PARTS)]] = Field(max_length=40)      # type: ignore[valid-type]
 
 
 @router.get("/studio/mine")
 def mine_(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .studio_jobs import _tool
     _on(db, u); p = _tool(db, u, "project", "glow").get("parts") or {}; off = own_off(db, u.id); from .realtime import feature
-    ready = feature(db, u, "studioTemplates") is True; return {"items": [{"key": k, "label": v, "on": k not in off} for k, v in PARTS.items() if p.get(k) is not False and (k != "templates" or ready)]}
+    gone = {k for k, on in (("templates", feature(db, u, "studioTemplates") is True), *((k, _people(db, u)) for k in WITH)) if not on}; return {"items": [{"key": k, "label": v, "on": k not in off} for k, v in PARTS.items() if p.get(k) is not False and k not in gone]}
 
 
 @router.put("/studio/mine")
@@ -188,6 +212,7 @@ def used_parts(p: Project) -> set[str]:
     if any(c.steady for c in p.clips): out.add("steady")
     if any((i.model_extra or {}).get("alt") for i in items(p, "captions")): out.add("second")
     if p.progress or any(isinstance(la := (i.model_extra or {}).get("layer"), dict) and la.get("kind") in ("name", "point") for i in items(p, "overlay")): out.add("bars")
+    out |= {la["kind"] for i in items(p, "overlay") if isinstance(la := (i.model_extra or {}).get("layer"), dict) and la.get("kind") in WITH}
     if p.captions.move != "none" and items(p, "captions"): out.add("moves")
     if any(c.follow for c in p.clips): out.add("follow")
     if p.cover: out.add("finish")
@@ -256,6 +281,9 @@ def render(did: str, b: RenderIn, u: M.User = Depends(write_limit("upload_init")
     if d.version != b.version: raise HTTPException(409, "This project was changed on another device")
     c = SJ._tool(db, u, "project", b.side); body, lib = sounds(db, u, d.body); p = read({**body, **({"shape": b.shape} if b.shape else {})}); check_files(db, u.id, p, lib)
     if off := [PARTS[k] for k in sorted(used_parts(p)) if not parts(db, u, b.side)[k]]: raise HTTPException(403, f"Switched off just now: {', '.join(off)}. Take it out of the film first")
+    from .avatar_use import check, in_use, labels, people_in
+    check(db, u, p); label, ai = labels(db, u.id, p)
+    if any(la.get("who") == "mine" for la in people_in(p)): in_use(db, u.id)
     if (b.fps != 30 or b.sound != 192 or b.format == "webm") and not parts(db, u, b.side)["finish"]: raise HTTPException(403, f"{PARTS['finish']}: switched off just now")
     if b.format not in formats() and b.format == "webm": raise HTTPException(400, "WebM can't be made here. Choose MP4 or MOV")
     if (sec := seconds(p)) > c["maxMin"] * 60: raise HTTPException(400, f"A video can be up to {c['maxMin']} minutes")
@@ -273,8 +301,8 @@ def render(did: str, b: RenderIn, u: M.User = Depends(write_limit("upload_init")
     if sum(1 for j in mine if j.get("type") == "project" and j.get("status") != "cancelled") >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
     if sum(1 for j in mine if j.get("type") == "project" and j.get("status") in ("queued", "running")) >= c["atOnce"]: raise HTTPException(429, "Another video of yours is still being made")
     jid = "sj_" + secrets.token_hex(8)
-    job = {"id": jid, "owner": u.id, "type": "project", "src": None, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0, "forAds": b.forAds and not b.test and feature(db, u, "adworks.studioCreatives") is True, "ai": False, "watermark": mark,
-           "params": {**want, "title": d.title or None, "sec": sec}}
+    job = {"id": jid, "owner": u.id, "type": "project", "src": None, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0, "forAds": b.forAds and not b.test and feature(db, u, "adworks.studioCreatives") is True, "ai": ai, "watermark": mark,
+           "params": {**want, "title": d.title or None, "sec": sec, **({"label": label} if label else {})}}
     from .access_uses import for_film
     if g := for_film(db, u, None if b.test else q, mark.get("why") == "your plan includes no watermark"): job["uses"] = g
     db.add(M.KV(ns=SJ.NS, key=jid, value=job)); db.add(M.KV(ns=DOC, key=jid, value={"owner": u.id, "doc": p.model_dump(mode="json"), "lib": sorted(lib)}))      # apart: the list of jobs stays small

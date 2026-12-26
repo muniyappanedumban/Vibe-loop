@@ -16,7 +16,7 @@ deleted when the new phone has it or after 15 minutes. The code is never sent to
 import datetime as dt, re, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import case, delete, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -136,7 +136,14 @@ def friends_videos(cursor: str | None = Query(None, max_length=400), u: M.User =
 
 # ---------- stickers from your avatar ----------
 Mood = Literal["happy", "laugh", "love", "sad", "wow", "cool", "sleepy", "party"]
-class StickerIn(BaseModel): spec: Spec; mood: Mood
+class StickerIn(BaseModel):
+    """Drawn from parts (spec), or with a person: `mine`, one's own avatar, or one of our people (features.avatarUse, avatar_use.py)."""
+    mood: Mood; spec: Spec | None = None; who: str | None = Field(default=None, pattern=r"^(mine|[A-Za-z0-9_]{1,24})$"); wear: str = Field(default="", pattern=r"^[A-Za-z]{0,24}$"); words: str = Field(default="", max_length=24)
+    @model_validator(mode="after")
+    def _one(self):
+        if (self.spec is None) == (self.who is None): raise ValueError("a drawn face or a person")
+        if self.who and self.mood == "sad": raise ValueError("this face is not there for a person")
+        self.words = " ".join(self.words.split()); return self
 
 def draw_sticker(s: Spec, mood: str) -> bytes:
     """The avatar with a feeling, cut to a circle. Pictures only, no words."""
@@ -145,7 +152,30 @@ def draw_sticker(s: Spec, mood: str) -> bytes:
     from .avatar_maker import SIZE, draw
     face = {"happy": ("smile", "smile"), "laugh": ("smile", "grin"), "love": ("smile", "smile"), "sad": ("dots", "flat"), "wow": ("wide", "grin"), "cool": ("dots", "smile"), "sleepy": ("smile", "flat"), "party": ("wide", "grin")}[mood]
     im = Image.open(io.BytesIO(draw(s.model_copy(update={"eyes": face[0], "mouth": face[1], **({"extra": "glasses"} if mood == "cool" else {})})))).convert("RGBA")
-    mask = Image.new("L", im.size, 0); ImageDraw.Draw(mask).ellipse((14, 14, SIZE - 14, SIZE - 14), fill=255); im.putalpha(mask); d = ImageDraw.Draw(im)
+    mask = Image.new("L", im.size, 0); ImageDraw.Draw(mask).ellipse((14, 14, SIZE - 14, SIZE - 14), fill=255); im.putalpha(mask); adorn(im, mood)
+    out = io.BytesIO(); im.save(out, "PNG", optimize=True); return out.getvalue()
+
+FACE = {"happy": "plain", "cool": "plain", "laugh": "laugh", "love": "laugh", "party": "laugh", "wow": "talk", "sleepy": "blink"}
+def draw_person_sticker(pics: dict, mood: str, words: str, own: bool) -> bytes:
+    """A person with a feeling, cut out, with a few words below in their own script. One's own avatar carries the small word."""
+    import io
+    from PIL import Image, ImageDraw
+    from .studio_person import faces
+    from .studio_render import _font_of
+    im = faces(pics)[FACE[mood]]; b = im.getchannel("A").getbbox() or (0, 0, *im.size); side = min(im.width, im.height - b[1]); left = max(0, min(im.width - side, round((b[0] + b[2] - side) / 2)))
+    out = Image.new("RGBA", (512, 512), (0, 0, 0, 0)); who = im.crop((left, b[1], left + side, b[1] + side)).resize((472, 472), Image.Resampling.LANCZOS); out.alpha_composite(who, (20, 40)); adorn(out, mood); d = ImageDraw.Draw(out)
+    if words:
+        px = 60
+        while (f := _font_of(words, px)) and px > 18 and f.getlength(words) > 440: px -= 3
+        if f is None: raise HTTPException(400, "These letters can't be written here yet")
+        w = f.getlength(words); d.rounded_rectangle((256 - w / 2 - 18, 452 - px * 1.45, 256 + w / 2 + 18, 452), px * .4, fill=(255, 255, 255, 240)); d.text((256, 452 - px * .42), words, font=f, anchor="ms", fill=(16, 24, 48, 255))
+    if own: f = _font_of("Avatar", 20); w = f.getlength("Avatar"); d.rounded_rectangle((256 - w / 2 - 12, 474, 256 + w / 2 + 12, 504), 15, fill=(10, 14, 26, 190)); d.text((256, 489), "Avatar", font=f, anchor="mm", fill=(255, 255, 255, 255))
+    b_ = io.BytesIO(); out.save(b_, "PNG", optimize=True); return b_.getvalue()
+
+def adorn(im, mood: str) -> None:
+    """The small drawings of a feeling, laid on a picture of 512 by 512."""
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(im)
     def heart(x, y, r): d.ellipse((x - r, y - r, x, y), fill="#E5484D"); d.ellipse((x, y - r, x + r, y), fill="#E5484D"); d.polygon([(x - r + 2, y - r // 3), (x + r - 2, y - r // 3), (x, y + r)], fill="#E5484D")
     if mood == "love":
         for x, y, r in ((90, 120, 44), (420, 90, 54), (430, 400, 38)): heart(x, y, r)
@@ -158,12 +188,22 @@ def draw_sticker(s: Spec, mood: str) -> bytes:
     if mood == "party":
         d.polygon([(256, 20), (196, 130), (316, 130)], fill="#FFB020"); d.ellipse((240, 8, 272, 40), fill="#E5484D")
         for x, y, f in ((90, 110, "#5BB8FF"), (420, 130, "#2FB67C"), (70, 330, "#FFD54A"), (440, 340, "#E5484D")): d.ellipse((x - 11, y - 11, x + 11, y + 11), fill=f)
-    out = io.BytesIO(); im.save(out, "PNG", optimize=True); return out.getvalue()
+
+def _sticker(db: Session, u: M.User, b: StickerIn) -> tuple:
+    """(what makes it the same file, how it is drawn)."""
+    if not b.who: return b.spec.model_dump_json(), lambda: draw_sticker(b.spec, b.mood)
+    from . import avatar_use as U
+    from .studio_jobs import CantMake
+    U.need(db, u, "stickers", b.who); at = ((U.kept(db, u.id).get("sets") or {}).get(b.wear) or {}).get("at") if b.who == "mine" else U._served()[0]
+    try: pics = U.pictures(db, u.id, b.who, b.wear)
+    except CantMake as e: raise HTTPException(409, str(e).rstrip("."))
+    if b.who == "mine": U.in_use(db, u.id)
+    return f"{b.who}:{b.wear}:{at}:{b.words}", lambda: draw_person_sticker(pics, b.mood, b.words, b.who == "mine")
 
 @router.post("/me/avatar-stickers/preview")
 def sticker_preview(b: StickerIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
     if not feature(db, u, "avatarStickers"): raise HTTPException(404, "Not available")
-    import base64; return {"image": "data:image/png;base64," + base64.b64encode(draw_sticker(b.spec, b.mood)).decode()}
+    import base64; return {"image": "data:image/png;base64," + base64.b64encode(_sticker(db, u, b)[1]()).decode()}
 
 @router.post("/me/avatar-stickers")
 def sticker(b: StickerIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
@@ -172,11 +212,13 @@ def sticker(b: StickerIn, u: M.User = Depends(write_limit("search")), db: Sessio
     import hashlib, os
     from . import storage
     from .render import media_dir
-    mid = hashlib.sha256(f"avs:{u.id}:{b.mood}:{b.spec.model_dump_json()}".encode()).hexdigest()[:24]
+    same, draw = _sticker(db, u, b); mid = hashlib.sha256(f"avs:{u.id}:{b.mood}:{same}".encode()).hexdigest()[:24]
     if not db.get(M.MediaFile, mid):
-        png = draw_sticker(b.spec, b.mood); path = os.path.join(media_dir(), f"{mid}.png")
+        png = draw(); path = os.path.join(media_dir(), f"{mid}.png")
         with open(path, "wb") as f: f.write(png)
-        db.add(M.MediaFile(id=mid, owner_id=u.id, mime="image/png", size=len(png), kind="image", scan_status="clean", name="avatar-sticker.png")); db.commit()
+        db.add(M.MediaFile(id=mid, owner_id=u.id, mime="image/png", size=len(png), kind="image", scan_status="clean", name="avatar-sticker.png"))
+        if b.who == "mine": from .avatar_use import AVATAR, mark; mark(db, u.id, mid, AVATAR)
+        db.commit()
         storage.commit(path, f"{mid}.png", "image/png")
     return {"url": f"/media/{mid}.png"}
 

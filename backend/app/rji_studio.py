@@ -6,6 +6,8 @@ Zero-cost and honest. What is built:
     Lip-sync (Wav2Lip / SadTalker class) and a cloned voice (OpenVoice / XTTS class) run through rji_avatar.py when the OWNER installs the model and
     the admin registers its path AND turns the switch on; until then the clip stays the honest zoom + Piper one (never "engine_waiting" faked, never a
     clone without the person's fresh yes via /rji/studio/voice-sample/allow-clone). Every clip is AI-labelled (ai=True) and the label cannot be removed.
+  * CLIP WITH A DRAWN PERSON (features.avatarUse, OFF): instead of a photo, one's own avatar or one of our invented people (avatar_use.py) says the words. The mouth follows how loud the voice
+    is (studio_person.py), not the words. Captions and the small word "Avatar" / "Made voice" are laid on as pictures in the same step: a clip without the word is never kept. A photo may stand behind.
   * VOICE SAMPLE: the person may record a 30–60 s consent sample for a future voice clone of THEIR OWN voice only; stored with the spoken consent
     sentence, deletable, never used until a clone engine exists and the admin turns voiceClone on. Nobody can clone another person's voice.
   Queue: KV ns "rji" key studio:{uid}:{jid} (the uid in the key: account erasure takes it with BY_PERSON "rji"; the clip and wav are MediaFiles of the person, taken by media erasure) {id, owner, kind, photo, script, lang, status queued|running|done|failed|engine_waiting, out, error, tries}
@@ -48,7 +50,8 @@ def _month_key(uid: str) -> str:
     return f"studio-month:{uid}:{dt.datetime.now(dt.timezone.utc).strftime('%Y-%m')}"
 
 class AvatarIn(BaseModel):
-    photoUrl: str = Field(pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
+    photoUrl: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
+    who: str | None = Field(default=None, pattern=r"^(mine|[A-Za-z0-9_]{1,24})$"); wear: str = Field(default="", pattern=r"^[A-Za-z]{0,24}$")      # a drawn person says it; the photo, if any, stands behind
     script: str = Field(min_length=10, max_length=1500); lang: str | None = Field(default=None, max_length=10)
     likeness: bool = False          # "this is me, or a character I made": required
     character: bool = False         # drawn character rather than a real face
@@ -60,10 +63,18 @@ def _mine(db: Session, u: M.User) -> list[dict]:
 def avatar(b: AvatarIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from .rji_ai import CATALOGUE, gate, settings_of
     g = gate(db, u, "avatarVideo", risk="low"); s = settings_of(db, u); cfg = config(db)
-    if not b.likeness: raise HTTPException(400, "Confirm the photo is you or a character you made. RAJI does not animate other people.")
-    mid = b.photoUrl.split("/")[-1].split(".")[0]; m = db.get(M.MediaFile, mid)
-    if not m or m.owner_id != u.id or m.kind != "image": raise HTTPException(404, "Use a photo you uploaded")
-    if m.scan_status != "clean": raise HTTPException(409, "This photo is still being checked. Try again in a moment.")   # audit 12 Dec: the clip is saved as checked, so its source must be
+    if b.who:
+        from . import avatar_use as U
+        U.need(db, u, "clips", b.who)
+        if b.who == "mine":
+            if b.wear not in (U.kept(db, u.id).get("sets") or {}): raise HTTPException(409, "First make the pictures of your avatar")
+            U.in_use(db, u.id)
+    elif not b.photoUrl: raise HTTPException(400, "Choose a photo or a person")
+    elif not b.likeness: raise HTTPException(400, "Confirm the photo is you or a character you made. RAJI does not animate other people.")
+    mid = b.photoUrl.split("/")[-1].split(".")[0] if b.photoUrl else None; m = db.get(M.MediaFile, mid) if mid else None
+    if mid is None: pass
+    elif not m or m.owner_id != u.id or m.kind != "image": raise HTTPException(404, "Use a photo you uploaded")
+    elif m.scan_status != "clean": raise HTTPException(409, "This photo is still being checked. Try again in a moment.")   # audit 12 Dec: the clip is saved as checked, so its source must be
     cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
     used = kv_lock(db, NS, _month_key(u.id), {"n": 0})
     if int(used.value.get("n") or 0) >= int(cap): raise HTTPException(429, f"Your plan makes up to {cap} avatar clips a month")
@@ -71,7 +82,7 @@ def avatar(b: AvatarIn, u: M.User = Depends(write_limit("upload_init")), db: Ses
     words = len(b.script.split()); sec = min(cfg["maxSec"], max(5, round(words / 2.3)))
     lang = b.lang if b.lang in LANGS or b.lang == "hi-Latn" else detect(b.script, base(s.get("lang")))
     jid = "rs_" + secrets.token_hex(8)
-    job = {"id": jid, "owner": u.id, "kind": "avatar", "photo": f"/media/{mid}", "script": b.script.strip(), "lang": lang, "character": b.character, "sec": sec, "status": "queued",
+    job = {"id": jid, "owner": u.id, "kind": "avatar", "photo": f"/media/{mid}" if mid else None, **({"who": b.who, "wear": b.wear} if b.who else {}), "script": b.script.strip(), "lang": lang, "character": b.character, "sec": sec, "status": "queued",
            "at": M.now_ms(), "tries": 0, "ai": True, "lipSync": False}
     db.add(M.KV(ns=NS, key=f"studio:{u.id}:{jid}", value=job)); used.value = {"n": int(used.value.get("n") or 0) + 1}
     audit(db, u.handle, "rji.studio.avatar", f"{jid} {lang} {sec}s"); db.commit()
@@ -114,8 +125,8 @@ def _mark(path: str) -> bool:
 
 def _out(j: dict) -> dict:
     lip = bool(j.get("lipSync")); cloned = j.get("voice") == "cloned"
-    label = "Made with RAJI (AI-generated from text)" if j.get("kind") == "textVideo" else "Made with RAJI (AI-generated" + (", lip-synced" if lip else ", not lip-synced") + (", your cloned voice" if cloned else "") + ")"
-    return {k: j.get(k) for k in ("id", "kind", "status", "at", "lang", "sec", "out", "error", "ai", "lipSync", "voice", "doneAt", "marked")} | {"label": label}
+    label = "Made with RAJI (drawn person, the mouth follows the loudness of the voice)" if j.get("who") else "Made with RAJI (AI-generated from text)" if j.get("kind") == "textVideo" else "Made with RAJI (AI-generated" + (", lip-synced" if lip else ", not lip-synced") + (", your cloned voice" if cloned else "") + ")"
+    return {k: j.get(k) for k in ("id", "kind", "status", "at", "lang", "sec", "out", "error", "ai", "lipSync", "voice", "doneAt", "marked", "who")} | {"label": label}
 
 @router.get("/rji/studio/jobs")
 def jobs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -160,11 +171,62 @@ def _clone_wav(db: Session, owner: M.User, j: dict, cfg: dict, out_wav: str) -> 
     if not ref or not os.path.exists(ref): return None
     return rji_avatar.clone_voice(cfg, ref, j["script"], j["lang"], out_wav)     # raises engine_waiting if it can't
 
-def _gone(db: Session, key: str, out: str) -> bool:
-    """Deleted by its owner (or with the account) while it was being made: the finished file goes too."""
-    if db.scalar(select(M.KV.key).where(M.KV.ns == NS, M.KV.key == key)): return False
-    if os.path.exists(out): os.remove(out)
-    return True
+def _ours(db: Session, key: str, j: dict, out: str | None = None) -> M.KV | None:
+    """The row, held, if it is still this run's: deleted by its owner, stopped with their avatar, or taken up again by another server means None, and the finished file goes too."""
+    r = db.get(M.KV, (NS, key), with_for_update=True, populate_existing=True)
+    if r and r.value.get("status") == "running" and r.value.get("startedAt") == j.get("startedAt"): return r
+    db.rollback()
+    if out and os.path.exists(out): os.remove(out)
+    return None
+
+def _ffmpeg_person(photo: str | None, wav: str | None, lines: list[dict], out: str, sec: float, pics: dict, heard: list[float], words: list[str]) -> None:
+    """A drawn person over a photo or a plain colour, the captions and the small word as pictures in the same step. Anything that can't be drawn ends the job: there is no clip without the word."""
+    import tempfile
+    from .image_limits import too_big
+    from .render import FFMPEG
+    from . import studio_person as SP, studio_render as R
+    from .studio_project import Project
+    if not FFMPEG: raise RuntimeError("engine_waiting: ffmpeg is not installed on this server")
+    if photo and too_big(photo): raise RuntimeError("This photo is too large")
+    W, H, fps = 720, 1280, 25; n = round(sec * fps); one = ["-protocol_whitelist", "file"]; row = [*one, "-f", "concat", "-safe", "1", "-i"]
+    with tempfile.TemporaryDirectory(prefix="person-") as tmp:
+        png = R._reads_png(FFMPEG); p = Project.model_validate({"v": 2, "clips": [{"url": "/media/a.jpg", "kind": "photo", "end": max(0.2, sec)}], "tracks": [{"id": "captions", "kind": "captions", "items": [{"id": f"c{i}", "at": x["at"], "until": x["until"], "text": x["text"]} for i, x in enumerate(lines) if x["until"] > x["at"]]}], "captions": {"box": True}})
+        t = SP.track(pics, {"act": "talk"}, W, H, 0, sec, heard, tmp, 0, png, fps); caps, missed = R.caption_track(p, W, H, sec, tmp, png)
+        if missed: raise RuntimeError("a caption could not be drawn")
+        inp = ["-loop", "1", "-framerate", str(fps), *one, "-i", photo] if photo else ["-f", "lavfi", "-i", f"color=c=0x22345F:s={W}x{H}:r={fps}"]
+        g = [f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}" + (f",zoompan=z='min(zoom+0.0008,1.12)':d=1:s={W}x{H}:fps={fps}" if photo else "") + ",setsar=1[b]", f"[1:v]fps={fps},format=rgba[p]", f"[b][p]overlay=x={t['x']}:y='{R.comes(t, 'y', W, H)}':eval=frame:eof_action=repeat[v1]"]
+        inp += [*row, t["path"]]; v, k = "[v1]", 2
+        if caps: inp += [*row, caps]; g += [f"[{k}:v]fps={fps},format=rgba[c]", f"{v}[c]overlay=x=0:y={round(H * R.CAP_AT['bottom'])}:eof_action=pass[v{k}]"]; v = f"[v{k}]"; k += 1
+        if words: im, x, y = SP.label_tile(words, W, H); f = os.path.join(tmp, "said.pam"); R._pam(im, f); inp += [*one, "-i", f]; g.append(f"{v}[{k}:v]overlay={x}:{y}[v{k}]"); v = f"[v{k}]"; k += 1
+        subprocess.run([FFMPEG, "-nostdin", "-y", *inp, *([*one, "-i", wav] if wav else []), "-filter_complex", ";".join(g) + f";{v}format=yuv420p[o]", "-map", "[o]", *(["-map", f"{k}:a", "-c:a", "aac", "-af", "apad"] if wav else ["-an"]), "-frames:v", str(n), "-t", f"{sec:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-map_metadata", "-1", "-movflags", "+faststart", out], check=True, timeout=600, capture_output=True)
+
+def _person(db: Session, owner: M.User, j: dict, cfg: dict, out: str) -> dict:
+    """Makes the clip with a drawn person at `out` -> {sec, voice, words}. What can't be mended by trying again is a CantMake with a plain sentence."""
+    import tempfile, wave
+    from . import avatar_use as U, studio_person as SP, studio_voice as SV
+    from .ai_stop import stopped
+    from .render import path_of, release
+    from .studio_jobs import CantMake
+    try: U.need(db, owner, "clips", j["who"])
+    except HTTPException as e: raise CantMake(f"{str(e.detail).rstrip('.')}.")
+    pics = U.pictures(db, owner.id, j["who"], j.get("wear") or ""); photo = None; gap = U.value(db, owner, "voiceGap")
+    if j.get("photo"):
+        m = db.get(M.MediaFile, U.mid_of(j["photo"])); photo = next((p for ext in (".jpg", ".png", ".jpeg", ".webp") if m and m.owner_id == owner.id and (p := path_of(j["photo"] + ext)) and os.path.exists(p)), None)
+        if not photo: raise CantMake("The photo is gone.")
+    db.commit()      # nothing is held while it is made
+    def stop():
+        if stopped(db): raise RuntimeError("engine_waiting: stopped by staff")
+    try:
+        with tempfile.TemporaryDirectory(prefix="voice-") as tmp:
+            wav, heard = None, []
+            if v := SV.for_lang(base(j["lang"])):
+                wav = os.path.join(tmp, "v.wav"); got = SV.voice_file([{"voice": v, "text": j["script"]}], (35 if gap is None else gap) / 100, wav, stop); lines, sec = got["lines"], got["sec"]
+                with wave.open(wav) as w: heard = SP.loud(w.readframes(w.getnframes()), w.getframerate())
+            else: lines = SV.quiet(j["script"]); sec = lines[-1]["until"]
+            if sec > int(cfg["maxSec"]): raise CantMake("This text is too long for one clip")
+            sec = min(int(cfg["maxSec"]), round(sec + 0.8, 2)); words = [*([U.AVATAR] if j["who"] == "mine" else []), *([U.VOICE] if wav else [])]; _ffmpeg_person(photo, wav, lines, out, sec, pics, heard, words)
+    finally: release(photo)
+    return {"sec": sec, "voice": "piper" if wav else "none (no voice for this language installed; captions only)", "words": words}
 
 def _work(db: Session, r: M.KV) -> None:
     from . import rji_avatar
@@ -183,13 +245,21 @@ def _work(db: Session, r: M.KV) -> None:
             mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.mp4")
             if not cfg.get("textToVideo"): raise RuntimeError("engine_waiting: text to video is switched off")
             rji_avatar.text_video(cfg, j["script"], int(j["sec"]), out)          # raises engine_waiting if it can't
-            if _gone(db, key, out): return
             marked = _mark(out)
+            if not (r := _ours(db, key, j, out)): return
             db.add(M.MediaFile(id=mid, owner_id=owner.id, mime="video/mp4", size=os.path.getsize(out), kind="video", scan_status="pending", name="rji-text-video.mp4", duration_sec=float(j["sec"])))   # generated picture: goes through the normal media check
             j.update(status="done", out=f"/media/{mid}.mp4", doneAt=M.now_ms(), voice="none", marked=marked)
             from .v2common import chat_notice
             chat_notice(db, owner.id, "rji", "Your RAJI clip is ready", "Open RAJI Studio to preview, post or delete it.", "RjiStudio", {"id": j["id"]})
             r.value = dict(j); db.commit(); return
+        if j.get("who"):
+            mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.mp4"); got = _person(db, owner, j, cfg, out)
+            if not (r := _ours(db, key, j, out)): return
+            from .avatar_use import mark
+            db.add(M.MediaFile(id=mid, owner_id=owner.id, mime="video/mp4", size=os.path.getsize(out), kind="video", scan_status="clean", name="rji-avatar.mp4", duration_sec=float(got["sec"]))); mark(db, owner.id, mid, *got["words"])
+            j.update(status="done", out=f"/media/{mid}.mp4", doneAt=M.now_ms(), sec=got["sec"], marked=bool(got["words"]), voice=got["voice"])
+            from .v2common import chat_notice
+            chat_notice(db, owner.id, "rji", "Your RAJI clip is ready", "Open RAJI Studio to preview, post or delete it.", "RjiStudio", {"id": j["id"]}); r.value = dict(j); db.commit(); return
         photo = next((p for ext in (".jpg", ".png", ".jpeg", ".webp") if (p := path_of(j["photo"] + ext)) and os.path.exists(p)), None)
         if not photo or not os.path.exists(photo): raise RuntimeError("the photo is gone")
         mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.mp4"); srt = os.path.join(media_dir(), f"{mid}.srt")
@@ -209,15 +279,18 @@ def _work(db: Session, r: M.KV) -> None:
             try: _ffmpeg_clip(photo, wav, srt, out, int(j["sec"]))
             finally:
                 if os.path.exists(srt): os.remove(srt)
-        if _gone(db, key, out): return
-        db.add(M.MediaFile(id=mid, owner_id=owner.id, mime="video/mp4", size=os.path.getsize(out), kind="video", scan_status="clean", name="rji-avatar.mp4", duration_sec=float(j["sec"])))
         marked = _mark(out) if (lipped or cloned) else False       # a lip-synced face or a cloned voice always carries the mark in the picture when ffmpeg can write it
+        if not (r := _ours(db, key, j, out)): return
+        db.add(M.MediaFile(id=mid, owner_id=owner.id, mime="video/mp4", size=os.path.getsize(out), kind="video", scan_status="clean", name="rji-avatar.mp4", duration_sec=float(j["sec"])))
         j.update(status="done", out=f"/media/{mid}.mp4", doneAt=M.now_ms(), lipSync=lipped, marked=marked, voice=voice if wav else "none (no voice for this language installed; subtitles only)")
         from .v2common import chat_notice
         chat_notice(db, owner.id, "rji", "Your RAJI avatar clip is ready", "Open RAJI Studio to preview, post or delete it.", "RjiStudio", {"id": j["id"]})
     except Exception as e:
-        msg = str(e)[:300]
-        j.update(status="engine_waiting" if "engine_waiting" in msg else ("failed" if j["tries"] >= MAX_TRIES else "queued"), error=msg)
+        from .studio_jobs import CantMake
+        msg = str(e)[:300]; made = locals().get("out"); db.rollback()
+        if made and os.path.exists(made): os.remove(made)      # half a clip is no clip
+        if not (r := _ours(db, key, j)): return
+        j.update(status="engine_waiting" if "engine_waiting" in msg else ("failed" if isinstance(e, CantMake) or j["tries"] >= MAX_TRIES else "queued"), error=msg)
         if j["status"] != "queued": log.info("rji studio %s: %s", j["id"], msg)
     r.value = dict(j); db.commit()      # a new dict each time: SQLAlchemy sees no change in a JSON column mutated in place
 
