@@ -46,6 +46,9 @@ ENGINES = [
     # the new app look the owner sent on 26 Dec 2026 (steps 57 and 59), tab vibeloop14
     ("dayArc", "glow", "normal", [], "Day arc", "Stories of the last 24 hours stand on a ring at the hour they were posted. Pull the sun to move through the day. The same people see them."),
     ("loopPrint", "glow", "normal", [], "Loop print and My card", "Each @name draws its own pattern: behind a profile without a cover picture, and on My card (switch Share profile card) to save as a picture."),
+    ("loopLook", "core", "normal", ["skyline"], "New LoopVib colours", "The new colours and rounder corners on every screen, in light, dark and glass. The app starts again once when this is switched."),
+    ("loopLetters", "core", "normal", ["skyline"], "New LoopVib letters", "The Anek letters, made for nine Indian scripts and English. Each phone fetches only the file for its own language (0.1 to 0.7 MB)."),
+    ("hangout", "hush", "normal", ["groupCalls"], "Hangout: walk near to hear", "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone."),
     ("fiveFeels", "glow", "normal", [], "Five feelings", "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."),
     ("moodWheel", "glow", "normal", ["moodSearch"], "Mood wheel in search", "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood."),
     ("friendRings", "hush", "normal", [], "Friend rings", "A ring round each friend over the chat list closes when both wrote on the same day. Nothing is lost when it stays open."),

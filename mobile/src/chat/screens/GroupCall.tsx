@@ -28,6 +28,8 @@ import { canShareScreen } from '../../lib/canShareScreen';
 import { t as $t, useSwitch } from '../../lib/config';
 import { RoomStage } from '../../components/engines/RoomStage';
 import { RoundTable } from '../../components/engines/live27/roadChat';
+import { HangFloor } from '../HangFloor';
+import { cleanAt, loud, sender, standAt, type At } from '../hangRules';
 import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
@@ -51,7 +53,7 @@ const RTC: any = Platform.OS === 'web'
   : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
 type P = { id: string; name: string; hue?: number; avatar?: string | null };
 const shareWorks = canShareScreen(Platform.OS, Platform.Version);
-type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?: boolean; hand?: boolean; conn: string };
+type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?: boolean; hand?: boolean; at?: At; conn: string };
 
 /** Outside the call page on purpose: made inside it, every redraw built a new button and the tap on it was lost. */
 const Btn = ({ on, icon, label, onPress, bg, word }: { on?: boolean; icon: any; label: string; onPress: () => void; bg?: string; word?: string }) => { const words = React.useContext(CallNew);
@@ -101,6 +103,10 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const setStageTo = async (b: { on: boolean; speakers: string[] }) => { try { setStage(await call('PUT', `/calls/group/${callId.current}/stage`, b)); loadRoom(); } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_do_that', 'Could not do that')); } };
   useEffect(() => { const off = onEvent('call.group.stage', ev => { if (ev.callId === callId.current) { setStage({ on: ev.on, speakers: ev.speakers }); loadRoom(); } }); return () => { off(); }; }, []);
   const tableOn = useSwitch('roundTable') && media === 'audio', [table, setTable] = useState(false);      // the round table look (OFF)
+  // Hangout (OFF): one floor, a voice is as loud as its person is near. walk = where I stand; null = never walked in this call, so nothing about it is told
+  const hangOn = useSwitch('hangout') && media === 'audio', [hang, setHang] = useState(false), [walk, setWalk] = useState<At | null>(null), walkRef = useRef<At | null>(null), hung = useRef(false); if (hang) hung.current = true;
+  const teller = useRef<ReturnType<typeof sender> | null>(null); teller.current ??= sender(a => tell({ at: a })); useEffect(() => () => teller.current?.stop(), []);
+  const walkTo = (a: At) => { walkRef.current = a; setWalk(a); teller.current!.put(a); };
   const roomOn = useSwitch('audioRoomPlus') && media === 'audio';      // the audio room look (OFF)
   useEffect(() => { if (stageOn && phase === 'in' && callId.current) call('GET', `/calls/group/${callId.current}/stage`).then((s: any) => setStage({ on: s.on === true, speakers: s.speakers ?? [] })).catch(() => {}); }, [stageOn, phase]);      // who comes later sees the stage too
   const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_do_that', 'Could not do that')); } };
@@ -166,11 +172,11 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
         if (sfu.current) return;
         for (const id of ids) if (id !== me && !peers.current.has(id)) await offer(id);      // I joined (or came back): I offer to everyone already here
       }),
-      onEvent('call.group.joined', ev => { if (mine(ev)) { setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, ev.user]); const m = myState.current; if (m.muted || m.camOff || m.hand) tell(m); } }),   // a raised hand or a closed microphone is told to who comes later too
+      onEvent('call.group.joined', ev => { if (mine(ev)) { setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, ev.user]); const m = myState.current; if (m.muted || m.camOff || m.hand || walkRef.current) tell(walkRef.current ? { ...m, at: walkRef.current } : m); } }),   // a raised hand or a closed microphone is told to who comes later too
       onEvent('call.group.left', ev => { if (!mine(ev) || ev.userId === me) return; delete early.current[ev.userId]; drop(ev.userId); setPeople(ps => ps.filter(p => p.id !== ev.userId)); }),
       onEvent('call.group.ended', ev => { if (mine(ev)) leave(false); }),
       onEvent('call.group.chat', ev => { if (mine(ev)) setLines(l => [...l, { who: ev.from?.name ?? '', text: ev.text }].slice(-50)); }),
-      onEvent('call.group.status', ev => { if (!mine(ev)) return; early.current[ev.by] = { ...early.current[ev.by], ...ev.state }; const p = peers.current.get(ev.by); if (p) { Object.assign(p, ev.state); redraw(); } }),
+      onEvent('call.group.status', ev => { if (!mine(ev)) return; const { at: spot, ...rest } = ev.state ?? {}, at = cleanAt(spot), st = at ? { ...rest, at } : rest; early.current[ev.by] = { ...early.current[ev.by], ...st }; const p = peers.current.get(ev.by); if (p) { Object.assign(p, st); redraw(); } }),
       onEvent('call.group.signal', async ev => {
         if (!mine(ev)) return;
         const was = peers.current.get(ev.from); const do_ = ev.kind === 'offer' && was ? onOffer(was.pc.signalingState, String(me) < ev.from) : 'take';
@@ -257,7 +263,8 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const grow = (id: string) => (addOn ? { onPress: () => setBig(b => (b === id ? null : id)), accessibilityRole: 'button' as const, accessibilityHint: big === id ? $t('app.chat.CallPeople.smaller', 'Shows everyone the same size') : $t('app.chat.CallPeople.larger', 'Makes this person large') } : { disabled: true });
   const boardOn = useBoardOn(), [board, setBoard] = useState(false), shutBoard = React.useCallback(() => setBoard(false), []);
   const [sndCfg, snd] = useSound(); const [sndOpen, setSndOpen] = useState(false); const loudOut = useHeadset() === 'none' && media === 'video';   // clear sound (clearSound, OFF); a big call (onSfu) keeps its own picture rules
-  useEffect(() => { tuneMine(local.current, sndCfg, snd); peers.current.forEach(p => { tuneHeard(p.stream, sndCfg, snd, loudOut); if (!sharing && p.conn === 'connected') tuneCamera(p.pc, sndCfg, snd); }); }, [tick, sndCfg, snd, sharing, loudOut]);
+  const ids = people.map(x => x.id), hangNow = hangOn && hang && !onSfu && phase === 'in' && !!me, mineAt = walk ?? standAt(me ?? '', ids);
+  useEffect(() => { tuneMine(local.current, sndCfg, snd); peers.current.forEach((p, id) => { tuneHeard(p.stream, sndCfg, snd, loudOut, hangNow ? loud(mineAt, p.at ?? standAt(id, ids)) : hung.current ? 1 : undefined); if (!sharing && p.conn === 'connected') tuneCamera(p.pc, sndCfg, snd); }); }, [tick, sndCfg, snd, sharing, loudOut, hangNow, walk, people]);
   // R72 (vibeloop4, both OFF): tiles move smoothly when someone joins or leaves; a thin outline follows who is speaking (direct calls: each peer's own audio level from WebRTC stats, nothing sent anywhere)
   const extras = useCallExtras(); const [tall, setTall] = useState(44); const layer = phase === 'in' && (extras.chat || !!extras.emoji); const hiddenIds = useVaultForCounts();
   useSayCaller(phase === 'ring', { name: prm.from?.name, media, group: prm.title || 'Group', hidden: !hiddenIds || hiddenIds.includes(prm.convId) });
@@ -289,8 +296,10 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       {note ? <Text style={gs.sub} accessibilityLiveRegion="polite">{note}</Text> : null}
       {phase === 'in' && blockedHere.length ? <Text style={gs.err} accessibilityLiveRegion="polite">{$t('app.chat.screens.GroupCall.blocked_here', 'You blocked {names}. They can still see and hear you in this group call.').replace('{names}', blockedHere.map(p => p.name).join(', '))}</Text> : null}
       {phase === 'ring' && extras.effects && prm.from ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: vsp(150) }}><CallRings on><CAvatar name={prm.from.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} h={(prm.from as any).hue ?? 190} size={110} uri={(prm.from as any).avatar} /></CallRings></View> : <ScrollView keyboardShouldPersistTaps="handled" style={line ? { marginBottom: over + (layer ? tall + 10 : 0) } : undefined} contentContainerStyle={gs.grid}>
-        {tableOn && !onSfu && phase === 'in' && me ? <CallPress onPress={() => setTable(x => !x)} accessibilityRole="button" accessibilityState={{ selected: table }} style={gs.again}><Text style={gs.againT}>{table ? $t('app.chat.screens.GroupCall.tiles', 'Show the tiles') : $t('app.chat.screens.GroupCall.table', 'Sit at a round table')}</Text></CallPress> : null}
-        {tableOn && table && !onSfu && phase === 'in' && me ? <RoundTable people={people} me={me} by={atTable.by} sure={atTable.sure} peers={peers} />
+        {tableOn && !onSfu && phase === 'in' && me ? <CallPress onPress={() => { setHang(false); setTable(x => !x); }} accessibilityRole="button" accessibilityState={{ selected: table }} style={gs.again}><Text style={gs.againT}>{table ? $t('app.chat.screens.GroupCall.tiles', 'Show the tiles') : $t('app.chat.screens.GroupCall.table', 'Sit at a round table')}</Text></CallPress> : null}
+        {hangOn && !onSfu && phase === 'in' && me ? <CallPress onPress={() => { setTable(false); setHang(x => !x); }} accessibilityRole="button" accessibilityState={{ selected: hang }} style={gs.again}><Text style={gs.againT}>{hang ? $t('app.chat.screens.GroupCall.tiles', 'Show the tiles') : $t('app.chat.screens.GroupCall.hangout', 'Hang out: walk near to hear')}</Text></CallPress> : null}
+        {hangNow ? <HangFloor people={people.filter(x => x.id !== me).map(x => { const p = peers.current.get(x.id); return { ...x, at: p?.at ?? standAt(x.id, ids), muted: p?.muted, stream: p?.stream }; })} mine={people.find(x => x.id === me) ?? { name: $t('app.chat.HangFloor.you', 'You') }} at={mineAt} muted={muted} onWalk={walkTo} />
+          : tableOn && table && !onSfu && phase === 'in' && me ? <RoundTable people={people} me={me} by={atTable.by} sure={atTable.sure} peers={peers} />
           : roomOn && !onSfu && phase === 'in' && me ? <RoomStage people={people} me={me} peers={peers} muted={muted} hand={hand} stage={stage} host={!!room?.host} micAllowed={may.mic} onMine={toggleMute} onHand={raise} onMute={id => hostDo('PUT', `/perms/${id}`, { mic: room?.perms?.[id]?.mic === false })} onStage={(id, on) => setStageTo({ on: true, speakers: on ? [...stage.speakers, id] : stage.speakers.filter(i => i !== id) })} say={setNote} tick={tick} />
           : onSfu ? shown.map(x => { const sp = sfuPeers.find(p => p.id === x.id); const ms = sp?.screen ?? sp?.video;
           return <Pressable key={x.id} {...grow(x.id)} style={[gs.tile, big === x.id && gs.big]} accessible accessibilityLabel={`${x.name}${sp?.muted ? ', muted' : ''}${sp?.screen ? ', sharing screen' : ''}`}>
