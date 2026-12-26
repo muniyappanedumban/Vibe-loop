@@ -23,8 +23,9 @@ import { asText } from './smallCopy';
 const K = 'app.engines.Near.'; type Step = '' | 'show' | 'scan' | 'reply' | 'back';      // show = my code; back = scan their answer; scan = their code first; reply = my answer
 const web = Platform.OS === 'web', cam = () => { if (web) return null; try { return require('expo-camera'); } catch { return null; } };
 
+const Cam: any = cam(), useCamPermission: () => [any, () => Promise<any>] = Cam ? Cam.useCameraPermissions : () => [null, async () => null];
 function Scan({ onCode }: { onCode: (c: string) => void }) {
-  const Cam = cam(), [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null], [text, setText] = useState(''), took = useRef(''); const { width } = useWindowDimensions();
+  const [perm, ask] = useCamPermission(), [text, setText] = useState(''), took = useRef(''); const { width } = useWindowDimensions();
   const got = (c: string) => { if (took.current === c) return; took.current = c; onCode(c); };
   return <View style={{ gap: S.sm }}>
     {Cam && perm?.granted ? <View style={{ height: Math.min(width - 64, 300), borderRadius: R.lg, overflow: 'hidden' }}><Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }: any) => got(String(data))} /></View>
