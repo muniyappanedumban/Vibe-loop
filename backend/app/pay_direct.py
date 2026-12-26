@@ -269,6 +269,27 @@ def cancel_mine(oid: str, b: VoidIn = VoidIn(), u: M.User = Depends(current_user
 def cancel_staff(oid: str, b: VoidIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)): return void(db, oid, a.handle, b.why)
 
 
+class ExtraIn(BaseModel):
+    amount: int = Field(gt=0, le=100_000_000); utr: str = Field(pattern=r"^\d{12}$"); note: str = Field(min_length=3, max_length=300)
+
+@router.post("/admin/money/orders/{oid}/extra")
+def extra(oid: str, b: ExtraIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    """The payer sent money to our own UPI ID once more for the same payment. The payment itself stays as it is; the second money gets a cancelled payment of its own that is owed back
+    (routes_money.owe_back), so the Refunds page, the books and the person's own list work as for every other one."""
+    from . import pay_orders as PO, utr_statement as US
+    from .routes_money import owe_back
+    o = PO.locked(db, oid)
+    if not o or o.provider != PROVIDER: raise HTTPException(404, "There is no payment to our own UPI ID with this number")
+    if o.status not in ("paid", "refunded", "voided"): raise HTTPException(409, {"code": "not_paid", "message": "This payment isn't paid yet. Look at its UTR under Payments to your UPI ID first"})
+    if db.scalar(select(M.KV.key).where(M.KV.ns == NS, M.KV.value["utr"].as_string() == b.utr, M.KV.value["state"].as_string() == "paid").limit(1)): raise HTTPException(409, {"code": "utr_used", "message": "This UTR is written down already"})
+    if US.on(db, "utrStatementOnly") and not US.seen(db, b.utr, b.amount): raise HTTPException(409, {"code": "no_statement", "message": "The bank statement doesn't show this UTR and amount yet. Import the statement first"})
+    now = M.now_ms(); x = M.Order(user_id=o.user_id, kind=o.kind, ref_id=o.ref_id, creator_id=None, amount=b.amount, currency=o.currency, provider=PROVIDER, note="", status="voided", test_mode=o.test_mode, at=now)
+    db.add(x); db.flush(); owe_back(db, x, b.amount, f"came once more for {o.id}: to give back")
+    db.add(M.KV(ns=NS, key=x.id, value={"utr": b.utr, "amount": b.amount, "uid": o.user_id, "state": "paid", "by": a.handle, "note": f"came once more for {o.id}: {b.note}"[:300], "at": now, "done": now}))
+    db.add(M.Notice(user_id=o.user_id, kind="payment", title="You paid twice", body=f"₹{b.amount / 100:,.2f} came once more for the same payment. We are sending it back. You do not need to do anything.", route="PaymentResult", params={"orderId": x.id}))
+    audit(db, a.handle, "pay.extra", f"{o.id} {b.amount} as {x.id}: {b.note}"[:300]); db.commit(); return {"ok": True, "orderId": x.id}
+
+
 # ---------------------------------------------------------------- a problem with a UPI payment that went to us or to a store (no gateway, so no chargeback)
 # The disputes desk (disputes.py) is for chargebacks a gateway sends. Here the payer says what went wrong; finance answers; nothing moves money:
 # a payment found is marked through the UTR check, money a store owes back through its refund-by-hand record.
