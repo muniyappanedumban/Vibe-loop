@@ -19,6 +19,8 @@ Full review and approval flags: docs/audit/DEPENDENCY_AND_LICENSE_AUDIT.md.
   Build stage only.
 - Alpine Linux base 3.x — Various OSS (musl MIT, BusyBox GPL-2.0) — all *-alpine images
   Unmodified OS packages.
+- MediaPipe Tasks Vision 1.5.0 and its hand sign model (Google) — Apache-2.0 — backend/app/engine_packs.py
+  Fetched by the server from pinned addresses only when staff ask for it; runs in the camera page on the phone.
 
 ## Python packages (backend API) — 49
 

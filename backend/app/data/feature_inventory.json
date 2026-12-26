@@ -5550,6 +5550,13 @@
   "place": "Me",
   "status": "development"
  },
+ "handSigns": {
+  "name": "Hand signs in Videos",
+  "purpose": "A hand moved up brings the next video, an open palm stops it, a thumb up likes it. The picture stays on the phone.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
  "lowSignal": {
   "name": "Light mode on a weak signal",
   "purpose": "On a weak network pictures come small, videos wait for a tap and uploads go in small pieces. It goes back by itself, and the person can always have it or never.",

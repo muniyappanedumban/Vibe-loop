@@ -12,6 +12,7 @@ import { useReduceMotion } from '../lib/motion';
 import { storyRoom, storySecs } from '../lib/storyRoom';
 import { AddYoursCard } from '../components/StoryMore';
 import { StoryLine } from '../components/StoryLine';
+import { HandSigns, useHandSigns, type HandAct } from '../engines/HandSigns';
 import { HandsFreeChip, QuizSays, quizWord, useHandsFree } from './MoreParts';
 import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
@@ -803,6 +804,9 @@ export function Motion({ navigation }: any) {
   const goNow = useRef(goOn); goNow.current = goOn; const noClip = (() => { const x = withAd.find(y => y.id === activeId); return !x || x.__end ? 0 : x.__ad ? 15_000 : (x as any).mediaKind === 'video' && x.mediaUrl ? 0 : 8000; })();
   useEffect(() => { if (!hf.until || !noClip || !activeId || !focused) return; const t = setTimeout(() => goNow.current(activeId), noClip); return () => clearTimeout(t); }, [hf.until, noClip, activeId, focused]);
   useEffect(() => { if (hf.until) { ran.current = true; return; } if (ran.current) { ran.current = false; setStopped(activeId); } }, [hf.until]);
+  const signsOn = useHandSigns();      // hand signs (handSigns, OFF): what a hand in front of the camera asks for
+  const bySign = (a: HandAct) => { const i = at.current, p: any = withAd[i]; if (a === 'next' || a === 'back') { const to = i + (a === 'next' ? 1 : -1); if (to >= 0 && to < withAd.length) flicks.current?.scrollToIndex({ index: to, animated: !stillHere }); return; }
+    if (!p || p.__ad || p.__end) return; if (a === 'pause') { if (p.mediaKind === 'video') flip(p); return; } if (canLike(p)) { if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); burstOn(p.id); } };
   const toTop = () => flicks.current?.scrollToOffset({ offset: 0, animated: !stillHere });
   useVideoKeys({ on: focused, list: flicks, n: withAd.length, at, still: !!stillHere, flip: () => { const p = withAd.find(x => x.id === activeId); if (p && !p.__ad && !p.__end) { flip(p); setBars(true); } } });      // a computer: one turn of the wheel or one key is one video
   const openTab = (k: typeof fmode) => { if (k === fmode) return toTop(); const now = Date.now(), video = videoAt(at.current, listNow.current.ad); setTabs(t => { const x = left(t, fmode, video); return stillGood(tabOf(x, k), now) ? x : cleared(x, k); }); setFmode(k); };
@@ -817,7 +821,7 @@ export function Motion({ navigation }: any) {
   const [headH, setHeadH] = useState(0); const soundTop = Math.max(58, headH + 14);      // the small buttons begin under the tabs, also with large letters
   // 26 Dec: they stand in one column at the left, each on its own line (they lay on each other), and the speaker is always the last button of the side column, where a thumb is
   const rowOn = useConfig(c => { const f = c.cfg.features as any; return f.flicksSpeedChip === true || (!vlook && (f.flickFit === true || f.hlsRenditions === true)); });
-  const handsTop = ins.top + soundTop, rowTop = handsTop + (hf.offered ? 52 : 0), playTop = hf.offered ? handsTop + 4 : rowTop + (rowOn ? 44 : 0), smallTop = rowTop + (rowOn ? 44 : 0) + (pc?.everywhere && !hf.offered ? 44 : 0), leftEnd = smallTop + (own.clean && pc?.everywhere ? 44 : 0);
+  const handsTop = ins.top + soundTop, signsTop = handsTop + (hf.offered ? 52 : 0), rowTop = signsTop + (signsOn ? 52 : 0), playTop = hf.offered ? handsTop + 4 : rowTop + (rowOn ? 44 : 0), smallTop = rowTop + (rowOn ? 44 : 0) + (pc?.everywhere && !hf.offered ? 44 : 0), leftEnd = smallTop + (own.clean && pc?.everywhere ? 44 : 0);
   const railBottom = (newLook ? 204 : 188) - (pageH === height ? 0 : barSpace), infoBottom = pageH === height ? Math.max(120, barSpace + 20) : Math.max(20, 168 - barSpace);      // a page that ends above the tab bar: counted from there
   const tall = pageH - ins.top - ins.bottom, textLines = REEL_MIN ? 2 : tall < 600 ? 1 : tall < 700 ? 2 : 4;      // on a short phone the text leaves room for the buttons above it
   const moreOn = useFeature('flicksMoreSheet'); const [infoAt, setInfoAt] = useState<Record<string, number>>({}); const volBar = useFeature('videoControls');
@@ -900,6 +904,7 @@ export function Motion({ navigation }: any) {
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 16 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
       {clean ? null : <HandsFreeChip hf={hf} top={handsTop} />}
+      {signsOn && focused ? <HandSigns top={signsTop} onAct={bySign} /> : null}
       {hint && !clean && reels.length > 1 ? <SwipeHint /> : null}
       {sheet.panel}
       {plus ? <LoveBurst ref={love} /> : null}

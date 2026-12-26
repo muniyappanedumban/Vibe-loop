@@ -6216,6 +6216,7 @@
   "deckShare": {"name": "Shared study cards", "line": "Study cards go to a friend or, after your staff looked, to everybody. You choose whether only checked teachers may."},
   "soundAlert": {"name": "Sound alerts for people hard of hearing", "line": "While its page is open, the phone shows a smoke alarm, a crying baby or a door bell. Nothing is recorded. No safety device."},
   "lowSignal": {"name": "Light mode on a weak signal", "line": "On a weak network pictures come small and videos wait for a tap. The person can always have it, or never."},
+  "handSigns": {"name": "Hand signs in Videos", "line": "A hand moved up brings the next video, an open palm stops it, a thumb up likes it. The picture stays on the phone."},
   "pictureWords": {"name": "Pictures in words", "line": "Says what is on a picture for people who use a screen reader. People can say it is wrong, the author can write their own."},
   "editedSigns": {"name": "May be edited", "line": "A picture with signs of an editing tool gets a quiet note. It is a hint, not a proof; the author can ask your staff."}
 }
