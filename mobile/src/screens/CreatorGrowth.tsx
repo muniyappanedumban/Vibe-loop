@@ -1,6 +1,7 @@
 // R62 Creator Growth (owner-approved screens D, E–H, I–M, P, Q): hub, guides (help centre), per-post reach windows,
 // audience growth. Each row is OFF until LoopVib turns it on for this mode (Hush/Glow). Reports, never promises; organic and
 // paid always apart; counts under 5 people say "fewer than 5"; no age breakdown; where views came from is not measured.
+import { dateTime } from '../lib/locale';
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { nextStep } from '../lib/nextStep';
@@ -49,7 +50,7 @@ export function GuideList({ navigation, route }: any) {
 function PickPost({ mode, against }: { mode: 'hush' | 'glow'; against?: string }) {
   const navigation = useNavigation<any>(); const me = useSession(x => x.activeId); const [own, setOwn] = useState<{ id: string; text?: string; at: number; mediaKind?: string | null }[] | null>(null); const [err, setErr] = useState('');
   const load = () => { if (!me || !online()) return; setErr(''); call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => setOwn(r.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }; useEffect(load, [me]);
-  const day = (at: number) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const day = (at: number) => dateTime(at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const kind = (k?: string | null) => (k === 'video' ? $t("app.components.SaveMedia.video", "Video") : k === 'image' ? $t("app.components.SaveMedia.photo", "Photo") : $t("app.screens.CreatorLearn.drop", "Drop"));
   return <Screen><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={against ? $t("app.screens.CreatorGrowth.pick_other", "Choose the post to compare with") : $t("app.screens.CreatorGrowth.pick_post", "Choose a post to see its numbers")} />
     {err ? <LoadState err={err} onRetry={load} /> : null}

@@ -24,7 +24,7 @@ import { useStyles } from '../../theme/useStyles';
 import { speakUp } from '../../lib/speakUp';
 import { inkOn } from '../../lib/contrast';
 import { t as $t, useSwitch } from '../../lib/config'; import { billPage } from '../../lib/bills';
-import { clockTime, date as dayText, rupees } from '../../lib/locale';
+import { clockTime, date as dayText, rupees, dateTime, num } from '../../lib/locale';
 import { useDesk, DeskChats } from '../WebDesk';
 import { StatusMark } from '../StatusMark';
 import { markStyle } from '../../lib/statusMarks';
@@ -735,7 +735,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {ext && c.group && sel.from !== 'me' && !sel.deleted ? <CChip icon="friends" label={$t("app.chat.screens.Chats.tell_group_admins", "Tell group admins")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', `/conv/${id}/group/reports`, { messageId: m.id, reason: 'spam' }), 'Group admins will review it — they won\'t see that it was you'); }} /> : null}
             {ext && remindOn && !sel.deleted && (sel.plain ?? sel.text) ? <CChip icon="bell" label={$t("app.chat.screens.Chats.remind_me", "Remind me")} onPress={() => { setRemindFor(sel); setSel(null); }} /> : null}
             {ext && sel.editCount && !sel.deleted ? <CChip icon="edit" label={$t("app.chat.EditHistory.title", "Edit history")} onPress={() => { setHist(sel.id); setInfoId(null); setSel(null); }} /> : null}
-            {ext ? <CChip icon="clock" label={$t("app.chat.screens.Chats.info", "Info")} onPress={() => { if (infoOn && sel.from === 'me' && !sel.deleted && !sel.pending && !sel.failed) { setInfoId(sel.id); setHist(null); } else show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} /> : null}
+            {ext ? <CChip icon="clock" label={$t("app.chat.screens.Chats.info", "Info")} onPress={() => { if (infoOn && sel.from === 'me' && !sel.deleted && !sel.pending && !sel.failed) { setInfoId(sel.id); setHist(null); } else show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${dateTime(sel.at, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} /> : null}
             {sel.from === 'me' && sel.kind === 'text' && !sel.enc && !sel.deleted ? <CChip icon="edit" label={`Edit (${editMin} min)`} onPress={() => { setEditing(sel); setTxt(sel.text); setSel(null); }} /> : null}
             {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Delete for everyone (${undoMin} min)`} onPress={async () => { const m = sel; setSel(null); if (simple && !(await confirm({ title: $t("app.chat.screens.Chats.delete_all_ask", "Delete this message for everyone?"), message: $t("app.chat.screens.Chats.copies_note", "Deleting can’t remove copies already received."), ok: $t("app.chat.screens.Chats.delete", "Delete"), destructive: true }))) return; run(() => chat.undo(id, m.id), 'Message unsent'); }} /> : null}
             <CChip icon="close" label="Delete for me" onPress={() => { const m = sel; setSel(null);  // EM-14-017: 5 s to undo before the server hides it
@@ -977,7 +977,7 @@ function runOf(list: any[], i: number): 'solo' | 'first' | 'mid' | 'last' { cons
 /** The whole chat as a text file: every message, opened on this phone, marking nothing read (the backup's own reader). View-once ones stay out. */
 async function exportChat(c: Conv): Promise<boolean> {
   const d = await collect([c]); const x = d.convs[0]; if (!x || d.missed) throw new Error('The whole chat could not be read. Check your connection and try again.');
-  return saveText(x.messages.map(m => `[${new Date(m.at).toLocaleString('en-IN')}] ${m.from === 'me' ? 'Me' : m.from}: ${m.text}`).join('\n'), `loopvib-chat-${asFileName(x.title)}`, 'txt');
+  return saveText(x.messages.map(m => `[${dateTime(m.at, { day: 'numeric', month: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })}] ${m.from === 'me' ? 'Me' : m.from}: ${m.text}`).join('\n'), `loopvib-chat-${asFileName(x.title)}`, 'txt');
 }
 /** What happened in a group ("Priya joined"): a quiet line in the middle, never a message somebody seems to have typed. */
 const SystemLine = ({ text, word }: { text: string; word?: object }) => <Text style={[{ alignSelf: 'center', textAlign: 'center', color: CC.inkSoft, fontSize: vfs(12), marginVertical: S.sm, paddingHorizontal: S.lg }, word]}>{text}</Text>;
@@ -1025,7 +1025,7 @@ function Bubble({ vanish, sky2, nameOf, peer, run, mood, m, me, theme, name, onL
           <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: vfs(11), letterSpacing: 1 }}>{$t("app.chat.screens.Chats.lifereel", "LIFEREEL")}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(16) }} numberOfLines={2}>{msg.ref.title}</Text>
           <View style={{ flexDirection: 'row', gap: 14, marginTop: S.xs }}>{[['Posts', msg.ref.stats?.drops], ['Reactions', msg.ref.stats?.reactions], ['Friends', msg.ref.stats?.friends]].filter(([, n]) => n != null).map(([l, n]) => (
-            <View key={l as string}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }}>{Number(n).toLocaleString('en-IN')}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: vfs(11) }}>{l}</Text></View>))}</View>
+            <View key={l as string}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }}>{num(Number(n), 3)}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: vfs(11) }}>{l}</Text></View>))}</View>
         </LinearGradient>
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 6 }}>{msg.text}</Text> : null}
         <Text style={{ color: me ? '#fff' : CC.teal, fontWeight: '700', marginTop: S.xs, fontSize: vfs(12) }}>{$t("app.chat.screens.Chats.open_lifereel", "Open Yearbook →")}</Text>
@@ -1151,7 +1151,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <CollapsibleSection hush screen="ChatInfo" id="controls" index={1} title={$t("app.chat.screens.Chats.chat_controls", "Chat controls")}>
       <PrivateRow c={c} show={show} />
       <CRow icon="pin" title={$t("app.chat.screens.Chats.pin_chat", "Pin chat")} right={<CToggle value={c.pinned} onChange={v => patch({ pinned: v })} label={$t("app.chat.screens.Chats.pin_chat", "Pin chat")} />} />
-      <CRow icon="mute" title={$t("app.chat.screens.Chats.silent_vibe_mute", "Silent Vibe (mute)")} sub={c.mutedUntil ? `Until ${new Date(c.mutedUntil).toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : undefined} right={<CToggle value={c.muted} onChange={v => patch({ muted: v })} label={$t("app.chat.screens.Chats.mute", "Mute")} />} />
+      <CRow icon="mute" title={$t("app.chat.screens.Chats.silent_vibe_mute", "Silent Vibe (mute)")} sub={c.mutedUntil ? `Until ${dateTime(c.mutedUntil, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : undefined} right={<CToggle value={c.muted} onChange={v => patch({ muted: v })} label={$t("app.chat.screens.Chats.mute", "Mute")} />} />
       {!c.muted ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: 6 }}>{([[60, '1 hour'], [480, '8 hours'], [1440, '1 day'], [10080, '1 week']] as const).map(([m, l]) =>
         <CChip key={m} icon="mute" label={`Mute ${l}`} onPress={() => patch({ muteForMin: m })} />)}</View> : null}
       {lockOn || c.locked ? <CRow icon="lock" title={$t("app.chat.screens.Chats.vibe_lock", "Vibe Lock")} sub={$t("app.chat.screens.Chats.needs_device_authentication_to_open", "Needs device authentication to open")} right={<CToggle value={c.locked} onChange={v => patch({ locked: v })} label={$t("app.chat.screens.Chats.lock_chat", "Lock chat")} />} /> : null}

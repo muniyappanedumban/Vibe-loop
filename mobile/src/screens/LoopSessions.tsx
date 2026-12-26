@@ -1,5 +1,5 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
-import { rupees } from '../lib/locale';
+import { rupees, dateTime } from '../lib/locale';
 import { useEditGuard } from '../lib/unsaved';
 import { useScreenKey } from '../lib/usePulled';
 import { ListLoading, EmptyNote } from '../components/ListStates';
@@ -28,7 +28,7 @@ type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; ma
 const K = 'app.screens.LoopSessions.';
 const howName = (h: How) => h === 'video' ? $t(K + 'video', 'Video') : h === 'audio' ? $t(K + 'audio', 'Audio') : $t(K + 'in_person', 'In person');
 const statusName = (s: Status) => ({ review: $t(K + 'review', 'Waiting for approval'), open: $t(K + 'open', 'Open'), live: $t(K + 'live', 'Live now'), done: $t(K + 'done', 'Finished'), cancelled: $t(K + 'cancelled', 'Cancelled') })[s];
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (t: number) => dateTime(t, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const line = (s: Session) => [s.kind, when(s.startsAt), `${s.minutes} min`, howName(s.how), s.area, `${s.taken}/${s.seats}`].filter(Boolean).join(' · ');
 
 /** The way in, on the module's own page: nothing at all while the admin has it off. */

@@ -1,5 +1,6 @@
 // RAJI life helpers (owner's yes 21 Dec; backend raji_life.py, every switch OFF): errands, packing list, gift ideas, day card, habit coach.
 // RAJI only suggests; nothing is bought, sent or saved from here.
+import { date } from '../lib/locale';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useState } from 'react';
 import { Share, Text, View } from 'react-native';
@@ -93,7 +94,7 @@ function BillsDue() {
   React.useEffect(() => { call<any>('GET', '/raji/bills/due').then(setD).catch(() => setD(null)); }, []);
   if (!d) return null;
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'bills', 'Bills coming up')}</Text>
-    {d.due.length ? d.due.map(x => <Row key={x.what} icon="calendar" title={x.what.replace(/\b\w/g, c => c.toUpperCase())} sub={$t(K + 'about', 'About {d}').replace('{d}', new Date(x.about).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))} />)
+    {d.due.length ? d.due.map(x => <Row key={x.what} icon="calendar" title={x.what.replace(/\b\w/g, c => c.toUpperCase())} sub={$t(K + 'about', 'About {d}').replace('{d}', date(x.about, { day: 'numeric', month: 'short' }))} />)
       : <Text style={T.small}>{$t(K + 'bills_none', 'No monthly bill found in your payments yet.')}</Text>}
     <Text style={[T.tiny, { marginTop: S.sm }]}>{d.note}</Text></Card>;
 }

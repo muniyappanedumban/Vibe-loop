@@ -1,6 +1,7 @@
 // Creator Studio 1.0: one editor for a film of many clips, saved as it is made and open on any phone or in the web app (features.studioProjects, OFF).
 // Cut, words, sound, look and add work on the saved project (lib/studioEdit.ts); the server makes the film (studio_project.py) and looks it over.
 // The original files are never changed, and nothing is posted or sent before the person says so.
+import { dateTime } from '../lib/locale';
 import { TourSpot } from '../components/Tour';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -268,5 +269,5 @@ function Older({ id, save, onBack, onTake }: { id: string; save: () => Promise<b
   const load = () => { setBad(null); call<any>('GET', `/studio/projects/${id}/history`).then(setR, e => setBad(tell(e))); }; useEffect(() => { load(); }, []);
   const back = async (v: number) => { try { if (!await save()) throw new Error(w('save_first', 'The film could not be saved yet. Look at your network and try again.')); onTake(await call<Draft>('POST', `/studio/projects/${id}/restore`, { version: v })); } catch (e) { show(tell(e), 'err'); } };
   return <View style={{ flex: 1 }}><Screen><Header title={w('older', 'Earlier versions')} sub={w('older_sub', 'Nothing is lost: the one you have now is kept too')} onBack={onBack} /><LoadState loading={!r && !bad} err={bad} onRetry={load} empty={r && !r.items.length ? w('older_none', 'No earlier version yet.') : null} />
-    {r?.items.map(x => <Card key={x.version} style={gap}><Text style={T.h3}>{new Date(x.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text><Text style={T.small}>{w('line', '{n} clips · {t}').replace('{n}', String(x.clips)).replace('{t}', E.clock(x.seconds ?? 0))}</Text><Btn small kind="ghost" title={w('bring_back', 'Bring back')} style={{ marginTop: 8 }} onPress={() => back(x.version)} /></Card>)}</Screen>{toast}</View>;
+    {r?.items.map(x => <Card key={x.version} style={gap}><Text style={T.h3}>{dateTime(x.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text><Text style={T.small}>{w('line', '{n} clips · {t}').replace('{n}', String(x.clips)).replace('{t}', E.clock(x.seconds ?? 0))}</Text><Btn small kind="ghost" title={w('bring_back', 'Bring back')} style={{ marginTop: 8 }} onPress={() => back(x.version)} /></Card>)}</Screen>{toast}</View>;
 }
