@@ -12,16 +12,18 @@ import { toCreate } from '../../lib/toCreate';
 import { C, S, T } from '../../theme/tokens';
 import { SlideBar } from '../SlideBar';
 import { Btn, Chip, Field, ToggleRow } from '../UI';
+import { craftWords } from './live27/craftWords'; import { crowdWords } from './live27/crowdWords'; import { roadWords } from './live27/roadWords'; import { shopWords } from './live27/shopWords'; import type { LiveWords } from './live27/words';
 const K = 'app.components.engines.LivePhoto.';
+const more = () => [crowdWords(), shopWords(), roadWords(), craftWords()], among = (what: keyof LiveWords, s: string) => { for (const p of more()) if (p[what][s] !== undefined) return p[what][s]; return s; };
 const label = (s: string): string => (({
   rackBlur: $t(K + 'blur', 'Softness'), insideDepth: $t(K + 'depth', 'Depth'), mixerWarm: $t(K + 'warmth', 'Warmth'), cineSpeed: $t(K + 'speed', 'Speed'), studioRim: $t(K + 'rim', 'Light from the back'), holoBeam: $t(K + 'beam', 'Beam'),
   portalTo: $t(K + 'other_side', 'The other side'), portalSize: $t(K + 'size', 'Size'), materSpin: $t(K + 'light_turns', 'Light turns'), sliceCount: $t(K + 'strips', 'Strips'), behindStyle: $t(K + 'letters', 'Letters'), multiMost: $t(K + 'copies', 'Most copies'),
   expoSecs: $t(K + 'seconds', 'Seconds'), expoLight: $t(K + 'light', 'Light'), innerPlace: $t(K + 'place', 'Place'), wheelsContrast: $t(K + 'contrast', 'Contrast'), wheelsColour: $t(K + 'colour', 'Colour'), medalMetal: $t(K + 'metal', 'Metal'),
   chromeFinish: $t(K + 'finish', 'Finish'), signInk: $t(K + 'ink', 'Ink'), signReplay: $t(K + 'again_self', 'Writes itself again'),
   trailerBeat: $t(K + 'beat', 'Beat'), tableSlide: $t(K + 'slide', 'Slide'), cutsSpeed: $t(K + 'speed', 'Speed'), cutsChange: $t(K + 'cuts_change', 'Another cut each time'), wallRoller: $t(K + 'roller', 'Roller'), ticketLook: $t(K + 'ticket_look', 'Picture'), sculptTurn: $t(K + 'turning', 'Turning'), tunnelDrift: $t(K + 'drift', 'Drift'),
-} as Record<string, string>)[s] ?? s);
+} as Record<string, string>)[s] ?? among('label', s));
 const typed = (w: string): string => (({ word: $t(K + 'your_word', 'Your word'), film: $t(K + 'film_name', 'Film name'), star: $t(K + 'starring', 'Starring'), medal: $t(K + 'medal_words', 'Words on the medal'), card: $t(K + 'card_name', 'Name of the card'), name: $t(K + 'name', 'Name'),
-  line: $t(K + 'line', 'Your line'), first: $t(K + 'line_first', 'First line'), second: $t(K + 'line_second', 'Second line'), last: $t(K + 'line_last', 'Last line'), title: $t(K + 'line_title', 'Title') } as Record<string, string>)[w]);
+  line: $t(K + 'line', 'Your line'), first: $t(K + 'line_first', 'First line'), second: $t(K + 'line_second', 'Second line'), last: $t(K + 'line_last', 'Last line'), title: $t(K + 'line_title', 'Title') } as Record<string, string>)[w] ?? among('typed', w));
 /** The words the page draws itself, and the names of the choices: the page has English inside and gets this phone's language from here. */
 const words = (): Record<string, string> => ({
   Clear: $t(K + 'p_clear', 'Clear'), Near: $t(K + 'p_near', 'Near'), Far: $t(K + 'p_far', 'Far'), 'Look around': $t(K + 'p_look', 'Look around'), 'One photo, with depth': $t(K + 'p_one', 'One photo, with depth'), 'Paint with your finger': $t(K + 'p_paint', 'Paint with your finger'),
@@ -35,7 +37,7 @@ const words = (): Record<string, string> => ({
   Away: $t(K + 'p_away', 'Away'), 'A quiet day': $t(K + 'p_quiet', 'A quiet day'), 'An easy day': $t(K + 'p_easy', 'An easy day'), 'A lively day': $t(K + 'p_lively', 'A lively day'), 'Your loudest day': $t(K + 'p_loud', 'Your loudest day'), '{n} seconds of voice': $t(K + 'p_voice', '{n} seconds of voice'),
   Dawn: $t(K + 'p_dawn', 'Dawn'), City: $t(K + 'p_city', 'City'), Traveller: $t(K + 'p_traveller', 'Traveller'), Date: $t(K + 'p_date', 'Date'), Seat: $t(K + 'p_seat', 'Seat'), 'A keepsake, not a ticket for travel': $t(K + 'p_keepsake', 'A keepsake, not a ticket for travel'), 'Tilt it. Pull the stub down.': $t(K + 'p_tilt', 'Tilt it. Pull the stub down.'), 'Have a good trip': $t(K + 'p_trip', 'Have a good trip'),
   Gather: $t(K + 'p_gather', 'Gather'), 'Roll the paint over your wall': $t(K + 'p_roll', 'Roll the paint over your wall'), 'Deep lagoon': $t(K + 'p_lagoon', 'Deep lagoon'), 'Burnt brick': $t(K + 'p_brick', 'Burnt brick'), 'Mango peel': $t(K + 'p_mango', 'Mango peel'), 'Late violet': $t(K + 'p_late', 'Late violet'), 'Dusty rose': $t(K + 'p_rose', 'Dusty rose'),
-  Whip: $t(K + 'p_whip', 'Whip'), Punch: $t(K + 'p_punch', 'Punch'), Burn: $t(K + 'p_burn', 'Burn'), Shatter: $t(K + 'p_shatter', 'Shatter'), Drip: $t(K + 'p_drip', 'Drip'), Liquid: $t(K + 'p_liquid', 'Liquid'), Melt: $t(K + 'p_melt', 'Melt'),
+  Whip: $t(K + 'p_whip', 'Whip'), Punch: $t(K + 'p_punch', 'Punch'), Burn: $t(K + 'p_burn', 'Burn'), Shatter: $t(K + 'p_shatter', 'Shatter'), Drip: $t(K + 'p_drip', 'Drip'), Liquid: $t(K + 'p_liquid', 'Liquid'), Melt: $t(K + 'p_melt', 'Melt'), ...Object.assign({}, ...more().map(p => p.drawn)),
 });
 /** The picked photo as text for the page, not larger than it needs. */
 async function asText(f: { uri: string; width?: number; height?: number }, most = 1600): Promise<string> {
@@ -46,12 +48,12 @@ async function asPlace(data: string, name: string): Promise<string> { if (Platfo
 
 /** real: what an engine shows that is the person's own (LiveReal.tsx). look: it is only looked at, nothing is made of it. */
 export type Real = { data: Record<string, unknown>; album?: string[]; look?: boolean };
-export function LivePhoto({ engine, navigation, real, at }: { engine: LiveKey; navigation: any; real?: Real; /** where a sound is playing, 0 to 1 */ at?: number | null }) {
+export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide }: { /** a touch in the picture that means something: its name and value */ onAct?: (name: string, val: string | number | boolean) => void; /** only the picture, no buttons under it */ bare?: boolean; /** the most it may be wide */ wide?: number; engine: LiveKey; navigation: any; real?: Real; /** where a sound is playing, 0 to 1 */ at?: number | null }) {
   const server = useSession(s => s.apiUrl), me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const sent = useConfig(c => (c.cfg.defaults as any)?.social); const { still, save } = useEngineRun(engine), run = still ? 'still' : save ? 'save' : 'full'; const win = useWindowDimensions();
   const src = pageAddress(server, engine), many = ALBUM[engine], may = MAY_PHOTO.includes(engine), only = may || !!real || WORDS_ONLY.includes(engine), first = (me?.name ?? '').trim().split(/\s+/)[0] ?? '';
   const [v, setV] = useState<Record<string, any>>(() => ({ ...startValues(engine, sent), ...Object.fromEntries((TYPED[engine] ?? []).map(q => [q.c, (q.what === 'star' || q.what === 'name' || q.what === 'medal' ? first : q.what === 'film' ? $t(K + 'my_film', 'My film') : q.what === 'card' ? $t(K + 'my_card', 'My card') : q.what === 'line' ? $t(K + 'a_line', 'Rainy street at night') : q.what === 'first' ? $t(K + 'a_first', 'It began here') : q.what === 'second' ? $t(K + 'a_second', 'All of us') : q.what === 'last' ? $t(K + 'a_last', 'One more time') : q.what === 'title' ? $t(K + 'a_title', 'OUR DAYS') : $t(K + 'hello', 'HELLO')).slice(0, q.n)])) }));
   const [ready, setReady] = useState<{ clips: boolean } | null>(null), [photo, setPhoto] = useState(false), [fix, setFix] = useState<'keep' | 'drop' | null>(null), [busy, setBusy] = useState<'' | 'photo' | 'shot' | 'clip'>(''), [err, setErr] = useState(''), [turn, setTurn] = useState(0);
-  const web = useRef<any>(null), frame = useRef<any>(null), live = useRef(true), own = useRef(real ? { data: real.data, ...(real.album ? { album: real.album } : {}) } : {}).current, picture = useRef<{ photo?: string; album?: string[]; data?: unknown }>(own), now = useRef(v); now.current = v; const wait = useRef<any>(null);
+  const web = useRef<any>(null), frame = useRef<any>(null), live = useRef(true), own = useRef<{ data?: Record<string, unknown>; album?: string[] }>(real ? { data: real.data, ...(real.album ? { album: real.album } : {}) } : {}).current, picture = useRef<{ photo?: string; album?: string[]; data?: unknown }>(own), now = useRef(v); now.current = v; const wait = useRef<any>(null);
   const say = useCallback((m: unknown) => { if (Platform.OS === 'web') { try { frame.current?.contentWindow?.postMessage(JSON.stringify(m), new URL(src).origin); } catch { /* not open yet */ } } else web.current?.injectJavaScript(tell(m)); }, [src]);
   const cant = () => $t(K + 'cant', 'This could not be drawn on this phone'); const free = () => { clearTimeout(wait.current); if (live.current) setBusy(''); };
   const begin = (what: 'photo' | 'shot' | 'clip', secs: number) => { setErr(''); setBusy(what); clearTimeout(wait.current); wait.current = setTimeout(() => { if (live.current) { setBusy(''); setErr(cant()); } }, secs * 1000); };
@@ -61,7 +63,7 @@ export function LivePhoto({ engine, navigation, real, at }: { engine: LiveKey; n
   const on = useCallback(async (text: unknown) => {
     const m = heard(text); if (!m || !live.current) return;
     if (m.ready) { if (!m.gl) { setErr(cant()); return; } setReady({ clips: !!m.clips }); say({ say: words(), name: first, handle: me?.handle ?? '', o: forPage(engine, now.current), run, ...picture.current }); return; }
-    if (m.cut) { setPhoto(true); free(); return; }
+    if (m.cut) { setPhoto(true); free(); return; } if (m.act) { act.current?.(m.act, m.val!); return; }
     if (m.err) { free(); setErr(m.err === 'photo' ? $t(K + 'bad_photo', 'This photo could not be opened. Try another one.') : m.err === 'clip' ? $t(K + 'no_clip', 'This phone could not save a clip. The picture still works.') : cant()); return; }
     try {
       if (m.shot) { const uri = await asPlace(m.shot, `live-${Date.now()}.jpg`); free(); if (live.current) await toCreate(navigation, { uri, w: m.w ?? 1080, h: m.h ?? 1440 }, engine); }
@@ -69,12 +71,15 @@ export function LivePhoto({ engine, navigation, real, at }: { engine: LiveKey; n
     } catch { free(); if (live.current) setErr(cant()); }
   }, [engine, first, me?.handle, navigation, say, run]);
   useEffect(() => { if (Platform.OS !== 'web') return; const W: any = globalThis; const f = (e: any) => { if (e.source === frame.current?.contentWindow) on(e.data); }; W.addEventListener('message', f); return () => W.removeEventListener('message', f); }, [on]);
+  // facts that change while it is open (a vote, a place on the road) reach the page without starting it again
+  const facts = JSON.stringify(real?.data ?? null), told = useRef(facts); useEffect(() => { if (!ready || !real || told.current === facts) return; told.current = facts; own.data = real.data; picture.current = { ...picture.current, data: real.data }; say({ data: real.data, keep: 1 }); }, [ready, facts]);
+  const act = useRef(onAct); act.current = onAct;
   const put = (c: string, x: any) => { setV(o => ({ ...o, [c]: x })); say({ o: forPage(engine, { [c]: x }) }); };
   const choose = async (from: 'gallery' | 'camera') => { try { const f = await pickMedia(from, 'images'); if (!f || !live.current) return; begin('photo', 25); setFix(null); const photo = await asText(f); picture.current = { ...own, photo }; say({ fix: null, photo }); } catch (e: any) { free(); if (live.current) setErr(e?.message ?? cant()); } };
   const chooseMany = async () => { if (!many) return; try { const f = await pickMany('gallery', { allow: 'images', max: many[1] }); if (!f.length || !live.current) return; if (f.length < many[0]) { setErr($t(K + 'more', 'Choose at least {n} photos').replace('{n}', String(many[0]))); return; }
     begin('photo', 60); const album: string[] = []; for (const x of f) { album.push(await asText(x, 960)); if (!live.current) return; } picture.current = { album }; say({ album }); } catch (e: any) { free(); if (live.current) setErr(e?.message ?? cant()); } };
   const mend = (to: 'keep' | 'drop' | null) => { setFix(to); say({ fix: to }); };
-  const say1 = useMemo(words, []); const w = Math.min(win.width - S.lg * 2, win.height * 0.56 * 0.75, 520), h = Math.round(w * 4 / 3), can = !!ready && !busy && !fix && (only || photo);
+  const say1 = useMemo(words, []); const w = Math.min(win.width - S.lg * 2, win.height * 0.56 * 0.75, wide ?? 520), h = Math.round(w * 4 / 3), can = !!ready && !busy && !fix && (only || photo);
   const View1 = Platform.OS === 'web' ? React.createElement('iframe', { ref: frame, key: turn, src, title: $t(K + 'picture', 'Your picture. Touch and drag it.'), onLoad: () => say({ hello: 1 }), referrerPolicy: 'origin', style: { width: w, height: h, border: 0, borderRadius: 18 } })
     : (() => { const { WebView } = require('react-native-webview'); return <WebView key={turn} ref={web} source={{ uri: src }} originWhitelist={[new URL(server).origin]} onMessage={(e: any) => on(e.nativeEvent.data)} onError={() => setErr($t(K + 'no_net', 'The page did not open. Check your connection.'))} onHttpError={() => setErr($t(K + 'no_net', 'The page did not open. Check your connection.'))}
       onContentProcessDidTerminate={() => { setReady(null); setTurn(n => n + 1); }} onRenderProcessGone={() => { setReady(null); setTurn(n => n + 1); }} incognito domStorageEnabled={false} thirdPartyCookiesEnabled={false} sharedCookiesEnabled={false} allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false} setSupportMultipleWindows={false}
@@ -88,7 +93,7 @@ export function LivePhoto({ engine, navigation, real, at }: { engine: LiveKey; n
     {!only && !photo ? <Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{$t(K + 'example', 'This is an example with drawn pictures. Choose your own and it becomes yours.')}</Text> : null}
     {err ? <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{err}</Text>{!ready ? <Btn kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /> : null}</View> : null}
     {busy ? <Text style={T.small} accessibilityLiveRegion="polite">{busy === 'photo' ? $t(K + 'cutting', 'Looking at your photo on this phone…') : busy === 'clip' ? $t(K + 'filming', 'Saving the clip…') : $t(K + 'saving', 'Making your picture…')}</Text> : null}
-    {fix ? <View style={{ gap: S.sm }}><Text style={T.small}>{$t(K + 'fix_how', 'Paint over what the cut got wrong.')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Chip label={$t(K + 'keep', 'This is me')} active={fix === 'keep'} onPress={() => mend('keep')} /><Chip label={$t(K + 'drop', 'This is not me')} active={fix === 'drop'} onPress={() => mend('drop')} /></View><Btn title={$t(K + 'done', 'Done')} onPress={() => mend(null)} /></View> : <>
+    {bare ? null : fix ? <View style={{ gap: S.sm }}><Text style={T.small}>{$t(K + 'fix_how', 'Paint over what the cut got wrong.')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Chip label={$t(K + 'keep', 'This is me')} active={fix === 'keep'} onPress={() => mend('keep')} /><Chip label={$t(K + 'drop', 'This is not me')} active={fix === 'drop'} onPress={() => mend('drop')} /></View><Btn title={$t(K + 'done', 'Done')} onPress={() => mend(null)} /></View> : <>
       {(TYPED[engine] ?? []).map(q => <Field key={q.c} label={typed(q.what)} value={v[q.c]} maxLength={q.n} onChangeText={(x: string) => put(q.c, x)} />)}
       {ownOf(engine).map(control)}
       {photo && picture.current.photo && !NO_CUT.includes(engine) ? <Btn kind="ghost" title={$t(K + 'fix', 'Fix the cut-out')} disabled={!!busy} onPress={() => mend('drop')} /> : null}

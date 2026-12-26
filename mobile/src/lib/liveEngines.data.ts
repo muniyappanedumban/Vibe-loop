@@ -1,4 +1,4 @@
-// Written by one script from backend/app/engines27.py (tests/test_engines27.py checks they are the same): the live engines and what each does until the admin says otherwise.
+// Written by backend/scripts/live_lists.py from backend/app/engines27.py (tests/test_engines27.py checks they are the same): the live engines and what each does until the admin says otherwise.
 export const LIVE = {
  "rackFocus": {
   "id": "rack",

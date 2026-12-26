@@ -1,21 +1,24 @@
 // The live engines (owner 26 Dec 2026, backend app/engines27.py; all OFF): what the page of an engine is told and what it may answer. Pure (test/liveEngines.test.ts).
 import { CLIP, LIVE } from './liveEngines.data';
+import { CRAFT } from './live27/craft'; import { CROWD } from './live27/crowd'; import { ROAD } from './live27/road'; import { SHOP } from './live27/shop';
+const PARTS = [CROWD, SHOP, ROAD, CRAFT];
 export type LiveKey = keyof typeof LIVE;
 export type Own = { s: string; c: string; t: 'int' | 'enum' | 'bool'; def: number | string | boolean; min?: number; max?: number; by?: number; options?: readonly string[] };
 export const ownOf = (key: LiveKey): Own[] => LIVE[key].own as unknown as Own[];
 /** Drawn from words alone: no photo is needed. */
-export const WORDS_ONLY: readonly LiveKey[] = ['struckMedal', 'chromeName'];
+export const WORDS_ONLY: readonly LiveKey[] = ['struckMedal', 'chromeName', ...PARTS.flatMap(p => p.wordsOnly) as LiveKey[]];
 /** Works from words, and takes a photo too if the person wants. */
-export const MAY_PHOTO: readonly LiveKey[] = ['sceneWords', 'weekAura'];
+export const MAY_PHOTO: readonly LiveKey[] = ['sceneWords', 'weekAura', ...PARTS.flatMap(p => p.mayPhoto) as LiveKey[]];
 /** Takes several photos: the fewest and the most. */
-export const ALBUM: Partial<Record<LiveKey, [number, number]>> = { photoTrailer: [4, 12], photoTable: [2, 12], photoCuts: [2, 8] };
+export const ALBUM: Partial<Record<LiveKey, [number, number]>> = { photoTrailer: [4, 12], photoTable: [2, 12], photoCuts: [2, 8], ...Object.assign({}, ...PARTS.map(p => p.album)) };
 /** What the person types: the control on the page and its most letters. */
-export const TYPED: Partial<Record<LiveKey, { c: string; n: number; what: 'word' | 'line' | 'first' | 'second' | 'last' | 'title' | 'film' | 'star' | 'medal' | 'card' | 'name' }[]>> = {
+export const TYPED: Partial<Record<LiveKey, { c: string; n: number; what: string }[]>> = {
   titleBehind: [{ c: 'w', n: 8, what: 'word' }], filmPoster: [{ c: 'w', n: 18, what: 'film' }, { c: 'n', n: 22, what: 'star' }], struckMedal: [{ c: 'w', n: 14, what: 'medal' }], holoPass: [{ c: 't', n: 16, what: 'card' }], chromeName: [{ c: 'w', n: 12, what: 'name' }],
   sceneWords: [{ c: 'w', n: 52, what: 'line' }], photoTrailer: [{ c: 'c1', n: 24, what: 'first' }, { c: 'c2', n: 24, what: 'second' }, { c: 'c3', n: 24, what: 'last' }, { c: 'w', n: 20, what: 'title' }],
+  ...Object.assign({}, ...PARTS.map(p => p.typed)),
 };
 /** The engines that cut the person out: only there is "Fix the cut" of use. */
-export const NO_CUT: readonly LiveKey[] = ['lightMixer', 'cinemagraph', 'timeSlice', 'longExposure', 'colourWheels', 'signGlass', 'photoTrailer', 'photoTable', 'photoCuts', 'wallPaint', 'livingTicket', 'voiceSculpture', 'photoTunnel', ...WORDS_ONLY];
+export const NO_CUT: readonly LiveKey[] = ['lightMixer', 'cinemagraph', 'timeSlice', 'longExposure', 'colourWheels', 'signGlass', 'photoTrailer', 'photoTable', 'photoCuts', 'wallPaint', 'livingTicket', 'voiceSculpture', 'photoTunnel', ...WORDS_ONLY, ...PARTS.flatMap(p => p.noCut) as LiveKey[]];
 const good = (o: Own, v: unknown): boolean => o.t === 'int' ? typeof v === 'number' && Number.isFinite(v) && v >= o.min! && v <= o.max! : o.t === 'bool' ? typeof v === 'boolean' : typeof v === 'string' && !!o.options?.includes(v);
 /** The admin's values, each only if it has the right kind and lies inside its limits, else the one it ships with. */
 export function startValues(key: LiveKey, sent: unknown): Record<string, number | string | boolean> { const s = (sent && typeof sent === 'object' ? sent : {}) as Record<string, unknown>; return Object.fromEntries(ownOf(key).map(o => [o.c, (good(o, s[o.s]) ? s[o.s] : o.def) as any])); }
@@ -25,9 +28,10 @@ export function forPage(key: LiveKey, v: Record<string, unknown>): Record<string
 export const pageAddress = (server: string, key: LiveKey) => `${server.replace(/\/$/, '')}/live-engine?k=${key}`;
 /** One call into the page. The two line ends that JSON allows and a script does not are written out. */
 export const tell = (m: unknown) => `window.LVin&&window.LVin(${JSON.stringify(m).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')});true;`;
-export type Said = { ready?: boolean; clips?: boolean; gl?: boolean; cut?: boolean; used?: boolean; shot?: string; clip?: string; w?: number; h?: number; sec?: number; err?: string };
+export type Said = { ready?: boolean; clips?: boolean; gl?: boolean; cut?: boolean; used?: boolean; shot?: string; clip?: string; w?: number; h?: number; sec?: number; err?: string; act?: string; val?: string | number | boolean };
 /** What the page answered. Only our own fields, only pictures and clips of the right kind. */
 export function heard(text: unknown): Said | null {
   if (typeof text !== 'string' || text.length > 60_000_000) return null; let m: any; try { m = JSON.parse(text); } catch { return null; } if (!m || typeof m !== 'object') return null;
-  if (m.shot !== undefined && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.shot)) return null; if (m.clip !== undefined && !/^data:video\/mp4[^,]{0,60};base64,[A-Za-z0-9+/=]+$/.test(m.clip)) return null; return m;
+  if (m.shot !== undefined && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.shot)) return null; if (m.clip !== undefined && !/^data:video\/mp4[^,]{0,60};base64,[A-Za-z0-9+/=]+$/.test(m.clip)) return null;
+  if (m.act !== undefined && (typeof m.act !== 'string' || m.act.length > 24 || !['string', 'number', 'boolean'].includes(typeof m.val) || (typeof m.val === 'string' && m.val.length > 200))) return null; return m;
 }

@@ -69,6 +69,10 @@ OPTIONS = [
     ("photoTunnel", "tunnelDrift", "sp", "Fly through a chat's photos: drift (%)", "int", 35, "0 = only by hand.", {"min": 0, "max": 100}, 100),
 ]
 IN_PLACE = ("voiceSculpture", "photoTunnel")      # they open inside a chat, under its lock, so they have no page of their own and RAJI has no way in
+try: from .live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k
+except ImportError: from live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k      # read alone, by a script
+_PARTS = dict(zip(PARTS, (_c, _s, _r, _k))); FILE = {e[0]: f"g_{n}.js" for n, p in _PARTS.items() for e in p.ENGINES}      # which file draws it; the first 29 are in the common ones
+for _p in _PARTS.values(): ENGINES += _p.ENGINES; OPTIONS += _p.OPTIONS; IN_PLACE += tuple(_p.IN_PLACE)
 CLIP = ("liveClipSecs", "Live photos: length of a saved clip (seconds)", 5, 2, 10)      # one value for all of them
 NEW_KEYS = [e[0] for e in ENGINES]
 BY_KEY = {e[0]: {"id": e[1], "name": e[5]} for e in ENGINES}
@@ -84,4 +88,5 @@ WORDS = {"rackFocus": ("move the focus", "rack focus"), "stepInside": ("step ins
          "filmPoster": ("film poster", "movie poster"), "dollyZoom": ("dolly zoom",), "struckMedal": ("medal", "medal maker"), "holoPass": ("shiny card", "holo pass"), "chromeName": ("chrome name", "name in metal"), "signGlass": ("sign my photo", "sign a photo", "sign photo"),
          "photoTrailer": ("trailer", "trailer maker", "photo trailer"), "photoTable": ("photo table", "photos on a table"), "photoCuts": ("film cuts", "photo cuts"), "wallPaint": ("wall colour", "wall color", "paint my wall"), "sceneWords": ("type a scene", "scene maker"),
          "weekAura": ("aura", "week glow"), "livingTicket": ("shiny ticket", "travel keepsake")}
+for _p in _PARTS.values(): WORDS |= _p.WORDS
 NAV = {w: ("Engines", BY_KEY[k]["name"], k, {"kind": k}) for k, ws in WORDS.items() for w in ws}

@@ -1,4 +1,4 @@
-// Written by one script from backend/app/engines27.py (tests/test_engines27.py checks they are the same): the live photos, as one group of the engines page.
+// Written by backend/scripts/live_lists.py from backend/app/engines27.py (tests/test_engines27.py checks they are the same): the live photos, as one group of the engines page.
 import type { EngineRow } from './engineList';
 export const LIVE_GROUPS: [string, EngineRow[]][] = [
   ["Live photos", [

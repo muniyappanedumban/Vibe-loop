@@ -7,6 +7,8 @@ let v=null,parent0=null,last=0,acc=0,said='',err=0,fix=null,rec=null,seen=false;
 const out=m=>{const t=JSON.stringify(m);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(t);else if(window.parent!==window&&parent0)window.parent.postMessage(t,parent0);};
 if(!e){out({err:'unknown'});return;}
 const size=()=>{const w=innerWidth,h=innerHeight,k=min(w/W,h/H),d=min(devicePixelRatio||1,LV.run==='save'?1.25:2.5);for(const c of[cv,cut]){c.style.width=W*k+'px';c.style.height=H*k+'px';}const q=round(min(1080,W*k*d));if(cv.width!==q&&!rec){cv.width=q;cv.height=round(q*4/3);}};
+/* a touch that means something to the app (an answer, a choice): the app decides what it does */
+LV.act=(n,x)=>{if(!LV.shot)out({act:String(n).slice(0,24),val:typeof x==='number'||typeof x==='boolean'?x:String(x==null?'':x).slice(0,200)});};
 const begin=()=>{if(REAL.includes(e.id)&&!LV.data)return;LV.shot=false;v=new View(e,O,cv).start();v.idle=LV.own||LV.album||LV.data?0:9;};
 const at=ev=>{const r=cv.getBoundingClientRect();return[(ev.clientX-r.left)/r.width*W,(ev.clientY-r.top)/r.height*H];};
 /* ---- the picture as a file: drawn once more, larger, without buttons ---- */
@@ -36,7 +38,7 @@ window.LVin=async m=>{try{
   if(typeof m.sound==='boolean'){SND.on=m.sound;SND.live=m.sound;}
   if(typeof m.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(m.photo)){Mine.set(await im(m.photo));LV.turn++;begin();out({cut:true});}
   if(m.at===null||typeof m.at==='number')LV.at=m.at===null?null:clamp(m.at);
-  if(m.data&&typeof m.data==='object'&&REALLY[e.id]){const q=REALLY[e.id](m.data);if(!q)throw 0;if(Array.isArray(m.album))await album(m.album,true);LV.data=q;LV.turn++;begin();out({cut:true});}
+  if(m.data&&typeof m.data==='object'&&REALLY[e.id]){const q=REALLY[e.id](m.data);if(!q)throw 0;if(Array.isArray(m.album))await album(m.album,true);const on=m.keep&&LV.data&&v;LV.data=q;if(!on){LV.turn++;begin();}out({cut:true});}
   else if(Array.isArray(m.album))await album(m.album);
   if(m.fix!==undefined&&Mine.photo){fix=m.fix==='keep'||m.fix==='drop'?m.fix:null;cut.style.display=fix?'block':'none';if(fix)showCut();else{LV.turn++;begin();}}
   if(m.again)begin();if(m.shot&&v)out({shot:shot(),w:1080,h:1440});if(m.clip){const S0=v&&v.S;if(S0&&S0.len){S0.again();clip(S0.len(),30);}else clip(+m.clip||5);}
