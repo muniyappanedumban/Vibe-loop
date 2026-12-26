@@ -33,7 +33,7 @@ export const presetIn = (id: string): string | undefined => { const p = id.split
 /** Which side a place belongs to. Shared places (both.*) follow the side the person is in now. */
 export function sideOf(key: string, here: MotionMod = 'social'): Side {
   if (/raji|saathi/.test(key)) return 'raji';
-  if (/^lift\.|\.lift_/.test(key)) return 'lift';
+  if (key.startsWith('lift.') || key.includes('.lift_')) return 'lift';
   if (/(^|[._])(shop|cart|kiosk|stash|wishlist|store|basket)([._]|$)|add_to_cart|order_status/.test(key)) return 'shop';
   if (key.startsWith('ads.')) return 'ads';
   if (key.startsWith('hush.')) return 'hush';
