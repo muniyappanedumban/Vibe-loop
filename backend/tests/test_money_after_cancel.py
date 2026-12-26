@@ -22,3 +22,21 @@ def test_it_is_in_the_books_once_and_goes_back_in_parts(client, admin, riya, kin
         rid = ask(amount=amount).json()["id"]; r = client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "providerRef": f"41234567{amount:04d}"}); assert r.status_code == 200 and r.json()["orderStatus"] == "voided", r.text
         assert moved() == ({till: left, "to_give_back": -left} if left else {}) and page()["left"] == left
     assert ask().status_code == 409 and not [x for x in client.post("/admin/money/reconcile", headers=admin).json()["issues"] if x.get("orderId") == oid and x.get("severity") == "error"]
+
+
+@pytest.mark.parametrize("way", ["a person", "the bank's file"])
+def test_our_own_upi_id_money_found_after_the_cancel_is_kept(client, admin, monkeypatch, way):
+    """The answer says "cancelled", and what was written must stay: a refused answer used to undo it."""
+    from app import pay_direct as PD
+    from app.cache import cache
+    from app.config_resolver import BASE
+    n = 1 if way == "a person" else 2; oid, utr = f"ord_after_utr_{n}", f"91234567890{n}"; [monkeypatch.setitem(BASE["features"], k, True) for k in ("payDirectUpi", "utrStatementMatch")]; cache.clear()      # the second needs the first
+    with SessionLocal() as db:
+        db.merge(M.Order(id=oid, user_id="usr_riya", kind="subscription", ref_id="plus", amount=10_000 + n, currency="INR", status="voided", provider=PD.PROVIDER, provider_ref=None, test_mode=False, at=M.now_ms(), note=""))
+        db.merge(M.KV(ns=PD.NS, key=oid, value={"utr": utr, "amount": 10_000 + n, "uid": "usr_riya", "state": "waiting", "at": M.now_ms()})); db.commit(); was = J.balances(db)
+    if n == 1: r = client.post(f"/admin/money/utr-checks/{oid}", headers=admin, json={"ok": True, "note": "seen in the bank"}); assert r.status_code == 409 and r.json()["detail"]["code"] == "cancelled", r.text
+    else: r = client.post("/admin/money/utr-statement", headers=admin, json={"rows": [{"utr": utr, "amount": 10_000 + n}]}); assert r.status_code == 200 and oid not in r.json()["matched"], r.text
+    with SessionLocal() as db:
+        now = J.balances(db); assert [now.get(a, 0) - was.get(a, 0) for a in ("bank", "to_give_back")] == [10_000 + n, -10_000 - n]
+        assert db.get(M.KV, (PD.NS, oid)).value["state"] == "paid" and db.get(M.Order, oid).status == "voided"      # no longer in the list to check; the number is used up
+    assert client.get(f"/admin/money/orders/{oid}/back", headers=admin).json()["left"] == 10_000 + n
