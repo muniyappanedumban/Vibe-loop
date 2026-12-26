@@ -20,6 +20,7 @@ import { inr } from '../lib/locale';
 import { showUrl } from '../lib/showUrl';
 import { twoLines } from '../lib/tall';
 import { C, R, S, T } from '../theme/tokens';
+import { ShopBanners } from './Banners';
 import { keep } from './storeApi';
 import { DAYWORD } from './StoreOpen';
 import { Off, Pic, Wait, failed, useLoad, wrap, goTo } from './storeKit';
@@ -56,6 +57,7 @@ function ShopStorePagePage({ navigation, route }: any) {
     <HourDoor store={id} items={items} navigation={navigation} />
     <StoreExtras id={id} navigation={navigation} show={show} products={items.map(x => ({ id: x.id, name: x.name }))} />
     <StoreMore id={id} show={show} products={items.map(x => ({ id: x.id, name: x.name }))} />
+    <ShopBanners page="store" />
     <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}{compact ? <View style={{ height: 84 }} /> : null}</Screen>{compact ? <ShopBar tour={moduleOfStore(v?.kind)} /> : null}{toast}</View>;
 }
 /** Opened without its item (an old link): a plain sentence instead of an empty page. */

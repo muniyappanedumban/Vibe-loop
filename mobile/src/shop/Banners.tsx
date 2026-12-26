@@ -21,13 +21,13 @@ import { screenKind } from '../lib/promoLook';
 import { showUrl } from '../lib/showUrl';
 import { C, S, T } from '../theme/tokens';
 import { ban } from './bannerApi';
-import { next, tone, without, type Banner, type Page, type Place } from './bannerRules';
+import { next, partOf, tone, without, type Banner, type Page, type Place } from './bannerRules';
 
 const HIGH: Record<Place['size'], number> = { wide: 132, card: 132, slim: 68, line: 68, tall: 300, full: 0 };
 const said = new Set<string>();      // counted once for each time the server gave it
 
 export function useShopBanners(page: Page, o: { kind?: string | null; q?: string; pin?: string | null; hood?: string | null } = {}, ask = true) {
-  const on = useSwitch('shop'), [ps, setPs] = useState<Place[]>([]), [gone, setGone] = useState<string[]>([]); const n = useRef(0);
+  const on = useSwitch(partOf(page)), [ps, setPs] = useState<Place[]>([]), [gone, setGone] = useState<string[]>([]); const n = useRef(0);
   useFocusEffect(React.useCallback(() => {
     if (!on || !ask || !online()) { setPs([]); return; } const me = ++n.current;
     const t = setTimeout(async () => { const w = Dimensions.get('window'); try { const r = await ban.shown(page, { ...o, device: screenKind(Platform.OS, Math.min(w.width, w.height), w.width), deviceId: await deviceId() }); if (me === n.current) { said.clear(); setPs(r.places); } } catch { if (me === n.current) setPs([]); } }, o.q ? 700 : 0);      // no banner is no fault
