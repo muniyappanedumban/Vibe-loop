@@ -3,6 +3,9 @@ import { DIRECTIONAL, useRtl } from '../lib/rtl';
 import React from 'react';
 import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { AQUA } from './theme';
+import { loopIcon } from '../components/loopIconPaths';
+import { LoopIconParts, loopStroke } from '../components/LoopIcon';
+import { loopWorn } from '../theme/skyline';
 export type ChatIconName = 'chats' | 'speaker' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
   | 'unlock' | 'poll' | 'forward' | 'search' | 'mute' | 'bell' | 'plus' | 'back' | 'qr' | 'scan' | 'wave' | 'heart' | 'shield' | 'switch' | 'eye' | 'check' | 'close' | 'clock'
   | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark' | 'trash' | 'pause' | 'play' | 'tune' | 'micOff';
@@ -67,11 +70,13 @@ const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
 function ChatIconRaw({ name, size = 22, color = '#0B1F24', fill }: { name: ChatIconName; size?: number; color?: string; fill?: string }) {
   const rtl = useRtl();
   const gid = 'hi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const worn = loopWorn(), art = worn ? loopIcon(name, true) : null;      // the LoopVib look (loopLook, OFF): its own line icons; the others lose the soft fill
+  if (worn && !fill) fill = 'none';
   const light = /^#f|^#e|^white|^rgba\(255/i.test(color);
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" style={DIRECTIONAL.has(name) && rtl ? { transform: [{ scaleX: -1 }] } : undefined}>
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={worn ? loopStroke(size) : 1.9} strokeLinecap="round" strokeLinejoin="round" style={DIRECTIONAL.has(name) && rtl ? { transform: [{ scaleX: -1 }] } : undefined}>
       {fill ? null : <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={light ? '#FFFFFF' : AQUA[0]} stopOpacity={0.38} /><Stop offset="1" stopColor={light ? '#FFFFFF' : AQUA[1]} stopOpacity={0.12} /></LinearGradient></Defs>}
-      {(D[name] ?? D.spark)(color, fill ?? `url(#${gid})`)}
+      {art ? <LoopIconParts text={art} color={color} /> : (D[name] ?? D.spark)(color, fill ?? `url(#${gid})`)}
     </Svg>
   );
 }

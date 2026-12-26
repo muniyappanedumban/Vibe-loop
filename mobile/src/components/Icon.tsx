@@ -1,5 +1,8 @@
 import { LOOP_FOR, LOOP_PATH } from './loopIconSet';
 import { useFeature } from '../lib/config';
+import { LOOP_ICONS, loopIcon, type LoopIconName } from './loopIconPaths';
+import { LoopIconParts, loopStroke } from './LoopIcon';
+import { loopWorn } from '../theme/skyline';
 // Original LoopVib "Glow" icon set — hand-drawn SVG paths on a 24 grid, rendered duotone:
 // a crisp rounded stroke over a soft prism-gradient fill, so every icon carries the Glow module's signature light.
 import React from 'react';
@@ -7,7 +10,8 @@ import { useRtl, DIRECTIONAL } from '../lib/rtl';
 import Svg, { Path, Circle, Rect, G, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { C, PRISM, ICON } from '../theme/tokens';
 
-export type IconName =
+export type IconName = OwnIcon | LoopIconName;
+type OwnIcon =
   | 'home' | 'loops' | 'plus' | 'library' | 'user' | 'bell' | 'search' | 'back' | 'chevron'
   | 'spark' | 'film' | 'mic' | 'wand' | 'graph' | 'wallet' | 'gear' | 'lock' | 'shield'
   | 'send' | 'check' | 'close' | 'clock' | 'play' | 'pause' | 'scissors' | 'layers' | 'text'
@@ -16,7 +20,7 @@ export type IconName =
   | 'compass' | 'motion' | 'heart' | 'bookmark' | 'comment' | 'flame' | 'pin' | 'live' | 'users' | 'shop' | 'chart' | 'trophy' | 'smile' | 'book' | 'image' | 'music' | 'camera' | 'palette' | 'hash' | 'gift' | 'bolt' | 'more'
   | 'indiaFlag' | 'adhiyaman' | 'hogenakkal' | 'people';   // 19 Dec taglines glyphs
 
-const P: Record<IconName, (c: string) => React.ReactNode> = {
+const P: Record<OwnIcon, (c: string) => React.ReactNode> = {
   // 19 Dec taglines: the flag keeps its own colours (saffron, white, India green, navy wheel) whatever colour is asked
   indiaFlag: c => <><Path d="M5 4v17" stroke={c} /><Rect x="6" y="5" width="13" height="3.4" fill="#FF9933" stroke="none" /><Rect x="6" y="8.4" width="13" height="3.4" fill="#FFFFFF" stroke="#E5E7EB" strokeWidth={0.4} /><Rect x="6" y="11.8" width="13" height="3.4" fill="#138808" stroke="none" /><Circle cx="12.5" cy="10.1" r="1.4" stroke="#000080" strokeWidth={0.6} /><Path d="M11.1 10.1h2.8M12.5 8.7v2.8M11.5 9.1l2 2M13.5 9.1l-2 2" stroke="#000080" strokeWidth={0.3} /></>,
   adhiyaman: c => <><Path d="M6 9l2-4 2 3 2-4 2 4 2-3 2 4z" stroke={c} /><Path d="M7 11h10v3.5c0 3-2.4 5.2-5 6.5-2.6-1.3-5-3.5-5-6.5z" stroke={c} /><Path d="M12 12.5v6M10 15h4" stroke={c} /><Path d="M20 4v16M19 6l1-2 1 2" stroke={c} /></>,
@@ -95,20 +99,22 @@ const LINE_ONLY = new Set<IconName>(['indiaFlag', 'hogenakkal', 'check', 'back',
 const isLight = (c: string) => /^#f|^#e|^white|^rgba\(255/i.test(c);
 
 /** An icon name the admin typed (moduleRules): only one of ours is drawn. */
-export const isIconName = (n: string): n is IconName => Object.prototype.hasOwnProperty.call(P, n);
+export const isIconName = (n: string): n is IconName => Object.prototype.hasOwnProperty.call(P, n) || Object.prototype.hasOwnProperty.call(LOOP_ICONS, n);
 function IconRaw({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
   const rtl = useRtl();
   const gid = 'gi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const clean = useFeature('lookCompact');      // owner 19 Dec: modern clean line icons, no haze, one stroke (lookCompact OFF = today)
   if (clean) stroke = Math.max(stroke, 2);
   if ((globalThis as any).__iconStroke) stroke = (globalThis as any).__iconStroke;      // the person's icon weight (lookIcons, OFF)
-  const fill = duo && !clean && !LINE_ONLY.has(name);
+  const own = (P as any)[name] as ((c: string) => React.ReactNode) | undefined, worn = loopWorn(), art = worn || !own ? loopIcon(name) : null;      // the LoopVib look (loopLook, OFF): its own icons; a name only it has is always drawn from it
+  if (worn && !(globalThis as any).__iconStroke) stroke = loopStroke(size);
+  const fill = duo && !clean && !worn && !art && !LINE_ONLY.has(name);
   // On dark surfaces (white strokes) the glow is a white haze; on light surfaces it is the brand prism.
   const [a, b] = isLight(color) ? ['#FFFFFF', '#FFFFFF'] : [PRISM[0], PRISM[2]];
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" style={DIRECTIONAL.has(name) && rtl ? { transform: [{ scaleX: -1 }] } : undefined}>
       {fill ? <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} stopOpacity={0.26} /><Stop offset="1" stopColor={b} stopOpacity={0.06} /></LinearGradient></Defs> : null}
-      {clean && LOOP_FOR[name] ? <Path d={LOOP_PATH[LOOP_FOR[name]]} stroke={color} /> : <G fill={fill ? `url(#${gid})` : 'none'}>{(P[name] ?? P.spark)(color)}</G>}
+      {art ? <LoopIconParts text={art} color={color} /> : clean && !worn && LOOP_FOR[name] ? <Path d={LOOP_PATH[LOOP_FOR[name]]} stroke={color} /> : <G fill={fill ? `url(#${gid})` : 'none'}>{(own ?? P.spark)(color)}</G>}
     </Svg>
   );
 }

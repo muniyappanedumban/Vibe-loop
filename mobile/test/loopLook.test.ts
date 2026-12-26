@@ -53,3 +53,22 @@ test('a list sign keeps its colour, and the dark sign can be read on it', async 
   const { tileOf } = await import('../src/theme/loopRules.ts'); const lum = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i]!, 0);
   for (const s of ['user', 'gear', 'lock', 'wallet', 'bulb', 'spark', 'play', 'close', 'x', '']) { assert.equal(tileOf(s), tileOf(s)); assert.ok((lum(tileOf(s)) + 0.05) / (lum('#0A0F1E') + 0.05) >= 7, s); }
 });
+
+test('the newest pattern (27 Dec): the filled blue is #2A66FA with white words in every mode, only in the LoopVib look, and a festival keeps its own colours', async () => {
+  const S = await import('../src/theme/skyline.ts'); const lum = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+  const cr = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+  assert.equal(S.mainOf(S.skyColors('glow', 'light')).loop, false); assert.equal(S.loopWorn(), false);
+  S.wearLook(true);
+  try {
+    for (const m of ['glow', 'hush'] as const) for (const mode of ['light', 'dark', 'glass'] as const) {
+      const c = S.skyColors(m, mode), b = S.mainOf(c), p = S.pickOf(c, mode); assert.equal(b.fill, '#2A66FA'); assert.equal(b.ink, '#FFFFFF');
+      assert.ok(cr(b.ink, b.fill) >= 4.5); assert.ok(cr(p.ink, p.grad[0]) >= 4.5, mode); if (mode !== 'glass') assert.ok(cr(c.edge!, c.surface) >= 3, `${mode} edge`);
+    }
+  } finally { S.wearLook(false); }
+});
+test('the icons of the look: every text can be drawn, twins exist, Hush keeps its own pin and hand', async () => {
+  const { LOOP_ICONS, loopIcon, loopParts } = await import('../src/components/loopIconPaths.ts'); assert.ok(Object.keys(LOOP_ICONS).length >= 111);
+  for (const [k, v] of Object.entries(LOOP_ICONS)) for (const p of loopParts(v)) { if (p.at === 'path') assert.match(p.d, /^[Mm]/, k); else { assert.ok(p.n.every(Number.isFinite), k); assert.equal(p.n.length, p.at === 'circle' ? 3 : 5, k); } }
+  for (const n of ['search', 'close', 'chevron', 'home', 'bell']) assert.ok(loopIcon(n), n);
+  assert.equal(loopIcon('pin', true), null); assert.equal(loopIcon('wave', true), null); assert.equal(loopIcon('phone', true), LOOP_ICONS.phonecall); assert.equal(loopIcon('heart'), null);
+});
