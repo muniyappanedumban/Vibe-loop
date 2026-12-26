@@ -185,7 +185,9 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         db.commit(); publish([to], out); return None
     if t == "call.group.status":
         st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
-        db.commit(); publish(_seen_by(db, u.id, ids), {"type": "call.group.status", "callId": c.id, "by": u.id, "state": {k: bool(st[k]) for k in ("muted", "camOff", "hand") if k in st}}); return None
+        out, at = {k: bool(st[k]) for k in ("muted", "camOff", "hand") if k in st}, st.get("at")      # at: where I stand on the Hangout floor (OFF): two numbers, never kept
+        if isinstance(at, list) and len(at) == 2 and all(type(n) in (int, float) and 0 <= n <= 100 for n in at) and feature(db, u, "hangout") is True: out["at"] = [round(n) for n in at]
+        db.commit(); publish(_seen_by(db, u.id, ids), {"type": "call.group.status", "callId": c.id, "by": u.id, "state": out}); return None
     if t == "call.group.chat":  # HGV2-18 in-call chat: relayed to the people in the call only, never stored
         text = str(msg.get("text", "")).strip()[:300]
         if not text: return err("bad_request", "text required", t)

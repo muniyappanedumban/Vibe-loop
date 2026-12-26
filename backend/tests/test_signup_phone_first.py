@@ -274,3 +274,12 @@ def test_no_answer_to_a_number_only_account_carries_the_placeholder(client, admi
             if g.status_code == 200: seen += 1; assert "vibeloop.invalid" not in g.text, path
         assert seen > 20, (len(paths), codes)
     finally: cfg(client, admin, {"access": {"emailRequiredAtSignup": True}}); cache.clear()
+
+
+def test_refused_sms_is_said_not_called_sent(client, monkeypatch):
+    """26 Dec: "some phones get the code, some do not". A new number whose SMS was refused was told "sent"."""
+    monkeypatch.setattr("app.config.DEMO_OTP", False); monkeypatch.setattr(AO, "deliver", lambda *a, **k: False)
+    r = client.post("/auth/phone/start", json={"phone": "98111 22399"}, headers=DEV)
+    assert r.status_code == 503 and r.json()["detail"] == AO.SMS_FAIL
+    monkeypatch.setattr(AO, "deliver", lambda *a, **k: True)
+    assert client.post("/auth/phone/start", json={"phone": "98111 22398"}, headers=DEV).json()["sent"] is True

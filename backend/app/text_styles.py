@@ -100,6 +100,10 @@ def own_bytes(db: Session, fid: str) -> tuple[bytes, str] | None:
 FONT_FILES = {k: os.path.join(DIR, "fonts", f"style-{k}.ttf") for k in FONTS}      # the paths are ours; what a person sends only picks one
 
 
+# The LoopVib letters (features.loopLetters): Anek, open licence, one file per script with the English letters in it; the app fetches only its own.
+FONT_FILES.update({f"anek-{s}-{w}": os.path.join(DIR, "fonts", f"anek-{s}-{w}.ttf") for s in ("latin", "devanagari", "bengali", "tamil", "telugu", "kannada", "malayalam", "gujarati", "gurmukhi", "odia") for w in (500, 700)})
+
+
 def font_path(key: str) -> str | None:
     return FONT_FILES.get(key)
 
