@@ -1,0 +1,26 @@
+# Licences: nothing may ship whose licence forbids selling the product or asks for our own code. Looks at everything in the lock files, not only at what is new
+# (that is dependency-review.yml). Free, no install: about 20 seconds, and only when a lock file changed.
+name: Licences
+
+on:
+  pull_request:
+    paths: ["**/package-lock.json", "backend/requirements.lock", "mobile/modules/*/android/build.gradle", ".github/quality/licences.py", ".github/workflows/licences.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: licences-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  licences:
+    name: Licences of everything we ship
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: python .github/quality/licences.py
