@@ -28,7 +28,7 @@ test('every part is in one group, has its page and its place in admin; every nam
   const admin = adminText.split('const PARTS')[1].split('];\n')[0]; expect([...admin.matchAll(/\['([a-z-]+)', '([^']+)', (true|false)\]/g)].map(m => [m[1], m[2], m[3]])).toEqual(FEATURES.map(f => [f.slug, f.name, String(!!f.needs)]));
 });
 test('every switch named here is one the app has or a part still being joined', () => {
-  const known = JSON.parse(lines); const joining = ['shopHome', 'loopPassport', 'transactions', 'travel', 'watchParty'];
+  const known = JSON.parse(lines); const joining = ['shopHome', 'loopPassport', 'transactions', 'travel', 'watchParty', 'jobs'];      // jobs: its line is in feature_inventory.json
   for (const f of FEATURES) for (const k of f.needs?.split('|') ?? []) expect(k in known || joining.includes(k), `${f.slug}: ${k}`).toBe(true);
 });
 test('no price, no date, no model word, and the text for search machines says what is not open yet', () => {
