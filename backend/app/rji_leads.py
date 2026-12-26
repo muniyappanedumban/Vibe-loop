@@ -129,7 +129,7 @@ class CfgIn(BaseModel): perDay: int = Field(ge=1, le=500)
 @router.get("/admin/rji/leads")
 def admin_get(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     return {"settings": cfg(db), "on": __import__("app.realtime", fromlist=["feature"]).feature(db, a, "rjiLeads") is True,
-            "people": len([1 for k in db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.like("leads:%"))) if me_of(db, k.split(":", 1)[1])["on"]])}
+            "people": sum(1 for v in db.scalars(select(M.KV.value).where(M.KV.ns == NS, M.KV.key.like("leads:%"))) if (v or {}).get("on"))}
 
 @router.put("/admin/rji/leads")
 def admin_put(b: CfgIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
