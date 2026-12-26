@@ -5,6 +5,7 @@ def test_status_public_and_notices(client, riya, admin):
     service_status._cache.update(at=0.0, v=None)
     r = client.get("/status/public").json()
     assert r["overall"] == "operational" and r["parts"]["database"] == "operational" and r["notices"] == []
+    assert {"api", "database"} <= set(r["checked"]) and not {"payments", "notifications", "calls", "media"} & set(r["checked"])      # what nobody measured is never called checked
     assert client.put("/admin/status/notices", headers=riya, json=[]).status_code == 403
     ok = client.put("/admin/status/notices", headers=admin, json=[{"title": "Calls are slow", "body": "We're on it.", "level": "degraded", "part": "calls"}])
     assert ok.status_code == 200, ok.text

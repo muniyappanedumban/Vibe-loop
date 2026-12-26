@@ -18,7 +18,7 @@ export function StatusNoticesPage() {
   const save = async () => { setMsg(null); try { await api('/admin/status/notices', { method: 'PUT', body: list }); setMsg('Published'); r.reload(); pub.reload(); } catch (e: any) { setMsg(e?.message ?? 'Save failed'); } };
   const set = (i: number, k: keyof N, v: any) => setList(l => l.map((n, j) => (j === i ? { ...n, [k]: v } : n)));
   return <>
-    <Card title="Public status right now"><Gate rs={[pub]}>{() => <p><b>{pub.data.overall}</b> · {Object.entries(pub.data.parts).map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>}</Gate></Card>
+    <Card title="Public status right now"><Gate rs={[pub]}>{() => <p><b>{pub.data.overall}</b> · {Object.entries(pub.data.parts).map(([k, v]) => `${k}: ${v === 'operational' && !pub.data.checked?.includes(k) ? 'not checked' : v}`).join(' · ')}</p>}</Gate></Card>
     <Card title="Notices" extra={<span className="muted small">Shown to everyone, signed in or not. Don't include internal details.</span>}>
       <Gate rs={[r]}>{() => <>
         {list.map((n, i) => <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
