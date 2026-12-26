@@ -1,10 +1,63 @@
 """Live engines: RAJI, home help, film, stars and the feed. The same shapes as in engines27.py; drawn by assets/live/g_craft.js."""
 # (key, id on the page, module, kind, needs, name, line)
 ENGINES = [
+    ("rajiOrb", "orb", "rji", "normal", ["rji", "rajiTalk"], "RAJI as a light", "In the talk with RAJI a living light shows whether it listens, thinks or answers. Tap it to start or to stop the answer."),
+    ("holdYes", "yes", "rji", "normal", ["rji", "rjiYes"], "Hold to say yes", "A request that waits for your yes on one page: the words, the place, the cost. Hold the light and it goes out, as with the button."),
+    ("circleAsk", "ask", "rji", "normal", ["rji", "rjiVision"], "Circle and ask", "Draw a circle on your own photo. RAJI says which colours it finds in that part and which words it can read there."),
+    ("wayRace", "agents", "rji", "normal", ["travelGo"], "Race of the ways", "The ways of your trip run side by side: the quickest, the cheapest, the shortest. Tap one to see it in Ways to go."),
+    ("nightCurve", "draw", "rji", "normal", [], "Draw your evening", "Draw a line for the mood of your evening. High places fill with loud things to do, low places with calm ones."),
+    ("washFloor", "wash", "glow", "normal", [], "Clean with a finger", "Wash a dirty floor clean with your finger. Funny on your own photo too, and it opens the cleaning help."),
+    ("pointRoom", "point", "glow", "normal", ["shop", "shopHome"], "Point at the trouble", "Point at a thing in a drawn room and see which home help there is for it."),
+    ("stickyMarks", "notes", "glow", "normal", [], "Marks that stick", "Draw on a photo of your room. The marks stay on the thing while the picture moves, so it is clear what you mean."),
+    ("doorEye", "knock", "glow", "normal", ["shop", "shopHome"], "Look through the door", "Your booked helper as seen through the door eye: small on the way, clear once they said they are at your door."),
+    ("lampMood", "mood", "glow", "normal", [], "Room in another light", "See your own room in the light of a film night, a party or a calm morning. Only the picture changes, not your lamps."),
+    ("hallSeat", "seat", "glow", "normal", [], "Try a cinema seat", "Tap a seat in a drawn hall and see how big the screen is from there, for you alone or for friends together."),
+    ("filmChoices", "direct", "glow", "normal", ["loopPaths"], "You direct the film", "The choices of a post with several ways, shown like a film that stops and asks. Tap one and its post opens."),
+    ("scoreScene", "score", "glow", "normal", [], "Music for a scene", "Slide a finger over a scene. It becomes calm, uneasy or a storm, and the sound and the light follow."),
+    ("cameraRail", "rail", "glow", "normal", [], "Camera on rails", "Draw a path and the camera rides along it over your photo, slow at both ends."),
+    ("foleyPads", "foley", "glow", "normal", [], "Make the sounds", "A silent little film and four sounds under your thumbs. Tap a step just when the foot lands."),
+    ("crowdLights", "cue", "glow", "normal", ["live"], "Lights of the crowd", "In a live show the hearts and claps of everybody move the lights. Tap a light and your reaction goes out."),
+    ("frontRow", "front", "glow", "normal", [], "Stand in the front row", "Walk through a drawn hall with your finger, from the stage to the back. The view and the sound change with you."),
+    ("endlessDive", "dive", "glow", "normal", [], "Endless dive", "Fall from one of your photos into the next, on and on. Hold for more speed."),
+    ("peakRibbon", "peaks", "glow", "normal", ["autoHighlights"], "Ribbon of best parts", "Your long video as a ribbon: it runs past the calm parts and stops at the lively ones. Tap one to mark it."),
+    ("photoWall", "wall", "glow", "normal", [], "Wall of photos", "The newest photos of your feed on a curved wall around you. Turn it with a finger and tap one to open the post."),
 ]
+_C = "People can change it."
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)
 OPTIONS = [
+    ("rajiOrb", "orbColour", "c", "RAJI as a light: colour", "enum", "Blue", "For everybody.", {"options": ["Blue", "Rose", "Mint"]}, 0),
+    ("holdYes", "yesHoldTenths", "h", "Hold to say yes: how long to hold (tenths of a second)", "int", 12, "Longer is safer against a slip.", {"min": 6, "max": 24}, 10),
+    ("circleAsk", "circlePen", "p", "Circle and ask: colour of the pen", "enum", "Blue", _C, {"options": ["Blue", "Lime", "Pink"]}, 0),
+    ("wayRace", "raceSpeed", "sp", "Race of the ways: speed (%)", "int", 100, _C, {"min": 40, "max": 200}, 100),
+    ("nightCurve", "nightThings", "n", "Draw your evening: how many things to do", "int", 5, _C, {"min": 3, "max": 6}, 1),
+    ("washFloor", "washJet", "r", "Clean with a finger: size of the jet", "int", 27, _C, {"min": 14, "max": 44}, 1),
+    ("washFloor", "washDone", "f", "Clean with a finger: clean enough at (%)", "int", 93, _C, {"min": 80, "max": 99}, 1),
+    ("pointRoom", "pointFault", "fx", "Point at the trouble: show the fault moving", "bool", True, _C, {}, 0),
+    ("stickyMarks", "marksShake", "sh", "Marks that stick: how much the picture moves (%)", "int", 80, _C, {"min": 0, "max": 160}, 100),
+    ("stickyMarks", "marksInk", "c", "Marks that stick: ink", "enum", "Lime", _C, {"options": ["Lime", "Pink", "White"]}, 0),
+    ("doorEye", "doorKnock", "kn", "Look through the door: knocking sound", "bool", True, _C, {}, 0),
+    ("lampMood", "lampFirst", "m", "Room in another light: the first light", "enum", "Film night", _C, {"options": ["Film night", "Party", "Morning", "Calm", "Rainy"]}, 0),
+    ("lampMood", "lampBright", "d", "Room in another light: brightness (%)", "int", 100, _C, {"min": 40, "max": 150}, 100),
+    ("hallSeat", "seatFriends", "n", "Try a cinema seat: friends together", "int", 3, _C, {"min": 1, "max": 6}, 1),
+    ("hallSeat", "seatFilm", "p", "Try a cinema seat: on the screen", "enum", "Lake", _C, {"options": ["Lake", "Neon street"]}, 0),
+    ("filmChoices", "filmDrift", "dr", "You direct the film: how much the picture moves (%)", "int", 50, _C, {"min": 0, "max": 100}, 100),
+    ("filmChoices", "filmBars", "br", "You direct the film: black film bars", "bool", True, _C, {}, 0),
+    ("scoreScene", "scoreBeat", "b", "Music for a scene: beats a minute", "int", 84, _C, {"min": 60, "max": 130}, 1),
+    ("cameraRail", "railTenths", "s", "Camera on rails: length of the ride (tenths of a second)", "int", 46, _C, {"min": 20, "max": 90}, 10),
+    ("foleyPads", "foleySpeed", "sp", "Make the sounds: speed of the film (%)", "int", 100, _C, {"min": 50, "max": 160}, 100),
+    ("foleyPads", "foleyHelp", "help", "Make the sounds: play the ones you missed", "bool", True, _C, {}, 0),
+    ("crowdLights", "crowdBeat", "b", "Lights of the crowd: beats a minute", "int", 110, "How fast the lights breathe.", {"min": 60, "max": 150}, 1),
+    ("frontRow", "rowBeat", "b", "Stand in the front row: beats a minute", "int", 112, _C, {"min": 80, "max": 140}, 1),
+    ("endlessDive", "diveSpeed", "s", "Endless dive: speed (%)", "int", 80, _C, {"min": 30, "max": 200}, 100),
+    ("peakRibbon", "peakBest", "k", "Ribbon of best parts: how much counts as the best (%)", "int", 38, _C, {"min": 10, "max": 90}, 100),
+    ("photoWall", "wallCurve", "r", "Wall of photos: how curved (%)", "int", 100, _C, {"min": 50, "max": 140}, 100),
+    ("photoWall", "wallTurn", "mir", "Wall of photos: turns slowly by itself", "bool", True, _C, {}, 0),
 ]
-IN_PLACE = ()      # they open inside another part of the app: no page of their own, no way in for RAJI
+IN_PLACE = ("crowdLights", "peakRibbon")      # they open inside another part of the app: no page of their own, no way in for RAJI
 WORDS = {
+    "rajiOrb": ("raji light", "raji as a light"), "holdYes": ("hold to say yes", "one yes"), "circleAsk": ("circle and ask", "ask about a part of a photo"), "wayRace": ("race of the ways", "way race"),
+    "nightCurve": ("draw your evening", "evening line"), "washFloor": ("clean with a finger", "wash the floor"), "pointRoom": ("point at the trouble", "point at the broken thing"),
+    "stickyMarks": ("marks that stick", "draw on my room"), "doorEye": ("look through the door", "door eye"), "lampMood": ("room in another light", "room lights"), "hallSeat": ("try a cinema seat", "cinema seat"),
+    "filmChoices": ("direct the film", "film choices"), "scoreScene": ("music for a scene", "scene music"), "cameraRail": ("camera on rails", "camera rail"), "foleyPads": ("make the sounds", "film sounds"),
+    "frontRow": ("front row", "stand in the front row"), "endlessDive": ("endless dive", "photo dive"), "photoWall": ("wall of photos", "photo wall"),
 }

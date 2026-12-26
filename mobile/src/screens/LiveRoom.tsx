@@ -27,6 +27,7 @@ import { addNew, atEnd } from '../lib/liveTalk';
 import { mediaWords } from '../chat/callWords';
 import { LiveHelpers } from '../components/FoundParts';
 import { StageCard } from './VibeStage';
+import { CrowdLights } from '../components/engines/live27/craft';
 
 type Live = { id: string; title: string; mode?: 'video' | 'audio'; hostId: string; host?: { handle: string; name: string }; status: string; audience: string; startedAt: number; peakViewers?: number; url?: string; token?: string };
 const lk = () => { try { return require('livekit-client'); } catch { return null; } };
@@ -177,6 +178,7 @@ function LiveExtras({ id, host, show, fresh, onTotals }: { id: string; host: boo
   const startVote = () => { const o = opts.map(x => x.trim()).filter(Boolean); if (vq.trim().length < 3 || o.length < 2) return show($t('app.screens.LiveRoom.vote_needs', 'Add a question and at least 2 options'), 'err'); call('POST', `/live/${id}/vote`, { question: vq.trim(), options: o }).then(() => { setVq(''); setOpts(['', '']); load(); }).catch(err); };
   return (<>
     {tot ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>{REACTS.map(([k, e]) => <Ev key={k} motionKey="glow.r72_glow_live_hearts_stream_right" kind="pop" trigger={tot[k] ?? 0}><Chip label={`${e} ${tot[k] ?? 0}`} onPress={() => react(k)} /></Ev>)}</View> : null}
+    {tot ? <CrowdLights sent={tot} react={react} /> : null}
     {vote !== undefined ? <Card style={{ marginBottom: 8 }}>
       <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.LiveRoom.live_vote", "Live vote")}</Text>
       {vote ? <>
