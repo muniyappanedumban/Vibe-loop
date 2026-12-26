@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models as M
-from . import order_open
+from . import order_open, pay_words
 from .db import get_db
 from .legal_settings import support_email
 from .money_limits import link_ttl_ms, pending_ttl_ms
@@ -26,7 +26,7 @@ LABEL = {"shop": "Shop order", "join_fee": "Joining fee", "join_second": "Anothe
          "rji": "RAJI plan", "myday": "My Day", "brief": "Partnership"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
 RESTART = {"join_fee": "JoinFee", "join_second": "JoinFee", "subscription": "BackstagePass", "membership": "CreatorProfile", "product": "CreatorProfile", "tip": "CreatorProfile", "gift": "CreatorProfile", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "CashFlow", "ticket": "Live", "booking": "MyMeetings"}
-STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
+STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled", "chargeback": "refunded"}      # an app from before `phase` has no word for a payment the bank took back; its money is back with the person
 
 
 def status_note(db: Session, o: M.Order) -> str | None:
@@ -44,40 +44,48 @@ def label_of(db: Session, o: M.Order) -> str:
     return p.name if p else LABEL.get(o.kind, o.kind.replace("_", " ").title())
 
 
-def order_json(o: M.Order, db: Session, full: bool = False) -> dict:
+def order_json(o: M.Order, db: Session, full: bool = False, back: dict | None = None) -> dict:
+    """back: pay_words.given for a whole list, asked once."""
     from .first_release import open_link
     state = STATE.get(o.status, o.status)
-    sandbox = (o.provider_ref or "").startswith("sbx_")
-    # A real link is "expired" only once the gateway says so (pay_orders.sweep): until then it might still have been paid.
-    if o.status == "created" and sandbox and M.now_ms() - o.at > pending_ttl_ms(db): state = "expired"
-    restart = RESTART.get(o.kind)      # the app has no page called "Money": Try again led nowhere for plans, tips and gifts
+    if full:
+        from .money_pauses import sees
+        back = pay_words.given(db, [o.id]) if sees(db, db.get(M.User, o.user_id), "refunds") else {}
+    done, coming = (back or {}).get(o.id, (0, 0)); ph = pay_words.phase(db, o, done)
+    if o.status == "created" and ph == "expired": state = "expired"
+    restart, params = RESTART.get(o.kind), None      # the app has no page called "Money": Try again led nowhere for plans, tips and gifts
     if restart == "CreatorProfile" and not o.creator_id: restart = "CashFlow"
+    if restart == "CreatorProfile": params = {"id": o.creator_id}
+    if not restart and (page := order_open.see(db, o)): restart, params = page["route"], page["params"] or None      # every other kind starts again on the page of the thing itself
     d = {"id": o.id, "kind": o.kind, "label": label_of(db, o), "amount": o.amount, "currency": o.currency,
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
-         "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= pending_ttl_ms(db), "restartRoute": restart, "restartParams": {"id": o.creator_id} if restart == "CreatorProfile" else None}
+         "canRetry": ph == "unpaid" and bool(open_link(o.pay_url)), "restartRoute": restart, "restartParams": params, "phase": ph, "word": pay_words.WORDS[ph][1], "credits": o.provider == "credits"}      # credits: paid with service credits, no bank is in it
     if full:
-        d.update({"statusNote": status_note(db, o), "providerRef": o.provider_ref,   # ONE LIST 684: no gateway name in the person's own view
+        w = pay_words.told(o, ph, done)
+        d.update({"statusNote": status_note(db, o), "title": w["title"], "say": w["say"], "back": {"done": done, "coming": coming}, "providerRef": o.provider_ref,   # ONE LIST 684: no gateway name in the person's own view
                   "note": o.note or "",
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
-                  "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
-                              "isTaxInvoice": False} if state in ("paid", "refunded") else None,
+                  "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount, "isTaxInvoice": False} if o.status in ("paid", "refunded") else None,
                   "support": support_email(db), "open": order_open.see(db, o)})
     if o.provider == "upi_direct":      # paid to the company's UPI ID (pay_direct): the link while open, and whether a UTR was sent
         from .pay_accounts import of
         from .pay_direct import NS, intent
         u = db.get(M.KV, (NS, o.id)); d["direct"] = {**(intent(db, o) if o.status == "created" and of(db, o.id) else {}),
                                                      "utr": ((u.value if u else None) or {}).get("state")}
-    d["canCancel"] = o.status == "created"
+    d["canCancel"] = o.status == "created" and ph != "utr"      # money was reported: our team looks first
     return d
 
 
 @router.get("/me/orders")
 def my_orders(status: str | None = Query(default=None, pattern="^(pending|paid|failed|refunded|cancelled|expired)$"),
-              before: int | None = None, limit: int = Query(default=30, ge=1, le=100),
+              before: int | None = None, limit: int = Query(default=30, ge=1, le=100), kind: str | None = Query(default=None, max_length=20),
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     q = select(M.Order).where(M.Order.user_id == u.id)
     if before: q = q.where(M.Order.at < before)
-    rows = [order_json(o, db) for o in db.scalars(q.order_by(M.Order.at.desc()).limit(limit * 3 if status else limit))]
+    if kind: q = q.where(M.Order.kind == kind)
+    from .money_pauses import sees
+    os_ = db.scalars(q.order_by(M.Order.at.desc()).limit(limit * 3 if status else limit)).all(); back = pay_words.given(db, [o.id for o in os_ if o.status == "paid"]) if sees(db, u, "refunds") else {}
+    rows = [order_json(o, db, back=back) for o in os_]
     if status: rows = [r for r in rows if r["status"] == status][:limit]
     return {"orders": rows, "next": rows[-1]["at"] if len(rows) == limit else None}
 

@@ -154,7 +154,7 @@ def pay_answer(db: Session, u: M.User, q: str) -> dict | None:
     if got := next((say for rx, say in HOW if rx.search(q)), None):
         from .money_pauses import KINDS
         return _say(got, "how") if any(shown(db, u, k) for k in KINDS) else _say("Paying isn't open right now. There is nothing you need to pay.", "not_open")
-    from .routes_my_orders import order_json, status_note
+    from .routes_my_orders import order_json
     out = lambda say, why, oid=None, go="PaymentResult": {"kind": "part", "say": say, "why": why, "open": go if oid else "Purchases", **({"params": {"orderId": oid}} if oid else {})}
     rows = list(db.scalars(select(M.Order).where(M.Order.user_id == u.id).order_by(M.Order.at.desc()).limit(50))); seen = [(o, order_json(o, db)) for o in rows]
     if BACK.search(q) and not TWICE.search(q):
@@ -177,10 +177,12 @@ def pay_answer(db: Session, u: M.User, q: str) -> dict | None:
     real = [x for x in seen if x[1]["status"] != "cancelled"]
     if not real: return _say("I see no payment in your account.", "no_payment")
     o, d = next((x for x in real if x[1]["status"] == "pending"), real[0]) if AGAIN.search(q) else real[0]; st = d["status"]
-    if st == "pending": return out(f"{_line(d)}: not confirmed yet. " + ("You can go on with the same payment on its page." if d["canRetry"] else status_note(db, o) or "Please don't pay again now, so you don't pay twice. Tap Check again on its page."), "waiting", o.id)
-    if st == "paid": return out(f"{_line(d)}: paid, and confirmed by the payment company." + (" It was a test, no real money." if d["testMode"] else ""), "paid", o.id)
-    if st == "refunded": return out(f"{_line(d)}: the money was sent back.", "refunded", o.id)
-    return out(f"{_line(d)}: it didn't go through. " + ("You can start again from what you were buying. " if shown(db, u, o.kind) else "This kind of payment isn't open right now. ") + "If your bank shows the money as taken, it normally comes back by itself; open Help if it doesn't.", "failed", o.id)
+    from .pay_words import of
+    w = of(db, o); say = f"{_line(d)}. {w['title']}. {w['say']}"      # the payment page's own words, so RAJI and that page say one thing
+    if st == "pending": return out(say, "waiting", o.id)
+    if st == "paid": return out(say + (" It was a test, no real money." if d["testMode"] else ""), "paid", o.id)
+    if st == "refunded": return out(say, "refunded", o.id)
+    return out(say + ("" if shown(db, u, o.kind) else " This kind of payment isn't open right now."), "failed", o.id)
 
 
 def chat(db: Session, u: M.User, q: str) -> dict | None:

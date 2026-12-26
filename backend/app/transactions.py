@@ -24,7 +24,8 @@ router = APIRouter(tags=["money"]); log = logging.getLogger("vibeloop.bills")
 for _k, _needs in (("txLines", ["transactions"]), ("transactions", ["money"]), ("billPhoto", ["transactions", "invoicePdf"]), ("billSend", ["transactions", "invoicePdf"]), ("billHush", ["money"])):
     BASE["features"].setdefault(_k, False); META[_k] = ("money", "vibeloop8" if _k == "txLines" else "vibeloop9", "normal", _needs)
 AUTO, SET, BOT, MOST = "billauto", ("bills", "settings"), "bot_loopvib", 500
-WAITING, STATES = ("created", "creating", "unknown"), ("paid", "refunded", "failed", "waiting", "received")
+STATES = ("paid", "refunded", "failed", "waiting", "received")
+ENDED = {"failed": "failed", "expired": "failed", "cancelled": "failed", "taken_back": "refunded"}      # pay_words.phase of an order that is not paid (any more); every other one is still open: "waiting"
 
 
 def _on(db: Session, u: M.User | None, k: str) -> bool:
@@ -44,13 +45,14 @@ def name_of(kind: str) -> str:
 
 
 # ---------------------------------------------------------------- the list
-def _row(id_, kind, what, state, amount, currency, at, test=False, bill=False, open_=None) -> dict:
-    return {"id": id_, "kind": kind, "what": what, "state": state, "amount": amount, "currency": currency, "at": at, "test": bool(test), "hasBill": bill, "open": open_}
+def _row(id_, kind, what, state, amount, currency, at, test=False, bill=False, open_=None, phase=None, way="") -> dict:
+    """phase: what became of it more exactly (pay_words; refund_sent, refund_coming, refund_failed for money going back). credits: paid with service credits, so no money moved: shown, not counted."""
+    return {"id": id_, "kind": kind, "what": what, "state": state, "amount": amount, "currency": currency, "at": at, "test": bool(test), "hasBill": bill, "open": open_, "phase": phase, "credits": way == "credits"}
 
 def _rows(db: Session, u: M.User, span: tuple[int, int] | None = None, only: str | None = None) -> list[dict]:
     """Newest first, at most MOST of each sort. only: one payment or refund id, whatever its day."""
     from .money_limits import pending_ttl_ms
-    from . import own_bills as OB
+    from . import own_bills as OB, pay_words as W
     out = []; now = M.now_ms(); old = pending_ttl_ms(db); at = func.coalesce(M.Order.paid_at, M.Order.at); inside = lambda q, c: q.where(c >= span[0], c < span[1]) if span else q      # noqa: E731
     if only is None or only.startswith("ord_"):
         q = inside(select(M.Order).where(M.Order.user_id == u.id), at)
@@ -58,14 +60,19 @@ def _rows(db: Session, u: M.User, span: tuple[int, int] | None = None, only: str
         os_ = db.scalars(q.order_by(at.desc(), M.Order.id.desc()).limit(MOST)).all()
         back = set(db.scalars(select(Refund.order_id).where(Refund.order_id.in_([o.id for o in os_] or [""]), Refund.status == "processed")))
         for o in os_:
-            ok = o.status in ("paid", "refunded") and o.paid_at is not None
-            state = ("refunded" if o.status == "refunded" and o.id not in back else "paid") if ok else "waiting" if o.status in WAITING and not (o.status == "created" and now - o.at > old) else "failed"
-            out.append(_row(o.id, o.kind, name_of(o.kind), state, o.amount, o.currency, o.paid_at or o.at, o.test_mode, ok))
+            ok = o.status in ("paid", "refunded") and o.paid_at is not None; ph = W.phase(db, o)
+            state = ("refunded" if o.status == "refunded" and o.id not in back else "paid") if ok else ENDED.get(ph) or ("failed" if ph == "unpaid" and now - o.at > old else "waiting")      # "failed" reads "Not paid": never said of a payment that may have been taken
+            out.append(_row(o.id, o.kind, name_of(o.kind), state, o.amount, o.currency, o.paid_at or o.at, o.test_mode, ok, phase=ph, way=o.provider))
     if only is None or only.startswith("back:"):
         when = func.coalesce(Refund.processed_at, Refund.at); q = inside(select(Refund, M.Order).join(M.Order, M.Order.id == Refund.order_id).where(M.Order.user_id == u.id, Refund.status != "rejected"), when)
         if only: q = q.where(Refund.id == only[5:])
-        for r, o in db.execute(q.order_by(when.desc(), Refund.id.desc()).limit(MOST)):
-            done = r.status == "processed"; out.append(_row(f"back:{r.id}", o.kind, name_of(o.kind), "refunded" if done else "failed" if r.status == "failed" else "waiting", r.amount, o.currency, r.processed_at or r.at, o.test_mode, done))
+        got = db.execute(q.order_by(when.desc(), Refund.id.desc()).limit(MOST)).all()
+        from .routes_recon import over
+        past = over(db, {r.order_id for r, _ in got if r.status == "failed"})      # done again since, or written down by mistake: nobody waits for that one
+        for r, o in got:
+            if r.id in past: continue
+            done = r.status == "processed"; out.append(_row(f"back:{r.id}", o.kind, name_of(o.kind), "refunded" if done else "failed" if r.status == "failed" else "waiting", r.amount, o.currency, r.processed_at or r.at, o.test_mode, done,
+                                                            phase="refund_sent" if done else "refund_failed" if r.status == "failed" else "refund_coming", way=o.provider))
     if only is None or only.startswith("out:"):
         q = inside(select(M.Payout).where(M.Payout.creator_id == u.id, M.Payout.status == "paid"), M.Payout.at)
         if only: q = q.where(M.Payout.id == only[4:])
@@ -94,7 +101,7 @@ def listing(month: str | None = Query(None, pattern=r"^20\d\d-(0[1-9]|1[0-2])$")
     rows = [x for x in every if (not state or x["state"] == state) and (not kind or x["kind"] == kind)]
     if q and (w := q.strip().lower()): rows = [x for x in rows if w in x["what"].lower() or w in x["id"].lower() or (x["amount"] is not None and w.replace(",", "").lstrip("₹") in f"{x['amount'] / 100:.2f}")]
     if before: t, last = before.split("~", 1); rows = [x for x in rows if (-x["at"], x["id"]) > (-int(t), last)]
-    tot = lambda s: sum(x["amount"] or 0 for x in every if x["state"] == s and not x["test"] and x["currency"] == "INR")      # noqa: E731
+    tot = lambda s: sum(x["amount"] or 0 for x in every if x["state"] == s and not x["test"] and not x["credits"] and x["currency"] == "INR")      # noqa: E731
     return {"items": rows[:limit], "next": f"{rows[limit - 1]['at']}~{rows[limit - 1]['id']}" if len(rows) > limit else None, "kinds": [{"id": k, "name": n} for k, n in sorted(names.items(), key=lambda x: x[1])],
             "totals": {s: tot(s) for s in ("paid", "refunded", "received")} if month else None, "can": can(db, u), "auto": auto_on(db, u.id)}
 

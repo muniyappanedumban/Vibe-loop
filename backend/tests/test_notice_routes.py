@@ -11,6 +11,7 @@ APP_ROUTES = {
     "JoinFee",
     "VoiceMode", "TownAsk", "NearNow", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "PostTimes",      # the 21 new features of 26 Dec (App.tsx STACK); RAJI's lessons open them
     "AllBusiness",      # Growth 05 (businessList OFF)
+    "LiftMine", "MeetingView", "MyDay", "SpecialAccounts",      # order_open.py: a payment opens the thing it was for (extras/index.ts)
     "ShopCase", "ShopCases",
     "Transactions",      # transactions.py: the bill is ready (MyReceipts.tsx)
     "LunchWeek", "RjiAds", "ShopHome", "RjiSites",

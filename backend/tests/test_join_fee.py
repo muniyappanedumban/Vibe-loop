@@ -125,7 +125,10 @@ def test_a_new_account_waits_pays_once_and_is_open(client, admin, riya, open_):
     assert client.post("/me/join/pay", headers=h, json={"amount": 50_000}).json()["code"] == "accept_texts"
     accept(uid); assert client.post("/me/join/pay", headers=h, json={"amount": 100}).json()["code"] == "price_changed"
     a = pay(client, uid, h, done=False); assert pay(client, uid, h, done=False)["orderId"] == a["orderId"]      # never a second page
-    v = client.get("/me/join", headers=h).json()["pay"]; assert v["status"] == "created" and v["until"] > v["at"]
+    v = client.get("/me/join", headers=h).json()["pay"]; assert v["status"] == "created" and v["until"] > v["at"] and v["phase"] == "unpaid"
+    with SessionLocal() as db: o = db.get(M.Order, a["orderId"]); was = (o.provider, o.pay_url); o.provider, o.pay_url = "upi_direct", None; db.commit()
+    v = client.get("/me/join", headers=h).json()["pay"]; assert (v["status"], v["phase"], v["until"], v["payUrl"]) == ("created", "unpaid", None, None)      # our own UPI ID: no page that closes
+    with SessionLocal() as db: o = db.get(M.Order, a["orderId"]); o.provider, o.pay_url = was; db.commit()
     from app.routes_money import mark_paid
     for _ in range(2):
         with SessionLocal() as db: o = db.get(M.Order, a["orderId"]); mark_paid(db, o.id, o.provider); db.commit()
