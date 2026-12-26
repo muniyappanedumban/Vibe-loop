@@ -94,7 +94,7 @@ def waiting(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 class Item(BaseModel): name: str = Field(min_length=1, max_length=80); qty: int = Field(ge=1, le=10000); price: int = Field(ge=0, le=100_000_000)
-class QuoteIn(BaseModel): items: list[Item] = Field(min_length=1, max_length=30); gstPct: float = Field(0, ge=0, le=28); note: str = Field("", max_length=200)
+class QuoteIn(BaseModel): items: list[Item] = Field(min_length=1, max_length=30); gstPct: float = Field(0, ge=0, le=40); note: str = Field("", max_length=200)
 
 
 @router.post("/lead-forms/{fid}/responses/{rid}/quote")

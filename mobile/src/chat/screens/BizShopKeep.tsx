@@ -124,7 +124,7 @@ function BizQuote({ cid, onClose }: { cid: string; onClose: () => void }) {
       <View style={{ flex: 1 }}><CInput label={$t('app.chat.BizQuote.qty', 'Qty')} keyboardType="number-pad" value={l.qty} onChangeText={v => set(i, 'qty', v)} maxLength={6} /></View>
       <View style={{ flex: 2 }}><CInput label={$t('app.chat.BizQuote.price', 'Price ₹ each')} keyboardType="decimal-pad" value={l.price} onChangeText={v => set(i, 'price', v)} maxLength={10} /></View></View>)}
     {lines.length < 30 ? <CChip label={$t('app.chat.BizQuote.add', 'Add a line')} onPress={() => setLines([...lines, { title: '', qty: '1', price: '' }])} /> : null}
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{[0, 5, 12, 18, 28].map(g => <CChip key={g} active={gst === g} label={`GST ${g}%`} onPress={() => setGst(g)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{[0, 5, 12, 18, 28, 40].map(g => <CChip key={g} active={gst === g} label={`GST ${g}%`} onPress={() => setGst(g)} />)}</View>
     <CInput label={$t('app.chat.BizQuote.days', 'Valid for days')} keyboardType="number-pad" value={days} onChangeText={setDays} maxLength={2} />
     <CInput label={$t('app.chat.BizQuote.note', 'Note (optional)')} value={note} onChangeText={setNote} maxLength={300} />
     {err ? <Text style={ct.small}>{err}</Text> : null}

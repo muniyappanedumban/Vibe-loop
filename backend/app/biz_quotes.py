@@ -18,7 +18,7 @@ from .security import current_user
 
 BASE["features"].setdefault("bizQuotes", False); META["bizQuotes"] = ("chat", "vibeloop4", "normal", [])
 router = APIRouter(tags=["business-chat"])
-NS, DAY, GST = "bizquote", 86_400_000, (0, 5, 12, 18, 28)
+NS, DAY, GST = "bizquote", 86_400_000, (0, 5, 12, 18, 28, 40)
 
 
 class LineIn(BaseModel):
@@ -45,7 +45,7 @@ def send(cid: str, b: QuoteIn, u: M.User = Depends(write_limit("message")), db: 
     from .routes_chat import MsgIn, get_conv, send_into
     BT._need(db, u, "bizQuotes"); c = get_conv(db, cid, u)
     if c.group or len(c.members or []) != 2: raise HTTPException(400, "Quotations go in a chat with one customer")
-    if b.gstPct not in GST: raise HTTPException(400, "GST rate: 0, 5, 12, 18 or 28")
+    if b.gstPct not in GST: raise HTTPException(400, "GST rate: 0, 5, 12, 18, 28 or 40")
     for x in b.lines:
         if x.productId:
             p = db.get(M.Product, x.productId)

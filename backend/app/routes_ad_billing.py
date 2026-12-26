@@ -323,7 +323,7 @@ class GstIn(BaseModel):
     enabled: bool
     gstin: str = Field(default="", max_length=15)
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
-    rateBps: int = Field(default=1800, ge=0, le=2800)
+    rateBps: int = Field(default=1800, ge=0, le=4000)
     legalName: str = Field(default="LoopVib", max_length=160)
     gstLegalName: str | None = Field(default=None, min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices; left out = kept
     address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""

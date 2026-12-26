@@ -31,11 +31,11 @@ function Details() {
   };
   return <Gate rs={[r]}>{() => {
     const g = r.data!; const x = { ...g, ...edit }; const rate = edit.rate ?? String(g.rateBps / 100); const n = Number(rate);
-    const bad = (x.gstin.trim() !== '' && !/^\d{2}[A-Z0-9]{13}$/i.test(x.gstin.trim())) || rate.trim() === '' || !(n >= 0 && n <= 28) || x.gstLegalName.trim().length < 2;
+    const bad = (x.gstin.trim() !== '' && !/^\d{2}[A-Z0-9]{13}$/i.test(x.gstin.trim())) || rate.trim() === '' || !(n >= 0 && n <= 40) || x.gstLegalName.trim().length < 2;
     return <Card title="GST details" extra={<Pill tone={g.on ? 'mint' : 'amber'}>{g.on ? 'GST is charged' : 'GST is off'}</Pill>}>
       <div className="fgrid">
         <label><small>GSTIN</small><input maxLength={15} value={x.gstin} onChange={e => setEdit({ ...edit, gstin: e.target.value })} /></label>
-        <label><small>Rate in %</small><input type="number" min={0} max={28} step={0.5} value={rate} onChange={e => setEdit({ ...edit, rate: e.target.value })} /></label>
+        <label><small>Rate in %</small><input type="number" min={0} max={40} step={0.5} value={rate} onChange={e => setEdit({ ...edit, rate: e.target.value })} /></label>
         <label><small>Registered name on invoices</small><input maxLength={160} value={x.gstLegalName} onChange={e => setEdit({ ...edit, gstLegalName: e.target.value })} /></label>
         <label><small>Address, ending with the PIN code</small><input maxLength={300} value={x.address} onChange={e => setEdit({ ...edit, address: e.target.value })} /></label></div>
       <div className="row mt"><Toggle on={x.enabled} onClick={() => setEdit({ ...edit, enabled: !x.enabled })} label="Charge GST" /><span className="small">Charge GST</span>
