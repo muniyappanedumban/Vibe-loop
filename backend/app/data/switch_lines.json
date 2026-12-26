@@ -555,7 +555,7 @@
     "name": "Products first in the Shop",
     "line": "The Shop opens with kinds, products near you and offers. Your own pages come after."
   },
-  "adworks.ringLook": {"name": "New look of the Ads Manager website", "line": "The Ads Manager and business pages on the web in the new colours, letters and round buttons, in light, dark and glass. Off: they look as before."},
+  "adworks.ringLook": {"name": "New look of the Ads Manager website", "line": "The Ads Manager and business pages on the web in the new colours and letters, in light, dark and glass. Off: they look as before."},
   "adworks.simple": {
     "name": "Simpler Ads Manager",
     "line": "A short first form, a menu of five parts, and the ad shown beside the form."

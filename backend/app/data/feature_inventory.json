@@ -1549,7 +1549,7 @@
   },
   "adworks.ringLook": {
    "name": "New look of the Ads Manager website",
-   "purpose": "The Ads Manager and business pages on the web in the new colours, letters and round buttons, in light, dark and glass. Off: they look as before.",
+   "purpose": "The Ads Manager and business pages on the web in the new colours and letters, in light, dark and glass. Off: they look as before.",
    "category": "future",
    "place": "Ads",
    "status": "development"
