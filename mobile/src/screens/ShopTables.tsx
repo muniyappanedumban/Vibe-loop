@@ -1,5 +1,5 @@
 // Tables, the waiting list and the days of a store's bookings (server: shop_tables.py, shop_wait.py, shop_book_more.py; switches tablePlan, tableWait, bookDays, all OFF).
-// ShopStoreTables: who sits where now, and the drawing. ShopStoreWaits: the store's line. ShopStoreDays: day and week. ShopWait: a person stands in line.
+// ShopStoreTables: who sits where now, and the drawing. ShopStoreWaits: the store's line. ShopStoreBookDays: day and week. ShopWait: a person stands in line.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
@@ -138,10 +138,10 @@ export function ShopWait({ navigation, route }: any) {
 // ---------------------------------------------------------------- day and week
 type DayRow = { day: string; open: { from: number; until: number }[]; notice: string; names: string[]; bookings: number; people: number; missed: number; items: { id: string; at: number; with: string | null; what: string; people: number; state: string; table?: { no: string } }[] };
 const stateWord = (s: string) => (({ asked: $t(K + 's_asked', 'Waits for your yes'), pay: $t(K + 's_pay', 'Waits for the fee'), yes: $t(K + 's_yes', 'Booked'), no: $t(K + 's_no', 'Refused'), came: $t(K + 's_came', 'Came'), missed: $t(K + 's_missed', 'Didn’t come'), cancelled: $t(K + 's_off', 'Called off') }) as Record<string, string>)[s] ?? s;
-export function ShopStoreDays({ navigation, route }: any) {
+export function ShopStoreBookDays({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''); const { store } = useStore(id); const [span, setSpan] = useState<'1' | '7'>('1'); const [from, setFrom] = useState(dayOf(Date.now())); const l = useLoad(id ? () => call<{ days: DayRow[] }>('GET', `/shop/stores/${encodeURIComponent(id)}/booking/days?from=${from}&days=${span}`) : null, [id, from, span]);
   const move = (n: number) => setFrom(dayOf(Date.parse(`${from}T06:30:00Z`) + n * +span * 86_400_000));
-  return <Frame id={id} page="ShopStoreDays" store={store} title={$t(K + 'days', 'Booking days')} sub={store?.name}><Segmented value={span} onChange={setSpan} style={{ marginBottom: S.md }} options={[{ key: '1', label: $t(K + 'day', 'Day') }, { key: '7', label: $t(K + 'week', 'Week') }]} />
+  return <Frame id={id} page="ShopStoreBookDays" store={store} title={$t(K + 'days', 'Booking days')} sub={store?.name}><Segmented value={span} onChange={setSpan} style={{ marginBottom: S.md }} options={[{ key: '1', label: $t(K + 'day', 'Day') }, { key: '7', label: $t(K + 'week', 'Week') }]} />
     <Wrap><Btn small kind="ghost" title={$t(K + 'before', 'Before')} onPress={() => move(-1)} /><Btn small kind="ghost" title={$t(K + 'today', 'Today')} onPress={() => setFrom(dayOf(Date.now()))} /><Btn small kind="ghost" title={$t(K + 'after', 'After')} onPress={() => move(1)} /></Wrap><Loading v={l.v} err={l.err} load={l.load} />
     {l.v?.days.map(d => <View key={d.day}><Head>{dayShort(d.day)}</Head><Text style={T.small}>{[d.open.length ? d.open.map(o => `${timeOf(o.from)} – ${timeOf(o.until)}`).join(', ') : $t(K + 'closed', 'Closed'), d.bookings === 1 ? $t(K + 'one_booking', '1 booking') : fill($t(K + 'n_bookings', '{n} bookings'), { n: d.bookings }), peopleWord(d.people), ...d.names, d.notice].filter(Boolean).join(', ')}</Text>
       {d.items.length ? <Card style={{ marginTop: S.sm }}>{d.items.map(b => <Row key={b.id} title={`${timeOf(b.at)}, ${b.with ?? $t(K + 'guest', 'Guest')}`} sub={[peopleWord(b.people), b.what, b.table ? fill($t(K + 'table_n', 'Table {n}'), { n: b.table.no }) : '', stateWord(b.state)].filter(Boolean).join(', ')} onPress={() => navigation.navigate('ShopBookings', { storeId: id, id: b.id })} />)}</Card> : null}</View>)}</Frame>;

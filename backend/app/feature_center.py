@@ -634,12 +634,14 @@ def _save(db: Session, a: M.User, rules: dict, reason: str, what: str, closed: d
 @router.get("/admin/features/center")
 def center(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from . import feature_registry as FR
-    from .config_resolver import resolve
+    from .config_resolver import BASE, layers, resolve
+    from .first_release import held
     ver, rules = _doc(db); cfg = resolve(db, None, narrow=False); hs, md, items = FR.holds(db), FR.modes(db), []
+    lock, saved = held(), (layers(db).get("base") or {}).get("features") or {}      # held by a server lock: what is SAVED is shown, so it can be turned off before the lock goes
     for k in sorted(ids()):
         r = shown(rules.get(k)); b = k.split(".")
-        on = ((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)
-        items.append({**about(k, r), "module": side(k) or "core", "essential": essential(k), "controls": [*controls(k), *([] if no_platforms(k) else ["platforms"]), *([] if k in NOBODY else ["people"])], "switchOn": on is True, "rule": r, "hold": hs.get(k), "mode": (md.get(k) or {}).get("mode", "on")})
+        on = ((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else saved.get(k, BASE["features"].get(k)) if k in lock else cfg["features"].get(k)
+        items.append({**about(k, r), **({"locked": True} if k in lock else {}), "module": side(k) or "core", "essential": essential(k), "controls": [*controls(k), *([] if no_platforms(k) else ["platforms"]), *([] if k in NOBODY else ["people"])], "switchOn": on is True, "rule": r, "hold": hs.get(k), "mode": (md.get(k) or {}).get("mode", "on")})
     return {"version": ver, "supports": sorted(Rule.model_fields), "items": items, "counts": {c: sum(i["category"] == c for i in items) for c in CATEGORIES}}
 
 @router.put("/admin/features/center/{key}")

@@ -12,6 +12,8 @@ class R:
 def _set_key(client, admin):
     r = client.put("/admin/integrations", headers=admin, json={"maps": {"provider": "google", "mode": "test", "key": "test-key-123"}})
     assert r.status_code == 200, r.text
+    assert client.put("/admin/connect/plugs/maps", headers=admin, json={"dailyCallQuota": 1000, "reason": "test"}).status_code == 200
+    for k in ("mapGoogle", "mapGoogleSearch"): assert client.put("/admin/vibemap/switch", headers=admin, json={"key": k, "on": True}).status_code == 200
 
 
 def test_search_without_key_uses_known_places(client, riya):
@@ -31,8 +33,9 @@ def test_search_with_google(client, riya, admin, monkeypatch):
         return R(data={"status": "OK", "results": [{"name": "Cubbon Park", "formatted_address": "Bengaluru", "place_id": "g1",
                                                      "geometry": {"location": {"lat": 12.9763, "lng": 77.5929}}}]})
     monkeypatch.setattr(P.httpx, "get", fake_get)
-    d = client.get("/places/search?q=cubbon&lat=12.97123&lng=77.59456", headers=riya).json()
-    assert d["provider"] == "google" and d["items"][0]["placeId"] == "g1"
+    d = client.get("/places/search?names=1&q=cubbon&lat=12.97123&lng=77.59456", headers=riya).json()
+    assert d["provider"] == "google" and d["items"][0]["placeId"] == "g1" and d["credit"] == "Google Maps"
+    assert d["items"][0]["lat"] is None                                     # never drawn on our own map, never kept with a post
     assert seen["location"] == "12.97,77.59"                               # the user's own position is rounded before it leaves us
     assert "key" not in str(d)
 
@@ -40,7 +43,7 @@ def test_search_with_google(client, riya, admin, monkeypatch):
 def test_google_failure_degrades(client, riya, admin, monkeypatch):
     _set_key(client, admin)
     monkeypatch.setattr(P.httpx, "get", lambda *a, **k: R(data={"status": "REQUEST_DENIED"}))
-    d = client.get("/places/search?q=anything", headers=riya).json()
+    d = client.get("/places/search?names=1&q=anything", headers=riya).json()
     assert d["provider"] == "vibeloop" and d.get("degraded") is True
 
 

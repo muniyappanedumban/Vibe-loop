@@ -41,6 +41,8 @@ class Look:
     def places(self, stores) -> None:
         want = {"IN", *(x for s in stores for x in (s.state_code, s.district, f"store:{s.id}"))} - self._asked
         if want: self._rules |= SA._rules(self.db, [w for w in want if w]); self._asked |= want
+        from .shop_days import load
+        load(self.db, stores)
     def load(self, rows) -> "Look":
         ids = [p.id for _, p, _ in rows]
         if not ids: return self
@@ -113,8 +115,12 @@ class Look:
         if r is None: return None
         if self._own is None: self._own = dict(self.db.execute(select(S.ShopHold.stock_id, func.sum(S.ShopHold.qty)).where(S.ShopHold.user_id == self.u.id, S.ShopHold.state == "held").group_by(S.ShopHold.stock_id)).all())
         return r.on_hand - r.held + self._own.get(r.id, 0)
-    def left(self, i: I, variant: str = "") -> int | None:
-        """Pieces that can be bought now; None = not counted."""
+    def left(self, i: I, variant: str = "", want: int = 1) -> int | None:
+        """Pieces that can be bought now; None = not counted. A dish whose ingredients ran out is sold out (shop_pantry, OFF); how many could be made is said only to somebody who wants more than that."""
+        n = self._left(i, variant)
+        from .shop_pantry import room
+        return n if (can := room(self, i, self.parts_of(i, 1, variant))) is None or can >= max(1, want) else can if n is None else min(n, can)
+    def _left(self, i: I, variant: str = "") -> int | None:
         ps = self.parts_of(i, 1, variant); miss = [(p, v) for p, v, _ in ps if (p, v) not in self.stock]
         if miss:
             got = K.rows(self.db, miss); self.stock |= {k: got.get(k) for k in {*miss, *got}}
@@ -129,10 +135,13 @@ class Look:
         """service -> why it can't be chosen now, None = it can."""
         if s.id in self._ways: return self._ways[s.id]
         out = {}; o = B.open_now(s, self.when or self.now); hours = o["open"]; shut = None if hours else "The store is closed now" if o["opensAt"] is None else f"The store is closed. It opens {self.clock(o['opensAt'])}"
+        from .shop_days import by_way
         from .shop_zones import why_not
+        by = by_way(self.db, s)
         for w in s.services or []:
             if not self.on(B.PART_OF[w], s): continue      # an OFF part is not drawn
             why = shut      # a closed store can be seen, not ordered from
+            if by: why = None if (y := B.open_now(s, self.when or self.now, w))["open"] else shut if shut and not hours else f"{B.NAMES[w]} is closed now" if y["opensAt"] is None else f"{B.NAMES[w]} opens {self.clock(y['opensAt'])}"      # special days and pickup hours count for each way (OFF)
             if w == "quick" and not why:
                 why = why_not(self.db, s, self.at, self.when or self.now) or (None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
             out[w] = why

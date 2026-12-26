@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addsUp, canAskStaff, canBuy, cartStop, columns, findQuery, filtersOn, isVideo, kmText, minuteText, nextDay, nextQty, notNow, NOTHING, payWord, percentOff, pickCompare, starsText, stepsOf, stepWord, wayStop } from '../src/shop/rules';
+import { addsUp, canAskStaff, canBuy, cancelWords, cartStop, columns, findQuery, filtersOn, isVideo, kmText, minuteText, nextDay, nextQty, notNow, NOTHING, payWord, percentOff, pickCompare, starsText, stepsOf, stepWord, wayStop } from '../src/shop/rules';
 import type { Cart } from '../src/shop/types';
 
 const t = (_: string, en: string) => en;
@@ -31,4 +31,9 @@ test('refund steps follow the server: asked, on the way, refunded; cash has one 
   assert.deepEqual(refundLine({ ...base, sent: 2, done: 3 }, t).map(s => s.at), [1, 2, 3]);
   assert.deepEqual(refundLine({ ...base, done: 3 }, t).map(s => s.on), [true, true, true]);      // sent day unknown: the step is done, without a day
   assert.equal(refundLine({ ...base, byHand: true }, t).length, 2); assert.equal(refundLine({ ...base, stopped: true, stoppedAt: 4 }, t)[1].bad, true);
+});
+
+test('the cancel words say each shop\'s own rule', () => {
+  const t = (_: string, d: string) => d, a = { name: 'A', after: false }, b = { name: 'B', after: true };
+  assert.match(cancelWords([a], t), /until the shop accepts/); assert.match(cancelWords([b], t), /until the order is packed/); assert.match(cancelWords([a, b], t), /At B you can cancel until it is packed/);
 });

@@ -36,10 +36,11 @@ export function switchFind<R extends { key: string; module?: string }>(rows: R[]
 /** Plain words for the four ways a switch can be set. */
 export const MODE_WORDS: Record<string, string> = { on: 'On', off: 'Off for everyone', read_only: 'Look only: people see it but cannot change anything', maintenance: 'Closed for repair: people see a notice' };
 /** The line under a switch in the list: what is true now. */
-export function stateLine(i: { switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean } | undefined): string {
+export function stateLine(i: { switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean; locked?: boolean } | undefined): string {
   if (!i) return '';
   if (i.essential) return 'Always on: it protects people, so it cannot be turned off here.';
   if (i.hold) return `Stopped for a ${i.hold.kind} reason until someone releases it.`;
+  if (i.locked) return i.switchOn ? 'Saved as On, but a server lock keeps it off for everyone. It opens when the lock is removed.' : 'Off';
   if (i.switchOn && i.mode && i.mode !== 'on') return MODE_WORDS[i.mode] ?? 'Limited';
   return i.switchOn ? 'On' : 'Off';
 }

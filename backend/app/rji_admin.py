@@ -76,6 +76,8 @@ def queues(db: Session) -> list[dict]:
          {"what": "Studio clips waiting for an engine", "n": _count(db, select(func.count()).select_from(M.KV).where(M.KV.ns == "rji", M.KV.key.like("studio:%"), M.KV.value["status"].as_string() == "engine_waiting")), "page": "rjiai"},
          {"what": "Open RAJI Shield alerts", "n": _count(db, select(func.count()).select_from(M.KV).where(M.KV.ns == NS_ALERT, M.KV.value["type"].as_string() == "rji_scam", M.KV.value["status"].as_string() == "open")), "page": "safetydesk"},
          {"what": "Support tickets that came through RAJI, open", "n": _count(db, select(func.count()).select_from(M.Ticket).where(M.Ticket.details.like("[asked RAJI first]%"), M.Ticket.status.in_(("open", "assigned", "reviewing", "escalated", "reopened")))), "page": "supportdesk"}]
+    from .vibemap import problems
+    q += [{"what": f"VibeMap: {x['say']}", "n": 1, "page": "vibemap"} for x in problems(db)]
     try:
         from .rji_auto import ADMIN_DEFAULT, PROVIDERS
         row = db.get(M.KV, {"ns": "rji", "key": "integrations"}); adm = {**ADMIN_DEFAULT, **(dict(row.value or {}) if row else {})}

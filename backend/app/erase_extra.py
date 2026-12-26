@@ -49,6 +49,7 @@ BY_PERSON |= _E26.BY_PERSON; BY_POST |= _E26.BY_POST; BY_OWNER |= _E26.BY_OWNER
 # Tables that name a person without a foreign key: rows that are only about this person.
 TABLES = [("install_events", "user_id"), ("feature_use", "user_id"), ("ent_scopes", "user_id"), ("ent_requests", "user_id"), ("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("post_tags", "author_id"), ("search_names", "user_id"), ("wallet_entries", "user_id"), ("access_grants", "subject_id"), ("emergency_info", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
+    "KV shoppayout": "money records of the shop: what was sent, came back or was corrected, with the number only (a hold on a delivery person's money goes, money_sending.erase)",
     "view_marks, view_days": "how many views of a creator's video counted that day (view_quality.py): numbers that income was worked out from; no viewer can be read out of them",
     "conv_members": "R164: a copy of a chat's member list (Conv.members), which erasure keeps as the chat's own record; the rows match that list and go with the chat",
     "KV tab_remind": "when a shared expense was last reminded: a time, no person (R155)",

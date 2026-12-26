@@ -101,7 +101,8 @@ def near(lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Que
 def store(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); s = db.get(ST, sid)
     if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
-    return {**store_json(db, s, C.point(_look(db, u)[1])), "ways": V.Look(db, u, C.point(_look(db, u)[1])).ways(None, s), "products": db.scalar(select(func.count()).select_from(I).where(I.store_id == sid, I.state == "live")), "chat": s.owner_id, "orderWays": s.order_ways, **({"siteUrl": s.site_url, "appUrl": s.app_url} if "outside" in (s.order_ways or []) and B.on(db, u, "shopLinks", s) else {"siteUrl": None, "appUrl": None})}
+    from .shop_days import shown
+    return {**store_json(db, s, C.point(_look(db, u)[1])), **({"special": x} if (x := shown(db, s)) else {}), "ways": V.Look(db, u, C.point(_look(db, u)[1])).ways(None, s), "products": db.scalar(select(func.count()).select_from(I).where(I.store_id == sid, I.state == "live")), "chat": s.owner_id, "orderWays": s.order_ways, **({"siteUrl": s.site_url, "appUrl": s.app_url} if "outside" in (s.order_ways or []) and B.on(db, u, "shopLinks", s) else {"siteUrl": None, "appUrl": None})}
 
 class ChatIn(BaseModel): about: str | None = Field(None, max_length=40)
 @router.post("/shop/stores/{sid}/chat")
@@ -135,8 +136,9 @@ def open_outside(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get
 
 # ---------------------------------------------------------------- cart
 @router.get("/shop/cart")
-def cart(way: Literal["loopvib", "store"] = "loopvib", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    B.need(db, u); out = C.view(db, u, order_way=way)[0]; db.commit(); return out
+def cart(way: Literal["loopvib", "store"] = "loopvib", later: int | None = Query(None, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """later: the time the order is for, so that the hours and prices of that time count (shopLater)."""
+    B.need(db, u); out = C.view(db, u, order_way=way, when=later if later and later > M.now_ms() and B.on(db, u, "shopLater") else None)[0]; db.commit(); return out
 
 class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999); picks: list[str] | None = Field(None, max_length=20); cake: dict[str, str | bool] | None = Field(None, max_length=3)
 @router.put("/shop/cart/lines")
@@ -183,11 +185,11 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     until = K.hold(db, u, K.key_of(u.id, key), want, B.setting(db, "holdMin")); db.commit(); return {"key": key, "until": until, "cart": js}
 
 @router.get("/shop/stores/{sid}/slots")
-def store_slots(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+def store_slots(sid: str, way: Literal["", "quick", "standard", "courier", "collect"] = "", u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The next delivery slots of a store (shopSlots, OFF)."""
     s = db.get(S.ShopStore, sid)
     if not s or not (B.on(db, u, "shopSlots", s) or B.on(db, u, "shopIfMissing", s)): raise HTTPException(404, "Not available")
-    return {"slots": OR.slots(db, s) if B.on(db, u, "shopSlots", s) else [], "ifMissing": [k for k in OR.IF_MISSING if OR.miss_ok(db, u, s, k)]}
+    return {"slots": OR.slots(db, s, way=way) if B.on(db, u, "shopSlots", s) else [], "ifMissing": [k for k in OR.IF_MISSING if OR.miss_ok(db, u, s, k)]}
 
 class OrderIn(BaseModel):
     key: str = Field(pattern=KEY); payWay: str = Field(max_length=12); mark: str = Field(max_length=64); noReturnOk: bool = False; laterAt: int | None = None; way: Literal["loopvib", "store"] = "loopvib"; ifMissing: Literal["similar", "call", "remove"] | None = None
