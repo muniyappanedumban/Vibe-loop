@@ -41,7 +41,7 @@ def test_google_is_asked_only_when_everything_says_yes(client, admin, riya, monk
         with pytest.raises(Exception): MC.decide(db, r.json()["request"]["id"], db.get(M.User, "usr_admin"), True, "")      # not one's own
         db.rollback()
     with SessionLocal() as db:
-        fin = M.User(id="usr_vmfin", handle="vmfin", name="Fin", email="vmfin@x.test", role="owner"); db.merge(fin); db.commit()
+        fin = M.User(id="usr_vmfin", handle="vmfin", name="Fin", email="vmfin@x.test", role="owner", password_hash="x"); db.merge(fin); db.commit()
         MC.decide(db, r.json()["request"]["id"], db.get(M.User, "usr_vmfin"), True, "")
     assert client.get("/admin/vibemap", headers=admin).json()["google"]["master"]["on"] is True and find() == "vibeloop"      # the part is still off
     assert _sw(client, admin, "mapGoogleSearch", True).status_code == 200 and asked == []
