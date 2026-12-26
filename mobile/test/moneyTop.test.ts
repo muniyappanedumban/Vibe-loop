@@ -16,3 +16,7 @@ test('a refund, payout details and a shared cost look finished only when they ar
   assert.equal(settledOf([]), 0); assert.equal(settledOf([{ share: 50, settled: true }, { share: 50, settled: false }]), 0.5);
   for (const f of ['Memberships', 'MyPlan', 'Money2']) assert.match(file(`screens/${f}.tsx`), /<PrintBand /, f); for (const f of ['PayoutDetails', 'Money2', 'Addons']) assert.match(file(`screens/${f}.tsx`), /<StateRing /, f); assert.match(file('screens/JoinFee.tsx'), /<PayRing /);
 });
+test('creator and business pages: tiles and prints only with the look on, every door leads somewhere', () => {
+  const h = file('components/HubTiles.tsx'); assert.match(h, /useSwitch\('loopLook'\); if \(!on\) return children/); for (const f of ['BusinessHub', 'StudioHub']) assert.match(file(`screens/${f}.tsx`), /<HubTiles doors=/, f);
+  for (const f of ['CreatorHub', 'CreatorBooks']) assert.match(file(`screens/${f}.tsx`), /<MoneyTop /, f); assert.match(file('components/UI.tsx'), /const tiles = useSwitchUI\('loopLook'\)/);
+});
