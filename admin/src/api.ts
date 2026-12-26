@@ -85,22 +85,26 @@ async function prove(need: StepUpNeed, tok: string | null, used?: string): Promi
 }
 export const setStepUpHandler = (h: typeof stepUpHandler) => { stepUpHandler = h; };
 
+/** A page never says "Loading…" for ever: a read without an answer ends here. Changes have no limit, so nobody presses twice for one that is still running. */
+const READ_MS = 60_000;
+
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false, fresh = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
   if (stepUp) headers['X-Step-Up'] = stepUp;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-  let res: Response; const here = location.hash.split('?')[0];
+  let res: Response, text: string; const here = location.hash.split('?')[0], read = (opts.method ?? 'GET') === 'GET';
   try {
-    res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
-  } catch {
+    res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), ...(read ? { signal: AbortSignal.timeout(READ_MS) } : {}) });
+    text = await res.text();
+  } catch (e) {
+    if ((e as Error)?.name === 'TimeoutError') throw new ApiError('LoopVib is taking too long to answer. Try again in a moment.', 0);
     throw new ApiError('LoopVib can’t be reached right now. Check your connection and try again.', 0);
   }
-  const text = await res.text();
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  const reads = (opts.method ?? 'GET') === 'GET', offKey = res.headers?.get('X-Switch-Off') ?? null;
+  const reads = read, offKey = res.headers?.get('X-Switch-Off') ?? null;
   if (reads && here === location.hash.split('?')[0]) { if (offKey && !path.startsWith('/admin/turn-on/')) noteClosed(path, offKey); else if (res.ok) noteOpen(path); }      // an answer for a page that was left says nothing about this one
   if (!res.ok) {
     const d = (data as { detail?: unknown } | null)?.detail;
@@ -190,19 +194,26 @@ export const useShownPaths = () => useSyncExternalStore(f => { seers.add(f); ret
 export function useShows(path: string | null) { useEffect(() => { if (!path?.startsWith('/admin/')) return; count(path, 1); return () => count(path, -1); }, [path]); }
 
 /** Fetch a GET endpoint; `reload` refetches. `path` null skips fetching. */
+/** The reads that failed because of the connection or the server, on the page that is open. One "Try again" asks for all of them, and so does the connection when it
+ *  comes back. Before 26 Dec every card had to be pressed by itself. */
+const failed = new Set<() => void>();
+export function tryAllAgain(): void { const all = [...failed]; failed.clear(); for (const again of all) again(); }
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('online', tryAllAgain);
+
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null); const [off, setOff] = useState<string | null>(null);      // off: the switch that closed it
   const [loading, setLoading] = useState(!!path);
   const [n, setN] = useState(0); const [at, setAt] = useState<number | null>(null);      // at: when it last loaded (UX 55, "Updated N min ago")
+  const again = useCallback(() => { setError(null); setN(x => x + 1); }, []);      // the old message goes at once, so a press is seen to do something
   useEffect(() => {
     if (!path) { setLoading(false); return; }
     let live = true; setLoading(true);
-    api<T>(path).then(d => { if (live) { setData(d); setError(null); setOff(null); setAt(Date.now()); } }, e => { if (live) { setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
-    return () => { live = false; };
-  }, [path, n]);
+    api<T>(path).then(d => { if (live) { setData(d); setError(null); setOff(null); setAt(Date.now()); } }, e => { if (live) { const s = (e as ApiError).status; if (s === 0 || s >= 500) failed.add(again); setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
+    return () => { live = false; failed.delete(again); };
+  }, [path, n, again]);
   useShows(data !== null && !error ? path : null);
-  const reload = useCallback(() => setN(x => x + 1), []);
+  const reload = useCallback(() => { if (failed.has(again)) tryAllAgain(); else again(); }, [again]);
   useSettingsChanged(useCallback(() => { if (path === '/admin/config/layers') reload(); }, [path, reload]));
   return { data, error, off, loading, reload, at };
 }

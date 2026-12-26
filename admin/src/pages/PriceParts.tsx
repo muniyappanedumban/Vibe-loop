@@ -107,7 +107,7 @@ export function PendingPublish({ version, onChanged }: { version: number; onChan
   const show = (k: string, v: any) => v === undefined || v === null ? '—' : k === 'price' ? rupee(v) : k === 'active' ? (v ? 'on' : 'off') : k === 'slab' ? slabText(v) : String(v);
   return <div className="mt">
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    {pend.error ? <p className="small">Couldn't load waiting requests. <button className="btn sm ghost" onClick={pend.reload}>Retry</button></p> : null}
+    {pend.error ? <p className="small">Couldn't load waiting requests. <button className="btn sm ghost" onClick={pend.reload}>Try again</button></p> : null}
     {r ? <div><b>Waiting for a second person:</b> {r.summary} <span className="muted small">asked by {r.requestedBy} · expires {new Date(r.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
       {r.target === 'prices.rollback' ? <><p className="small">Goes back to version {r.payload.version} (now {version}) and drops all unpublished drafts. Every line that changes:</p>
         <table className="tbl small"><thead><tr><th>Price</th><th>Change</th><th>Note</th></tr></thead><tbody>
@@ -144,7 +144,7 @@ export function PendingPlans({ onChanged }: { onChanged?: () => void }) {
   const rs = (pend.data ?? []).filter(r => r.target === 'plans.set' || r.target === 'plans.meta');
   return <>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    {pend.error ? <p className="small">Couldn't load waiting requests. <button className="btn sm ghost" onClick={pend.reload}>Retry</button></p> : null}
+    {pend.error ? <p className="small">Couldn't load waiting requests. <button className="btn sm ghost" onClick={pend.reload}>Try again</button></p> : null}
     {rs.map(r => <div className="mt" key={r.id}><b>Waiting for a second person</b> <span className="muted small">asked by {r.requestedBy} · expires {new Date(r.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
       <ul className="small">{lines(r).map((l, i) => <li key={i}>{l}</li>)}</ul>
       <div className="row small" style={{ flexWrap: 'wrap', gap: 6 }}>

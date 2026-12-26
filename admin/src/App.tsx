@@ -734,7 +734,7 @@ function ApiErr({ msg, retry, off }: { msg: string; retry?: () => void; off?: st
   if (off) return <Card><TurnOn k={off} then={retry} /></Card>;      // a part that is off: its switch, in this place
   if (msg === SWITCHED_OFF) return <Card><b>Switched off</b><p className="muted">{msg}</p><a className="btn sm ghost" href="#/switchdesk">Open Switch desk</a></Card>;      // a part that is off is not a fault: no red box, no Retry
   return <Card className="apierr"><b>This could not be loaded</b><div className="errbox">{msg}</div>
-    {retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
+    {retry && <button className="btn sm ghost" onClick={retry}>Try again</button>}</Card>;
 }
 type Res<T> = { data: T | null; error: string | null; off?: string | null; loading: boolean; reload: () => void };
 /** Render children only when every resource loaded; otherwise an error or loading state. */
@@ -1408,7 +1408,7 @@ function Roles() {
 const SET_SECTIONS: [SettingsSection, string, string][] = [['moderation', 'Moderation', 'Reason codes staff choose from in Reports to review'],
 ];
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return <div className="frow"><div className="grow"><b>{label}</b>{hint && <small>{hint}</small>}</div><div className="fctl">{children}</div></div>;
+  return <div className="frow" role="group" aria-label={label}><div className="grow"><b>{label}</b>{hint && <small>{hint}</small>}</div><div className="fctl">{children}</div></div>;      // role: a screen reader says the name of the setting before its box
 }
 function Chips({ items, set, ph, mono }: { items: string[]; set: (v: string[]) => void; ph: string; mono?: boolean }) {
   const [v, setV] = useState('');

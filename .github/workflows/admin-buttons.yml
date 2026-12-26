@@ -54,6 +54,11 @@ jobs:
       - name: Press every button
         working-directory: admin
         run: node scripts/press-buttons.mjs ${{ matrix.part }} 4
+      # Once, not in all four parts: 3 is the shortest.
+      - name: Ads desk, Money and Payments on a phone (320 to 390 px, light and dark, full, empty and with a broken connection)
+        if: ${{ !cancelled() && matrix.part == 3 }}
+        working-directory: admin
+        run: node scripts/phone-check.mjs
       - name: API log on failure
         if: failure()
         run: tail -100 api.log

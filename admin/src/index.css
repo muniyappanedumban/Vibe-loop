@@ -198,7 +198,7 @@ input[type=range] { accent-color: var(--pink); flex: 1; }
 .apierr b { font-size: 16px; }
 .env.live { background: #E3ECFF; color: #1F56D6; border-color: #CBDAF6; }
 .env.down { background: #FFE6E9; color: #c21f33; border-color: #ffc9d0; }
-.loading { color: #8a84a8; font-size: 13px; padding: 10px 0; }
+.loading { color: var(--inkSoft); font-size: 13px; padding: 10px 0; }
 @media (max-width: 860px) { .login { grid-template-columns: 1fr; } .login-art { display: none; } }
 .toast.bad { background: #c21f33; }
 
@@ -341,7 +341,7 @@ select, input:not([type=range]), textarea { border-radius: 7px; }
 .preset.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,76,245,.12); }
 .ladder > div { background: #F7F7F8; } .langrow.on { background: var(--accentSoft); } .stile.set { border-color: #D4D0FB; background: #FAFAFF; }
 .savebar { background: #F7F7F8; border-radius: 8px; }
-.link { color: var(--accent); font-weight: 550; }
+.link { color: var(--accentInk); font-weight: 550; }      /* the darker one of the two: on a tinted note the other was hard to read (contrast 4.0) */
 
 /* ---------- Brand & community ---------- */
 .tag { display: inline-block; font-size: 11.5px; font-family: ui-monospace, Menlo, monospace; background: #F2F2F4; color: #3F3F46; border-radius: 5px; padding: 2px 6px; }
@@ -850,3 +850,18 @@ html[data-compact="1"] .grid { gap: 12px; }
 .pagehead .pagewhy { flex: 1 1 420px; }
 .pageacts { flex: 0 0 auto; gap: 6px; margin-bottom: 12px; }
 .pageacts:empty { display: none; }
+
+/* 26 Dec: on a phone, and on every touch screen, each control is at least 44 px to a finger. One rule for all pages; colours and shapes above stay.
+   Measured by scripts/phone-check.mjs. A tick box keeps its size: the room around it belongs to it. */
+@media (max-width: 640px), (pointer: coarse) {
+  .btn, .btn.sm, .tabs button, .pays > .tabs button, .lookpick, button.chip, label.chip, a.chip, .iconbtn, .iconbtn.sm { min-height: 44px; } .iconbtn, .iconbtn.sm { min-width: 44px; }
+  input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=hidden]), select { min-height: 44px !important; }
+  .content summary:not(.kpihelp > summary), .exporttray__h { min-height: 44px; align-content: center; } .kpihelp > summary { position: relative; } .kpihelp > summary::after { content: ''; position: absolute; inset: -12px; }
+  .content input:is([type=checkbox], [type=radio]) { width: 20px; height: 20px; position: relative; } .content input:is([type=checkbox], [type=radio])::after { content: ''; position: absolute; inset: -12px; }
+  .content label:has(> input:is([type=checkbox], [type=radio])) { min-height: 44px; align-content: center; }
+  table.cards td:has(> :is(input[type=checkbox], input[type=radio], .tgw)) { min-height: 44px; }
+  .content input[type=number] { min-width: 76px; }
+}
+@media (max-width: 900px) { .tabs { border-radius: 26px; } }      /* a tab row on two or more lines: the full round corners cut into the first and the last tab */
+/* a heading over nothing (tableCards.ts sees it) */
+table.norows::after { content: 'Nothing here yet.'; display: block; padding: 14px 2px; color: var(--inkSoft); font-size: 14px; }
