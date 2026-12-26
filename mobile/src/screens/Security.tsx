@@ -16,7 +16,7 @@ import { View, Text, Linking, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag, Chip } from '../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, ToggleRow, useToast, Tag, Chip } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { Fx, useMotion } from '../lib/motion';
 import { signOut } from '../lib/sync';
@@ -143,7 +143,7 @@ export function TwoFactor({ navigation }: any) {
   );
 }
 
-type Ses = { id: string; device: string; ip: string; createdAt: number; lastSeen: number; current: boolean };
+type Ses = { id: string; device: string; ip: string; createdAt: number; lastSeen: number; current: boolean; /** only while trusting a device is offered */ trusted?: boolean };
 export function Devices({ navigation }: any) {
   const { going, leave } = useLeave('hush.r72_hush_safety_privacy_device_logged_out_fade');   // R72 (OFF): another device's row fades after its sign-out
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ items: Ses[] }>('/me/sessions'); const [busy, setBusy] = useState(false);
@@ -159,6 +159,8 @@ export function Devices({ navigation }: any) {
     try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); return; } show(`Signed out ${s.device}`); reload(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const trust = async (s: Ses) => { setBusy(true); try { await call('PUT', `/me/sessions/${s.id}/trust`, { trusted: !s.trusted }); show(s.trusted ? $t("app.screens.Security.not_trusted_now", "No longer trusted") : $t("app.screens.Security.trusted_now", "Trusted: it stays signed in when you sign out the others")); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const strangers = async () => { setBusy(true); try { const r = await call<{ revoked: number }>('POST', '/me/sessions/revoke-untrusted'); show($t("app.screens.Security.strangers_out", "Signed out: {n}").replace('{n}', String(r.revoked))); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show(r.revoked === 1 ? 'Signed out 1 other device' : `Signed out ${r.revoked} other devices`); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}>
@@ -174,6 +176,11 @@ export function Devices({ navigation }: any) {
           {naming ? <Card style={{ marginTop: S.md }}>
             <Field label={$t("app.screens.Security.device_name", "Device name (only you see it)")} value={naming.name} maxLength={60} onChangeText={t => setNaming({ ...naming, name: t })} />
             <View style={{ flexDirection: 'row', gap: 8 }}><Btn title={$t("app.screens.Security.save", "Save")} disabled={busy || !naming.name.trim()} onPress={rename} /><Btn kind="ghost" title={$t("app.screens.Security.cancel", "Cancel")} onPress={() => setNaming(null)} /></View>
+          </Card> : null}
+          {d.items.some(s => s.trusted !== undefined) ? <Card style={{ marginTop: S.md }}>
+            <Text style={T.small}>{$t("app.screens.Security.trust_what", "Trust the devices you use every day. Then you can sign out all the others with one tap.")}</Text>
+            {d.items.filter(s => s.trusted !== undefined).map(s => <ToggleRow key={s.id} label={s.current ? `${s.device} · ${$t("app.screens.Security.this_one", "this device")}` : s.device} value={!!s.trusted} onChange={() => { if (!busy) trust(s); }} />)}
+            {d.items.some(s => !s.current && !s.trusted) ? <Btn small kind="danger" disabled={busy} title={$t("app.screens.Security.sign_out_strangers", "Sign out devices I don't trust")} onPress={strangers} style={{ marginTop: S.sm }} /> : null}
           </Card> : null}
           {d.items.filter(s => !s.current).length ? <Btn kind="danger" title={$t("app.screens.Security.sign_out_all_other_devices", "Sign out all other devices")} disabled={busy} onPress={others} style={{ marginTop: S.md }} /> : null}
           <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Security.don_t_recognise_a_device_sign_it_out_the", "Don't recognise a device? Sign it out, then turn on two-factor sign-in.")}</Text>

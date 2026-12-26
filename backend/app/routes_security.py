@@ -326,7 +326,9 @@ def session_json(s: M.AuthSession, cur: str | None) -> dict:
 def my_sessions(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     if not ua(db, "security.sessionList"): raise HTTPException(403, "Device list is turned off")
     rows = db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None).order_by(M.AuthSession.last_seen.desc()).limit(50)).all()  # noqa: E711
-    return {"items": [session_json(s, sid) for s in rows]}
+    from .trusted_devices import TRUSTED, on as offered, trusted
+    keep = set(trusted(u)) if offered(db, TRUSTED) else None      # only while trusting a device is offered, and only for a device that can be told apart
+    return {"items": [{**session_json(s, sid), **({"trusted": s.device_id in keep} if keep is not None and s.device_id else {})} for s in rows]}
 
 @router.delete("/me/sessions/{ses_id}")
 def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
