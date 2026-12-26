@@ -16,10 +16,10 @@ KEY = "vibeConstellation"
 PER_STAR, MAX_STARS, MAX_PEOPLE = 8, 12, 60
 
 
-def visible_people(db: Session, me: M.User, ids) -> dict[str, dict]:
+def visible_people(db: Session, me: M.User, ids, key: str = KEY) -> dict[str, dict]:
     """The ones of `ids` this person may be shown, as their public label (serial.author_json). Cheap filters first, all at once: ONE users query, ONE blocks query (both ways), one
     Leaving.load, one follows query for private accounts; then adult.may_meet; feature_center.may (the person's own off, a config resolve)
-    last, once per person, for at most MAX_PEOPLE of them."""
+    last, once per person, for at most MAX_PEOPLE of them. key: the switch that shows them (the Vibe deck asks the same with its own)."""
     from sqlalchemy import or_
     from .adult import may_meet
     from .feature_center import may
@@ -38,7 +38,7 @@ def visible_people(db: Session, me: M.User, ids) -> dict[str, dict]:
         if t is None or i in blocked or i in lv or gone_for(me, t) or (is_private(t) and i not in follows): continue     # a private account: only to who follows it (profile rule)
         if not may_meet(db, me, t): continue
         asked += 1
-        if may(db, t, KEY): out[i] = t
+        if may(db, t, key): out[i] = t
     from .serial import author_json
     return {i: author_json(t) for i, t in out.items()}
 

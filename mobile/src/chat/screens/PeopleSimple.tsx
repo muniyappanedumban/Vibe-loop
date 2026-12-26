@@ -14,6 +14,7 @@ import { S } from '../../theme/tokens';
 import type { ChatIconName } from '../ChatIcon';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CRow, CScreen, CSegmented, ct, useCToast, when } from '../ui';
 import { FriendCodeCard } from '../FriendCode';
+import { FriendRows } from '../../components/engines/FriendRows';
 import { PeopleFinder } from '../PeopleFinder';
 import type { Person } from '../people';
 import { asker } from '../sealGate';
@@ -95,7 +96,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
           {f?.nearby === true ? <CRow icon="pin" title={$t(K + 'nearby', 'People nearby')} onPress={go('Orbit')} /> : null}
           <CRow icon="shield" title={$t(K + 'blocked', 'Blocked people')} onPress={go('HushBlocked')} />
         </CCard>
-        <FriendCodeCard show={show} /><VibeLinkCard show={show} navigation={navigation} />
+        <FriendRows navigation={navigation} before={() => setMore(false)} /><FriendCodeCard show={show} /><VibeLinkCard show={show} navigation={navigation} />
       </View> : null}
       <PeopleFinder navigation={navigation} known={false} right={add} onPick={p => (isFriend(p.id) ? write(p.id) : profile(p.id))} after={<>
         <CSegmented style={{ marginBottom: S.md }} value={tab} onChange={setTab} options={[{ key: 'friends' as Section, label: $t(K + 'friends', 'Friends') }, { key: 'followers' as Section, label: $t(K + 'followers', 'Followers') }, { key: 'following' as Section, label: $t(K + 'following', 'Following') }]} />

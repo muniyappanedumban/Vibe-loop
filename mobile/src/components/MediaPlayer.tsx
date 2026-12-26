@@ -18,6 +18,7 @@ import { reduce, initial, SPEEDS, SEEK_STEP, type Source } from '../lib/playerSt
 import { usePlayerSwitches } from '../lib/playerSwitches';
 import { SeekBar } from './SeekBar';
 import { CaptionView, type Caption } from './VideoClip';
+import { endOf } from '../lib/movingWords';
 import { Icon } from './Icon';
 import { C, S, T } from '../theme/tokens';
 
@@ -54,7 +55,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
   const body = <View style={[st.box, s.fullscreen && st.full]} testID="media-player">
     <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain" allowsPictureInPicture={Platform.OS !== 'web'}
       onPictureInPictureStart={() => send({ t: 'pip', on: true })} onPictureInPictureStop={() => send({ t: 'pip', on: false })} />
-    {shown.map((c, i) => <CaptionView key={i} c={c} />)}
+    {shown.map((c, i) => <CaptionView key={i} c={c} sec={s.position} until={endOf(c, captions)} />)}
     {s.status === 'loading' ? <Text style={[st.note, st.txt]} accessibilityLiveRegion="polite">{$t("app.components.MediaPlayer.loading", "Loading…")}</Text> : null}
     {s.status === 'error' ? <View style={st.note}><Text style={st.txt}>{$t("app.components.MediaPlayer.error", "This video can't play right now.")}</Text>
       {s.tries < 3 ? <Pressable onPress={() => send({ t: 'retry' })} accessibilityRole="button"><Text style={st.btn}>{$t("app.components.MediaPlayer.retry", "Try again")}</Text></Pressable> : null}</View> : null}

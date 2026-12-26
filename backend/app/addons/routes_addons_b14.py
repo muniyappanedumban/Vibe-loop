@@ -437,10 +437,10 @@ def vnote_remove(mid: str, u: M.User = Depends(current_user), db: Session = Depe
 # =====================================================================
 F_CS = "addons.hush.chatStreak"
 
-def _runs(days: list) -> tuple[int, str]:
+def _runs(days: list, frozen=()) -> tuple[int, str]:
     best, end, run, prev = 0, "", 0, None
     for d in days:
-        run = run + 1 if prev is not None and (d - prev).days == 1 else 1; prev = d
+        run = run + 1 if prev is not None and all(prev + timedelta(days=k) in frozen for k in range(1, (d - prev).days)) else 1; prev = d      # a day under a freeze pass breaks nothing and counts nothing
         if run >= best: best, end = run, d.isoformat()
     return best, end
 
@@ -456,9 +456,17 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
         if s in sent: sent[s].add(day(t))
     both = sent[a] & sent[b]
     today = day(now_ms()); yday = today - timedelta(days=1)
-    cur, d = 0, today if today in both else yday
-    while d in both: cur += 1; d -= timedelta(days=1)
-    best, best_end = _runs(sorted(both))
+    from ..realtime import feature
+    plus = feature(db, u, "flamePage"); frozen: dict = {}
+    if plus:
+        from ..engine_chat import frozen_days
+        frozen = {datetime.fromisoformat(k).date(): v for k, v in frozen_days(db, c).items()}
+    def alive(d) -> int:
+        n = 0
+        while d in both or d in frozen: n += d in both; d -= timedelta(days=1)
+        return n
+    cur = alive(today if today in both else yday)
+    best, best_end = _runs(sorted(both), frozen)
     rec = db.scalar(select(B14StreakBest).where(B14StreakBest.conv_id == c.id))
     if not rec:      # the app asks twice when the screen opens
         insert_once(db, B14StreakBest, conv_id=c.id); rec = db.scalars(select(B14StreakBest).where(B14StreakBest.conv_id == c.id)).one()
@@ -469,11 +477,20 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
     grid = []
     for i in range(13, -1, -1):
         dd = today - timedelta(days=i)
-        st = "both" if dd in both else "me" if dd in sent.get(u.id, set()) else "them" if dd in sent.get(other, set()) else "none"
+        st = "both" if dd in both else "frozen" if dd in frozen else "me" if dd in sent.get(u.id, set()) else "them" if dd in sent.get(other, set()) else "none"
         grid.append({"day": dd.isoformat(), "state": st})
     return {"convId": c.id, "with": who(db, other), "current": cur, "best": max(rec.best, cur), "bestEnd": rec.best_end or None,
             "todayDone": today in both, "iSentToday": today in sent.get(u.id, set()), "theySentToday": today in sent.get(other, set()),
-            "atRisk": cur > 0 and today not in both, "days": grid}
+            "atRisk": cur > 0 and today not in both, "days": grid, **(_freeze_facts(db, u, both, frozen, today, alive, tz) if plus else {})}
+
+
+def _freeze_facts(db: Session, u: M.User, both: set, frozen: dict, today, alive, tz: int) -> dict:
+    """flamePage: how long today still lasts for this person, and whether a freeze pass would keep the flame (yesterday missed, alive the day before)."""
+    from ..engine_chat import passes
+    from ..adult import is_minor
+    yday = today - timedelta(days=1); need_one = yday not in both and yday not in frozen and alive(yday - timedelta(days=1)) > 0
+    left, most = passes(db, u, yday.isoformat()[:7]); end = datetime(today.year, today.month, today.day, tzinfo=timezone.utc) + timedelta(days=1) - timedelta(minutes=tz)
+    return {**({} if is_minor(u) else {"endsAt": int(end.timestamp() * 1000)}), "frozen": yday in frozen and today not in both, "freeze": {"day": yday.isoformat() if need_one else None, "keeps": alive(yday - timedelta(days=1)) if need_one else 0, "left": left, "most": most}}
 
 IST = timedelta(minutes=330)
 WARN_FROM, WARN_TO = 20, 23     # India time: evening, while there is still time to send something

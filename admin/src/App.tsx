@@ -2901,9 +2901,10 @@ function AnalyticsPage() {
 type AdminSticker = { id: string; kind: string; config: Record<string, any>; status: 'active' | 'hidden' | 'removed'; moderatedBy: string | null; moderatedAt: number | null; note: string | null; at: number;
   responses: number; reports: number; blink: { id: string; text: string; at: number; expiresAt: number | null; close: boolean } | null; author: { id: string; handle: string; name: string } | null };
 type StickerResp = { userId: string; handle: string; value: Record<string, any>; at: number };
-const STICKER_KINDS = ['', 'quiz', 'slider', 'question', 'countdown', 'link'];
+const STICKER_KINDS = ['', 'poll', 'quiz', 'slider', 'question', 'countdown', 'link', 'mention', 'music'];
 const stickerSummary = (s: AdminSticker) => { const c = s.config ?? {};
   if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `${o} (correct)` : o)).join(' / ')}`;
+  if (s.kind === 'poll') return `${c.prompt || 'Poll'} — ${(c.options ?? []).join(' / ')}`;
   if (s.kind === 'slider') return `${c.emoji ?? ''} ${c.prompt || 'Slider'}`;
   if (s.kind === 'link') return `${c.label || 'Link'} → ${c.url ?? ''}`;
   if (s.kind === 'countdown') return `${c.prompt || 'Countdown'}${c.endsAt ? ' · ends ' + when(c.endsAt) : ''}`;

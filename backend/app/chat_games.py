@@ -57,8 +57,8 @@ ALIAS = {"mokshapatam": "snakeladder"}
 ALIAS_OF = {v: k for k, v in ALIAS.items()}
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
 def rules_version(gid: str) -> str: return _hl.sha256(_json.dumps(REG[gid]["rules"], ensure_ascii=False).encode()).hexdigest()[:12]
-SEATS = {"line3": 2, "guess": 1, "chain": 12, "finish": 12}        # the most who can play
-MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1, "finish": 1}
+SEATS = {"line3": 2, "guess": 1, "chain": 12, "finish": 12, "four": 2}        # the most who can play
+MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1, "finish": 1, "four": 2}
 BASE["features"].setdefault("finishMyLine", False)      # R164 L1267 Finish My Line: its own switch, OFF, on top of chatGames
 __import__("app.feature_registry", fromlist=["META"]).META["finishMyLine"] = ("hush", "vibeloop2", "normal", ["chatGames"])
 LINE_PARTS, LINE_PART = 30, 40   # Finish My Line: parts per sentence, characters per part
@@ -108,6 +108,9 @@ def game_open(db: Session, u: M.User, game: str) -> bool:
     if game == "finish":
         from .realtime import feature
         return bool(feature(db, u, "finishMyLine"))
+    if game == "four":      # the chat game of the social engines page: its own switch
+        from .realtime import feature
+        return bool(feature(db, u, "fourInRow"))
     if game in SEATS: return True
     game = ALIAS.get(SAME_SWITCH.get(game, game), SAME_SWITCH.get(game, game))
     if game in RETIRED: return False
@@ -215,7 +218,7 @@ def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session =
     if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")      # a game is a card in the chat; anybody may join one
     n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
     if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
-    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "finish": {"line": []}, "relay": {"log": []}}[engine(b.game)]
+    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "finish": {"line": []}, "four": {"cells": [None] * 42}, "relay": {"log": []}}[engine(b.game)]
     g = M.GameSession(conv_id=c.id, game=b.game, players=[u.id], state=st, turn=u.id, created_by=u.id, expires_at=M.now_ms() + TTL_MS)
     db.add(g); db.commit(); _tell(db, g); return game_json(g, u)
 
@@ -251,6 +254,31 @@ def _line3(g: M.GameSession, uid: str, move) -> None:
     won = any(cells[a] is not None and cells[a] == cells[b] == cells[c] for a, b, c in LINES)
     g.state = {**g.state, "cells": cells, **({"winner": uid} if won else {})}
     if won or all(x is not None for x in cells): g.status = "done"
+    g.turn = g.players[1 - g.players.index(uid)]
+
+
+def four_of(cells: list) -> list | None:
+    """The four cells that won: 42 from the top left, seven in a row."""
+    for y in range(6):
+        for x in range(7):
+            p = cells[y * 7 + x]
+            if p is None: continue
+            for a, b in ((1, 0), (0, 1), (1, 1), (1, -1)):
+                if x + a * 3 > 6 or not 0 <= y + b * 3 <= 5: continue
+                line = [(y + b * k) * 7 + x + a * k for k in range(4)]
+                if all(cells[i] == p for i in line): return line
+    return None
+
+
+def _four(g: M.GameSession, uid: str, move) -> None:
+    """Four in a row: a disc falls to the lowest free place of its column."""
+    if len(g.players) < min_players(g.game): raise HTTPException(409, "Waiting for a second player")
+    if not isinstance(move, int) or isinstance(move, bool) or not 0 <= move <= 6: raise HTTPException(400, "Pick a column")
+    cells = list(g.state["cells"]); at = next((y * 7 + move for y in range(5, -1, -1) if cells[y * 7 + move] is None), None)
+    if at is None: raise HTTPException(409, "That column is full")
+    cells[at] = g.players.index(uid); line = four_of(cells)
+    g.state = {**g.state, "cells": cells, **({"winner": uid, "line": line} if line else {})}
+    if line or all(x is not None for x in cells): g.status = "done"
     g.turn = g.players[1 - g.players.index(uid)]
 
 
@@ -398,7 +426,7 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
         if chatless(g): raise HTTPException(400, "Matched games carry no words")   # strangers: no free text between them
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     if engine(g.game) == "finish": _finish(g, u.id, b.move, db)
-    else: {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
+    else: {"line3": _line3, "four": _four, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + (TTL_MS if g.conv_id.startswith("comp:") else 3600_000))      # a competition: silence loses, so the other one has a day
     if g.status == "done":
         from . import game_history; game_history.note(db, g)

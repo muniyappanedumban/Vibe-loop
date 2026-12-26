@@ -1,7 +1,7 @@
 // Owner 16 Dec (yes to the features page): small additions to Stories and comments, each behind its own switch (OFF). Servers: chat_story_extras.py, photo_paper_extras.py.
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { t as $t, lensOf, useSwitch } from '../lib/config';
 import { Lx } from '../lib/lexicon';
@@ -16,6 +16,8 @@ import { Btn, Card, Chip, Header, LoadState, Row, Screen, Segmented, Toggle, use
 import { Icon } from './Icon';
 import { Media } from './Lens';
 import { useExtras } from './SocialExtras';
+import { PhotoWall } from './engines/StoryParts';
+import { useEngineValues } from '../lib/socialEngines';
 
 const white = { color: '#fff' } as const, pill = { borderRadius: 999, backgroundColor: 'rgba(10,12,24,0.62)', paddingHorizontal: vsp(12), paddingVertical: vsp(7) } as const;
 type Cm = { id: string; text: string; at: number; user: { name: string; handle: string }; mine: boolean; canRemove: boolean; held?: boolean };
@@ -64,9 +66,11 @@ export function AddYoursCard({ spark }: { spark: any }) {
 }
 /** storyAddYours: every answer on one page; a tap plays from there. */
 export function AllAnswers({ chain, onPlay, onAdd }: { chain: { rootId: string; open: boolean; people?: number; frames: any[] }; onPlay: (i: number) => void; onAdd: () => void }) {
-  const first = chain.frames[0];
+  const first = chain.frames[0]; const wall = useSwitch('addYoursWall'); const { wallMost } = useEngineValues('addYoursWall'); const wide = useWindowDimensions().width - S.lg * 2; const near = Math.max(0, chain.frames.length - wallMost);      // the wall holds the newest; older ones stay in rows under it
+  const nameOf = (f: any) => (f.by === 'me' ? $t("app.components.StoryMore.you", "You") : f.user?.name ?? '');
   return <Screen><Header title={first?.text || $t("app.components.StoryMore.add_yours", "Add yours")} sub={`${$t("app.components.StoryMore.started_by", "Started by")} ${first?.by === 'me' ? $t("app.components.StoryMore.you_small", "you") : first?.user?.name ?? ''}`} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{chain.frames.map((f, i) => <Pressable key={f.id} onPress={() => onPlay(i)} accessibilityRole="button" accessibilityLabel={`${f.by === 'me' ? $t("app.components.StoryMore.you", "You") : f.user?.name ?? ''}, ${i + 1}`} style={{ width: '31.5%' }}>
+    {wall ? <PhotoWall w={wide} list={chain.frames.map((f, i) => ({ key: String(f.id), name: nameOf(f), label: `${nameOf(f)}, ${i + 1}`, onPress: () => onPlay(i), photo: <Media uri={isVideoUrl(f.mediaUrl) ? null : showUrl(f.mediaUrl)} hue={f.hue ?? 230} lens={lensOf(f)} h={Math.round(wide * 0.27)} radius={3}>{isVideoUrl(f.mediaUrl) || !f.mediaUrl ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: vsp(4) }}>{f.mediaUrl ? <Icon name="play" size={22} color="#fff" /> : <Text style={[white, { fontWeight: '700', textAlign: 'center' }]} numberOfLines={4}>{f.text}</Text>}</View> : null}</Media> }))} /> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{(wall ? chain.frames.slice(0, near) : chain.frames).map((f, i) => <Pressable key={f.id} onPress={() => onPlay(i)} accessibilityRole="button" accessibilityLabel={`${f.by === 'me' ? $t("app.components.StoryMore.you", "You") : f.user?.name ?? ''}, ${i + 1}`} style={{ width: '31.5%' }}>
       <Media uri={isVideoUrl(f.mediaUrl) ? null : showUrl(f.mediaUrl)} hue={f.hue ?? 230} lens={lensOf(f)} h={150} radius={14}>{isVideoUrl(f.mediaUrl) || !f.mediaUrl ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: vsp(8) }}>{f.mediaUrl ? <Icon name="play" size={24} color="#fff" /> : <Text style={[white, { fontWeight: '700', textAlign: 'center' }]} numberOfLines={4}>{f.text}</Text>}</View> : null}</Media>
       <Text style={[T.small, { marginTop: 4 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{f.by === 'me' ? $t("app.components.StoryMore.you", "You") : f.user?.name}</Text></Pressable>)}</View>
     {chain.open ? <Btn icon="camera" title={$t("app.components.StoryMore.add_yours", "Add yours")} onPress={onAdd} /> : <Text style={T.small}>{$t("app.components.StoryMore.ended", "Nobody can add to this any more.")}</Text>}</Screen>;

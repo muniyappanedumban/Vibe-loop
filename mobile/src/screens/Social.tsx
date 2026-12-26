@@ -63,6 +63,8 @@ import { refresh, useLiveSync } from '../lib/sync';
 import { Wallpaper } from '../chat/Wallpaper';
 import { useHomeWallpaper } from '../theme/homeWallpaper';
 import { ClosedBlink } from '../components/LimitedBlink';
+import { LivePoll, StoryTurn } from '../components/engines/StoryParts';
+import { useEngineValues } from '../lib/socialEngines';
 import { closedFor } from '../lib/blinkLimit';
 import { SparkExtras } from '../chat/screens/Parity';
 import { OfflinePill } from '../components/OfflinePill';
@@ -155,7 +157,8 @@ import { nearScreen } from '../lib/nearScreen';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
 import { TopMenu, useTopCount } from '../components/MenuHost';
 import { topFit, TopBtnCap } from '../lib/topFit';
-import { DuetPlayer } from './Duet';
+import { DuetPlayer, DuetScore } from './Duet';
+import { LoveBurst, NextLine, snapRate, type LoveRef } from '../components/engines/ClipFeed';
 import { BrandDropsRail } from './BrandDrops';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat'; import { hopChat } from '../chat/starRules'; import { vaultNow, useVaultForCounts } from '../chat/vault'; import { shownChat } from '../lib/vaultRules'; import { hushIsOpen } from '../components/HushLock';
@@ -402,6 +405,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         </Pressable>
       )}
       {p.canvas?.audio ? <CanvasAudio url={p.canvas.audio.url} title={p.canvas.audio.title} /> : null}
+      {(p as any).edit?.duetSync ? <DuetScore edit={(p as any).edit} /> : null}
       {inDetail ? mv.viewer : null}{inDetail ? nv.viewer : null}
       {hides('sound') ? null : <SoundChip sound={(p as any).sound} navigation={navigation} />}
       <DishOnPost postId={p.id} has={!!(p as any).canvas?.dish} />
@@ -735,7 +739,9 @@ export function Motion({ navigation }: any) {
     const all: Post[] = srv.items.length ? srv.items.map(p => { const own = mine.get(p.id); return own ? { ...p, ...own } : p; }) : phone ? st.posts.filter(p => isVid(p) && (fmode === 'circle' ? st.following.includes(p.by) : fmode === 'friends' ? !!(p as any).friendsLiked?.length : true)) : [];
     return all.filter(p => !st.blocked.includes(p.by) && !gone.includes(p.id)); }, [srv.items, st.posts, st.blocked, st.following, phone, fmode, gone]);
   const [burst, setBurst] = useState<string | null>(null); const bare = useFocus().hides('counts');
-  const tapReact = (p: Post) => { if (!canLike(p)) return; st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); };
+  const plus = useSwitch('clipFeedPlus'); const { clipSnap } = useEngineValues('clipFeedPlus'); const love = useRef<LoveRef>(null); const finger = useRef([0, 0]);      // OFF: the heart in the middle, as before
+  const burstOn = (id: string) => { if (plus) return love.current?.love(finger.current[0], finger.current[1]); setBurst(id); setTimeout(() => setBurst(null), 700); };
+  const tapReact = (p: Post) => { if (!canLike(p)) return; st.react(p.id, 'heart'); burstOn(p.id); };
   const flip = (p: Post) => setStopped(x => (x === p.id ? null : p.id));
   // owner 16 Dec (videosClean, videosTapPause: OFF): the buttons go while a video plays, one touch shows them, two taps pause. A screen reader keeps them.
   const pc = usePlayerCfg(); const own = videosFor(pc, usePlaying(x => x.prefs)); const [reader, setReader] = useState(false); const hides = own.clean && !reader; const touchOwn = hides || own.tapPause; const [bars, setBars] = useState(true);
@@ -747,7 +753,7 @@ export function Motion({ navigation }: any) {
       if (isDoubleTap(n, tapAt.current)) { tapAt.current = 0; if (own.tapPause) { flip(p); setBars(true); } else tapReact(p); return; }
       tapAt.current = n; tapT.current = setTimeout(() => stopped === p.id ? flip(p) : hides ? setBars(b => !b) : simple || reader ? flip(p) : undefined, DOUBLE_TAP_MS); return; }
     if (!simple) return tapReact(p); const n = Date.now();
-    if (isDoubleTap(n, tapAt.current)) { tapAt.current = 0; if (tapT.current) clearTimeout(tapT.current); if (!canLike(p)) return; if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); return; }
+    if (isDoubleTap(n, tapAt.current)) { tapAt.current = 0; if (tapT.current) clearTimeout(tapT.current); if (!canLike(p)) return; if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); burstOn(p.id); return; }
     tapAt.current = n; if (tapT.current) clearTimeout(tapT.current); tapT.current = setTimeout(() => flip(p), DOUBLE_TAP_MS); };
   const [swiped, setSwiped] = useState(false); const hint = useSwipeHint(swiped);   // R72 slice 3: flicksSwipeHint (OFF = no hint)
   const current = useRef<string | null>(null);
@@ -797,8 +803,8 @@ export function Motion({ navigation }: any) {
   const pageWas = useRef(pageH); useEffect(() => { if (pageWas.current === pageH) return; pageWas.current = pageH; flicks.current?.scrollToOffset({ offset: at.current * pageH, animated: false }); }, [pageH]);      // the window has another size (a browser, a tablet turned): the same video stays, not two halves
   const sheet = useWatchSheet();
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <TourSpot id="videos.watch" style={{ flex: 1 }}><FlatList key={fmode} data={withAd} keyExtractor={pageKey} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={pageH} decelerationRate="fast"
+    <View style={{ flex: 1, backgroundColor: '#000' }} onTouchStart={plus ? e => { finger.current = [e.nativeEvent.pageX, e.nativeEvent.pageY]; } : undefined}>
+      <TourSpot id="videos.watch" style={{ flex: 1 }}><FlatList key={fmode} data={withAd} keyExtractor={pageKey} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={pageH} decelerationRate={plus ? snapRate(clipSnap) : 'fast'}
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 60 }} initialScrollIndex={startAt.current}
         getItemLayout={(_: any, index: number) => ({ length: pageH, offset: pageH * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading && !srv.failed) load(srv.next); }} onEndReachedThreshold={3}
@@ -851,7 +857,7 @@ export function Motion({ navigation }: any) {
               <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: vfs(15), lineHeight: 22 }} numberOfLines={REEL_MIN ? 2 : 4}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev>
               {(p as any).sponsored ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), marginTop: S.xs }}>{(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')}</Text> : null}
               {p.aiMade ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: vfs(12), marginTop: S.xs }}>{$t("app.screens.Social.ai_made", "Made with AI")}</Text> : null}
-              {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}
+              {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}{(p as any).edit?.duetSync ? <DuetScore edit={(p as any).edit} /> : null}
               <Ev motionKey="glow.sound_tag" kind="pop" when={activeId === p.id} trigger={activeId}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><FlickSound postId={p.id} has={!!p.sound} navigation={navigation}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: vfs(12) }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></FlickSound></View></Ev>
               <PlaceStrip p={p} navigation={navigation} light />
               {activeId === p.id ? <DishOnPost postId={p.id} has={!!(p as any).canvas?.dish} dark /> : null}
@@ -867,6 +873,8 @@ export function Motion({ navigation }: any) {
       {clean ? null : <HandsFreeChip hf={hf} top={ins.top + (simple ? 50 : 100)} />}
       {hint && !clean && reels.length > 1 ? <SwipeHint /> : null}
       {sheet.panel}
+      {plus ? <LoveBurst ref={love} /> : null}
+      {plus && !hf.until && activeId && !withAd.find(x => x.id === activeId)?.__ad ? <NextLine id={activeId} hold={!focused || held || holding} bottom={height - pageH} onNext={id => goNow.current(id)} /> : null}
     </View>
   );
 }
@@ -896,9 +904,11 @@ function SparksScreen({ navigation, start }: any) {
   const [opened, setOpened] = useState<{ id: string; mediaUrl: string } | null>(null); const closed = sp ? closedFor(sp, sp.by === 'me') : null; const looking = !!closed && opened?.id === sp!.id;   // a Story with a look limit (blinkLimits)
   useEffect(() => { if (!opened) return; const t = setTimeout(() => setOpened(null), (closed?.sec ?? 10) * 1000); return () => clearTimeout(t); }, [opened]); useEffect(() => setOpened(null), [i]);
   const shown: any = looking ? { ...sp, mediaUrl: opened!.mediaUrl } : rp ? { ...sp, mediaUrl: rp.mediaUrl, hue: rp.hue, lens: rp.lens, place: rp.place, layers: rp.layers } : sp;
+  const turns = useSwitch('storyTurns'), livePoll = useSwitch('pollLive'); const turnOwn = useEngineValues('storyTurns'); const winW = useWindowDimensions().width;      // the social engines, 26 Dec (OFF): how a story turns, and a poll as one live bar
+  const turned = (body: React.ReactElement) => (turns ? <StoryTurn at={i} who={String(sp?.by)} w={winW} secs={turnOwn.storySec} drift={!shown?.layers?.length && !isVideoUrl(shown?.mediaUrl) && !isAudioUrl(shown?.mediaUrl)}>{body}</StoryTurn> : body);
   const lenRef = useRef(0);
   useEffect(() => { if (!sp) return; lenRef.current = 0; st.seeSpark(sp.id); setSent(null); setPaused(false); }, [i]);
-  const part = () => 0.1 / storySecs(isVideoUrl(st.sparks[i]?.mediaUrl ?? '') ? (lenRef.current || -1) : 0);   // owner 21 Dec: a video Story runs its whole length (up to 60 s), not 5 s; StoryLine keeps the time (hold anywhere to pause)
+  const part = () => 0.1 / (turns && !isVideoUrl(st.sparks[i]?.mediaUrl ?? '') ? turnOwn.storySec : storySecs(isVideoUrl(st.sparks[i]?.mediaUrl ?? '') ? (lenRef.current || -1) : 0));   // owner 21 Dec: a video Story runs its whole length (up to 60 s), not 5 s; StoryLine keeps the time (hold anywhere to pause)
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();
   const advance = () => { if (blinkAd && !adShown.current && i === 2 && st.sparks.length > 3) { adShown.current = true; setAdOn(true); return; } if (i < st.sparks.length - 1) setI(i + 1); else navigation.goBack(); };
@@ -918,7 +928,7 @@ function SparksScreen({ navigation, start }: any) {
   const room = storyRoom({ screen: winH, top: ins.top + (simple ? 120 : 68), bottom: rowsAt, middle, rows }), tight = room.tight || wasTight.current === sp.id; if (room.tight) wasTight.current = sp.id;   // once folded it stays folded for this Story: no jumping
   return (
     <View {...pull} style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={StyleSheet.absoluteFill}>{isAudioUrl(shown.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${shown.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: vsp(30) }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(shown.mediaUrl)!} me /></View></View> : isVideoUrl(shown.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(shown.mediaUrl)!} lens={lensOf(shown)} city={shown.place} h={2000} sound ownSpeaker={false} active={!held} onLength={d => { lenRef.current = d; }} /> : <Media uri={mediaUri(shown.mediaUrl)} hue={shown.hue} lens={lensOf(shown)} city={shown.place} h={winH} />}<CanvasText stickers={shown.layers} base={30} play={!held} /></View>
+      {turned(<View style={StyleSheet.absoluteFill}>{isAudioUrl(shown.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${shown.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: vsp(30) }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(shown.mediaUrl)!} me /></View></View> : isVideoUrl(shown.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(shown.mediaUrl)!} lens={lensOf(shown)} city={shown.place} h={2000} sound ownSpeaker={false} active={!held} onLength={d => { lenRef.current = d; }} /> : <Media uri={mediaUri(shown.mediaUrl)} hue={shown.hue} lens={lensOf(shown)} city={shown.place} h={winH} />}<CanvasText stickers={shown.layers} base={30} play={!held} /></View>)}
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.next_blink", "Next Blink")} accessibilityActions={[{ name: 'previous', label: $t("app.screens.Social.previous_blink", "Previous Blink") }]} onAccessibilityAction={() => setI(Math.max(0, i - 1))} style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <LinearGradient pointerEvents="none" colors={['rgba(8,12,30,0.5)', 'rgba(8,12,30,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ins.top + 132 }} />{/* the top row stays readable on a light story */}
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
@@ -941,7 +951,7 @@ function SparksScreen({ navigation, start }: any) {
       {isVideoUrl(shown.mediaUrl) ? <View pointerEvents="box-none" style={{ position: 'absolute', right: 9, top: ins.top + 64, flexDirection: 'row', gap: S.xs }}><WatchSound onOpen={setHeld} /><KeptSpeaker /></View> : null}{/* over the touch areas: the clip's own speaker lay under them and a tap went to the next story */}
       <View style={s.sparkCenter} pointerEvents="box-none"><View pointerEvents="box-none" onLayout={e => { const h = Math.round(e.nativeEvent.layout.height); setMiddle(h); }} style={{ alignItems: 'center', alignSelf: 'stretch' /* starts at STORY_START */, transform: [{ translateY: -room.up }] }}>
         <Ev motionKey="glow.open_blink" kind="pop"><Ev motionKey="glow.next_blink" kind="pop" trigger={i}><Text style={s.sparkText}><MojiInline s={sp.text ?? ''} size={26} /></Text></Ev></Ev>
-        {sp.poll ? (
+        {sp.poll && livePoll ? <LivePoll key={sp.id} id={sp.id} poll={sp.poll as any} vote={vote} mine={sp.by === 'me'} onVote={k => st.vote(sp.id, k)} onCount={(va, vb) => useSocial.setState(s => ({ sparks: s.sparks.map(x => (x.id === sp.id && x.poll ? { ...x, poll: { ...x.poll, va, vb } } : x)) }))} /> : sp.poll ? (
           <Ev key={sp.id} motionKey="glow.blink_poll" kind="rise" style={s.poll}>
             <Text style={{ fontWeight: '700', fontSize: vfs(16), textAlign: 'center', marginBottom: 10, color: C.ink }}>{sp.poll.q}</Text>
             {(['a', 'b'] as const).map(k => { const n = k === 'a' ? sp.poll!.va : sp.poll!.vb; const tot = sp.poll!.va + sp.poll!.vb; return (

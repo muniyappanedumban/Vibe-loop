@@ -8,19 +8,23 @@ import { Text, Pressable, Linking, View } from 'react-native';
 import { CC } from './theme';
 import { confirm } from '../lib/dialog';
 import { call, useSession } from '../lib/api';
-import { useConfig, useShownLang, shownLang, t as $t } from '../lib/config';
+import { useConfig, useSwitch, useShownLang, shownLang, t as $t } from '../lib/config';
 import { onLeave } from '../lib/accountScope';
 import * as Clipboard from 'expo-clipboard';
+import { useEngineValues } from '../lib/socialEngines';
+import { saidAt } from '../lib/voiceWave';
+import { VoicePlayer } from './VoiceNote';
 
 const tone = (me: boolean) => (me ? 'rgba(255,255,255,.85)' : CC.teal);
 
 /** 046/074: text of a voice note, made on our own server (whisper) when someone in the chat taps it. */
-export function VoiceTranscript({ msgId, me, uri }: { msgId: string; me: boolean; uri?: string }) {
+export function VoiceTranscript({ msgId, me, uri, at }: { msgId: string; me: boolean; uri?: string; /** 0 to 1 while the note plays: the words light up with the voice (voiceLooks) */ at?: number }) {
+  const lit = useSwitch('voiceLooks'), { voiceWords } = useEngineValues('voiceLooks'), looks = lit && voiceWords;
   const server = useConfig(s => s.cfg.features?.voiceTranscripts === true); const phone = useConfig(s => (s.cfg.features as any)?.phoneTranscripts === true) && !!uri;
   const on = server || phone;   // decision 13: on the phone first (audio stays here), the server transcript where the phone can't
   const [t, setT] = useState<{ text: string; confidence: number | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on) return null;
-  if (t) return <View style={{ marginTop: 6 }}><Text style={{ color: me ? '#fff' : CC.ink }}>{t.text || '(no speech found)'}</Text>
+  if (t) return <View style={{ marginTop: 6 }}>{looks && at !== undefined && at > 0 && t.text ? <Said text={t.text} at={at} me={me} /> : <Text style={{ color: me ? '#fff' : CC.ink }}>{t.text || '(no speech found)'}</Text>}
     <Text style={{ fontSize: vfs(10), color: tone(me) }}>Automatic transcript{t.confidence != null ? ` · ${t.confidence >= 0.8 ? 'clear' : t.confidence >= 0.6 ? 'mostly clear' : 'unclear — listen to be sure'}` : ''}</Text>
     {!me && t.text ? <RjiReplyIdea heard={t.text} /> : null}
     {t.text ? <VoiceActions text={t.text} me={me} /> : null}</View>;
@@ -29,6 +33,17 @@ export function VoiceTranscript({ msgId, me, uri }: { msgId: string; me: boolean
     const lang = `${shownLang(useConfig.getState().cfg)}-IN`;   // the person's app language, Indian variant (hi-IN, ta-IN, en-IN…)
     (phone ? canOnPhone(lang).then((ok: boolean) => ok ? transcribeOnPhone(uri!, lang) : viaServer()) : viaServer()).then(setT).catch((e: any) => setErr(e.message)).finally(() => setBusy(false)); }}>
     <Text style={{ fontSize: vfs(11), fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: vfs(10), color: tone(me) }}>{err}</Text> : null}</Pressable>;
+}
+
+/** The words of a voice note, lighting up as they are said. The place of each is worked out from its length: the transcript has no times. */
+function Said({ text, at, me }: { text: string; at: number; me: boolean }) {
+  const words = text.split(/\s+/).filter(Boolean), n = saidAt(words, at), ink = me ? '#fff' : CC.ink;
+  return <Text accessibilityLabel={text} style={{ color: ink }}>{words.map((w, i) => <Text key={i} style={{ opacity: i < n ? 1 : 0.5, fontWeight: i === n - 1 ? '800' : '500' }}>{w} </Text>)}</Text>;
+}
+/** A voice note in a chat, with its words under it. */
+export function VoiceBubble({ id, uri, me, sec }: { id: string; uri: string; me: boolean; sec?: number }) {
+  const looks = useSwitch('voiceLooks'); const [at, setAt] = useState(0);
+  return <View><VoicePlayer uri={uri} me={me} durationSec={sec} msgId={id} onAt={looks ? setAt : undefined} /><VoiceTranscript msgId={id} me={me} uri={uri} at={looks ? at : undefined} /></View>;
 }
 
 /** R192: a reply idea from RAJI for a voice note someone sent me. Only after I asked for the transcript, only when I tap, and only the transcript

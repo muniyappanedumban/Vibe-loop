@@ -2,7 +2,8 @@
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { vsp } from '../../theme/tokens';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
+import { FlameCard } from '../../components/engines/FlameCard';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
@@ -246,22 +247,24 @@ function HushVoiceNoteNotesScreen({ route }: any) {
 export const HushVoiceNoteNotes = withVault('HushVoiceNoteNotes', HushVoiceNoteNotesScreen);
 
 // ---------------- Chat Streak ----------------
-type Streak = { convId: string; with: U; current: number; best: number; bestEnd: string | null; todayDone: boolean; iSentToday: boolean; theySentToday: boolean; atRisk: boolean; days: { day: string; state: 'both' | 'me' | 'them' | 'none' }[] };
+type Streak = { convId: string; with: U; current: number; best: number; bestEnd: string | null; todayDone: boolean; iSentToday: boolean; theySentToday: boolean; atRisk: boolean; days: { day: string; state: 'both' | 'me' | 'them' | 'none' | 'frozen' }[]; frozen?: boolean; endsAt?: number; freeze?: { day: string | null; keeps: number; left: number; most: number } };
 type StreakRow = { convId: string; with: U; current: number; best: number; todayDone: boolean; atRisk: boolean };
-const DOT: Record<string, string> = { both: C.violet, me: '#A99BFF', them: '#A99BFF', none: C.line };
+const DOT: Record<string, string> = { both: C.violet, me: '#A99BFF', them: '#A99BFF', frozen: '#7FC8EA', none: C.line };
 function HushChatStreakScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const tz = tzNow();
   const [d, err, reload] = useLoad<Streak>(cid ? `/addons/b14/convs/${cid}/streak?tz=${tz}` : null);
   const [all, allErr, reloadAll] = useLoad<StreakRow[]>(`/addons/b14/streaks?tz=${tz}`, false);
+  const flame = useSwitch('flamePage'); const [busy, setBusy] = useState(false), [no, setNo] = useState<string | null>(null);
+  const freeze = async () => { if (busy) return; setBusy(true); setNo(null); try { await call('POST', `/conv/${cid}/flame/freeze?tz=${tz}`); reload(); reloadAll(); } catch (e: any) { setNo(e?.message ?? null); } finally { setBusy(false); } };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B14.chat_streak", "Chatflame")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
     {cid ? (!d ? <Wait err={err} retry={reload} /> : <>
-      <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
+      {flame && d.freeze ? <><FlameCard d={d} busy={busy} onFreeze={freeze} onWrite={() => navigation.navigate('ChatRoom', { id: cid })} />{no ? <Text style={[T.small, { color: C.danger, marginTop: 6 }]} accessibilityLiveRegion="polite">{no}</Text> : null}</> : <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
         <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />
         <Text style={T.h1}>{d.current}</Text>
         <Text style={T.small}>{$t("app.screens.extras.B14.day_streak_with", "day flame with")} {d.with?.name ?? 'them'} · best {d.best}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.todayDone ? 'TODAY COUNTED' : d.atRisk ? (d.iSentToday ? `WAITING ON ${(d.with?.name ?? 'THEM').toUpperCase()}` : 'SEND A MESSAGE TODAY') : 'START ONE TODAY'} color={d.todayDone ? C.money : C.violet} /></View>
-      </Card>
+      </Card>}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_14_days", "Last 14 days")}</Text>
       <Card style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -269,7 +272,7 @@ function HushChatStreakScreen({ route, navigation }: any) {
             <Ev motionKey="hush.r72_squad_moods_hoods_streak_day_dot" kind="rise" when={i === d.days.length - 1} trigger={x.state}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: DOT[x.state], borderWidth: x.state === 'me' || x.state === 'them' ? 2 : 0, borderColor: C.violet }} /></Ev>
             <Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
         </View>
-        <Text style={[T.tiny, { marginTop: 8 }]}>{$t("app.screens.extras.B14.filled_you_both_wrote_ring_only_one_of_y", "Filled: you both wrote · ring: only one of you")}</Text>
+        <Text style={[T.tiny, { marginTop: 8 }]}>{$t("app.screens.extras.B14.filled_you_both_wrote_ring_only_one_of_y", "Filled: you both wrote · ring: only one of you")}{flame ? ` · ${$t("app.screens.extras.B14.blue_frozen", "blue: a freeze pass")}` : ''}</Text>
       </Card>
     </>) : null}
     <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.all_your_streaks", "All your flames")}</Text>
