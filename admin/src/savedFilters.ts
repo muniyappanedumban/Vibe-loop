@@ -2,6 +2,11 @@
 // Kept in this browser per table; filters are plain words like status=active, never a person's details.
 export type Saved = { name: string; f: Record<string, string> };
 const key = (table: string, uid?: string) => 'vl.admin.savedFilters.' + table + (uid ? '.' + uid : '');      // UX 53: each staff member's own list
+/** A filter of a list: what it is now, how to set it, and what it is when nothing is chosen ('' unless told). */
+export type Choice = [now: string, set: (v: string) => void, normal?: string];
+/** The filters that are on: a choice, and not the normal one. */
+export const chosen = (f: Record<string, Choice>): Record<string, string> => Object.fromEntries(Object.entries(f).filter(([, [v, , normal = '']]) => v && v !== normal).map(([k, [v]]) => [k, v]));
+export const sameSet = (a: Record<string, string>, b: Record<string, string>): boolean => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]); };
 export const activeCount = (f: Record<string, string>) => Object.values(f).filter(Boolean).length;
 export function addSaved(list: Saved[], name: string, f: Record<string, string>): Saved[] {
   const n = name.trim().slice(0, 40); const clean = Object.fromEntries(Object.entries(f).filter(([, v]) => v));

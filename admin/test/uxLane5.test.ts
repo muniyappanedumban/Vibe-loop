@@ -121,7 +121,7 @@ test('UX 53: saved filters can be renamed; a name in use or an empty one changes
   assert.equal(activeCount({ role: 'creator', state: '' }), 1);
   assert.deepEqual(renameSaved(l, 'TN', ' Tamil Nadu ').map(s => s.name), ['Creators', 'Tamil Nadu']);
   assert.equal(renameSaved(l, 'TN', 'creators'), l); assert.equal(renameSaved(l, 'TN', '  '), l);
-  assert.match(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'), /readSaved\(table, uid\)[\s\S]*writeSaved\(table, l, uid\)/);
+  assert.match(readFileSync(new URL('../src/pages/SavedFilterBar.tsx', import.meta.url), 'utf8'), /readSaved\(table, uid\)[\s\S]*writeSaved\(table, l, uid\)/);
 });
 test('UX 54: columns chosen and ordered, saved per staff member; the normal set comes back; the last one stays', () => {
   const s = mem(); const normal = { order: ['a', 'b', 'c', 'x'], hidden: ['x'] };

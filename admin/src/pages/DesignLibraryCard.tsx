@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Step = (string | number)[];
 type Item = { id: string; set: string; name: string; look: string; ops: Step[]; on: boolean };
@@ -42,6 +43,7 @@ export function DesignLibraryCard() {
     <form className="row" style={{ flexWrap: 'wrap' }} onSubmit={e => { e.preventDefault(); setStart(0); setFind(q.trim()); }}>
       <select aria-label="Kind" value={kind} onChange={e => { setKind(e.target.value); setStart(0); }}><option value="">All kinds</option>{Object.entries(r.data?.sets ?? {}).map(([k, s]) => <option key={k} value={k}>{s.name}</option>)}</select>
       <input aria-label="Search designs" placeholder="Search: diwali, tea, school" maxLength={60} value={q} onChange={e => setQ(e.target.value)} /><button className="btn sm ghost">Search</button></form>
+    <SavedFilterBar table="designs" f={{ kind: [kind, setKind], q: [find, v => { setQ(v); setFind(v); }] }} then={() => setStart(0)} />
     {msg ? <p className="note" role="status">{msg}</p> : null}
     <Gate rs={[r]}>{() => { const d = r.data!; return <>
       <p className="note">{d.all} designs, {d.hidden} hidden. {d.total ? `Showing ${start + 1} to ${start + d.items.length} of ${d.total}.` : 'Nothing found.'} A hidden design cannot be chosen by anyone; designs people saved earlier stay theirs.</p>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
+import { SavedFilterBar } from './SavedFilterBar';
 
 export type Look = { id: string; name: string; cat: string; source: 'look' | 'art'; kind: string; on: boolean; premium: boolean; order: number; catOn: boolean; amt: number; v?: number; does?: string; own?: { label: string; min: number; max: number; step: number } };
 export type Cat = { name: string; on: boolean };
@@ -30,6 +31,7 @@ export function NewFilters({ looks, cats, busy, save }: { looks: Look[]; cats: C
       <input aria-label="Search new filters" placeholder="Search name, group or id" value={q} onChange={e => setQ(e.target.value)} />
       <select aria-label="Group" value={cat} onChange={e => setCat(e.target.value)}><option value="all">All groups</option>{cats.map(c => <option key={c.name}>{c.name}</option>)}</select>
       <button disabled={busy || !rows.length} onClick={() => all(true)}>Turn these {rows.length} on</button><button disabled={busy || !rows.length} onClick={() => all(false)}>Turn these {rows.length} off</button></div>
+    <SavedFilterBar table="new-filters" f={{ cat: [cat, setCat, 'all'], q: [q, setQ] }} />
     {rows.length ? <table><thead><tr><th>Name</th><th>Group</th><th>For</th><th>On</th><th>Premium</th><th>Starts at (%)</th><th>Own control</th><th>Order</th></tr></thead>
       <tbody>{rows.map((x, i) => <tr key={x.id} style={{ opacity: x.catOn ? 1 : 0.5 }}>
         <td title={x.does}>{x.name}</td><td>{x.cat}</td><td>{x.kind === 'both' ? 'Photo and video' : 'Photo'}</td>

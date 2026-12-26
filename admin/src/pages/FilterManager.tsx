@@ -6,6 +6,7 @@ import { api, useSettingsChanged } from '../api';
 import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
 import { NewFilters, type Cat, type Look, type LookPatch } from './NewFilters';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Item = { id: string; name: string; cat: string; source: 'vibe' | 'lens' | 'magic'; kind: string; on: boolean; premium: boolean; order: number; catOn: boolean };
 type Data = { items: Item[]; cats: Cat[]; looks?: Look[]; lookCats?: Cat[] };
@@ -43,6 +44,7 @@ export function FilterManager() {
         <input aria-label="Search filters" placeholder="Search name, category or id" value={q} onChange={e => setQ(e.target.value)} />
         <select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option value="all">All</option><option value="photo">Photo</option><option value="video">Video</option></select>
       </div>
+      <SavedFilterBar table="photo-filters" f={{ kind: [kind, setKind, 'all'], q: [q, setQ] }} />
       <table><thead><tr><th>Order</th><th>Name</th><th>Category</th><th>Kind</th><th>From</th><th>On</th><th>Premium</th><th /></tr></thead>
         <tbody>{shown.map((x, i) => <tr key={x.id} style={{ opacity: x.catOn ? 1 : 0.5 }}>
           <td>{x.order}</td><td>{x.name} <code style={{ opacity: 0.6 }}>{x.id}</code></td><td>{x.cat}</td><td>{x.kind}</td><td>{x.source}</td>

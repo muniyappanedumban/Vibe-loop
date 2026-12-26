@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Cell = { zone: string | null; name: string | null; lat?: number; lng?: number; count?: number; few?: boolean };
 type Heat = { name: string; asOf: number; least: number; cells: Cell[]; note: string };
@@ -23,6 +24,7 @@ export function ZoneHeat() {
         <select aria-label="What to count" value={kind} onChange={e => setKind(e.target.value)}>{ks.data.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
         <select aria-label="Time window" value={span} onChange={e => setSpan(e.target.value)}><option value="live">Last hour</option><option value="day">Last 24 hours</option><option value="week">Last 7 days</option></select>
       </div>
+      <SavedFilterBar table="zone-heat" f={{ kind: [kind, setKind, 'lift_asks'], span: [span, setSpan, 'day'] }} />
       {h.data && <p className="muted small">{h.data.note} Under {h.data.least} shows as "few".</p>}
       <table><thead><tr><th>Area</th><th>Count</th><th></th></tr></thead><tbody>
         {(h.data?.cells ?? []).map((c, i) => <tr key={i}><td>{c.name ?? c.zone ?? `Square near ${c.lat}, ${c.lng}`}</td>

@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { codeWord } from '../plainWords';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Art = { light: string; dark?: string | null; active?: string | null; disabled?: string | null; alt: string; version?: number; by?: string; publishedBy?: string; publishedAt?: number };
 type Row = { id: string; category: string; name: string; icon: string | null; draft: Art | null; live: Art | null; history: Art[] };
@@ -27,6 +28,7 @@ export function VibeMarks() {
         <select value={cat} onChange={e => setCat(e.target.value)}><option value="all">All categories</option>{lib.data.categories.map(c => <option key={c} value={c}>{codeWord(c)}</option>)}</select>
         <input placeholder="Search id or name" value={q} onChange={e => setQ(e.target.value)} />
       </div>
+      <SavedFilterBar table="vibe-marks" f={{ cat: [cat, setCat, 'all'], q: [q, setQ] }} />
       {msg ? <p role="status">{msg}</p> : null}
     </Card>
     <Card title={`${rows.length} shown`}>

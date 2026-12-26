@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Row = { id: string; at: number; kind: string; account: string; userId: string | null; why: string; more: string; network: string };
 type Res = { items: Row[]; next: number | null; kinds: { id: string; name: string }[]; unknown: number };
@@ -18,6 +19,7 @@ export function SignInProblems() {
       <input type="date" aria-label="Day" value={day} onChange={e => { setDay(e.target.value); first(); }} />
       <input aria-label="Account" placeholder="@name or e-mail address, in full" maxLength={120} value={typed} onChange={e => setTyped(e.target.value)} /><button className="btn sm">Search</button>
       {kind || day || q ? <button type="button" className="btn sm ghost" onClick={() => { setKind(''); setDay(''); setTyped(''); setQ(''); first(); }}>Show all</button> : null}<button type="button" className="btn sm ghost" onClick={r.reload}>Refresh</button></form>
+    <SavedFilterBar table="signin" f={{ kind: [kind, setKind], day: [day, setDay] }} then={first} />
     <Gate rs={[r]}>{() => { const d = r.data!; return <>
       {d.unknown ? <p className="note">{d.unknown} wrong sign-ins {day ? 'on this day' : 'today'} for names that have no account.</p> : null}
       {!d.items.length ? <p className="muted mt">No problems here.</p> : <table className="tbl stack mt"><thead><tr><th>When</th><th>Account</th><th>What</th><th>Why</th><th>Network</th></tr></thead><tbody>

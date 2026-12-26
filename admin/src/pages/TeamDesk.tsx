@@ -8,6 +8,7 @@ import { ask, sure } from '../Ask';
 import { toPaise } from '../enterpriseDesk';
 import { rupees, todayIST } from '../financeHome';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { SavedFilterBar } from './SavedFilterBar';
 
 export type Rec = { id: string; kind: string; day: string; state: string; what?: string; start?: string; end?: string; until?: string; halfDay?: boolean; amount?: number; bill?: boolean; answer?: string; report?: string; in?: number; out?: number; basic?: number; extra?: number; less?: number; total?: number; at: number };
 type Person = { id: string; userId: string; name: string; handle: string; brand: string; brandName: string; job: string; state: string; number?: string | null; department?: string; branch?: string; place?: string; managerId?: string | null; joined?: string };
@@ -58,6 +59,7 @@ function People({ write }: { write: boolean }) {
       <Card title="People" extra={<div className="row wrap"><input aria-label="Find a person" placeholder="Name, @ID or number" value={find} onChange={e => setFind(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { setAfter(0); setQ(find.trim()); } }} /><button className="btn sm ghost" disabled={find.trim() === q} onClick={() => { setAfter(0); setQ(find.trim()); }}>Find</button>
         <select aria-label="Brand" value={brand} onChange={e => { setAfter(0); setBrand(e.target.value); }}><option value="">All brands</option>{Object.entries(d.brands).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
         <select aria-label="State" value={state} onChange={e => { setAfter(0); setState(e.target.value); }}><option value="">All</option>{Object.entries(STATE).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select></div>}>
+        <SavedFilterBar table="team" f={{ brand: [brand, setBrand], state: [state, setState] }} then={() => setAfter(0)} />
         <p className="muted small">{sum('working')} work here · {sum('invited')} asked · {sum('paused')} paused · {sum('left')} left</p>
         {!d.items.length ? <p className="muted">Nobody here.</p> : d.items.map(x => <One key={x.id} x={x} all={d.items} write={write} busy={busy} run={run} />)}
         <div className="row mt">{after ? <button className="btn sm ghost" onClick={() => setAfter(Math.max(0, after - 50))}>Back</button> : null}{d.next !== null ? <button className="btn sm ghost" onClick={() => setAfter(d.next!)}>More</button> : null}</div></Card></>; }}</Gate>;

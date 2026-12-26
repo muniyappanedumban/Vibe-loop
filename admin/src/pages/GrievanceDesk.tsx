@@ -6,6 +6,7 @@ import { api, useApi } from '../api';
 import { ReplyTemplates } from './ReplyTemplates';
 import { TransparencyCard } from './TransparencyCard';
 import { codeWord } from '../plainWords';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Item = { id: string; code: string; category: string; priority: string; status: string; at: number; assignee: string | null;
   sla: { ackOverdue: boolean; resolveOverdue: boolean; resolveDueAt: number } };
@@ -28,6 +29,7 @@ export function GrievanceDesk() {
       <Card title="Queue" extra={<div className="row">
         <button className={'btn sm ' + (mine ? 'prism' : 'ghost')} aria-pressed={mine} onClick={() => setMine(!mine)}>Mine</button>
         <button className={'btn sm ' + (overdue ? 'prism' : 'ghost')} aria-pressed={overdue} onClick={() => setOverdue(!overdue)}>Overdue</button></div>}>
+        <SavedFilterBar table="grievances" f={{ mine: [mine ? 'yes' : '', v => setMine(!!v)], overdue: [overdue ? 'yes' : '', v => setOverdue(!!v)] }} />
         {!q.data ? <p className="muted">{q.error ?? 'Loading…'}</p> : !q.data.length ? <p className="muted">Nothing waiting.</p> : (
           <table><thead><tr><th>Ticket</th><th>Category</th><th>Due</th><th>Assignee</th><th /></tr></thead>
             <tbody>{q.data.map(t => (

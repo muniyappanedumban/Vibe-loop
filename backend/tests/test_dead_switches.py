@@ -26,7 +26,6 @@ def _readers_blob() -> str:
 
 OLD_APPS = {"demoMode": "SignIn in released apps up to android-prod-2026120202"}      # staff must still be able to switch these; off the list once no such app is in use
 OLD_APPS["adminMenu14"] = "the admin pages themselves (admin/src/App.tsx): the order of the menu, nothing a person's app or the server asks"
-OLD_APPS["adminSavedFilters"] = "the admin pages themselves (admin/src/App.tsx SavedFilterBar): saved table filters, nothing a person's app or the server asks"
 
 
 QUOTED = re.compile(r"""(?=(["'`])((?:glow|hush)\.)?([\w.]+)\1)""")      # lookahead: overlapping quotes are all seen, as re.search per key saw them
