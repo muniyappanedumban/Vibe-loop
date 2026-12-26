@@ -136,6 +136,7 @@ import { suggest as tanglish } from '../../lib/tanglish';
 import { suggest as indic, SCRIPTS, type Script } from '../../lib/indicTyping';
 import * as Location from 'expo-location';
 import { chatLink, popOut } from '../../components/WebExtras';
+import { useGivenFiles } from '../useGivenFiles';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { FieldRow } from '../../components/FieldRow';
 import { useChat, useChatParts, chat, Conv, Msg, Status } from '../useChat';
@@ -500,6 +501,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     return () => { live = false; }; }, [v3, v3Ready, c?.group, c?.memberCount ?? c?.members.length, msgs.length]);
   const vaultHere = useVaultIds(); const quietKeys = quietKeyboard(useConfig(x => (x.cfg.features as any).quietKeyboard === true), vaultHere.includes(c?.id ?? ''));   // H14
   const hushed = useCovered(); useElderVoice(id, hushed); useEffect(() => { if (hushed) Speech.stop(); }, [hushed]); useEffect(() => () => { Speech.stop(); }, []);   // reading aloud ends with the chat, and when the vault locks
+  useGivenFiles(c && !(c.locked && lockOn && !unlocked) ? c.title : null, () => act.current.sendMedia?.('gallery'));      // a computer: a photo dropped here or pasted (webDragDrop, OFF)
   const hadIt = useRef(false); if (c) hadIt.current = true;   // the chat went away while open (a block): say so, never spin
   if (!c) return <CScreen><CHeader title={$t("app.chat.screens.Chats.hush", "Hush")} /><Text style={ct.small}>{hadIt.current ? 'This chat is closed.' : no === 'gone' ? $t("app.chat.screens.Chats.not_here", "This chat isn't in your list any more.") : no ?? $t("app.chat.screens.Chats.loading", "Loading…")}</Text>{no && no !== 'gone' && !hadIt.current ? <CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={look} /> : null}</CScreen>;
   if (c.locked && lockOn && !unlocked) return <LockGate onOpen={() => setUnlocked(true)} title={c.title} />;

@@ -80,6 +80,7 @@ import { useSwitch } from '../lib/config';
 import { useSimple } from '../lib/simple';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { HOLDS } from '../lib/holds';
+import { useVideoKeys } from '../lib/videoKeys';
 import { HomePin } from '../components/HomePin';
 import { usePullDown } from '../lib/pullDown';
 import { Mo } from '../lib/motionKit';
@@ -785,6 +786,7 @@ export function Motion({ navigation }: any) {
   useEffect(() => { if (!hf.until || !noClip || !activeId || !focused) return; const t = setTimeout(() => goNow.current(activeId), noClip); return () => clearTimeout(t); }, [hf.until, noClip, activeId, focused]);
   useEffect(() => { if (hf.until) { ran.current = true; return; } if (ran.current) { ran.current = false; setStopped(activeId); } }, [hf.until]);
   const toTop = () => flicks.current?.scrollToOffset({ offset: 0, animated: !stillHere });
+  useVideoKeys({ on: focused, list: flicks, n: withAd.length, at, still: !!stillHere, flip: () => { const p = withAd.find(x => x.id === activeId); if (p && !p.__ad && !p.__end) { flip(p); setBars(true); } } });      // a computer: one turn of the wheel or one key is one video
   const openTab = (k: typeof fmode) => { if (k === fmode) return toTop(); const now = Date.now(), video = videoAt(at.current, listNow.current.ad); setTabs(t => { const x = left(t, fmode, video); return stillGood(tabOf(x, k), now) ? x : cleared(x, k); }); setFmode(k); };
   useEffect(() => { const i = withAd.findIndex(x => x.id === activeId); if (i >= 0) for (const x of withAd.slice(i + 1, i + 4)) { const u = x.__ad || x.__end ? null : posterOf(x); if (u) Image.prefetch(u).catch(() => {}); } }, [activeId, withAd]);      // the covers of the next three are there before the swipe
   const hereId = withAd[pageAt(at.current, withAd.length)]?.id;
