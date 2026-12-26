@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_links as L, shop_orders as OR, shop_view as V
+from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_desks as SD, shop_links as L, shop_orders as OR, shop_view as V
 from .db import get_db
 from .ratelimit import write_limit
 from .security import current_user
@@ -48,13 +48,18 @@ def offers_json(db: Session, u: M.User, L: V.Look) -> list[dict]:
         out.append({"id": o.id, "code": o.code, "name": o.name, "text": o.text, "until": o.until_at, "store": {"id": s.id, "name": s.name} if s else None, **({"arrive": True, "lat": s.lat, "lng": s.lng} if o.id in wait and s else {})})
     return out
 
+def _by(sort: str, db: Session) -> tuple:
+    """best: what the admin set under What buyers see first (starts at most sold)."""
+    if sort == "best": sort = SD.shown(db)["sort"]
+    return {"cheap": (M.Product.price == 0, M.Product.price), "dear": (M.Product.price.desc(),), "new": (I.at.desc(),), "stars": ((I.stars_n == 0), (I.stars_sum * 100 / func.greatest(I.stars_n, 1)).desc())}.get(sort, (I.sold.desc(), I.at.desc()))
+
 @router.get("/shop/home")
 def home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); L, a = _look(db, u); q = V.base().where(*V.visible(u)); near = []
     if a and a.lat is not None: near = db.execute(q.where(ST.lat.between(a.lat - .1, a.lat + .1), ST.lng.between(a.lng - .1, a.lng + .1)).order_by(I.sold.desc(), I.at.desc()).limit(12)).all()
     elif a and a.district: near = db.execute(q.where(ST.district == a.district).order_by(I.sold.desc(), I.at.desc()).limit(12)).all()
-    picks = db.execute(q.order_by(I.sold.desc(), I.at.desc()).limit(24)).all(); on_way = select(func.count(func.distinct(O.id))).join(P, P.order_id == O.id).where(O.buyer_id == u.id, O.way != "outside", O.pay_state.not_in(("waiting", "failed")), P.state.not_in(S.OVER))
-    return {"address": C.address_json(a) if a else None, "kinds": kinds_json(db), "near": _cards(db, L, near), "picks": _cards(db, L, picks), "offers": offers_json(db, u, L),
+    by = _by("best", db); picks = db.execute(q.order_by(*by, I.product_id).limit(24)).all(); on_way = select(func.count(func.distinct(O.id))).join(P, P.order_id == O.id).where(O.buyer_id == u.id, O.way != "outside", O.pay_state.not_in(("waiting", "failed")), P.state.not_in(S.OVER))
+    return {"address": C.address_json(a) if a else None, "kinds": kinds_json(db), "near": _cards(db, L, near), "picks": _cards(db, L, picks), **({"chosen": _cards(db, L, V.many(db, u, SD.shown(db)["ids"]))} if B.on(db, u, "shopPicks") else {}), "offers": offers_json(db, u, L),
             "counts": {"cart": db.scalar(select(func.coalesce(func.sum(S.ShopCartLine.qty), 0)).where(S.ShopCartLine.user_id == u.id)), "coming": db.scalar(on_way), "shops": db.scalar(select(func.count(func.distinct(P.store_id))).join(O, O.id == P.order_id).where(O.buyer_id == u.id, O.way != "outside"))}}
 
 @router.get("/shop/kinds")
@@ -76,7 +81,7 @@ def search(q: str = Query("", max_length=80), kind: str = Query("", max_length=6
     d = None
     if a and a.lat is not None and (km or reach == "today"): d = km or 10; w += [ST.lat.between(a.lat - d / 111, a.lat + d / 111), ST.lng.between(a.lng - d / 95, a.lng + d / 95)]
     if reach in ("tomorrow", "week"): w.append(ST.settings["days"].as_integer() <= (1 if reach == "tomorrow" else 7))
-    by = {"cheap": (M.Product.price == 0, M.Product.price), "dear": (M.Product.price.desc(),), "new": (I.at.desc(),), "stars": ((I.stars_n == 0), (I.stars_sum * 100 / func.greatest(I.stars_n, 1)).desc())}.get(sort, (I.sold.desc(), I.at.desc()))
+    by = _by(sort, db)
     rows = [tuple(r) for r in db.execute(V.base().where(*w).order_by(*by, I.product_id).offset(off).limit(limit + 1))]; cards = _cards(db, L, rows[:limit]); total, shops = db.execute(select(func.count(), func.count(func.distinct(I.store_id))).select_from(I).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).join(M.User, M.User.id == ST.owner_id).where(*w)).one()
     if reach == "today": cards = [c for c in cards if c["way"] == "quick"]      # only what is really true right now
     return {"items": cards, "total": total, "shops": shops, "next": str(off + limit) if len(rows) > limit and off + limit < 3000 else None}

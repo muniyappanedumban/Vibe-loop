@@ -64,7 +64,7 @@ def whose(db: Session, kind: str, x) -> str | None:
     if kind == "user": return x.id
     if kind in IN_KV: return (x.value or {}).get("by")
     if kind == "sticker": return (s.author_id if (s := db.get(M.Spark, x.spark_id)) else None)
-    return next((v for c in ("author_id", "owner_id", "user_id", "by") if (v := getattr(x, c, None))), None)
+    return next((v for c in ("author_id", "owner_id", "user_id", "by", "creator_id") if (v := getattr(x, c, None))), None)
 
 def content(db: Session, target: str) -> dict:
     """For staff, when they open a report: the words, the files and whose it is."""
@@ -145,7 +145,12 @@ def tell(db: Session, uid: str | None, title: str, body: str, route: str = "Acco
 def taken_down(db: Session, uid: str | None, post: bool):
     tell(db, uid, "Something you shared was taken down", "It goes against the House Rules. " + ("If you think that's a mistake, ask us to look again." if post else "If you think that's a mistake, write to us in Speak Up."), "AccountStanding" if post else "SpeakUp")
 
-NAMES = {"comment": "Comment", "spark": "Blink", "status": "Mood", "sticker": "Blink sticker", "review": "Review", "job": "Job", "idea": "Idea", "biz_update": "Business update"}
+NAMES = {"comment": "Comment", "spark": "Blink", "status": "Mood", "sticker": "Blink sticker", "review": "Review", "job": "Job", "idea": "Idea", "biz_update": "Business update", "product": "Product"}
+def product_off(db: Session, p: M.Product) -> None:
+    """Out of every list. In the shop it is blocked too: only hidden, the store's next change brought it back."""
+    from .models_shop import ShopItem
+    p.active = False
+    if i := db.get(ShopItem, p.id, with_for_update=True, populate_existing=True): i.state, i.reason = "blocked", "Taken out after a report"
 def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = False) -> tuple[bool, str]:
     """(was something done, what staff are told). quiet: the person isn't told. Caller commits."""
     if x is None: return False, "It was gone already."
@@ -168,6 +173,7 @@ def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = Fals
             elif kind == "spark": x.include_ids, x.expires_at = [], M.now_ms()      # out of the tray, chains and highlights; its author still has it
             elif kind == "review": x.status = "hidden"
             elif kind == "job": x.status = "removed"
+            elif kind == "product": product_off(db, x)      # never deleted: orders, bills and reviews name it
             elif kind == "idea": x.value = {**x.value, "status": "hidden"}
             else:      # a Mood, a sticker, a business update
                 if kind == "status": B.close_file(db, x); __import__("app.mood_archive", fromlist=["forget"]).forget(db, x.id)      # kept by its owner: an appeal that succeeds puts that back too
