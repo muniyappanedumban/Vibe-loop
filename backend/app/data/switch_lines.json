@@ -6472,5 +6472,7 @@
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
   "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
   "salesSplit": {"name": "Sales by place, plan and time", "line": "Staff see money by month, quarter or year, by place, slab and plan, with renewals ahead and plans that ended."},
-  "bookingReports": {"name": "More shop reports", "line": "Staff see more reports of bookings, tables, stores, drivers, offers and payments, and can save them as files."}
+  "bookingReports": {"name": "More shop reports", "line": "Staff see more reports of bookings, tables, stores, drivers, offers and payments, and can save them as files."},
+  "phoneAllows": {"name": "What the phone lets us do", "line": "On the privacy page people see camera, microphone, notifications and place in one list, and can allow or change each."},
+  "bigOnWifi": {"name": "Big posts only on Wi-Fi", "line": "In the Outbox a person can choose that waiting posts with a big file go only on Wi-Fi. Messages go at once."}
 }
