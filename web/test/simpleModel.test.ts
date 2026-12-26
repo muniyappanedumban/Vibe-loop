@@ -20,6 +20,8 @@ test('only the website places staff opened are offered, in reading order', () =>
 });
 test('saving the rules keeps what the card does not show', () => {
   const saved = { on: { budgetGuard: true }, resting: null, webOpen: {}, webFits: true, weather: 'rain', guardPct: 40, pincodes: ['600001'], webSlots: ['web_watch'] }; const f = { ...toForm(saved), stopCpc: '4.5' };
-  assert.deepEqual(rulesBody(saved, f), { weather: 'rain', guardPct: 40, stopCpc: 450, pincodes: ['600001'], districts: [], salaryWeek: false, festivalBoost: false, webSlots: ['web_watch'] });
+  assert.deepEqual(rulesBody(saved, f), { weather: 'rain', guardPct: 40, stopCpc: 450, pincodes: ['600001'], districts: [], salaryWeek: false, festivalBoost: false, webSlots: ['web_watch'], pack: null, matchMode: null, holdoutPct: null, repeatOnly: false, keywords: [], negatives: [], rivals: [] });
+  const more = { ...saved, pack: 'south', matchMode: 'pause', holdoutPct: 15, repeatOnly: true, keywords: ['cake'], negatives: ['free'], rivals: ['a1'], shelfStore: 's1' }; const back = rulesBody(more, toForm(more)) as typeof more;
+  for (const k of ['pack', 'matchMode', 'holdoutPct', 'repeatOnly', 'keywords', 'negatives', 'rivals', 'shelfStore', 'weather'] as const) assert.deepEqual(back[k], more[k], k);      // opened and saved again: nothing is lost
   assert.equal(rulesProblem(f), null); assert.ok(rulesProblem({ ...f, guardPct: '2' })); assert.ok(rulesProblem({ ...f, pincodes: '60001' })); assert.ok(rulesProblem({ ...f, stopCpc: '0.5' }));
 });
