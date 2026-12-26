@@ -161,7 +161,7 @@ test('what the card draws over the media is in the set: lens, place, text sticke
 test('a lens covers the photo only: its place inside the screen', () => {
   assert.deepEqual(fitted(1, 400, 800), { left: 0, top: 200, width: 400, height: 400 }); assert.deepEqual(fitted(0.25, 400, 800), { left: 100, top: 0, width: 200, height: 800 });
   for (const a of [null, 0, NaN, Infinity, -1]) assert.equal(fitted(a, 400, 800), null); assert.equal(fitted(1, 0, 800), null);
-  const s = read('../src/components/MediaViewer.tsx'); assert.match(s, /if \(need && !box\) return null;/); assert.match(s, /overflow: 'hidden' \}, box\]\}><LensOverlay lens=\{lensWith\(it\.lens, it\.recipe, looks\)\} city=\{it\.city\} \/><CanvasText stickers=\{it\.stickers\} \/>/);
+  const s = read('../src/components/MediaViewer.tsx'); assert.match(s, /if \(need && !box\) return null;/); assert.match(s, /overflow: 'hidden' \}, box\]\}>\{own \? pic : null\}<LensOverlay lens=\{lens\} city=\{it\.city\} live=\{false\} \/><CanvasText stickers=\{it\.stickers\} \/>/); assert.match(s, /const lens = lensWith\(it\.lens, it\.recipe, looks\);/); assert.match(s, /return <>\{own \? null : pic\}/);   // one photo, never two
   assert.match(s, /<VideoClip [^>]*lens=\{lensWith\(it\.lens, it\.recipe, looks\)\} city=\{it\.city\}/); assert.match(s, /width=\{W\}><CanvasText stickers=\{it\.stickers\} \/><\/EditedMedia>/); assert.match(s, /it\.over \? <View pointerEvents="none"/);
 });
 

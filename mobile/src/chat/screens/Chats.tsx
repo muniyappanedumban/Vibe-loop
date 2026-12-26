@@ -615,7 +615,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   act.current = { sendMedia, openSealedOnce };
   const roomLook = [id, width, fs, autoDl, heartOn, albumsOn, layoutV2, dateChipsOn, lineOn, simple || pullOn, !!toApp, readAll, actsOn, chainOn, billsOn, moFound, theme.join(), c.group, c.title, dayText(Date.now())].join('|');
   const rowOn = (m: Msg, i: number, l: Msg[]): unknown[] => [m, roomLook, c.members, tap && m.id === route.params?.at ? tap : 0, m.id === goTo.current, m.id === unreadLine.current, m.id === tipFor, sel?.id === m.id, !!loadedMedia[m.id], actsOn && i >= l.length - 60,
-    dateChipsOn && chipAbove(m.at, l[i - 1]?.at), layoutV2 ? runOf(l, i) : '', c.group && m.from !== 'me' ? `${nameOf(m.from)}|${layoutV2 && sameDaySender(l[i - 1], m)}` : '', c.moodBubbles?.[m.from], !!m.ref && lastOrder[(m.ref as any).order?.id] === m.id, ...(albumsOn && m.ref?.type === 'album' ? albumRun(l, i) : [])];
+    dateChipsOn && chipAbove(m.at, l[i - 1]?.at), layoutV2 ? runOf(l, i) : '', c.group && m.from !== 'me' ? `${nameOf(m.from)}|${nicks[m.from] ?? ''}|${layoutV2 && sameDaySender(l[i - 1], m)}` : '', c.moodBubbles?.[m.from], !!m.ref && lastOrder[(m.ref as any).order?.id] === m.id, ...(albumsOn && m.ref?.type === 'album' ? albumRun(l, i) : [])];
   return (
     // Android draws edge-to-edge, so the window no longer shrinks for the keyboard: the composer is pushed up by padding instead.
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: roomGlass ? roomGlass.c.bg : CC.bg }}>

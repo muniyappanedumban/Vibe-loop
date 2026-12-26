@@ -6,7 +6,8 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { useEngineValues } from '../lib/socialEngines';
 import { LOOKS, LOOK_CATS, forKind, letGo, newLook, swiped } from '../lib/newLooks';
-import { useStillFor } from '../lib/motion';
+import { reduceMotion, useStillFor } from '../lib/motion';
+import { DUR } from '../theme/motionTokens';
 import { C, S, vfs } from '../theme/tokens';
 import { Icon } from './Icon';
 import { LensOverlay, Media } from './Lens';
@@ -58,7 +59,7 @@ export function LookPicker({ uri, hue = 220, kind = 'photo', value, onPick, stre
   const list = [...(only ? looks.filter(x => only(x.key)) : looks), ...(from ? arts : [])]; const cats = [...(from ? ART_GROUPS : []), ...LOOK_CATS].filter(c => list.some(x => x.cat === c)); const [cat, setCat] = useState<string | null>(null); const [open, setOpen] = useState<How | null>(null);
   const shown = cat ? list.filter(x => x.cat === cat || x.key === 'none') : [...list.filter(x => x.key === 'none'), ...list.filter(x => x.art), ...list.filter(x => !x.art && x.key !== 'none')];
   const tiles = useTiles(from, shown.filter(x => x.art).map(x => x.key)); const ref = useRef<any>(null);
-  useEffect(() => { const i = shown.findIndex(x => x.key === base); if (i > 2) ref.current?.scrollTo({ x: (i - 2) * 74, animated: true }); }, [base]);      // a swipe on the photo moves the row along
+  useEffect(() => { const i = shown.findIndex(x => x.key === base); if (i > 2) ref.current?.scrollTo({ x: (i - 2) * 74, animated: !reduceMotion() }); }, [base]);      // a swipe on the photo moves the row along
   const isOn = (x: LookItem) => x.art ? made?.how.id === x.key : x.key === 'none' ? base === 'none' && !made : x.key === base;
   const tap = (x: LookItem) => { if (x.art) return setOpen(made?.how.id === x.key ? made.how : howFor(x)); if (x.key === 'none' && made) art!.onMade(made.from); onPick(x.key, x.amt); };
   return <View style={{ gap: S.xs }}>
@@ -85,13 +86,13 @@ export function SwipeLooks({ kind = 'photo', value, onPick, peek, children, off 
   const still = useStillFor('glow.filter_swipe'); const x = useRef(new Animated.Value(0)).current; const name = useRef(new Animated.Value(0)).current; const [w, setW] = useState(0); const [next, setNext] = useState<{ key: string; dir: 1 | -1 } | null>(null); const [said, setSaid] = useState('');
   const base = value.split('@')[0] || 'none'; const now = useRef({ w, keys, base, onPick, still }); now.current = { w, keys, base, onPick, still }; const from = useRef<1 | -1>(1); const busy = useRef(false);
   const label = (k: string) => list.find(i => i.key === k)?.name ?? '';
-  const done = (key: string | null) => { busy.current = false; if (key) { now.current.onPick(key, list.find(i => i.key === key)?.amt); setSaid(label(key)); name.setValue(1); Animated.timing(name, { toValue: 0, duration: 900, delay: 350, useNativeDriver: true }).start(); } setNext(null); x.setValue(0); };
+  const done = (key: string | null) => { busy.current = false; if (key) { now.current.onPick(key, list.find(i => i.key === key)?.amt); setSaid(label(key)); name.setValue(1); Animated.timing(name, { toValue: 0, duration: DUR.long, delay: DUR.base, useNativeDriver: true }).start(); } setNext(null); x.setValue(0); };
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_e, g) => !busy.current && g.numberActiveTouches === 1 && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6, onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: (_e, g) => { from.current = g.dx < 0 ? 1 : -1; setNext({ key: swiped(now.current.keys, now.current.base, from.current), dir: from.current }); },
     onPanResponderMove: (_e, g) => { const d = g.dx < 0 ? 1 : -1; if (d !== from.current && Math.abs(g.dx) > 4) { from.current = d; setNext({ key: swiped(now.current.keys, now.current.base, d), dir: d }); } x.setValue(Math.max(-now.current.w, Math.min(now.current.w, g.dx))); },
     onPanResponderRelease: (_e, g) => { const go = letGo(g.dx, g.vx, now.current.w || 1); const key = go === from.current ? swiped(now.current.keys, now.current.base, go) : null; busy.current = true; const to = key ? -from.current * now.current.w : 0;
-      if (now.current.still) return done(key); Animated.timing(x, { toValue: to, duration: 170, useNativeDriver: true }).start(() => done(key)); },
+      if (now.current.still) return done(key); Animated.timing(x, { toValue: to, duration: DUR.micro, useNativeDriver: true }).start(() => done(key)); },
     onPanResponderTerminate: () => done(null),
   })).current;
   if (!on || keys.length < 2) return <>{children}</>;

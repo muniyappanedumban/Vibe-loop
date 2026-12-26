@@ -16,6 +16,7 @@ import { t as $t } from '../lib/config';
 import { LENS30, type Lens30 } from '../lib/lens30';
 import { type Found, bakeLens, facesIn, found, lensTiles } from '../lib/lensPhoto';
 import { pickMedia } from '../lib/media';
+import { reduceMotion } from '../lib/motion';
 import { letGo, swiped } from '../lib/newLooks';
 import { useEngineValues } from '../lib/socialEngines';
 import { S, T, vfs } from '../theme/tokens';
@@ -32,7 +33,7 @@ export function LensCamera({ navigation, list }: { navigation: any; list: Lens30
   const [id, setId] = useState(list[0]?.id); const cur = list.find(l => l.id === id) ?? list[0]; const [size, setSize] = useState(own.lensSize); const [word, setWord] = useState(''); const [pic, setPic] = useState<Pic | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [seen, setSeen] = useState(false); const [tiles, setTiles] = useState<Awaited<ReturnType<typeof lensTiles>>>(null);
   const cam = useRef<CameraRef | null>(null); const live = useRef<Found[]>([]); const fixed = useRef<Found[]>([]); const shift = useRef({ x: 0, y: 0 }); const handle = useRef<LensHandle | null>(null); const row = useRef<FlatList<Lens30>>(null);
   useEffect(() => { let on = true; const w = setTimeout(() => { lensTiles().then(t => { if (on) setTiles(t); }); }, 400); return () => { on = false; clearTimeout(w); }; }, []);
-  useEffect(() => { const i = list.findIndex(l => l.id === cur?.id); if (i >= 0) row.current?.scrollToIndex({ index: i, viewPosition: 0.5, animated: true }); }, [cur?.id, list]);
+  useEffect(() => { const i = list.findIndex(l => l.id === cur?.id); if (i >= 0) row.current?.scrollToIndex({ index: i, viewPosition: 0.5, animated: !reduceMotion() }); }, [cur?.id, list]);
   // the finished photo as large as fits, the camera over the whole screen
   const k = pic ? Math.min(win.width / pic.w, (win.height - ins.top - ins.bottom - 330) / pic.h) : 1; const W = pic ? Math.round(pic.w * k) : win.width, H = pic ? Math.round(pic.h * k) : win.height;
   const shot = useCallback(async () => { if (Platform.OS !== 'android' || !cam.current) return null; const img = await cam.current.takeSnapshot(); const uri = url(await img.saveToTemporaryFileAsync('jpg', 70)); return { uri, done: () => drop(uri) }; }, []);

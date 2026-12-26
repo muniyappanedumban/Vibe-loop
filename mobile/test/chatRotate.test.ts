@@ -10,5 +10,5 @@ test('four quarter turns come back to the start', () => { let v = HOME; for (let
 test('a turned video fills the turned screen, centred; only the viewer pays for a surface that can turn', () => {
   assert.deepEqual(turnedFrame(0, 400, 800), { position: 'absolute', left: 0, top: 0, width: 400, height: 800, transform: [{ rotate: '0deg' }] });
   assert.deepEqual(turnedFrame(90, 400, 800), { position: 'absolute', left: -200, top: 200, width: 800, height: 400, transform: [{ rotate: '90deg' }] });
-  const vc = readFileSync(new URL('../src/components/VideoClip.tsx', import.meta.url), 'utf8'); assert.match(vc, /surfaceType=\{frame \? 'textureView' : 'surfaceView'\}/);
+  const vc = readFileSync(new URL('../src/components/VideoClip.tsx', import.meta.url), 'utf8'); assert.match(vc, /surfaceType=\{frame \|\| soft \? 'textureView' : 'surfaceView'\}/); assert.match(vc, /const soft = !!useLook\(lens\);/);   // or a video with a look on it
 });

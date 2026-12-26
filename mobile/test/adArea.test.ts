@@ -19,6 +19,6 @@ test('sponsored card: text templates are exactly the server TEXT_STYLES; one sou
   const s = __RFS(new URL('../src/components/Sponsored.tsx', import.meta.url), 'utf8');
   const names = [...s.slice(s.indexOf('export const TEXT_LOOK')).split('};')[0].matchAll(/(\w+): \{ bg/g)].map(m => m[1]);
   assert.deepEqual(names, ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event']);   // backend/app/routes_ad_creatives.py TEXT_STYLES
-  assert.match(s, /<AudioPlayer url=\{abs\(snd\.url\)!\}/); assert.match(s, /abs\(cover\?\.url \?\? ad\.mediaUrl\)/);
+  assert.match(s, /<AudioPlayer url=\{abs\(snd\.url\)!\}/); assert.match(s, /const adPic = \(ad: Ad \| null\) => adMedia\(ad, 'image'\)\?\.url \?\? \(isVideoUrl\(ad\?\.mediaUrl\) \? undefined : ad\?\.mediaUrl\);/); assert.equal((s.match(/const img = abs\(adPic\(ad\)\)/g) ?? []).length, 2);   // a video file is never drawn as the picture
   assert.doesNotMatch(__RFS(new URL('../src/components/AudioPlayer.tsx', import.meta.url), 'utf8'), /autoplay|shouldPlay: true|player\.play\(\);\s*\}, \[\]/i);
 });
