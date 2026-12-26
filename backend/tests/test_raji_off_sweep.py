@@ -5,7 +5,7 @@ import re
 # Open by design while RAJI is off:
 #  - the two status routes say only "off", so the app can hide every entry point;
 #  - a person can always erase their own RAJI data, also after the module was switched off (DPDP erasure).
-OPEN = {("DELETE", "/rji/sites"), ("GET", "/rji/status"), ("GET", "/raji/status"), ("DELETE", "/rji/conversations"), ("DELETE", "/rji/learning"), ("DELETE", "/rji/memory"),
+OPEN = {("DELETE", "/raji/topics/lines"), ("DELETE", "/raji/plans/{pid}"), ("DELETE", "/rji/sites"), ("GET", "/rji/status"), ("GET", "/raji/status"), ("DELETE", "/rji/conversations"), ("DELETE", "/rji/learning"), ("DELETE", "/rji/memory"),
         ("DELETE", "/rji/memory/{mid}"), ("DELETE", "/rji/reminders/{rid}"), ("DELETE", "/rji/studio/voice-sample")}
 
 

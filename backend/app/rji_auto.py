@@ -225,6 +225,8 @@ def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, fir
             if ans: text = ans["text"].strip()[:600]
         except Exception: log.exception("rji draft model failed")
     if not text: text = PLAIN.get(lang, PLAIN["en"]).format(name=name)
+    from .raji_care import put_first
+    text = put_first(db, heard, lang, text) or text      # who writes about hurting themselves, or being hurt, gets the care answer from RAJI too
     return ((disclosure(lang, name) + " ") if first else "") + text, lang
 
 def _queue(db: Session, owner: M.User, item: dict) -> dict:
@@ -301,7 +303,8 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
         if last and now - last < 3_600_000: return      # once an hour per chat
         first = last is None
     else: first = db.get(M.KV, (NS, f"commented:{owner.id}:{place.id}")) is None      # a marker, not the text: the disclosure goes out once per post
-    alone = _alone(db, owner, g, rule, place, dm); uid = owner.id
+    from .raji_care import level
+    alone = _alone(db, owner, g, rule, place, dm) and (dm or not level(n["heard"])); uid = owner.id      # under a post such words are never answered in public by themselves
     text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], first, alone)
     # Writing can take seconds. Everything is asked again, from fresh rows, before a word goes out or is kept (vibeloop8, 16 Dec).
     db.commit(); db.expire_all(); owner = db.get(M.User, uid, populate_existing=True)

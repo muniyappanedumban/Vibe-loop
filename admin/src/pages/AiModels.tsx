@@ -5,7 +5,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 
 type Version = { id: string; name: string; version: number; mode: string; status: string; metrics: { score?: number; p95ms?: number; n?: number }; trainedAt: number; trainedBy: string; parentVersion: number | null };
-type Got = { registered: { name: string; modes: string[]; floor: number }[]; versions: Version[] };
+type Got = { registered: { name: string; modes: string[]; floor: number }[]; versions: Version[]; waiting?: Record<string, { handle: string; at: number; reason: string }> };
 const SIDE: Record<string, string> = { hush: 'Hush', glow: 'Glow', both: 'Hush and Glow' };
 export function AiModels() {
   const { Card, Pill } = KIT;
@@ -20,13 +20,14 @@ export function AiModels() {
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <label className="small">Reason (needed to put a version live or go back) <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
     {d.registered.map(r => { const own = d.versions.filter(v => v.name === r.name); return <section key={r.name}>
+      {Object.entries(d.waiting ?? {}).filter(([k]) => k.startsWith(`${r.name}:`)).map(([k, w]) => <p key={k} role="status"><Pill tone="amber">waits for a second person</Pill> Version {k.split(':')[1]}: asked by {w.handle}, “{w.reason}”. Somebody else has to put it live.</p>)}
       <h4>{r.name} <span className="muted small">lowest score allowed: {r.floor}</span></h4>
       <div className="row">{r.modes.map(m => <button key={m} className="btn sm" disabled={busy} onClick={() => run(() => api(`/admin/ai/models/${r.name}/train`, { method: 'POST', body: { mode: m } }), 'A new version was trained. It is not live.')}>Train for {SIDE[m] ?? m}</button>)}</div>
       {own.length ? <table className="tbl"><thead><tr><th>Version</th><th>For</th><th>Score</th><th>Speed</th><th>State</th><th /></tr></thead><tbody>
         {own.map(v => <tr key={v.id}><td>{v.version}</td><td>{SIDE[v.mode] ?? v.mode}</td><td>{v.metrics.score ?? '–'}</td><td>{v.metrics.p95ms != null ? `${v.metrics.p95ms} ms` : '–'}</td>
           <td><Pill tone={v.status === 'active' ? 'mint' : 'violet'}>{v.status === 'active' ? 'live' : v.status}</Pill></td>
           <td>{v.status === 'active' ? (v.parentVersion ? <button className="btn sm ghost" disabled={busy || !why} onClick={() => run(() => api(`/admin/ai/models/${r.name}/rollback?mode=${v.mode}`, { method: 'POST', body: { reason: reason.trim() } }), `Version ${v.parentVersion} is live again.`)}>Go back to {v.parentVersion}</button> : null)
-            : <button className="btn sm" disabled={busy || !why} onClick={() => run(() => api(`/admin/ai/models/${r.name}/versions/${v.version}/activate`, { method: 'POST', body: { reason: reason.trim() } }), `Version ${v.version} is live.`)}>Put live</button>}</td></tr>)}
+            : <button className="btn sm" disabled={busy || !why} onClick={() => { let wait = false; void run(async () => { wait = !!(await api<{ waiting?: object }>(`/admin/ai/models/${r.name}/versions/${v.version}/activate`, { method: 'POST', body: { reason: reason.trim() } })).waiting; }, '').then(() => setMsg(m => m || (wait ? 'Your yes is written down. A second person has to put it live too.' : `Version ${v.version} is live.`))); }}>Put live</button>}</td></tr>)}
       </tbody></table> : <p className="muted small">No version trained yet.</p>}
     </section>; })}
     {!d.registered.length ? <p className="muted small">No models on this server.</p> : null}

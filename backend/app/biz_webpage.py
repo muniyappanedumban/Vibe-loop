@@ -114,12 +114,12 @@ def _mine(db: Session, u: M.User, write: bool = False) -> A.Advertiser:
     return adv
 
 
-def _json(db: Session, adv: A.Advertiser) -> dict:
+def _json(db: Session, adv: A.Advertiser, raji: bool = False) -> dict:
     from . import business_site as B
     v = _row(db, adv.id); days = {k.rsplit(":", 1)[-1]: int((x or {}).get("n", 0)) for k, x in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == VISITS, M.KV.key.startswith(adv.id + ":", autoescape=True)))}
     last = [(datetime.now(IST) - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(27, -1, -1)]
     live = v.get("live"); about = B.mine(db, adv.id)
-    return {"name": adv.business_name, "shown": about["on"], "state": v.get("state") or ("live" if live else "empty"), "reason": v.get("reason"), "publishAt": v.get("publishAt"),
+    return {"raji": raji, "name": adv.business_name, "shown": about["on"], "state": v.get("state") or ("live" if live else "empty"), "reason": v.get("reason"), "publishAt": v.get("publishAt"),
             "draft": v.get("draft") or live or PageIn(about=about["about"]).model_dump(), "live": live, "next": v.get("next"), "path": f"/b/{(live or {}).get('word') or adv.id}",
             "ads": [{"name": c.name, "path": f"/b/{(live or {}).get('word') or adv.id}/ad/{c.id}"} for c in B.ad_pages(db, adv.id, M.now_ms())] if live and about["on"] else [],      # a page for each running campaign
             "old": [{"n": i, "until": x["until"], "title": x["page"].get("title") or adv.business_name} for i, x in enumerate(v.get("old") or [])],
@@ -150,8 +150,32 @@ def _checked(db: Session, u: M.User, adv: A.Advertiser, b: PageIn) -> dict:
 
 
 @router.get("/org/web-page")
-def get_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _json(db, _mine(db, u))
+def get_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _json(db, _mine(db, u), raji_on(db, u))
 
+
+class WordsIn(BaseModel): what: str = Field(pattern="^(title|desc|about|part)$"); points: str = Field(min_length=8, max_length=600); lang: str | None = Field(default=None, max_length=10)
+BASE["features"].setdefault("rajiSiteWords", False); META["rajiSiteWords"] = ("business", "vibeloop15", "low", ["rji", "bizWebPage"])
+MOST = {"title": ("title", 70), "desc": ("description", 160), "about": ("description", 600), "part": ("promo", 600)}
+
+def raji_on(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    from .rji_ai import on_for
+    return on_for(db, u) and feature(db, u, "rajiSiteWords") is True
+
+@router.post("/org/web-page/words")
+def words(b: WordsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """RAJI's first draft for one box of the page, from the owner's own points. Nothing is saved: they put it in, and our team checks the page as before."""
+    adv = _mine(db, u, True)
+    if not raji_on(db, u): raise HTTPException(404, "Not available")
+    from .assistant import mask
+    from .rji_ai import gate
+    from .rji_biz import keeps_to_facts
+    from .rji_content import _lang_for, draft
+    g = gate(db, u, "chat"); points, secret = mask(" ".join(b.points.split())); kind, most = MOST[b.what]
+    if secret: raise HTTPException(422, "Leave out passwords, codes and card numbers")
+    d = draft(db, u, g["tier"], kind, f"{adv.business_name}: {points}", _lang_for(db, u, points, b.lang)); own = d["source"] != "rules" and keeps_to_facts(d["text"], points + adv.business_name)
+    text = d["text"] if own else points if b.what != "title" else " ".join(points.split()[:8]); db.commit()
+    return {"text": text if len(text) <= most else text[:most].rsplit(" ", 1)[0].rstrip(" ,;"), "source": d["source"] if own else "rules", "note": "A draft by RAJI. Check every word." if own else "RAJI can't write more right now. These are your own words, cut to fit."}
 
 def _change(db: Session, adv: A.Advertiser, **new) -> None:
     r = kv_lock(db, NS, adv.id); r.value = {**_turn(dict(r.value or {})), "owner": adv.owner_id, **new}

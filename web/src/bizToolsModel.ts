@@ -26,7 +26,7 @@ export const pageLink = (apiBase: string, path: string) => `${apiBase.replace(/\
 
 // The website page of a business (biz_webpage.py)
 export type WebPage = { word: string; title: string; desc: string; about: string; image: string | null; imageText: string; contact: string; search: boolean; parts: { title: string; text: string }[]; at?: number };
-export type Web = { name: string; shown: boolean; state: 'empty' | 'draft' | 'waiting' | 'refused' | 'live'; reason: string | null; publishAt: number | null; draft: WebPage; live: WebPage | null; next: { at: number } | null; path: string;
+export type Web = { raji?: boolean; name: string; shown: boolean; state: 'empty' | 'draft' | 'waiting' | 'refused' | 'live'; reason: string | null; publishAt: number | null; draft: WebPage; live: WebPage | null; next: { at: number } | null; path: string;
   old: { n: number; until: number; title: string }[]; visits: { day: string; n: number }[]; ads?: { name: string; path: string }[] };
 export function webState(w: Pick<Web, 'state' | 'next'>): { word: string; tone: 'ok' | 'warn' | 'muted' } {
   if (w.state === 'waiting') return { word: 'Being checked', tone: 'warn' };
