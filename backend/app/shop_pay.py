@@ -439,8 +439,8 @@ def make_bills(db: Session, o: O, p: P) -> None:
     sellers = {s.id: _ours(db) if s.id in own(db) else {"name": s.name, "address": ", ".join(x for x in (s.address, s.town, s.pin) if x), "gstin": gst_no(db, s) if q.get("gst") else None, "state": _state2(s.state_code)}, "loopvib": _ours(db)}
     part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0} if fee else None}
     if not sellers["loopvib"]["gstin"]:      # no GST number of our own yet: our lines carry no GST
-        whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0}; part["extra"] = [l if l["kind"] == "packing" or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
-    if not sellers[s.id]["gstin"]: part["items"] = [{**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if l["kind"] == "packing" or q["selfDelivery"] else l for l in part["extra"]]
+        whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0}; part["extra"] = [l if l["kind"] in MO.HOME or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
+    if not sellers[s.id]["gstin"]: part["items"] = [{**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if l["kind"] in MO.HOME or q["selfDelivery"] else l for l in part["extra"]]
     n = _number(db, s, "inv", now); numbers = {s.id: n if sellers[s.id]["gstin"] else None, "loopvib": gst_series.assign(db, f"shop:{p.id}", "inv", now, t)}
     papers = PA.bills(whole, o.number, now, sellers, {"gstin": (b or {}).get("gstin"), "state": _state2((o.place or {}).get("state"))}, numbers, t)
     for d in papers: d["storeNo"] = n if d["who"] == s.id else None
@@ -502,7 +502,7 @@ def _fee_at(db: Session, o: O, p: P) -> int:
 
 def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
     """The journal's lines of one delivered part. They add up to nothing, with and without money back."""
-    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] != "packing") * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] != "packing") or 1) if carry else 0
+    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] not in MO.HOME) * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME) or 1) if carry else 0
     paid = q["total"] - gone; gift = x["gift"] + (q["freeDelivery"] if ours else 0)
     lines = {"adjustments_expense": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
@@ -853,7 +853,7 @@ def stop_offer(sid: str, oid: str, u: M.User = Depends(write_limit("shop")), db:
 
 
 # ---------------------------------------------------------------- reports of one store
-MINE = ("store_sales", "store_fees", "to_stores", "gst", "money_back", "cash_book", "plans", "opening")
+MINE = ("store_sales", "store_fees", "to_stores", "gst", "money_back", "cash_book", "plans", "opening", "pickups")
 
 def file(name: str, rows: list[dict], fmt: str, filename: str): return file_of(PA.table(name, rows), fmt, filename)
 def file_of(t: dict, fmt: str, filename: str):
