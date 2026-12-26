@@ -64,6 +64,7 @@ OPTIONS = [
     ("photoCuts", "cutsSpeed", "sp", "Film cuts by hand: speed (%)", "int", 100, "People can change it.", {"min": 40, "max": 200}, 100),
     ("photoCuts", "cutsChange", "au", "Film cuts by hand: another cut each time", "bool", True, "People can switch it off.", {}, 0),
     ("wallPaint", "wallRoller", "r", "Try a wall colour: size of the roller", "int", 30, "People can change it.", {"min": 14, "max": 46}, 1),
+    ("wallPaint", "wallLight", "l", "Try a wall colour: light in the room", "enum", "Day", "People can choose another.", {"options": ["Day", "Evening", "TV on"]}, 0),
     ("livingTicket", "ticketLook", "look", "Shiny travel keepsake: picture", "enum", "Dawn", "People can choose another.", {"options": ["Dawn", "Sunset", "City"]}, 0),
     ("voiceSculpture", "sculptTurn", "sp", "Voice note as a shape: how fast it turns (%)", "int", 60, "0 = only by hand.", {"min": 0, "max": 200}, 100),
     ("photoTunnel", "tunnelDrift", "sp", "Fly through a chat's photos: drift (%)", "int", 35, "0 = only by hand.", {"min": 0, "max": 100}, 100),

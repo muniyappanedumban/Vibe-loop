@@ -29121,5 +29121,9 @@
   "app.shop.Steps.scan_close": "Close the camera",
   "app.shop.Driver.photo_must": "Take a photo of the hand-over first.",
   "app.shop.Driver.code_free": "The buyer has it, or our team allowed it. No code needed.",
-  "app.shop.Driver.photo_proof": "No code is asked here, so a photo of the hand-over is needed."
+  "app.shop.Driver.photo_proof": "No code is asked here, so a photo of the hand-over is needed.",
+  "app.components.engines.LivePhoto.room_light": "Light in the room",
+  "app.components.engines.LivePhoto.p_day": "Day",
+  "app.components.engines.LivePhoto.p_evening": "Evening",
+  "app.components.engines.LivePhoto.p_tv": "TV on"
 }

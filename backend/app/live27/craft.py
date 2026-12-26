@@ -52,7 +52,7 @@ OPTIONS = [
     ("cameraRail", "railTenths", "s", "Camera on rails: length of the ride (tenths of a second)", "int", 46, _C, {"min": 20, "max": 90}, 10),
     ("foleyPads", "foleySpeed", "sp", "Make the sounds: speed of the film (%)", "int", 100, _C, {"min": 50, "max": 160}, 100),
     ("foleyPads", "foleyHelp", "help", "Make the sounds: play the ones you missed", "bool", True, _C, {}, 0),
-    ("stageLights", "crowdBeat", "b", "Lights of the crowd: beats a minute", "int", 110, "How fast the lights breathe.", {"min": 60, "max": 150}, 1),
+    ("stageLights", "crowdBeat", "b", "Lights of the crowd: beats a minute", "int", 120, "How fast the lights breathe.", {"min": 60, "max": 150}, 1),
     ("frontRow", "rowBeat", "b", "Stand in the front row: beats a minute", "int", 112, _C, {"min": 80, "max": 140}, 1),
     ("endlessDive", "diveSpeed", "s", "Endless dive: speed (%)", "int", 80, _C, {"min": 30, "max": 200}, 100),
     ("peakRibbon", "peakBest", "k", "Ribbon of best parts: how much counts as the best (%)", "int", 38, _C, {"min": 10, "max": 90}, 100),
