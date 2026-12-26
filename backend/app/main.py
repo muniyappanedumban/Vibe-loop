@@ -1882,6 +1882,7 @@ app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.inc
 from . import raji_hush; app.include_router(raji_hush.router)
 from . import look_compact  # noqa: F401  the 19 Dec compact look, features.lookCompact OFF
 from . import track_links, shop_dispatch; app.include_router(track_links.router); app.include_router(shop_dispatch.router)
+from . import live_home; app.include_router(live_home.router)  # lantern sky, colour storm, family frame (live engines)
 from . import engine_friends; app.include_router(engine_friends.router)  # friend orbit, daily moment, week recap, vibe deck (social engines page)
 from . import engine_chat; app.include_router(engine_chat.router)  # voice bubble, vanishing chat, flame freeze (social engines page)
 from . import secret_chat; app.include_router(secret_chat.router)

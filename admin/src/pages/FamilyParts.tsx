@@ -5,7 +5,7 @@ import { api, useApi } from '../api';
 
 type Rules = { can: string[]; shares: string[]; most: number; families: number; members: number; waiting: number; onHold: number };
 type One = { inFamily: boolean; main: boolean; people: number; hold: boolean; why: string };
-const NAME: Record<string, string> = { plan: 'Plan name and end', spending: "This month's total spending", bills: "This month's bills" };
+const NAME: Record<string, string> = { plan: 'Plan name and end', spending: "This month's total spending", bills: "This month's bills", photo: 'The photo they hung (Family frame)' };
 const say = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function FamilyRules() {
