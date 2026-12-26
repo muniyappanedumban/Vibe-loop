@@ -17,7 +17,7 @@ const guess: Record<string, () => string> = { strong: () => $t('app.components.M
 /** Each line says in words whether it is fine, so colour is never needed to read it. */
 export function CheckLines({ checks }: { checks: Check[] }) {
   return <View style={{ gap: 4 }}>{checks.map(c => { const mark = c.ok ? $t('app.components.MediaChecks.fine', 'Fine') : $t('app.components.MediaChecks.look', 'Look at this');
-    return <View key={c.key} accessible accessibilityLabel={`${mark}: ${c.says}`} style={{ flexDirection: 'row', gap: 8 }}><Icon name={c.ok ? 'check' : 'eye'} size={16} color={c.ok ? C.money : C.warn} /><Text style={[T.small, { flex: 1 }, c.ok ? null : { color: C.ink, fontWeight: '700' }]}>{c.says}</Text></View>; })}</View>;
+    return <View key={c.key} accessible accessibilityLabel={`${mark}: ${c.says}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={c.ok ? 'check' : 'eye'} size={16} color={c.ok ? C.money : C.warn} /><Text style={[T.small, { flex: 1 }, c.ok ? null : { color: C.ink, fontWeight: '700' }]}>{c.says}</Text></View>; })}</View>;
 }
 
 export function MediaChecks({ show }: { show: (m: string, k?: any) => void }) {
