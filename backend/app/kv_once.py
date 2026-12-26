@@ -60,6 +60,14 @@ def once(db: Session, key, work):
     return facts[key]
 
 
+def tell(db: Session, what: str, ids, found: dict) -> None:
+    """The same fact of a whole list, asked in one question by the caller: once(db, (what, id), …) then finds it here (None where found has nothing)."""
+    facts = db.info.get("facts")
+    if facts is None: return
+    facts.setdefault("at", time.monotonic())
+    for i in ids: facts.setdefault((what, i), found.get(i))
+
+
 def _forget(session, *_):
     if facts := session.info.get("facts"): facts.clear()
 

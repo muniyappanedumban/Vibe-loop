@@ -43,7 +43,7 @@ def _fold(counts: dict[str, int]) -> list[dict]:
 
 def build(db: Session, days: int, a: M.User) -> dict:
     from .rji_ai import CATALOGUE, entitlements
-    from .rji_plans import tier_of
+    from .rji_plans import tiers_of
     today = dt.datetime.now(dt.timezone.utc).date(); a0 = today - dt.timedelta(days=days - 1); b0 = a0 - dt.timedelta(days=days)
     now, before = _uses(db, a0, days), _uses(db, b0, days)
     feats = []
@@ -54,10 +54,7 @@ def build(db: Session, days: int, a: M.User) -> dict:
     feats.sort(key=lambda x: -x["uses"])
     act = set().union(*[set(v) for v in now.values()]) if now else set(); old = set().union(*[set(v) for v in before.values()]) if before else set()
     tiers: dict[str, int] = {}; hit = 0; free_chat = entitlements(db)["chat"]["free"]
-    for uid in list(act)[:5000]:
-        x = db.get(M.User, uid)
-        if not x: continue
-        t = tier_of(db, x); tiers[t] = tiers.get(t, 0) + 1
+    for t in tiers_of(db, list(act)[:5000]).values(): tiers[t] = tiers.get(t, 0) + 1
     if isinstance(free_chat, int) and free_chat > 0:                         # people who reached the free chat limit on some day of the period
         full = set()
         for i in range(days):
