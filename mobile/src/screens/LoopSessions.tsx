@@ -4,6 +4,7 @@ import { useEditGuard } from '../lib/unsaved';
 import { useScreenKey } from '../lib/usePulled';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { OnMap } from '../components/OnMap';
+import { RateRing } from '../components/RateRing';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { useBoardOn } from '../chat/Board';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -239,7 +240,7 @@ export function LoopSession({ navigation, route }: any) {
       <Field label={$t(K + 'news', 'Message to everyone who joined')} value={news} onChangeText={setNews} maxLength={300} multiline />
       <Btn small title={$t(K + 'send', 'Send')} disabled={busy || news.trim().length < 2} onPress={() => run(async () => { await post('update', { text: news.trim() }); setNews(''); }, $t(K + 'sent_news', 'Sent'))} /></Card> : null}
     {s.status === 'done' && s.my === 'accepted' ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{s.myRating ? $t(K + 'rated', 'Thanks for your feedback') : $t(K + 'rate', 'How was it?')}</Text>
-      {s.myRating ? null : <><View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={stars === n} onPress={() => setStars(n)} />)}</View>
+      {s.myRating ? null : <><RateRing value={stars} onPick={setStars}><View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={stars === n} onPress={() => setStars(n)} />)}</View></RateRing>
         <Field label={$t(K + 'feedback', 'Feedback for the host (optional)')} value={text} onChangeText={setText} maxLength={400} multiline />
         <Btn small title={$t(K + 'send', 'Send')} disabled={busy || !stars} onPress={() => run(() => post('feedback', { rating: stars, text: text.trim() }))} /></>}</Card> : null}
     {s.feedback ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'fb', 'Feedback')} · {s.feedback.average}/5 ({s.feedback.count})</Text>{s.feedback.texts.map((x, i) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{x}</Text>)}</Card> : null}

@@ -59,6 +59,7 @@ import { pickTab, restoredTab, rememberTab, startRecovery, bootOk, READY_MS } fr
 import { REFRESH_MIN, startConfigRefresh } from './src/lib/configRefresh';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
+import { guardTabs } from './src/components/PageGuard';
 import { HushLock } from './src/components/HushLock';
 import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
@@ -280,6 +281,7 @@ function AppStatusBar({ mod }: { mod: 'social' | 'chat' }) {
 }
 const SOCIAL_TABS: Record<string, React.ComponentType<any>> = { Home, Explore, Create: MakeTab, Motion, Profile, Today: Home, Spaces: SpacesHub, Me: Profile };
 const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, Friends, Vibes, Towns, ChatMe, Inbox: ChatList, Rooms: Towns, Work: WorkHub, VaultTab: gate('HushVault', HushVault), HushMe: ChatMe, CallLog: needs('calls', CallLog) };   // CallLog: the Calls tab of Simple LoopVib (the stack keeps its own CallLog too)  // VaultTab: the stack already has 'Vault' (Glow saved) and 'HushVault'
+const GLOW_PAGES = guardTabs(SOCIAL_TABS), HUSH_PAGES = guardTabs(CHAT_TABS);   // a fault on one tab stays on that tab
 /** Old tab deep links (?s=Home, vibeloop://open/Chats) land on the V2 tab that replaced them. */
 // (tabAlias lives in src/lib/tabs.ts so screens can use it too)
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
@@ -372,7 +374,7 @@ function SocialTabsOpen() {
   return (
     <View style={{ flex: 1 }}>
       <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (onlyVideo ? null : desk ? <SimpleGlowBar {...p} rail /> : own ? <OwnGlowBar {...p} /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), freezeOnBlur: true, headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
-        {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
+        {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={GLOW_PAGES[i.key]} />)}
       </SocialTab.Navigator>
       <BottomPromo />
       {!onlyVideo && cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble start={deepTab(items, 'social')} /> : null}
@@ -393,7 +395,7 @@ function ChatTabsOpen() {
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
     <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (desk ? <HushTabBar {...p} simple={simple} rail /> : own ? <OwnHushBar {...p} /> : simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), freezeOnBlur: true, headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
-      {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
+      {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={HUSH_PAGES[i.key]} />)}
     </ChatTab.Navigator>
   );
 }

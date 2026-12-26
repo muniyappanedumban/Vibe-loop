@@ -204,6 +204,30 @@
     "index": true
   },
   {
+    "path": "/features/hangout",
+    "title": "Hangout | LoopVib",
+    "description": "A group voice call that feels like one room: walk near a person to hear them well, walk away and they get quiet. Everybody of the group can join.",
+    "index": true
+  },
+  {
+    "path": "/features/jobs",
+    "title": "Jobs | LoopVib",
+    "description": "Find work in your district, apply with a short note and see what became of it. An interview can be held as a call. For people aged 18 or over.",
+    "index": true
+  },
+  {
+    "path": "/features/deliver",
+    "title": "Deliver with us | LoopVib",
+    "description": "Join with your own two or three-wheeler, bring orders from shops to doors, and see your day on one page. For people aged 18 or over, after a check by staff.",
+    "index": true
+  },
+  {
+    "path": "/features/post-planner",
+    "title": "Post planner | LoopVib",
+    "description": "Write a post now and let it go out later. See all planned posts in one list and change or stop them before they go out.",
+    "index": true
+  },
+  {
     "path": "/products",
     "title": "Our other apps — NXA Ride rides and parcels | LoopVib",
     "description": "Other apps from the team behind LoopVib: NXA Ride for cabs, autos, bikes, EVs and parcels, and NXA Ride Partner for drivers.",

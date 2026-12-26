@@ -180,3 +180,19 @@ def test_yes_is_only_for_what_staff_looked_at(client, riya, admin, shop, money):
     act(client, admin, "banner-waiting", b, "yes", 409, seen=old); act(client, admin, "banner-waiting", b, "yes", 409, seen=None); act(client, admin, "banner-waiting", b, "yes", seen=look())
     assert new("A third one") == 200; mid = look(); assert new("A fourth one") == 200      # a running banner: the waiting change counts
     act(client, admin, "banner-waiting", b, "yes", 409, seen=mid); act(client, admin, "banner-waiting", b, "yes", seen=look())
+
+NEW = {"store_page": "store", "book_top": "book", "lift_home": "lift", "store_desk": "desk"}
+def test_new_places_start_off_and_three_are_ours(client, riya, admin, shop, money, monkeypatch):
+    on(monkeypatch, "lift"); own = {k for k, p in NEW.items() if p in N.OWN_PAGES}; assert own == {"store_page", "lift_home", "store_desk"}
+    with SessionLocal() as db: every = N.slots(db)
+    for slot, page in NEW.items():
+        assert every[slot]["on"] is False and N.PAGES[page] in P.SHOP_SURFACES and len(N.PAGES[page]) <= 16 and see(client, riya, page) == []
+        if slot in own: act(client, admin, "banner-places", slot, "edit", 400, who="store")
+        assert client.post(f"/shop/stores/{shop[0]}/banners", json=body(client, riya, f"n-{slot}", slot=slot), headers=riya).status_code == 404, slot      # off, or never for sale
+
+def test_no_banner_while_a_lift_runs(client, riya):
+    from app.models_lift import LiftOrder as L
+    with SessionLocal() as db:
+        me = client.get("/me", headers=riya).json()["id"]; u = db.get(M.User, me); assert not N._lift_runs(db, u, "lift")
+        o = L(number="LT-BAN-1", key="ban-1", person_id=me, service="lift", from_name="A", to_name="B", km=3, state="asking", begin_at=M.now_ms(), end_at=M.now_ms() + 1); db.add(o); db.flush()
+        assert N._lift_runs(db, u, "lift") and not N._lift_runs(db, u, "driver"); o.driver_id = me; db.flush(); assert N._lift_runs(db, u, "driver"); o.state = "done"; db.flush(); assert not N._lift_runs(db, u, "lift"); db.rollback()

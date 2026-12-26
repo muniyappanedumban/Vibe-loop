@@ -4,7 +4,7 @@ import { arrows } from '../lib/rtlRules';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Screen, Header, Btn, Chip, Field, Row, useToast, LoadState } from '../components/UI';
-import { Card, Text } from './rjiKit';
+import { Card, Text, Head, Step } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
@@ -52,24 +52,24 @@ export function RajiCrew({ route }: any = {}) {
     {tab === 'skills' ? <>
       <LoadState loading={!lib && !err} err={err} onRetry={load} />
       {f.rajiSkillMaker === true ? <Card>
-        <Text style={[T.tiny, { color: k.soft }]}>{tr('make_h', 'MAKE A SKILL IN ONE LINE')}</Text>
+        <Head soft={k.soft}>{tr('make_h', 'MAKE A SKILL IN ONE LINE')}</Head>
         <Field label={tr('make_l', 'For example: find bakery in Salem, then write an enquiry')} value={line} onChangeText={setLine} />
         <Btn title={tr('make', 'Make steps')} disabled={busy || line.trim().length < 6} onPress={() => run(call<{ name: string; steps: Step[] }>('POST', '/raji/skills/make', { text: line }).then(setMade))} />
-        {made ? <>{made.steps.map((s, i) => <Text key={i} style={[T.small, { color: k.ink, marginTop: 6 }]}>{i + 1} · {act(s.do)}: {s.arg}</Text>)}
+        {made ? <>{made.steps.map((s, i) => <Step key={i} n={i + 1} title={s.arg} sub={act(s.do)} plain={<Text style={[T.small, { color: k.ink, marginTop: 6 }]}>{i + 1} · {act(s.do)}: {s.arg}</Text>} />)}
           <Btn title={tr('save', 'Check and save')} disabled={busy} onPress={() => run(call('PUT', '/raji/skills', made).then(() => { setMade(null); setLine(''); show(tr('saved', 'Skill saved')); load(); }))} /></> : null}
       </Card> : null}
-      {lib?.mine.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{tr('mine', 'MY SKILLS')}</Text>{lib.mine.map(s => <SkillRow key={s.id} s={s} mine />)}</Card> : null}
-      {lib ? <Card><Text style={[T.tiny, { color: k.soft }]}>{tr('ready', 'READY SKILLS')} · {lib.readyTotal}</Text>
+      {lib?.mine.length ? <Card><Head soft={k.soft}>{tr('mine', 'MY SKILLS')}</Head>{lib.mine.map(s => <SkillRow key={s.id} s={s} mine />)}</Card> : null}
+      {lib ? <Card><Head soft={k.soft}>{tr('ready', 'READY SKILLS')} · {lib.readyTotal}</Head>
         {lib.ready.length ? lib.ready.map(s => <SkillRow key={s.id} s={s} />) : <Text style={[T.small, { color: k.soft }]}>{tr('none', 'Ready skills appear as shops open on LoopVib.')}</Text>}
         <Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{lib.note}</Text></Card> : null}
-      {ran ? <Card><Text style={[T.tiny, { color: k.soft }]}>{tr('result', 'RESULT')}</Text>{ran.map((r, i) => <Text key={i} style={[T.small, { color: k.ink, marginTop: 6 }]}>
+      {ran ? <Card><Head soft={k.soft}>{tr('result', 'RESULT')}</Head>{ran.map((r, i) => <Text key={i} style={[T.small, { color: k.ink, marginTop: 6 }]}>
         {act(r.do)}: {r.do === 'research' ? (r.result?.items ?? []).map((x: any) => x.name).join(', ') || tr('nothing', 'nothing found')
           : r.do === 'shop' ? (r.result ?? []).map((x: any) => x.brand || x.store).join(', ') || tr('nothing', 'nothing found')
           : r.do === 'remind' ? r.result?.text : (r.result ?? r.note)}</Text>)}</Card> : null}
     </> : null}
 
     {tab === 'crew' ? <Card>
-      <Text style={[T.tiny, { color: k.soft }]}>{tr('crew_h', 'RESEARCH, SALES, WRITING AND PLANNER HELPERS')}</Text>
+      <Head soft={k.soft}>{tr('crew_h', 'RESEARCH, SALES, WRITING AND PLANNER HELPERS')}</Head>
       <Field label={tr('goal', 'Goal, for example: caterers in Salem')} value={goal} onChangeText={setGoal} />
       <Btn title={tr('start', 'Start')} disabled={busy || goal.trim().length < 6} onPress={() => run(call<{ thread: Post[] }>('POST', '/raji/crew/run', { goal }).then(r => setThread(r.thread)))} />
       {thread?.map((p, i) => <View key={i} style={{ marginTop: 10 }}><Text style={[T.tiny, { color: k.accent, fontWeight: '700' }]}>{p.who}</Text><Text style={[T.small, { color: k.ink }]}>{p.text}</Text></View>)}
@@ -77,7 +77,7 @@ export function RajiCrew({ route }: any = {}) {
     </Card> : null}
 
     {tab === 'research' ? <Card>
-      <Text style={[T.tiny, { color: k.soft }]}>{tr('res_h', 'ONLY LOOPVIB SHOPS, NO WEB')}</Text>
+      <Head soft={k.soft}>{tr('res_h', 'ONLY LOOPVIB SHOPS, NO WEB')}</Head>
       <Field label={tr('res_l', 'For example: bakery in Salem')} value={q} onChangeText={setQ} />
       <Btn title={tr('find', 'Find top 5')} disabled={busy || q.trim().length < 2} onPress={() => run(call<Found>('GET', `/raji/research?q=${encodeURIComponent(q.trim())}&limit=5`).then(setFound))} />
       {found ? <><Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{found.found} {tr('open', 'open shops found')} · {found.rankedBy}</Text>

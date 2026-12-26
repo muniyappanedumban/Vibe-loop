@@ -16,10 +16,11 @@ import { askPlace } from '../../lib/placePerm';
 import { num } from '../../lib/locale';
 import { placeNow } from '../../lib/placeNow';
 import { t as $t, useSwitch } from '../../lib/config';
-import { filtersOn, kmText, NOTHING, spanText, spots, type Find, type Sort } from '../../shop/rules';
+import { ANY_FOOD, type FoodAsk, filtersOn, kmText, NOTHING, spanText, spots, type Find, type Sort } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
 import type { Found, Home as ShopHomeData, Kind, LiveNow, Store } from '../../shop/types';
 import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStore, useLoad, useSoft, wrap } from './bits';
+import { FoodChoices, useCuisines, vegs } from '../../shop/FoodFind';
 import { ShopOpening } from '../../shop/ShopOpening';
 import { BannerPlace, OpeningBanner, ShopBanners, useShopBanners } from '../../shop/Banners';
 import { cut } from '../../shop/bannerRules';
@@ -40,7 +41,7 @@ function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: str
 export function ShopHome({ navigation }: any) {
   const { d, load, state } = useLoad(() => shop.home(), []); const [q, setQ] = useState('');
   const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), brands = useSwitch('shopBrands'), parcel = useSwitch('shopParcels'); const raji = rajiPart && rajiOn;
-  const gifts = useSwitch('shopGifts'); const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
+  const gifts = useSwitch('shopGifts'); const finding = useSwitch('shopFoodFind') && near, collect = useSwitch('shopSelfPickup'); const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
@@ -49,6 +50,8 @@ export function ShopHome({ navigation }: any) {
         <TourSpot id="shop.orders"><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} /></TourSpot>
         <Row icon="shop" title={$t("app.screens.shop.Find.my_shops", "My shops")} sub={count(d.counts.shops)} onPress={() => navigation.navigate('ShopMine')} />
         {wishes ? <Row icon="heart" title={$t("app.screens.shop.Find.my_wishes", "My wishes")} onPress={() => navigation.navigate('ShopWishes')} /> : null}
+        {finding ? <Row icon="flame" title={$t('app.shop.FoodFind.title', 'Food near me')} sub={$t('app.shop.FoodFind.sub', 'By cuisine, veg, open now')} onPress={() => navigation.navigate('ShopNear', { food: true })} /> : null}
+        {finding && collect ? <Row icon="pin" title={$t('app.shop.FoodFind.collect_near', 'Collect near me')} sub={$t('app.shop.FoodFind.collect_sub', 'Order here, fetch it yourself')} onPress={() => navigation.navigate('ShopNear', { way: 'collect' })} /> : null}
         {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}
         {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
         {gifts ? <Row icon="gift" title={$t('app.shop.gifts.title', 'Gift cards')} sub={$t('app.shop.gifts.row', 'Your balance, buy one or send one')} onPress={() => navigation.navigate('ShopGifts')} /> : null}
@@ -102,7 +105,9 @@ function Pick1({ title, value, all, onPick }: { title: string; value: string | n
 }
 function Filters({ f, set, total, onDone }: { f: Find; set: (f: Find) => void; total: number | null; onDone: () => void }) {
   const price = f.min === null && f.max === 500 ? 'low' : f.min === 500 && f.max === 1000 ? 'mid' : f.min === 1000 && f.max === null ? 'high' : null; const rupee = (s: string) => { const n = s.replace(/\D/g, '').slice(0, 7); return n ? Number(n) : null; };
+  const finding = useSwitch('shopFoodFind'), cooks = useCuisines(finding);
   return <Card style={{ marginBottom: S.md }}>
+    {finding ? <><Pick1 title={$t('app.shop.FoodFind.mark', 'Food mark')} value={f.veg} all={vegs()} onPick={k => set({ ...f, veg: k as Find['veg'] })} />{cooks.length ? <Pick1 title={$t('app.shop.FoodFind.cuisine', 'Cuisine')} value={f.cuisine} all={cooks.map(c => [c.id, c.name])} onPick={cuisine => set({ ...f, cuisine })} /> : null}</> : null}
     <Pick1 title={$t('app.shop.f_price', 'Price')} value={price} all={[['low', $t('app.shop.f_low', 'Below ₹500')], ['mid', $t('app.shop.f_mid', '₹500 to ₹1,000')], ['high', $t('app.shop.f_high', 'Above ₹1,000')]]} onPick={k => set({ ...f, min: k === 'mid' ? 500 : k === 'high' ? 1000 : null, max: k === 'low' ? 500 : k === 'mid' ? 1000 : null })} />
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.md }}><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.from", "From ₹")} keyboardType="number-pad" value={f.min === null ? '' : String(f.min)} onChangeText={x => set({ ...f, min: rupee(x) })} /></View><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.to", "To ₹")} keyboardType="number-pad" value={f.max === null ? '' : String(f.max)} onChangeText={x => set({ ...f, max: rupee(x) })} /></View></View>
     <Pick1 title={$t('app.shop.f_reach', 'Reaches me')} value={f.reach} all={[['today', $t('app.shop.f_today', 'Today')], ['tomorrow', $t('app.shop.f_tomorrow', 'Tomorrow')], ['week', $t('app.shop.f_week', 'This week')]]} onPick={reach => set({ ...f, reach })} />
@@ -161,19 +166,23 @@ function LiveCard({ live, failed: say }: { live: LiveNow; failed: (m: string) =>
 }
 
 /** Shops near the person. The place is asked from the phone only after a tap; without it, the address is used. */
-export function ShopNear({ navigation }: any) {
+export function ShopNear({ route, navigation }: any) {
+  const p = route?.params ?? {}, finding = useSwitch('shopFoodFind'), [asked, setAsk] = useState<FoodAsk>({ ...ANY_FOOD, food: p.food === true, way: p.way === 'collect' ? 'collect' : null }), [q, setQ] = useState('');
+  useEffect(() => { const t = setTimeout(() => setAsk(a => (a.q === q.trim() ? a : { ...a, q: q.trim() })), 350); return () => clearTimeout(t); }, [q]);
+  const ask = finding ? asked : null; const title = !ask ? $t("app.screens.shop.Find.shops_near_me", "Shops near me") : ask.food ? $t('app.shop.FoodFind.title', 'Food near me') : ask.way === 'collect' ? $t('app.shop.FoodFind.collect_near', 'Collect near me') : $t("app.screens.shop.Find.shops_near_me", "Shops near me");
   const on = usePart('near'); const [at, setAt] = useState<{ lat: number; lng: number } | null>(null); const [km, setKm] = useState(3); const { toast, show } = useToast();
-  const { d, load, state } = useLoad(() => shop.near(at, km), [at, km]); const live = useLive(navigation, at, km); const mins = (id: string) => live?.stores.find(s => s.id === id)?.minutes;
+  const { d, load, state } = useLoad(() => shop.near(at, km, ask), [at, km, ask]); const live = useLive(navigation, at, km); const mins = (id: string) => live?.stores.find(s => s.id === id)?.minutes;
   const here = async () => { try { if (!(await askPlace(Location)).granted) { show($t('app.shop.no_place', 'LoopVib may not use your place. Your address is used.'), 'err'); return; } const p = await placeNow(Location as any); if (p) setAt({ lat: p.lat, lng: p.lng }); else show($t('app.shop.place_slow', 'Your place wasn’t found. Try again outside.'), 'err'); } catch (e) { show(failed(e), 'err'); } };
   const pins = (d?.items ?? []).filter((s): s is Store & { lat: number; lng: number } => s.lat !== null && s.lng !== null).slice(0, 20); const mid = at ?? pins[0];
   const open = (s: { id: string }) => toStore(navigation, s.id);
   if (!on) return <ShopPage><Header title={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
-  return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} right={<CartButton navigation={navigation} />} />
+  return <ShopPage onRefresh={load} toast={toast}><Header title={title} right={<CartButton navigation={navigation} />} />
     <View style={wrap}>{[1, 3, 10].map(k => <Chip key={k} label={`${k} km`} active={km === k} onPress={() => setKm(k)} />)}<Chip icon="pin" label={$t("app.screens.shop.Find.use_where_i_am", "Use where I am")} active={!!at} onPress={here} /></View>
+    {ask ? <><View style={gap}><Field placeholder={$t('app.shop.FoodFind.ask', 'A place or a dish')} accessibilityLabel={$t('app.shop.FoodFind.ask', 'A place or a dish')} value={q} onChangeText={setQ} maxLength={80} returnKeyType="search" /></View><View style={wrap}><Chip label={$t('app.shop.FoodFind.food_only', 'Only food')} active={ask.food} onPress={() => setAsk({ ...ask, food: !ask.food })} /></View><FoodChoices ask={ask} set={setAsk} /></> : null}
     {mid && pins.length ? <PlacesMap at={mid} km={km} places={pins.map(s => ({ id: s.id, name: s.name, kind: s.kind ?? 'shop', lat: s.lat, lng: s.lng }))} dots={live ? spots(live.drivers) : undefined} bg={d?.map ?? live?.map} onOpen={p => open(p)?.()} /> : null}
     {live ? <LiveCard live={live} failed={m => show(m, 'err')} /> : null}
     <ShopDoor kind="kitchenCity" navigation={navigation} />
-    <View style={gap}>{state}{d && !d.items.length ? <LoadState empty={$t('app.shop.near_none', 'No shop this near. Look further away.')} /> : null}</View>
-    {d?.items.length ? <Card style={{ paddingVertical: vsp(4) }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? (s.until === '24:00' ? $t('app.shop.open_midnight', 'Open until midnight') : s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km), mins(s.id) ? spanText(mins(s.id)!, $t) : ''].filter(Boolean).join(', ')} onPress={open(s)} />)}</Card> : null}
+    <View style={gap}>{state}{d && !d.items.length ? <LoadState empty={ask && (ask.open || ask.way || ask.cuisine || ask.veg || ask.q) ? $t('app.shop.FoodFind.none', 'Nothing fits this near. Look further away or choose less.') : $t('app.shop.near_none', 'No shop this near. Look further away.')} /> : null}</View>
+    {d?.items.length ? <Card style={{ paddingVertical: vsp(4) }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? (s.until === '24:00' ? $t('app.shop.open_midnight', 'Open until midnight') : s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.collect ? s.collect.open ? $t('app.shop.FoodFind.collect_now', 'You can collect now') : s.collect.why ?? '' : '', s.km === null ? '' : kmText(s.km), (s.cuisines ?? []).join(', '), mins(s.id) ? spanText(mins(s.id)!, $t) : ''].filter(Boolean).join(', ')} onPress={open(s)} />)}</Card> : null}
   </ShopPage>;
 }

@@ -7,6 +7,7 @@ import { AppState, Image, Linking, Platform, Pressable, Text, View } from 'react
 import { Btn, Card, Chip, Field, KeptReset, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
 import { useKept } from '../lib/recovery';
 import { online } from '../lib/api';
+import { ShopBanners } from './Banners';
 import { t as $t, useSwitch } from '../lib/config';
 import { inr, dateTime } from '../lib/locale';
 import { addressLink } from '../lib/raji';
@@ -44,6 +45,7 @@ export function ShopStoreHome({ navigation, route }: any) {
       {store.state === 'waiting' ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'checking', 'We are checking your store')}</Text><Text style={T.small}>{$t(K + 'checking_note', 'You get a message with the answer. You can add products now.')}</Text></Card> : null}
       {store.reason && (store.state === 'blocked' || store.state === 'refused') ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{STATE(store.state)}</Text><Text style={T.body}>{store.reason}</Text>{store.state === 'refused' ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'put_right', 'Put it right')} onPress={go('ShopStoreOpen')} /> : null}</Card> : null}
       {working(store) && ['owner', 'manager'].includes(store.role) ? <Card style={{ marginBottom: S.md }}><ToggleRow value={on} onChange={flip} label={$t(K + 'taking', 'Taking orders')} /><Text style={T.small}>{on ? store.open ? $t(K + 'taking_yes', 'People can order now.') : $t(K + 'taking_shut', 'Outside your opening hours. People see when you open.') : $t(K + 'taking_no', 'No new orders. The ones you have go on.')}</Text></Card> : null}
+      {working(store) ? <ShopBanners page="desk" /> : null}
       {setupOn && working(store) && ['owner', 'manager'].includes(store.role) ? <SetupList id={id} navigation={navigation} /> : null}
       <Wait v={d} err={t.err} load={t.load} />
       {d ? <><View style={wrap}>{d.sold != null ? <Num big={inr(d.sold)} small={$t(K + 'sold_today', 'sold today')} onPress={go('ShopStoreMoney')} /> : null}{d.orders != null ? <Num big={n(d.orders)} small={d.orders === 1 ? $t(K + 'order_today', 'order today') : $t(K + 'orders_today', 'orders today')} onPress={go('ShopStoreOrders')} /> : null}

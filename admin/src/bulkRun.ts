@@ -24,3 +24,6 @@ export async function inParts(ids: string[], most: number, send: (ids: string[])
     catch (e) { for (const id of part) all.failed![id] = e instanceof Error && e.message ? e.message : 'That did not work'; } }
   return all;
 }
+/** The ones that failed, as a file for a table program. A cell that begins like a formula gets a ' in front, so nothing runs when it is opened. */
+export const errorFile = (rows: { name: string; id: string; reason: string }[]): string => { const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? "'" : '') + v.replace(/"/g, '""')}"`;
+  return '\ufeff' + [['Name', 'ID', 'Why it was not changed'], ...rows.map(r => [r.name, r.id, r.reason])].map(l => l.map(cell).join(',')).join('\r\n') + '\r\n'; };

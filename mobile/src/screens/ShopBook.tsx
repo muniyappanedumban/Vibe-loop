@@ -7,6 +7,7 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, Togg
 import { AskCode, ShowCode } from '../components/ShopCode';
 import { call } from '../lib/api';
 import { downloadFile } from '../lib/downloadPdf';
+import { ShopBanners } from '../shop/Banners';
 import { t as $t, useSwitch } from '../lib/config';
 import { paiseOf } from '../lib/chatToolRules';
 import { rupeesOf } from '../lib/bizShopRules';
@@ -45,7 +46,7 @@ export function ShopBook({ navigation, route }: any) {
   const book = () => run(async () => { try { const r = await call<{ id: string }>('POST', `/shop/stores/${encodeURIComponent(sid!)}/bookings`, { key: key.current, service: sv, at, people, note: note.trim(), remind }); key.current = onceKey(); navigation.replace('ShopBookings', { id: r.id }); } catch (e) { setAt(null); setRound(round + 1); throw e; } });      // taken meanwhile: the free times are read again
   const Mine = <Btn small kind="ghost" title={$t(K + 'mine', 'My bookings')} style={{ alignSelf: 'flex-start', marginTop: S.md }} onPress={() => navigation.navigate('ShopBookings')} />;
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', 'Bookings aren’t open here now.')}</Text>{Mine}</Screen>;
-  if (!sid) return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'sub', 'Salons, repairs, tables and more')} />
+  if (!sid) return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'sub', 'Salons, repairs, tables and more')} /><ShopBanners page="book" />
     <Card style={{ marginBottom: S.md }}><Field label={$t(K + 'where', 'Your town or PIN code')} value={q} onChangeText={setQ} maxLength={60} onSubmitEditing={look} returnKeyType="search" /><Btn small title={$t(K + 'find', 'Find a store')} disabled={busy || q.trim().length < 2} onPress={look} style={{ alignSelf: 'flex-start' }} /></Card>
     {found && !found.length ? <Text style={T.small}>{$t(K + 'no_store', 'No store takes bookings there yet. Try another town or PIN code.')}</Text> : null}
     {found?.map(f => <Card key={f.id} style={{ marginBottom: S.sm }} onPress={() => setSid(f.id)}><Row icon="shop" title={f.name} sub={[f.town, ...f.services].filter(Boolean).join(', ')} /></Card>)}{Mine}</Screen>{toast}</View>;

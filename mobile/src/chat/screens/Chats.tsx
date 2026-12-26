@@ -1,4 +1,5 @@
 import { turn } from '../../lib/rtl';
+import { TwoSides } from '../../components/TwoSides';
 import { many as nOf } from '../../lib/plural';
 import { withParams } from '../../components/RouteGuard';
 import { SmallPic } from '../../components/SmallPic';
@@ -1021,11 +1022,11 @@ function Bubble({ vanish, sky2, nameOf, peer, run, mood, m, me, theme, name, onL
     : msg.kind === 'poll' && msg.poll ? (
       <View style={{ minWidth: 220 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><Ev motionKey="hush.decision_tap" kind="stamp" trigger={msg.poll.myVote}><ChatIcon name="poll" size={16} color={me ? '#fff' : CC.teal} /></Ev><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.poll.q}</Text></View>
-        {msg.poll.options.map((o, i) => { const tot = msg.poll!.options.reduce((a, x) => a + x.votes, 0) || 1; return (
+        <TwoSides poll={msg.poll} onVote={onVote}>{msg.poll.options.map((o, i) => { const tot = msg.poll!.options.reduce((a, x) => a + x.votes, 0) || 1; return (
           <Pressable accessibilityRole="button" key={i} onPress={() => onVote(i)} style={s.pollOpt} accessibilityState={{ selected: msg.poll!.myVote === i }} accessibilityLabel={`Vote ${o.text}, ${o.votes}`}>
             <View style={[s.pollFill, { width: `${(o.votes / tot) * 100}%` }, skyC && /^#[0-9a-f]{6}$/i.test(skyC.accent) ? { backgroundColor: skyC.accent + '33' } : null]} />{/* no green under Skyline: the Hush accent at 20 % */}
             {msg.poll!.myVote === i ? <ChatIcon name="check" size={14} color={CC.teal} /> : null}{o.pic ? <PollPic url={o.pic} label={o.text} /> : null}<Text style={{ fontWeight: '700', flex: 1, color: CC.ink, marginLeft: o.pic ? 10 : 0 }}>{o.text}{quizWord(msg.poll!, i)}</Text><Fx on={moPoll} kind="pop" changesOnly trigger={o.votes}><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}{o.votes ? ` · ${Math.round((o.votes / tot) * 100)}%` : ''}</Text></Fx>
-          </Pressable>); })}
+          </Pressable>); })}</TwoSides>
         <QuizSays poll={msg.poll} mine={me} ink={me ? '#fff' : CC.ink} />
       </View>)
     : (msg.ref as any)?.quote?.id ? <QuoteCard id={(msg.ref as any).quote.id} me={me} text={msg.text} ink={me ? '#fff' : CC.ink} soft={me ? 'rgba(255,255,255,.8)' : CC.inkSoft} accent={me ? '#fff' : CC.aqua} />

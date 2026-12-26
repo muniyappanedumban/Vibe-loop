@@ -1,6 +1,7 @@
 /* Sound Library (Soundboard): staff add licensed library sounds, edit titles/genres, and hide sounds
    (hidden = not listed and can't be newly used; posts already using it keep playing).
    GET/POST /admin/sounds, PATCH /admin/sounds/{id}. Needs content.read (view) / content.write (change). */
+import { Many, Pick, PickAll } from './BulkBar';
 import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -49,8 +50,8 @@ export function SoundsPage() {
       <select value={source} onChange={e => setSource(e.target.value)} aria-label="Source"><option value="">All sources</option><option value="library">Library</option><option value="original">Original (users)</option></select>
     </div>}>
       <Gate rs={[r]}>{() => r.data!.items.length === 0 ? <p className="muted">No sounds match.</p> :
-        <table><thead><tr><th>Sound</th><th>Source</th><th>Length</th><th>Uses</th><th>Status</th><th /></tr></thead><tbody>
-          {r.data!.items.map(s => <tr key={s.id}>
+        <Many ids={r.data!.items.map(s => s.id)} name={id => r.data!.items.find(s => s.id === id)?.title ?? id} done={r.reload} acts={([['hidden', 'Hide'], ['active', 'Restore']] as const).map(([v, n]) => ({ key: String(v), name: n, plain: true, no: (id: string) => r.data!.items.find(s => s.id === id)?.status === v ? 'Already so' : null, each: (id: string) => api(`/admin/sounds/${id}`, { method: 'PATCH', body: { status: v } }), undo: (id: string) => api(`/admin/sounds/${id}`, { method: 'PATCH', body: { status: v === 'hidden' ? 'active' : 'hidden' } }) }))}>{pk => <table><thead><tr><PickAll p={pk} /><th>Sound</th><th>Source</th><th>Length</th><th>Uses</th><th>Status</th><th /></tr></thead><tbody>
+          {r.data!.items.map(s => <tr key={s.id}><Pick p={pk} id={s.id} name={s.title} />
             <td><b>{s.title}</b><div className="muted small">{s.artist || s.by?.handle}{s.genre ? ` · ${s.genre}` : ''}</div>
               <audio controls preload="none" src={src(s.url)} style={{ height: 28, maxWidth: 240, marginTop: 4 }} /></td>
             <td><Pill tone={s.source === 'library' ? 'violet' : 'gray'}>{s.source}</Pill></td>
@@ -63,7 +64,7 @@ export function SoundsPage() {
                 : <button className="btn sm ghost" disabled={busy === s.id} onClick={() => patch(s, { status: 'active' })}>Restore</button>}
             </td>
           </tr>)}
-        </tbody></table>}
+        </tbody></table>}</Many>}
       </Gate>
       <p className="note">Hidden sounds stop appearing in the app's sound library and can't be added to new posts; posts that already use them keep playing. Every change is kept in the history.</p>
     </Card>

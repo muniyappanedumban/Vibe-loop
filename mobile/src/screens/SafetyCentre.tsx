@@ -3,8 +3,9 @@
 import { HelpHead } from '../engines/AreaLook';
 import { TourSpot } from '../components/Tour';
 import React from 'react';
-import { Text } from 'react-native';
-import { C, T } from '../theme/tokens';
+import { Linking, Text, View } from 'react-native';
+import { HubTiles } from '../components/HubTiles';
+import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section } from '../components/UI';
 import { t as $t, useSwitch } from '../lib/config';
 import { useHelpOn } from './HelpNow';
@@ -26,12 +27,18 @@ const RECOVERY = [
 ];
 
 export function SafetyCentre({ navigation }: any) {
-  const tips = useCatalogOn(itemId(43, 6, 1), 'glow'); const guide = useCatalogOn(itemId(43, 7, 1), 'glow'); const help = useHelpOn(), area = useSwitch('areaScreens'), walk = useSwitch('walkHome');
+  const tips = useCatalogOn(itemId(43, 6, 1), 'glow'); const guide = useCatalogOn(itemId(43, 7, 1), 'glow'); const help = useHelpOn(), area = useSwitch('areaScreens'), walk = useSwitch('walkHome'), loop = useSwitch('loopLook');
   const go = (s: string, p?: any) => () => navigation.navigate(s, p);
   return (
     <Screen>
       <Header title={$t("app.screens.SafetyCentre.safety_centre", "Safety centre")} sub={$t("app.screens.SafetyCentre.tools_to_stay_in_control_of_who_reaches_", "Tools to stay in control of who reaches you")} />
       {area ? <TourSpot id="safety.help"><HelpHead help={help} onHelp={go('HelpNow')} /></TourSpot> : null}
+      {loop ? <View style={{ marginBottom: S.md }}><HubTiles doors={[
+        { key: 'face', icon: 'user', title: $t("app.screens.SafetyCentre.uses_my_face", "Someone uses my face or name"), sub: $t("app.screens.SafetyCentre.uses_my_face_sub", "Tell us, a person checks it"), open: go('SpeakUp', { category: 'impersonation' }) },
+        { key: 'fear', icon: 'flag', title: $t("app.screens.SafetyCentre.frightens_me", "Someone frightens me"), sub: $t("app.screens.SafetyCentre.frightens_me_sub", "Report it. In danger now, call 112"), open: go('SpeakUp', { category: 'harassment' }) },
+        { key: 'child', icon: 'shield', title: $t("app.screens.SafetyCentre.child_in_danger", "A young person is in danger"), sub: $t("app.screens.SafetyCentre.child_in_danger_sub", "It goes in as urgent"), open: go('SpeakUp', { category: 'child_safety' }) },
+        { key: 'money', icon: 'bell', title: $t("app.screens.SafetyCentre.money_taken", "My money was taken"), sub: $t("app.screens.SafetyCentre.money_taken_sub", "Opens your phone to call 1930, the cyber crime helpline"), open: () => Linking.openURL('tel:1930').catch(() => {}) },
+      ]}><></></HubTiles></View> : null}
       <Card>
         {help && !area ? <TourSpot id="safety.help"><Row icon="live" tint={C.danger} title={$t('app.HelpNow.title', 'Help in danger')} onPress={go('HelpNow')} /></TourSpot> : null}
         {walk ? <Row icon="pin" title={$t('app.HelpNow.walk', 'Walk me home')} sub={$t("app.screens.SafetyCentre.walk_sub", "Friends you choose stay with you on the way")} onPress={go('Engines', { kind: 'walkHome' })} /> : null}

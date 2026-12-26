@@ -251,6 +251,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "step_down.py:by_hand /admin/step-down/level", "step_down.py:look /admin/step-down", "step_down.py:put /admin/step-down",
         "post_tools.py:put_wa /me/wa-button",      # WhatsApp button (vibeloop4, 26 Dec): only the person's own short link (links_more.make_short); reaches no business
         "enterprise_campaigns.py:check /ent/campaigns/check",      # Enterprise (vibeloop4): WRITE asks the company role campaigns.write; it only checks, writes nothing
+        "shop_finding.py:choose /shop/stores/{sid}/cuisines", "shop_finding.py:mine /shop/stores/{sid}/cuisines",      # what a store cooks (vibeloop13, 27 Dec): store_of asks the store's own role "manager"; test_shop_finding tries it as a stranger (404)
         "shop_flash.py:get_flash /shop/stores/{sid}/products/{pid}/flash", "shop_flash.py:set_flash /shop/stores/{sid}/products/{pid}/flash",      # flash sale (vibeloop6): store_of / _may_sell ask the store's own role, _own the product
         "rji_zero.py:ask /raji/ask",      # RAJI 1.0 (vibeloop6, 26 Dec): "why was my ad refused" (raji_ads.why_refused) asks the role for campaigns.read and reads only the person's own business
         "raji_hush.py:hush_find /rji/hush/find",      # RAJI in Hush (vibeloop10): reaches businesses only through search_all finders, each with its own rule
