@@ -1,0 +1,454 @@
+"""Festivals of every Indian state that dress the app by themselves (owner 26 Dec). features.festivalLooks, OFF, needs festivalCalendar.
+
+The ONE catalogue: data/festivals.json (names, states, colours, drawing, greetings) with data/festival_dates.json (days read in public lists, each with its source).
+A fixed day comes by itself. A moving day is only a suggestion until a named member of staff confirms it; without that it is never shown.
+What staff change (KV festival_looks/all) lies over the file; every change keeps the version before it, so any of them can be put back.
+The app gets it inside its settings (config_resolver): `festival` = {now, next}, only while the switch is on for that person. The theme itself and its hash stay as they are.
+
+  GET/PUT  /me/festivals                 the next days of this person, and their own choice   POST /me/festivals/used  one count, no name
+  GET      /me/festivals/words?id=       ready words to send, only checked ones          POST /me/festivals/sticker  its scene among their own stickers
+  GET/PUT  /admin/festivals              the year, the checks, the switches     POST /admin/festivals/dates | words | back     GET /admin/festivals/see
+"""
+import datetime as dt, functools, hashlib, json, pathlib, re
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE, contrast
+from .db import get_db
+from .feature_registry import META
+from .geo_india import STATES
+from .india_states import codes, hit
+from .kvutil import kv_lock, kv_put
+from .perms import perm
+from .ratelimit import write_limit
+from .security import audit, current_user
+from .live_page import MARK, PICS
+
+KEY = "festivalLooks"; BASE["features"].setdefault(KEY, False); META[KEY] = ("both", "LoopVib15", "normal", ["festivalCalendar"])
+router = APIRouter(tags=["festival-looks"]); NS, ME = "festival_looks", "state_season_me"
+READ, WRITE = perm("config.read"), perm("config.write")
+DAY, IST = 86_400_000, 19_800_000; KEEP = 20      # versions kept to go back to
+KINDS = ("festival", "national", "state", "remembrance", "observance"); CLASSES = ("public", "optional", "bank", "cultural", "observance", "education")
+FALLS = ("", "petals", "rain", "diyas", "confetti", "stars"); MODES = ("region", "india", "one", "original", "still"); WHO = ("person", "creator", "business", "organisation")
+HEX = re.compile(r"^#[0-9A-Fa-f]{6}$"); DATA = pathlib.Path(__file__).parent / "data"
+LOOK = ("deep", "mid", "main", "second", "light"); EDIT = {"look", "fall", "greet", "icon", "states", "before", "after"}
+
+
+@functools.lru_cache(1)
+def book() -> dict:
+    d = json.loads((DATA / "festivals.json").read_text("utf-8")); rows = [{**x, "colors": colors(x["look"])} for x in d["festivals"]]
+    return {**d, "festivals": rows, "by": {x["id"]: x for x in rows}}
+@functools.lru_cache(1)
+def almanac() -> dict: return json.loads((DATA / "festival_dates.json").read_text("utf-8"))
+@functools.lru_cache(1)
+def differ() -> dict:
+    """{(festival, day, states): the other days the lists name for the same place and year}. Two lists that do not agree are never confirmed in one go: a named member of staff decides that day."""
+    out, by = {}, {}
+    for r in almanac()["rows"]: by.setdefault((r["id"], r["date"][:4]), []).append(r)
+    for rows in by.values():
+        for r in rows:
+            a = set(r.get("states") or ())
+            if o := [q for q in rows if q["date"] != r["date"] and (not a or not q.get("states") or a & set(q["states"]))]: out[(r["id"], r["date"], tuple(r.get("states", [])))] = [{"date": q["date"], "src": q["src"], "states": q.get("states", [])} for q in o]
+    return out
+def _norm(s: str) -> str: return re.sub(r"[^a-z]", "", s.lower())
+
+@functools.lru_cache(4096)
+def find(name: str, state: str = "") -> str | None:
+    """The festival a name means, first in that state: the older lists (state_season, Support hours, the ads planner) hold names, not ids."""
+    n = _norm(name); rows = [x for x in book()["festivals"] if n and n in {_norm(x["id"]), _norm(x["name"]), _norm(re.sub(r"\(.*?\)", "", x["name"])), *map(_norm, x.get("alias", []))}]
+    return next((x["id"] for x in sorted(rows, key=lambda x: (not (state and hit(state, x.get("states"))), bool(x.get("states")))) if not state or not x.get("states") or hit(state, x["states"])), None)
+
+
+# ---------------------------------------------------------------- colours
+def _mix(a: str, b: str, k: float) -> str: return "#" + "".join(f"{max(0, min(255, int(x + (y - x) * k + .5))):02x}" for x, y in ((int(a[i:i + 2], 16), int(b[i:i + 2], 16)) for i in (1, 3, 5)))
+def readable(c: str, on: str, need: float) -> str:
+    """The same colour, only as far towards black or white as words on that ground need."""
+    to = "#000000" if contrast("#000000", on) > contrast("#ffffff", on) else "#ffffff"; return next((q for q in (_mix(c, to, k / 25) for k in range(26)) if contrast(q, on) >= need), to)
+
+@functools.lru_cache(2048)
+def _tokens(deep: str, mid: str, main: str, second: str, light: str) -> dict:
+    dark_bg, pale = _mix(deep, "#07070c", .45), _mix(light, "#ffffff", .5); card, card2 = _mix(dark_bg, mid, .28), _mix(dark_bg, mid, .5)
+    d = {"bg": dark_bg, "card": card, "card2": card2, "text": readable(_mix(light, "#ffffff", .4), card2, 7), "soft": readable(_mix(light, mid, .35), card2, 4.5), "main": readable(main, card2, 4.5), "second": readable(second, card2, 4.5), "line": _mix(card2, main, .18)}
+    d["onMain"] = "#0b0b12" if contrast("#0b0b12", d["main"]) >= contrast("#ffffff", d["main"]) else "#ffffff"; l2 = _mix(pale, main, .12)
+    l = {"bg": pale, "card": "#ffffff", "card2": l2, "text": readable(_mix(deep, "#000000", .3), l2, 7), "soft": readable(_mix(deep, mid, .6), l2, 4.5), "main": readable(_mix(mid, main, .5), l2, 4.5), "second": readable(second, l2, 4.5), "line": _mix(l2, mid, .16)}
+    l["onMain"] = "#ffffff" if contrast("#ffffff", l["main"]) >= 4.5 else "#0b0b12"; return {"dark": d, "light": l}
+
+def tokens(look: list[str]) -> dict:
+    """The one maker of a festival's theme (the rules of the owner's festival page): five colours in; ground, cards, words and buttons for night and day out, each mended until it can be read."""
+    return _tokens(*(c.lower() for c in look))
+PAIRS = (("text", "bg", 7), ("text", "card", 7), ("text", "card2", 7), ("soft", "bg", 4.5), ("soft", "card", 4.5), ("soft", "card2", 4.5), ("main", "card", 4.5), ("second", "card", 4.5), ("onMain", "main", 4.5), ("onMain", "second", 4.5))
+def unreadable(look: list[str]) -> list[str]: t = tokens(look); return [f"{m}: {a} on {b}" for m in t for a, b, need in PAIRS if contrast(t[m][a], t[m][b]) < need - .005]
+def colors(look: list[str]) -> list[str]: l = tokens(look)["light"]; return [l["main"].upper(), l["second"].upper(), look[4]]      # what lists, frames and ads read: white words fit on the first two
+
+
+# ---------------------------------------------------------------- what staff set, and the days
+def today() -> dt.date: return dt.datetime.fromtimestamp((M.now_ms() + IST) / 1000, dt.timezone.utc).date()
+def ms(d: dt.date) -> int: return (d - dt.date(1970, 1, 1)).days * DAY - IST      # midnight in India
+
+def pack(db: Session) -> dict:
+    """What staff set, with the days they confirmed in the older lists. Read once with the settings, then kept with them (config_resolver._meta)."""
+    r = db.get(M.KV, (NS, "all")); v = dict(r.value or {}) if r else {}; own = v.get("dates") or []; have = {(x["id"], s) for x in own for s in x["states"] or [""]}; old = []
+    s = db.get(M.KV, ("state_season", "festival_dates"))
+    for st, names in ((s.value or {}) if s else {}).items():
+        for n, d in names.items():
+            if (i := find(n, st)) and (i, st) not in have: old.append({"id": i, "date": d, "states": [st], "by": "staff", "at": 0, "source": "State season list"})
+    for x in db.scalars(select(M.KV).where(M.KV.ns == "adFestival")):
+        d, _, n = x.key.partition("|"); c = x.value or {}
+        if (i := find(n)) and (i, "") not in have: old.append({"id": i, "date": d, "states": c.get("states") or [], "by": c.get("by", "staff"), "at": c.get("at", 0), "source": c.get("source", "Ads planner")})
+    out = {**v, "dates": [*own, *old]}; return {**out, "h": hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()[:16]}
+
+def row(v: dict, i: str) -> dict:
+    x = book()["by"][i]; o = (v.get("over") or {}).get(i)
+    if not o: return x
+    b, a = x.get("span", [0, 0]); return {**x, **({"colors": colors(o["look"])} if o.get("look") else {}), **{k: o[k] for k in o if k not in ("before", "after", "greet")}, "greet": {**x["greet"], **o.get("greet", {})}, "span": [o.get("before", b), o.get("after", a)]}
+
+def _day(s: str) -> dt.date | None:
+    try: return dt.date.fromisoformat(s)
+    except (ValueError, TypeError): return None
+
+def days(v: dict, x: dict, st: str, year: int) -> list[tuple[dt.date, dict | None]]:
+    """The days of one festival in one state and year: the state's own confirmed ones, else the confirmed ones for all, else its fixed day."""
+    got = [(d, r) for r in (v["ix"].get(x["id"], ()) if "ix" in v else [r for r in v.get("dates") or [] if r["id"] == x["id"]]) if (d := _day(r["date"])) and d.year == year]
+    if own := [g for g in got if st and hit(st, g[1]["states"])]: return own
+    if all_ := [g for g in got if not g[1]["states"]]: return all_
+    d = _day(f"{year}-{x['day']}") if x.get("day") else None; return [(d, None)] if d else []
+
+def _by_id(v: dict) -> dict:
+    ix: dict = {}
+    for r in v.get("dates") or []: ix.setdefault(r["id"], []).append(r)
+    return {**v, "ix": ix}
+
+_KEPT: dict = {}      # (what staff set, state, day) -> the festivals: the same for everyone of a state, so it is worked out once, not per person
+
+def live(v: dict, st: str, d: dt.date) -> list[dict]:
+    if not v.get("h"): return _live(v, st, d)
+    if (k := (v["h"], st, d)) not in _KEPT:
+        if len(_KEPT) > 1000: _KEPT.clear()
+        _KEPT[k] = _live(_by_id(v), st, d)
+    return list(_KEPT[k])
+
+def _live(v: dict, st: str, d: dt.date) -> list[dict]:
+    """The festivals of one day in one state, the first one leads: its own day before the days around it, a national day first, then the state's own, then the order staff set."""
+    if v.get("stop"): return []
+    out, off, order = [], set(v.get("off") or ()), {i: n for n, i in enumerate(v.get("order") or [])}
+    for f in book()["festivals"]:
+        if f["id"] in off or f["scene"] == "none": continue
+        x = row(v, f["id"]); own = bool(x.get("states"))
+        if own and not hit(st, x["states"]): continue
+        b, a = x.get("span", [0, 0])
+        for y in {(d - dt.timedelta(a)).year, (d + dt.timedelta(b)).year}:
+            for on, r in days(v, x, st, y):
+                if -b <= (n := (d - on).days) <= a: out.append({"x": x, "on": on, "n": n, "r": r, "sort": (n != 0, x["kind"] != "national", not own, order.get(x["id"], 999), CLASSES.index(x["cls"]), abs(n), x["id"])})
+    if (h := v.get("hand")) and h["date"] == d.isoformat() and (not (x := row(v, h["id"])).get("states") or hit(st, x["states"])) and not x.get("calm"):      # staff put it on for today, by name
+        out = [{"x": x, "on": d, "n": 0, "r": {"source": "Our team put it on today"}, "sort": (-1,)}, *(o for o in out if o["x"]["id"] != x["id"])]
+    return sorted(out, key=lambda o: o["sort"])
+
+def langs(v: dict, st: str, lang: str = "") -> list[str]:
+    return list(dict.fromkeys(l for l in (lang, *(book()["langs"].get(next((c for c in codes(st) if c in book()["langs"]), ""), []))) if l and l != "en"))
+
+def shown_words(v: dict, x: dict, lang: str) -> str | None:
+    """A greeting in that language, only when it is a well-known one or a named member of staff approved it."""
+    return x["greet"].get(lang) if lang not in x.get("check", ()) or f"{x['id']}|{lang}" in (v.get("okay") or {}) else None
+
+def pic(x: dict) -> str:
+    """The scene as a still picture (scripts/festival_pictures.py), beside the live engine's page. Not when staff gave the festival other colours: then the small drawing stands in."""
+    return f"live-engine/{MARK}/fest/{x['id']}.webp" if x["id"] in PICS and x["look"] == book()["by"][x["id"]]["look"] else ""
+
+@functools.lru_cache(1)
+def _moon() -> set: return {(r["id"], r["date"]) for r in almanac()["rows"] if r.get("moon")}
+def why(x: dict, on: dt.date, r: dict | None) -> dict:
+    """Why the app looks like this today, in facts: the kind of day, where its date was checked, and whether the moon may still move it."""
+    return {"cls": x["cls"], "states": x.get("states", []), **({"source": r["source"]} if r and r.get("source") else {}), **({"moon": True} if (x["id"], on.isoformat()) in _moon() else {})}
+
+def _name(x: dict, st: str) -> str: return next((n for s, n in (x.get("local") or {}).items() if hit(st, [s])), x["name"])      # Khichdi in Uttar Pradesh, Sankranti in Andhra
+
+def payload(v: dict, hits: list[dict], st: str, d: dt.date, lang: str = "") -> dict | None:
+    if not hits: return None
+    h = hits[0]; x = h["x"]; own = next(((l, w) for l in langs(v, st, lang) if (w := shown_words(v, x, l))), None)
+    part = (x.get("parts") or {}).get(str(h["n"]))
+    return {"id": x["id"], "name": _name(x, st), "kind": x["kind"], "colors": x["colors"], "look": x["look"], "theme": tokens(x["look"]), "fall": x.get("fall", ""), "art": x["art"], "pat": x["pat"],
+            "scene": x["scene"], "frame": x["frame"], "icon": x.get("icon", ""), "greet": x["greet"]["en"], **({"own": own[1], "lang": own[0]} if own else {}), **({"part": part} if part else {}), "main": h["n"] == 0,
+            "pic": pic(x), "why": why(x, h["on"], h["r"]), "also": [o["x"]["name"] for o in hits[1:4]], "startAt": ms(d), "endAt": ms(h["on"] + dt.timedelta(x.get("span", [0, 0])[1] + 1))}
+
+def _hand(c: dict) -> dict:
+    """A theme staff made by hand: it goes before everything, in its own colours."""
+    from .config_resolver import expand_theme_layer
+    s = (expand_theme_layer(c.get("theme") or {}) or {}).get("social") or {}; g = [x for x in (s.get("accent"), *(s.get("gradient") or [])) if isinstance(x, str) and HEX.match(x)] or ["#A8450A"]; i = find(str(c.get("name") or c["key"])); x = book()["by"].get(i or "", {})
+    a, b = g[0], g[-1]; look = [_mix(a, "#0a0a14", .76), _mix(a, "#101020", .45), _mix(a, "#ffffff", .2), _mix(b, "#ffffff", .2), x["look"][4] if x else "#FFF0D6"]
+    return {"id": i or c["key"], "name": c.get("name") or c["key"], "kind": x.get("kind", "festival"), "colors": colors(look), "look": look, "theme": tokens(look), "fall": "" if x.get("calm") else x.get("fall", ""), "art": x.get("art", "star"),
+            "pat": x.get("pat", [8, 3, 0]), "scene": x.get("scene", "page:diya"), "frame": x.get("frame", "line"), "icon": x.get("icon", ""), "greet": (x.get("greet") or {}).get("en") or c.get("name") or c["key"], "main": True, "also": [], "hand": True, "startAt": c["startAt"], "endAt": c["endAt"]}
+
+def mine(db: Session, uid: str) -> dict: r = db.get(M.KV, (ME, uid)); return dict(r.value or {}) if r else {}
+
+def person(v: dict, p: dict, st: str, d: dt.date) -> dict | None:
+    """One day as this person sees it: their state (or none), the state they call home, and only what they chose themselves. On a quiet day (mourning, remembrance): nothing at all, the original look."""
+    mode = p.get("mode", "region")
+    if p.get("noFestivals") or mode == "original": return None
+    places = {"india": [""], "one": [*book()["langs"]]}.get(mode, [st, *([p["home"]] if p.get("home") else [])]); hide, hits = set(p.get("hide") or ()), []
+    for s in dict.fromkeys(places):
+        for o in live(v, s, d):
+            x = o["x"]
+            if x["id"] in hide or any(h["x"]["id"] == x["id"] for h in hits) or mode == "one" and x["id"] != p.get("one"): continue
+            if p.get("communities") and x.get("community") and x["community"] not in p["communities"] or p.get("district") and x.get("districts") and p["district"] not in x["districts"]: continue
+            hits.append(o)
+    if any(o["x"].get("calm") for o in hits): return None
+    hits.sort(key=lambda o: o["sort"]); where = next((s for s in (st, p.get("home")) if s and hits and (not hits[0]["x"].get("states") or hit(s, hits[0]["x"]["states"]))), (hits[0]["x"].get("states") or [st])[0] if hits else st)
+    out = payload(v, hits, where, d, p.get("lang") or ""); return {**out, "fall": ""} if out and mode == "still" else out
+
+def for_config(db: Session, v: dict, user, camp: dict | None) -> dict:
+    """{now, next}: today's look and tomorrow's, so the app changes at midnight in India by itself, without asking again."""
+    p = mine(db, user.id) if user else {}; st = (getattr(user, "state", "") or "").upper(); d = today()
+    if v.get("stop"): return {"now": None, "next": None}
+    a, b = person(v, p, st, d), person(v, p, st, d + dt.timedelta(1))
+    if camp and not p.get("noFestivals") and p.get("mode") != "original": a = _hand(camp)
+    if b and a and b["id"] == a["id"]: b = None      # the same festival goes on: its endAt says so
+    elif a and not a.get("hand") and a["endAt"] > ms(d + dt.timedelta(1)): a = {**a, "endAt": ms(d + dt.timedelta(1))}      # tomorrow another one leads
+    return {"now": a, "next": b}
+
+def current(db: Session, u) -> dict | None:
+    """Today's look of this person, for the frame of a post, the Glow list, RAJI and the ready words. None while the switch is off for them."""
+    from .realtime import feature
+    from . import config_resolver as R
+    if not feature(db, u, "festivalLooks"): return None
+    camps = (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
+    return for_config(db, pack(db), u, R.active_campaign(camps, R.zone_for("IN", R.zones(db), u.state or "")))["now"]
+
+def ahead(v: dict, places: list[str], d: dt.date, n: int = 366, hide=()) -> list[dict]:
+    """The coming days that are sure (fixed, or confirmed), each once, in order."""
+    out, end = {}, d + dt.timedelta(n); v = _by_id(v)
+    for f in [] if v.get("stop") else book()["festivals"]:
+        if f["id"] in (v.get("off") or ()): continue
+        x = row(v, f["id"])
+        for st in places:
+            if x.get("states") and not hit(st, x["states"]): continue
+            for y in (d.year, d.year + 1):
+                for on, _r in days(v, x, st, y):
+                    if d <= on + dt.timedelta(x.get("span", [0, 0])[1]) and on < end: out.setdefault((on, x["id"]), {"id": x["id"], "name": x["name"], "date": on.isoformat(), "kind": x["kind"], "why": why(x, on, _r), "pic": pic(x), "states": x.get("states", []), "colors": x["colors"], "look": x["look"], "calm": bool(x.get("calm")), "art": x["art"], "pat": x["pat"], **({"districts": x["districts"]} if x.get("districts") else {}), "hidden": x["id"] in hide})
+    return [out[k] for k in sorted(out)]
+
+
+# ---------------------------------------------------------------- the person
+def _need(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "festivalLooks"): raise HTTPException(404, "Not available")
+
+class Mine(BaseModel):
+    noFestivals: bool | None = None; mode: str | None = Field(None, pattern="^(" + "|".join(MODES) + ")$"); one: str | None = Field(None, max_length=40); home: str | None = Field(None, max_length=2)
+    hide: list[str] | None = Field(None, max_length=300); communities: list[str] | None = Field(None, max_length=60); district: str | None = Field(None, max_length=60); lang: str | None = Field(None, max_length=3)
+
+@router.get("/me/festivals")
+def my_festivals(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u); v, p, st = pack(db), mine(db, u.id), (u.state or "").upper(); d = today()
+    def scene(i): x = row(v, i); own = next((w for l in langs(v, st, p.get("lang") or "") if (w := shown_words(v, x, l))), None); return {"scene": x["scene"], "greet": x["greet"]["en"], **({"own": own} if own else {})}
+    return {"state": st, "now": current(db, u), "mine": {k: p[k] for k in Mine.model_fields if k in p}, "states": sorted(book()["langs"]), "communities": sorted({x["community"] for x in book()["festivals"] if x.get("community")}),
+            "pics": f"live-engine/{MARK}/fest/", "names": [[x["id"], x["name"], x.get("states", []), x["id"] in PICS, bool(x.get("calm"))] for x in book()["festivals"] if x["scene"] != "none"], "items": [{**x, **scene(x["id"])} for x in ahead(v, list(dict.fromkeys([st, *([p["home"]] if p.get("home") else [])])), d, hide=set(p.get("hide") or ()))[:80]]}
+
+@router.put("/me/festivals")
+def put_festivals(b: Mine, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
+    """Only what the person typed or tapped is kept; a community, a district or a language is never worked out about anyone."""
+    _need(db, u); new = {k: val for k, val in b.model_dump(exclude_unset=True).items()}; by = book()["by"]
+    if new.get("home") and not hit(new["home"], book()["langs"]): raise HTTPException(422, "Unknown state")
+    if any(i not in by for i in [*(new.get("hide") or []), *([new["one"]] if new.get("one") else [])]): raise HTTPException(422, "Unknown festival")
+    r = kv_lock(db, ME, u.id); v = dict(r.value or {}); was = set(v.get("hide") or ())
+    for k, val in new.items(): v.pop(k, None) if val in (None, "", []) else v.__setitem__(k, val.upper() if k == "home" else val)
+    r.value = v
+    for i in set(v.get("hide") or ()) - was: _count(db, i, "hidden")
+    db.commit(); return my_festivals(u, db)
+
+class One(BaseModel): id: str = Field(max_length=40)
+
+@router.post("/me/festivals/sticker")
+def sticker(b: One, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    """The scene of a festival, round, among the person's own stickers (social_more photoSticker): sent only when they tap it, and only where stickers may go."""
+    import os, secrets
+    import cv2, numpy as np
+    from . import render, storage
+    from .social_more import MOST_STICKERS, STICK, _kv, _stickers, need
+    _need(db, u); need(db, u, "photoSticker"); x = book()["by"].get(b.id)
+    if not x or b.id not in PICS or x.get("calm"): raise HTTPException(404, "No sticker for this day")
+    if len(_kv(db, STICK, u.id).get("ids") or []) >= MOST_STICKERS: raise HTTPException(409, f"Up to {MOST_STICKERS} stickers. Remove one first")
+    img = cv2.imdecode(np.frombuffer(PICS[b.id], np.uint8), cv2.IMREAD_COLOR); h, w = img.shape[:2]; img = cv2.resize(img[(h - w) // 2:(h + w) // 2], (512, 512), interpolation=cv2.INTER_CUBIC)
+    mask = np.zeros((512, 512), np.uint8); cv2.circle(mask, (256, 256), 252, 255, -1, cv2.LINE_AA); cv2.circle(img, (256, 256), 248, (255, 255, 255), 9, cv2.LINE_AA); tmp = os.path.join(render.media_dir(), f"stick-{secrets.token_hex(6)}.png")
+    if not cv2.imwrite(tmp, np.dstack([img, mask])): raise HTTPException(503, "Busy just now. Please try again in a moment")
+    new, url = render._new_media(db, u.id, tmp, "image", "image/png", "png", None); new.public = False; new.name = "sticker.png"; db.flush()
+    row_ = kv_lock(db, STICK, u.id); row_.value = {"ids": [new.id, *((row_.value or {}).get("ids") or [])][:MOST_STICKERS]}; _count(db, b.id, "sticker"); db.commit()
+    name = url.split("/")[-1]; storage.commit(os.path.join(render.media_dir(), name), name, "image/png"); return _stickers(db, u)[0]
+
+class Used(BaseModel): id: str = Field(max_length=40); what: str = Field(pattern="^(card|words|icon|poster)$")
+
+def _count(db: Session, i: str, what: str): r = kv_lock(db, "festival_use", i); r.value = {**(r.value or {}), what: (r.value or {}).get(what, 0) + 1}
+
+@router.post("/me/festivals/used")
+def used(b: Used, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
+    _need(db, u)
+    if b.id not in book()["by"]: raise HTTPException(422, "Unknown festival")
+    _count(db, b.id, b.what); db.commit(); return {"ok": True}      # a number for the festival, never who
+
+def _text(v: dict, who: str, lang: str) -> tuple[str, bool]:
+    """(the words, may they be shown). English comes checked; any other language waits for a named member of staff."""
+    own = ((v.get("texts") or {}).get(f"{who}|{lang}") or {}).get("text"); t = own or book()["texts"][who].get(lang, "")
+    return t, bool(t) and (lang == "en" or f"text:{who}|{lang}" in (v.get("okay") or {}))
+
+def words(v: dict, x: dict, st: str, name: str = "", lang: str = "") -> list[dict]:
+    out = []
+    for l in ("en", *langs(v, st, lang)):
+        g = shown_words(v, x, l)
+        for who in () if x.get("calm") else WHO:      # no greeting on a quiet day
+            t, ok = _text(v, who, l)
+            if g and ok: out.append({"who": who, "lang": l, "text": t.replace("{greeting}", g).replace("{festival}", x["name"]).replace("{name}", name or "LoopVib")})
+    return out
+
+@router.get("/me/festivals/words")
+def my_words(id: str = Query(max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u); v = pack(db)
+    if id not in book()["by"]: raise HTTPException(404, "Unknown festival")
+    return {"items": words(v, row(v, id), u.state or "", u.name or "", mine(db, u.id).get("lang") or "")}
+
+
+# ---------------------------------------------------------------- the admin
+def problems(v: dict, x: dict, d: dt.date) -> list[dict]:
+    """The check before a festival may show: what is wrong and how to mend it. `stop`: it does not show, or shows wrongly, until that is done."""
+    out = []; add = lambda what, fix, stop=False: out.append({"what": what, "fix": fix, "stop": stop})
+    if x["scene"] == "none": return out
+    if not any(on >= d for st in x.get("states") or [""] for y in (d.year, d.year + 1) for on, _r in days(v, x, st, y)): add("No confirmed day ahead", "Check the day in an official list and confirm it", True)
+    if bad := unreadable(x["look"]): add(f"Hard to read: {', '.join(bad[:3])}", "Choose a lighter light colour or a darker deep colour", True)
+    if x.get("calm") and x.get("fall"): add("A day of remembrance with falling shapes", "Set the effect to none", True)
+    if x.get("fall") not in (None, *FALLS): add("Unknown effect", "Choose one from the list", True)
+    if x.get("calm"): return [p for p in out if p["what"] == "No confirmed day ahead" or p["stop"]]      # on this day the app keeps its original look: no colours, words or effect to check
+    if wait := [l for l in x.get("check", ()) if l in x["greet"] and f"{x['id']}|{l}" not in (v.get("okay") or {})]: add(f"Words wait for a native speaker: {', '.join(wait)}", "Approve them after someone who speaks the language has read them")
+    if not x.get("calm") and (none := [s for s in x.get("states", []) if not any(shown_words(v, x, l) for l in langs(v, s))]): add(f"Only English is shown in {', '.join(none)}", "Add the greeting in the state's language")
+    return out
+
+def _all(v: dict) -> dict: return {k: v[k] for k in ("stop", "order", "off", "over", "dates", "texts", "okay", "hand") if k in v}
+
+def _save(db: Session, a: M.User, what: str, change) -> None:
+    """Every change of staff goes through here: the version before is kept, the settings are read afresh, the audit log says who and what."""
+    from .routes_config import bump
+    r = kv_lock(db, NS, "all"); was = dict(r.value or {}); now = json.loads(json.dumps(was)); change(now)
+    h = kv_lock(db, NS, "past"); items = (h.value or {}).get("items", []); n = (items[0]["v"] if items else 0) + 1
+    h.value = {"items": [{"v": n, "at": M.now_ms(), "by": a.handle, "what": what[:120], "value": _all(was)}, *items][:KEEP]}
+    r.value = _all(now); bump(db); audit(db, a.handle, "festival.looks", what[:300]); db.commit()
+
+@router.get("/admin/festivals")
+def admin_all(year: int = Query(0, ge=0, le=2100), a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    v, d = _by_id(pack(db)), today(); y = year or d.year; use = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "festival_use"))}; al = almanac(); past = db.get(M.KV, (NS, "past"))
+    sure = {(r["id"], r["date"][:4], s) for r in v["dates"] for s in r["states"] or [""]}
+    ask = [{**r, "states": r.get("states", []), **({"differ": o} if (o := differ().get((r["id"], r["date"], tuple(r.get("states", []))))) else {})} for r in al["rows"] if r["date"] >= d.isoformat() and not all((r["id"], r["date"][:4], s) in sure for s in r.get("states") or [""])]
+    items = []
+    for f in book()["festivals"]:
+        x = row(v, f["id"]); on = sorted({(z.isoformat(), tuple(r["states"]) if r else ()) for st in x.get("states") or ["", *{s for r in v["dates"] if r["id"] == x["id"] for s in r["states"]}] for z, r in days(v, x, st, y)})
+        items.append({**{k: x[k] for k in ("id", "name", "kind", "cls", "colors", "look", "scene", "art", "pat", "frame", "greet")}, "states": x.get("states", []), "fixed": x.get("day", ""), "months": x.get("months", []), "span": x.get("span", [0, 0]), "fall": x.get("fall", ""), "icon": x.get("icon", ""), "calm": bool(x.get("calm")),
+                      "districts": x.get("districts", []), "community": x.get("community", ""), "note": x.get("note", ""), "care": x.get("care", ""), "local": x.get("local", {}), "other": x.get("other", {}), "check": x.get("check", []), "on": f["id"] not in (v.get("off") or ()), "changed": f["id"] in (v.get("over") or {}), "days": [{"date": z, "states": list(s)} for z, s in on], "use": use.get(f["id"], {}), "problems": problems(v, x, d)})
+    how = dict(db.execute(select(M.KV.value["mode"].as_string().label("how"), func.count()).where(M.KV.ns == ME).group_by("how")).all())
+    return {"year": y, "stop": bool(v.get("stop")), "hand": h if (h := v.get("hand")) and h["date"] == d.isoformat() else None, "pics": f"live-engine/{MARK}/fest/", "order": v.get("order", []), "items": items, "ask": ask, "dates": v["dates"], "sources": al["sources"], "read": al["read"], "falls": FALLS, "langs": book()["langs"], "names": {x[0]: x[1] for x in STATES}, "okay": v.get("okay", {}),
+            "icons": sorted({x["icon"] for x in book()["festivals"] if x.get("icon")}), "texts": [{"who": w, "lang": l, "text": _text(v, w, l)[0], "ok": _text(v, w, l)[1]} for w, t in book()["texts"].items() for l in t], "modes": {str(k or "region"): n for k, n in how.items()},
+            "past": [{k: p[k] for k in ("v", "at", "by", "what")} for p in ((past.value or {}).get("items", []) if past else [])]}
+
+class Put(BaseModel): stop: bool | None = None; hand: str | None = Field(None, max_length=40); order: list[str] | None = Field(None, max_length=400); on: dict[str, bool] | None = None; over: dict[str, dict | None] | None = None
+
+def _over(i: str, o: dict) -> dict:
+    if bad := set(o) - EDIT: raise HTTPException(422, f"Can't change {sorted(bad)[0]}")
+    c, f, b = o.get("look"), o.get("fall"), book()["by"][i]
+    if c is not None and not (isinstance(c, list) and len(c) == 5 and all(isinstance(x, str) and HEX.match(x) for x in c)): raise HTTPException(422, "Five colours like #A8450A")
+    if c and (bad := unreadable(c)): raise HTTPException(422, f"Hard to read: {bad[0]}. Choose a lighter light colour or a darker deep colour.")
+    if f is not None and f not in FALLS: raise HTTPException(422, "Unknown effect")
+    if f and b.get("calm"): raise HTTPException(422, "A day of remembrance stays calm: no falling shapes")
+    if "states" in o and not (isinstance(o["states"], list) and all(isinstance(s, str) and hit(s, book()["langs"]) for s in o["states"])): raise HTTPException(422, "Unknown state")
+    if any(not isinstance(o.get(k, 0), int) or not 0 <= o.get(k, 0) <= 15 for k in ("before", "after")): raise HTTPException(422, "0 to 15 days")
+    if "greet" in o and not (isinstance(o["greet"], dict) and all(re.match(r"^[a-z]{2,3}$", k) and isinstance(t, str) and 1 <= len(t.strip()) <= 120 for k, t in o["greet"].items())): raise HTTPException(422, "A greeting has 1 to 120 letters")
+    if "icon" in o and not (isinstance(o["icon"], str) and re.match(r"^[A-Za-z]{0,30}$", o["icon"])): raise HTTPException(422, "Unknown icon")
+    return {**o, **({"states": [s.upper() for s in o["states"]]} if "states" in o else {})}
+
+def _known(*ids: str):
+    if bad := next((i for i in ids if i not in book()["by"]), None): raise HTTPException(422, f"Unknown festival: {bad[:40]}")
+
+@router.put("/admin/festivals")
+def admin_put(b: Put, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    _known(*(b.order or []), *(b.on or {}), *(b.over or {}), *([b.hand] if b.hand else []))
+    if b.hand and (book()["by"][b.hand].get("calm") or book()["by"][b.hand]["scene"] == "none"): raise HTTPException(422, "A quiet day keeps the original look")
+    over = {i: _over(i, o) if o else None for i, o in (b.over or {}).items()}
+    def change(v):
+        if b.stop is not None: v["stop"] = b.stop
+        if b.hand is not None: v.pop("hand", None); b.hand and v.__setitem__("hand", {"id": b.hand, "date": today().isoformat(), "by": a.handle})
+        if b.order is not None: v["order"] = list(dict.fromkeys(b.order))
+        if b.on: v["off"] = sorted((set(v.get("off") or ()) | {i for i, on in b.on.items() if not on}) - {i for i, on in b.on.items() if on})
+        for i, o in over.items(): v.setdefault("over", {}).pop(i, None) if o is None else v.setdefault("over", {}).__setitem__(i, {**v["over"].get(i, {}), **o})
+    _save(db, a, "; ".join(x for x in ("all stopped" if b.stop else "running" if b.stop is False else "", f"{b.hand} put on for today" if b.hand else "taken off" if b.hand == "" else "", "order" if b.order is not None else "", ", ".join(f"{i} {'on' if on else 'off'}" for i, on in (b.on or {}).items()), "changed " + ", ".join(over) if over else "") if x), change)
+    return admin_all(0, a, db)
+
+class DateRow(BaseModel): id: str = Field(max_length=40); date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); states: list[str] = Field(default_factory=list, max_length=40); source: str = Field("", max_length=300)
+class Dates(BaseModel): rows: list[DateRow] = Field(default_factory=list, max_length=400); src: str | None = Field(None, max_length=20); year: int | None = None; drop: list[DateRow] = Field(default_factory=list, max_length=400)
+
+@router.post("/admin/festivals/dates")
+def admin_dates(b: Dates, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """Confirms days: one by one, moved, for some states only, or all of one source. The name is the one signed in, never typed."""
+    al, d = almanac(), today(); rows = [r.model_dump() for r in b.rows]
+    if b.src:
+        if b.src not in al["sources"]: raise HTTPException(422, "Unknown source")
+        rows += [{"id": r["id"], "date": r["date"], "states": r.get("states", []), "source": al["sources"][b.src]["name"]} for r in al["rows"] if r["src"] == b.src and r["date"] >= d.isoformat() and (not b.year or r["date"][:4] == str(b.year)) and (r["id"], r["date"], tuple(r.get("states", []))) not in differ()]      # days the lists do not agree on are left for one decision each
+    _known(*(r["id"] for r in rows), *(r.id for r in b.drop))
+    for r in rows:
+        on = _day(r["date"])
+        if not on or not d - dt.timedelta(1) <= on <= d + dt.timedelta(800): raise HTTPException(422, f"Choose a real day in the next two years: {r['date']}")
+        if any(not hit(s, book()["langs"]) for s in r["states"]): raise HTTPException(422, "Unknown state")
+        if len(r["source"].strip()) < 4: raise HTTPException(422, "Say where you checked the day")
+    if not rows and not b.drop: raise HTTPException(422, "Nothing to save")
+    def change(v):
+        gone = {(r.id, r.date, tuple(sorted(r.states))) for r in b.drop}; new = [{**r, "states": sorted({s.upper() for s in r["states"]}), "source": r["source"].strip(), "by": a.handle, "at": M.now_ms()} for r in rows]
+        have = {(r["id"], r["date"][:4], tuple(r["states"])) for r in new}
+        v["dates"] = sorted([r for r in v.get("dates") or [] if r["date"] >= (d - dt.timedelta(60)).isoformat() and (r["id"], r["date"], tuple(sorted(r["states"]))) not in gone and (r["id"], r["date"][:4], tuple(r["states"])) not in have] + new, key=lambda r: r["date"])
+    _save(db, a, f"{len(rows)} days confirmed{' from ' + b.src if b.src else ''}, {len(b.drop)} taken back: " + ", ".join(f"{r['id']} {r['date']}" for r in rows[:6]), change)
+    return admin_all(0, a, db)
+
+class Words(BaseModel): ids: list[str] | None = Field(None, max_length=400); id: str | None = Field(None, max_length=40); who: str | None = Field(None, max_length=20); lang: str = Field(pattern="^[a-z]{2,3}$"); text: str | None = Field(None, max_length=300); ok: bool = True
+
+@router.post("/admin/festivals/words")
+def admin_words(b: Words, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """A greeting (id) or a ready text (who): changed, and approved by the one signed in after a native speaker read it."""
+    if b.ids:      # one who speaks the language read the list: all of these greetings at once
+        _known(*b.ids); by, have = pack(db), [i for i in dict.fromkeys(b.ids)]; have = [i for i in have if b.lang in row(by, i)["greet"]]
+        def many(v):
+            for i in have: v.setdefault("okay", {}).pop(f"{i}|{b.lang}", None); b.ok and v["okay"].__setitem__(f"{i}|{b.lang}", {"by": a.handle, "at": M.now_ms()})
+        if not have: raise HTTPException(422, "None of these has words in that language")
+        _save(db, a, f"{len(have)} greetings in {b.lang} {'approved' if b.ok else 'taken back'}", many); return admin_all(0, a, db)
+    if bool(b.id) == bool(b.who) or b.who and b.who not in book()["texts"]: raise HTTPException(422, "Name a festival or a kind of text")
+    if b.id: _known(b.id)
+    t = (b.text or "").strip()
+    if b.who and t and "{greeting}" not in t: raise HTTPException(422, "Keep {greeting} in the text")
+    key = f"{b.id}|{b.lang}" if b.id else f"text:{b.who}|{b.lang}"
+    if not t and not (b.lang in row(pack(db), b.id)["greet"] if b.id else book()["texts"][b.who].get(b.lang)): raise HTTPException(422, "Type the words first")
+    def change(v):
+        if t and b.id: o = v.setdefault("over", {}).setdefault(b.id, {}); o["greet"] = {**o.get("greet", {}), b.lang: t[:120]}
+        if t and b.who: v.setdefault("texts", {})[f"{b.who}|{b.lang}"] = {"text": t}
+        v.setdefault("okay", {}).pop(key, None)
+        if b.ok: v["okay"][key] = {"by": a.handle, "at": M.now_ms()}
+    _save(db, a, f"words {key} {'approved' if b.ok else 'taken back'}", change); return admin_all(0, a, db)
+
+@router.post("/admin/festivals/back/{n}")
+def admin_back(n: int, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (NS, "past")); p = next((x for x in ((r.value or {}).get("items", []) if r else []) if x["v"] == n), None)
+    if not p: raise HTTPException(404, "That version is not kept any more")
+    def change(v): v.clear(); v.update(p["value"])
+    _save(db, a, f"back to the version before: {p['what']}", change); return admin_all(0, a, db)
+
+@router.get("/admin/festivals/see")
+def admin_see(day: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$"), state: str = Query("", max_length=2), lang: str = Query("", max_length=3), a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """What a person of that state sees on that day, with the days staff still have to confirm (`ask`) told apart. Changes nothing."""
+    d = _day(day)
+    if not d: raise HTTPException(422, "Not a day")
+    v = pack(db); seen = person(v, {"lang": lang} if lang else {}, state.upper(), d)
+    return {"look": seen, "words": words(v, row(v, seen["id"]), state, "", lang) if seen else [], "ask": [{**r, "name": book()["by"][r["id"]]["name"]} for r in almanac()["rows"] if r["date"] == day and (not r.get("states") or hit(state, r["states"])) and (not (s := book()["by"][r["id"]].get("states")) or hit(state, s))]}
+
+
+# ---------------------------------------------------------------- RAJI: only while it is on; it tells and suggests, it never switches anything
+ASK = re.compile(r"\b(which|what|when|next|coming)\b.*\bfestivals?\b|\bfestivals?\b.*\b(next|coming|near)\b", re.I); CARD = re.compile(r"\bfestival (card|scene|greeting)\b", re.I)
+def raji_ask(db: Session, u: M.User, text: str) -> dict | None:
+    from .realtime import feature
+    if not (CARD.search(text) or ASK.search(text)) or not feature(db, u, "festivalLooks"): return None
+    now = current(db, u)
+    if CARD.search(text): return {"say": f"Here is the festival card{' for ' + now['name'] if now else ''}. You choose what to do with it.", "open": "Engines", "params": {"kind": "festivalScene"}} if feature(db, u, "festivalScene") else None
+    p = mine(db, u.id); rows = [x for x in ahead(pack(db), [(u.state or "").upper(), *([p["home"]] if p.get("home") else [])], today(), hide=set(p.get("hide") or ())) if not x["hidden"]]
+    say = lambda x: f"{x['name']} on {_day(x['date']).strftime('%-d %B')}"
+    return {"say": (f"Today is {now['name']}. " if now else "") + (f"Next: {'; '.join(map(say, [r for r in rows if not now or r['id'] != now['id']][:3]))}." if rows else "No confirmed festival day is coming up in the list."), "open": "FestivalDays"}

@@ -6337,5 +6337,7 @@
   "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."},
   "fareWave": {"name": "Busy hours as a wave", "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."},
   "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
-  "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."}
+  "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
+  "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
+  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."}
 }

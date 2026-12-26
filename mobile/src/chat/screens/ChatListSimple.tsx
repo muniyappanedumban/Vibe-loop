@@ -37,7 +37,7 @@ import { ConvRow, SignInNeeded } from './Chats';
 import { NightTop, useNight } from '../night/NightKit';
 import { HushRaji } from '../night/HushRaji';
 import { ElderOffer } from '../ElderMode';
-import { SeasonCard } from '../NextParts';
+import { SeasonCard } from '../NextParts'; import { FestivalDay } from '../../components/FestivalDay';
 
 const K = 'app.chat.screens.ChatListSimple.';
 const PAGE = 30;
@@ -104,7 +104,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
               onOpen={id => navigation.navigate('ChatRoom', { id })} />
           : <CTop title={title} sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : undefined} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
         {side === 'hush' && !back ? <HushRaji navigation={navigation} /> : null}
-        {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><SeasonCard /><BackupNudge navigation={navigation} /></> : null}
+        {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><FestivalDay side="hush" /><SeasonCard /><BackupNudge navigation={navigation} /></> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
         {!back && !q ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.md }}>
           {([['all', $t(K + 'all', 'All')], ['unread', $t(K + 'unread', 'Unread')], ['groups', $t(K + 'groups', 'Groups')]] as const).map(([k, l]) => <CChip key={k} label={l} active={f === k} onPress={() => setF(k)} />)}
