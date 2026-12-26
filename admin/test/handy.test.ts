@@ -7,6 +7,7 @@ test('the panel and the app have the same book; only desk.ts is the panel’s ow
   const app = readdirSync(at('../../mobile/src/handy/lib')).sort(), here = readdirSync(at('../src/handy/lib')).filter(f => f !== 'desk.ts').sort();
   assert.deepEqual(here, app); for (const f of app) assert.equal(read(`../src/handy/lib/${f}`), read(`../../mobile/src/handy/lib/${f}`), `${f}: copy it again from mobile/src/handy/lib`);
 });
+test('numbers are written by the app’s own file, copied here as it is (mobile/src/lib/locale.ts)', () => assert.equal(read('../src/lib/locale.ts'), read('../../mobile/src/lib/locale.ts')));
 test('240 answers in 24 sections of ten, 138 of them new to people', () => {
   assert.equal(BOOK.length, 240); assert.equal(byId.size, 240); const n = new Map<string, number>(); BOOK.forEach(x => n.set(x.sec, (n.get(x.sec) ?? 0) + 1)); assert.equal(n.size, 24); assert.ok([...n.values()].every(x => x === 10)); assert.equal(BOOK.filter(x => x.uniq).length, 138);
 });

@@ -1,6 +1,7 @@
 // Help in the Shop (owner's yes, 26 Dec 2026; every one OFF): what this person nearly always takes and forgot today, how heavy the things are to carry, whether a
 // size runs small, and what is missing in an address. Their own last orders and the reviews are read; everything is worked out on the phone.
 import React, { useEffect, useMemo, useState } from 'react';
+import { num } from '../../lib/locale';
 import { Text } from 'react-native';
 import { online, useSession } from '../../lib/api';
 import { t as $t } from '../../lib/config';
@@ -13,7 +14,6 @@ import { Strip } from './Strip';
 
 const K = 'app.handy.live.', TEN = 600_000;
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
-const num = (x: number) => x.toLocaleString('en-IN', { maximumFractionDigits: 1 });
 
 type Had = { id: string; name: string; variantId: string | null };
 let old: { who: string | null; at: number; baskets: Had[][] } = { who: null, at: 0, baskets: [] };
@@ -34,7 +34,7 @@ export function ForgotSomething({ parts, busy, onAdd, navigation }: { parts: Car
 export function CarryHelp({ p, bring, navigation }: { p: CartPart; bring?: () => unknown; navigation: any }) {
   const on = useHandy('shop-can-i-carry-it') && p.way === 'collect'; if (!on) return null;
   const kg = p.lines.reduce((s, l) => s + kgIn(`${l.name} ${l.variant ?? ''}`) * l.qty, 0), foot = canCarry(1, 'On foot'), two = canCarry(1, 'Scooter'); if (kg <= foot) return null;
-  return <Strip key={kg > two ? 'car' : 'two'} id="shop-can-i-carry-it" icon="archive" navigation={navigation} big={fill($t(K + 'carry', 'About {kg} kg to carry'), { kg: num(kg) })} sub={kg > two ? $t(K + 'carry_car', 'That is too much for a scooter. Take a car, or let it be brought.') : $t(K + 'carry_two', 'That is a lot on foot. Take a scooter, or let it be brought.')}
+  return <Strip key={kg > two ? 'car' : 'two'} id="shop-can-i-carry-it" icon="archive" navigation={navigation} big={fill($t(K + 'carry', 'About {kg} kg to carry'), { kg: num(kg, 1) })} sub={kg > two ? $t(K + 'carry_car', 'That is too much for a scooter. Take a car, or let it be brought.') : $t(K + 'carry_two', 'That is a lot on foot. Take a scooter, or let it be brought.')}
     acts={bring ? [{ label: $t(K + 'carry_bring', 'Let it be brought'), main: true, on: bring }] : undefined} />;
 }
 const SIZE = /^(xxs|xs|s|m|l|xl|xxl|xxxl|[2-9]xl|(uk|eu|us)?\s*\d{1,2}(\.5)?|small|medium|large)\b/i;

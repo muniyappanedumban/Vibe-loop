@@ -7,6 +7,7 @@ import { Field } from '../../components/UI';
 import { call, online } from '../../lib/api';
 import { t as $t } from '../../lib/config';
 import { flash } from '../../lib/flash';
+import { num } from '../../lib/locale';
 import type { Source } from '../../lib/rajiTrust';
 import { C, S, T } from '../../theme/tokens';
 import { clashes, handNote, privateBits, splitAsk, strength, sumsIn, sureOf, TRUST, yesInRow } from '../lib/core';
@@ -24,7 +25,7 @@ export function AnswerMarks({ l, ink, soft }: { l: { text: string; sources?: Sou
   const word = !s ? '' : l.agree === false || s.step === 0 ? $t(K + 'sure_0', 'Only a guess') : s.step === 1 ? $t(K + 'sure_1', 'Not very sure') : $t(K + 'sure_2', 'Quite sure');
   const why = !s ? '' : l.agree === false ? $t(K + 'sure_differ', 'the sources do not agree') : fill(n > 1 ? $t(K + 'sure_many', '{n} sources say the same') : $t(K + 'sure_one', 'one source'), { n }) + (s.days === null ? '' : ', ' + (s.days < 1 ? $t(K + 'sure_today', 'from today') : fill($t(K + 'sure_days', 'the newest is {d} days old'), { d: s.days })));
   return <View style={{ marginTop: S.xs }}>{s ? <Text style={[T.small, { color: soft }]}><Text style={{ fontWeight: '700', color: ink }}>{word}</Text>{`: ${why}`}</Text> : null}
-    {bad.map(x => <Text key={x.said} accessibilityLiveRegion="polite" style={[T.small, { color: C.pink, fontWeight: '700' }]}>{fill($t(K + 'sum_bad', 'Please check: {x}. Worked out again it is {r}.'), { x: x.said, r: x.right.toLocaleString('en-IN') })}</Text>)}
+    {bad.map(x => <Text key={x.said} accessibilityLiveRegion="polite" style={[T.small, { color: C.pink, fontWeight: '700' }]}>{fill($t(K + 'sum_bad', 'Please check: {x}. Worked out again it is {r}.'), { x: x.said, r: num(x.right, 3) })}</Text>)}
     {sums.length && !bad.length ? <Text style={[T.small, { color: soft }]}>{$t(K + 'sum_ok', 'Sums worked out twice: right')}</Text> : null}</View>;
 }
 

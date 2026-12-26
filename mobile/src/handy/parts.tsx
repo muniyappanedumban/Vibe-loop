@@ -1,4 +1,5 @@
 // The pieces of an answer: its boxes, the answer itself, bars, a list and a small drawing. All in the look the person chose.
+import { num } from '../lib/locale';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -41,7 +42,7 @@ export function Box({ x, i, v, onChange }: { x: Handy; i: Inp; v: any; onChange:
   if (i.type === 'col') return <View style={{ gap: S.xs }}><Text style={T.small}>{label}</Text><View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{[...new Set([String(i.def), ...SWATCH])].map(c => <Pressable key={c} accessibilityRole="radio" accessibilityLabel={`${label} ${c}`} accessibilityState={{ checked: v === c }} aria-checked={v === c} onPress={() => onChange(c)} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: v === c ? 4 : 1, borderColor: v === c ? C.violet : C.line, backgroundColor: c }} />)}</View></View>;
   if (i.type === 't') return <Field label={label} value={String(v)} onChangeText={onChange} maxLength={2000} multiline={String(i.def).length > 34} autoCorrect={false} />;
   const lo = i.min!, hi = i.max!, st = i.step ?? 1, n = Number(v), fit = (q: number) => +Math.min(hi, Math.max(lo, Math.round(q / st) * st)).toFixed(4);
-  return <View><LevelBar label={label} value={Math.round(((n - lo) / (hi - lo || 1)) * 100)} text={n.toLocaleString('en-IN')} onChange={p => onChange(p <= 0 ? lo : p >= 100 ? hi : fit(lo + ((hi - lo) * p) / 100))} />
+  return <View><LevelBar label={label} value={Math.round(((n - lo) / (hi - lo || 1)) * 100)} text={num(n, 3)} onChange={p => onChange(p <= 0 ? lo : p >= 100 ? hi : fit(lo + ((hi - lo) * p) / 100))} />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Step name="−" label={$t(K + 'less', 'Less')} onPress={() => onChange(fit(n - st))} /><View style={{ flex: 1 }}><NumberBox label={label} v={n} lo={lo} hi={hi} onChange={onChange} /></View><Step name="+" label={$t(K + 'more', 'More')} onPress={() => onChange(fit(n + st))} /></View></View>;
 }
 /** A number typed by hand: kept as typed until it is left, then put inside the limits. */
