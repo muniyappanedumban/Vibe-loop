@@ -231,6 +231,12 @@ export const NUMBER_HELP: Record<string, Record<string, string>> = {
     'Blocked today': 'What the safety rules stopped by themselves since midnight, India time.',
     'Appeals': 'Appeals against a decision that wait for an answer.',
   },
+  chatmoods: {
+    'Mood emoji live': 'Pictures people can choose now. A mood, shade or pattern that is off below takes its pictures away.',
+    'Chat icons': 'Small icons people can put into a message, beside the mood emoji.',
+    'Standard emoji': 'Ordinary emoji people can choose now. Groups that are off below are left out.',
+    'Effects on': 'Send effects that are switched on below, of all there are.',
+  },
   callsdesk: {
     'Going on now': 'Group calls that are open now.',
     'Started': 'Group calls that began in the last 24 hours.',

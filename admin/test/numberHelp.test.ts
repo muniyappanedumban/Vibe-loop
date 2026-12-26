@@ -11,7 +11,7 @@ const files = ['App.tsx', ...readdirSync(new URL('../src/pages', import.meta.url
 const PAGE: Record<string, string> = {
   DashPeriods: 'dashboard', MoneyNowCard: 'dashboard', Dashboard: 'dashboard', Moderation: 'moderation', Revenue: 'revenue', Features: 'features', SmsStatus: 'otp', OtpPage: 'otp', IdentityPage: 'identity', ChatPage: 'chat',
   CashFlowPage: 'cashflow', RealtimePage: 'realtime', ReconPage: 'recon', AnalyticsPage: 'analytics', RenderPage: 'render', FinancePage: 'finance', PushPage: 'push', E2eePage: 'e2ee', SpeakUpPage: 'speakup',
-  'pages/AdsDesk.tsx': 'adsdesk', 'pages/BiPage.tsx': 'bi', 'pages/Figures.tsx': 'bi', 'pages/EarnBooks.tsx': 'earn', 'pages/FinanceLedger.tsx': 'finance', 'pages/FsiAnalytics.tsx': 'feedsearch', 'pages/JoiningFees.tsx': 'joinfees',
+  'pages/AdsDesk.tsx': 'adsdesk', 'pages/BiPage.tsx': 'bi', 'pages/ChatMoodDesk.tsx': 'chatmoods', 'pages/Figures.tsx': 'bi', 'pages/EarnBooks.tsx': 'earn', 'pages/FinanceLedger.tsx': 'finance', 'pages/FsiAnalytics.tsx': 'feedsearch', 'pages/JoiningFees.tsx': 'joinfees',
   'pages/MyDay.tsx': 'myday', 'pages/OpsCentre.tsx': 'pulse', 'pages/PeopleDesk.tsx': 'peopledesk', 'pages/ReachOverview.tsx': 'reach', 'pages/RjiAi.tsx': 'rjiai', 'pages/SafetyDesk.tsx': 'safetydesk', 'pages/SmallCards.tsx': 'callsdesk',
   'pages/SubscriptionsDesk.tsx': 'subsdesk', 'pages/SupportDesk.tsx': 'supportdesk', 'pages/SystemCheck.tsx': 'systemcheck', 'pages/WorkPricing.tsx': 'workpricing',
 };
