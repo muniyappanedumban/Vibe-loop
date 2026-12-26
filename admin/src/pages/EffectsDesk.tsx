@@ -6,6 +6,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { ToolKit } from './ToolKit';
 import '../effects.css';
 
 type Fam = { key: string; name: string; group: string; play: string; ms: number; it?: number; heavy: boolean; d3?: boolean; ov?: string; web?: string | null; touch?: boolean; linear?: boolean };
@@ -39,7 +40,8 @@ export function Tile({ f, preset, speed = 1, strength = 1, axes }: { f: Fam; pre
 const tri = (v: boolean | undefined) => (v === true ? 'on' : v === false ? 'off' : 'inherit');
 const fromTri = (s: string) => (s === 'on' ? true : s === 'off' ? false : null);     // null: back to the group
 
-export function EffectsDesk() {
+export const EffectsDesk = () => <><ToolKit /><EffectsBody /></>;
+function EffectsBody() {
   const { Card, ApiErr } = KIT;
   const [layer, setLayer] = useState('base');
   const desk = useApi<Desk>(`/admin/effects?layer=${encodeURIComponent(layer)}`);
