@@ -1,7 +1,7 @@
 /* Level rewards, milestones and season campaigns for creators (backend creator_rewards.py; switches creatorLevels, creatorMilestones, creatorSeasons, OFF).
    Nothing is filled in. An amount needs a budget made in Creators' income, and a new or changed amount waits for a second person. */
 import { useState } from 'react';
-import { KIT } from '../App';
+import { KIT, useMay } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
@@ -15,7 +15,8 @@ const fresh = (p: Part, ids: string[]): Item => { let n = 1; while (ids.includes
 const list = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 
 export function CreatorRewardsCard() {
-  const { Card, Pill } = KIT; const r = useApi<Plan>('/admin/creator-rewards'); const [draft, setDraft] = useState<Plan | null>(null); const [reason, setReason] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const { Card, Pill } = KIT; const see = useMay()('income_rules.read'); const r = useApi<Plan>(see ? '/admin/creator-rewards' : null); const [draft, setDraft] = useState<Plan | null>(null); const [reason, setReason] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  if (!see) return null;
   if (!r.data) return <Card title="Creator rewards">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   const d = draft ?? r.data; const ids = (['levels', 'milestones', 'seasons'] as Part[]).flatMap(p => d[p].map(x => x.id));
   const put = (p: Part, i: number, x: Partial<Item>) => setDraft({ ...d, [p]: d[p].map((o, n) => n === i ? { ...o, ...x } : o) });

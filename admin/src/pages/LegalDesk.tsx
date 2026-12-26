@@ -1,6 +1,6 @@
 /* Business name, document versions, policy drafts (backend/app/legal_drafts.py, legal_versions.py) and the limits for a price on reusing a post (content_licence.py). GET/PUT /admin/legal (a second finance person approves the name); GET /admin/privacy/consents/stats, PUT /admin/legal/versions. */
 import { useState } from 'react';
-import { KIT } from '../App';
+import { KIT, useMay } from '../App';
 import { ApprovalPending, api, useApi } from '../api';
 
 type Stats = { versions: Record<string, string>; rows: { document: string; version: string; accepted: boolean; users: number }[] };
@@ -11,16 +11,16 @@ const STATE: Record<string, string> = { asked: 'waiting for the author', agreed:
 const say = (e: unknown) => e instanceof ApprovalPending ? `${e.message} Nothing has changed yet.` : e instanceof Error ? e.message : String(e);
 
 export function LegalDesk() {
-  const { Card, ApiErr } = KIT; const name = useApi<{ businessName: string }>('/admin/legal'); const docs = useApi<Stats>('/admin/privacy/consents/stats'); const me = useApi<{ perms: string[] }>('/admin/me/permissions');
+  const { Card, ApiErr } = KIT; const seeName = useMay()('config.read'); const name = useApi<{ businessName: string }>(seeName ? '/admin/legal' : null); const docs = useApi<Stats>('/admin/privacy/consents/stats'); const me = useApi<{ perms: string[] }>('/admin/me/permissions');
   const [nm, setNm] = useState<string | null>(null); const [ver, setVer] = useState<Record<string, string>>({}); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ at: 'name' | 'docs'; text: string } | null>(null);
   const can = (p: string) => !!me.data?.perms.includes(p);
   const run = async (at: 'name' | 'docs', f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); setMsg({ at, text: 'Saved successfully.' }); setNm(null); setVer({}); } catch (e) { setMsg({ at, text: say(e) }); } finally { setBusy(false); setSure(false); name.reload(); docs.reload(); } };
   const v = nm ?? name.data?.businessName ?? ''; const changed = Object.fromEntries(Object.entries(ver).filter(([k, x]) => x.trim() && x.trim() !== docs.data?.versions[k]).map(([k, x]) => [k, x.trim()]));
   return <div className="grid">
-    <Card title="Business name"><p className="note">Shown on the legal, contact and complaint pages. A second finance person approves a change.</p>
+    {seeName ? <Card title="Business name"><p className="note">Shown on the legal, contact and complaint pages. A second finance person approves a change.</p>
       {name.error ? <ApiErr msg={name.error} off={name.off} retry={name.reload} /> : !name.data ? <p className="muted" role="status">Loading…</p> : <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Registered business name" className="grow" maxLength={120} disabled={!can('finance.write')} value={v} onChange={e => setNm(e.target.value)} />
         {can('finance.write') ? <button className="btn sm" disabled={busy || v.trim().length < 2 || v.trim() === name.data.businessName} onClick={() => run('name', () => api('/admin/legal', { method: 'PUT', body: { businessName: v.trim() } }))}>Ask for the change</button> : null}</div>}
-      {msg?.at === 'name' ? <p className="small" role="status">{msg.text}</p> : null}</Card>
+      {msg?.at === 'name' ? <p className="small" role="status">{msg.text}</p> : null}</Card> : null}
     <Card title="Document versions"><p className="note">With a new version of the Terms or the Privacy policy, people are asked again. Marketing and voice are their own choice.</p>
       {docs.error ? <ApiErr msg={docs.error} off={docs.off} retry={docs.reload} /> : !docs.data ? <p className="muted" role="status">Loading…</p> : <table><thead><tr><th>Document</th><th>Version</th><th className="num">Agreed to it</th><th className="num">Said no</th></tr></thead><tbody>
         {Object.entries(docs.data.versions).map(([k, cur]) => { const n = (a: boolean) => docs.data!.rows.find(r => r.document === k && r.version === cur && r.accepted === a)?.users ?? 0;

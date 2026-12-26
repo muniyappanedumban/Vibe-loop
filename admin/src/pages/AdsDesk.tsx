@@ -3,7 +3,7 @@
 import { AdsPlusCard, MarketingCard, SeasonTipsCard, WebAdsCard, NextAdsCard } from './NextAdsCards';
 import { useState } from 'react';
 import { WhichAd } from './StaffTools';
-import { KIT } from '../App';
+import { KIT, useMay } from '../App';
 import { api, useApi, API_URL } from '../api';
 import { Off } from '../TurnOn';
 import { AdRefund } from './AdRefund';
@@ -50,17 +50,17 @@ function AdFiles({ x, ok, set }: { x: Cr; ok: string[]; set: (l: string[]) => vo
 const Looks = ({ l }: { l?: string[] }) => l?.length ? <div className="small"><b>Look at this:</b> {l.join('; ')}</div> : null;
 
 export function AdsDesk() {
-  const { Card, Pill, Kpi } = KIT; const first = useUrgentFirst('ads'), firstFile = useUrgentFirst('adpictures');
-  const [tab, setTab] = useState<'campaigns' | 'creatives' | 'advertisers'>('campaigns');
+  const { Card, Pill, Kpi } = KIT; const first = useUrgentFirst('ads'), firstFile = useUrgentFirst('adpictures'); const see = useMay()('adreview.read');      // finance staff come here for advertisers and prices: the review itself isn't asked for
+  const [tab, setTab] = useState<'campaigns' | 'creatives' | 'advertisers'>(see ? 'campaigns' : 'advertisers');
   const [cst, setCst] = useState('pending'); const [ast, setAst] = useState('pending');
-  const cmps = useApi<Cmp[]>(`/admin/ad-review/queue?view=${cst}`);
-  const all = useApi<Cmp[]>('/admin/ad-campaigns');
+  const cmps = useApi<Cmp[]>(see ? `/admin/ad-review/queue?view=${cst}` : null);
+  const all = useApi<Cmp[]>(see ? '/admin/ad-campaigns' : null);
   const [seen, setSeen] = useState<Record<string, string[]>>({});      // the pages of a story staff said yes to
   const crs = useApi<{ creatives: Cr[] }>(tab === 'creatives' ? '/admin/ad-review/creatives' : null);
   const advs = useApi<Adv[]>(tab === 'advertisers' ? `/admin/advertisers${ast !== 'all' ? `?status=${ast}` : ''}` : null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const run = async (id: string, fn: () => Promise<unknown>, done: string, reload: () => void) => { setBusy(id); setMsg(null); try { await fn(); setMsg(done); reload(); all.reload(); } catch (e) { setMsg((e as Error).message); if ((e as { status?: number }).status === 409) reload(); /* it changed meanwhile: show what it is now */ } finally { setBusy(null); } };
-  const meta = useApi<{ reasonCodes: Record<string, string>; secondApprovalAbove: number | null; moreDays?: boolean }>('/admin/ad-review/meta'); const [more, setMore] = useState<Record<string, string>>({});      // days staff add to an ad (adsMoreDays, OFF)
+  const meta = useApi<{ reasonCodes: Record<string, string>; secondApprovalAbove: number | null; moreDays?: boolean }>(see ? '/admin/ad-review/meta' : null); const [more, setMore] = useState<Record<string, string>>({});      // days staff add to an ad (adsMoreDays, OFF)
   const [code, setCode] = useState<Record<string, string>>({}); const [edit, setEdit] = useState<{ id: string; name: string; title: string; body: string } | null>(null); const [lim, setLim] = useState<string | null>(null);
   const why = (id: string) => ({ code: code[id] ?? 'other', reason: (note[id] ?? '').trim() }); const needWhy = (id: string) => why(id).reason.length < 5;
   const act = (c: Cmp, what: string, done: string, body: object = {}, method = 'POST') => run(c.id, () => api(`/admin/campaigns/${c.id}/${what}`, { method, body }).then(() => setEdit(null)), done, cmps.reload);
@@ -83,7 +83,7 @@ export function AdsDesk() {
         </div>
         <p className="muted small">Spend is recognised as revenue when delivered (not at top-up). Monthly invoices: Finance → Refunds / invoices run.</p>
       </Card> : null}
-      <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).filter(t => fin || t !== 'advertisers').map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} aria-pressed={tab === t} onClick={() => setTab(t)}>{codeWord(t)}</button>)}</div>}>
+      <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).filter(t => t === 'advertisers' ? fin : see).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} aria-pressed={tab === t} onClick={() => setTab(t)}>{codeWord(t)}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}
         {tab === 'campaigns' ? (<>
           <div className="row mt">{['pending', 'active', 'approved', 'paused', 'changes', 'rejected', 'held', 'mine', 'archived', 'all'].map(s => <button key={s} className={'btn sm ' + (cst === s ? 'prism' : 'ghost')} aria-pressed={cst === s} onClick={() => setCst(s)}>{codeWord(s)}</button>)}</div>
