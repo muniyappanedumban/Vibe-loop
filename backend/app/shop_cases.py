@@ -145,7 +145,7 @@ def may_see(db: Session, me: M.User, ref: str) -> bool:
     if c is None: return False
     if me.id == c.person_id: return ref == cid and not is_note(c)
     if "shop_help.read" not in user_perms(db, me): return False
-    w = who_of(db, c.about, c.about_id); p = w[2] if w else {"state": None, "district": None}; return SA.where_of(db, me).covers(p["state"], p["district"])
+    w = who_of(db, c.about, c.about_id); p = w[2] if w else {"state": None, "district": None}; near = SA.where_of(db, me); return near.opens("warnings") and near.covers(p["state"], p["district"])
 
 def _link(db: Session, viewer: str, url: str) -> str:
     from .media_scope import _mid, viewer_links

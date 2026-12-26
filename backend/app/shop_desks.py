@@ -151,9 +151,9 @@ def find(db: Session, a: M.User, q: str) -> list[dict]:
     """Stores and products for the search of the whole panel: what this person may open on the Shop page, in their places only."""
     if len(q.strip()) < 2 or not SA._may(db, a, "shop_stores"): return []
     w = SA.where_of(db, a); f = w.sql(ST.state_code, ST.district); near = [f] if f is not None else []; opened = SA.live(db); out = []
-    if SA._shown(db, SA.DESKS["sellers"], opened):
+    if w.opens("sellers") and SA._shown(db, SA.DESKS["sellers"], opened):
         out += [{"desk": "sellers", "id": s.id, "title": s.name, "sub": f"Store, {s.town or 'no place yet'}", "state": s.state} for s in db.scalars(select(ST).where(ST.state != "draft", or_(ST.name.icontains(q.strip(), autoescape=True), ST.id == q.strip()), *near).order_by(ST.name, ST.id).limit(10))]
-    if SA._shown(db, SA.DESKS["products"], opened):
+    if w.opens("products") and SA._shown(db, SA.DESKS["products"], opened):
         out += [{"desk": "products", "id": i.product_id, "title": p.title, "sub": f"Product of {s.name}", "state": i.state} for i, p, s in db.execute(select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id)
                 .where(I.state != "draft", or_(and_(*(I.find.contains(x, autoescape=True) for x in q.lower().split()[:6])), I.product_id == q.strip()), *near).order_by(I.sold.desc(), I.product_id).limit(10))]
     return out

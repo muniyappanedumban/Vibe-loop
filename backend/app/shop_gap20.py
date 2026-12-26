@@ -143,7 +143,7 @@ def _since(days: int) -> int: return M.now_ms() - days * 86_400_000
 def reconcile(sid: str, days: int = Query(7, ge=1, le=90), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     _desk(db, a)
     s = db.get(S.ShopStore, sid); w = SA.where_of(db, a)
-    if not s or not w.covers(s.state_code, s.district): raise HTTPException(404, "Not found")
+    if not s or not w.covers(s.state_code, s.district) or not w.takes(s): raise HTTPException(404, "Not found")
     rows = []
     for p in db.scalars(select(S.ShopOrderPart).where(S.ShopOrderPart.store_id == sid, S.ShopOrderPart.at >= _since(days))):
         o = db.get(S.ShopOrder, p.order_id); q = p.quote or {}
