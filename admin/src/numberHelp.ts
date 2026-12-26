@@ -9,6 +9,9 @@ const TICKETS = { Open: 'Tickets nobody has taken up yet.', Reviewing: 'Tickets 
 export const NUMBER_HELP: Record<string, Record<string, string>> = {
   dashboard: {
     'Money from ads': 'What advertisers paid into their ad balance in this time. Test payments are left out.',
+    'What LoopVib earned': 'Its own sales in full and its fees on what others sold, paid in this time. Money from ads stands apart. Test payments are left out.',
+    'Products in the Shop': 'Products people can see and order now. The ones that wait for a check are not counted.',
+    'Ad campaigns running': 'Campaigns that are approved, have started and have not ended.',
     'Reactions': 'Every reaction that is stored now. Staff who may see money read sales and fees since the start under it.',
     'Emergency stops on': 'How many emergency stops are switched on now. Each one closes a part of the app for everybody.',
   },

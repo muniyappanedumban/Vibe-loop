@@ -34,6 +34,23 @@ def test_the_first_page_counts_what_needs_somebody(client, admin, riya):
     assert client.get("/admin/reports-count", headers=riya).status_code == 403
 
 
+def test_the_first_page_shows_what_is_offered_and_earned(client, admin):
+    from app import models_shop as S
+    from app.models_ads import Campaign
+    from tests.test_admin_roles import as_role
+    look = lambda h=admin: client.get("/admin/overview", headers=h).json()      # noqa: E731
+    before = look(); now = M.now_ms(); camp = lambda **k: Campaign(**({"advertiser_id": "adv_x", "name": "x", "budget": 100, "status": "active", "start_at": now - DAY, "end_at": now + DAY} | k))      # noqa: E731
+    order = lambda **k: M.Order(**({"user_id": "u4", "kind": "subscription", "ref_id": "x", "amount": 10000, "fee": 0, "provider": "razorpay", "status": "paid", "test_mode": False, "paid_at": now} | k))      # noqa: E731
+    put(S.ShopKind(id="wl_top", name="WL top"), S.ShopStore(id="wl_s", owner_id="u4", name="WL", state="open"), *[M.Product(id=f"wl_p{i}", creator_id="u4", title="x") for i in range(3)],
+        camp(), camp(end_at=now - 1), camp(status="paused"), order(), order(test_mode=True), order(kind="tip", creator_id="u2", fee=800), order(kind="ad_topup"))
+    put(S.ShopKind(id="wl_kid", name="WL kid", parent_id="wl_top"))
+    put(*[S.ShopItem(product_id=f"wl_p{i}", store_id="wl_s", kind_id="wl_kid", state=s) for i, s in enumerate(("live", "live", "waiting"))])
+    after = look(); d = lambda k: after["offered"][k] - before["offered"][k]      # noqa: E731
+    assert (d("products"), d("stores"), d("campaigns")) == (2, 1, 1) and {"name": "WL top", "n": 2} in after["offered"]["kinds"]
+    assert after["periods"]["day"]["oursPaise"] - before["periods"]["day"]["oursPaise"] == 10800
+    assert "products" not in look(as_role(client, "support"))["offered"]
+
+
 def test_what_creators_are_owed_counts_all_of_them(client, admin):
     money_on(client, admin); paid_order(100000); paid_order(50000, creator="u2")
     all_, one = (client.get(f"/admin/books/liability?limit={n}", headers=admin).json() for n in (200, 1))

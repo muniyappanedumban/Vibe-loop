@@ -850,7 +850,11 @@ function DashPeriods({ by, fresh }: { by: NonNullable<Overview['periods']>; fres
   return <Card title="New in this time" extra={<div className="row">{fresh}<Tabs v={k} set={setK} opts={[['day', 'Today'], ['week', '7 days'], ['month', '30 days']]} /></div>}>
     <div className="kpis"><Kpi label="New accounts" value={n(p.accounts)} sub={was(b?.accounts)} help="Accounts made in this time. India days; today counts from midnight IST." /><Kpi label="People who used the app" value={n(p.active)} sub={b && k === 'day' ? `Yesterday, whole day: ${n(b.active)}` : was(b?.active)} help="Different accounts that opened Glow or Hush at least once in this time. One person counts once." /><Kpi label="New posts" value={n(p.posts)} sub={was(b?.posts)} help="Posts published in this time, all kinds." /><Kpi label="New reactions" value={n(p.reactions)} sub={was(b?.reactions)} help="Reactions given on posts in this time." />
       <Kpi label="New reports" value={n(p.reports)} sub={was(b?.reports)} help="Reports people sent about posts, messages or accounts in this time." />{p.payments === null || p.paidPaise === null ? null : <><Kpi label="Payments" value={n(p.payments)} sub={was(b?.payments)} help="Paid orders in this time, refunded ones counted, test payments left out." /><Kpi label="Money paid" value={rs(p.paidPaise)} sub={was(b?.paidPaise, rs)} help="Money from those paid orders, in rupees (₹)." /></>}
-      {p.failed === undefined ? null : <Kpi label="Failed payments" value={n(p.failed)} sub={was(b?.failed)} help="Payments that were started and did not go through in this time." />}{p.adsPaise === undefined ? null : <Kpi label="Money from ads" value={rs(p.adsPaise)} sub={was(b?.adsPaise, rs)} />}</div></Card>;
+      {p.failed === undefined ? null : <Kpi label="Failed payments" value={n(p.failed)} sub={was(b?.failed)} help="Payments that were started and did not go through in this time." />}{p.adsPaise === undefined ? null : <Kpi label="Money from ads" value={rs(p.adsPaise)} sub={was(b?.adsPaise, rs)} />}{p.oursPaise === undefined ? null : <Kpi label="What LoopVib earned" value={rs(p.oursPaise)} sub={was(b?.oursPaise, rs)} />}</div></Card>;
+}
+/** Under a long list: the next part of it (useMore). Nothing when all of it is there. */
+function MoreRows({ r }: { r: { full: boolean; busy: boolean; fault: string; more: () => Promise<void> } }) {
+  return r.full || r.fault ? <div className="row mt"><button className="btn sm ghost" disabled={r.busy} onClick={() => void r.more()}>{r.busy ? 'Loading…' : 'Show more'}</button>{r.fault ? <small role="alert">{r.fault}</small> : null}</div> : null;
 }
 /** Under a long list: the next part of it (useMore). Nothing when all of it is there. */
 function MoreRows({ r }: { r: { full: boolean; busy: boolean; fault: string; more: () => Promise<void> } }) {
@@ -886,11 +890,14 @@ function Dashboard() {
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} help="Every account ever made, staff included, closed ones until they are erased." />
         <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} help="Every post that is stored now." />
         <Kpi label="Reactions" value={o.reactions.toLocaleString('en-IN')} sub={o.gross === null || o.fees === null ? undefined : `Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
+        {o.offered?.products === undefined ? null : <Kpi label="Products in the Shop" value={o.offered.products.toLocaleString('en-IN')} sub={`${(o.offered.stores ?? 0).toLocaleString('en-IN')} open stores`} />}
+        {o.offered?.campaigns === undefined ? null : <Kpi label="Ad campaigns running" value={o.offered.campaigns.toLocaleString('en-IN')} />}
         {kill.data ? <Kpi label="Emergency stops on" value={String(kills)} sub={kills ? 'Open Emergency stops' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
       {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
         {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<div className="row"><Fresh r={act} /><a className="link" href="#/analytics">More →</a></div>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
+        {o.offered?.kinds?.length ? <Card title="Products by kind" extra={<a className="link" href="#/shop">Open the Shop →</a>}>{o.offered.kinds.map(k => <div key={k.name} className="frow"><span className="grow">{k.name}</span><div style={{ width: 150 }}><Bar v={k.n} max={o.offered!.kinds![0].n} /></div><b>{k.n.toLocaleString('en-IN')}</b></div>)}</Card> : null}
         <Card title={work.total ? `Work that waits: ${work.total.toLocaleString('en-IN')}` : 'Work queues'} extra={fresh}>
           {work.waiting.length ? <ul className="queues">{work.waiting.map(q => <li key={q.key} className={q.bad ? 'bad' : ''}><a href={`#/${q.page}`}><Icon name={q.page} /><span>{q.name}</span><b>{q.n.toLocaleString('en-IN')}</b></a></li>)}</ul> : <p className="muted">Nothing waits for you.</p>}
           {work.empty.length ? <details className="mt"><summary className="small">{work.empty.length} empty</summary><p className="small">{work.empty.map((q, i) => <span key={q.key}>{i ? ' · ' : ''}<a className="link" href={`#/${q.page}`}>{q.name}</a></span>)}</p></details> : null}
