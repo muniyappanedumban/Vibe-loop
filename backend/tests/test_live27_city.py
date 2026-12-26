@@ -202,7 +202,7 @@ def ph(w, monkeypatch):
         for i, s in was.items(): db.get(M.User, i).settings = s
         db.commit()
 def night(who):
-    with SessionLocal() as db: u = db.get(M.User, who); u.settings = {**(u.settings or {}), "quietHours": {"on": True, "from": 0, "to": 23, "days": {str(i): {"from": 0, "to": 23} for i in range(7)}}}; db.commit()
+    with SessionLocal() as db: u = db.get(M.User, who); u.settings = {**(u.settings or {}), "quietHours": {"on": True, "from": 0, "to": 24, "days": {str(i): {"from": 0, "to": 24} for i in range(7)}}}; db.commit()
 def again():
     """A minute later: the loop that tries letters again (it has the real clock)."""
     from app.deadletter import run_once
