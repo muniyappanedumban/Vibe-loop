@@ -72,11 +72,10 @@ def fire(db: Session, r: dict, now: int) -> int:
     return k
 
 def _tell(db: Session, r: dict, what: str, i: str, n: int) -> None:
-    from .perms import STAFF_ROLES, user_perms
+    from .perms import staff_with
     if not r["tell"]: return
     want = {f"{t}.{x}" for t in r["tell"] for x in ("read", "write")}
-    for u in db.scalars(select(M.User).where(M.User.role.in_({"owner", *STAFF_ROLES}), M.User.suspended.is_(False)).limit(500)):
-        if u.role == "owner" or set(user_perms(db, u)) & want: db.add(M.Notice(user_id=u.id, kind="system", title=f"Rule: {r['name']}"[:120], body=f"{says(r)} Now: {n}" + (f" ({what} {i})" if i else "") + ". Open the admin console.", route="Notifications"))
+    for u in staff_with(db, *want): db.add(M.Notice(user_id=u.id, kind="system", title=f"Rule: {r['name']}"[:120], body=f"{says(r)} Now: {n}" + (f" ({what} {i})" if i else "") + ". Open the admin console.", route="Notifications"))
 
 
 class When(BaseModel): kind: str = Field(max_length=20); n: int = Field(ge=1, le=100_000); time: int = Field(ge=1, le=720)

@@ -65,7 +65,7 @@ export function SilentCheck({ navigation }: any) {
         <Text style={T.h3}>{a.target?.name ?? 'A friend'} {$t("app.screens.extras.B17.asked_for_help", "asked for help")}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{a.note ? `“${a.note}” · ` : ''}{a.answeredAt ? ago(a.answeredAt) : ''}</Text>
         {a.target ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: S.sm }}>
-          <Btn small icon="phone" title={$t('app.screens.extras.B17.call_them', 'Call')} onPress={() => navigation.navigate('Call', { peer: a.target, media: 'audio' })} />
+          <Btn small icon="mic" title={$t('app.screens.extras.B17.call_them', 'Call')} onPress={() => navigation.navigate('Call', { peer: a.target, media: 'audio' })} />
           {a.asker?.id === a.target.id ? <Btn small kind="ghost" title={$t('app.screens.LoopLive.im_coming', 'I’m coming')} disabled={busy} onPress={() => act('POST', `/safe-circle/${a.id}/answer`, { status: 'coming' }, $t('app.screens.extras.B17.told_them', 'They know you are coming'))} /> : null}</View> : null}
       </Card>)}</Section> : null}
       <Section title={$t("app.screens.extras.B17.checks_for_you", "Checks for you")}>

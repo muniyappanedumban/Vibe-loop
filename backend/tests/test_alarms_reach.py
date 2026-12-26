@@ -47,6 +47,24 @@ def test_help_in_danger_reaches_a_phone_with_quiet_hours(client, riya, u1, sent,
     client.post("/me/help-now/stop", headers=riya); assert to(sent, "u1")[-1]["title"].endswith("is fine now")
     with SessionLocal() as db: assert not H.still(db, r["id"], "u1")      # over: not tried again
 
+def test_the_sixth_call_in_an_hour_is_an_ordinary_one(client, riya, u1, sent, monkeypatch):  # noqa: F811
+    """Somebody who presses start again and again doesn't ring the same person all night."""
+    monkeypatch.setitem(BASE["features"], "helpNow", True)
+    with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == H.CALL).delete(); db.commit()
+    kv(H.SET, "usr_riya", {"trusted": [{"id": "u1", "ok": True}], "nearOk": False, "who": H.WHO, "asks": []})
+    for _ in range(6): assert client.post("/me/help-now/start", headers=riya, json={}).status_code == 200; client.post("/me/help-now/stop", headers=riya)
+    assert sum(m["title"].endswith("needs help") for m in to(sent, "u1")) == H.LOUD_PER_HOUR == sum(m["title"].endswith("is fine now") for m in to(sent, "u1"))      # quiet hours hold the ordinary ones back
+
+def test_who_is_told_follows_the_right_and_not_the_name_of_the_role(client):
+    """The shop's own role is told of a driver in need; a role that can't open the page is not."""
+    from app.perms import staff_with
+    kv("custom_role", "def:Shop drivers", {"perms": ["shop_drivers.read", "shop_drivers.write"]}); kv("custom_role", "user:sw_shop", {"name": "Shop drivers"})
+    with SessionLocal() as db:
+        for i, role, out in (("sw_shop", "custom", False), ("sw_words", "translator", False), ("sw_gone", "support", True)): db.merge(M.User(id=i, handle="@" + i, name=i, email=i + "@t.test", password_hash="x", role=role, suspended=out))
+        db.commit(); got = {x.id for x in staff_with(db, "shop_drivers.write", "support.write")}
+        try: assert "sw_shop" in got and not got & {"sw_words", "sw_gone"} and any(x.role == "owner" for x in staff_with(db, "nothing.write"))
+        finally: db.query(M.User).filter(M.User.id.in_(["sw_shop", "sw_words", "sw_gone"])).delete(); db.query(M.KV).filter(M.KV.ns == "custom_role", M.KV.key.in_(["def:Shop drivers", "user:sw_shop"])).delete(); db.commit()
+
 def tell(kind, title):
     with SessionLocal() as db: db.add(M.Notice(user_id="usr_riya", kind=kind, title=title, body="Asha, 98400 12345", route="ShopOrder", params={"id": "o1"})); db.commit()
 

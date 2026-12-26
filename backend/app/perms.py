@@ -168,6 +168,12 @@ def may_suspend(db: Session, u) -> None:
 
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
 
+def staff_with(db: Session, *rights: str) -> list:
+    """Who of the staff is told: the owner, and whoever holds one of these rights, also through a role of their own. The one place for this question: a list of role names left the shop's own roles out."""
+    from sqlalchemy import select
+    want = set(rights); rows = db.scalars(select(M.User).where(M.User.role.in_(STAFF_ROLES), M.User.suspended.is_(False)).order_by(M.User.id).limit(500)).all()
+    return [x for x in rows if x.role == "owner" or user_perms(db, x) & want]
+
 def perm(key: str | None = None):
     """Dependency. key=None: any staff role. 'area': read on GET/HEAD else write. 'area.read'/'area.write': exact.
     'area.delete' / 'area.approve' / 'area.export': action-level (EM-19-024; implied by area.write unless the role limits it)."""
