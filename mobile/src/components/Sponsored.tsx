@@ -1,5 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
-import { AdWordsLine } from '../ads/adExtras';
+import { aboutLine, AdWordsLine } from '../ads/adExtras';
 import { altOf, captionEdit, wordsOf } from '../ads/adWords';
 import { isVideoUrl } from '../lib/uploads';
 import { adButtonArt } from '../lib/adButton';
@@ -49,7 +49,7 @@ export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'bli
 const isHush = (p: Place) => p.startsWith('hush_');
 /** The nine reasons (server: ad_view_rules.AD_REPORT_CODES). */
 export const AD_REPORT_REASONS: [string, string][] = [['misleading', 'Misleading'], ['scam', 'Scam or suspicious link'], ['unsuitable', 'Not suitable'], ['harmful', 'Harmful'], ['impersonation', 'Pretends to be someone else'], ['fake_offer', 'Fake offer'], ['wrong_info', 'Wrong product details'], ['privacy', 'Privacy worry'], ['other', 'Something else']];
-type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string | null; url?: string; link?: { kind: string; name: string; host: string } | null; profile?: { id: string; handle?: string; name?: string } | null; mediaUrl?: string; token?: string; type?: string; learnRoute?: { id: string; name: string } | null; /** plain sentences for this viewer, from the server */ why?: string[] };
+type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string | null; url?: string; link?: { kind: string; name: string; host: string } | null; profile?: { id: string; handle?: string; name?: string } | null; mediaUrl?: string; token?: string; type?: string; learnRoute?: { id: string; name: string } | null; /** plain sentences for this viewer, from the server */ why?: string[]; /** what the ad tells about itself */ about?: { category?: string; until?: number } | null };
 /** Ads 26 Dec G6: before a tap, what the link opens (the server's words: the kind's name and the site). */
 const opensLine = (l: { name: string; host: string }) => $t('app.ads.plain.link_opens', 'Opens {name}: {h}').replace('{name}', l.name).replace('{h}', l.host);
 /** The kind of device, for ads made for one kind (contract v1 §5). A size, nothing that names the phone. */
@@ -147,7 +147,7 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
   const own = useState<'menu' | 'why' | null>(null); const [open, setOpen] = state ?? own; const [why, setWhy] = useState<string | null>(null); const [reported, setReported] = useState<ReportState>('idle'); const [no, setNo] = useState<string | null>(null);
   const K = pal ?? C;   // Hush rows pass the Hush palette
   const fg = dark ? '#fff' : K.ink; const soft = dark ? 'rgba(255,255,255,.8)' : K.inkSoft;
-  const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(ad.why?.length ? `${ad.why.map(w => w.replace(/\.?$/, '.')).join(' ')} Paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}` : `${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
+  const showWhy = () => { setOpen('why'); const facts = aboutLine(ad), say = (s: string) => setWhy([s, facts].filter(Boolean).join(' ')); call<any>('GET', '/me/ad-preferences').then(p => say(ad.why?.length ? `${ad.why.map(w => w.replace(/\.?$/, '.')).join(' ')} Paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}` : `${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => say(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
   const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); if (ad.campaignId) call('POST', `/ads/${ad.campaignId}/hide`).catch(() => {}); onHide(); };
   const [pick, setPick] = useState(false);   // owner 15 Dec: pick one of nine reasons; staff see it in the moderation desk
   const report = (code: string, words: string) => { setNo(null); setPick(false); sendReport(call, `ad:${ad.campaignId ?? ad.id}`, `Ad report: ${words}`, setReported, setNo, code); };

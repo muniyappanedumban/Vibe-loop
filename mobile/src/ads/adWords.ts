@@ -5,22 +5,23 @@
 // account may do; nothing here decides it. An older server (404) leaves every screen as it was. Pure: no network, no React.
 
 import type { VideoEdit } from '../components/VideoClip';
+import { istDay, istTime } from '../lib/meetings';
 
 export type FreeRules = { open: boolean; ok: boolean; why: string; leftThisMonth: number | null; days: number; viewsADay: number | null; running: number; renewals: number;
   formats: string[] | null; places: string[]; states: string[]; review: boolean };
 export type Gift = { id: string; days: number; viewsADay: number; places: string[]; until: number; note?: string | null };
 export type Allowed = { accountName?: string; free: FreeRules; paid: { ok: boolean; why: string; draft: boolean }; gifts: Gift[]; links: string[]; linkNames?: Record<string, string>;
-  linkCheck?: boolean; tagline: boolean; taglines?: boolean; access?: boolean; moreButtons?: string[]; help?: boolean };
+  linkCheck?: boolean; tagline: boolean; taglines?: boolean; access?: boolean; moreButtons?: string[]; help?: boolean; versionDates?: boolean };
 export type Say = { key: string; label: string; reason?: string; by?: string; from?: number };
 export type FreeOf = { viewsADay: number | null; days: number | null; gift: boolean; renewalsLeft: number };
 export type CaptionLine = { at: number; until: number; text: string };
 export type LangWords = { title?: string; body?: string; tagline?: string; offer?: string; cta?: string };
-export type Words = { tagline?: string; offer?: string; brand?: string; hashtags?: string[]; alt?: string; captions?: CaptionLine[]; langs?: Record<string, LangWords> };
+export type Words = { tagline?: string; offer?: string; brand?: string; hashtags?: string[]; /** the conditions of the offer */ terms?: string; alt?: string; captions?: CaptionLine[]; langs?: Record<string, LangWords> };
 /** The words as they stand in the form: hashtags and captions are typed as text. */
 export type LangForm = { code: string; title: string; body: string; tagline: string; offer: string };
-export type WordsForm = { tagline: string; offer: string; brand: string; hashtags: string; alt: string; captions: string; langs: LangForm[] };
-export const NO_WORDS: WordsForm = { tagline: '', offer: '', brand: '', hashtags: '', alt: '', captions: '', langs: [] };
-export const WORD_MAX = { tagline: 80, offer: 60, brand: 60, alt: 200, title: 80, body: 500, caption: 120 } as const;
+export type WordsForm = { tagline: string; offer: string; brand: string; hashtags: string; terms: string; alt: string; captions: string; langs: LangForm[] };
+export const NO_WORDS: WordsForm = { tagline: '', offer: '', brand: '', hashtags: '', terms: '', alt: '', captions: '', langs: [] };
+export const WORD_MAX = { tagline: 80, offer: 60, brand: 60, terms: 300, alt: 200, title: 80, body: 500, caption: 120 } as const;
 /** The languages an ad may also be in (the server's list). English names, as on the website. */
 export const LANGUAGES: [string, string][] = [['en', 'English'], ['ta', 'Tamil'], ['hi', 'Hindi'], ['te', 'Telugu'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['mr', 'Marathi'],
   ['bn', 'Bengali'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['or', 'Odia'], ['as', 'Assamese'], ['ur', 'Urdu']];
@@ -147,7 +148,7 @@ export const readTags = (s: string) => {
 };
 const TAG = /^[\p{L}\p{N}][\p{L}\p{N}\u0900-\u0dff_\u200c\u200d]{0,29}$/u;      // the server's rule: one word of letters (any language) and numbers, at most 30
 export const tagProblem = (tags: string[]): string | null => { const bad = tags.find(t => !TAG.test(t)); return bad ? `A hashtag is one word of letters and numbers, at most 30: “${bad.slice(0, 40)}”` : null; };
-export const wordsForm = (w?: Words | null): WordsForm => ({ tagline: w?.tagline ?? '', offer: w?.offer ?? '', brand: w?.brand ?? '', hashtags: (w?.hashtags ?? []).map(t => `#${t}`).join(' '),
+export const wordsForm = (w?: Words | null): WordsForm => ({ tagline: w?.tagline ?? '', offer: w?.offer ?? '', brand: w?.brand ?? '', hashtags: (w?.hashtags ?? []).map(t => `#${t}`).join(' '), terms: w?.terms ?? '',
   alt: w?.alt ?? '', captions: captionsText(w?.captions),
   langs: Object.entries(w?.langs ?? {}).map(([code, l]) => ({ code, title: l.title ?? '', body: l.body ?? '', tagline: l.tagline ?? '', offer: l.offer ?? '' })) });
 export const wordsProblem = (w: WordsForm): string | null => tagProblem(readTags(w.hashtags)) ?? readCaptions(w.captions).problem
@@ -156,20 +157,25 @@ export function wordsBody(w: WordsForm): Words {
   const line = (s: string) => s.trim().replace(/\s+/g, ' '), tags = readTags(w.hashtags), rows = readCaptions(w.captions).rows; const langs: Record<string, LangWords> = {};
   for (const l of w.langs) { const v = Object.fromEntries((['title', 'body', 'tagline', 'offer'] as const).map(k => [k, l[k].trim()] as const).filter(([, s]) => s)); if (Object.keys(v).length) langs[l.code] = v; }
   return { ...(line(w.tagline) ? { tagline: line(w.tagline) } : {}), ...(line(w.offer) ? { offer: line(w.offer) } : {}), ...(line(w.brand) ? { brand: line(w.brand) } : {}), ...(tags.length ? { hashtags: tags } : {}),
-    ...(line(w.alt) ? { alt: line(w.alt) } : {}), ...(rows.length ? { captions: rows } : {}), ...(Object.keys(langs).length ? { langs } : {}) };
+    ...(line(w.terms) ? { terms: line(w.terms) } : {}), ...(line(w.alt) ? { alt: line(w.alt) } : {}), ...(rows.length ? { captions: rows } : {}), ...(Object.keys(langs).length ? { langs } : {}) };
 }
 /** Only the parts that are on for this account: tagline (adsTagline) and the words for everybody (adsAccess). */
 export function partsOf(w: Words, on: { tagline: boolean; access: boolean }): Words {
   const out: Words = {};
-  if (on.tagline) { if (w.tagline) out.tagline = w.tagline; if (w.offer) out.offer = w.offer; if (w.brand) out.brand = w.brand; if (w.hashtags) out.hashtags = w.hashtags; }
+  if (on.tagline) { if (w.tagline) out.tagline = w.tagline; if (w.offer) out.offer = w.offer; if (w.brand) out.brand = w.brand; if (w.hashtags) out.hashtags = w.hashtags; if (w.terms) out.terms = w.terms; }
   if (on.access) { if (w.alt) out.alt = w.alt; if (w.captions) out.captions = w.captions; if (w.langs) out.langs = w.langs; }
   return out;
 }
 /** The words of an ad as people see it (the server may send them on the ad or on its creative). */
 export function wordsOf(ad: any): Words {
-  const cr = ad?.creative ?? {}; const pick = (k: 'tagline' | 'offer' | 'brand') => { const v = ad?.[k] ?? cr?.[k]; return typeof v === 'string' && v.trim() ? v.trim() : undefined; };
+  const cr = ad?.creative ?? {}; const pick = (k: 'tagline' | 'offer' | 'brand' | 'terms') => { const v = ad?.[k] ?? cr?.[k]; return typeof v === 'string' && v.trim() ? v.trim() : undefined; };
   const tags = ad?.hashtags ?? cr?.hashtags;
-  return { tagline: pick('tagline'), offer: pick('offer'), brand: pick('brand'), hashtags: Array.isArray(tags) ? tags.filter((t: unknown) => typeof t === 'string' && t).slice(0, 5) : undefined };
+  return { tagline: pick('tagline'), offer: pick('offer'), brand: pick('brand'), hashtags: Array.isArray(tags) ? tags.filter((t: unknown) => typeof t === 'string' && t).slice(0, 5) : undefined, terms: pick('terms') };
+}
+/** What an ad says about itself ("about"): the kind of business and the last day it runs. */
+export function aboutOf(ad: any): { category: string; until: number } | null {
+  const a = ad?.about, category = typeof a?.category === 'string' && a.category !== 'other' ? a.category : '', until = Number.isFinite(a?.until) && a.until > 0 ? a.until : 0;
+  return category || until ? { category, until } : null;
 }
 export const altOf = (ad: any): string | undefined => { const v = ad?.alt ?? ad?.creative?.alt; return typeof v === 'string' && v.trim() ? v.trim().slice(0, WORD_MAX.alt) : undefined; };
 
@@ -180,10 +186,10 @@ export function captionEdit(ad: any, up?: number): VideoEdit | undefined {
     .map((r: any) => ({ text: r.text.trim(), at: r.at, until: r.until, align: 'center' as const, style: 'clean' as const, ...(up ? { up } : {}) }));
   return captions.length ? { trimStart: 0, trimEnd: 0, speed: 1, captions } : undefined;
 }
-/** They open the business's own profile, so they need no link. The server knows whose profile only for an ad with a look of its own (ads_links.of_ad). */
+/** They open the business's own profile, so they need no link: the server sends whose profile it is with every ad (ads_links.of_ad). */
 export const PROFILE_BUTTONS = ['View profile', 'Follow us'];
-/** The more buttons to offer for this look: none for a chat ad (it has its own), and no profile buttons on the plain form, where they would open nothing. */
-export const buttonsFor = (more: string[], look: string | null): string[] => look === 'click_to_chat' ? [] : look ? more : more.filter(b => !PROFILE_BUTTONS.includes(b));
+/** The more buttons to offer for this look: none for a chat ad (it has its own). */
+export const buttonsFor = (more: string[], look: string | null): string[] => look === 'click_to_chat' ? [] : more;
 
 // ---- G6: links. Every ad may have one, none needs one. What a link opens and whether it is allowed is the server's word
 // (POST /business/ads/link-check); the names of other apps come only from the server (linkNames).
@@ -211,3 +217,18 @@ export function linkPreview(url: string): { host: string; path: string; inside: 
 /** POST /business/ads/link-check's answer, or null when it isn't one. */
 export type LinkCheck = { ok: boolean; why: string; kind?: string; name?: string; host?: string; title?: string | null; description?: string | null; image?: string | null; read?: boolean };
 export const readLinkCheck = (r: any): LinkCheck | null => (r && typeof r === 'object' && typeof r.ok === 'boolean' ? { ...r, why: String(r.why ?? '') } : null);
+
+// ---- The dates of one version (PUT /business/creatives/{id}/dates): the festival picture from Friday to Sunday, the usual one before and after. India time.
+/** "25-12-2026" or "25-12-2026 18:30". A day alone means its first minute, as an end its last one. null: nothing typed; NaN: not a real date. */
+export function readIst(typed: string, end = false): number | null {
+  const [day, time] = typed.trim().split(/\s+/); if (!day) return null;
+  return istTime(day, time ?? (end ? '23:59' : '00:00')) ?? NaN;
+}
+export const istText = (ms?: number | null): string => (ms ? `${istDay(ms)} ${new Date(ms + 330 * 60_000).toISOString().slice(11, 16)}` : '');
+/** The first wrong thing about the dates, in the website's words (creativeModel.ts); null = fine. The server checks the same. */
+export function datesProblem(d: { from: number | null; until: number | null }, c: { startAt: number; endAt: number }, now = Date.now()): string | null {
+  if (Number.isNaN(d.from) || Number.isNaN(d.until)) return 'Write a date like 25-12-2026, or with a time: 25-12-2026 18:30';
+  if (d.until != null && d.until <= Math.max(now, d.from ?? 0)) return 'The last day must be after the first one, and not in the past';
+  if ((d.from ?? 0) >= c.endAt || (d.until ?? Infinity) <= c.startAt) return 'These dates are outside the dates of the ad';
+  return null;
+}

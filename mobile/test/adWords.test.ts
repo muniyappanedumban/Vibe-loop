@@ -3,10 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  altOf, asksFor, buttonsFor, captionEdit, captionsText, firstWay, fitWay, formatName, freeKindProblem, freeProblem, kindOf, linkName, linkPreview, linkShape, mayRenew, NO_WORDS, paidNote, partsOf, placeName, readAllowed, readCaptions,
-  readLinkCheck, readTags, rulesOf, runChoices, SAY_TONE, sayOf, tagProblem, ways, wordsBody, wordsForm, wordsOf, wordsProblem, type Allowed,
-} from '../src/ads/adWords';
+import { altOf, asksFor, buttonsFor, captionEdit, captionsText, firstWay, fitWay, formatName, freeKindProblem, freeProblem, kindOf, linkName, linkPreview, linkShape, mayRenew, NO_WORDS, paidNote, partsOf, placeName, readAllowed, readCaptions, readLinkCheck, readTags, rulesOf, runChoices, SAY_TONE, sayOf, tagProblem, ways, wordsBody, wordsForm, wordsOf, wordsProblem, type Allowed, aboutOf, datesProblem, istText, readIst } from '../src/ads/adWords';
 
 const free = { open: true, ok: true, why: '', leftThisMonth: 2, days: 7, viewsADay: 500, running: 1, renewals: 0, formats: ['image', 'text'], places: ['feed', 'explore'], states: [], review: true };
 const A = (over: Partial<Allowed> = {}): Allowed => readAllowed({ free, paid: { ok: true, why: '', draft: true }, gifts: [], links: ['inside', 'website'], tagline: true, ...over })!;
@@ -139,9 +136,28 @@ test('G6: the phone\'s quick look at a link, in the server\'s words; the names o
 
 test('G9: a more button is offered only where it opens something', () => {
   const more = ['Visit website', 'View profile', 'Follow us', 'Join now'];
-  assert.deepEqual(buttonsFor(more, null), ['Visit website', 'Join now']);      // the plain form: the server sends no profile for it
+  assert.deepEqual(buttonsFor(more, null), more);      // the server sends the business's profile with a plain ad too
   assert.deepEqual(buttonsFor(more, 'image'), more);
   assert.deepEqual(buttonsFor(more, 'click_to_chat'), []);
+});
+
+test('the conditions of an offer go with the other words, and an ad tells its kind of business and last day', () => {
+  const w = { ...NO_WORDS, terms: '  Till 31 December,\n one each ' };
+  assert.deepEqual(wordsBody(w), { terms: 'Till 31 December, one each' }); assert.equal(wordsForm({ terms: 'One each' }).terms, 'One each');
+  assert.deepEqual(partsOf({ terms: 'One each', alt: 'Tea' }, { tagline: true, access: false }), { terms: 'One each' }); assert.deepEqual(partsOf({ terms: 'One each' }, { tagline: false, access: true }), {});
+  assert.equal(wordsOf({ creative: { terms: ' One each ' } }).terms, 'One each'); assert.equal(wordsOf({}).terms, undefined);
+  assert.deepEqual(aboutOf({ about: { category: 'food', until: 5 } }), { category: 'food', until: 5 }); assert.deepEqual(aboutOf({ about: { category: 'other', until: 5 } }), { category: '', until: 5 });
+  for (const x of [null, {}, { about: null }, { about: { category: 'other' } }, { about: 'x' }]) assert.equal(aboutOf(x), null);
+});
+
+test('the dates of one version: India time, a day alone is the whole day, and only inside the days of the ad', () => {
+  const at = (iso: string) => Date.parse(iso + '+05:30'), c = { startAt: at('2026-12-20T10:00'), endAt: at('2027-01-05T10:00') }, now = at('2026-12-21T09:00');
+  assert.equal(readIst('25-12-2026'), at('2026-12-25T00:00')); assert.equal(readIst('27-12-2026', true), at('2026-12-27T23:59')); assert.equal(readIst(' 25-12-2026  18:30 '), at('2026-12-25T18:30')); assert.equal(readIst('  '), null);
+  for (const x of ['31-02-2027', 'Friday', '25-12-2026 25:00']) assert.ok(Number.isNaN(readIst(x)), x);
+  assert.equal(istText(at('2026-12-25T18:30')), '25-12-2026 18:30'); assert.equal(istText(null), ''); assert.equal(readIst(istText(at('2026-12-25T18:30'))), at('2026-12-25T18:30'));
+  const no = (a: string, b: string) => datesProblem({ from: readIst(a), until: readIst(b, true) }, c, now);
+  assert.equal(no('25-12-2026', '27-12-2026'), null); assert.equal(no('', '27-12-2026'), null); assert.equal(no('25-12-2026', ''), null);
+  assert.match(no('27-12-2026', '25-12-2026')!, /after the first/); assert.match(no('', '20-12-2026')!, /not in the past/); assert.match(no('06-01-2027', '')!, /outside/); assert.match(no('Friday', '')!, /25-12-2026/);
 });
 
 test('G12: the lines under a video ad go to the shared player; broken ones are left out', () => {
@@ -157,8 +173,9 @@ test('G12: the lines under a video ad go to the shared player; broken ones are l
 test('words people read: in the shared list, never "unlimited" or "lifetime", no other company\'s names in the app', () => {
   const dir = path.join(import.meta.dirname, '..', 'src', 'ads');
   const words = fs.readFileSync(path.join(dir, 'adWords.ts'), 'utf8'), extras = fs.readFileSync(path.join(dir, 'adExtras.tsx'), 'utf8');
-  assert.doesNotMatch(words + extras, /unlimited|lifetime/i);
-  assert.doesNotMatch(words + extras, /instagram|whatsapp|youtube|facebook|telegram|twitter/i);
+  const dated = fs.readFileSync(path.join(dir, 'adVersions.tsx'), 'utf8'); assert.doesNotMatch(dated, /\$t\(K \+ '[a-z_]+' \+/);
+  assert.doesNotMatch(words + extras + dated, /unlimited|lifetime/i);
+  assert.doesNotMatch(words + extras + dated, /instagram|whatsapp|youtube|facebook|telegram|twitter/i);
   // every word stands as a plain $t(K + 'name', 'English'), so the translators' list (scripts/collect-keys.mjs) finds it, and a status or a question has the same word as in adWords.ts
   const used = new Map([...extras.matchAll(/\$t\(K \+ '([a-z_0-9]+)', '((?:[^'\\]|\\.)*)'/g)].map(m => [m[1], m[2]])); assert.ok(used.size > 60);
   assert.doesNotMatch(extras, /\$t\(K \+ '[a-z_]+' \+/);
