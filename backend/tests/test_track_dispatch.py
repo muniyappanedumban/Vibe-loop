@@ -22,7 +22,7 @@ def test_tracking_link(client, people, monkeypatch):
     assert client.get(f"/t/{a['token']}").status_code == 200
     assert client.post(f"/t/{p['token']}", json={"password": "nope"}).status_code == 404 and client.post(f"/t/{p['token']}", json={"password": "rose1"}).status_code == 200
     ls = client.get("/shop-jobs/of/sop_t/links", headers=hb).json()["links"]; assert {x["token"]: x["opens"] for x in ls} == {a["token"]: 1, p["token"]: 1}
-    assert client.delete(f"/shop-jobs/of/sop_t/links/{a['token']}", headers=hb).status_code == 200 and client.post(f"/t/{a['token']}", json={}).status_code == 404
+    gone = client.delete(f"/shop-jobs/of/sop_t/links/{a['token']}", headers=hb); assert gone.status_code == 200 and client.post(f"/t/{a['token']}", json={}).status_code == 404
     monkeypatch.setitem(BASE["features"], "trackLinks", False); cache.clear(); assert client.post(f"/t/{p['token']}", json={"password": "rose1"}).status_code == 404
 
 def test_dispatch_desk(client, people, admin, monkeypatch):
@@ -52,4 +52,4 @@ def test_ride_link(lift, monkeypatch):      # noqa: F811
     a = c.post(f"/lift/rides/{o['id']}/links", headers=h, json={"hours": 2}).json()
     v = c.post(f"/t/{a['token']}", json={}); assert v.status_code == 200 and v.json()["ride"] and v.json()["shown"] == "The driver is here" and "plate" not in v.text
     assert c.get(f"/lift/rides/{o['id']}/links", headers=h).json()["links"][0]["opens"] == 1
-    assert c.delete(f"/lift/rides/{o['id']}/links/{a['token']}", headers=h).status_code == 200 and c.post(f"/t/{a['token']}", json={}).status_code == 404
+    gone = c.delete(f"/lift/rides/{o['id']}/links/{a['token']}", headers=h); assert gone.status_code == 200 and c.post(f"/t/{a['token']}", json={}).status_code == 404

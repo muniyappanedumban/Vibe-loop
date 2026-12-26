@@ -11,7 +11,7 @@ def test_custom_role_lifecycle(client, admin):
     assert set(r["perms"]) == {"moderation.read", "moderation.write", "audit.read"}
     g = client.get("/admin/permission-groups", headers=admin).json()["groups"]; assert "staff_people.write" in g["hr"] and not {"finance.read", "finance.write"} & set(g["hr"])
     d = set(client.put("/admin/custom-roles/dept_lead", headers=admin, json={"label": "Department manager", "groups": ["department_manager"]}).json()["perms"])
-    from app.perms import expand_actions; d = expand_actions(d); assert "staff_people.approve" in d and "staff_people.delete" not in d; assert client.delete("/admin/custom-roles/dept_lead", headers=admin).status_code == 200
+    d = expand_actions(d); assert "staff_people.approve" in d and "staff_people.delete" not in d; gone = client.delete("/admin/custom-roles/dept_lead", headers=admin); assert gone.status_code == 200
     assert client.put("/admin/custom-roles/Bad Name", headers=admin, json={"label": "Bad", "perms": ["audit.read"]}).status_code == 400
     assert client.put("/admin/custom-roles/x_empty", headers=admin, json={"label": "Empty"}).status_code == 400
     u1 = login(client, "u1@demo.vibeloop.app"); uid = me(client, u1)["id"]

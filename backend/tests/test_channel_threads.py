@@ -22,9 +22,9 @@ def test_off_by_default_then_owner_opens_comments(client, riya, admin):
     got = client.get(base, headers=u1).json(); assert got["count"] == 2 and got["items"][1]["byOwner"] and got["items"][1]["replyTo"] == a["id"]
     assert client.post(base, headers=u1, json={"text": "x", "replyTo": "cnothere"}).status_code == 404
     u2 = u(client, "u2")
-    assert client.delete(f"{base}/{a['id']}", headers=u2).status_code == 403    # not theirs
-    assert client.delete(f"{base}/{a['id']}", headers=riya).json() == {"ok": True}   # the owner removes any
-    assert client.delete(f"{base}/{b['id']}", headers=riya).json() == {"ok": True}
+    no = client.delete(f"{base}/{a['id']}", headers=u2); assert no.status_code == 403    # not theirs
+    one = client.delete(f"{base}/{a['id']}", headers=riya); assert one.json() == {"ok": True}   # the owner removes any
+    two = client.delete(f"{base}/{b['id']}", headers=riya); assert two.json() == {"ok": True}
     assert client.get(base, headers=u1).json()["count"] == 0
 
 def test_private_channel_comments_are_for_subscribers(client, riya, admin):
