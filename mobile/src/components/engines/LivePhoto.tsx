@@ -1,7 +1,7 @@
 // The live engines (owner 26 Dec 2026, all OFF; backend app/engines27.py and app/live_page.py). One page for all of them: our own server gives the drawing page, a locked web view
 // (phones) or frame (web app) shows it, and the person's photo is handed to it on the phone. The photo is not uploaded; the finished picture goes to Create and nothing is posted by itself.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Platform, Text, View, useWindowDimensions } from 'react-native';
 import { useSession } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
 import { useEngineRun } from '../../lib/engineRun';
@@ -47,6 +47,8 @@ async function asText(f: { uri: string; width?: number; height?: number }, most 
 }
 async function asPlace(data: string, name: string): Promise<string> { if (Platform.OS === 'web') return data; const F: any = await import('expo-file-system/legacy'); const to = `${F.cacheDirectory}${name}`; await F.writeAsStringAsync(to, data.slice(data.indexOf(',') + 1), { encoding: 'base64' }); return to; }
 
+/** Made around a sound: a button offers it, it starts silent. The value is the switch of the engine itself that must be on, '' = none. */
+const SOUNDS: Partial<Record<LiveKey, string>> = { foleyPads: '', scoreScene: '', frontRow: '', lampMood: '', liveDial: '', doorEye: 'kn', findEachOther: 'snd', fitsRide: 'snd' };
 /** real: what an engine shows that is the person's own (LiveReal.tsx). look: it is only looked at, nothing is made of it. */
 export type Real = { data: Record<string, unknown>; album?: string[]; look?: boolean };
 export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sound }: { /** the page may play its own sounds (after a tap); not given = it is silent */ sound?: boolean; /** a touch in the picture that means something: its name and value */ onAct?: (name: string, val: string | number | boolean) => void; /** only the picture, no buttons under it */ bare?: boolean; /** the most it may be wide */ wide?: number; engine: LiveKey; navigation: any; real?: Real; /** where a sound is playing, 0 to 1 */ at?: number | null }) {
@@ -54,6 +56,8 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
   const src = pageAddress(server, engine), many = ALBUM[engine], may = MAY_PHOTO.includes(engine), only = may || !!real || WORDS_ONLY.includes(engine), first = (me?.name ?? '').trim().split(/\s+/)[0] ?? '';
   const [v, setV] = useState<Record<string, any>>(() => ({ ...startValues(engine, sent), ...Object.fromEntries((TYPED[engine] ?? []).map(q => [q.c, (q.what === 'star' || q.what === 'name' || q.what === 'medal' ? first : q.what === 'film' ? $t(K + 'my_film', 'My film') : q.what === 'card' ? $t(K + 'my_card', 'My card') : q.what === 'line' ? $t(K + 'a_line', 'Rainy street at night') : q.what === 'first' ? $t(K + 'a_first', 'It began here') : q.what === 'second' ? $t(K + 'a_second', 'All of us') : q.what === 'last' ? $t(K + 'a_last', 'One more time') : q.what === 'title' ? $t(K + 'a_title', 'OUR DAYS') : $t(K + 'hello', 'HELLO')).slice(0, q.n)])) }));
   const [ready, setReady] = useState<{ clips: boolean } | null>(null), [photo, setPhoto] = useState(false), [fix, setFix] = useState<'keep' | 'drop' | null>(null), [busy, setBusy] = useState<'' | 'photo' | 'shot' | 'clip'>(''), [err, setErr] = useState(''), [turn, setTurn] = useState(0);
+  const gate = SOUNDS[engine], offer = sound === undefined && gate !== undefined && (gate === '' || v[gate] === true), [loud, setLoud] = useState(false), play = sound ?? (gate === undefined ? undefined : offer && loud);
+  useEffect(() => { if (gate === undefined) return; const quiet = () => setLoud(false), left = navigation?.addListener?.('blur', quiet), app = AppState.addEventListener('change', s => { if (s !== 'active') quiet(); }); return () => { left?.(); app.remove(); }; }, [gate, navigation]);   // never heard behind another page
   const web = useRef<any>(null), frame = useRef<any>(null), live = useRef(true), own = useRef<{ data?: Record<string, unknown>; album?: string[] }>(real ? { data: real.data, ...(real.album ? { album: real.album } : {}) } : {}).current, picture = useRef<{ photo?: string; album?: string[]; data?: unknown }>(own), now = useRef(v); now.current = v; const wait = useRef<any>(null);
   const say = useCallback((m: unknown) => { if (Platform.OS === 'web') { try { frame.current?.contentWindow?.postMessage(JSON.stringify(m), new URL(src).origin); } catch { /* not open yet */ } } else web.current?.injectJavaScript(tell(m)); }, [src]);
   const cant = () => $t(K + 'cant', 'This could not be drawn on this phone'); const free = () => { clearTimeout(wait.current); if (live.current) setBusy(''); };
@@ -61,7 +65,7 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
   useEffect(() => { live.current = true; return () => { live.current = false; clearTimeout(wait.current); }; }, []);
   useEffect(() => { if (ready) say({ run }); }, [ready, run, say]);
   useEffect(() => { if (ready && at !== undefined) say({ at }); }, [ready, at, say]);
-  useEffect(() => { if (ready && sound !== undefined) say({ sound }); }, [ready, sound, say]);
+  useEffect(() => { if (ready && play !== undefined) say({ sound: play }); }, [ready, play, say]);
   const on = useCallback(async (text: unknown) => {
     const m = heard(text); if (!m || !live.current) return;
     if (m.ready) { if (!m.gl) { setErr(cant()); return; } setReady({ clips: !!m.clips }); say({ say: words(), name: first, handle: me?.handle ?? '', o: forPage(engine, now.current), run, ...picture.current }); return; }
@@ -85,13 +89,14 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
   const View1 = Platform.OS === 'web' ? React.createElement('iframe', { ref: frame, key: turn, src, title: $t(K + 'picture', 'Your picture. Touch and drag it.'), onLoad: () => say({ hello: 1 }), referrerPolicy: 'origin', style: { width: w, height: h, border: 0, borderRadius: 18 } })
     : (() => { const { WebView } = require('react-native-webview'); return <WebView key={turn} ref={web} source={{ uri: src }} originWhitelist={[new URL(server).origin]} onMessage={(e: any) => on(e.nativeEvent.data)} onError={() => setErr($t(K + 'no_net', 'The page did not open. Check your connection.'))} onHttpError={() => setErr($t(K + 'no_net', 'The page did not open. Check your connection.'))}
       onContentProcessDidTerminate={() => { setReady(null); setTurn(n => n + 1); }} onRenderProcessGone={() => { setReady(null); setTurn(n => n + 1); }} incognito domStorageEnabled={false} thirdPartyCookiesEnabled={false} sharedCookiesEnabled={false} allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false} setSupportMultipleWindows={false}
-      geolocationEnabled={false} mixedContentMode="never" javaScriptEnabled {...(sound === undefined ? {} : { mediaPlaybackRequiresUserAction: false, allowsInlineMediaPlayback: true })} scrollEnabled={false} bounces={false} overScrollMode="never" onShouldStartLoadWithRequest={(r: { url: string }) => r.url === src} style={{ width: w, height: h, backgroundColor: 'transparent' }} />; })();
+      geolocationEnabled={false} mixedContentMode="never" javaScriptEnabled {...(play === undefined ? {} : { mediaPlaybackRequiresUserAction: false, allowsInlineMediaPlayback: true })} scrollEnabled={false} bounces={false} overScrollMode="never" onShouldStartLoadWithRequest={(r: { url: string }) => r.url === src} style={{ width: w, height: h, backgroundColor: 'transparent' }} />; })();
   const again = () => { setErr(''); setReady(null); setTurn(n => n + 1); };
   const control = (o: Own) => o.t === 'int' ? <SlideBar key={o.c} label={label(o.s)} min={o.min} max={o.max} step={Math.max(1, Math.round((o.max! - o.min!) / 40))} unit="" value={v[o.c]} onChange={x => put(o.c, x)} />
     : o.t === 'bool' ? <ToggleRow key={o.c} label={label(o.s)} value={v[o.c]} onChange={(x: boolean) => put(o.c, x)} />
       : <View key={o.c} style={{ gap: 6 }}><Text style={T.small}>{label(o.s)}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{o.options!.map(x => <Chip key={x} label={say1[x] ?? x} active={v[o.c] === x} onPress={() => put(o.c, x)} />)}</View></View>;
   return <View style={{ gap: S.md }}>
     <View style={{ alignSelf: 'center', width: w, height: h, borderRadius: 18, overflow: 'hidden', backgroundColor: '#07070c' }}>{View1}</View>
+    {offer && ready ? <ToggleRow label={$t(K + 'sound', 'Sound')} value={loud} onChange={setLoud} /> : null}
     {!only && !photo ? <Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{$t(K + 'example', 'This is an example with drawn pictures. Choose your own and it becomes yours.')}</Text> : null}
     {err ? <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{err}</Text>{!ready ? <Btn kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /> : null}</View> : null}
     {busy ? <Text style={T.small} accessibilityLiveRegion="polite">{busy === 'photo' ? $t(K + 'cutting', 'Looking at your photo on this phone…') : busy === 'clip' ? $t(K + 'filming', 'Saving the clip…') : $t(K + 'saving', 'Making your picture…')}</Text> : null}
