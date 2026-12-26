@@ -59,8 +59,9 @@ jobs:
           python3 .github/quality/new_lint.py "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json"
 
   # Built but never connected: a file no page opens, a list of the server nothing fills. Single unused names are only told.
+  # And the owner's rule for words: no other company's name, and no word borrowed from another app, in what people read.
   unused:
-    name: Nothing new is left unconnected
+    name: Nothing new is left unconnected, no borrowed names
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -71,7 +72,11 @@ jobs:
         run: |
           git cat-file -e "${BEFORE:-none}^{commit}" 2>/dev/null || BEFORE=$(git rev-parse HEAD^)
           mkdir "$RUNNER_TEMP/base" && git archive "$BEFORE" mobile admin web landing backend | tar x -C "$RUNNER_TEMP/base"
+          echo "BEFORE=$BEFORE" >> "$GITHUB_ENV"
           python3 .github/quality/dead_code.py "$RUNNER_TEMP/base" .
+      - name: No other company's name in what people read
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_brands.py --new "$BEFORE"
 
   files:
     name: Repository files

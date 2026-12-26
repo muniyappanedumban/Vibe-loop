@@ -19706,7 +19706,6 @@
   "app.ads.adSizes.no_link": "No link yet. People who tap the ad have nowhere to go.",
   "app.ads.adSizes.feed": "Feed",
   "app.ads.adSizes.story": "Story",
-  "app.ads.adSizes.reel": "Reel",
   "app.ads.adSizes.title": "How your ad looks",
   "app.ads.adSizes.post": "Your post is shown as it is, with the Sponsored label.",
   "app.ads.adSizes.size_label": "{where} size preview",
@@ -25200,5 +25199,11 @@
   "app.engines.Know.clear_ask": "Forget all your finds?",
   "app.engines.Know.clear_yes": "Forget them",
   "app.engines.Know.clear_no": "Keep them",
-  "app.engines.Know.care": "It can be wrong, and many plants of India are missing. Never eat or touch something because of this name. The picture stays on this phone and is not kept."
+  "app.engines.Know.care": "It can be wrong, and many plants of India are missing. Never eat or touch something because of this name. The picture stays on this phone and is not kept.",
+  "app.ads.adSizes.video": "Video",
+  "app.screens.RjiPanel.style_video": "Short video",
+  "app.screens.RjiPanel.style_talk": "Me talking",
+  "app.screens.RjiPanel.style_explain": "Explain something",
+  "app.screens.RjiPanel.style_promo": "Show a product",
+  "app.screens.RjiPanel.style_story": "Story"
 }

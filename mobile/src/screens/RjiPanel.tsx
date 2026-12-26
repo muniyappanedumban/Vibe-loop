@@ -27,6 +27,8 @@ type Speak = { engine: 'server' | 'device' | 'none'; url?: string; text?: string
 type Plan = { lang: string; durationSec: number; tracks: { id: string; items: unknown[] }[]; shots: { n: number; at: number; sec: number; show: string }[]; voiceOver: { how: string; text: string }; label: string };
 type Tab = 'activity' | 'memory' | 'history' | 'reminders' | 'voice' | 'plan';
 const STYLES = ['reel', 'talk', 'explainer', 'promo', 'story'] as const;
+const STYLE_NAME = (): Record<typeof STYLES[number], string> => ({ reel: $t('app.screens.RjiPanel.style_video', 'Short video'), talk: $t('app.screens.RjiPanel.style_talk', 'Me talking'), explainer: $t('app.screens.RjiPanel.style_explain', 'Explain something'),
+  promo: $t('app.screens.RjiPanel.style_promo', 'Show a product'), story: $t('app.screens.RjiPanel.style_story', 'Story') });
 
 const useFlag = (k: string) => useConfig(x => (x.cfg.features as any).rji === true && (k === 'rji' || (x.cfg.features as any)[k] === true));
 function useSky() { const sky = useSkyline('glow'); return { accent: sky?.c.accent ?? C.violet, ink: sky?.c.ink ?? C.ink, soft: sky?.c.inkSoft ?? C.inkSoft }; }
@@ -178,7 +180,7 @@ function PlanTab() {
   return <View><Card>
     <Field label={$t('app.screens.RjiPanel.script', 'Your script')} value={script} onChangeText={setScript} multiline maxLength={4000} />
     <Field label={$t('app.screens.RjiPanel.seconds', 'Length in seconds')} value={sec} onChangeText={setSec} keyboardType="numeric" maxLength={3} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{STYLES.map(s => <Chip key={s} label={s} active={style === s} color={k.accent} onPress={() => setStyle(s)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{STYLES.map(s => <Chip key={s} label={STYLE_NAME()[s]} active={style === s} color={k.accent} onPress={() => setStyle(s)} />)}</View>
     <Btn small title={busy ? '…' : $t('app.screens.RjiPanel.plan', 'Plan the edit')} disabled={busy || script.trim().length < 10} onPress={go} style={{ marginTop: S.md }} />
     {err ? <Text style={[T.small, { color: C.pink, marginTop: S.sm }]}>{err}</Text> : null}</Card>
     {plan ? <Card><Text style={[T.small, { color: k.soft }]}>{plan.label}</Text>
