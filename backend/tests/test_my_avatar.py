@@ -72,7 +72,7 @@ def test_what_the_admin_offers(client, admin, riya, on):
 def test_nobody_else_and_gone_at_once(client, admin, riya, on):
     agree(client, riya); client.put("/me/avatar", headers=riya, json=PHOTO)
     got = client.get("/me/avatar/export", headers=riya); assert got.json()["recipe"]["hair"] == "Curls" and "attachment" in got.headers["content-disposition"] and "no-store" in got.headers["cache-control"]
-    a = client.get("/admin/my-avatar", headers=admin).json(); assert a == {"total": 1, "fromPhotos": 1, "byHand": 0, "files": False} and client.get("/admin/my-avatar", headers=riya).status_code == 403
+    a = client.get("/admin/my-avatar", headers=admin).json(); assert a == {"total": 1, "fromPhotos": 1, "byHand": 0, "words": None, "files": False} and client.get("/admin/my-avatar", headers=riya).status_code == 403
     assert client.get("/me/avatar", headers=admin).json().get("mine") is None and client.get("/me/avatar").status_code == 401
     set_features(client, admin, myAvatar=False); assert client.get("/me/avatar/export", headers=riya).status_code == 200
     assert client.delete("/me/avatar", headers=riya).json() == {"deleted": True} and row() is None and client.delete("/me/avatar", headers=riya).json() == {"deleted": False}

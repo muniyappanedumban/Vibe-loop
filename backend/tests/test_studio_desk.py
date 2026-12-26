@@ -75,3 +75,14 @@ def test_a_copy_for_ads_in_another_shape(client, riya, monkeypatch):
     from app.cache import cache
     cache.clear(); j = make(client, riya, d, forAds=True).json()["id"]
     with SessionLocal() as db: assert db.get(M.KV, (SJ.NS, j)).value["forAds"] is True
+
+
+def test_the_workshop_values_have_limits_and_the_time_is_counted(client, admin):
+    from app.studio_desk import LIMITS, RULES, took
+    p = lambda **v: client.put("/admin/studio/desk", headers=admin, json=v)      # noqa: E731
+    for k, (lo, hi) in LIMITS.items(): assert lo <= RULES[k] <= hi and p(**{k: lo}).json()["rules"][k] == lo and p(**{k: hi}).status_code == 200 and p(**{k: lo - 1}).status_code == 422 and p(**{k: hi + 1}).status_code == 422 and p(**{k: True}).status_code == 422
+    assert p(people3dDevice="tpu").status_code == 422 and p(people3dNight=False).json()["rules"]["people3dNight"] is False
+    now = M.now_ms(); add = lambda i, **v: M.KV(ns=SJ.NS, key=i, value={"id": i, "owner": "usr_riya", "at": now, "startedAt": now, "doneAt": now + 120_000, "status": "done", "type": "project", **v})      # noqa: E731
+    with SessionLocal() as db:
+        db.add_all([add("sj_t1"), add("sj_t2", status="failed"), add("sj_t3", type="people3d"), add("sj_t4", status="queued"), add("sj_t5", at=now - 10 ** 9)]); db.commit()
+        assert took(db, now - 1000, now + 1000) == [{"what": "A film", "n": 2, "min": 4.0, "failed": 1}, {"what": "3D person", "n": 1, "min": 2.0, "failed": 0}]

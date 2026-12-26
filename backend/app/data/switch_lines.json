@@ -6337,5 +6337,6 @@
   "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."},
   "fareWave": {"name": "Busy hours as a wave", "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."},
   "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
+  "avatarWorkshop": {"name": "3D workshop", "line": "Staff can have invented 3D people drawn on our own server by a free program, one at a time. People see nothing of it."},
   "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."}
 }

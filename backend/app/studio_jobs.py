@@ -31,6 +31,7 @@ VIDEO_FORMATS, AUDIO_FORMATS, PHOTO_FORMATS, BITRATES = ("mp4", "webm", "mov"), 
 TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos", "colour", "shrink", "gif", "photo_change", "photos_pdf", "project")      # the five before the last have their own switches (studio_more.SWITCH)
 FROM_VIDEO = ("export", "cut_video", "import", "photos", "colour", "shrink", "gif"); FROM_PHOTO = ("photo_change", "photos_pdf"); MARKED = ("export", "cut_video", "colour", "shrink", "gif")
 EVERY, SPLIT_MOST, GIF_MOST, PHOTOS_MOST = (15, 30, 60, 90), 20, 15, 20
+WORKSHOP = "people3d"      # staff's 3D work lies in the same queue; people3d.py does it, and nobody's own list shows it
 DEFAULT = {t: {"on": True, "glow": True, "hush": False, "maxQuality": "4k", "perDay": 20} for t in TOOLS}
 DEFAULT["project"] |= {"hush": True, "maxQuality": "1080p", "maxMin": 10, "atOnce": 1}      # studio_project.py: how long a video may be, and how many one person has in the making
 MORE = {"maxMin": (1, 60), "atOnce": (1, 5)}
@@ -248,7 +249,7 @@ def _out(j: dict) -> dict:
 
 @router.get("/studio/jobs")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), literal_column("(kv.value ->> 'type')", String) != "project_look").order_by(kv_ms("at").desc()).limit(100))]      # looking through a file makes nothing to show
+    rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), literal_column("(kv.value ->> 'type')", String).not_in(("project_look", WORKSHOP))).order_by(kv_ms("at").desc()).limit(100))]      # looking through a file makes nothing to show
     return {"items": [_out(j) for j in sorted(rows, key=lambda j: -int(j.get("at") or 0))]}
 
 
@@ -258,7 +259,11 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if not r or r.value.get("owner") != u.id: raise HTTPException(404, "Not found")
     v = r.value
     view = link(db, v["out"], u.id) if v.get("out") else None
-    return {**_out(v), "view": view if view != v.get("out") else None}      # opens the private file for a few minutes, never stored; None while the file is still being checked
+    from .look_checks import file, film
+    return {**_out(v), **({"checks": film(v["checks"]) + file(db, v)} if v.get("checks") and v.get("status") == "done" else {}), "view": view if view != v.get("out") else None}      # opens the private file for a few minutes, never stored; None while the file is still being checked
+
+
+def _others(): return literal_column("(kv.value ->> 'type')", String).is_distinct_from(WORKSHOP)
 
 
 def _requeue_lost(db: Session):
@@ -266,7 +271,7 @@ def _requeue_lost(db: Session):
     from .studio_ffmpeg import TIMEOUT
     # a batch is 4 jobs, and cutting silence runs the engine twice
     old = M.now_ms() - (8 * TIMEOUT + 600) * 1000; lost = []
-    for r in db.scalars(select(M.KV).where(*_where("status", "running")).limit(200).with_for_update(skip_locked=True)):
+    for r in db.scalars(select(M.KV).where(*_where("status", "running"), _others()).limit(200).with_for_update(skip_locked=True)):
         if int(r.value.get("startedAt") or 0) > old: continue
         t = int(r.value.get("tries") or 0) + 1; fail = t >= MAX_TRIES
         r.value = {**r.value, "tries": t, "status": "failed" if fail else "queued", "error": "It couldn't be made. Please try again." if fail else None}
@@ -287,7 +292,7 @@ def run_once(db: Session, limit: int = 4) -> int:
     from .studio_desk import waits
     _requeue_lost(db)
     if waits(db): return 0      # staff stopped it, or the server is busy or nearly full: what waits stays in its place
-    rows = db.scalars(select(M.KV).where(*_where("status", "queued")).order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
+    rows = db.scalars(select(M.KV).where(*_where("status", "queued"), _others()).order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
     todo = []
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
@@ -310,6 +315,9 @@ def run_once(db: Session, limit: int = 4) -> int:
         if r and j.get("type") == "project" and r.value.get("status") in ("done", "failed", "cancelled"):
             from .studio_project import DOC
             if x := db.get(M.KV, (DOC, j["id"])): db.delete(x)
+            if upd["status"] == "done" and r.value["status"] == "done" and not (j.get("params") or {}).get("test"):
+                from .look_checks import count
+                count(db, "film", r.value.get("checks") or [])
         if r and str(j.get("type")).startswith("magic_") and r.value.get("status") in ("done", "failed"):
             from .magic_edit import settle_job
             settle_job(db, r.value)      # a failed edit is not counted and not charged

@@ -131,7 +131,8 @@ def start_loops(stop):
     from .shop_orders import loop as shop_loop; jobs.start("shop", shop_loop, stop)   # the shop's clock: holds, unanswered orders, orders that come every week
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
     from .creator_rewards import loop as rewards_loop; jobs.start("creatorrewards", rewards_loop, stop)   # REST_23 V: levels, milestones, seasons (all OFF)
-    from .rji_auto import loop as rji_loop; jobs.start("rji", rji_loop, stop)   # R192 RAJI tasks: reminders and summaries at their time (nothing runs while features.rji is OFF)
+    from .rji_auto import loop as rji_loop; jobs.start("rji", rji_loop, stop); from .people3d import loop as people3d_loop; jobs.start("people3d", people3d_loop, stop)      # the 3D workshop of staff (OFF, no program by default) and the rights records of what we ship
+    # R192 RAJI tasks: reminders and summaries at their time (nothing runs while features.rji is OFF)
 
 @asynccontextmanager
 async def lifespan(_app):
@@ -2062,6 +2063,7 @@ for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _
            _deck_share, _photo_sums, _live_sky, _photo_colours, _spin_view, _doodle, _edited_signs, _picture_words): app.include_router(_m.router)
 from . import engine_packs as _engine_packs, eye_page as _eye_page; app.include_router(_engine_packs.router); app.include_router(_eye_page.router)      # the camera page and its files (engines26, batch 4)
 from . import my_avatar as _my_avatar; app.include_router(_my_avatar.router)      # my own avatar (owner 26 Dec), OFF
+from . import look_checks as _look_checks, people3d as _people3d; app.include_router(_look_checks.router); app.include_router(_people3d.router)      # checks with what to do; the 3D workshop of staff, OFF
 from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)
