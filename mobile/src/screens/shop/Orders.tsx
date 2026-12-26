@@ -2,6 +2,7 @@ import { sayWith } from '../../lib/sayWith';
 import { ShopHeader as Header } from './bits';
 import { linkInk } from '../../lib/linkInk';
 import { SwapAnswer } from '../../shop/Missing';
+import { DuelDoor, OrderDoors } from '../../components/engines/live27/shop';
 // The shop, after buying: my orders, one order with its steps, collecting with a code, something wrong, and the bill (features.shop, OFF).
 import { call } from '../../lib/api';
 import { vfs, vsp } from '../../theme/tokens';
@@ -96,6 +97,7 @@ export function ShopOrder({ route, navigation }: any) {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={[bold(), { flex: 1 }]}>{p.store.name}</Text>{d.parts.length > 1 ? <Text style={T.small}>{$t('app.shop.part_n', 'Part {a} of {b}').replace('{a}', String(i + 1)).replace('{b}', String(d.parts.length))}</Text> : null}</View>
       {p.lines.map((l, j) => <View key={j} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', marginTop: S.sm }}><Pic uri={l.picture} size={44} /><Text style={{ flex: 1, color: C.ink }}>{l.name}{l.variant ? `, ${l.variant}` : ''} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.price * l.qty)}</Text>{split && l.qty > 0 && ['placed', 'accepted'].includes(p.state) && p.lines.reduce((n, x) => n + x.qty, 0) > 1 ? <Chip icon="close" label={$t('app.shop.take_one_out', 'Take one out')} onPress={() => run(async () => { if (await confirm({ title: $t('app.shop.take_one_q', 'Take one {n} out?').replace('{n}', l.name), ok: $t('app.shop.take_one_ok', 'Take it out'), destructive: true })) { await call('POST', `/shop/orders/${encodeURIComponent(id)}/parts/${encodeURIComponent(p.id)}/lines/${encodeURIComponent(l.id)}/cancel`, { qty: 1 }); load(); } })} /> : null}</View>)}
       {p.lines.map(l => <SwapAnswer key={`m${l.id}`} part={p.id} line={l.id} missing={(p as any).missing} onDone={() => load()} />)}
+      {p.lines.map(l => { const w = (p as any).missing?.[l.id]?.swap; return w?.state === 'asked' ? <DuelDoor key={`w${l.id}`} a={l.productId} b={w.id} swap navigation={navigation} /> : null; })}
       {p.collect && !LEFT.includes(p.state) && p.state !== 'delivered' ? <View style={{ alignItems: 'center', marginTop: S.lg }}><View style={{ padding: vsp(12), backgroundColor: '#fff', borderRadius: 16 }}><QRCode value={p.collect.code} size={180} /></View><Text style={[bold(), { marginTop: S.sm }]}>{$t("app.screens.shop.Orders.show_this_at_the_counter", "Show this at the counter")}</Text><Text selectable style={T.small}>{p.collect.code}</Text>{p.collect.until ? <Text style={T.small}>{$t('app.shop.kept_until', 'Kept until {t}').replace('{t}', dateTime(p.collect.until))}</Text> : null}</View> : null}
       {d.laterAt && p.state === 'placed' ? <Text style={[{ color: C.ink }, gap]}>{$t('app.shop.later_for', 'For {t}').replace('{t}', dateTime(d.laterAt))}</Text> : null}
       {p.times ? <OrderTimes times={p.times} names={timeNames(p.service === 'collect')} style={gap} /> : null}
@@ -110,6 +112,7 @@ export function ShopOrder({ route, navigation }: any) {
         {p.problem.state === 'agreed' && (p.problem.back || p.problem.want === 'new') ? <Text style={[bold(), { marginTop: 4 }]}>{!p.problem.back ? $t('app.shop.pr_new', 'The shop sends you a new one.') : (p.problem.back.byHand ? $t('app.shop.pr_hand', 'You paid in cash, so the shop gives you {p} back itself.') : $t('app.shop.pr_back', '{p} goes back the way you paid.')).replace('{p}', inr(p.problem.back.amount))}</Text> : null}
         {canAskStaff(p.problem, Date.now()) ? <View style={[wrap, gap]}><Chip icon="bulb" label={$t('app.shop.ask_staff', 'Ask LoopVib staff')} onPress={() => run(async () => put(await shop.toStaff(id, p.id)))} /></View> : null}</View> : null}
       <View style={[wrap, gap]}>
+        <OrderDoors order={d} p={p} navigation={navigation} />
         {p.service === 'courier' && !LEFT.includes(p.state) && has('ShopSend') ? <Chip icon="send" label={$t('app.shop.where_parcel', 'Where is it?')} onPress={() => navigation.navigate('ShopSend', { id: p.id })} /> : null}
         {p.driver && p.state !== 'delivered' && !LEFT.includes(p.state) && has('ShopTrack') ? <Chip icon="pin" label={$t('app.shop.on_map', 'See it on the map')} onPress={() => navigation.navigate('ShopTrack', { id: p.id })} /> : null}
         {shareOn && p.state !== 'delivered' && !LEFT.includes(p.state) && has('ShopTrack') ? <Chip icon="send" label={$t('app.shop.share_track', 'Share tracking')} onPress={() => navigation.navigate('ShopTrack', { id: p.id })} /> : null}

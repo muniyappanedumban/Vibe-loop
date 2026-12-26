@@ -2,6 +2,7 @@
 // StarterPart (kiranaCatalogue) on the store's products · StoreExtras (shopCounter, groupBuy) on a store's page · CounterInbox (shopCounter) for the store
 // HelperRecord (homeTrust, shopHero) on a helper's page · TripShopJobs (multiStop) under a Lift driver's own trip.
 import { arrows } from '../lib/rtlRules';
+import { StreetDeal } from '../components/engines/live27/shop';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/UI';
@@ -57,7 +58,7 @@ export function StoreExtras({ id, navigation, show, products }: { id: string; na
         <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'to_cart', 'Put the bill in my cart')} disabled={busy} onPress={() => toCart(mine.bill!)} /></View> : null}</Card> : null}
     {group && gs ? <Card>{gs.length ? gs.map(g => <Row key={g.id} icon="users" title={name(g.productId)} sub={g.state === 'open' ? $t(K + 'g_open', '{a} of {b} so far').replace('{a}', String(g.have)).replace('{b}', String(g.need)) : g.state === 'full' ? $t(K + 'g_full', 'Enough people. Each orders on their own.') : $t(K + 'g_ended', 'Ended')}
       right={g.state === 'open' ? <Chip label={g.mine ? $t(K + 'leave', 'Leave') : $t(K + 'join', 'Join')} active={!!g.mine} onPress={() => join(g, !!g.mine)} /> : undefined} />)
-      : <Text style={T.small}>{$t(K + 'g_none', 'No group buy here yet. Start one from a product.')}</Text>}</Card> : null}
+      : <Text style={T.small}>{$t(K + 'g_none', 'No group buy here yet. Start one from a product.')}</Text>}<StreetDeal groups={gs} name={name} onJoin={join} /></Card> : null}
   </Section>;
 }
 

@@ -147,9 +147,11 @@ export const runs = (reviews: string[]) => { const q = reviews.map(x => x.replac
 /** Kilograms in the name of a thing: "Rice 5 kg", "Oil 1 L", "Tea 250 g", "Soap 4 x 100 g". 0 = the name says nothing. */
 export const kgIn = (name: string) => { const m = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|kilo|kgs|g|gm|gms|gram|grams|l|ltr|litre|litres|liter|ml)\b/i.exec(name); if (!m) return 0; const u = m[3].toLowerCase(), v = +m[2] * (m[1] ? +m[1] : 1); return clamp(/^(g|gm|gms|gram|grams|ml)$/.test(u) ? v / 1000 : v, 0, 500); };
 export const canCarry = (km: number, how: string) => ({ 'On foot': Math.max(3, 10 - km * 3), Scooter: 25, Car: 200 } as Record<string, number>)[how] || 10;
-const PARTS: [string, RegExp][] = [['House or door number', /\b(no\.?|door|house|flat|plot)\s*\d|^\s*\d+[a-z\/-]*\s*,/i], ['Street', /\b(street|st\.?|road|rd\.?|nagar|lane|cross|main|salai|marg|gali)\b/i], ['Landmark', /\b(near|opposite|opp\.?|behind|next to|beside)\b/i], ['Town', new RegExp(CN.join('|'), 'i')], ['PIN code', /\b[1-9]\d{5}\b/]];
+const PARTS: [string, RegExp][] = [['House or door number', /\b(no\.?|door|house|flat|plot)\s*\d|^\s*(?!\d+(?:st|nd|rd|th)\b)\d+[a-z]?(?:[\/-]\w+)*\s*[,\s]/i], ['Street', /\b(street|st\.?|road|rd\.?|nagar|lane|cross|main|salai|marg|gali)\b/i], ['Landmark', /\b(near|opposite|opp\.?|behind|next to|beside)\b/i], ['Town', new RegExp(CN.join('|'), 'i')], ['PIN code', /\b[1-9]\d{5}\b/]];
+/** The last part of an address, without its PIN, is a town when it is a plain name: not every town of India is in our list. */
+const lastIsTown = (x: string) => { const q = x.replace(/\b[1-9]\d{5}\b/g, '').split(/[,\n]/).map(y => y.replace(/[\s.\-–]+$/, '').trim()).filter(Boolean); return q.length > 1 && /^[\p{L}\p{M} ]{3,}$/u.test(q[q.length - 1]) && !PARTS[1][1].test(q[q.length - 1]) && !PARTS[2][1].test(q[q.length - 1]); };
 /** [part of an address, is it there]. */
-export const addressParts = (x: string): [string, boolean][] => PARTS.map(p => [p[0], p[1].test(x)]);
+export const addressParts = (x: string): [string, boolean][] => PARTS.map(p => [p[0], p[1].test(x) || (p[0] === 'Town' && lastIsTown(x))]);
 /** Games lost in a row, newest last. */
 export const lostInRow = (won: boolean[]) => { let k = 0; for (let i = won.length - 1; i >= 0 && !won[i]; i--) k++; return k; };
 
@@ -196,3 +198,5 @@ export const rungFor = (quality: string, all: string[]): string | null => { cons
 /** Whole days left, today counted; 0 when the day is over. */
 export const daysLeft = (until: number, now: number) => Math.max(0, Math.ceil((until - now) / 86_400_000));
 export const smoothShare = (ms: number[]) => (ms.length ? 1 - ms.filter(x => x > 17).length / ms.length : 1);
+/** Kilograms and the longest side in cm that a bike, an auto and a car take: for "Will it fit?" and the picture of it (fitsRide). */
+export const FITS: Record<string, [number, number]> = { Bike: [20, 60], Auto: [80, 120], Car: [120, 150] };

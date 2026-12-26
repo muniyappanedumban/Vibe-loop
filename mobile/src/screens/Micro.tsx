@@ -4,7 +4,7 @@ import { linkInk } from '../lib/linkInk';
 import { guardWords } from '../engines/guard';
 import { PhotoPick } from '../components/StoryMore';
 import { shown } from '../lib/gone';
-import { toBox, fromBox } from '../lib/mojiText';
+import { toBox, fromBox, plainText } from '../lib/mojiText'; import { moodPlain } from '../lib/moodSet';
 import { useSkyline } from '../theme/skylineHooks';
 import { usePulled } from '../lib/usePulled';
 import { sendReport, reportWords, type ReportState } from '../lib/report';
@@ -17,8 +17,9 @@ import { Folded } from '../components/Folded';
 import { canComment, COMMENTS_OFF } from '../lib/postInteractions';
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import { lensOf } from '../lib/config';
+import { GalaxyDoor } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import React, { useEffect, useState } from 'react';
-import { MojiInline } from '../components/MojiText';
+import { MojiInline, mojiName } from '../components/MojiText';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { View, Text, Pressable, FlatList, Image } from 'react-native';
 import { pickMedia } from '../lib/media';
@@ -162,6 +163,8 @@ export function Comments({ route, navigation }: any) {
         </View>
       </Pressable>
     </View></SwipeToReply>); };
+  // What a comment says in the galaxy: the same as in this list. A folded one stays folded, a sticker or mood is its name.
+  const starWords = (c: Cm) => { const f = (c as any).folded ?? (shieldOn && !isAuthor && !c.mine && hidesLater(c.text, film) ? { reason: $t('app.handy.live.later', 'This may tell what comes later') } : null); if (f) return f.reason || $t('app.screens.Micro.hidden_comment', 'Hidden comment'); const s = parseSticker(c.text ?? ''); return s ? mojiName(s.kind, s.id) : moodPlain(plainText(c.text ?? '')); };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Micro.comments", "Comments")} sub={$t("app.screens.Micro.be_kind_comment_guard_is_on", "Be kind — Comment Guard is on")} />
@@ -169,6 +172,7 @@ export function Comments({ route, navigation }: any) {
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <CommentHelp pid={pid} items={items} isAuthor={isAuthor} controls={ctlOn} off={commentsOff} navigation={navigation} show={show} onReply={t => { setEditing(null); setReplyTo(null); setTxt(t); }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
+      <GalaxyDoor items={items} words={starWords} />
       {pics.length ? <><PhotoPick media={pics} value={pic} onPick={setPic} />{pic ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.Micro.about_photo", "Comments about photo {n}. What you write is about this photo.").replace('{n}', String(pic))}</Text> : null}</> : null}
       <Mo motionKey="glow.r72_glow_feed_comment_posted_slot" trigger={newestId}>{roots.map(c => tree(c, 0))}</Mo>
       {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}

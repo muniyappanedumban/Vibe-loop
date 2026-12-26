@@ -134,3 +134,13 @@ test('Care and money by hand: links, scripts, hours as people write them, names,
   assert.match(g('pay-exact-change', { b: 4, g: 10, n: '1' }), /3 pieces\..*3 × ₹2/); assert.match(g('pay-fewest-payments', { a: 'Asha 3,000, Ravi ₹0' }), /^1 payment \| Each one's share is ₹1,500/); assert.match(g('pay-plan-you-do-not-use', { a: 'Gym ₹1,200 1' }), /^₹14,400 a year/);
   assert.match(g('call-everybody-free', { a: '11-1 pm; 12-14' }), /^12:00 pm works for all \| 1 hour /);
 });
+test('Shop and work by hand: boxes, packs, addresses, seats, job offers, contracts, cricket extras', () => {
+  assert.match(ask('shop-smallest-box', { a: '30x30x1' }), /^Box L/); assert.match(ask('shop-smallest-box', { a: '15x10x8' }), /^Box S/);
+  assert.match(ask('shop-which-pack-is-cheaper', { a: '500 g 45, 1 kg 80' }), /^1000 g is cheapest/); assert.match(ask('shop-slow-shelf', { p: 400, k: 420 }), /^Leave the price/); assert.match(ask('shop-bargain-table', { p: 12, f: 11, o: 1, r: 1 }), /far too low/);
+  assert.match(ask('move-address-doctor', { a: '42 Gandhi Street, near the school, Hosur 635109' }), /^5 of 5/); assert.match(ask('move-address-doctor', { a: '2nd left, near the school' }), /^1 of 5/);
+  assert.match(ask('move-best-time-at-the-door', { a: '10n, 6 pm yes' }), /^Come at 6:00 pm/); assert.match(ask('move-best-time-at-the-door', { a: '10n, 11n' }), /^Not known/);
+  assert.match(ask('trip-shady-seat', { h: '4:30 pm', d: 'South', m: 'Dec' }), /^Sit on the left/); assert.match(ask('trip-comfort-stops', { a: '200', l: 220 }), /Take a break before you start/); assert.match(ask('trip-slowest-walker-time', { k: 40, u: 3000 }), /Too long for one day/);
+  assert.match(ask('work-fake-job-marks', { x: 'School fee collector, we pay 25000 a month' }), /^No bad signs/); assert.match(ask('work-fake-job-marks', { x: 'No registration fee. Helper, 700 per day' }), /^No bad signs/); assert.match(ask('work-fake-job-marks', {}), /^Very likely fake/);
+  assert.match(ask('work-skills-you-lack', { a: 'Excel, Java', b: 'ms excel, javascript' }), /^1 of 2/); assert.match(ask('creator-contract-red-pen', { x: 'A non-exclusive right for 3 months.' }), /^Nothing marked/); assert.match(ask('creator-contract-red-pen', {}), /^4 lines|^3 lines/);
+  assert.match(ask('play-live-commentator', { a: 'wd, 4, W' }), /^5 for 1.*0\.1  Wide.*0\.1.*0\.2/);
+});

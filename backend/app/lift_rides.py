@@ -59,7 +59,9 @@ def _open(db: Session, u: M.User, oid: str, part: str, states=("asking", "booked
 def busy(lat: float = Query(ge=6, le=38), lng: float = Query(ge=68, le=98), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The place is used for the answer and not kept."""
     st, di = F.where(db, lat, lng)
-    return {"pct": busy_pct(db) if F.on(db, u, "liftSurge") and F.open_at(db, "liftSurge", st, di) else 0}
+    if not F.on(db, u, "liftSurge") or not F.open_at(db, "liftSurge", st, di): return {"pct": 0}
+    from . import feature_center as FC
+    now = M.now_ms(); return {"pct": busy_pct(db, now), **({"next": [busy_pct(db, now + i * F.HOUR) for i in range(13)]} if FC.may(db, u, "fareWave") else {})}      # live engine: this hour and the twelve that come
 @router.get("/lift/packages")
 def packages(lat: float = Query(ge=6, le=38), lng: float = Query(ge=68, le=98), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     st, di = F.where(db, lat, lng)

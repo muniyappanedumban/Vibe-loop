@@ -19,9 +19,9 @@ type List = { items: RecipeCard[]; diets: string[]; regions: string[] };
 const mins = (m: number) => $t(K + 'minutes', '{n} minutes').replace('{n}', String(m));
 const checked = (c: RecipeCard['checkedBy']) => $t(K + 'checked_by', 'Checked by {name}').replace('{name}', c.role ? `${c.name}, ${c.role}` : c.name);
 
-export const MyDayRecipes = () => <MyDayPart part="recipes" title={$t(K + 'title', 'Recipes')}>{(act, busy) => <Recipes act={act} busy={busy} />}</MyDayPart>;
-function Recipes({ act, busy }: { act: Act; busy: boolean }) {
-  const [diet, setDiet] = useState<string | null>(null); const [region, setRegion] = useState<string | null>(null); const [max, setMax] = useState<number | null>(null); const [open, setOpen] = useState<string | null>(null);
+export const MyDayRecipes = ({ route }: any) => <MyDayPart part="recipes" title={$t(K + 'title', 'Recipes')}>{(act, busy) => <Recipes act={act} busy={busy} first={typeof route?.params?.slug === 'string' ? route.params.slug : null} />}</MyDayPart>;
+function Recipes({ act, busy, first }: { act: Act; busy: boolean; first: string | null }) {
+  const [diet, setDiet] = useState<string | null>(null); const [region, setRegion] = useState<string | null>(null); const [max, setMax] = useState<number | null>(null); const [open, setOpen] = useState<string | null>(first);
   const g = useGet<List>(listPath({ diet, region, maxMinutes: max }));
   if (open) return <One slug={open} back={() => setOpen(null)} act={act} busy={busy} />;
   if (g.err && !g.d) return <LoadState err={g.err} onRetry={g.load} />; if (!g.d) return <LoadState loading />;

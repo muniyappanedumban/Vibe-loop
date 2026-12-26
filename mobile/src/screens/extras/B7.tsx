@@ -1,4 +1,5 @@
 import { vfs } from '../../theme/tokens';
+import { BlindDoor } from '../../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
 import { SkyGlyph } from '../../components/SkyGlyph';
@@ -87,6 +88,7 @@ function WatchQueueScreen({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label={$t("app.screens.extras.B7.movie", "Movie")} icon="film" active={kind === 'movie'} onPress={() => setKind('movie')} /><Chip label={$t("app.screens.extras.B7.show", "Show")} icon="play" active={kind === 'show'} onPress={() => setKind('show')} /></View>
       <Btn title={$t("app.screens.extras.B7.add", "Add")} disabled={busy || !title.trim() || !cid} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
+      <BlindDoor queue={d.queue} vote={id => run('POST', `/addons/b7/watch/${id}/vote`)} />
       <CollapsibleSection screen="WatchQueue" id="up-next" index={0} title={$t("app.screens.extras.B7.up_next", "Up next")}>{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <Ev key={w.id} motionKey="hush.r72_hush_extras_watch_queue_reorder" kind="slide" trigger={d.queue.indexOf(w)}><View>
         <Row icon={w.kind === 'show' ? 'play' : 'film'} title={w.title} sub={`Added by ${w.addedBy?.name ?? 'someone'}`}
           right={<Pressable onPress={() => run('POST', `/addons/b7/watch/${w.id}/vote`)} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B7.upvote", "Upvote")}><Tag label={`▲ ${w.votes}`} color={w.voted ? C.violet : C.inkSoft} bg={w.voted ? C.violetSoft : C.track} /></Pressable>} />

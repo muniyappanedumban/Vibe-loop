@@ -1,4 +1,4 @@
-// Written by one script from backend/app/engines27.py (tests/test_engines27.py checks they are the same): the live engines and what each does until the admin says otherwise.
+// Written by backend/scripts/live_lists.py from backend/app/engines27.py (tests/test_engines27.py checks they are the same): the live engines and what each does until the admin says otherwise.
 export const LIVE = {
  "rackFocus": {
   "id": "rack",
@@ -236,11 +236,31 @@ export const LIVE = {
  },
  "filmPoster": {
   "id": "poster",
-  "own": []
+  "own": [
+   {
+    "s": "posterFirst",
+    "c": "ly",
+    "t": "int",
+    "def": 1,
+    "min": 1,
+    "max": 6,
+    "by": 1
+   }
+  ]
  },
  "dollyZoom": {
   "id": "dolly",
-  "own": []
+  "own": [
+   {
+    "s": "dollyPull",
+    "c": "pl",
+    "t": "int",
+    "def": 190,
+    "min": 80,
+    "max": 260,
+    "by": 100
+   }
+  ]
  },
  "struckMedal": {
   "id": "medal",
@@ -260,7 +280,17 @@ export const LIVE = {
  },
  "holoPass": {
   "id": "pass",
-  "own": []
+  "own": [
+   {
+    "s": "cardShine",
+    "c": "fo",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 160,
+    "by": 100
+   }
+  ]
  },
  "chromeName": {
   "id": "chrome",
@@ -365,11 +395,40 @@ export const LIVE = {
  },
  "sceneWords": {
   "id": "write",
-  "own": []
+  "own": [
+   {
+    "s": "scenePerson",
+    "c": "fr",
+    "t": "int",
+    "def": 100,
+    "min": 70,
+    "max": 130,
+    "by": 100
+   },
+   {
+    "s": "sceneRain",
+    "c": "wr",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 140,
+    "by": 100
+   }
+  ]
  },
  "weekAura": {
   "id": "aura",
-  "own": []
+  "own": [
+   {
+    "s": "auraSparks",
+    "c": "sk",
+    "t": "int",
+    "def": 26,
+    "min": 0,
+    "max": 60,
+    "by": 1
+   }
+  ]
  },
  "livingTicket": {
   "id": "ticket",
@@ -412,6 +471,1520 @@ export const LIVE = {
     "min": 0,
     "max": 100,
     "by": 100
+   }
+  ]
+ },
+ "crowdLights": {
+  "id": "stadium",
+  "own": [
+   {
+    "s": "crowdColour",
+    "c": "c",
+    "t": "enum",
+    "def": "White",
+    "options": [
+     "White",
+     "Pink",
+     "Blue",
+     "Gold"
+    ]
+   },
+   {
+    "s": "crowdTwinkle",
+    "c": "tw",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "groupSkyline": {
+  "id": "skyline",
+  "own": [
+   {
+    "s": "skylineHour",
+    "c": "hr",
+    "t": "int",
+    "def": 21,
+    "min": 17,
+    "max": 24,
+    "by": 1
+   },
+   {
+    "s": "skylineTurn",
+    "c": "sp",
+    "t": "int",
+    "def": 60,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "skylineDays",
+    "c": "d",
+    "t": "enum",
+    "def": "30 days",
+    "options": [
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   }
+  ]
+ },
+ "liveDial": {
+  "id": "radio",
+  "own": [
+   {
+    "s": "dialStatic",
+    "c": "st",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 140,
+    "by": 100
+   },
+   {
+    "s": "dialMost",
+    "c": "n",
+    "t": "int",
+    "def": 8,
+    "min": 2,
+    "max": 8,
+    "by": 1
+   }
+  ]
+ },
+ "liquidVote": {
+  "id": "liquid",
+  "own": [
+   {
+    "s": "liquidDrops",
+    "c": "r",
+    "t": "int",
+    "def": 5,
+    "min": 1,
+    "max": 12,
+    "by": 1
+   },
+   {
+    "s": "liquidWaves",
+    "c": "w",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "crowdCharge": {
+  "id": "power",
+  "own": [
+   {
+    "s": "chargeGoal",
+    "c": "g",
+    "t": "int",
+    "def": 200,
+    "min": 20,
+    "max": 2000,
+    "by": 1
+   },
+   {
+    "s": "chargeBurst",
+    "c": "b",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "roomRadar": {
+  "id": "radar",
+  "own": [
+   {
+    "s": "radarMost",
+    "c": "n",
+    "t": "int",
+    "def": 6,
+    "min": 2,
+    "max": 6,
+    "by": 1
+   },
+   {
+    "s": "radarWaves",
+    "c": "l",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "blindPick": {
+  "id": "blind",
+  "own": [
+   {
+    "s": "curtainMost",
+    "c": "n",
+    "t": "int",
+    "def": 3,
+    "min": 2,
+    "max": 3,
+    "by": 1
+   },
+   {
+    "s": "curtainSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "groupMosaic": {
+  "id": "mosaic",
+  "own": [
+   {
+    "s": "mosaicMatch",
+    "c": "m",
+    "t": "int",
+    "def": 72,
+    "min": 30,
+    "max": 100,
+    "by": 100
+   },
+   {
+    "s": "mosaicAcross",
+    "c": "g",
+    "t": "int",
+    "def": 30,
+    "min": 18,
+    "max": 36,
+    "by": 1
+   }
+  ]
+ },
+ "trendStorm": {
+  "id": "storm",
+  "own": [
+   {
+    "s": "stormWind",
+    "c": "w",
+    "t": "int",
+    "def": 100,
+    "min": 20,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "stormMost",
+    "c": "n",
+    "t": "int",
+    "def": 6,
+    "min": 3,
+    "max": 7,
+    "by": 1
+   }
+  ]
+ },
+ "mindFloor": {
+  "id": "minds",
+  "own": [
+   {
+    "s": "floorMost",
+    "c": "n",
+    "t": "int",
+    "def": 150,
+    "min": 20,
+    "max": 220,
+    "by": 1
+   },
+   {
+    "s": "floorSecs",
+    "c": "s",
+    "t": "int",
+    "def": 5,
+    "min": 3,
+    "max": 12,
+    "by": 1
+   }
+  ]
+ },
+ "contextLens": {
+  "id": "lens",
+  "own": [
+   {
+    "s": "lensRound",
+    "c": "r",
+    "t": "int",
+    "def": 66,
+    "min": 44,
+    "max": 90,
+    "by": 1
+   }
+  ]
+ },
+ "replyGalaxy": {
+  "id": "galaxy",
+  "own": [
+   {
+    "s": "galaxyMost",
+    "c": "n",
+    "t": "int",
+    "def": 90,
+    "min": 20,
+    "max": 160,
+    "by": 1
+   },
+   {
+    "s": "galaxyTilt",
+    "c": "t",
+    "t": "int",
+    "def": 42,
+    "min": 20,
+    "max": 100,
+    "by": 100
+   }
+  ]
+ },
+ "captionClash": {
+  "id": "clash",
+  "own": [
+   {
+    "s": "clashLights",
+    "c": "c",
+    "t": "int",
+    "def": 6,
+    "min": 1,
+    "max": 20,
+    "by": 1
+   }
+  ]
+ },
+ "thirdUmpire": {
+  "id": "umpire",
+  "own": [
+   {
+    "s": "umpireSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "umpireScore",
+    "c": "sc",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "nextBall": {
+  "id": "nextball",
+  "own": [
+   {
+    "s": "nextBallSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "nextBallStyle",
+    "c": "pr",
+    "t": "enum",
+    "def": "Normal",
+    "options": [
+     "Careful",
+     "Normal",
+     "Wild"
+    ]
+   }
+  ]
+ },
+ "dayInSixty": {
+  "id": "digest",
+  "own": [
+   {
+    "s": "sixtyBeat",
+    "c": "b",
+    "t": "int",
+    "def": 112,
+    "min": 80,
+    "max": 150,
+    "by": 1
+   },
+   {
+    "s": "sixtyMood",
+    "c": "m",
+    "t": "enum",
+    "def": "Bold",
+    "options": [
+     "Bold",
+     "Calm",
+     "Neon"
+    ]
+   }
+  ]
+ },
+ "hotSeat": {
+  "id": "hotseat",
+  "own": [
+   {
+    "s": "seatSecs",
+    "c": "s",
+    "t": "int",
+    "def": 60,
+    "min": 20,
+    "max": 120,
+    "by": 1
+   },
+   {
+    "s": "seatMost",
+    "c": "q",
+    "t": "int",
+    "def": 5,
+    "min": 3,
+    "max": 6,
+    "by": 1
+   }
+  ]
+ },
+ "doorClock": {
+  "id": "race",
+  "own": [
+   {
+    "s": "doorClockCount",
+    "c": "c",
+    "t": "enum",
+    "def": "Time gone",
+    "options": [
+     "Time gone",
+     "Time left"
+    ]
+   }
+  ]
+ },
+ "partyBox": {
+  "id": "party",
+  "own": [
+   {
+    "s": "partyNight",
+    "c": "m",
+    "t": "enum",
+    "def": "Film night",
+    "options": [
+     "Film night",
+     "Birthday",
+     "Match day"
+    ]
+   },
+   {
+    "s": "partyPeople",
+    "c": "n",
+    "t": "int",
+    "def": 8,
+    "min": 2,
+    "max": 30,
+    "by": 1
+   },
+   {
+    "s": "partyDrinks",
+    "c": "dr",
+    "t": "int",
+    "def": 15,
+    "min": 5,
+    "max": 30,
+    "by": 10
+   },
+   {
+    "s": "partySnacks",
+    "c": "sn",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "shopAisle": {
+  "id": "aisle",
+  "own": [
+   {
+    "s": "aisleDrift",
+    "c": "sp",
+    "t": "int",
+    "def": 50,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   },
+   {
+    "s": "aisleNeon",
+    "c": "c",
+    "t": "enum",
+    "def": "Pink",
+    "options": [
+     "Pink",
+     "Blue",
+     "Lime"
+    ]
+   }
+  ]
+ },
+ "groupStreet": {
+  "id": "deal",
+  "own": [
+   {
+    "s": "streetSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 300,
+    "by": 100
+   }
+  ]
+ },
+ "fridgeLight": {
+  "id": "fridge",
+  "own": [
+   {
+    "s": "fridgeSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "fridgeMissing",
+    "c": "mx",
+    "t": "int",
+    "def": 2,
+    "min": 0,
+    "max": 5,
+    "by": 1
+   }
+  ]
+ },
+ "cartBeat": {
+  "id": "beat",
+  "own": [
+   {
+    "s": "cartBeatSpeed",
+    "c": "b",
+    "t": "int",
+    "def": 104,
+    "min": 80,
+    "max": 140,
+    "by": 1
+   }
+  ]
+ },
+ "productDuel": {
+  "id": "duel",
+  "own": [
+   {
+    "s": "duelSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "unboxMoment": {
+  "id": "unbox",
+  "own": [
+   {
+    "s": "unboxInside",
+    "c": "g",
+    "t": "enum",
+    "def": "Headphones",
+    "options": [
+     "Headphones",
+     "Camera",
+     "Helmet",
+     "Flowers"
+    ]
+   }
+  ]
+ },
+ "dishApart": {
+  "id": "apart",
+  "own": [
+   {
+    "s": "apartGap",
+    "c": "g",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 140,
+    "by": 100
+   },
+   {
+    "s": "apartTurn",
+    "c": "sp",
+    "t": "int",
+    "def": 40,
+    "min": 0,
+    "max": 100,
+    "by": 100
+   }
+  ]
+ },
+ "craveMap": {
+  "id": "crave",
+  "own": [
+   {
+    "s": "cravePull",
+    "c": "p",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "craveVeg",
+    "c": "veg",
+    "t": "bool",
+    "def": false
+   }
+  ]
+ },
+ "surpriseDish": {
+  "id": "cloche",
+  "own": [
+   {
+    "s": "surpriseVeg",
+    "c": "veg",
+    "t": "bool",
+    "def": false
+   },
+   {
+    "s": "surpriseSteam",
+    "c": "st",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "warmClock": {
+  "id": "heat",
+  "own": [
+   {
+    "s": "warmMinutes",
+    "c": "s",
+    "t": "int",
+    "def": 60,
+    "min": 30,
+    "max": 120,
+    "by": 1
+   }
+  ]
+ },
+ "kitchenCity": {
+  "id": "kitchens",
+  "own": [
+   {
+    "s": "citySpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 70,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "cityGlow",
+    "c": "sh",
+    "t": "enum",
+    "def": "Near",
+    "options": [
+     "Near",
+     "Fast"
+    ]
+   }
+  ]
+ },
+ "dishTable": {
+  "id": "susan",
+  "own": [
+   {
+    "s": "tableTurns",
+    "c": "fr",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "flameDial": {
+  "id": "flame",
+  "own": [
+   {
+    "s": "flameDish",
+    "c": "d",
+    "t": "enum",
+    "def": "Ramen",
+    "options": [
+     "Ramen",
+     "Biryani",
+     "Momo"
+    ]
+   },
+   {
+    "s": "flameHeight",
+    "c": "h",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "pauseShop": {
+  "id": "pause",
+  "own": [
+   {
+    "s": "pauseHold",
+    "c": "h",
+    "t": "int",
+    "def": 9,
+    "min": 4,
+    "max": 20,
+    "by": 10
+   }
+  ]
+ },
+ "hourMenu": {
+  "id": "hours",
+  "own": [
+   {
+    "s": "hourRain",
+    "c": "rain",
+    "t": "bool",
+    "def": false
+   },
+   {
+    "s": "hourRoom",
+    "c": "zm",
+    "t": "int",
+    "def": 125,
+    "min": 100,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "chatCinema": {
+  "id": "cinema",
+  "own": [
+   {
+    "s": "cinemaPace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 180,
+    "by": 100
+   },
+   {
+    "s": "cinemaBars",
+    "c": "bars",
+    "t": "bool",
+    "def": true
+   },
+   {
+    "s": "cinemaRain",
+    "c": "rain",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "roundTable": {
+  "id": "round",
+  "own": [
+   {
+    "s": "roundFollow",
+    "c": "auto",
+    "t": "bool",
+    "def": true
+   },
+   {
+    "s": "roundLamp",
+    "c": "lamp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "nightOut": {
+  "id": "night",
+  "own": [
+   {
+    "s": "nightDinner",
+    "c": "d",
+    "t": "int",
+    "def": 60,
+    "min": 30,
+    "max": 90,
+    "by": 1
+   },
+   {
+    "s": "nightFilm",
+    "c": "f",
+    "t": "int",
+    "def": 150,
+    "min": 90,
+    "max": 180,
+    "by": 1
+   },
+   {
+    "s": "nightRideHome",
+    "c": "r",
+    "t": "int",
+    "def": 30,
+    "min": 10,
+    "max": 90,
+    "by": 1
+   }
+  ]
+ },
+ "typedAlive": {
+  "id": "alive",
+  "own": [
+   {
+    "s": "alivePace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "bubbleStuff": {
+  "id": "bubs",
+  "own": [
+   {
+    "s": "stuffWobble",
+    "c": "sq",
+    "t": "int",
+    "def": 35,
+    "min": 0,
+    "max": 100,
+    "by": 100
+   },
+   {
+    "s": "stuffByWords",
+    "c": "auto",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "touchSync": {
+  "id": "touch",
+  "own": [
+   {
+    "s": "touchSecs",
+    "c": "s",
+    "t": "int",
+    "def": 36,
+    "min": 20,
+    "max": 80,
+    "by": 10
+   }
+  ]
+ },
+ "litWindows": {
+  "id": "windows",
+  "own": [
+   {
+    "s": "windowsRain",
+    "c": "rain",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "tripGlobe": {
+  "id": "globe",
+  "own": [
+   {
+    "s": "globeSway",
+    "c": "sp",
+    "t": "int",
+    "def": 40,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   },
+   {
+    "s": "globeClose",
+    "c": "near",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "dreamPlace": {
+  "id": "dream",
+  "own": [
+   {
+    "s": "dreamHour",
+    "c": "hr",
+    "t": "int",
+    "def": 174,
+    "min": 50,
+    "max": 210,
+    "by": 10
+   }
+  ]
+ },
+ "goldenSeat": {
+  "id": "golden",
+  "own": [
+   {
+    "s": "goldenClouds",
+    "c": "sp",
+    "t": "int",
+    "def": 50,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "balconyView": {
+  "id": "view",
+  "own": [
+   {
+    "s": "balconySide",
+    "c": "v",
+    "t": "enum",
+    "def": "Sea",
+    "options": [
+     "Sea",
+     "Hills",
+     "City"
+    ]
+   },
+   {
+    "s": "balconyFloor",
+    "c": "fl",
+    "t": "int",
+    "def": 12,
+    "min": 2,
+    "max": 30,
+    "by": 1
+   }
+  ]
+ },
+ "dronePreview": {
+  "id": "drone",
+  "own": [
+   {
+    "s": "droneSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "droneLand",
+    "c": "pl",
+    "t": "enum",
+    "def": "Valley",
+    "options": [
+     "Valley",
+     "Coast",
+     "City"
+    ]
+   }
+  ]
+ },
+ "routeFilm": {
+  "id": "film2",
+  "own": [
+   {
+    "s": "filmStartHour",
+    "c": "hr",
+    "t": "int",
+    "def": 65,
+    "min": 50,
+    "max": 180,
+    "by": 10
+   },
+   {
+    "s": "filmDaySecs",
+    "c": "sec",
+    "t": "int",
+    "def": 36,
+    "min": 20,
+    "max": 80,
+    "by": 10
+   }
+  ]
+ },
+ "nightRide": {
+  "id": "ride",
+  "own": [
+   {
+    "s": "rideMood",
+    "c": "v",
+    "t": "enum",
+    "def": "Neon",
+    "options": [
+     "Neon",
+     "Gold",
+     "Rain"
+    ]
+   },
+   {
+    "s": "rideLights",
+    "c": "ln",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "findEachOther": {
+  "id": "find",
+  "own": [
+   {
+    "s": "findShine",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "findSound",
+    "c": "snd",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "fitsRide": {
+  "id": "fits",
+  "own": [
+   {
+    "s": "fitsRoll",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "fitsSound",
+    "c": "snd",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "beatRain": {
+  "id": "rain",
+  "own": [
+   {
+    "s": "rainMinutes",
+    "c": "m",
+    "t": "int",
+    "def": 20,
+    "min": 5,
+    "max": 90,
+    "by": 1
+   },
+   {
+    "s": "rainNow",
+    "c": "r",
+    "t": "enum",
+    "def": "Light rain",
+    "options": [
+     "Dry",
+     "Light rain",
+     "Heavy rain",
+     "Water on the road"
+    ]
+   },
+   {
+    "s": "rainLeave",
+    "c": "w",
+    "t": "int",
+    "def": 0,
+    "min": 0,
+    "max": 180,
+    "by": 1
+   }
+  ]
+ },
+ "brightWay": {
+  "id": "bright",
+  "own": [
+   {
+    "s": "brightGlow",
+    "c": "g",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 150,
+    "by": 100
+   },
+   {
+    "s": "brightWalk",
+    "c": "walk",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "riderHud": {
+  "id": "hud",
+  "own": [
+   {
+    "s": "hudColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Ice",
+    "options": [
+     "Ice",
+     "Amber",
+     "Green"
+    ]
+   },
+   {
+    "s": "hudRoad",
+    "c": "sp",
+    "t": "int",
+    "def": 80,
+    "min": 0,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "wayTogether": {
+  "id": "same",
+  "own": [
+   {
+    "s": "togetherPace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 20,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "togetherAll",
+    "c": "all",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "fareWave": {
+  "id": "wave",
+  "own": [
+   {
+    "s": "waveRide",
+    "c": "v",
+    "t": "enum",
+    "def": "Auto",
+    "options": [
+     "Auto",
+     "Bike",
+     "Car"
+    ]
+   },
+   {
+    "s": "waveHigh",
+    "c": "sw",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "rajiOrb": {
+  "id": "orb",
+  "own": [
+   {
+    "s": "orbColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Blue",
+    "options": [
+     "Blue",
+     "Rose",
+     "Mint"
+    ]
+   }
+  ]
+ },
+ "holdYes": {
+  "id": "yes",
+  "own": [
+   {
+    "s": "yesHoldTenths",
+    "c": "h",
+    "t": "int",
+    "def": 12,
+    "min": 6,
+    "max": 24,
+    "by": 10
+   }
+  ]
+ },
+ "circleAsk": {
+  "id": "ask",
+  "own": [
+   {
+    "s": "circlePen",
+    "c": "p",
+    "t": "enum",
+    "def": "Blue",
+    "options": [
+     "Blue",
+     "Lime",
+     "Pink"
+    ]
+   }
+  ]
+ },
+ "wayRace": {
+  "id": "agents",
+  "own": [
+   {
+    "s": "raceSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "nightCurve": {
+  "id": "draw",
+  "own": [
+   {
+    "s": "nightThings",
+    "c": "n",
+    "t": "int",
+    "def": 5,
+    "min": 3,
+    "max": 6,
+    "by": 1
+   }
+  ]
+ },
+ "washFloor": {
+  "id": "wash",
+  "own": [
+   {
+    "s": "washJet",
+    "c": "r",
+    "t": "int",
+    "def": 27,
+    "min": 14,
+    "max": 44,
+    "by": 1
+   },
+   {
+    "s": "washDone",
+    "c": "f",
+    "t": "int",
+    "def": 93,
+    "min": 80,
+    "max": 99,
+    "by": 1
+   }
+  ]
+ },
+ "pointRoom": {
+  "id": "point",
+  "own": [
+   {
+    "s": "pointFault",
+    "c": "fx",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "stickyMarks": {
+  "id": "notes",
+  "own": [
+   {
+    "s": "marksShake",
+    "c": "sh",
+    "t": "int",
+    "def": 80,
+    "min": 0,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "marksInk",
+    "c": "c",
+    "t": "enum",
+    "def": "Lime",
+    "options": [
+     "Lime",
+     "Pink",
+     "White"
+    ]
+   }
+  ]
+ },
+ "doorEye": {
+  "id": "knock",
+  "own": [
+   {
+    "s": "doorKnock",
+    "c": "kn",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "lampMood": {
+  "id": "mood",
+  "own": [
+   {
+    "s": "lampFirst",
+    "c": "m",
+    "t": "enum",
+    "def": "Film night",
+    "options": [
+     "Film night",
+     "Party",
+     "Morning",
+     "Calm",
+     "Rainy"
+    ]
+   },
+   {
+    "s": "lampBright",
+    "c": "d",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "hallSeat": {
+  "id": "seat",
+  "own": [
+   {
+    "s": "seatFriends",
+    "c": "n",
+    "t": "int",
+    "def": 3,
+    "min": 1,
+    "max": 6,
+    "by": 1
+   },
+   {
+    "s": "seatFilm",
+    "c": "p",
+    "t": "enum",
+    "def": "Lake",
+    "options": [
+     "Lake",
+     "Neon street"
+    ]
+   }
+  ]
+ },
+ "filmChoices": {
+  "id": "direct",
+  "own": [
+   {
+    "s": "filmDrift",
+    "c": "dr",
+    "t": "int",
+    "def": 50,
+    "min": 0,
+    "max": 100,
+    "by": 100
+   },
+   {
+    "s": "filmBars",
+    "c": "br",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "scoreScene": {
+  "id": "score",
+  "own": [
+   {
+    "s": "scoreBeat",
+    "c": "b",
+    "t": "int",
+    "def": 84,
+    "min": 60,
+    "max": 130,
+    "by": 1
+   }
+  ]
+ },
+ "cameraRail": {
+  "id": "rail",
+  "own": [
+   {
+    "s": "railTenths",
+    "c": "s",
+    "t": "int",
+    "def": 46,
+    "min": 20,
+    "max": 90,
+    "by": 10
+   }
+  ]
+ },
+ "foleyPads": {
+  "id": "foley",
+  "own": [
+   {
+    "s": "foleySpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "foleyHelp",
+    "c": "help",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "stageLights": {
+  "id": "cue",
+  "own": [
+   {
+    "s": "crowdBeat",
+    "c": "b",
+    "t": "int",
+    "def": 110,
+    "min": 60,
+    "max": 150,
+    "by": 1
+   }
+  ]
+ },
+ "frontRow": {
+  "id": "front",
+  "own": [
+   {
+    "s": "rowBeat",
+    "c": "b",
+    "t": "int",
+    "def": 112,
+    "min": 80,
+    "max": 140,
+    "by": 1
+   }
+  ]
+ },
+ "endlessDive": {
+  "id": "dive",
+  "own": [
+   {
+    "s": "diveSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 80,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "peakRibbon": {
+  "id": "peaks",
+  "own": [
+   {
+    "s": "peakBest",
+    "c": "k",
+    "t": "int",
+    "def": 38,
+    "min": 10,
+    "max": 90,
+    "by": 100
+   }
+  ]
+ },
+ "photoWall": {
+  "id": "wall",
+  "own": [
+   {
+    "s": "wallCurve",
+    "c": "r",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 140,
+    "by": 100
+   },
+   {
+    "s": "wallTurn",
+    "c": "mir",
+    "t": "bool",
+    "def": true
    }
   ]
  }

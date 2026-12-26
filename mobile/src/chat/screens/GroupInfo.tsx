@@ -34,6 +34,7 @@ import { EveryoneCard } from '../ChatExtras';
 import { GroupQrPanel } from './QrJoin';
 import { RoomThemePicker } from '../RoomThemePicker';
 import { GroupPermsCard } from '../GroupPerms';
+import { GroupDoors } from '../../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { outsiderRows } from '../../lib/roomOutsiders';
 import { dateTime } from '../../lib/locale';
 import { HandyRow } from '../../handy/Row';
@@ -117,6 +118,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       {admin && g.visibility === 'public' ? <GroupBans cid={id} /> : null}
       {admin ? <GroupReports id={id} count={g.openReports ?? 0} /> : null}
       </CollapsibleSection>
+      <GroupDoors cid={id} members={people} />
       <CollapsibleSection hush screen="GroupInfo" id="members" index={0} title={$t("app.chat.screens.GroupInfo.members", "Members")} summary={total}>
       <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.members", "Members")}</Text>

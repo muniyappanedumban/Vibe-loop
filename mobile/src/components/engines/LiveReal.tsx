@@ -1,10 +1,11 @@
 // The live photos that show something real of the person (owner 26 Dec 2026, all OFF; backend app/engines27.py): their week, a ticket they saved, a voice note, the photos of a chat.
 // They use what the app has already and store nothing. The last two open in place, inside the chat, so what locks the chat locks them too, and they are for looking only.
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Image, Platform, Text, View } from 'react-native';
 import { call, useSession } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
 import { shownLang } from '../../lib/config';
+import { bakeFrag, PLAIN } from '../../lib/glBake';
 import { monthsOf, weekOf, type Photo } from '../../lib/liveReal';
 import { date } from '../../lib/locale';
 import { picture } from '../../lib/picture';
@@ -13,8 +14,8 @@ import { ListLoading } from '../ListStates';
 import { Btn, Row } from '../UI';
 import { LivePhoto } from './LivePhoto';
 const K = 'app.components.engines.LiveReal.';
-const Failed = ({ text, again }: { text: string; again: () => void }) => <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{text}</Text><Btn kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /></View>;
-function useOnce<X>(path: string | null): { d: X | null; err: string; again: () => void } {
+export const Failed = ({ text, again }: { text: string; again: () => void }) => <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{text}</Text><Btn kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /></View>;
+export function useOnce<X>(path: string | null): { d: X | null; err: string; again: () => void } {
   const [d, setD] = useState<X | null>(null), [err, setErr] = useState(''), [n, setN] = useState(0);
   useEffect(() => { if (!path) return; let on = true; setErr(''); call<X>('GET', path).then(x => { if (on) setD(x); }).catch(e => { if (on) setErr(e?.message ?? ''); }); return () => { on = false; }; }, [path, n]);
   return { d, err, again: () => setN(x => x + 1) };
@@ -42,11 +43,18 @@ export function LivingTicket({ navigation, route }: any) {
 /** The sound of a voice note as a shape that turns. `at`: where it is playing, 0 to 1; null = it isn't. */
 export function VoiceSculpture({ levels, sec, at }: { levels: number[]; sec: number; at: number | null }) { return <LivePhoto engine="voiceSculpture" navigation={null} real={{ data: { wave: levels, sec }, look: true }} at={at} />; }
 
-async function small(url: string): Promise<string> {
-  const from = picture(url, 130);
-  if (Platform.OS === 'web') { const b = await (await fetch(from)).blob(); return new Promise((ok, no) => { const r = new (globalThis as any).FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }); }
+const fits = (s: string): string => { if (s.length >= 4e6) throw new Error(); return s; };   // the page takes no longer text (g_craft.js, photo1)
+/** A picture as text for the page: `side` is how wide it is needed. The server may give the whole photo (mediaSizes OFF), so it is made small here on the phone. */
+export async function small(url: string, side = 130): Promise<string> {
+  const from = picture(url, side), most = Math.max(320, side * 2);
+  if (Platform.OS === 'web') { const b = await (await fetch(from)).blob(), U = (globalThis as any).URL, o = U.createObjectURL(b);
+    try { return fits((await bakeFrag(o, 0, 0, PLAIN, {}, most)).uri); } catch { /* as it came */ } finally { U.revokeObjectURL(o); }
+    return new Promise<string>((ok, no) => { const r = new (globalThis as any).FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }).then(fits); }
   const F: any = await import('expo-file-system/legacy'); const to = `${F.cacheDirectory}tunnel-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  try { const r = await F.downloadAsync(from, to); if (r.status !== 200) throw new Error(); const kind = String(r.mimeType ?? r.headers?.['content-type'] ?? 'image/jpeg').split(';')[0]; return `data:${/^image\/(jpeg|png|webp)$/.test(kind) ? kind : 'image/jpeg'};base64,${await F.readAsStringAsync(to, { encoding: 'base64' })}`; }
+  try { const r = await F.downloadAsync(from, to); if (r.status !== 200) throw new Error();
+    try { const [w, h] = await new Promise<[number, number]>((ok, no) => Image.getSize(to, (a, b) => ok([a, b]), no));
+      if (Math.max(w, h) > most) { const p = await bakeFrag(to, w, h, PLAIN, {}, most); try { return `data:image/jpeg;base64,${await F.readAsStringAsync(p.uri, { encoding: 'base64' })}`; } finally { F.deleteAsync(p.uri, { idempotent: true }).catch(() => {}); } } } catch { /* the file as it came */ }
+    const kind = String(r.mimeType ?? r.headers?.['content-type'] ?? 'image/jpeg').split(';')[0]; return fits(`data:${/^image\/(jpeg|png|webp)$/.test(kind) ? kind : 'image/jpeg'};base64,${await F.readAsStringAsync(to, { encoding: 'base64' })}`); }
   finally { F.deleteAsync(to, { idempotent: true }).catch(() => {}); }
 }
 /** The newest photos of a chat, flown through month by month. It lives inside the chat's media page. */

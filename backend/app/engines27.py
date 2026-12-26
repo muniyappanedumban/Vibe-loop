@@ -67,8 +67,18 @@ OPTIONS = [
     ("livingTicket", "ticketLook", "look", "Shiny travel keepsake: picture", "enum", "Dawn", "People can choose another.", {"options": ["Dawn", "Sunset", "City"]}, 0),
     ("voiceSculpture", "sculptTurn", "sp", "Voice note as a shape: how fast it turns (%)", "int", 60, "0 = only by hand.", {"min": 0, "max": 200}, 100),
     ("photoTunnel", "tunnelDrift", "sp", "Fly through a chat's photos: drift (%)", "int", 35, "0 = only by hand.", {"min": 0, "max": 100}, 100),
+    ("filmPoster", "posterFirst", "ly", "Film poster: first layout", "int", 1, "One to six. A tap brings the next one.", {"min": 1, "max": 6}, 1),
+    ("dollyZoom", "dollyPull", "pl", "World rushes in: how strong (%)", "int", 190, "People can change it.", {"min": 80, "max": 260}, 100),
+    ("sceneWords", "scenePerson", "fr", "A scene from one line: size of the person (%)", "int", 100, "People can change it.", {"min": 70, "max": 130}, 100),
+    ("sceneWords", "sceneRain", "wr", "A scene from one line: rain and mist (%)", "int", 100, "Only when the line speaks of them.", {"min": 30, "max": 140}, 100),
+    ("holoPass", "cardShine", "fo", "Shiny card: shine (%)", "int", 100, "0 = a plain card.", {"min": 0, "max": 160}, 100),
+    ("weekAura", "auraSparks", "sk", "Your week as a glow: sparks on the loudest day", "int", 26, "0 = none.", {"min": 0, "max": 60}, 1),
 ]
 IN_PLACE = ("voiceSculpture", "photoTunnel")      # they open inside a chat, under its lock, so they have no page of their own and RAJI has no way in
+try: from .live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k
+except ImportError: from live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k      # read alone, by a script
+_PARTS = dict(zip(PARTS, (_c, _s, _r, _k))); FILE = {e[0]: f"g_{n}.js" for n, p in _PARTS.items() for e in p.ENGINES}      # which file draws it; the first 29 are in the common ones
+for _p in _PARTS.values(): ENGINES += _p.ENGINES; OPTIONS += _p.OPTIONS; IN_PLACE += tuple(_p.IN_PLACE)
 CLIP = ("liveClipSecs", "Live photos: length of a saved clip (seconds)", 5, 2, 10)      # one value for all of them
 NEW_KEYS = [e[0] for e in ENGINES]
 BY_KEY = {e[0]: {"id": e[1], "name": e[5]} for e in ENGINES}
@@ -84,4 +94,5 @@ WORDS = {"rackFocus": ("move the focus", "rack focus"), "stepInside": ("step ins
          "filmPoster": ("film poster", "movie poster"), "dollyZoom": ("dolly zoom",), "struckMedal": ("medal", "medal maker"), "holoPass": ("shiny card", "holo pass"), "chromeName": ("chrome name", "name in metal"), "signGlass": ("sign my photo", "sign a photo", "sign photo"),
          "photoTrailer": ("trailer", "trailer maker", "photo trailer"), "photoTable": ("photo table", "photos on a table"), "photoCuts": ("film cuts", "photo cuts"), "wallPaint": ("wall colour", "wall color", "paint my wall"), "sceneWords": ("type a scene", "scene maker"),
          "weekAura": ("aura", "week glow"), "livingTicket": ("shiny ticket", "travel keepsake")}
+for _p in _PARTS.values(): WORDS |= _p.WORDS
 NAV = {w: ("Engines", BY_KEY[k]["name"], k, {"kind": k}) for k, ws in WORDS.items() for w in ws}

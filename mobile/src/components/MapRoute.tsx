@@ -9,6 +9,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip } from './UI';
 import { call } from '../lib/api';
 import { At, pinAt } from '../lib/cityMap';
+import { WayDoors } from './engines/live27/roadRide';
 import { BY, By, Way, linePoints, metres, minutes, reachAt } from '../lib/tripRoute';
 
 const K = 'app.components.MapRoute.';
@@ -52,7 +53,7 @@ export function RoutePanel({ side, to, middle, myPlace, onWay, onCost }: { side:
         <Text accessible={false} style={[T.h3, { width: 22, textAlign: 'center', color: C.violet }]}>{SIGN[s.turn] ?? '↑'}</Text><Text style={[T.body, { flex: 1 }]}>{s.text}</Text>{s.m ? <Text style={T.small}>{metres(s.m)}</Text> : null}</View>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
         {w.steps.length > 6 ? <Btn small kind="ghost" title={all ? $t(K + 'less', "Show fewer turns") : `${$t(K + 'more', "Show all turns")} (${w.steps.length})`} onPress={() => setAll(!all)} /> : null}
-        {onCost && by !== 'walk' ? <Btn small kind="ghost" icon="cash" title={$t(K + 'cost', "Trip cost")} onPress={() => onCost(w.km, by)} /> : null}</View>
+        {onCost && by !== 'walk' ? <Btn small kind="ghost" icon="cash" title={$t(K + 'cost', "Trip cost")} onPress={() => onCost(w.km, by)} /> : null}</View><WayDoors to={to} by={by} side={side} />
       <Text style={[T.small, { marginTop: S.sm, color: C.inkSoft }]}>{$t(K + 'note', "From open map data. It doesn't know traffic, road work or weather. Follow the signs on the road.")}</Text></View> : null}
   </Card>;
 }

@@ -1,12 +1,12 @@
 // The Social engines page (owner, 26 Dec): what each choice means in the settings that exist already.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ENGINES, KEYS, asText, engineLog, finds, fromText, lineFor, ownerOnly, ruleFor, ruleTeens, runNow, teens, whoPick, whyNot, withKept, withMany, withRun, withoutOwn } from '../src/enginesDesk.ts';
 const of = (k: string) => ENGINES.find(e => e.k === k)!;
 test('the 36 engines and the live photos are there once, and the server knows each switch and value', () => {
   assert.equal(ENGINES.filter(e => e.group !== 'Live photos').length, 36); assert.equal(new Set(KEYS).size, KEYS.length); assert.ok(KEYS.includes('rackFocus') && KEYS.includes('signGlass')); const py = readFileSync(new URL('../../backend/app/social_engines.py', import.meta.url), 'utf8');
-  const live = readFileSync(new URL('../../backend/app/engines27.py', import.meta.url), 'utf8'); for (const e of ENGINES.filter(x => x.group === 'Live photos')) { assert.ok(live.includes(`("${e.k}", "`), e.k); for (const s of e.own) assert.ok(live.includes(`("${e.k}", "${s}"`), s); }
+  const app = new URL('../../backend/app/', import.meta.url); const live = ['engines27.py', ...readdirSync(new URL('live27/', app)).filter(f => f.endsWith('.py')).map(f => `live27/${f}`)].map(f => readFileSync(new URL(f, app), 'utf8')).join('\n'); for (const e of ENGINES.filter(x => x.group === 'Live photos')) { assert.ok(live.includes(`("${e.k}", "`), e.k); for (const s of e.own) assert.ok(live.includes(`("${e.k}", "${s}"`), s); }
   for (const e of ENGINES.filter(x => x.group !== 'Live photos')) { assert.ok(py.includes(`"${e.k}", "${e.group}"`), e.k); for (const s of e.own) assert.ok(py.includes(`("${e.k}", "${s}"`), s); }
 });
 test('who can use it: four choices, and what was limited by hand is never called everyone', () => {

@@ -15,6 +15,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { LocationPicker, type PickedPlace } from '../components/LocationPicker';
 import { aboutMin, ageOf, choices, kmBetween, LOOK_MS, minutesLeft, running, SEND_MS, type Look, type Share } from '../lib/liveLocation';
 import { askPlace } from '../lib/placePerm';
+import { FindEachOther } from '../components/engines/live27/roadRide';
 import { useTravelOn } from '../lib/travel';
 import { clockTime } from '../lib/locale';
 
@@ -81,8 +82,8 @@ export function Map({ at, you, bg, letter, tall, youName }: { youName?: string; 
 }
 
 /** Under the message that started it: the map while it runs, one line after. */
-export function LiveCard({ sid, until, me, show }: { sid: string; until: number; me: boolean; show: Show }) {
-  const on = useSwitch(), nav = useNavigation<any>(), maps = useTravelOn('travelMap', 'hush'), last = useMine(s => s.last); const [d, setD] = useState<Look | null>(null), [tall, setTall] = useState(false), [busy, setBusy] = useState(false), [now, setNow] = useState(Date.now());
+export function LiveCard({ sid, until, me, show, conv }: { sid: string; until: number; me: boolean; show: Show; conv?: string }) {
+  const on = useSwitch(), nav = useNavigation<any>(), maps = useTravelOn('travelMap', 'hush'), last = useMine(s => s.last), sharing = useMine(s => s.d?.sharing); const [d, setD] = useState<Look | null>(null), [tall, setTall] = useState(false), [busy, setBusy] = useState(false), [now, setNow] = useState(Date.now());
   const look = useCallback(() => { if (AppState.currentState !== 'active') return; setNow(Date.now()); call<Look>('GET', `/live-location/${encodeURIComponent(sid)}`).then(setD).catch((e: any) => { if (e?.status === 404) setD(null); }); }, [sid]);
   const live = on && until > now && d?.live !== false;
   useEffect(() => { if (!on) return; look(); }, [on, look]); useEffect(() => { if (!live) return; const t = setInterval(look, LOOK_MS); return () => clearInterval(t); }, [live, look]);
@@ -101,6 +102,7 @@ export function LiveCard({ sid, until, me, show }: { sid: string; until: number;
       {maps ? <CBtn small kind="ghost" title={$t(K + 'open', 'Open in VibeMap')} onPress={() => nav.navigate('CityMap', at)} /> : null}
       {me ? <CBtn small kind="ghost" title={$t(K + 'stop', 'Stop sharing')} disabled={busy} onPress={stop} /> : null}
     </View>
+    {!me && conv ? <FindEachOther sid={sid} mine={running(sharing ?? [], now).filter(x => x.convId === conv).sort((x, y) => y.until - x.until)[0]?.id} me={last} at={at} name={d.name ?? ''} /> : null}
   </CCard>;
 }
 
