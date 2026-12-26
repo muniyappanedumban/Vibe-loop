@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { FESTIVALS, festRow, showDay, type FestTheme } from '../festivals';
+import { FestivalYear } from './FestivalYear';
 import { StateSeason } from './ListDesks';
 
 const PATH = '/admin/theme/campaigns';
@@ -22,7 +23,7 @@ export function FestivalThemes() {
   if (!rows) return <Card title="Festival themes"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
   const add = () => { const r = festRow(fest, first, last, where, rows.map(x => x.key)); if (typeof r === 'string') return setMsg(r); save([...rows, r], `${r.name} added, switched off.`); };
   const state = (r: FestTheme) => { const t = Date.now(); return r.enabled === false ? 'off' : t < r.startAt ? 'scheduled' : t < r.endAt ? 'live' : 'ended'; };
-  return <><Card title="Festival themes">
+  return <><FestivalYear /><Card title="Festival themes made by hand">
     <p className="muted small">A festival theme adds its colours to Glow on the days you choose (India time), then the normal theme returns. If two are live in the same region, the one higher in the list shows.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <table className="tbl"><thead><tr><th>Festival</th><th>Days</th><th>Regions</th><th>State</th><th /></tr></thead><tbody>

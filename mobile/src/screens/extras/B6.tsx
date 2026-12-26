@@ -10,6 +10,7 @@ import { noGreen } from '../../theme/skylineTheme';
 import { t as $t, useSwitch } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
+import { CandleDoor } from '../../components/engines/live27/homeChat';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -138,6 +139,7 @@ function BirthdayBuddyScreen({ route }: any) {
           <Text style={[T.body, { flex: 1 }]}>{b.user?.name}{b.mine ? ' (you)' : ''} · {b.day} {MONTHS[b.month - 1]}</Text>
           <Ev motionKey="hush.r72_hush_extras_birthday_reminder_soft" kind="rise" when={b.inDays <= 1}><Tag label={b.inDays === 0 ? 'TODAY' : b.inDays === 1 ? 'TOMORROW' : `IN ${b.inDays} DAYS`} color={b.inDays <= 1 ? C.pink : C.violet} /></Ev>
         </View>
+        {b.inDays === 0 && b.user?.name ? <CandleDoor name={b.user.name} /> : null}
       </Card>)}
       {!d.upcoming.length ? <Empty text="No birthdays shared in this chat yet." /> : null}
     </>}

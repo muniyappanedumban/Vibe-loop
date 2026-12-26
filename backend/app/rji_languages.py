@@ -63,7 +63,7 @@ def _there(code: str, has: dict) -> dict:
     return {"app": (code == "en" or bool(ok), words),
             "answers": (has["model"] and code in WRITE, "a free model writes it" if has["model"] and code in WRITE else "no model on the server" if code in WRITE else "not among RAJI's languages"),
             "translation": ((has["translate"] or has["model"]) and code in WRITE, "our own translation engine" if has["translate"] else "the free model" if has["model"] and code in WRITE else "no engine on the server"),
-            "listening": (has["listen"] and code in WHISPER, "whisper.cpp" if has["listen"] and code in WHISPER else "whisper doesn't know it" if code not in WHISPER else "no speech program on the server"),
+            "listening": (True, "the speech program on our own machine") if code in has["place"] else (has["listen"] and code in WHISPER, "whisper.cpp" if has["listen"] and code in WHISPER else "whisper doesn't know it" if code not in WHISPER else "no speech program on the server"),
             "speaking": (code in has["voices"], "a voice on the server" if code in has["voices"] else "only the phone's own voice, if it has one" if code in LANGS else "no voice"),
             "script": (has["model"] and code in WRITE and code != "en", "Latin letters into its own script, by the free model" if has["model"] and code in WRITE and code != "en" else "not needed" if code == "en" else "no model on the server"),
             "search": (True, "by the letters, not by the meaning"),
@@ -71,9 +71,9 @@ def _there(code: str, has: dict) -> dict:
 
 
 def table(db: Session) -> dict:
-    from . import captions, local_ai, rji_models
+    from . import captions, local_ai, own_places, rji_models
     c = rji_models.config(db); v = _doc(db)
-    has = {"packs": _packs(), "model": bool(c.get("serverOn")), "translate": bool(local_ai.lt_url()), "listen": captions.capable(), "voices": {x for x in LANGS if local_ai.voice(x)}}
+    has = {"packs": _packs(), "model": bool(c.get("serverOn")), "translate": bool(local_ai.lt_url()), "listen": captions.capable(), "voices": {x for x in LANGS if local_ai.can_speak(x)}, "place": {x for x in (*WRITE, *MORE) if own_places.hears(x, captions.capable())}}
     rows = []
     for code, name in {**{k: x[:2] for k, x in WRITE.items()}, **MORE}.items():
         t, k = _there(code, has), (v.get("checked") or {}).get(code) or {}

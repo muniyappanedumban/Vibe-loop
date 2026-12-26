@@ -173,6 +173,7 @@ export function RjiMoreEntries({ navigation }: { navigation: any }) {
   return <>
     {f.rjiLearning === true ? <Row title={$t('app.screens.RjiLearn.title', 'Learn RAJI')} sub={$t('app.screens.RjiLearn.entry', 'Short lessons, each with “Take me there”')} onPress={() => navigation.navigate('RjiLearn')} /> : null}
     {f.rajiPaper === true && f.rjiScheduling === true ? <Row title={$t('app.screens.RajiPaper.title', 'Read a paper')} sub={$t('app.screens.RajiPaper.entry', 'A photo of a bill or a letter, and a reminder')} onPress={() => navigation.navigate('RajiPaper')} /> : null}
+    {f.papersTable === true && f.rajiPaper === true && f.rjiScheduling === true ? <Row title={$t('app.screens.PapersTable.title', 'Papers to a table')} sub={$t('app.screens.PapersTable.sub', 'Photos of many bills or forms, one Excel file')} onPress={() => navigation.navigate('PapersTable')} /> : null}
     {f.rajiFolders === true ? <Row title={$t('app.screens.RajiFolders.title', 'Folders')} sub={$t('app.screens.RajiFolders.sub', 'One piece of work in one place: chats, drafts, films, notes and files')} onPress={() => navigation.navigate('RajiFolders')} /> : null}
     <RajiPicturesEntry navigation={navigation} />
     {f.rjiPhone === true ? <Row title={$t('app.screens.RjiPhone.title', 'Phone actions')} sub={$t('app.screens.RjiPhone.entry', 'Alarms, calls and apps in plain words')} onPress={() => navigation.navigate('RjiPhone')} /> : null}

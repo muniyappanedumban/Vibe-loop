@@ -2,32 +2,12 @@
 // files that stay on the phone, and tells the app in numbers and names what it sees. No picture leaves this page: it can talk to our server only to read files (see the page's rules in eye_page.py).
 //   to the app: {t:'load',a,b} · {t:'ready'} · {t:'hand',n,s,x,y,w,o} · {t:'pose',p:[x,y,z in mm, seen in %] × 33} · {t:'name',k,l:[[name,score]],photo} · {t:'slow',ms} · {t:'bye'} · {t:'no',why}
 //   from the app (window.eye): {t:'stop'} · {t:'go'} · {t:'flip'} · {t:'want',k} · {t:'photo',d} · {t:'paint',c,bad}
-const C = JSON.parse(document.getElementById('c').textContent), Q = new URLSearchParams(location.search), v = document.getElementById('v'), o = document.getElementById('o'), F = C.files;
+const v = document.getElementById('v'), o = document.getElementById('o');
 const DO = { hand: 'hand', pose: 'pose', name: 'name' }[Q.get('do')] ?? 'hand', FPS = { hand: 8, pose: 12, name: 1.6 }[DO], BONES = [11, 12, 11, 13, 13, 15, 12, 14, 14, 16, 11, 23, 12, 24, 23, 24, 23, 25, 25, 27, 24, 26, 26, 28, 27, 31, 28, 32];
-const HOME = globalThis.location?.ancestorOrigins?.[0] || (globalThis.document?.referrer ? new URL(document.referrer).origin : globalThis.location?.origin);      // the web app this page stands in: nobody else gets a word
-const say = m => { const s = JSON.stringify(m); if (globalThis.ReactNativeWebView) ReactNativeWebView.postMessage(s); else if (parent !== window) parent.postMessage({ eye: s }, HOME); else console.log(s); };      // only our own web app may put this page in a frame
 let cam = Q.get('cam') === 'back' ? 'environment' : 'user', stream = null, look = null, kind = Q.get('kind') ?? 'things', timer = 0, run = 0, times = [], told = false, last = 0, paint = { c: '#ffffff', bad: [] }, loading = null, quiet = 0, fresh = false;
 
 const MODEL = { hand: () => 'hands.task', pose: () => 'poses.task', name: () => ({ birds: 'birds.tflite', plants: 'plants.tflite', insects: 'insects.tflite', india: 'look.tflite' })[kind] ?? 'things.tflite' };
-/** Can this browser do it? The small program is one that needs the fast path the files are made for (since 2021 on Android, 2023 on iPhone). */
-const able = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } };
 
-/** Reads the files once and keeps them on the phone; the app shows how far it is. */
-async function files(names) {
-  if (names.some(n => !F[n])) throw new Error('files');
-  let bag = null; try { bag = await caches.open('eye'); const good = new Set(Object.values(F).map(f => f.url)); for (const r of await bag.keys()) if (!good.has(new URL(r.url).pathname)) await bag.delete(r); } catch { /* no room to keep them: read them again next time */ }
-  const have = await Promise.all(names.map(async n => { try { const h = await bag?.match(F[n].url); return h ? new Uint8Array(await h.arrayBuffer()) : null; } catch { return null; } }));
-  const all = names.reduce((s, n, i) => s + (have[i] ? 0 : F[n].size), 0); let got = 0, said = 0;
-  return Promise.all(names.map(async (n, i) => {
-    if (have[i]?.length === F[n].size) return have[i];
-    const r = await fetch(F[n].url); if (!r.ok) throw new Error(r.status === 503 ? 'wait' : 'files');
-    const out = new Uint8Array(F[n].size), rd = r.body.getReader(); let at = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; if (at + value.length > out.length) throw new Error('files'); out.set(value, at); at += value.length; got += value.length; if (performance.now() - said > 200) { said = performance.now(); say({ t: 'load', a: got, b: all }); } }
-    if (at !== out.length) throw new Error('files');
-    try { await bag?.put(F[n].url, new Response(out)); } catch { /* the phone is full */ }
-    return out;
-  }));
-}
 let wasm = '';
 async function open(name) {
   const [w, m] = await files(wasm ? [name] : ['vision.wasm', name]).then(l => wasm ? [null, l[0]] : l);

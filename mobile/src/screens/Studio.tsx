@@ -17,6 +17,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { autoSaveOwn } from '../lib/gallery'; import { RecentShots } from '../components/RecentShots';
 import { publishProblem } from '../lib/publishRules';
 import { mediaUri } from '../lib/mediaUri';
+import { handedOn } from '../lib/tray';
 import { takeDropped } from '../components/WebExtras';
 import { VoicePick, stopText } from '../components/VoiceFx';
 import { voiceOf, voiceStop, waitsForVoice } from '../lib/voiceFx';
@@ -141,7 +142,7 @@ export function NewPost({ navigation, route }: any) {
   const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]); const [dish, setDish] = useState(NO_DISH);
   const cardsOn = useFeature('postCards'); const so = useSocial(); const isOnline = online(); const rulesOn = useSwitch('publishRules');   // R187 section 18 (OFF = today's behaviour)
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
-  const [text, setText] = useState<string>(() => (typeof route?.params?.text === 'string' ? route.params.text.slice(0, route.params.aiMade === true ? 2200 : 200) : '')); const [aiText, setAiText] = useState(route?.params?.aiMade === true);      // the post says so (features.aiLabels)
+  const [text, setText] = useState<string>(() => (typeof route?.params?.text === 'string' ? route.params.text.slice(0, route.params.aiMade === true || typeof route.params.mediaUrl === 'string' ? 2200 : 200) : '')); const [aiText, setAiText] = useState(route?.params?.aiMade === true);      // the post says so (features.aiLabels)
   const [lens, putLens] = useState<string>('none'); const trueOn = useTrueLooks(); const setLens = React.useCallback((k: string) => putLens(trueLooksOn() ? nowKey(k) : k), []);   // trueFilters: a draft, a template or a ready look that names a retired filter opens with its new one
   const [power, setPower] = useState(1); const [lh, setLh] = useState<LHist>(() => lNew([])); const layers = lh.now as unknown as Layer[];   // R187: the text/sticker list in a layerDoc history (undo/redo: setLh(lUndo) / setLh(lRedo))
   const setLayers = React.useCallback((v: Layer[] | ((a: Layer[]) => Layer[])) => setLh(h => lSet(h, (typeof v === 'function' ? v(h.now as unknown as Layer[]) : v) as unknown as EdLayer[])), []); const magic = React.useRef<Layer[]>([]); const looks = useLooksOn(); const drawn = lensWith(lens, { look: lens, strength: power }, looks); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
@@ -231,6 +232,7 @@ export function NewPost({ navigation, route }: any) {
   useEffect(() => { if (mode === 'story' && audience === 'quiet') setAudience('circle'); }, [mode, audience]);
   // Quick photo (Vibe Tap / CAT10K M094.A03): open straight into the camera once.
   useEffect(() => { const c = route?.params?.captured; if (Array.isArray(c) && c.length) { tray.add(c); const l = route?.params?.lens; if (typeof l === 'string' && l) setLens(l); navigation.setParams({ captured: undefined, lens: undefined }); } }, [route?.params?.captured]);   // R171: what the Make camera took
+  useEffect(() => { const m = handedOn(route?.params?.mediaUrl, mediaUri); if (!m) return; tray.appendRemote([m]); navigation.setParams({ mediaUrl: undefined }); }, [route?.params?.mediaUrl]);   // eslint-disable-line react-hooks/exhaustive-deps   // "In a post": a picture or film that is on the server already
   // 21 Dec (vibeloop8): "Use this layout" from a post (postTemplate, OFF) and the person's brand colours in the caption picker (brandKit, OFF).
   useEffect(() => { const t = route?.params?.template; if (!t || typeof t !== 'object') return; if (typeof t.lens === 'string' && t.lens) setLens(t.lens); if (typeof t.hue === 'number') setHue(t.hue);
     if (typeof t.caption?.color === 'string') { setCapColor(t.caption.color); setCapOn(true); } navigation.setParams({ template: undefined }); }, [route?.params?.template]);   // eslint-disable-line react-hooks/exhaustive-deps

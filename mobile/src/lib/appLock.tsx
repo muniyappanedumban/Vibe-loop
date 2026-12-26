@@ -2,6 +2,7 @@
 // passcode) on launch and after it has been in the background longer than the chosen time. It covers the screen
 // without unmounting the app, so you return exactly where you were. Device-only setting; not available on the web,
 // and it can't be turned on unless the phone has a screen lock — we say so instead of pretending to protect you.
+import { inkOn } from './contrast';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from './linkInk';
 import { t as $t } from './config';
@@ -71,7 +72,7 @@ export function AppLockOverlay() {
       <Text style={{ fontSize: vfs(22), fontWeight: '800', color: C.ink }} accessibilityRole="header">{$t("app.lib.appLock.vibeloop_is_locked", "LoopVib is locked")}</Text>
       <Text style={{ color: C.inkSoft, textAlign: 'center' }}>{$t("app.lib.appLock.use_your_fingerprint_face_or_phone_passc", "Use your fingerprint, face or phone passcode to continue.")}</Text>
       <Pressable onPress={() => unlock().then(ok => setMsg(ok ? null : 'Not unlocked'))} accessibilityRole="button" style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: vsp(22), paddingVertical: vsp(12) }}>
-        <Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.lib.appLock.unlock", "Unlock")}</Text></Pressable>
+        <Text style={{ color: inkOn(C.violet), fontWeight: '800' }}>{$t("app.lib.appLock.unlock", "Unlock")}</Text></Pressable>
       {msg ? <Text style={{ color: C.inkSoft }} accessibilityLiveRegion="polite">{msg}</Text> : null}
     </View>
   );

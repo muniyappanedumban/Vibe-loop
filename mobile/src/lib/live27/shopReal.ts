@@ -96,3 +96,37 @@ export const isDish = (p: Pick<Product, 'kind' | 'km' | 'price'>): boolean => p.
 export const minuteOf = (s: unknown): number | null => { const m = typeof s === 'string' ? /^([01]?\d|2[0-4]):([0-5]\d)$/.exec(s) : null; const n = m ? +m[1] * 60 + +m[2] : null; return n === null || n > 1440 ? null : Math.min(n, 1439); };
 /** A touch on the page: a number that really is a place in the list. */
 export const placeIn = (v: unknown, n: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < n ? v : null);
+
+/* ---- style and shop shows ---- */
+type Fact = { name: string; value: string };
+const fact = (l: Fact[], re: RegExp): string => l.find(x => re.test(x.name.trim()) && x.value.trim())?.value.trim() ?? '';
+/** Clothes and cloth, by the kind the store filed it under, or because the store answered the question "Cloth". Shoes are no cloth. */
+export const isCloth = (p: { kind?: string; details?: Fact[] }): boolean => p.kind !== 'fashion.shoes' && (/^fashion(\.|$)/.test(p.kind ?? '') || !!fact(p.details ?? [], /^(cloth|fabric)$/i));
+export const clothSaid = (l: Fact[]): string => fact(l, /^(cloth|fabric)$/i);
+const SHINES: [RegExp, string][] = [[/velvet/, 'Velvet'], [/sequin|mirror ?work|sitara/, 'Sequins'], [/brocade|zari|banaras|kanchi|kanjee/, 'Brocade'], [/denim|jean/, 'Denim'], [/cotton|linen|khadi|ikat|wool|jute|muslin|\bmul(mul)?\b/, 'Ikat'], [/silk|satin|pattu/, 'Silk'], [/handloom/, 'Ikat']];      // a silk may be a mulberry silk and come from a handloom
+/** How a cloth takes the light, from the store's own word for it; '' = the store does not say. */
+export const shineOf = (said: string): string => { const s = said.toLowerCase(); return SHINES.find(([re]) => re.test(s))?.[1] ?? ''; };
+
+const STONES = [/\bdiamonds?\b|\bheera\b/, /\brub(y|ies)\b/, /\bemeralds?\b/, /\bsapphires?\b/], NOT_STONE = /\b(no|not|without|glass|crystals?|zircons?|moissanites?|doublets?|swarovski|look|like|colou?r)\b|\bdiamond[- ]cut\b/;
+const IMITATION = /\b(imitation|fake|faux|nakli|rhinestones?|american diamonds?|cz|c\.z\.?|cubic|zirconia|simulat(ed|ion|ant)|artificial)\b/, SHORT = /\b(american|a\.?d|paste)\b/, LAB = /\b(lab|laborator(y|ies)|synthetic|hpht|cvd|man[- ]?made)\b/;
+export type Jewel = { m: number; stone: string; size: string; metal: string; /** '' = the store names no metal we can draw: no colour is claimed */ k: 'gold' | 'rose' | 'white' | '' };
+/** What the store says is no natural stone: an imitation, or a stone grown in a laboratory. Neither is drawn as the real thing. '' = it says nothing of the kind. */
+export const notNatural = (l: Fact[], title = ''): 'imitation' | 'lab' | '' => { const said = (t: string) => t.toLowerCase().replace(/\b(no|not|non|never|without)\b[- ]*\w*([- ]\w+)?/g, ''), s = l.filter(x => /stone|gem|diamond|quality|type/i.test(x.name)).map(x => said(x.value)).join(' · '), all = `${said(title)} · ${s}`; return IMITATION.test(all) || SHORT.test(s) ? 'imitation' : LAB.test(all) ? 'lab' : ''; };
+/** What the store wrote about the stone. null = it is none of the four, or the store does not say: then there is nothing to draw. */
+export function jewelOf(l: Fact[], title = ''): Jewel | null {
+  const stone = fact(l, /^(main )?(stone|gem(stone)?)$/i), s = stone.toLowerCase().replace(/\bemerald[- ]cut\b/, ''); if (!stone || NOT_STONE.test(s) || notNatural(l, title)) return null; const hits = STONES.map((re, i) => (re.test(s) ? i : -1)).filter(i => i >= 0); if (hits.length !== 1) return null;
+  const metal = fact(l, /^metal$/i), w = metal.toLowerCase(); return { m: hits[0], stone, size: fact(l, /^((stone|gem) (size|weight)|carats?)$/i), metal, k: /rose/.test(w) ? 'rose' : /white|silver|platinum|steel/.test(w) ? 'white' : /gold|brass/.test(w) ? 'gold' : '' };
+}
+
+type RoomNow = { open: boolean; from: number; until: number; left: number; waiting: number; price: number; now?: number; state?: string; turnUntil?: number | null };
+const skewOf = (now: number | undefined, phone: number) => (now ? Math.round((now - phone) / 1000) * 1000 : 0);      // rounded to a second, so a slow network does not make the clock jump
+export type SaleNow = { from: number; until: number; left: number; wait: number; skew: number; /** until when it is this person's turn, 0 = it is not */ turn: number; /** the sale price is for the people in line first */ line: boolean };
+/** A flash sale with its waiting room behind the curtain. The server's clock decides. */
+export function curtainSale(r: RoomNow, phone: number): SaleNow | null {
+  if (!r.open || !(r.from > 0)) return null; const skew = skewOf(r.now, phone), turn = r.state === 'turn' && (r.turnUntil ?? 0) > phone + skew ? r.turnUntil! : 0; return { from: r.from, until: r.until, left: r.left, wait: r.waiting, skew, turn, line: !turn && r.state !== 'done' };
+}
+/** One announced live, as the server tells it (GET /live/scheduled/{id}). */
+export type LiveNow = { id: string; title: string; at: number; startedAt?: number | null; reminders?: number; state: 'planned' | 'late' | 'live' | 'missed' | 'over' | 'off'; now: number };
+/** Behind the curtain: still waiting, late, or on because its host really started it. null = there is nothing to wait for. */
+export const curtainLive = (v: LiveNow, phone: number): { name: string; from: number; asked: number; go: boolean; late: boolean; skew: number } | null =>
+  (v.state === 'planned' || v.state === 'late' || v.state === 'live' ? { name: v.title, from: v.at || v.startedAt || 1, asked: v.state === 'live' ? 0 : v.reminders ?? 0, go: v.state === 'live', late: v.state === 'late', skew: skewOf(v.now, phone) } : null);

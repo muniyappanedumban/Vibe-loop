@@ -1,65 +1,42 @@
 #!/usr/bin/env python3
-"""LoopVib logo ("Loop with echo", picked by the owner on 13 Dec 2026): every icon file in the repo is made here from one drawing.
+"""LoopVib logo (the owner's redesign of 19 Dec 2026): the open white ring with the yellow dot, as in mobile/assets/icon.png.
 
 Run from the repo root:  python3 scripts/brand/make_logo.py        (needs rsvg-convert and ImageMagick's `magick`, nothing else)
-The drawing: a tilted loop with two short echo lines. At 32 px and below the loop is thicker and one echo line is dropped, so it stays readable.
-Change the drawing only here, then run this again; never edit the PNG files by hand."""
-import os, subprocess, tempfile
+It draws brand/*.svg and the festival icons. The other icon files (icon.png, the splash, the notification mark, the websites) hold this same logo already and are not touched here.
+The ring is never bent, covered or turned: on a festival icon only the ground behind it changes."""
+import base64, os, subprocess, tempfile
 
-A, B = "#2F6BFF", "#7C5CFF"          # Skyline accent → accent2 (mobile/src/theme/skyline.ts)
+BLUE, DOT = "#2F6BFF", "#FFB21E"
+ARC = "M431.17 235.58A288 288 0 1 0 782.52 413.17"      # a circle of 288 round 512,512 in a box of 1024; it is open at the top right
 
-def mark(ink="#fff", small=False):
-    """The mark alone in a 64 box (its centre is about 35,30)."""
-    if small:
-        return (f'<g transform="rotate(-24 30 36)"><rect x="10" y="24" width="40" height="24" rx="12" fill="none" stroke="{ink}" stroke-width="8.5"/></g>'
-                f'<path d="M48 9q9 3 11 12" fill="none" stroke="{ink}" stroke-width="6.5" stroke-linecap="round"/>')
-    return (f'<g transform="rotate(-24 30 36)"><rect x="10" y="24" width="40" height="24" rx="12" fill="none" stroke="{ink}" stroke-width="6.5"/></g>'
-            f'<path d="M46 12q6 2 8 8M49 4q10 3 13 13" fill="none" stroke="{ink}" stroke-opacity=".72" stroke-width="4.5" stroke-linecap="round"/>')
+def ring(ink="#fff", dot=DOT, edge=False):
+    """The logo in the 1024 box, in the place and size it has in icon.png. edge: a soft dark line round it, for a ground with a drawing."""
+    line = lambda w, c: f'<path d="{ARC}" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round"/>'
+    soft = line(136, "#000") + '<circle cx="512" cy="512" r="136" fill="#000"/>'
+    return (f'<g opacity=".34">{soft}</g>' if edge else "") + line(104, ink) + f'<circle cx="512" cy="512" r="120" fill="{dot}"/>'
 
-def grad(a=A, b=B, gid="g"):
-    return f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient></defs>'
+def svg(body): return f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">{body}</svg>'
 
-def placed(scale, ink="#fff", small=False):
-    """The mark centred in the 64 box at the given share of it."""
-    return f'<g transform="translate(32 32) scale({scale}) translate(-35 -30)">{mark(ink, small)}</g>'
-
-def svg(body, w=64, h=64): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">{body}</svg>'
-def tile(a=A, b=B, rx=14.4, scale=0.72, small=False): return svg(grad(a, b) + f'<rect width="64" height="64" rx="{rx}" fill="url(#g)"/>' + placed(scale, small=small))
-def square(a=A, b=B, scale=0.62): return tile(a, b, rx=0, scale=scale)                 # full-bleed: the phone rounds the corners
-def bare(scale, ink="#fff", small=False): return svg(placed(scale, ink, small))       # see-through background
-def gradient_mark(): return svg(grad() + placed(0.95, "url(#g)"))                      # the mark in the brand colours, for light and dark pages
-
-def png(src, out, px):
-    os.makedirs(os.path.dirname(out), exist_ok=True)
+def png(src, out, px, colours):
     with tempfile.NamedTemporaryFile("w", suffix=".svg", delete=False) as f: f.write(src)
     subprocess.run(["rsvg-convert", "-w", str(px), "-h", str(px), f.name, "-o", out], check=True); os.unlink(f.name)
-    subprocess.run(["magick", out, "-strip", out], check=True)
+    subprocess.run(["magick", out, "-colors", str(colours), "-strip", "PNG8:" + out], check=True)      # few colours: a small file
 
-def text(out, s): 
+def text(out, s):
     with open(out, "w") as f: f.write(s + "\n")
 
-# Alternate app icons keep their own colours (sampled from the earlier files); only the mark changes.
-ALT = {"night": ("#0E1838", "#0E1838"), "sunrise": ("#FF8B3D", "#FFC83D"), "pongal": ("#327E32", "#F5A725"), "holi": ("#D71B61", "#8F24A9"), "eid": ("#016A5D", "#25A599"),
-       "onam": ("#AF6A01", "#317D31"), "diwali": ("#6D1D97", "#FC8D03"), "christmas": ("#C52828", "#8F1B1B"), "monsoon": ("#0F5A5A", "#3AF3F3")}
+# Festival icons (26 Dec): the ground is this festival's own scene (mobile/assets/festival/<name>.jpg, drawn by backend/app/assets/live/g_fest.js; the light cloth of bihu.jpg is made darker by hand, or the white ring is lost on it).
+FESTIVALS = "mobile/assets/festival/"
+def on_ground(jpg):
+    with open(jpg, "rb") as f: b = base64.b64encode(f.read()).decode()
+    return svg(f'<image width="1024" height="1024" xlink:href="data:image/jpeg;base64,{b}"/>' + ring(edge=True))
+def festivals():
+    for n in sorted(os.listdir(FESTIVALS)):
+        if not n.endswith(".jpg"): continue
+        s = on_ground(FESTIVALS + n); png(s, f"mobile/assets/icon-{n[:-4]}.png", 1024, 128); png(s, f"{FESTIVALS}{n[:-4]}-small.png", 168, 96)
 
 def main():
-    text("brand/loopvib-mark.svg", gradient_mark()); text("brand/loopvib-icon.svg", tile()); text("brand/loopvib-mark-one-colour.svg", bare(0.95, "#0E1C44"))
-    m = "mobile/assets/"
-    png(square(), m + "icon.png", 1024); png(svg(grad() + '<rect width="64" height="64" fill="url(#g)"/>'), m + "android-icon-background.png", 1024)
-    png(bare(0.5), m + "android-icon-foreground.png", 1024); png(bare(0.5), m + "android-icon-monochrome.png", 1024)      # inside Android's safe circle
-    png(tile(scale=0.66), m + "splash-icon.png", 1024); png(tile(small=True), m + "favicon.png", 48); png(bare(0.76, small=True), m + "notification-icon.png", 96)
-    for name, (a, b) in ALT.items(): png(square(a, b), f"{m}icon-{name}.png", 1024)
-    png(bare(0.5), m + "icon-night-foreground.png", 1024); png(bare(0.5), m + "icon-sunrise-foreground.png", 1024)
-    l = "landing/public/"
-    text(l + "loopvib-mark.svg", tile()); text(l + "favicon.svg", tile(small=True)); png(tile(small=True), l + "favicon.png", 64)
-    png(square(scale=0.6), l + "apple-touch-icon.png", 180); png(tile(), l + "loopvib-icon.png", 512)
-    png(tile(small=True), "admin/public/favicon.png", 48)
-    # The share picture of the public pages (backend/app/static/og.png, 1200×630).
-    og = (grad() + '<rect width="1200" height="630" fill="url(#g)"/>' + f'<g transform="translate(80 90) scale(2.4)">{mark()}</g>'
-          + '<g fill="#fff" font-family="Helvetica Neue, Helvetica, Arial, sans-serif"><text x="80" y="400" font-size="112" font-weight="700">LoopVib</text>'
-          + '<text x="80" y="470" font-size="44">Share your world with Glow.</text><text x="80" y="526" font-size="44">Talk in private with Hush.</text></g>')
-    with tempfile.NamedTemporaryFile("w", suffix=".svg", delete=False) as f: f.write(svg(og, 1200, 630))
-    subprocess.run(["rsvg-convert", "-w", "1200", "-h", "630", f.name, "-o", "backend/app/static/og.png"], check=True); os.unlink(f.name)
-    subprocess.run(["magick", "backend/app/static/og.png", "-strip", "backend/app/static/og.png"], check=True)
+    text("brand/loopvib-mark.svg", svg(ring(BLUE))); text("brand/loopvib-icon.svg", svg(f'<rect width="1024" height="1024" rx="230" fill="{BLUE}"/>' + ring())); text("brand/loopvib-mark-one-colour.svg", svg(ring("#0E1C44", "#0E1C44")))
+    festivals()
 
 if __name__ == "__main__": main()

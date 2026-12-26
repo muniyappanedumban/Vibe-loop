@@ -30,9 +30,10 @@ def locked(db: Session, pid: str) -> bool: return db.get(M.KV, (NS, pid)) is not
 
 def made_by_raji(db: Session, p: M.Post) -> bool:
     """Is one of its files a clip RAJI Studio made? Those are AI-made whatever the author says."""
+    from .avatar_keys import NS_PICTURE      # or a file with the person's own avatar or a made voice in it (marked by its id, avatar_use.mark); one saved and uploaded again as a photo is not known
     from .rji_studio import CLIP_NAMES
     ids = [str(x).split("/")[-1].split("?")[0].split(".")[0] for x in [p.media_url, *((m or {}).get("url") for m in p.media or [])] if x]
-    return any((m := db.get(M.MediaFile, i)) and m.name in CLIP_NAMES for i in ids)
+    return any((m := db.get(M.MediaFile, i)) and m.name in CLIP_NAMES for i in ids) or any(db.get(M.KV, (NS_PICTURE, i)) for i in ids)
 
 
 def set_by_author(db: Session, u: M.User, p: M.Post, ai_made: bool | None):

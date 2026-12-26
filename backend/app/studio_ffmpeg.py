@@ -142,7 +142,6 @@ def run(job: dict) -> dict:
     from .render import path_of, release, media_dir
     b = binary()
     if not b: from .studio_jobs import EngineWaiting; raise EngineWaiting()
-    if job["type"] == "tts": from .studio_jobs import EngineWaiting; raise EngineWaiting()      # text to audio needs a TTS model (Indic Parler: gated)
     p = job.get("params") or {}
     if job["type"] in ("photo_change", "photos_pdf"): return _photo_job(job, p)
     src = path_of(job["src"])
@@ -159,7 +158,7 @@ def run(job: dict) -> dict:
             else: subprocess.run(_cmd(b, src, out, job, _mark(b, src, job, tmp), _silence(b, src) if p.get("cut") == "silence" else None, look_file(job["owner"], p.get("look"), tmp) if job["type"] == "colour" else None), capture_output=True, timeout=TIMEOUT, check=True)
         finally: release(src)
         final = os.path.join(media_dir(), f"{mid}.{ext}"); shutil.move(out, final)
-    return _keep(job, final, mid, ext, mime, "image" if photo or moving else "video" if video else "audio")
+    return _keep(job, final, mid, ext, mime, "image" if photo or moving else "video" if video else "audio", _said(job["src"]))
 
 
 def _photo_job(job: dict, p: dict) -> dict:
@@ -177,11 +176,18 @@ def _photo_job(job: dict, p: dict) -> dict:
             final = os.path.join(media_dir(), f"{mid}.{ext}"); shutil.move(out, final)
     finally:
         for x in got: release(x)
-    return _keep(job, final, mid, ext, "application/pdf" if pdf else {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[ext], "file" if pdf else "image")
+    return _keep(job, final, mid, ext, "application/pdf" if pdf else {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[ext], "file" if pdf else "image", _said(*((p.get("srcs") or []) if pdf else [job["src"]])))
 
 
-def _keep(job: dict, final: str, mid: str, ext: str, mime: str, kind: str) -> dict:
-    """The new file becomes the person's own media, checked like every upload."""
+def _said(*urls: str) -> set[str]:
+    """What a file is made from it goes on saying: a cut of a film with one's own avatar or a made voice carries the same mark (avatar_use.py)."""
+    from .avatar_use import marks, mid_of
+    from .db import SessionLocal
+    with SessionLocal() as db: return marks(db, [mid_of(x) for x in urls if x])
+
+
+def _keep(job: dict, final: str, mid: str, ext: str, mime: str, kind: str, what=()) -> dict:
+    """The new file becomes the person's own media, checked like every upload. what: it has their own avatar or a made voice in it."""
     from .db import SessionLocal
     size = os.path.getsize(final)
     from .routes_uploads import probe_duration
@@ -189,7 +195,9 @@ def _keep(job: dict, final: str, mid: str, ext: str, mime: str, kind: str) -> di
         u = db.get(M.User, job["owner"])
         mf = M.MediaFile(id=mid, owner_id=job["owner"], mime=mime, size=size, kind=kind, name=None, duration_sec=None if kind in ("image", "file") else probe_duration(final)); db.add(mf)
         from .routes_trust import on_new_media
-        on_new_media(db, mf, final, u); db.commit()
+        on_new_media(db, mf, final, u)
+        if what: from .avatar_use import mark; mark(db, job["owner"], mid, *what)
+        db.commit()
     from . import storage
     storage.commit(final, f"{mid}.{ext}", mime)
     return {"out": f"/media/{mid}.{ext}", "size": size}

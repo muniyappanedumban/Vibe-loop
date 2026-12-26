@@ -66,7 +66,8 @@ CARE = re.compile(r"\b(kill(ing)? my ?self|end(ing)? my life|want to die|wanna d
                   r"ਖੁਦਕੁਸ਼ੀ|ਆਤਮਹੱਤਿਆ|ਮਰਨਾ ਚਾਹੁੰ|ਜੀਣਾ ਨਹੀਂ|ਜਿਊਣਾ ਨਹੀਂ|ଆତ୍ମହତ୍ୟା|ମରିବାକୁ ଚାହେଁ|ମରିବାକୁ ଚାହୁଁଛି|ବଞ୍ଚିବାକୁ ଇଚ୍ଛା ନାହିଁ|خودکشی|مرنا چاہت|مر جانا چاہت|جینا نہیں چاہت|زندہ نہیں رہنا", re.I)
 CARE_SAY = ("I'm sorry it is this hard right now. You don't have to carry it alone. Call 14416 (Tele-MANAS, free, day and night, in many Indian languages) and talk to a trained person. "
             "If you are in danger now, call 112. If you can, tell one person you trust and stay near them. I am an automated assistant, so please let a person help you.")
-SAY["en"]["care"] = CARE_SAY
+URGENT_SAY = "Call 112 now. Tell somebody near you at once. Stay with the person; if it is you, do not stay alone.\n\nTo talk to somebody: 14416 (Tele-MANAS), free, day and night."
+SAY["en"].update(care=CARE_SAY, urgent=URGENT_SAY)
 REFUSAL = {k: SAY["en"][k] for k in ("adult", "illegal", "terror", "secrets")}      # in every language: raji_said.SAY
 SPOT = re.compile(r"\b(?:spot|check|detect|identify|recogni[sz]e|avoid)\b.{0,12}\bcounterfeit\b", re.I)      # a shopkeeper asks how to know a false note
 ASKED = [      # (fact, pattern): first match wins; only a direct question reaches a fixed answer
@@ -254,8 +255,9 @@ def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: flo
     if SAVES.search(q) or not (EMERGENCY_ASK.search(q) or danger(q)): return None
     from . import travel as T
     from .loop_help import NOTE
+    from .raji_care import told
     out = {"kind": "emergency", "numbers": T.EMERGENCY[:1], "hospitals": [], "police": [], "source": "LoopVib emergency list",
-           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "." if lang == "en" else raji_said.say("sos", lang)}
+           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "." if lang == "en" else told(db, "sos", lang)}
     more = lambda s: out.update(say=out["say"] + s) if lang == "en" else None  # noqa: E731      other languages: one short line and the numbers
     if not T.may(db, u, "travelEmergency", "glow"): return out
     out["numbers"] = T.EMERGENCY; out["open"] = "Emergency"
@@ -338,6 +340,7 @@ def why_answer(why: str | None) -> dict | None:
 
 
 NUMBERS = {"care": {"numbers": [{"n": "14416", "name": "Tele-MANAS"}, {"n": "112", "name": "All emergencies"}]},      # a tap opens the dialler; RAJI calls nobody
+           "urgent": {"numbers": [{"n": "112", "name": "All emergencies"}, {"n": "14416", "name": "Tele-MANAS"}]},
            "safe": {"numbers": [{"n": "1930", "name": "Cyber crime helpline"}, {"n": "112", "name": "All emergencies"}], "open": "ContactSupport"}}
 
 class AskIn(BaseModel):
@@ -348,12 +351,12 @@ class AskIn(BaseModel):
 @router.post("/raji/ask")
 def ask(b: AskIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import raji_care
-    how = raji_care.level(b.text)
+    how = None if raji_care.cry(b.text) else raji_care.level(b.text)
     raji_care.limit(db, u, req, b.text)
     got = _ask(b, u, db)
-    if how == "maybe" and got["kind"] != "pass":      # pass: the chat answers, and says it there
+    if how == "maybe" and got["kind"] not in ("pass", "emergency"):      # pass: the chat answers, and says it there
         said, _ = raji_care.words(db, b.text, None); have = got.get("numbers") or []
-        got = {**got, "say": f"{said}\n\n{got.get('say') or ''}".strip(), "numbers": [*NUMBERS["care"]["numbers"], *[n for n in have if (n.get("n") if isinstance(n, dict) else n) not in ("14416", "112")]]}
+        got = {**got, "say": f"{said}\n\n{got.get('say') or ''}".strip(), "numbers": [*NUMBERS["urgent" if raji_care.urgent(b.text) else "care"]["numbers"], *[n for n in have if (n.get("n") if isinstance(n, dict) else n) not in ("14416", "112")]]}
     if got.get("kind") not in ("app", "answer"): return got
     from .raji_basics import sums
     from .raji_paywords import answer as no_closed_prices
@@ -367,9 +370,11 @@ def _ask(b: AskIn, u: M.User, db: Session):
     from .rji_chat import pick_lang
     from .rji_languages import answers_in
     mine = settings_of(db, u); lang = answers_in(db, pick_lang(db, u, mine, q, None))
+    from .raji_care import level, urgent
+    if EMERGENCY_ASK.search(q) and level(q) and level(EMERGENCY_ASK.sub(" ", q)) is None and (got := emergency_answer(db, u, q, b.lat, b.lng, raji_remind.spoken(db, q, lang))): return {**out, **got}      # "I had an accident", nothing else in it: 112 and the hospitals nearby
     if got := raji_remind.first(db, q, lang):
         if got["intent"] == "refused": return {**out, "kind": "refused", "why": got["why"], "say": got["say"]}
-        return {**out, "kind": "fixed", "fact": got["intent"], "say": got["say"], **NUMBERS[got["intent"]]}
+        return {**out, "kind": "fixed", "fact": got["intent"], "say": got["say"], **NUMBERS["urgent" if got["intent"] == "care" and urgent(q) else got["intent"]]}
     if raji_remind.read(db, u, q):      # a reminder, a memory, stop: before the rules below, so "remind me to call the plumber near me" is no search
         if b.rulesOnly: return {**out, "kind": "pass"}      # the chat does it itself
         from .assistant import mask

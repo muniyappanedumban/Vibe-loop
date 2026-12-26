@@ -255,13 +255,14 @@ import { RajiCrew } from "../RajiCrew";
 Object.assign(ADDON_SCREENS, { RajiCrew })      // RAJI skills, crew, LoopVib research (owner 21 Dec, all OFF)
 import { RajiTalk } from '../RajiTalk';
 import { RajiPaper } from '../RajiPaper';
+import { PapersTable } from '../PapersTable';
 import { RajiFolders } from '../RajiFolders';
 import { SpecialAccounts } from '../SpecialAccounts';
 Object.assign(ADDON_SCREENS, { SpecialAccounts });      // one special account for brands, creators, ambassadors and editions (features.specialAccounts, OFF)
 import { RajiPictures } from '../RajiPictures';
 import { BoardParts, KnownAboutMe, ReadStory, Reads } from '../Reads';
 Object.assign(ADDON_SCREENS, { BoardParts, KnownAboutMe, ReadStory, Reads });      // the owner's 37 parts, 20 to 23 (all OFF)
-Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper, RajiFolders, RajiPictures });      // talk with RAJI, like a call (features.rajiTalk, OFF)
+Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper, PapersTable, RajiFolders, RajiPictures });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';
@@ -396,6 +397,9 @@ Object.assign(ADDON_SCREENS, { Passkeys });
 import { AppPin } from '../AppPin';
 Object.assign(ADDON_SCREENS, { AppPin });
 import { LOCAL_ROUTE } from '../../lib/gameRoutes';
+// Festivals of the states: the coming days, cards, words and one's own choice (festivalLooks, OFF)
+import { FestivalDays } from '../FestivalDays';
+Object.assign(ADDON_SCREENS, { FestivalDays });
 import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
 for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);
 

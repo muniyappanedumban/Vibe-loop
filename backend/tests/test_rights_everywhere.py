@@ -9,7 +9,7 @@ from tests.test_trust_safety import cfg
 
 # Addresses any staff person reaches, because the right is asked inside. SHOWS answer them with something: their own things, or nothing private.
 SHOWS = {("get", "/admin/me/permissions"), ("get", "/admin/overview"), ("get", "/admin/academy/lessons"), ("get", "/admin/approvals/content"),      # own rights, plain counts (no money), own lessons, own requests
-         ("get", "/admin/reach/stop"), ("get", "/admin/hidden-pages"), ("get", "/admin/break-glass"), ("delete", "/admin/break-glass"), ("get", "/admin/shop"), ("get", "/admin/exact"), ("get", "/admin/governance/waiting"),      # is it stopped, which pages are off, own emergency access, only the desks they may open
+         ("get", "/admin/reach/stop"), ("get", "/admin/hidden-pages"), ("get", "/admin/break-glass"), ("delete", "/admin/break-glass"), ("get", "/admin/shop"), ("get", "/admin/exact"), ("get", "/admin/governance/waiting"), ("get", "/admin/festivals/today"),      # the festival of the day, its name and colours, as on the public website; is it stopped, which pages are off, own emergency access, only the desks they may open
          ("get", "/admin/exports"),      # the files this person is having made; nobody else's is named (admin_exports._mine)
          ("get", "/admin/export/reports")}      # only the reports this person may take out as a file; nobody's figures in it (report_files._may asks for the right of each)
 # INSIDE refuse a real record by the right for it (report_desk.may_decide, makerchecker._may_decide, shop_admin._staff); this test names records that don't exist.

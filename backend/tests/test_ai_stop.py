@@ -144,7 +144,7 @@ def test_speech_and_translation_stop_too(client, riya, monkeypatch):
         with SessionLocal() as db: assert db.get(M.MediaFile, url.split("/")[-1].split(".")[0]) is None
 
 # ---- complete: whoever starts a program or an outside AI call has a row ----
-KNOWN = {"rji_vision.py": "asks", "meaning_search.py": "asks", "read_text.py": "never stopped: reads the words in a photo with a plain program (Tesseract), no AI", "captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
+KNOWN = {"people3d.py": "asks", "rji_vision.py": "asks", "meaning_search.py": "asks", "read_text.py": "never stopped: reads the words in a photo with a plain program (Tesseract), no AI", "captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
          "media_privacy.py": "never stopped: location data", "routes_uploads.py": "never stopped: reads a file's length",
          "magic_filters.py": "asks", "local_ai.py": "asks", "speech.py": "asks", "routes_render.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks", "dubbing.py": "asks",
          "studio_looks.py": "asks", "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
@@ -156,7 +156,7 @@ KNOWN = {"rji_vision.py": "asks", "meaning_search.py": "asks", "read_text.py": "
          "studio_smart.py": "asks",      # runs inside studio_jobs' queue; reading speech also asks the person's own switch (reads)
          "studio_desk.py": "never stopped: staff time how fast the server makes a test film, no AI",
          "magic_video.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks before every batch)",
-         "rji_studio.py": "asks", "rji_voice.py": "asks",
+         "rji_studio.py": "asks", "studio_voice.py": "asks", "rji_voice.py": "asks",
          "rji_avatar.py": "never stopped: engine wrapper run only inside rji_studio's job (run_studio asks ai_stop before every batch)",
          "loop_magic.py": "inside render's job (render.py asks before every job); apply() runs only from render.process, ffprobe reads the length",
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
@@ -171,6 +171,8 @@ KNOWN = {"rji_vision.py": "asks", "meaning_search.py": "asks", "read_text.py": "
          "chat_markup.py": "never stopped: burns the person's own words and stickers into their own photo or video (ffmpeg), no AI",
          "duet_sync.py": "never stopped: compares small grey pictures of two videos to line them up (ffmpeg, no shell, 60 s), no AI",
          "engine_chat.py": "never stopped: how loud a voice note is, for its wave (ffmpeg, no shell, 30 s), no AI",
+         "see_files.py": "never stopped: looks at one photo or cleans one voice note on this server, in a separate program with a time limit (page 99); its own switches, nothing leaves the server",
+         "media_checks.py": "never stopped: reads how loud a recording is (ffmpeg, no shell, 25 s), no AI",
          "make_pictures.py": "never stopped: makes a short film from the staff's own drawn pictures (ffmpeg, no shell, 150 s), no AI",
          }
 def test_every_file_that_runs_a_program_is_known():

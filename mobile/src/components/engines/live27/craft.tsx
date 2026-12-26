@@ -25,6 +25,7 @@ import { AskFacts } from '../../RajiYes';
 import { Btn, Row } from '../../UI';
 import { LivePhoto } from '../LivePhoto';
 import { small } from '../LiveReal';
+import { beatPages } from './beat';
 import { nightNames, roomNames } from './craftWords';
 import type { EnginePage } from './page';
 const K = 'app.components.engines.live27.craft.';
@@ -210,4 +211,5 @@ export const craftPages = (): EnginePage[] => [
   live('frontRow', $t(K + 'frontRow', 'Stand in the front row'), $t(K + 'frontRow_sub', 'Walk through a hall with your finger'), 'star'),
   live('endlessDive', $t(K + 'endlessDive', 'Endless dive'), $t(K + 'endlessDive_sub', 'From one photo into the next'), 'layers'),
   { key: 'photoWall', title: $t(K + 'photoWall', 'Wall of photos'), sub: $t(K + 'photoWall_sub', 'Your feed on a curved wall'), icon: 'layers', page: PhotoWall },
+  ...beatPages(),
 ];

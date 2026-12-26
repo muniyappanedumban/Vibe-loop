@@ -1,0 +1,126 @@
+{
+ "id": "zoya",
+ "age": 21,
+ "says": "Chin-length hair with plum-coloured ends, silver hoops and a denim jacket over a white top",
+ "body": "female",
+ "mix": [
+  0.1,
+  0.25,
+  0.65
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.1,
+  "nose/nose-scale-vert": 0,
+  "nose/nose-scale-horiz": -0.5,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": -0.15,
+  "mouth/mouth-lowerlip-volume": 0.1,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.35,
+  "chin/chin-width": -0.15,
+  "chin/chin-bones": -0.1,
+  "cheek/*-cheek-volume": -0.3,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": 0.25,
+  "head/head-scale-horiz": -0.3,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "head/head-square": 0.35,
+  "nose/nose-hump": 0.45
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.28,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.46,
+ "headSize": 1.1,
+ "turn": [
+  6,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#DDAC84",
+  "flush": 0.5,
+  "lips": 0.75,
+  "lipTone": "#A64B48"
+ },
+ "eyes": {
+  "colour": "#4A2D16"
+ },
+ "brows": {
+  "height": 1.34,
+  "arch": 0.25,
+  "thick": 0.25,
+  "angle": 0.04,
+  "colour": "#3E281D",
+  "long": 0.8
+ },
+ "hair": {
+  "colour": "#1A0F0B",
+  "comb": "part",
+  "part": -0.15,
+  "long": [
+   1.6,
+   1.15,
+   1.05
+  ],
+  "volume": 0.06,
+  "lift": 0.14,
+  "fall": 3.0,
+  "curl": 0.0,
+  "wave": 1.5,
+  "fringe": {
+   "long": 1.2,
+   "width": 24,
+   "deep": 0.17,
+   "lift": 0.18,
+   "dir": [
+    1,
+    -0.15,
+    0.05
+   ]
+  },
+  "line": -0.06,
+  "ends": "#8E3B7A",
+  "endsAt": 0.62,
+  "uneven": 0.06
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#F3EFE6"
+  },
+  {
+   "piece": "shirt",
+   "kind": "denim",
+   "colour": "#3E5F8C",
+   "open": 0.42,
+   "openTop": 0.5,
+   "seams": "#C79A5B",
+   "button": "#B8763A",
+   "buttonMetal": 1,
+   "loose": 0.12,
+   "gap": 0.13
+  },
+  {
+   "piece": "earrings",
+   "kind": "hoop",
+   "colour": "#D8D8DC",
+   "size": 0.11
+  }
+ ],
+ "seed": 6,
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.3
+ }
+}

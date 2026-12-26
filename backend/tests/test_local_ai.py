@@ -122,3 +122,22 @@ def test_translate_text_for_server_jobs_counts_nobody(monkeypatch):
     assert local_ai.translate_text("thank you", "ta")["text"] == "நன்றி"
     with pytest.raises(HTTPException) as e: local_ai.translate_text("x", "fr")
     assert e.value.status_code == 422
+
+
+def test_a_reading_voice_needs_a_licence_for_business(client, admin, riya, tmp_path, monkeypatch):
+    """Refused by the data set its .onnx.json names, whatever the file is called; staff see why, and are told when that file is missing."""
+    import json
+    from app import local_ai as L, studio_voice as SV
+    exe = tmp_path / "piper"; exe.write_text("x"); d = tmp_path / "v"; d.mkdir(); monkeypatch.setenv("PIPER_BIN", str(exe)); monkeypatch.setenv("PIPER_VOICES", str(d))
+    def put(name, dataset=None, quality="medium"):
+        (d / f"{name}.onnx").write_bytes(b"v")
+        if dataset is not None: (d / f"{name}.onnx.json").write_text(json.dumps({"dataset": dataset, "audio": {"quality": quality}}))
+    put("hi", "Pratham"); put("ml", "meera"); put("ta", "google"); put("te", "somebody_new"); put("en", "kathleen"); put("en-calm", "kathleen", "low"); put("bn"); put("hi-pratham"); (d / "kn.onnx").write_bytes(b"v"); (d / "kn.onnx.json").write_text("[broken")
+    assert L.voice("hi") is None and L.voice("ml") is None and L.voice("te") is None and L.voice("ta") and L.voice("en") and L.voice("bn") and L.voice("kn")
+    assert client.get("/speech/capabilities").json()["voices"] == ["bn", "en", "kn", "ta"] and {v["id"] for v in SV.voices()} == {"bn", "en", "kn", "ta"} and SV.path_of("hi-pratham") is None and SV.for_lang("hi") is None
+    got = {v["file"]: v for v in client.get("/admin/rji/studio", headers=admin).json()["voiceFiles"]}
+    assert got["hi.onnx"]["business"] is False and "forbids" in got["hi.onnx"]["says"] and got["ml.onnx"]["business"] is None and not got["ml.onnx"]["used"] and not got["hi-pratham.onnx"]["used"] and not got["en-calm.onnx"]["used"]
+    assert got["bn.onnx"]["used"] and "bn.onnx.json is missing" in got["bn.onnx"]["says"] and got["kn.onnx"]["says"] and got["ta.onnx"] == {"file": "ta.onnx", "set": "google", "licence": "CC BY-SA 4.0", "business": True, "used": True, "says": ""}
+    monkeypatch.setitem(__import__("app.config_resolver", fromlist=["BASE"]).BASE["features"], "speechOutput", True)
+    assert client.post("/speech/say", headers=riya, json={"text": "Namaste", "lang": "hi"}).status_code == 503
+    monkeypatch.delenv("PIPER_VOICES"); assert client.get("/admin/rji/studio", headers=admin).json()["voiceFiles"] == []

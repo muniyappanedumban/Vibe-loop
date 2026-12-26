@@ -2,6 +2,7 @@
 // Shared by the beauty looks (beautyBake) and Photo Maker (photoLooks). In a browser a plain canvas does the same.
 import { Platform } from 'react-native';
 import { VERT, bakeSize } from './beautyCore';
+import { madeFrom } from './mineMark';
 
 const CANT = 'The look could not be drawn on this phone';
 function prepare(gl: any, frag: string) {
@@ -30,7 +31,7 @@ async function inBrowser(uri: string, frag: string, size: (w: number, h: number)
 /** more: extra numbers the shader asks for (uniform float). most: the longest side of the new picture. */
 export async function bakeFrag(uri: string, width: number, height: number, frag: string, more: Record<string, number> = {}, most?: number, mask?: Mask, /** the new picture's own size (a piece of the photo) */ out?: { w: number; h: number }): Promise<{ uri: string; w: number; h: number }> {
   const size = (a: number, b: number) => { if (out) return out; const s = bakeSize(a, b); const k = most ? Math.min(1, most / Math.max(s.w, s.h, 1)) : 1; return { w: Math.round(s.w * k), h: Math.round(s.h * k) }; };
-  if (Platform.OS === 'web') return inBrowser(uri, frag, size, more, mask);
+  if (Platform.OS === 'web') { const r = await inBrowser(uri, frag, size, more, mask); madeFrom(r.uri, uri); return r; }
   const { w, h } = size(width, height); if (!w) throw new Error('This photo\'s size is unknown');
   const { GLView } = require('expo-gl'); const gl: any = await GLView.createContextAsync();
   try {
@@ -39,7 +40,7 @@ export async function bakeFrag(uri: string, width: number, height: number, frag:
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
     draw(gl, prog, { localUri: uri }, w, h, more, mask); gl.endFrameEXP?.();
     const snap = await GLView.takeSnapshotAsync(gl, { framebuffer: fb, rect: { x: 0, y: 0, width: w, height: h }, format: 'jpeg', compress: 0.92 });
-    return { uri: snap.uri, w, h };
+    return { uri: madeFrom(snap.uri, uri), w, h };
   } finally { try { await GLView.destroyContextAsync(gl); } catch {} }
 }
 

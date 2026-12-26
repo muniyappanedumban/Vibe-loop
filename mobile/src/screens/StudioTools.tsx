@@ -15,11 +15,12 @@ import { pickMedia } from '../lib/media';
 import { saveUrlToGallery } from '../lib/gallery';
 import { uploadMedia } from '../lib/uploads';
 import { ColourPart, PhotosPart, MoodsPart } from '../components/StudioMore';
+import { MadeVoice, OtherLang, type Made } from '../components/MadeVoice';
 import { asksQuality, ofPhotos, photoBodies, clock, firstPicks, isCut, isVideo, jobBody, needsVideo, nextAsk, problem, seconds, soundBody, TOOL_IDS, waits, type Picks, type Src, type Photo, type StudioJob, type ToolId, type Tools } from '../lib/studioTools';
 
 const name = (t: string) => ({ export: $t("app.screens.StudioTools.save_video", "Save a video"), convert_audio: $t("app.screens.StudioTools.sound_from_video", "Sound from a video"),
   cut_video: $t("app.screens.StudioTools.cut_video", "Cut a video"), cut_audio: $t("app.screens.StudioTools.cut_sound", "Cut a sound"), photos: $t("app.screens.StudioTools.photos", "Photos from a video"),
-  colour: $t("app.screens.StudioTools.colour", "Video colour"), shrink: $t("app.screens.StudioTools.shrink", "Make a video smaller"), gif: $t("app.screens.StudioTools.gif", "Video to moving picture"), photo_change: $t("app.screens.StudioTools.photo_change", "Change or shrink photos"), photos_pdf: $t("app.screens.StudioTools.photos_pdf", "Photos to one PDF") } as Record<string, string>)[t] ?? $t("app.screens.StudioTools.studio_file", "Studio file");
+  colour: $t("app.screens.StudioTools.colour", "Video colour"), shrink: $t("app.screens.StudioTools.shrink", "Make a video smaller"), gif: $t("app.screens.StudioTools.gif", "Video to moving picture"), photo_change: $t("app.screens.StudioTools.photo_change", "Change or shrink photos"), photos_pdf: $t("app.screens.StudioTools.photos_pdf", "Photos to one PDF"), tts: $t("app.screens.StudioTools.tts", "Words to voice") } as Record<string, string>)[t] ?? $t("app.screens.StudioTools.studio_file", "Studio file");
 const says = (j: StudioJob) => j.status === 'done' ? $t("app.screens.StudioTools.ready", "Ready") : j.status === 'failed' ? j.error ?? $t("app.screens.StudioTools.not_made", "It couldn't be made. Please try again.")
   : j.status === 'running' ? $t("app.screens.StudioTools.being_made", "Being made") : $t("app.screens.StudioTools.waiting", "Waiting its turn");
 const cutName = (c: Picks['cut']) => ({ keep: $t("app.screens.StudioTools.keep", "Keep this part"), remove: $t("app.screens.StudioTools.remove", "Remove this part"), split: $t("app.screens.StudioTools.split", "Split into parts"), silence: $t("app.screens.StudioTools.cut_silence", "Cut silence") })[c];
@@ -35,6 +36,11 @@ function Time({ label, value, onSet }: { label: string; value: number; onSet: (n
   const [v, setV] = useState(clock(value)); useEffect(() => setV(clock(value)), [value]);
   const done = () => { const n = seconds(v); if (n === null) setV(clock(value)); else onSet(n); };
   return <View style={{ flex: 1 }}><Field label={label} value={v} onChangeText={setV} onBlur={done} onSubmitEditing={done} keyboardType="numbers-and-punctuation" maxLength={10} /></View>;
+}
+
+function VoicePart({ onMade }: { onMade: () => void }) {
+  const [text, setText] = useState(''), [made, setMade] = useState<Made | null>(null);
+  return <View style={{ marginTop: S.md, gap: 8 }}><Field label={$t("app.screens.StudioTools.words", "Words to read aloud")} value={text} onChangeText={setText} multiline maxLength={5000} /><OtherLang text={text} onText={setText} /><MadeVoice text={text} made={made} onVoice={v => { setMade(v); if (v) onMade(); }} /></View>;
 }
 
 function Open() {
@@ -98,7 +104,8 @@ function Open() {
       : <Card>
         <View style={[row, { marginTop: 0 }]}>{TOOL_IDS.filter(t => info.tools[t]).map(t => <Chip key={t} label={name(t)} active={t === tool} onPress={() => choose(t)} />)}</View>
         {ofPhotos(tool) && p ? <PhotosPart tool={tool} list={photos} onList={setPhotos} picks={p} set={set} formats={can.formats} busy={!!busy} run={run} onStart={start} name={name(tool)} /> : null}
-        {ofPhotos(tool) ? null : <Btn kind="ghost" icon={needsVideo(tool) ? 'film' : 'music'} disabled={!!busy} onPress={pick} style={{ marginTop: S.md }}
+        {tool === 'tts' ? <VoicePart onMade={() => { asked.current = 0; list().catch(() => {}); }} /> : null}
+        {ofPhotos(tool) || tool === 'tts' ? null : <Btn kind="ghost" icon={needsVideo(tool) ? 'film' : 'music'} disabled={!!busy} onPress={pick} style={{ marginTop: S.md }}
           title={src ? $t("app.screens.StudioTools.another", "Choose another file") : needsVideo(tool) ? $t("app.screens.StudioTools.choose_video", "Choose a video") : $t("app.screens.StudioTools.choose_sound", "Choose a sound")} />}
         {src && p ? <View>
           <Text numberOfLines={1} style={[T.small, { marginTop: 8 }]}>{src.name}{src.dur ? ` · ${clock(src.dur)}` : ''}</Text>

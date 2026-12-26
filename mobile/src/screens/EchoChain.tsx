@@ -1,5 +1,6 @@
 // R167-09 VibeEcho (tab vibeloop7): an Echo with the Echoes it answers and the replies under it (GET /echoes/{id}/chain). Replying is POST /echoes/{id}/replies
 // with an uploaded voice clip, the same as any Echo. features.vibeEcho (strict OFF) and my own off, asked by the server.
+import { inkOn } from '../lib/contrast';
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { call, online } from '../lib/api';
@@ -36,7 +37,7 @@ export function EchoChain({ route, navigation }: any) {
       <Text style={[T.tiny, { marginTop: S.sm }]}>{$t("app.screens.EchoChain.this", "This Echo")}</Text>{row(d.echo)}
       {Platform.OS !== 'web' ? <Pressable onPressIn={rec.start} onPressOut={() => rec.stop(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.screens.EchoChain.hold", "Hold to record your reply")}
         style={{ minHeight: 44, borderRadius: 22, marginTop: S.sm, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}>
-        <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? $t("app.screens.EchoChain.posting", "Posting…") : rec.on ? $t("app.screens.EchoChain.release", "Release to post") : $t("app.screens.EchoChain.answer", "Hold to answer")}</Text></Pressable> : <Text style={T.small}>{$t("app.screens.EchoChain.in_app", "Record a reply in the phone app")}</Text>}
+        <Text style={{ color: inkOn(rec.on ? C.danger : C.violet), fontWeight: '700' }}>{busy ? $t("app.screens.EchoChain.posting", "Posting…") : rec.on ? $t("app.screens.EchoChain.release", "Release to post") : $t("app.screens.EchoChain.answer", "Hold to answer")}</Text></Pressable> : <Text style={T.small}>{$t("app.screens.EchoChain.in_app", "Record a reply in the phone app")}</Text>}
       <Text style={[T.tiny, { marginTop: S.sm }]}>{$t("app.screens.EchoChain.replies", "Replies")}</Text>{d.replies.length ? d.replies.map(row) : <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.EchoChain.no_replies", "No replies yet. Answer this Echo with your own.")}</Text>}
     </Mo> : null}
   </Screen>{toast}</View>;

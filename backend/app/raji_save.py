@@ -73,6 +73,24 @@ def save_answer(b: SaveIn, u: M.User = Depends(write_limit("assistant")), db: Se
     return {"file": base64.b64encode(raw).decode(), "ext": b.as_, "mime": MIME[b.as_]}
 
 
+# ---------- many papers, one table (raji_paper.papersTable, OFF) ----------
+class TableIn(BaseModel):
+    columns: list[str] = Field(min_length=1, max_length=40); rows: list[list[str]] = Field(min_length=1, max_length=200); as_: Literal["xlsx", "csv"] = Field(default="xlsx", alias="as"); checked: bool = False
+
+@router.post("/raji/papers/file")
+def papers_file(b: TableIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    """The table the person looked through, as a file. A cell that a spreadsheet would run as a formula is made plain text (csv_safe), in the names of the columns too. Nothing is kept."""
+    from .csv_safe import row, sheet as csv_sheet
+    from .lead_billing import _xlsx
+    _need(db, u, "papersTable"); _need(db, u, "rajiPaper")
+    if not b.checked: raise HTTPException(409, "Look at every row first, then say that they are right")
+    if any(len(r) != len(b.columns) for r in b.rows): raise HTTPException(422, "Every row needs the same columns")
+    clean = lambda v: " ".join(v.split())[:300]; head = [clean(c) or f"Column {n}" for n, c in enumerate(b.columns, 1)]; rows = [[clean(v) for v in r] for r in b.rows]  # noqa: E731
+    if not any(v for r in rows for v in r): raise HTTPException(422, "The table is empty")
+    raw = _xlsx(row(head), [row(r) for r in rows], "Papers", numbers=True) if b.as_ == "xlsx" else ("\ufeff" + csv_sheet([head, *rows])).encode()
+    return {"file": base64.b64encode(raw).decode(), "ext": b.as_, "mime": MIME.get(b.as_, "text/csv")}
+
+
 # ---------- questions for a lead form ----------
 def _q(i: str, label: str, *options: str, kind: str = "") -> dict:
     return {"id": i, "label": label, "type": kind or ("choice" if options else "text"), "options": list(options), "required": False}

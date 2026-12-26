@@ -17,13 +17,14 @@ const rupees = (paise: number) => (paise / 100).toLocaleString('en-IN', { style:
 const at = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /* ---- Translations page ---- */
-type Service = { on: boolean; engine: boolean; languages: string[]; perDay: number; address: string };
+type Service = { on: boolean; engine: boolean; languages: string[]; perDay: number; address: string; second?: { here: boolean; waits: string } };
 export const TranslateService = () => <With perm="config.read"><TranslateCard /></With>;
 function TranslateCard() {
   const { Card, Pill } = KIT; const r = useApi<Service>('/admin/translation');
   return <Card title="Translating messages and posts" extra={r.data ? <Pill tone={r.data.engine ? 'mint' : 'amber'}>{r.data.engine ? 'service is set up' : 'service isn’t set up'}</Pill> : null}><SwitchHere k="translation" />
     <Got r={r}>{d => <><p className="small">{d.languages.length} languages, at most {num(d.perDay)} texts a day for each person.</p>
-      {d.engine ? null : <p className="note">Nobody can translate until the server knows its own translation service. Setting: <code>{d.address}</code></p>}</>}</Got></Card>;
+      {d.engine ? null : <p className="note">Nobody can translate until the server knows its own translation service. Setting: <code>{d.address}</code></p>}
+      <SwitchHere k="secondVoice" />{d.second ? <p className="small">{d.second.here ? 'The second reading voice is on the server, in English and Hindi. It is one free program; the usual voice takes over when it fails.' : `The second reading voice waits for: ${d.second.waits}. Until then people hear the usual voice.`}</p> : null}</>}</Got></Card>;
 }
 
 /* ---- Settings health page ---- */

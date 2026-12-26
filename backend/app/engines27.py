@@ -75,9 +75,9 @@ OPTIONS = [
     ("weekAura", "auraSparks", "sk", "Your week as a glow: sparks on the loudest day", "int", 26, "0 = none.", {"min": 0, "max": 60}, 1),
 ]
 IN_PLACE = ("voiceSculpture", "photoTunnel")      # they open inside a chat, under its lock, so they have no page of their own and RAJI has no way in
-try: from .live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k
-except ImportError: from live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k      # read alone, by a script
-_PARTS = dict(zip(PARTS, (_c, _s, _r, _k))); FILE = {e[0]: f"g_{n}.js" for n, p in _PARTS.items() for e in p.ENGINES}      # which file draws it; the first 29 are in the common ones
+try: from .live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k, fest as _f, home as _h, city as _y, move as _m
+except ImportError: from live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k, fest as _f, home as _h, city as _y, move as _m      # read alone, by a script
+_PARTS = dict(zip(PARTS, (_c, _s, _r, _k, _f, _h, _y, _m))); FILE = {e[0]: f"g_{n}.js" for n, p in _PARTS.items() for e in p.ENGINES}      # which file draws it; the first 29 are in the common ones
 for _p in _PARTS.values(): ENGINES += _p.ENGINES; OPTIONS += _p.OPTIONS; IN_PLACE += tuple(_p.IN_PLACE)
 CLIP = ("liveClipSecs", "Live photos: length of a saved clip (seconds)", 5, 2, 10)      # one value for all of them
 NEW_KEYS = [e[0] for e in ENGINES]
@@ -86,7 +86,7 @@ MODULE = {e[0]: e[2] for e in ENGINES}
 META_ROWS = {e[0]: (e[2], "LoopVib15", e[3], e[4]) for e in ENGINES}
 LINES = {e[0]: {"name": e[5], "line": e[6]} for e in ENGINES}
 SETTINGS = [("defaults.social." + s, MODULE[k], label, kind, default, f"features.{k}: {help}", more) for k, s, _c, label, kind, default, help, more, _d in OPTIONS] \
-    + [("defaults.social." + CLIP[0], "glow", CLIP[1], "int", CLIP[2], "Where the phone can write one.", {"min": CLIP[3], "max": CLIP[4]})]
+    + [("defaults.social." + CLIP[0], "glow", CLIP[1], "int", CLIP[2], "Where the phone can write one.", {"min": CLIP[3], "max": CLIP[4]})] + _h.SETTINGS
 # What a person may say to RAJI ("open the light mixer"): the chat opens the page only while its switch is on.
 WORDS = {"rackFocus": ("move the focus", "rack focus"), "stepInside": ("step inside", "step inside a photo"), "lightMixer": ("light mixer",), "cinemagraph": ("cinemagraph", "moving part"),
          "studioLight": ("studio light", "face light"), "hologram": ("hologram",), "portalWindow": ("portal", "photo window"), "materialMe": ("gold me", "material me", "chrome me"), "timeSlice": ("time slice", "day in strips"),

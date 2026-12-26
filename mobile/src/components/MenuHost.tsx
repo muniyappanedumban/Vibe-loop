@@ -1,6 +1,7 @@
 // EM-05 server-driven menus (vibeloop3 #354, config key `menus`): the floating action button and the quick-action menu.
 // Items open app screens (unknown names fall back safely via RouteGuard) or https links on the admin's allowed domains.
 // Absent config → nothing rendered, so today's app is unchanged until an admin turns these on.
+import { inkOn } from '../lib/contrast';
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
@@ -33,7 +34,7 @@ export function MenuHost({ navigate }: { navigate: (route: string) => void }) {
     <>
       <Pressable onPress={() => (quick.length ? setOpen(true) : f.route && navigate(f.route))} accessibilityRole="button" accessibilityLabel={f.label ?? 'Quick actions'}
         style={{ position: 'absolute', right: 18, bottom: 100, width: 56, height: 56, borderRadius: 28, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center', elevation: 6 }}>
-        <Icon name={(f.icon as any) ?? 'plus'} size={24} color="#fff" />
+        <Icon name={(f.icon as any) ?? 'plus'} size={24} color={inkOn(C.violet)} />
       </Pressable>
       <MoModal low transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable {...HOLDS} onAccessibilityEscape={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>

@@ -1,5 +1,6 @@
 // Post card (owner, 17 Dec 2026; server switch postCards, OFF): the page part of the Story maker that puts a post, or new words and up to 4 pictures,
 // on a card in 9 looks and posts it as a story. The name, handle and mark come from the server; another person's words can't be changed here.
+import { madeFrom } from '../lib/mineMark';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -61,7 +62,7 @@ export function PostCard({ start, show, navigation }: { start?: { of?: string } 
     try {
       const b64 = await png();
       if (what === 'save') { if (await savePng(b64, 'post-card')) show($t(K + 'saved', 'Picture saved')); return; }
-      const up = await uploadMedia(await asFile(b64, 'png', 'image/png'), 'image/png', 'post-card.png');
+      const up = await uploadMedia(madeFrom(await asFile(b64, 'png', 'image/png'), ...(made?.files ?? [])), 'image/png', 'post-card.png');
       const sp = await call<any>('POST', '/sparks', { id: id.current, text: '', hue: 225, mediaUrl: up.url, hours: 24, ...(post ? { cardOf: post.id } : {}), ...blinkAudience(who) }); id.current = newId();
       useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); show($t(K + 'posted', 'Your story is up for 24 hours.')); setTimeout(() => navigation.goBack(), 900);
     } catch (e: any) { show(e?.message ?? $t(K + 'not_posted', 'Not posted. Please try again.'), 'err'); } finally { setBusy(''); } };
