@@ -44,7 +44,7 @@ async function open(p: NonNullable<Parsed>, nav: Nav): Promise<boolean> {
     if (r?.route === 'PostDetail' || r?.route === 'CreatorProfile') { if (hold.offer({ kind: 'open', target: { route: r.route, params: r.route === 'PostDetail' ? { ...r.params, ...p.moment } : r.params } }) === 'held') watch(); return true; }  // a call may have started while the server answered; only these two, whatever the server says
   } catch (e: any) {   // UX lane 1 (linkGone, OFF): a removed post or profile says so, instead of nothing happening
     const st = goneOn() ? goneStatus(e?.status, e?.message) : null;
-    if (st) { if (hold.offer({ kind: 'open', target: { route: 'LinkGone', params: { status: st } } }) === 'held') watch(); return true; }
+    if (st) { if (hold.offer({ kind: 'open', target: { route: 'LinkGone', params: { status: String(st) } } }) === 'held') watch(); return true; }
   }
   return false;
 }
