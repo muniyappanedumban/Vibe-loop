@@ -161,7 +161,7 @@ type Card_ = { id: string; name: string; userId: string; yes: boolean | null; li
 export function WalkTold({ id }: { id: string }) {
   const url = `/walk-home/${encodeURIComponent(id)}`, nav = useNavigation<any>(), calls = useConfig(x => (x.cfg.features as any).calls === true), { toast, show } = useToast(), [d, setD] = useState<Card_ | null>(null), [err, setErr] = useState(''), [old, setOld] = useState(false), [doing, setDoing] = useState(false), got = useRef(Date.now()), [, setNow] = useState(0);
   useEffect(() => { const t = setInterval(() => setNow(x => x + 1), 5000); return () => clearInterval(t); }, []);      // ages go on, and an old place goes, also when nothing answers
- 
+
   const look = useCallback(() => { if (AppState.currentState === 'active') call<Card_>('GET', url).then(v => { got.current = Date.now(); setD(v); setErr(''); setOld(false); }).catch(e => { if (e?.status === 404) { setD(null); setOld(false); setErr($t(K + 'not_yours', 'This walk is not open for you any more.')); } else { setErr(e?.message ?? $t(K + 'failed', 'That did not work. Try again.')); setOld(true); } }); }, [url]); const over = d?.live === false;
   useEffect(() => { look(); if (over) return; const t = setInterval(look, 7000), a = AppState.addEventListener('change', s => { if (s === 'active') look(); }); return () => { clearInterval(t); a.remove(); }; }, [look, over]);
   const dial112 = <Btn kind="danger" icon="shield" title={$t('app.HelpNow.call112_them', 'Call 112 for them')} onPress={dial(show)} />;
