@@ -75,8 +75,8 @@ def wear(b: WearIn, u: M.User = Depends(write_limit("edge")), db: Session = Depe
     if not pair or min(contrast(c["ink"], c["bg"]), contrast(c["ink"], c["surface"]), contrast(c["primary"], "#FFFFFF"), contrast(pair[0], "#FFFFFF"), contrast(pair[1], "#FFFFFF")) < low: raise HTTPException(400, "The words could not be read well on these colours. Choose another look")
     if set(b.places) - set(here) or b.sites and "sites" not in here: raise HTTPException(403, "Not available")
     if not b.places and not b.sites: raise HTTPException(400, "Choose where to use the colours")
-    from .private_account import fresh
-    fresh(db, u); r = kv_lock(db, NS, u.id, {}); v = dict(r.value or {}); was = dict(v.get("was") or {}); key = f"photo:{pair[0]}-{pair[1]}"; put = set(b.places)
+    from .private_account import fresh, fresh_settings
+    fresh(db, u); fresh_settings(db, u); r = kv_lock(db, NS, u.id, {}); v = dict(r.value or {}); was = dict(v.get("was") or {}); key = f"photo:{pair[0]}-{pair[1]}"; put = set(b.places)
     if put & set(MODULE):
         t = kv_lock(db, "usertheme", u.id, {}); now = dict(t.value or {}); made = set(now.get("photo") or [])
         for p, m in MODULE.items():
@@ -106,8 +106,8 @@ def wear(b: WearIn, u: M.User = Depends(write_limit("edge")), db: Session = Depe
 @router.delete("/me/photo-colours")
 def back(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Everything as it was. What the person changed by hand in the meantime stays. Works also while this part is off."""
-    from .private_account import fresh
-    fresh(db, u); r = db.get(M.KV, (NS, u.id)); was = dict((r.value if r else {}).get("was") or {}); t = db.get(M.KV, ("usertheme", u.id))
+    from .private_account import fresh, fresh_settings
+    fresh(db, u); fresh_settings(db, u); r = db.get(M.KV, (NS, u.id)); was = dict((r.value if r else {}).get("was") or {}); t = db.get(M.KV, ("usertheme", u.id))
     if t and (t.value or {}).get("photo"):
         now = {k: x for k, x in t.value.items() if k != "photo"}
         for p, m in MODULE.items():
