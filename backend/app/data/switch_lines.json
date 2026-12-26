@@ -6456,5 +6456,6 @@
   "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."},
   "shopDays": {"name": "Special days of stores", "line": "Holidays, short days, fewer places and notices for one store or an area. Free times follow them."},
   "shopPickupPlan": {"name": "Collecting at the store", "line": "Stores set the hours for collecting, see what waits, and people are reminded when an order is ready."},
-  "shopSlotPlan": {"name": "Delivery times to choose", "line": "People choose a free delivery time. A time that is full or past its cut-off is not offered."}
+  "shopSlotPlan": {"name": "Delivery times to choose", "line": "People choose a free delivery time. A time that is full or past its cut-off is not offered."},
+  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."}
 }

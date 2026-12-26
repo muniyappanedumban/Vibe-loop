@@ -170,6 +170,8 @@ def _doors(root):
 SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home/requests/{bid}/{word}", 
     # special days and planned collecting (vl15, 27 Dec): each asks shop_base.store_of first, "manager" to change days or hours, "orders" to see what waits to be collected
     "shop_days.py:days /shop/stores/{sid}/days", "shop_days.py:put_day /shop/stores/{sid}/days", "shop_days.py:drop_day /shop/stores/{sid}/days/{rid}", "shop_pickup.py:put_hours /shop/stores/{sid}/pickup-hours", "shop_pickup.py:pickups /shop/stores/{sid}/pickups",
+    # money sent to a store (vl15, 27 Dec): shop_base.store_of with the "accounts" role first; one store's own payments and questions
+    "money_sending.py:store_sent /shop/stores/{sid}/money/sent", "money_sending.py:store_statement /shop/stores/{sid}/money/statement", "money_sending.py:store_ask /shop/stores/{sid}/money/ask",
     # home services (vibeloop8): _ours lets in only the two sides of that visit, the store side through store_of; the helper's own page asks store_of for "manager"
     "home_services.py:gate_pass /home/bookings/{bid}/pass", "home_services.py:move /home/bookings/{bid}/{step}", "home_services.py:one /home/bookings/{bid}", "home_services.py:page /home/stores/{sid}", "home_services.py:put_page /home/stores/{sid}", "home_services.py:receipt /home/bookings/{bid}/receipt",
     

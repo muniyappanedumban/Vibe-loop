@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Money sent to a store or a delivery person (money_sending.py, vl15, 27 Dec, shopSettle OFF): a store's money opens only for its own people with the accounts role (_store asks shop_base.store_of), a delivery person's only for themselves (u.id). The answers hold amounts, days, reasons and references; the handle of the staff member stays in the kept row and is not in _all, ask_json or statement": [
+        "GET /shop/driver/money/sent", "GET /shop/driver/money/statement", "POST /shop/driver/money/ask", "GET /shop/stores/{sid}/money", "GET /shop/stores/{sid}/money/sent", "GET /shop/stores/{sid}/money/statement", "POST /shop/stores/{sid}/money/ask"],
     "Special days and times of a store (shop_days.py, vl15, 27 Dec, shopDays and shopSlotPlan OFF): the name in _row is the name of the day (\"Diwali\"), typed by the store or by staff; a store's own people come in through shop_base.store_of, customers through store_for; the answers hold days and times, never a person": [
         "GET /shop/stores/{sid}/days", "PUT /shop/stores/{sid}/days", "GET /shop/stores/{sid}/slots"],
     "Walk me home (walk_home.py, vl15, 26 Dec, walkHome OFF; tests/test_live27_city.py). Every name passes walk_home._with, which asks gone_for and the block. One exception, as in Help in danger: while a walk runs, the walker is still shown to the friends they chose for it, also when they are leaving LoopVib (never erased or stopped): an alarm must not open an empty page. After its end gone_for holds again": [

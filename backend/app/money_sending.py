@@ -94,7 +94,7 @@ def _key(what: str, side: str, who: str, more: str = "") -> str: return f"{what}
 def held(db: Session, side: str, who: str) -> dict | None:
     r = db.get(M.KV, (NS, _key("hold", side, who))); return r.value if r and (r.value or {}).get("on") else None
 
-def hold(db: Session, side: str, who: str, on: bool, why: str, by: str) -> str:
+def hold_money(db: Session, side: str, who: str, on: bool, why: str, by: str) -> str:
     SP.lock(db, f"{'send' if side == 'store' else 'senddriver'}:{who}"); r = kv_lock(db, NS, _key("hold", side, who)); v = dict(r.value or {})
     if bool(v.get("on")) == on: raise HTTPException(409, "It is held already" if on else "It isn't held")
     now = M.now_ms(); r.value = {"on": on, "why": why[:300], "at": now, "log": [*(v.get("log") or [])[-19:], {"on": on, "why": why[:300], "by": by, "at": now}]}
@@ -258,7 +258,7 @@ def acts(db: Session, side: str, who: str) -> list[dict]:
 
 def act(db: Session, a: M.User, side: str, who: str, action: str, reason: str, v: dict):
     """None: not one of these."""
-    if action in ("stop", "go"): return {"said": hold(db, side, who, action == "stop", reason, a.handle)}
+    if action in ("stop", "go"): return {"said": hold_money(db, side, who, action == "stop", reason, a.handle)}
     if action == "days" and side == "store": return {"said": own_days(db, who, str(v.get("how") or ""), str(v.get("on") or ""))}
     if action == "back":
         ref = str(v.get("ref") or ""); r = sent_row(db, side, who, ref); n = r.value["n"] if r else 0
