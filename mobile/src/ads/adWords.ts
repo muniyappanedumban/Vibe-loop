@@ -6,6 +6,7 @@
 
 import type { VideoEdit } from '../components/VideoClip';
 import { istDay, istTime } from '../lib/meetings';
+import { plural } from '../lib/plural';
 
 export type FreeRules = { open: boolean; ok: boolean; why: string; leftThisMonth: number | null; days: number; viewsADay: number | null; running: number; renewals: number;
   formats: string[] | null; places: string[]; states: string[]; review: boolean };
@@ -68,7 +69,7 @@ export function fitWay(id: string, a: Allowed, places: string[], days: number): 
 /** Inside its free rules? The first thing that is not; null = fine. The server checks the same and has the last word. */
 export function freeProblem(r: FreeLimits | null, places: string[], days: number): string | null {
   if (!r) return null;
-  if (days > r.days) return `A free ad runs at most ${r.days} day${r.days === 1 ? '' : 's'}`;
+  if (days > r.days) return `A free ad runs at most ${r.days} ${plural(r.days, 'day', 'days')}`;
   if (places.some(p => !r.places.includes(p))) return 'A free ad runs only in the places shown';
   return null;
 }

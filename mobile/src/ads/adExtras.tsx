@@ -10,7 +10,8 @@ import { Btn, Chip, Field, LoadError, Row, Tag } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { moduleCall, online } from '../lib/api';
 import { useSwitch, t as $t } from '../lib/config';
-import { aboutOf, asksFor, ASK_MAX, ASK_MIN, formatName, isFreeAd, kindOf, LANGUAGES, linkName, linkPreview, linkShape, mayRenew, placeName, readAllowed, readCaptions, readLinkCheck, readTags,
+import { aboutOf, num } from '../lib/locale';
+import { asksFor, ASK_MAX, ASK_MIN, formatName, isFreeAd, kindOf, LANGUAGES, linkName, linkPreview, linkShape, mayRenew, placeName, readAllowed, readCaptions, readLinkCheck, readTags,
   rulesOf, SAY_TONE, sayOf, tagProblem, ways, WORD_MAX, type Allowed, type FreeOf, type LinkCheck, type Say, type Way, type Words, type WordsForm } from './adWords';
 
 const K = 'app.ads.plain.';
@@ -42,7 +43,7 @@ export const PartsNo = ({ p }: { p: { no: string | null; again: () => void } }) 
 
 const TONES: Record<string, [string, string]> = { ok: [C.violet, C.violetSoft], warn: [C.warn, C.warnSoft], bad: [C.danger, C.dangerSoft], muted: [C.inkSoft, C.track] };
 const dayWord = (n: number) => (n === 1 ? $t(K + 'day_1', '1 day') : $t(K + 'days', '{n} days').replace('{n}', String(n)));
-const viewsWord = (n: number | null | undefined) => (n ? $t(K + 'views_n', 'shown at most {n} times a day').replace('{n}', n.toLocaleString('en-IN')) : $t(K + 'views_any', 'no limit on how often it is shown'));
+const viewsWord = (n: number | null | undefined) => (n ? $t(K + 'views_n', 'shown at most {n} times a day').replace('{n}', num(n, 3)) : $t(K + 'views_any', 'no limit on how often it is shown'));
 
 // ---- G1: the ways to pay for an ad (gift, free, paid), and what a free one may do.
 const wayName = (w: Way) => (w.kind === 'gift' ? $t(K + 'gift', 'Gift from LoopVib') : w.kind === 'free' ? $t(K + 'free', 'Free ad') : $t(K + 'paid', 'Paid ad'));
