@@ -16,7 +16,7 @@ import { Over } from './roadChat';
 const K = 'app.components.engines.live27.home.';
 const HUES = ['Red', 'Green', 'Violet'];
 /** A page in the colours of the app on the dark cover; it scrolls on a small phone. */
-const Sheet = ({ children }: { children: React.ReactNode }) => { const h = useWindowDimensions().height; return <ScrollView style={{ maxHeight: h * 0.8, flexGrow: 0, backgroundColor: C.bg, borderRadius: 18 }} contentContainerStyle={{ padding: S.md, gap: S.md }}>{children}</ScrollView>; };
+const HomeSheet = ({ children }: { children: React.ReactNode }) => { const h = useWindowDimensions().height; return <ScrollView style={{ maxHeight: h * 0.8, flexGrow: 0, backgroundColor: C.bg, borderRadius: 18 }} contentContainerStyle={{ padding: S.md, gap: S.md }}>{children}</ScrollView>; };
 /** Two known people, the switch, the live line and a kite festival today. */
 const useKites = (c: Conv) => { const on = useSwitch('kiteDuel'), live = useSwitch('realtime'), day = useConfig(s => kiteFest(festivalOf(s.cfg), (s.cfg.defaults as any)?.social?.kiteDays)); return on && live && day && !c.group && !c.request && !c.self && !!c.members[0]?.id; };
 /** The friend's kite; without a word for seven seconds it is gone (it speaks every two). */
@@ -47,7 +47,7 @@ function Invite({ c }: { c: Conv }) {
 /** On a birthday somebody shared with this chat, on the day itself. */
 export function CandleDoor({ name }: { name: string }) {
   const on = useSwitch('candleBlow'), [open, setOpen] = useState(false); if (!on) return null;
-  return <><Btn small kind="ghost" icon="gift" title={$t(K + 't_candles', 'Blow the candles')} onPress={() => setOpen(true)} style={{ marginTop: 8 }} />{open ? <Over title={$t(K + 't_candles', 'Blow the candles')} onClose={() => setOpen(false)}><Sheet><Candles navigation={null} name={name} look /></Sheet></Over> : null}</>;
+  return <><Btn small kind="ghost" icon="gift" title={$t(K + 't_candles', 'Blow the candles')} onPress={() => setOpen(true)} style={{ marginTop: 8 }} />{open ? <Over title={$t(K + 't_candles', 'Blow the candles')} onClose={() => setOpen(false)}><HomeSheet><Candles navigation={null} name={name} look /></HomeSheet></Over> : null}</>;
 }
 /** While a voice note plays. `at`: where it is, 0 to 1; null = it isn't playing. */
-export function StoryLamp({ sec, at }: { sec: number; at: number | null }) { return <Sheet><LivePhoto engine="storyLamp" navigation={null} real={{ data: { sec }, look: true }} at={at} /><Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'lamp_why', 'You choose the story of the shadows. The voice is the note itself.')}</Text></Sheet>; }
+export function StoryLamp({ sec, at }: { sec: number; at: number | null }) { return <HomeSheet><LivePhoto engine="storyLamp" navigation={null} real={{ data: { sec }, look: true }} at={at} /><Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'lamp_why', 'You choose the story of the shadows. The voice is the note itself.')}</Text></HomeSheet>; }

@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { S, T } from '../theme/tokens';
+import { C, S, T } from '../theme/tokens'; import { Icon } from './Icon';
 import { Btn, Card, Field } from './UI';
 import { pickOne } from './PhotoTools';
 
@@ -17,7 +17,7 @@ const guess: Record<string, () => string> = { strong: () => $t('app.components.M
 /** Each line says in words whether it is fine, so colour is never needed to read it. */
 export function CheckLines({ checks }: { checks: Check[] }) {
   return <View style={{ gap: 4 }}>{checks.map(c => { const mark = c.ok ? $t('app.components.MediaChecks.fine', 'Fine') : $t('app.components.MediaChecks.look', 'Look at this');
-    return <View key={c.key} accessible accessibilityLabel={`${mark}: ${c.says}`} style={{ flexDirection: 'row', gap: 8 }}><Text style={[T.small, { fontWeight: '700' }]}>{c.ok ? '✓' : '!'}</Text><Text style={[T.small, { flex: 1 }, c.ok ? null : { fontWeight: '700' }]}>{c.says}</Text></View>; })}</View>;
+    return <View key={c.key} accessible accessibilityLabel={`${mark}: ${c.says}`} style={{ flexDirection: 'row', gap: 8 }}><Icon name={c.ok ? 'check' : 'info'} size={16} color={c.ok ? C.green : C.amber} /><Text style={[T.small, { flex: 1 }, c.ok ? null : { color: C.text, fontWeight: '700' }]}>{c.says}</Text></View>; })}</View>;
 }
 
 export function MediaChecks({ show }: { show: (m: string, k?: any) => void }) {
@@ -42,9 +42,9 @@ export function MediaChecks({ show }: { show: (m: string, k?: any) => void }) {
     {busy ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: S.sm }]}>{busy === 'film' ? $t('app.components.MediaChecks.watching', 'Looking through the video…') : $t('app.components.MediaChecks.working', 'Looking at it…')}</Text> : null}
     {got && !got.groups.length && !open && !turns && !busy ? <Text style={[T.small, { marginTop: S.sm }]}>{$t('app.components.MediaChecks.none', 'There is nothing to check in this one.')}</Text> : null}
     {got?.groups.map(g => <View key={g.key} style={{ marginTop: S.md, gap: 4 }}><Text style={T.body}>{heads[g.key]?.() ?? g.key}</Text><CheckLines checks={g.checks} /></View>)}
-    {open?.estimate ? <View style={{ marginTop: S.md, gap: 4 }}><Text style={T.body}>{$t('app.components.MediaChecks.first', 'First three seconds')}</Text><Text style={[T.small, { fontWeight: '700' }]}>{guess[open.estimate]!()}</Text><CheckLines checks={open.checks ?? []} /><Text style={T.small}>{$t('app.components.MediaChecks.promise', 'An estimate from your own film. It is no promise of views.')}</Text></View> : null}
+    {open?.estimate ? <View style={{ marginTop: S.md, gap: 4 }}><Text style={T.body}>{$t('app.components.MediaChecks.first', 'First three seconds')}</Text><Text style={[T.small, { color: C.text, fontWeight: '700' }]}>{guess[open.estimate]!()}</Text><CheckLines checks={open.checks ?? []} /><Text style={T.small}>{$t('app.components.MediaChecks.promise', 'An estimate from your own film. It is no promise of views.')}</Text></View> : null}
     {turns ? <View style={{ marginTop: S.md, gap: 4 }}><Text style={T.body}>{$t('app.components.MediaChecks.turns', 'Whose turn it is')}</Text>
-      {(turns.voices ?? 0) > 1 ? turns.turns!.slice(0, 60).map((x, i) => <Text key={i} style={T.small}>{`${clock(x.at)} – ${clock(x.until)}  `}<Text style={{ fontWeight: '700' }}>{x.voice === 1 ? $t('app.components.MediaChecks.voice1', 'Voice 1') : $t('app.components.MediaChecks.voice2', 'Voice 2')}</Text>{x.text ? `  ${x.text}` : ''}</Text>) : null}
+      {(turns.voices ?? 0) > 1 ? turns.turns!.slice(0, 60).map((x, i) => <Text key={i} style={T.small}>{`${clock(x.at)} – ${clock(x.until)}  `}<Text style={{ color: C.text, fontWeight: '700' }}>{x.voice === 1 ? $t('app.components.MediaChecks.voice1', 'Voice 1') : $t('app.components.MediaChecks.voice2', 'Voice 2')}</Text>{x.text ? `  ${x.text}` : ''}</Text>) : null}
       <Text style={T.small}>{turns.says}</Text></View> : null}
     {got?.groups.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t('app.components.MediaChecks.note', 'These are hints. You decide what you post.')}</Text> : null}</Card>;
 }
