@@ -28735,5 +28735,7 @@
   "app.screens.Social.boosted_posts_turned_off": "Boosted posts turned off",
   "app.screens.Social.story": "Story",
   "app.screens.Social.boost": "Boost",
-  "app.screens.Studio.https": "https://"
+  "app.screens.Studio.https": "https://",
+  "app.also.tour": "A short look around",
+  "app.also.lessons": "Short lessons"
 }

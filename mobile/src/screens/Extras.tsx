@@ -27,6 +27,7 @@ import { block, restrict } from '../lib/blocked';   // R114 port: wanted state, 
 import { TabEditor } from '../components/TabEditor';
 import { HomeLayoutCard } from '../components/HomeLayoutCard';
 import { visibleSections } from '../lib/creatorGrowth';
+import { recallDoor } from '../lib/oneDoor';
 import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -384,6 +385,7 @@ function SettingsHubFull({ navigation }: any) {
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow').length > 0);   // R62 (OFF)
   const vibePulseOn = useConfig(c => (c.cfg.features as any)?.vibePulse === true);   // R167-12, OFF
   const gamesHubOn = useConfig(x => x.cfg.features.chatGames === true);   // R51 (OFF)
+  const plansOn = useConfig(c => (c.cfg.features as any).myPlans === true);   // S20.7: Notes & plans leads to these four
   const archOn = useConfig(x => vibeArchiveOn(x.cfg.features));   // OFF: the two archive rows as before; ON: one Archive that opens both
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
   const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by LoopVib → the person's own settings come back   // OFF by default
@@ -450,10 +452,10 @@ function SettingsHubFull({ navigation }: any) {
         {vibePulseOn ? <Row icon="chart" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.vibe_pulse", "VibePulse")} sub={$t("app.screens.Extras.vibe_pulse_sub", "Your week: what you made, replies, time, focus")} onPress={() => navigation.navigate('VibePulse')} /> : null}
         <FriendRowsGlow navigation={navigation} />
         {keep('FocusModes') ? <Row icon="bell" tint={C.violet} title={$t("app.screens.Extras.focus_modes", "Focus modes")} sub={$t("app.screens.Extras.work_study_sleep_hold_back_notifications", "Work, study, sleep — hold back notifications")} onPress={() => navigation.navigate('FocusModes')} /> : null}
-        {keep('Tasks') ? <Row icon="check" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.tasks", "Tasks")} sub={$t("app.screens.Extras.to_dos_shared_lists_reminders", "To-dos, shared lists, reminders")} onPress={() => navigation.navigate('Tasks')} /> : null}
-        {keep('Calendar') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.calendar", "Calendar")} sub={$t("app.screens.Extras.plans_birthdays_countdowns_invites", "Plans, birthdays, countdowns, invites")} onPress={() => navigation.navigate('Calendar')} /> : null}
-        {keep('Timers') ? <Row icon="clock" tint={C.pink} title={$t("app.screens.Extras.timers", "Timers")} sub={$t("app.screens.Extras.focus_and_study_sessions_weekly_summary", "Focus and study sessions, weekly summary")} onPress={() => navigation.navigate('Timers')} /> : null}
-        {keep('Notes') ? <Row icon="text" tint={C.tangerine} title={$t("app.screens.Extras.notes", "Notes")} sub={$t("app.screens.Extras.quick_notes_saved_links_private_notes", "Quick notes, saved links, private notes")} onPress={() => navigation.navigate('Notes')} /> : null}
+        {!plansOn && keep('Tasks') ? <Row icon="check" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.tasks", "Tasks")} sub={$t("app.screens.Extras.to_dos_shared_lists_reminders", "To-dos, shared lists, reminders")} onPress={() => navigation.navigate('Tasks')} /> : null}
+        {!plansOn && keep('Calendar') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.calendar", "Calendar")} sub={$t("app.screens.Extras.plans_birthdays_countdowns_invites", "Plans, birthdays, countdowns, invites")} onPress={() => navigation.navigate('Calendar')} /> : null}
+        {!plansOn && keep('Timers') ? <Row icon="clock" tint={C.pink} title={$t("app.screens.Extras.timers", "Timers")} sub={$t("app.screens.Extras.focus_and_study_sessions_weekly_summary", "Focus and study sessions, weekly summary")} onPress={() => navigation.navigate('Timers')} /> : null}
+        {!plansOn && keep('Notes') ? <Row icon="text" tint={C.tangerine} title={$t("app.screens.Extras.notes", "Notes")} sub={$t("app.screens.Extras.quick_notes_saved_links_private_notes", "Quick notes, saved links, private notes")} onPress={() => navigation.navigate('Notes')} /> : null}
         {(feats as any)?.flashcards === true ? <Row icon="book" tint={C.violet} title={$t("app.screens.StudyCards.title", "Study cards")} sub={$t("app.screens.StudyCards.sub", "Only you see them")} onPress={() => navigation.navigate('StudyCards')} /> : null}
         {(feats as any)?.deckShare === true && (feats as any)?.flashcards === true ? <Row icon="book" tint={C.pink} title={$t("app.screens.Extras.shared_cards", "Shared study cards")} sub={$t("app.screens.Extras.shared_cards_sub", "Learn with cards that others made")} onPress={() => navigation.navigate('StudyDecks')} /> : null}
         {(feats as any)?.mathSteps === true ? <Row icon="graph" tint={C.violet} title={$t("app.screens.Extras.maths_steps", "Maths in steps")} sub={$t("app.screens.Extras.maths_steps_sub", "A sum, and why each step is right")} onPress={() => navigation.navigate('MathSteps')} /> : null}
@@ -479,7 +481,7 @@ function SettingsHubFull({ navigation }: any) {
         <WhatsNewRow navigation={navigation} /><NewPartsRow navigation={navigation} /><DeletedRow navigation={navigation} /><LinksRow navigation={navigation} />
         {!archOn && keep('PostArchive') ? <Row icon="eye" tint={C.violet} title={$t('app.screens.PostArchive.archived_drops', 'Archived drops')} sub={$t("app.screens.Extras.drops_only_you_can_see", "Drops only you can see")} onPress={() => navigation.navigate('PostArchive')} /> : null}
         {keep('PrivacyCheckup') ? <Row icon="shield" tint={C.violet} title={$t("app.screens.Extras.privacy_safety_checkup", "Privacy & safety checkup")} sub={$t("app.screens.Extras.quick_checks_for_glow_and_hush_one_tap_t", "Quick checks for Glow and Hush, one tap to fix")} onPress={() => navigation.navigate('PrivacyCheckup')} /> : null}
-        {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}
+        {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate(...recallDoor(feats))} /> : null}
         <AssessmentsRow on={feats.assessments === true} navigation={navigation} />
         {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title={$t("app.screens.Extras.collab_requests", "Collab requests")} sub={$t("app.screens.Extras.drops_you_were_tagged_on_as_a_collaborat", "Drops you were tagged on as a collaborator")} onPress={() => navigation.navigate('CollabRequests')} /> : null}
         {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About LoopVib")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}

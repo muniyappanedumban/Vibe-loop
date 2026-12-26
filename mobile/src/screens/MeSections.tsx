@@ -10,7 +10,7 @@ import { Screen, Header, Card, Row, Segmented } from '../components/UI';
 import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig, useStrings } from '../lib/config';
-import { sectionOn } from '../lib/sectionSwitches';
+import { sectionOn } from '../lib/sectionSwitches'; import { doorOf, watchedOn } from '../lib/oneDoor';
 import { withGo } from '../lib/meGo';
 import { rowShown, reachableRoutes } from '../lib/meGate';
 import { shownName } from '../lib/lexicon';
@@ -163,12 +163,12 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
 
 /** The section cards on Glow Me / Hush Me. A one-row section opens its screen directly. */
 export function MeSectionCards({ module, navigation, title, skip }: { module: 'social' | 'chat'; navigation: any; title?: string; /** simple mode: rows the admin places himself are not listed twice */ skip?: Set<string> }) {
-  const all = useMeSections(module, navigation); const secs = skip ? all.filter(x => !x.rows.every(r => skip.has(r.route))) : all;
+  const cfg = useConfig(s => s.cfg) as any; const all = useMeSections(module, navigation); const secs = skip ? all.filter(x => !x.rows.every(r => skip.has(r.route))) : all;
   if (!secs.length) return null;  // no rows on: no cards and no empty section header
   const cards = <View style={{ marginTop: S.lg, gap: 8 }}>
     {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: vsp(4) }}>
       <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? shownName(sec.rows[0].label)) : sec.rows.map(r => shownName(r.label)).join(' · ')} tint={C.violet}
-        onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module, key: sec.key })} />
+        onPress={() => sec.rows.length === 1 ? navigation.navigate(doorOf(sec.rows[0].route, cfg)) : navigation.navigate('MeSection', { module, key: sec.key })} />
     </Card>)}
   </View>;
   if (!title) return cards;  // literal screen ids (vibeloop4's id test): one per module, so Glow and Hush keep their own open state
@@ -179,9 +179,9 @@ export function MeSectionCards({ module, navigation, title, skip }: { module: 's
 /** One section's own page. */
 export function MeSection({ navigation, route }: any) {
   const module = (route?.params?.module ?? 'social') as 'social' | 'chat'; const key = route?.params?.key as string;
-  const sec = useMeSections(module, navigation).find(s => s.key === key);
+  const cfg = useConfig(s => s.cfg) as any; const sec = useMeSections(module, navigation).find(s => s.key === key);
   return <Screen><Header title={sec?.label ?? 'Me'} />
-    {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={shownName(r.label)} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
+    {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={shownName(r.label)} sub={r.sub} onPress={() => navigation.navigate(doorOf(r.route, cfg))} />)}</Card>
       : <Text style={T.small}>{$t("app.screens.MeSections.this_section_isn_t_available", "This section isn't available.")}</Text>}
   </Screen>;
 }
@@ -190,9 +190,9 @@ export function MeSection({ navigation, route }: any) {
  *  they come through Star Box's own rules, so a locked or vault chat is never there. */
 export function Saved({ navigation, route }: any) {
   const hub = useConfig(s => (s.cfg.features as any).savedHub === true) && online() && !route?.params?.add;   // picking a stack for a Drop: no messages
-  const seen = useConfig(s => (s.cfg.features as any).watchHistory === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
+  const seen = useConfig(s => watchedOn(s.cfg.features)) && online() && !route?.params?.add;
   const carry = useConfig(s => (s.cfg.features as any).continueWatching === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
-  const [tab, setTab] = useState<'stacks' | 'quick' | 'messages' | 'watched'>('stacks');
+  const [tab, setTab] = useState<'stacks' | 'quick' | 'messages' | 'watched'>(route?.params?.tab === 'watched' ? 'watched' : 'stacks');
   const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : []), ...(seen || carry ? [{ key: 'watched', label: $t("app.components.DropGrid.watched", "Watched") }] : [])]} value={tab} onChange={setTab as any} />;
   if (tab === 'messages' && hub) return <HushLock><Starred navigation={navigation} topSlot={tabs} /></HushLock>;
   if (tab === 'watched' && (seen || carry)) return <Watched navigation={navigation} topSlot={tabs} seen={seen} carry={carry} />;
