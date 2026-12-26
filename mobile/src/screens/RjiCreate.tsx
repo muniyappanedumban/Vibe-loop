@@ -9,7 +9,8 @@ import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { call } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { useConfig, useSwitch } from '../lib/config';
+import { useNavigation, useRoute } from '@react-navigation/native';
 
 type Draft = { kind: string; text: string; source: string; note: string };
 type Plan = { script: string; title: string; storyboard: { n?: number; at?: number; sec?: number; show?: string; say?: string }[]; thumbnailTexts: string[]; subtitlesSrt: string; next: string[]; note: string };
@@ -25,6 +26,7 @@ export function RjiCreate() {
   const [tab, setTab] = useState<Tab>('write'); const cur = tabs.some(x => x.key === tab) ? tab : tabs[0]?.key;
   const [idea, setIdea] = useState(''); const [kind, setKind] = useState<typeof KINDS[number]>('caption'); const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null); const [text, setText] = useState(''); const [plan, setPlan] = useState<Plan | null>(null); const [sec, setSec] = useState('30'); const [tools, setTools] = useState<Tool[] | null>(null); const [vis, setVis] = useState<Vis[]>([]);
+  const nav = useNavigation<any>(), from = (useRoute<any>().params ?? {}) as { tab?: Tab; kind?: typeof KINDS[number]; idea?: string }, on1 = useSwitch('avatarUse'), on2 = useSwitch('studioProjects'), on3 = useSwitch('studioTemplates'), films = on1 && on2 && on3; useEffect(() => { if (typeof from.idea === 'string') setIdea(from.idea.slice(0, 1200)); if (from.kind && KINDS.includes(from.kind)) setKind(from.kind); if (from.tab) setTab(from.tab); }, [from.idea, from.kind, from.tab]);      // from a festival: filled in, nothing is written before the tap
   const [toolsErr, setToolsErr] = useState<string | null>(null);
   // The two lists have their own switches: one that is off is empty (404 or 403), anything else is an error and is said.
   const part = <X,>(path: string) => call<{ items: X[] }>('GET', path).then(r => r.items).catch((e: any) => { if (e?.status === 404 || e?.status === 403) return [] as X[]; throw e; });
@@ -56,7 +58,7 @@ export function RjiCreate() {
       {draft.kind === 'caption' || draft.kind === 'promo' || draft.kind === 'announcement' ? <Btn small title={$t('app.screens.RjiCreate.post', 'Post this now')} disabled={busy || !text.trim()} onPress={post} /> : null}
     </Card></Section> : null}
     {cur === 'video' && plan ? <Section title={plan.title || $t('app.screens.RjiCreate.plan_title', 'Video plan')}>
-      <Card><Text style={[T.body, { color: ink }]}>{plan.script}</Text><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_script', 'Copy script')} onPress={() => copy(plan.script)} /></Card>
+      <Card><Text style={[T.body, { color: ink }]}>{plan.script}</Text><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_script', 'Copy script')} onPress={() => copy(plan.script)} />{films ? <Btn small kind="ghost" icon="film" title={$t('app.screens.RjiCreate.person_film', 'Make a film with a person')} onPress={() => nav.navigate('StudioTemplates', { template: 'personTalk', say: plan.script })} /> : null}</Card>
       <Card>{plan.storyboard.map((s, i) => <Row key={i} icon="link" title={`${i + 1}. ${s.show ?? ''}`} sub={`${s.sec ?? ''}s · ${s.say ?? ''}`} />)}</Card>
       {plan.thumbnailTexts.length ? <Card><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.thumbs', 'Thumbnail text ideas')}</Text>{plan.thumbnailTexts.map((x, i) => <Text key={i} style={[T.body, { color: ink }]}>{x}</Text>)}</Card> : null}
       <Card><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_srt', 'Copy subtitles (SRT)')} onPress={() => copy(plan.subtitlesSrt)} /><Text style={[T.small, { color: soft }]}>{plan.note}</Text></Card>

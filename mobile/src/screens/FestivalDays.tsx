@@ -5,6 +5,7 @@ import { Pressable, Share, Text, View } from 'react-native';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { FestArt, FestPic } from '../components/FestivalDay';
 import { EmptyNote, ListLoading } from '../components/ListStates';
+import { useNavigation } from '@react-navigation/native';
 import { Btn, Card, Chip, Choices, Field, Header, LoadError, Row, Screen, Section, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { LANG_NAMES, loadConfig, t as $t, useConfig, useSwitch } from '../lib/config';
@@ -22,7 +23,7 @@ type Page = { state: string; now: Festival | null; mine: Mine; communities: stri
 type Words = { who: string; lang: string; text: string }[];
 const day = (d: string) => date(new Date(d + 'T00:00:00+05:30'), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const MODES = () => [{ key: 'region', label: $t(K + 'region', 'My state and all India') }, { key: 'india', label: $t(K + 'india', 'All India only') }, { key: 'one', label: $t(K + 'one', 'One festival I pick') }, { key: 'still', label: $t(K + 'still', 'Colours and words, no falling shapes') }, { key: 'original', label: $t(K + 'original', 'Always the original LoopVib look') }];
-const WHO: () => Record<string, string> = () => ({ person: $t(K + 'who_person', 'From you'), creator: $t(K + 'who_creator', 'For your followers'), business: $t(K + 'who_business', 'From a business'), organisation: $t(K + 'who_org', 'From an organisation') });
+export const WHO: () => Record<string, string> = () => ({ person: $t(K + 'who_person', 'From you'), creator: $t(K + 'who_creator', 'For your followers'), business: $t(K + 'who_business', 'From a business'), organisation: $t(K + 'who_org', 'From an organisation') });
 
 /** Why the app looks like this today: the kind of day, where the day was checked, and the moon. */
 export function whyLine(w: Why | undefined, state?: string | null): string {
@@ -31,16 +32,17 @@ export function whyLine(w: Why | undefined, state?: string | null): string {
 }
 
 function Ready({ id, onUsed }: { id: string; onUsed: () => void }) {
-  const [w, setW] = useState<Words | null>(null), [err, setErr] = useState<string | null>(null), who = WHO();
+  const slides = useSwitch('storyMaker'), nav = useNavigation<any>(), [w, setW] = useState<Words | null>(null), [err, setErr] = useState<string | null>(null), who = WHO();
   const load = useCallback(() => { setErr(null); call<{ items: Words }>('GET', `/me/festivals/words?id=${encodeURIComponent(id)}`).then(r => setW(r.items)).catch(e => setErr(e?.message ?? '')); }, [id]); useEffect(load, [load]);
   if (err !== null) return <LoadError msg={err} onRetry={load} />;
   if (!w) return <ListLoading rows={2} />;
   return <View style={{ gap: S.sm }}>{w.map(x => <View key={x.who + x.lang} style={{ gap: 4 }}><Text style={T.tiny}>{who[x.who] ?? x.who} · {LANG_NAMES[x.lang] ?? x.lang}</Text><Text style={T.body} selectable>{x.text}</Text>
-    <Btn small kind="ghost" icon="send" title={$t(K + 'send', 'Send these words')} onPress={() => { Share.share({ message: x.text }).then(r => { if (r.action !== Share.dismissedAction) onUsed(); }).catch(() => {}); }} style={{ alignSelf: 'flex-start' }} /></View>)}</View>;
+    <Btn small kind="ghost" icon="send" title={$t(K + 'send', 'Send these words')} onPress={() => { Share.share({ message: x.text }).then(r => { if (r.action !== Share.dismissedAction) onUsed(); }).catch(() => {}); }} style={{ alignSelf: 'flex-start' }} />{slides ? <Btn small kind="ghost" icon="image" title={$t(K + 'slides', 'Make slides')} onPress={() => { onUsed(); nav.navigate('StoryMaker', { text: x.text.replace(/([.!?।])\s+/g, '$1\n\n') }); }} style={{ alignSelf: 'flex-start' }} /> : null}</View>)}</View>;
 }
 
 export function FestivalDays({ navigation }: any) {
   const on = useSwitch('festivalLooks'), scene = useSwitch('festivalScene'), posters = useSwitch('posterMaker'), stickers = useSwitch('photoSticker'), uid = useConfig(s => s.loadedAt); const { toast, show } = useToast();
+  const tpl = useSwitch('studioTemplates'), films = useSwitch('studioProjects') && tpl, plans = useSwitch('rjiVideo'), writes = useSwitch('rjiSocial');
   const [d, setD] = useState<Page | null>(null), [err, setErr] = useState<string | null>(null), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [all, setAll] = useState(12);
   const load = useCallback(() => { if (!on) return; setErr(null); call<Page>('GET', '/me/festivals').then(setD).catch(e => setErr(e?.message ?? '')); }, [on]); useEffect(load, [load, uid === 0]);
   const put = async (b: Record<string, unknown>) => { if (busy) return; setBusy(true); try { setD(await call<Page>('PUT', '/me/festivals', b)); await loadConfig().catch(() => {}); const c = useConfig.getState().cfg; await wearNow(c.festival ?? null); } catch (e: any) { show(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.'), 'err'); } finally { setBusy(false); } };
@@ -49,7 +51,8 @@ export function FestivalDays({ navigation }: any) {
   const poster = (x: { id: string; name: string; greet?: string; own?: string; pic?: string }) => { used(x.id, 'poster'); navigation.navigate('PosterMaker', { lines: { title: x.own ?? x.greet ?? x.name, detail: x.own ? x.greet : '' }, scene: x.pic }); };
   const sticker = async (id: string) => { if (busy) return; setBusy(true); try { await call('POST', '/me/festivals/sticker', { id }); show($t(K + 'sticker_ready', 'It is with your own stickers in Hush.')); } catch (e: any) { show(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.'), 'err'); } finally { setBusy(false); } };
   /** What can be made of its scene; nothing is posted or sent by itself. */
-  const makes = (x: { id: string; name: string; greet?: string; own?: string; pic?: string }) => <>{posters && x.pic ? <Btn small kind="ghost" icon="palette" title={$t(K + 'poster', 'Make a poster')} onPress={() => poster(x)} /> : null}{stickers && x.pic ? <Btn small kind="ghost" icon="smile" disabled={busy} title={$t(K + 'sticker', 'Make a Hush sticker')} onPress={() => void sticker(x.id)} /> : null}</>;
+  const go = { film: useSwitch('avatarUse') && films, script: useSwitch('rji') && plans, tags: useSwitch('rji') && writes }, idea = (x: { name: string; greet?: string; own?: string }) => [x.name, x.own ?? x.greet].filter(Boolean).join(': ');
+  const makes = (x: { id: string; name: string; greet?: string; own?: string; pic?: string; calm?: boolean }) => x.calm ? null : <>{go.film ? <Btn small kind="ghost" icon="film" title={$t(K + 'film', 'Film with a person')} onPress={() => navigation.navigate('StudioTemplates', { template: 'personWish', fest: x.id, words: { wish: (x.own ?? x.greet ?? x.name).slice(0, 40) } })} /> : null}{go.script ? <Btn small kind="ghost" icon="text" title={$t(K + 'script', 'Write a reel script')} onPress={() => navigation.navigate('RjiCreate', { tab: 'video', idea: idea(x) })} /> : null}{go.tags ? <Btn small kind="ghost" icon="spark" title={$t(K + 'tags', 'Hashtags')} onPress={() => navigation.navigate('RjiCreate', { tab: 'write', kind: 'hashtags', idea: idea(x) })} /> : null}{posters && x.pic ? <Btn small kind="ghost" icon="palette" title={$t(K + 'poster', 'Make a poster')} onPress={() => poster(x)} /> : null}{stickers && x.pic ? <Btn small kind="ghost" icon="smile" disabled={busy} title={$t(K + 'sticker', 'Make a Hush sticker')} onPress={() => void sticker(x.id)} /> : null}</>;
   if (!on) return <Screen><Header title={$t(K + 'title', 'Festivals')} /><Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text></Screen>;
   const m = d?.mine ?? {}, hide = m.hide ?? [], mode = m.noFestivals ? 'original' : m.mode ?? 'region';
   return <View style={{ flex: 1 }}><Screen onRefresh={async () => load()}><Header title={$t(K + 'title', 'Festivals')} sub={d?.state ? stateName(d.state) ?? undefined : $t(K + 'no_state', 'Choose your state in your profile to see its own festivals')} />

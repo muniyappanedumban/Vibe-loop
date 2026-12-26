@@ -6,6 +6,7 @@ import { Platform, ScrollView, Text, View, useWindowDimensions } from 'react-nat
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Screen, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { PersonPick } from '../components/PersonPick';
 import { pickMedia } from '../lib/media';
 import { SaveAs, useMakerSave } from '../lib/makerSave';
 import { DesignSheet, SheetRef } from '../components/DesignSheet';
@@ -31,7 +32,7 @@ export function PhotoMaker({ navigation, route }: any) {
       .catch(e => { if (me === job.current) show(e?.message ?? 'Not made. Please try another photo.', 'err'); }); }, [id]);
   const themes = openThemes(d?.themes); const th = themes.find(t => t.key === k); const ready = !!pic && made?.of === id;
   const ops = useMemo(() => photoOps(k, one, two, $t(K + 'happy_birthday', 'Happy birthday')), [k, one, two]);
-  const { busy, ask, counted, save: keep, reset, price } = useMakerSave({ tool: 'photo', pdfKind: 'look', file: () => photoFile(k), px: SHEET_PX, sheet, navigation, show, move: () => mv, onStatus: s => setD(x => (x ? { ...x, status: s } : x)) });
+  const { busy, ask, counted, save: keep, reset, price } = useMakerSave({ tool: 'photo', pdfKind: 'look', file: () => photoFile(k), px: SHEET_PX, sheet, navigation, show, move: () => mv, from: () => [pic?.uri], onStatus: s => setD(x => (x ? { ...x, status: s } : x)) });
   const pick = async (from: 'gallery' | 'camera') => { try { const m = await pickMedia(from, 'images'); if (m) { setPic({ uri: m.uri, w: m.width || 1200, h: m.height || 1500 }); reset(); done.current.clear(); } } catch (e: any) { show(e.message, 'err'); } };
   const [mv, setMv] = useState('back');
   const save = (as: SaveAs) => { if (ready) keep(as); };
@@ -42,7 +43,7 @@ export function PhotoMaker({ navigation, route }: any) {
     <Header title={title} sub={$t(K + 'sub', 'Your photo stays on this phone while you make it.')} />
     <LoadState loading={!d && !err} err={err} onRetry={load} />
     {d ? <>
-      <View style={[row, { marginBottom: S.md }]}><Btn small kind={pic ? 'ghost' : undefined} icon="image" title={pic ? $t(K + 'change', 'Change photo') : $t(K + 'choose', 'Choose a photo')} onPress={() => pick('gallery')} />{Platform.OS !== 'web' ? <Btn small kind="ghost" icon="camera" title={$t(K + 'take', 'Take a photo')} onPress={() => pick('camera')} /> : null}</View>
+      <View style={[row, { marginBottom: S.md }]}><Btn small kind={pic ? 'ghost' : undefined} icon="image" title={pic ? $t(K + 'change', 'Change photo') : $t(K + 'choose', 'Choose a photo')} onPress={() => pick('gallery')} />{Platform.OS !== 'web' ? <Btn small kind="ghost" icon="camera" title={$t(K + 'take', 'Take a photo')} onPress={() => pick('camera')} /> : null}</View><PersonPick place="pictures" then={() => pick('gallery')} />
       {pic ? <View accessibilityLabel={`${th?.name ?? ''} ${$t(K + 'preview', 'preview')}`} style={{ alignSelf: 'center', borderRadius: 12, overflow: 'hidden', opacity: ready ? 1 : 0.5, marginBottom: S.md }}><DesignSheet ref={sheet} ops={ops} w={SHEET.w} h={SHEET.h} shown={shown} photoUri={made?.uri ?? pic.uri} photo2Uri={pic.uri} /></View>
         : <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'start', 'Choose a photo of yours, then pick a look.')}</Text></Card>}
       {pic && !ready ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'making', 'Making your picture…')}</Text> : null}
