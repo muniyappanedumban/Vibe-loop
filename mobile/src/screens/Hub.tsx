@@ -23,6 +23,7 @@ import { WaOnProfile } from '../ideas/Hooks';
 import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
+import { count } from '../lib/plural';
 import { PassportRow } from './Competitions';
 import { LoopPassportRow } from './LoopPassport';
 import { usePulled } from '../lib/usePulled';
@@ -211,7 +212,7 @@ export function SpeakUp({ route, navigation }: any) {
         {mine.map(t => <Card holds key={t.id} style={{ marginBottom: 8 }} onPress={['account', 'login', 'payment', 'ads_billing', 'technical', 'privacy_help', 'feature_request', 'feedback'].includes(t.category) ? () => navigation.navigate('SupportTicket', { id: t.id }) : undefined}><Row icon="flag" title={`${t.ticket} · ${plainKind(t.category, $t)}`} sub={`${plainState(t.status, $t)}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${date(new Date(t.sla.resolveDueAt), { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label={$t("app.screens.Hub.urgent", "URGENT")} color="#fff" bg={C.danger} /> : undefined} />
           {['actioned', 'closed'].includes(t.status) ? (t.rating ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.you_rated_this", "You rated this")} <SkyStars n={t.rating.stars} size={13} /></Text>
             : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text style={T.small}>{$t("app.screens.Hub.how_did_we_do", "How did we do?")}</Text>
-              {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} hitSlop={6}
+              {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${count(n, $t("app.screens.Hub.star_one", "star"), $t("app.screens.Hub.star_other", "stars"))}`} hitSlop={6}
                 onPress={() => call<any>('POST', `/speakup/${t.id}/rate`, { stars: n }).then(r => setMine(m => m.map(x => (x.id === t.id ? r : x)))).catch((e: any) => show(e?.message ?? 'Not sent. Please try again.', 'err'))}><Text style={{ fontSize: vfs(22), color: C.violet }}><SkyGlyph name="star" off="☆" size={22} tone="accent" /></Text></Pressable>)}</View>) : null}
         </Card>)}
         {!mine.length || mineSt.err ? <LoadState loading={mineSt.loading && !mine.length} err={mineSt.err} onRetry={loadMine} empty={mineSt.done && !mine.length ? 'No tickets yet.' : null} /> : null}
@@ -457,7 +458,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
       <SupportContacts module={module} />
       {home.popular?.length ? <CollapsibleSection screen="AvailabilityBadge" id="popular" index={1} title={$t("app.screens.Hub.popular", "Popular")}><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></CollapsibleSection> : null}
       {home.categories?.length ? <CollapsibleSection screen="AvailabilityBadge" id="topics" index={2} title={$t("app.screens.Hub.topics", "Topics")}><Card>{home.categories.map(c => <View key={c.id}>
-        <Row icon="book" title={c.name} sub={`${c.articles.length} article${c.articles.length === 1 ? '' : 's'}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
+        <Row icon="book" title={c.name} sub={`${count(c.articles.length, $t("app.screens.Hub.article_one", "article"), $t("app.screens.Hub.article_other", "articles"))}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
         {open === c.id ? c.articles.map(a => <Row key={a.slug} title={`   ${a.title}`} onPress={() => go(a.slug)} />) : null}
       </View>)}</Card></CollapsibleSection> : null}
     </View>

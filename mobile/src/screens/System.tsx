@@ -16,6 +16,7 @@ import { LOOKS, pickLook, usePerPersonLook, useVideoLook, FONTS, pickFont, usePe
 import { NotifTypes } from '../components/PersonRules';
 import { NotifyLook } from '../components/NotifyLook';
 import { t as $t } from '../lib/config';
+import { count } from '../lib/plural';
 import { Fx, useMotion } from '../lib/motion';
 import { followBackId } from '../lib/smallRules';
 import { Mo } from '../lib/motionKit';
@@ -168,7 +169,7 @@ export function PushPrefsCard() {
       <NotifTypes />
       <NotifyLook />
       <NotifTools onReset={setP} />
-      <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${count(p.devices, $t("app.screens.System.device_one", "device"), $t("app.screens.System.device_other", "devices"))} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
 }

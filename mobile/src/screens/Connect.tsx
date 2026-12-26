@@ -9,6 +9,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import { shown } from '../lib/gone';
 import { isShortId, normSid } from '../lib/shortId';   // R138 search by LoopVib ID
 import { t as $t } from '../lib/config';
+import { count as countWords } from '../lib/plural';
 import { useConfig } from '../lib/config';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { normSearch, isSaved } from '../lib/savedSearches';
@@ -135,7 +136,7 @@ export function Search({ navigation, route }: any) {
       {k && v3?.results?.length ? <Section title={$t("app.screens.Connect.best_matches", "Best matches")}>{shown(st.blocked, v3.results).map((x: any, ri: number) => <Rise motionKey="glow.search_results" index={ri} key={x.type + x.id}><Row icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, subOf(x)].filter(Boolean).join(' · ')} onPress={() => { if (v3.clickToken) call('POST', '/search/click', { token: v3.clickToken, pos: ri }).catch(() => {}); openV3(x); }} /></Rise>)}</Section> : null}
       {k && v3?.expandedWith?.length ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Connect.also_searched", "Also searched:")} {v3.expandedWith.join(', ')}</Text> : null}
       {k && v3?.related?.length ? <Section title={$t("app.screens.Connect.related", "Related")}>{shown(st.blocked, v3.related).map((x: any) => <Row key={'r' + x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.title} sub={[MATCH[x.match] ?? x.match, subOf(x)].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
-      {!v3 && showSec('tags') && v2?.tags?.length ? <Section title={$t("app.screens.Connect.hashtags", "Hashtags")}>{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(t.tag); }} />)}</Section> : null}
+      {!v3 && showSec('tags') && v2?.tags?.length ? <Section title={$t("app.screens.Connect.hashtags", "Hashtags")}>{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${countWords(t.posts, $t("app.screens.Connect.post_one", "post"), $t("app.screens.Connect.post_other", "posts"))}`} onPress={() => { setQ(t.tag); saveQ(t.tag); }} />)}</Section> : null}
       {!v3 && showSec('hoods') && v2?.hoods?.length ? <Section title={$t("app.screens.Connect.hoods", "Hoods")}>{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open local group' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
       {!v3 && showSec('loops') && v2?.loops?.length ? <Section title={$t("app.screens.Connect.loops", "Loops")}>{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
       {k && (v3?.results?.length || r?.creators.length || r?.posts.length) ? <SponsoredCard place="search" words={k} /> : null}
