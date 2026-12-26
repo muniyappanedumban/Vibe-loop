@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { moduleOfRoute, moduleOfStore, TOUR_MODULES } from '../src/lib/tourRoutes.ts';
+import { claim, holdCall, quiet, release, useRoute } from '../src/lib/guard.ts';
 
 test('routes find their module; others show no tour', () => {
   for (const [r, m] of [['LiftDrive', 'lift'], ['PetCorner', 'pets'], ['GamesHub', 'games'], ['WatchParty', 'party'], ['SafetyCentre', 'safety'], ['Business', 'business'], ['AdsReports', 'ads'], ['Chats', 'hush'], ['StudioHub', 'studio'], ['TravelGuide', 'travel']]) assert.equal(moduleOfRoute(r), m, r);
@@ -17,4 +18,14 @@ test('a store inside Shop shows the Food or Quick store tour by its kind; every 
   assert.equal(moduleOfStore('Restaurant'), 'food'); assert.equal(moduleOfStore('kirana'), 'quickstore'); assert.equal(moduleOfStore('Tailor'), null); assert.equal(moduleOfStore(undefined), null);
   const py = readFileSync(new URL('../../backend/app/app_tours.py', import.meta.url), 'utf8'); assert.ok(!py.includes('S("", '));
   const ids = [...py.matchAll(/S\("([a-z]+)\.([a-z]+)"/g)]; assert.ok(ids.length >= 44); assert.equal(new Set(ids.map(m => m[0])).size, ids.length);
+});
+test('the tips wait for their turn: after every notice, and never over a call, a sign-in or a payment', () => {
+  const show = (o: string | null, name = 'Home') => useRoute.setState({ overlay: o, name });
+  show('announcement'); assert.equal(claim('tour'), false); assert.equal(useRoute.getState().overlay, 'announcement');
+  show('inapp'); assert.equal(claim('tour'), false);
+  show(null); assert.equal(claim('tour'), true); assert.equal(claim('announcement'), true); release('tour'); assert.equal(useRoute.getState().overlay, 'announcement');      // a notice takes the screen; the tips let go only of their own turn
+  show(null); assert.equal(quiet(), false); const hangUp = holdCall(); assert.equal(quiet(), true); hangUp(); assert.equal(quiet(), false);
+  show(null, 'Payments'); assert.equal(quiet(), true); show(null, 'Home');
+  const src = readFileSync(new URL('../src/components/Tour.tsx', import.meta.url), 'utf8');
+  assert.match(src, /want = !!d\?\.show && !gone && !!s && !quiet\(\), mine = want && overlay === 'tour'/); assert.match(src, /if \(!mine \|\| !ready \|\| !s\) return null;/);
 });

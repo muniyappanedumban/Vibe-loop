@@ -16,6 +16,7 @@ import { C, LOOK, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { MoModal } from '../lib/motion';
 import { moduleOfRoute } from '../lib/tourRoutes';
+import { claim, quiet, release, useRoute } from '../lib/guard';
 import { create } from 'zustand';
 
 type Step = { spot: string; title: string; text: string };
@@ -41,8 +42,12 @@ export function TourSpot({ id, children, style }: { id: string; children: React.
 export function TourHost({ module }: { module: string }) {
   const [d] = useTour(module); const [i, setI] = useState(0); const [box, setBox] = useState<Box | null>(null); const [gone, setGone] = useState(false);
   const { width, height } = useWindowDimensions(); const steps = d?.steps ?? []; const s = steps[i];
-  useEffect(() => { let live = true; setBox(null); if (s?.spot && spots.has(s.spot)) spots.get(s.spot)!().then(b => { if (live) setBox(b); }); return () => { live = false; }; }, [s?.spot, i]);
-  if (!d?.show || gone || !s) return null;
+  // One layer at a time (lib/guard): the tips come last. They wait until a notice is closed and never lie over a call, a sign-in or a payment.
+  const overlay = useRoute(x => x.overlay), want = !!d?.show && !gone && !!s && !quiet(), mine = want && overlay === 'tour'; const [ready, setReady] = useState(false);
+  useEffect(() => { if (!want) release('tour'); else if (overlay === null) claim('tour'); }, [want, overlay]); useEffect(() => () => release('tour'), []);
+  // The button is looked up first, then the card appears beside it: it no longer opens in the middle and jumps.
+  useEffect(() => { if (!mine) { setReady(false); return; } let live = true; const at = (b: Box | null) => { if (live) { setBox(b); setReady(true); } }; const f = s?.spot ? spots.get(s.spot) : undefined; if (f) f().then(at, () => at(null)); else at(null); return () => { live = false; }; }, [mine, s?.spot, i]);
+  if (!mine || !ready || !s) return null;
   const end = (never = false) => { setGone(true); call('POST', `/tours/${module}/seen`).catch(() => {}); if (never) call('PUT', '/me/tours', { off: true }).catch(() => {}); };
   const below = box ? box.y + box.h + 12 < height * 0.6 : true; const top = box ? (below ? box.y + box.h + 12 : Math.max(16, box.y - 190)) : height * 0.32;
   return <MoModal transparent animationType="fade" visible onRequestClose={() => end()}>

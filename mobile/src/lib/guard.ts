@@ -5,9 +5,9 @@ import { SENSITIVE, callCounter } from './quietRules';
 
 export { SENSITIVE };
 export const useRoute = create<{ name: string | null; module: 'social' | 'chat'; overlay: string | null }>(() => ({ name: null, module: 'social', overlay: null }));
-/** One interruptive layer at a time, highest priority first: consent → announcement → full-screen promo → popup/toast.
+/** One interruptive layer at a time, highest priority first: consent → announcement → full-screen promo → popup/toast → first-use tips.
  *  A host claims the overlay while it shows something and releases it when done; lower ones wait. */
-const RANK: Record<string, number> = { consent: 0, announcement: 1, promo: 2, inapp: 3 };
+const RANK: Record<string, number> = { consent: 0, announcement: 1, promo: 2, inapp: 3, tour: 4 };
 export function claim(who: keyof typeof RANK): boolean { const cur = useRoute.getState().overlay; if (cur && cur !== who && RANK[cur] <= RANK[who]) return false; useRoute.setState({ overlay: who }); return true; }
 export function release(who: string) { if (useRoute.getState().overlay === who) useRoute.setState({ overlay: null }); }
 const calls = callCounter();
