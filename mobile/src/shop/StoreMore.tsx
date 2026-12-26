@@ -1,5 +1,6 @@
 // The store's own side: stock, people, details, the kitchen screen, name and logo (server: routes_shop_store.py and shop_store_tools.py).
 import React, { useEffect, useRef, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
@@ -52,7 +53,7 @@ export function ShopStorePeople({ route }: any) {
   const id = String(route?.params?.id ?? ''), { store } = useStore(id), l = useLoad(id ? () => keep.people(id) : null, [id]); const { toast, show } = useToast(), { busy, run } = useRun(show); const [friends, setFriends] = useState<{ id: string; name: string }[] | null>(null), [who, setWho] = useState<string | null>(null), [q, setQ] = useState('');
   const set = (uid: string, r: Role) => run(async () => { await keep.setPerson(id, uid, r); setWho(null); setFriends(null); l.load(); });
   const off = (uid: string, name: string) => run(async () => { if (await confirm({ title: $t(K + 'off_t', 'Take {name} off the store?').replace('{name}', name), message: $t(K + 'off_m', 'They can not open it any more.'), ok: $t(K + 'off_ok', 'Take off'), destructive: true })) { await keep.dropPerson(id, uid); l.load(); } });
-  const roles = (uid: string, now?: Role) => <View style={{ marginTop: S.sm }}>{ROLES.map(r => <Pressable key={r} disabled={busy} accessibilityRole="radio" accessibilityState={{ checked: now === r }} accessibilityLabel={ROLE(r)} onPress={() => set(uid, r)} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={[T.body, { fontWeight: '700', color: now === r ? C.violet : C.ink }]}>{ROLE(r)}</Text><Text style={T.small}>{ROLE_NOTE(r)}</Text></Pressable>)}</View>;
+  const roles = (uid: string, now?: Role) => <View style={{ marginTop: S.sm }}>{ROLES.map(r => <Pressable key={r} disabled={busy} accessibilityRole="radio" accessibilityState={{ checked: now === r }} accessibilityLabel={ROLE(r)} onPress={() => set(uid, r)} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={[T.body, { fontWeight: '700', color: now === r ? linkInk() : C.ink }]}>{ROLE(r)}</Text><Text style={T.small}>{ROLE_NOTE(r)}</Text></Pressable>)}</View>;
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStorePeople" store={store} title={$t(K + 'people', 'People')} sub={$t(K + 'people_sub', 'Each one sees only what their work needs, and only this store.')}><Wait v={l.v} err={l.err} load={l.load} />
     {l.v?.map(p => <Card key={p.id} style={{ marginBottom: S.sm }}><Row icon="user" title={p.name} sub={ROLE(p.role)} onPress={() => setWho(who === p.id ? null : p.id)} />{who === p.id ? <>{roles(p.id, p.role)}<Btn small kind="danger" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'off_ok', 'Take off')} disabled={busy} onPress={() => off(p.id, p.name)} /></> : null}</Card>)}
     {l.v && !l.v.length && !friends ? <Text style={[T.body, { marginBottom: S.md }]}>{$t(K + 'alone', 'Only you work in this store.')}</Text> : null}

@@ -1,6 +1,7 @@
 // Kitchen hygiene checks (owner 21 Dec; server backend/app/shop_hygiene.py, shopHygiene OFF). The store sends 6 photos taken with the live
 // camera; RAJI looks first; a person decides. Route params: { id: store id }.
 import React, { useCallback, useEffect, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Text, View, Pressable } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { t as $t } from '../lib/config';
@@ -38,7 +39,7 @@ export function ShopHygiene({ navigation }: any) {
       {now.msLeft != null ? <Text style={T.small}>{$t(K + 'left', 'Send within {t}').replace('{t}', hm(now.msLeft))}</Text> : null}
       <View style={{ marginTop: S.sm, gap: S.sm }}>
         {now.slots.map((sl, i) => <Pressable key={sl.name} accessibilityRole="button" onPress={() => shoot(now, i)} disabled={busy != null} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: C.line }}>
-          <Text style={T.body}>{sl.name}</Text><Text style={[T.small, { color: sl.sent ? C.violet : C.inkSoft, fontWeight: '700' }]}>{busy === i ? $t(K + 'sending', 'Sending…') : sl.sent ? $t(K + 'sent', 'Sent') : $t(K + 'take', 'Take photo')}</Text></Pressable>)}
+          <Text style={T.body}>{sl.name}</Text><Text style={[T.small, { color: sl.sent ? linkInk() : C.inkSoft, fontWeight: '700' }]}>{busy === i ? $t(K + 'sending', 'Sending…') : sl.sent ? $t(K + 'sent', 'Sent') : $t(K + 'take', 'Take photo')}</Text></Pressable>)}
       </View>
       <Btn title={$t(K + 'send', 'Send for check')} disabled={now.slots.some(x => !x.sent)} onPress={() => send(now)} style={{ marginTop: S.md }} />
     </Card> : d ? <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'none', 'No check open now. You’ll get a message when one opens.')}</Text> : null}
