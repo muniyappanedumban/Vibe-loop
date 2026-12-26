@@ -41,19 +41,23 @@ export function readable(hex: string, on: string, need: number): string {
 }
 export const LOOKS = ['soft', 'strong', 'night'] as const;
 export type Look = typeof LOOKS[number];
-/** The two colours that carry the look: the strongest one that takes up some room, and one of another hue beside it. A black and white photo stays calm: no colour is made up. */
-export function pair(list: Main[]): { a: number; ca: number; b: number; cb: number } {
-  const l = list.map(m => ({ m, lab: labOf(m.hex) })).map(x => ({ h: hue(x.lab), c: strong(x.lab), n: Math.sqrt(x.m.share) * strong(x.lab) })).sort((x, y) => y.n - x.n), one = l[0] ?? { h: 4.8, c: 0, n: 0 };
+/** `lead`: the colour the person chose to begin with, by its place in the list. The two colours that carry the look: the strongest one that takes up some room, and one of another hue beside it. A black and white photo stays calm: no colour is made up. */
+export function pair(list: Main[], lead = -1): { a: number; ca: number; b: number; cb: number } {
+  const all = list.map(m => ({ m, lab: labOf(m.hex) })).map(x => ({ h: hue(x.lab), c: strong(x.lab), n: Math.sqrt(x.m.share) * strong(x.lab) })), l = [...all].sort((x, y) => y.n - x.n), one = all[lead] ?? l[0] ?? { h: 4.8, c: 0, n: 0 };
   if (one.c < 0.02) return { a: 4.8, ca: 0.012, b: 4.8, cb: 0.02 }; const two = l.find(x => x !== one && x.c > 0.035 && apart(x.h, one.h) > 0.6); return { a: one.h, ca: Math.max(0.06, Math.min(0.2, one.c)), b: two ? two.h : one.h + 2.4, cb: two ? Math.max(0.07, Math.min(0.19, two.c)) : Math.max(0.07, one.c * 0.8) };
 }
 /** A whole look: ground, cards, words, buttons and highlights. `need` is the admin's lowest contrast for words (4.5 to 7). */
-export function lookOf(list: Main[], look: Look, need = 4.5): Pal5 {
-  const p = pair(list), n = Math.max(4.5, Math.min(7, need)), tint = Math.min(1, p.ca / 0.08); const [bg, surface] = look === 'night' ? [hexOf(0.18, 0.022 * tint, p.a), hexOf(0.24, 0.026 * tint, p.a)] : look === 'strong' ? [hexOf(0.93, 0.045 * tint, p.a), hexOf(0.985, 0.012 * tint, p.a)] : [hexOf(0.972, 0.012 * tint, p.a), '#FFFFFF'];
+export function lookOf(list: Main[], look: Look, need = 4.5, lead = -1): Pal5 {
+  const p = pair(list, lead), n = Math.max(4.5, Math.min(7, need)), tint = Math.min(1, p.ca / 0.08); const [bg, surface] = look === 'night' ? [hexOf(0.18, 0.022 * tint, p.a), hexOf(0.24, 0.026 * tint, p.a)] : look === 'strong' ? [hexOf(0.93, 0.045 * tint, p.a), hexOf(0.985, 0.012 * tint, p.a)] : [hexOf(0.972, 0.012 * tint, p.a), '#FFFFFF'];
   const words = look === 'night' ? hexOf(0.95, 0.012 * tint, p.a) : hexOf(0.24, 0.04 * tint, p.a); const ink = readable(readable(words, bg, n), surface, n);
   return { bg, surface, ink, primary: readable(hexOf(look === 'night' ? 0.55 : 0.48, p.ca, p.a), '#FFFFFF', n), accent: readable(hexOf(look === 'night' ? 0.74 : 0.58, p.cb, p.b), bg, 3.05) };
 }
 /** Two colours for one's own message bubbles. The words on them are white. */
-export const bubbleOf = (list: Main[], need = 4.5): [string, string] => { const p = pair(list), n = Math.max(4.5, Math.min(7, need)); return [readable(hexOf(0.5, p.ca, p.a), '#FFFFFF', n), readable(hexOf(0.46, (p.ca + p.cb) / 2, p.a + Math.max(-0.7, Math.min(0.7, Math.atan2(Math.sin(p.b - p.a), Math.cos(p.b - p.a))))), '#FFFFFF', n)]; };
+export const bubbleOf = (list: Main[], need = 4.5, lead = -1): [string, string] => { const p = pair(list, lead), n = Math.max(4.5, Math.min(7, need)); return [readable(hexOf(0.5, p.ca, p.a), '#FFFFFF', n), readable(hexOf(0.46, (p.ca + p.cb) / 2, p.a + Math.max(-0.7, Math.min(0.7, Math.atan2(Math.sin(p.b - p.a), Math.cos(p.b - p.a))))), '#FFFFFF', n)]; };
 /** As it is kept: `photo:#112233-#445566`. null for everything else, so an old app or a changed value shows the usual colours. */
 export const bubbleKey = ([a, b]: [string, string]) => `photo:${a}-${b}`;
 export function readBubble(v: string | null | undefined): [string, string] | null { const m = /^photo:(#[0-9A-F]{6})-(#[0-9A-F]{6})$/i.exec(v ?? ''); return m && contrast(m[1], '#FFFFFF') >= 4.45 && contrast(m[2], '#FFFFFF') >= 4.45 ? [m[1], m[2]] : null; }
+/** A few colours of the photo as they are, no two alike, for words and signs drawn on a story. */
+export function toneRow(list: Main[]): string[] { const out: string[] = []; for (const m of [...list].sort((a, b) => strong(labOf(b.hex)) - strong(labOf(a.hex)))) { const x = labOf(m.hex); if (out.every(o => { const y = labOf(o); return Math.hypot(x[0] - y[0], (x[1] - y[1]) * 2, (x[2] - y[2]) * 2) > 0.14; })) out.push(m.hex); if (out.length === 4) break; } return out; }
+/** Colours for a design (ad pictures) out of the kept pair: a light ground, words that can be read on it, the photo's own colour for what stands out. */
+export function designOf(v: string | null | undefined): { key: string; name: string; bg: string; ink: string; soft: string; accent: string; onAccent: string } | null { const p = readBubble(v); if (!p) return null; const x = labOf(p[0]), c = strong(x), h = hue(x), bg = hexOf(0.975, Math.min(0.018, c * 0.12), h); return { key: v!, name: '', bg, ink: readable(hexOf(0.26, Math.min(0.06, c * 0.4), h), bg, 7), soft: readable(hexOf(0.46, Math.min(0.05, c * 0.3), h), bg, 4.6), accent: p[0], onAccent: '#FFFFFF' }; }

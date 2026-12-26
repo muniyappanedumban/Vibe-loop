@@ -110,11 +110,14 @@ class MyColorsIn(BaseModel):
     module: Module; colors: Colors; adjust: bool = False; keep: bool = True
 
 
+def studio_on(db: Session, u: M.User | None) -> bool: return bool((_cfg(db, u).get("colorStudio") or {}).get("enabled"))
+
+
 @router.get("/me/theme-colors")
 def my_colors(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    on = bool((_cfg(db, u).get("colorStudio") or {}).get("enabled"))
-    r = _kv(db, "usertheme", u.id)
-    return {"enabled": on, "colors": (r.value if r and on else None) or {}}
+    from . import photo_colours as PC
+    on = studio_on(db, u); r = _kv(db, "usertheme", u.id); v = (r.value if r else None) or {}
+    return {"enabled": on or PC.may(db, u, "app") or PC.may(db, u, "chats"), "colors": PC.mine(db, u, v, on)}      # colours made from a photo (photoColours) ask their own switch
 
 
 @router.put("/me/theme-colors")
@@ -128,14 +131,14 @@ def set_colors(b: MyColorsIn, u: M.User = Depends(current_user), db: Session = D
         clear_colors(b.module, u, db)
         return {"module": b.module, "colors": c, "adjusted": notes, "kept": False}
     r = _kv(db, "usertheme", u.id); v = dict(r.value) if r else {}
-    v[b.module] = c; _put(db, "usertheme", u.id, v); db.commit()
+    v[b.module] = c; v = {**v, "photo": [m for m in v.get("photo") or [] if m != b.module]}; _put(db, "usertheme", u.id, v if v["photo"] else {k: x for k, x in v.items() if k != "photo"}); db.commit()
     return {"module": b.module, "colors": c, "adjusted": notes}
 
 
 @router.delete("/me/theme-colors")
 def clear_colors(module: Module, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = _kv(db, "usertheme", u.id)
-    if r and module in (r.value or {}): r.value = {k: v for k, v in r.value.items() if k != module}; db.commit()
+    if r and module in (r.value or {}): v = {k: x for k, x in r.value.items() if k != module}; r.value = {**v, "photo": [m for m in v["photo"] if m != module]} if v.get("photo") else v; db.commit()
     return {"ok": True}
 
 

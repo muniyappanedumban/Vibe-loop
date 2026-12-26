@@ -101,7 +101,9 @@ def get_hush(u: M.User = Depends(current_user), db: Session = Depends(get_db)): 
 def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     d = b.model_dump(exclude_unset=True, by_alias=True)
     if "defaultFadeSec" in d and d["defaultFadeSec"] not in FADES: raise HTTPException(400, "defaultFadeSec must be null, 3600, 86400 or 604800")
-    if d.get("bubbleTheme") is not None and d["bubbleTheme"] not in BUBBLES: raise HTTPException(400, "Unknown bubble theme")
+    if d.get("bubbleTheme") is not None and d["bubbleTheme"] not in BUBBLES:
+        from .photo_colours import pair_ok
+        if not pair_ok(db, u, d["bubbleTheme"], "bubbles"): raise HTTPException(400, "Unknown bubble theme")      # a pair from one's own photo (photoColours, OFF)
     if d.get("photoHideFrom"):      # R163 (features.photoExcept, OFF); emptying the list always works
         from .realtime import feature
         if not feature(db, u, "photoExcept"): raise HTTPException(403, "Not enabled")

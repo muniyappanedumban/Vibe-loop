@@ -9,6 +9,7 @@ import { Btn, Chip, Field } from './UI';
 import { CanvasArt } from './CanvasArt';
 import { useTextStyles, type Use } from '../lib/textFonts';
 import { MoreStickers, Shades, TextStylePanel } from './TextStylePanel';
+import { usePhotoInks } from '../engines/photoPair';
 import { ANIMS, ARTS, COLORS, MAX_TEXT, SIZES, SPOTS, THEMES, problem, themeOf, withTheme, type Layer, type ThemeKey } from '../lib/layers';
 
 const ANIM_NAME: Record<string, string> = { fade: 'Fade in', rise: 'Rise', type: 'Typing', pop: 'Pop', wave: 'Wave' };
@@ -26,7 +27,7 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError, color, u
   const toggleLock = () => { if (!lid) return; setLocked(ls => (ls.includes(lid) ? ls.filter(i => i !== lid) : [...ls, lid])); };
   const add = (n: Layer) => { const no = problem(list, n, { max, teenPublic }); if (no) return onError(no); onChange([...list, n]); setAt(list.length); setText(''); };
   const set = (p: Partial<Layer>) => { if (isLocked) return; onChange(list.map((x, i) => (i === at ? { ...x, ...p } : x))); };
-  const styles = useTextStyles(use);
+  const styles = useTextStyles(use), photoInks = usePhotoInks(), inks: string[] = [...COLORS, ...photoInks.filter(x => !(COLORS as readonly string[]).includes(x))];      // the colours of the person's own photo after ours (photoColours, OFF)
   const theme = themeOf(list); const pick = (t: ThemeKey | null) => { if (t && !theme && list.length >= max) return onError(`Up to ${max} items`); onChange(withTheme(list, t)); setAt(-1); };
   const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 } as const;
   return (
@@ -53,10 +54,10 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError, color, u
       {l ? <View>
         <View style={row}>{SIZES.map(([n, s]) => <Chip key={n} label={n} active={(l.scale ?? 1) === s} onPress={() => set({ scale: s })} />)}</View>
         {l.kind === 'text' ? <>
-          <View style={row}>{COLORS.map(c => <Pressable key={c} onPress={() => set({ color: c })} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: (l.color ?? '#FFFFFF') === c }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 3, borderColor: (l.color ?? '#FFFFFF') === c ? C.violet : C.line }} />)}</View>
+          <View style={row}>{inks.map(c => <Pressable key={c} onPress={() => set({ color: c })} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: (l.color ?? '#FFFFFF') === c }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 3, borderColor: (l.color ?? '#FFFFFF') === c ? C.violet : C.line }} />)}</View>
           <View style={row}>{([['left', 'Left'], [null, 'Centre'], ['right', 'Right']] as const).map(([a, n]) => <Chip key={n} label={n} active={(l.align ?? null) === a} onPress={() => set({ align: a })} />)}<Chip label={$t("app.components.LayerEditor.outline", "Outline")} active={!!l.outline} onPress={() => set({ outline: l.outline ? null : true })} /></View>
           {styles.list && l.tag !== 'place' ? <TextStylePanel key={lid ?? at} l={l} list={styles.list} use={use} set={set} reload={styles.reload} onError={onError} /> : null}</> : null}
-        {l.kind === 'icon' ? <><View style={row}>{COLORS.map(c => <Pressable key={c} onPress={() => set({ color: c })} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: (l.color ?? '#FFFFFF') === c }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 3, borderColor: (l.color ?? '#FFFFFF') === c ? C.violet : C.line }} />)}</View><Shades key={lid ?? at} l={l} set={set} /></> : null}
+        {l.kind === 'icon' ? <><View style={row}>{inks.map(c => <Pressable key={c} onPress={() => set({ color: c })} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: (l.color ?? '#FFFFFF') === c }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 3, borderColor: (l.color ?? '#FFFFFF') === c ? C.violet : C.line }} />)}</View><Shades key={lid ?? at} l={l} set={set} /></> : null}
         {still ? null : <View style={row}><Chip label={$t("app.components.LayerEditor.still", "Still")} active={!l.anim} onPress={() => set({ anim: null })} />{ANIMS.filter(a => a !== 'type' || l.kind === 'text').map(a => <Chip key={a} label={ANIM_NAME[a]} active={l.anim === a} onPress={() => set({ anim: a })} />)}</View>}
         <Text style={[T.small, { marginTop: 8 }]}>{$t('app.components.LayerEditor.place_it', 'Place it (or drag it on the photo)')}</Text><View style={[row, { width: 160 }]}>{SPOTS.map((p, i) => <Pressable key={i} onPress={() => set(p)} accessibilityRole="button" accessibilityLabel={`Place it ${SPOT_NAME[i]}`} accessibilityState={{ selected: l.x === p.x && l.y === p.y }} style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: l.x === p.x && l.y === p.y ? C.violet : C.violetSoft }}><View style={{ position: 'absolute', width: 10, height: 10, borderRadius: 5, left: p.x * 44 - 5, top: p.y * 44 - 5, backgroundColor: l.x === p.x && l.y === p.y ? '#FFFFFF' : C.violet }} /></Pressable>)}</View>
         {lid ? <Btn small kind="ghost" icon="pin" title={isLocked ? $t('app.components.LayerEditor.unlock', 'Unlock') : $t('app.components.LayerEditor.lock', 'Lock')} style={{ marginTop: 8 }} onPress={toggleLock} /> : null}
