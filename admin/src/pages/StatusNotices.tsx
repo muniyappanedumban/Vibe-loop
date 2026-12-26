@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { istToMs } from '../schedules';
 import { api, useApi } from '../api';
 import { codeWord } from '../plainWords';
+import { PageActions } from '../PageHead';
 
 type N = { title: string; body: string; level: 'info' | 'degraded' | 'outage'; part: string | null; until: number | null; startsAt?: number | null };
 const PARTS = ['', 'api', 'database', 'realtime', 'media', 'payments', 'notifications', 'calls'];
@@ -29,7 +30,7 @@ export function StatusNoticesPage() {
           <label className="small muted">Until <input type="datetime-local" aria-label="Until (India time)" onChange={e => set(i, 'until', istToMs(e.target.value))} /></label>
           <button className="btn sm ghost" onClick={() => setList(l => l.filter((_, j) => j !== i))}>Remove</button>
         </div>)}
-        <button className="btn sm ghost" onClick={() => setList(l => [...l, { title: '', body: '', level: 'info', part: null, until: null }])}>Add notice</button>{' '}
+        <PageActions><button className="btn sm ghost" onClick={() => setList(l => [...l, { title: '', body: '', level: 'info', part: null, until: null }])}>Add notice</button></PageActions>{' '}
         <button className="btn sm ink" onClick={save}>Publish</button>{msg && <p className="note">{msg}</p>}
       </>}</Gate>
     </Card>

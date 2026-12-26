@@ -2585,7 +2585,7 @@ function PromosPage() {
       setPct(null);
     };
     return <>
-      <Card title="Promos" extra={<div className="row"><Fresh r={list} />{cfgOk ? <><span className="small muted">Promos</span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /></> : null}<button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></div>}>
+      <Card title="Promos" extra={<div className="row"><Fresh r={list} />{cfgOk ? <><span className="small muted">Promos</span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /></> : null}<PageActions><button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></PageActions></div>}>
         <p className="note">Our own brand promotions — shown to everyone the targeting matches, labelled “From LoopVib”. Not ads: no sponsor, no money switch. {enabled ? '' : <b className="red">Promos are switched off for every country.</b>}</p>
         <table><thead><tr><th>Promo</th><th>Placements</th><th>Targeting</th><th>Schedule</th><th className="c">Priority</th><th>Status</th><th /></tr></thead><tbody>
           {list.data!.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}>
@@ -3745,7 +3745,7 @@ function PageList({ kinds, title, intro, extra }: { kinds: string[]; title: stri
   return <Gate rs={[list]}>{() => {
     const rows = list.data!.filter(p => kinds.includes(p.kind) && (mod === 'all' || p.module === mod || (mod !== 'both' && p.module === 'both')) && (!kind || p.kind === kind));
     return <>
-      <Card title={title} extra={<div className="row"><Fresh r={list} />{extra}<button className="btn sm prism" onClick={() => open('new:' + (kind || kinds[0]))}><Icon name="t-plus" size={14} />New</button></div>}>
+      <Card title={title} extra={<div className="row"><Fresh r={list} />{extra}<PageActions><button className="btn sm prism" onClick={() => open('new:' + (kind || kinds[0]))}><Icon name="t-plus" size={14} />New page</button></PageActions></div>}>
         <p className="note">{intro}</p>
         <div className="row mb"><Tabs v={mod} set={setMod} opts={[['all', 'All modules'], ['glow', 'Glow'], ['hush', 'Hush'], ['both', 'Both only']]} />
           <select aria-label="kind filter" value={kind} onChange={e => setKind(e.target.value)}><option value="">All kinds</option>{kinds.map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>

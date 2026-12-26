@@ -29,8 +29,6 @@ export function FilterManager() {
     save({ items: { [a.id]: { order: b.order }, [b.id]: { order: a.order === b.order ? a.order + d : a.order } } });
   };
   return <div>
-    <h2>Filter manager</h2>
-    <p style={{ opacity: 0.75 }}>Every filter of the camera, Create, Studio, the photo editor and Hush in one place.</p>
     {err ? <p role="alert" style={{ color: '#c0392b' }}>{err}</p> : null}
     {data?.looks ? <NewFilters looks={data.looks} cats={data.lookCats ?? []} busy={busy} save={save} put={put} /> : null}
     <h3>The old list</h3>
