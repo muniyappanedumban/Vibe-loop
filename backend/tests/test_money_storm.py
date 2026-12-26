@@ -128,7 +128,7 @@ def test_the_books_agree_to_the_paisa_after_a_mixed_up_day(client, admin, monkey
             o = db.get(M.Order, oid(ref)); truth = bank.links[ref]["amount_paid"] - bank.back(ref, "processed") - bank.taken.get(ref, 0) if ref in paid or fate[ref] == "closed" else 0      # closed: the money came after the cancel, it is ours to give back
             back = int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).where(R.Refund.order_id == o.id, R.Refund.status == "processed")) or 0)
             ours, phase = clearing(db, about(db, o.id, *([disputes[ref]] if ref in disputes else []))), W.of(db, o)["phase"]
-            want = ("taken_back",) if ref in bank.taken else ("back",) if ref in paid and not truth else ("part_back",) if ref in paid and truth < o.amount else ("paid",) if ref in paid else ("cancelled", "late", "unsure") if fate[ref] == "closed" else ("unpaid", "checking", "unsure")
+            want = ("taken_back",) if ref in bank.taken else ("back",) if ref in paid and not truth else ("part_back",) if ref in paid and truth < o.amount else ("paid",) if ref in paid else ("owed",) if fate[ref] == "closed" and truth else ("cancelled", "owed", "late", "unsure") if fate[ref] == "closed" else ("unpaid", "checking", "unsure")
             if ours != truth or phase not in want or back != bank.back(ref, "processed"): wrong.append((o.kind, o.id, "bank", truth, "ours", ours, o.status, phase, "went back", bank.back(ref, "processed"), back, "taken", bank.taken.get(ref)))
         assert not wrong, wrong
         assert clearing(db) - before == sum(bank.links[r]["amount_paid"] - bank.back(r, "processed") - bank.taken.get(r, 0) for r in fate if fate[r] in ("paid", "closed"))
