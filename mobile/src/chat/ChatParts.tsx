@@ -58,7 +58,7 @@ export function SendItem({ cid, onClose, show }: { cid: string; onClose: () => v
 /** Who is called what in this group: id → nickname. The real name stays beside it, so nobody can pass for somebody else. */
 export function useNicknames(cid: string, ids: string[], group?: boolean): Record<string, string> {
   const on = useOn('groupNicknames') && !!group; const [n, setN] = useState<Record<string, string>>({}); const some = ids.slice(0, 100).join(',');
-  useEffect(() => { if (!on || !some || !online()) { setN({}); return; } let live = true;
+  useEffect(() => { if (!on || !some || !online()) { setN(o => (Object.keys(o).length ? {} : o)); return; } let live = true;
     call<{ items: Record<string, string> }>('GET', `/conv/${cid}/nicknames?ids=${encodeURIComponent(some)}`).then(r => { if (live) setN(r.items ?? {}); }).catch(() => {});
     return () => { live = false; }; }, [on, cid, some]);
   return n;
