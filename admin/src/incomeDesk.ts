@@ -6,6 +6,9 @@ export const hundredths = (s: string): number | null => (/^\d{1,9}(\.\d{1,2})?$/
 export const optional = (s: string): number | null | undefined => { if (!s.trim()) return null; const n = hundredths(s); return n ? n : undefined; };
 export const amountWords = (source: string, amount: number): string => (source === 'ads' ? `${amount / 100}% of the ad` : `${rupees(amount)} for 1,000`);
 export const WHO: [string, string][] = [['everyone', 'Everyone'], ['place', 'A state'], ['plan', 'A plan'], ['level', 'A level'], ['group', 'A group or special edition'], ['person', 'One person'], ['campaign', 'A campaign']];
+export type Choices = Partial<Record<string, { id: string; name: string }[]>>;
+/** Who an amount is for, by name. A state, plan or level that isn't in the list fits nobody: said, so it can be ended. */
+export const whoWords = (who: string, id: string, c: Choices | undefined): string => { const l = c?.[who]; if (!l) return id; const x = l.find(y => y.id.toLowerCase() === id.toLowerCase()); return x ? x.name : `${id} (not known, so it counts for nobody)`; };
 export const KINDS: [string, string][] = [['any', 'Anything'], ['video', 'Videos'], ['short', 'Short videos'], ['long', 'Long videos'], ['premium', 'Paid videos'], ['post', 'Posts'], ['story', 'Stories'], ['live', 'Live'], ['watch', 'Minutes watched']];
 /** A day typed in the desk is a day in India. */
 export const dayMs = (d: string): number | null => (/^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(`${d}T00:00:00+05:30`) : null);
