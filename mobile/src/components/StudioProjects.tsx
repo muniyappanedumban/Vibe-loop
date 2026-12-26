@@ -5,14 +5,16 @@ import { View, Text } from 'react-native';
 import { Card, Btn, Field } from './UI';
 import { T, C } from '../theme/tokens';
 import { call } from '../lib/api';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
+import { Icon } from './Icon';
+import { GROUNDS, INK } from './HubTiles';
 import { uid } from '../lib/util';
 import { DEVICE, deleteDraft } from '../lib/drafts';
 import { toBody, fromBody, same, type Edit, type Project } from '../lib/studioProject';
 
 /** `upload` puts every clip and the voice on the server first, and gives the edit back with their links. */
 export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: Edit; upload: () => Promise<Edit>; onOpen: (e: Edit) => void; busy: boolean; setBusy: (b: boolean) => void }) {
-  const [items, setItems] = useState<Project[] | null>(null); const [title, setTitle] = useState(''); const [msg, setMsg] = useState('');
+  const looped = useSwitch('loopLook'); const [items, setItems] = useState<Project[] | null>(null); const [title, setTitle] = useState(''); const [msg, setMsg] = useState('');
   const [cur, setCur] = useState<{ id: string; version: number } | null>(null); const [saved, setSaved] = useState<object | null>(null);
   const [newer, setNewer] = useState<Project | null>(null); const [fresh, setFresh] = useState(false); const [ask, setAsk] = useState<{ kind: 'open' | 'delete'; p: Project } | null>(null);
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
@@ -58,8 +60,9 @@ export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: 
     {newer ? <View><Text style={[T.small, { marginTop: 6 }]}>{$t("app.components.StudioProjects.changed", "This project was changed on another phone.")}</Text><View style={row}>
       <Btn small title={$t("app.components.StudioProjects.open_newer", "Open the newer one")} disabled={busy} onPress={() => open(newer)} />
       <Btn small kind="ghost" title={$t("app.components.StudioProjects.keep_mine", "Keep mine instead")} disabled={busy} onPress={() => save(true)} /></View></View> : null}
-    {items ? (items.length ? items.map(p => <View key={p.id} style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: C.line, paddingTop: vsp(8) }}>
-      <Text style={T.body}>{p.title || $t("app.components.StudioProjects.no_name", "No name")}</Text>
+    {items ? (items.length ? items.map((p, i) => <View key={p.id} style={looped ? { marginTop: 12 } : { marginTop: 10, borderTopWidth: 1, borderTopColor: C.line, paddingTop: vsp(8) }}>
+      {looped ? <View style={{ minHeight: vsp(168), borderRadius: 30, padding: 16, justifyContent: 'space-between', backgroundColor: GROUNDS[i % GROUNDS.length] }}><View style={{ alignSelf: 'flex-end' }}><Icon name="film" size={30} color={INK} /></View><Text style={[T.h2, { color: INK }]}>{p.title || $t("app.components.StudioProjects.no_name", "No name")}</Text></View>
+        : <Text style={T.body}>{p.title || $t("app.components.StudioProjects.no_name", "No name")}</Text>}
       {ask?.p.id === p.id ? <View><Text style={[T.small, { marginTop: 4 }]}>{ask.kind === 'delete' ? $t("app.components.StudioProjects.delete_sure", "Delete this project? It can't be brought back. Your videos stay.") : $t("app.components.StudioProjects.open_sure", "Open it? What you haven't saved here is lost.")}</Text><View style={row}>
         <Btn small kind={ask.kind === 'delete' ? 'danger' : 'prism'} title={ask.kind === 'delete' ? $t("app.components.StudioProjects.delete", "Delete") : $t("app.components.StudioProjects.open", "Open")} disabled={busy} onPress={() => (ask.kind === 'delete' ? del(p) : open(p))} />
         <Btn small kind="ghost" title={$t("app.components.StudioProjects.cancel", "Cancel")} onPress={() => setAsk(null)} /></View></View>
