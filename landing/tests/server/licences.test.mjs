@@ -8,5 +8,5 @@ test('the list of free software holds what its page says', () => {
   const list = read('public/licences.txt'), { parts, kinds } = JSON.parse(read('src/content/licences.json'));
   assert.ok(list.includes(`\n${parts} parts of the phone app`)); assert.equal(kinds.reduce((n, [, x]) => n + x, 0), parts);
   for (const name of ['react', 'react-dom', 'react-native', '@notifee/react-native', 'qrcode-generator']) assert.ok(new RegExp(`^${name} \\d`, 'm').test(list), name);
-  assert.ok(list.includes('Permission is hereby granted, free of charge') && list.includes('SIL OPEN FONT LICENSE')); assert.ok(!/VibeLoop/.test(list));
+  assert.ok(list.includes('Permission is hereby granted, free of charge') && list.includes('SIL OPEN FONT LICENSE')); assert.ok(!list.includes('Vibe' + 'Loop'), 'the old name');
 });
