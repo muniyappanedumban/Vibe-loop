@@ -14,7 +14,7 @@ RULE = ("No photo of a real person is used or shipped. Faces are never collected
 OUT = "backend/app/data/shipped_assets.json"; REGISTER = "docs/registers/ART_LICENCES.md"
 FOLDERS = ("backend/app/assets", "backend/app/static", "mobile/assets", "admin/public", "admin/src", "landing/public", "landing/src", "web/public", "web/src")
 KINDS = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".ttf", ".otf", ".woff", ".woff2", ".wav", ".mp3", ".ogg", ".m4a", ".mp4", ".glb", ".gltf", ".fbx", ".obj", ".blend"}
-LIVE, PEOPLE, MADE = "backend/app/assets/live/a/", "backend/app/assets/people/", "tools/people3d/"
+LIVE, BODIES, PEOPLE, MADE = "backend/app/assets/live/a/", "backend/app/assets/live/p/", "backend/app/assets/people/", "tools/people3d/"
 OURS = dict(holder="LoopVib", source="own", licence="LoopVib's own")
 OPEN = dict(source="open_license", licence="SIL OFL 1.1", licenceUrl="https://openfontlicense.org")
 WAITS = dict(holder="Not written down yet", source="licensed", licence="unknown", note="Where these come from is not written anywhere. Whoever made them writes it into backend/scripts/shipped_assets.py; until then nobody can approve them.")
@@ -23,6 +23,7 @@ FAMILIES = [
     ("own-stickers", "sticker", "Drawn stickers and icons", ["backend/app/assets/stickers/*.png"], dict(OURS, evidence=REGISTER)),
     ("own-guides", "image", "Drawn pictures of the shop guides", ["backend/app/assets/guides/*.png"], dict(OURS, evidence="mobile/scripts/guide-art.mjs")),
     ("festival-pictures", "image", "Festival drawings", ["backend/app/assets/live/fest/*", "mobile/assets/festival/*"], dict(OURS, evidence="backend/app/assets/live/g_fest.js draws them")),
+    ("festival-things", "image", "Six festival things drawn in 3D", [LIVE + "t_*"], dict(OURS, evidence="tools/people3d/things.py: plain shapes written as code, drawn by us in Blender")),
     ("live-things", "image", "Things and food on the live pages", [LIVE + "o_*", LIVE + "f_*"], dict(OURS, evidence="backend/scripts/shipped_assets.py: the same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines, stage/a; its THIRD-PARTY.md says they were made for LoopVib")),
     ("live-places", "image", "Places on the live pages", [LIVE + "s_*", LIVE + "land.webp"], dict(OURS, evidence="backend/scripts/shipped_assets.py: the same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines, stage/a; its THIRD-PARTY.md says they were made for LoopVib")),
     ("neutral-head", "model3d", "Neutral head, the start of every 3D head", ["backend/app/assets/eye/head.json"], dict(holder="Google", source="open_license", licence="Apache-2.0", licenceUrl="https://www.apache.org/licenses/LICENSE-2.0", evidence="THIRD_PARTY_NOTICES: MediaPipe canonical face model")),
@@ -88,6 +89,10 @@ def person(root: Path, pid: str, rid: str, files: list[str], row) -> dict:
     k = json.loads(c.read_text("utf-8"))
     if k.get("recipe") != sha(raw): raise Stop(f"{rid}: the recipe changed after the check. Draw it again with tools/people3d/build.py")
     checks = [{"key": r["id"], "ok": r["ok"] is True, "says": words(r["id"], r["ok"] is True), **({} if r["ok"] is True else {"todo": r["hint"]})} for r in k["rows"]]
+    if (b := root / BODIES / f"{pid}.bin").exists():      # the whole person: skin picture, bones and every movement (tools/people3d/pack.py checked)
+        c = root / MADE / "checks" / f"{rid}-body.json"; k2 = json.loads(c.read_text("utf-8")) if c.exists() else {}
+        if k2.get("body") != sha(b.read_bytes()): raise Stop(f"{rid}: the whole body was not checked after its last change. Run python3 tools/people3d/pack.py checked {BODIES}")
+        checks += [{"key": r["id"], "ok": r["ok"] is True, "says": words(r["id"], r["ok"] is True), **({} if r["ok"] is True else {"todo": r["hint"][:200]})} for r in k2["rows"]]
     # one record for each id of the avatar maker, because that is what is offered there
     return row(pid, "avatar", says[:160], files, dict(OURS, licence="Own work on a CC0 body (MakeHuman)", evidence=f"{MADE}people/{rid}.json, backend/app/assets/people/CREDITS.md"), age=age, says=says, recipe={"file": f"{MADE}people/{rid}.json", "sha256": sha(raw)}, checks=checks, checked=k.get("date"))
 
@@ -117,7 +122,7 @@ def build(root: Path) -> dict:
     pictures = lambda rid: [x for x in here if x.startswith(LIVE) and re.fullmatch(rf"[pndl]_{re.escape(rid)}(-[a-z0-9-]+)?\.webp", x[len(LIVE):])]      # noqa: E731
     made = {p.stem for p in (root / MADE / "people").glob("*.json") if not p.name.startswith("w_")} if (root / MADE / "people").is_dir() else set(); ids = busts(root)
     for pid, rid in [*ids.items(), *((r, r) for r in sorted(made - set(ids.values())))]:
-        files = [x for x in [f"{PEOPLE}{pid}.webp"] if x in here] + (pictures(rid) if rid in made else [])
+        files = [x for x in here if re.fullmatch(rf"{re.escape(PEOPLE + pid)}(-(talk|blink|laugh|wear-[A-Za-z0-9]+))?\.webp", x)] + (pictures(rid) if rid in made else [])
         if not files: continue      # a recipe without a picture is not shipped
         if rid not in made: raise Stop(f"{pid}: its recipe {MADE}people/{rid}.json is missing")
         out.append(person(root, pid, rid, files, row))

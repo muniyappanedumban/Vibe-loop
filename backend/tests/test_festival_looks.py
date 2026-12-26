@@ -238,3 +238,10 @@ def test_raji_tells_and_never_switches(client, riya, monkeypatch):
 def test_the_scene_draws_every_festival():
     js = (ROOT / "backend/app/assets/live/g_fest.js").read_text(); scenes = set(re.findall(r"^SC\.(\w+)=", js, re.M)); arts = set(re.findall(r"^AR\.(\w+)=", js, re.M))
     page = set(re.findall(r"^    (\w+)\(\) \{", js, re.M)); used = {x["scene"] for x in ALL} - {"none"}; assert {q[5:] for q in used if q.startswith("page:")} <= page and {q for q in used if not q.startswith("page:")} <= scenes and {x["art"] for x in ALL if not x["scene"].startswith("page:")} <= arts and ENG.ENGINES[0][0] == "festivalScene"
+
+
+def test_the_six_things_in_3d_fit_the_day():
+    by = F.book()["by"]; t = lambda i: [x.rsplit("/t_", 1)[-1][:-5] for x in F.things(by[i])]; web = L.FILES
+    assert {f"a/t_{k}.webp" for k in F.THINGS} <= set(web) and all(len(web[f"a/t_{k}.webp"]) < 15_000 for k in F.THINGS)
+    assert t("pongal") == ["pot"] and t("diwali") == ["lamp"] and t("durga-puja") == ["drum"] and t("uttarayan") == ["kite"] and t("christmas") == ["star"] and "basket" in t("bathukamma")
+    assert all(len(F.things(x)) <= 2 and (not F.things(x) or (x["kind"] != "remembrance" and not x.get("calm"))) for x in ALL) and t("muharram") == t("good-friday") == [] and sum(bool(F.things(x)) for x in ALL) > 60

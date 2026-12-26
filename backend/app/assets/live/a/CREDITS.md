@@ -11,3 +11,5 @@ They are drawn by us in Blender with `tools/people3d`; each person is one small 
 
 Hair, clothes, glasses, jewellery, headphones, turban, scarves, skin colours, eyes and light are our own work, written as code. The program code of MPFB (GPL) is not used and not copied.
 CC0 asks for no credit and allows commercial use. `assets.json` has one line for every picture; a test reads it.
+
+`t_` (clay pot, clay lamp, drum, kite, paper star, flower basket) are drawn by us with `tools/people3d/things.py`: plain shapes and colours written as code, nothing from anybody else, no sign of a faith and no flag.

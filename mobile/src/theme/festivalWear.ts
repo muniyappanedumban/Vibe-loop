@@ -41,7 +41,7 @@ export function holdPlain(): () => void {
  *  Switched off: the usual look is back with the next page that opens (plainPage) or at the next return to the app, whichever comes first. */
 export async function syncFestival(on: boolean, f?: Festivals | null) {
   const next = on && f ? f : null; if (JSON.stringify(next) !== JSON.stringify(kept)) { kept = next; await (next ? AsyncStorage.setItem(KEY, JSON.stringify(next)) : AsyncStorage.removeItem(KEY)).catch(() => {}); }
-  for (const f of [next?.now, next?.next]) if (f?.pic) try { const { Image } = require('react-native'); Image.prefetch(festPic(f.pic))?.catch?.(() => {}); } catch {}      // tomorrow's too, so it is there at midnight
+  for (const p of [next?.now, next?.next].flatMap(f => (f ? [f.pic, ...(Array.isArray(f.things) ? f.things : [])] : []))) if (p) try { const { Image } = require('react-native'); Image.prefetch(festPic(p))?.catch?.(() => {}); } catch {}      // tomorrow's too, so it is there at midnight
   watchIcon(); if (Date.now() - born < 15_000) change();
   if (listening || !(next || worn)) return; listening = true; let left = 0;
   AppState.addEventListener('change', v => { if (v !== 'active') { left = left || Date.now(); return; } const away = left ? Date.now() - left : 0; left = 0; if (away > 60_000 || !kept) change(); });
