@@ -212,8 +212,16 @@ def _fit(t: T, a: "Pt", b: "Pt", near: int) -> tuple[int, int] | None:
     at = lambda x: run[int(x)] + (run[min(n, int(x) + 1)] - run[int(x)]) * (x - int(x))  # noqa: E731
     return five(at(i)), max(5, five(at(j) - at(i)))
 def _place_name(s: str) -> str:
-    """The driver's own words for the start or the end, without a house number."""
-    return ", ".join(x.strip() for x in s.split(",") if x.strip() and not re.search(r"\d", x)) or " ".join(w for w in s.replace(",", " ").split() if not re.search(r"\d", w)) or "A place on the map"
+    """The driver's own words when we know no name for the area: the last part that is not a number, a state or India. The first part of a longer address is the building or the street, so it is never shown."""
+    from .geo_india import STATES
+    ps = [x for x in s.split(",") if x.strip()]; ps = [y for x in (ps[1:] or ps) if (y := " ".join(w for w in x.split() if not re.search(r"\d", w))) and y.lower() != "india"]; big = {x[1].lower() for x in STATES}
+    return next((x for x in reversed(ps) if x.lower() not in big), None) or (ps[-1] if ps else "A place on the map")
+def area_names(db: Session, ts: list[T]) -> dict[str, tuple[str, str]]:
+    """Where each drop starts and ends, for people it isn't settled with: the nearest post office of the square kilometre and its district, never the building. Two questions for the whole list."""
+    from .geo_india import GeoDistrict, nearest_offices
+    sq = lambda a, b: (round(a, 2), round(b, 2)); ends = {t.id: (sq(t.from_lat, t.from_lng), sq(t.to_lat, t.to_lng)) for t in ts}; at = nearest_offices(db, [p for e in ends.values() for p in e])  # noqa: E731
+    ds = dict(db.execute(select(GeoDistrict.id, GeoDistrict.name).where(GeoDistrict.id.in_({t.district for t in ts if t.district and ends[t.id][0] not in at}))).all()) if ts else {}
+    return {t.id: (at.get(ends[t.id][0]) or ds.get(t.district) or _place_name(t.from_name), at.get(ends[t.id][1]) or _place_name(t.to_name)) for t in ts}
 def on_the_way(db: Session, u: M.User, a: "Pt", b: "Pt", service: str, seats: int, at: int, women: bool, place: tuple, kg: int = 0) -> list[tuple[T, V, int]]:
     """Own-way drops that pass both places in this order, at about that time, with free seats. (trip, vehicle, km of the part). Anybody may ask this again and again: see _fit."""
     p = {"state": place[0], "district": place[1]}; near = rule(db, "liftNearM", place=p); far = rule(db, "liftAroundMin", place=p) * MIN; e = (max(HOLE, near + 2000) + 2000) / 85_000      # wide enough for the circles of _fit, so the box itself never says no first
@@ -361,8 +369,8 @@ def search(b: SearchIn, u: M.User = Depends(LOOK), db: Session = Depends(get_db)
         out.append({"service": s, "km": km, "minutes": mins, "about": not exact, "far": far, "least": lo, "most": hi, "fee": _less(m, db, u, m.person_fee(db, u, s, lo, *place), s, place), "freeNow": n})
     for s in ("way", "parcel"):
         if s not in kinds: continue
-        rows = on_the_way(db, u, b.from_, b.to, s, b.seats, at, b.women, place, b.kg if s == "parcel" else 0); st = stars_of(db, {t.driver_id for t, _, _ in rows}); lim = limits(db, s, *place)
-        for t, v, km in rows: p = fare(lim, min(max(t.per_km, lim["least"]), lim["most"]), km, b.seats if s == "way" else 1); people.append({"tripId": t.id, "service": s, "leaveAt": t.leave_at, "from": _place_name(t.from_name), "to": _place_name(t.to_name), "km": km, "free": t.free, "womenOnly": t.women, **(_rough_way(t, b) if lines and FC.may(db, db.get(M.User, t.driver_id), "wayTogether") else {}), "price": p, "fee": m.person_fee(db, u, s, p, *place), **driver_card(db, t.driver_id, v, False, st)})
+        rows = on_the_way(db, u, b.from_, b.to, s, b.seats, at, b.women, place, b.kg if s == "parcel" else 0); st = stars_of(db, {t.driver_id for t, _, _ in rows}); names = area_names(db, [t for t, _, _ in rows]); lim = limits(db, s, *place)
+        for t, v, km in rows: p = fare(lim, min(max(t.per_km, lim["least"]), lim["most"]), km, b.seats if s == "way" else 1); people.append({"tripId": t.id, "service": s, "leaveAt": t.leave_at, "from": names[t.id][0], "to": names[t.id][1], "km": km, "free": t.free, "womenOnly": t.women, **(_rough_way(t, b) if lines and FC.may(db, db.get(M.User, t.driver_id), "wayTogether") else {}), "price": p, "fee": m.person_fee(db, u, s, p, *place), **driver_card(db, t.driver_id, v, False, st)})
     return {"services": out, "people": people, "offer": on(db, u, "liftOffer") and open_at(db, "liftOffer", *place)}
 
 class OrderIn(SearchIn):
