@@ -76,9 +76,10 @@ def tab_allowed(db: Session, u: M.User, mode: str):
 
 @plain_json.get(router, "/feed/v2")
 def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests"] = "foryou", tag: str | None = Query(None, max_length=30),
-            cursor: str | None = Query(None, max_length=400), kind: Literal["video", "photo", "text"] | None = None,
+            cursor: str | None = Query(None, max_length=400), kind: Literal["video", "photo", "text"] | None = None, plain: bool = False,
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """kind narrows the feed before ranking/paging (e.g. Flicks = kind=video): video = motion posts or video uploads,
+    """plain = for a page that hangs up only a few of what it gets (the photo wall): no boosts in it, so none is charged, and nothing counts as shown.
+    kind narrows the feed before ranking/paging (e.g. Flicks = kind=video): video = motion posts or video uploads,
     photo = photo/carousel posts, text = thoughts."""
     tab_allowed(db, u, mode)
     cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.for_surface(RK.user_context(db, u, cfg), "flicks" if kind == "video" else "feed")      # Videos: its own weights (rankingProfiles)
@@ -94,7 +95,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             q = q.where(func.lower(M.Post.mood if mode == "mood" else M.Post.interest) == tag.lower())
         page, nxt = keyset_page(db, u, q, c, size, ctx)
         items = posts_json(db, page, u)
-        from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
+        if not plain: from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
         from .adult_posts import hidden_for; hide = hidden_for(db, u, [i.get("id") for i in items])   # R193 18+ block
         items = [i for i in items if i.get("id") not in hide]
         return {"mode": mode, "items": items, "next": nxt, "rankVersion": None}
@@ -123,7 +124,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     if mode == "foryou":
         from . import my_algorithm; scored = my_algorithm.apply(db, u, scored)      # the person's own topics, after the ranking (features.myAlgorithm, OFF: unchanged)
     boosts = {}
-    if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
+    if mode in ("foryou", "trending") and not plain: scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
     ranked = [p for _, p in scored]
     if mode == "foryou": ranked = RK.with_discovery(ranked, ctx, cfg)  # discovery share first, then the per-author / category caps
@@ -134,7 +135,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     page = ranked[off:off + size]
     nxt = enc({"t0": t0, "off": off + size}) if off + size < len(ranked) else None
     items = posts_json(db, page, u)
-    if mode == "foryou":
+    if mode == "foryou" and not plain:
         from . import ai_feed; ai_feed.log(db, u, page, feats)          # a small sample of what was shown (only while ON)
     if boosts:
         used = SB.limit_page(page, boosts, SB.settings(db))
@@ -143,7 +144,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             if not (seen := SB.by_seen(db, u)): SB.charge(db, boosts[p.id], u)
             it.update(SB.label(boosts[p.id], u, SB.kind_of(p), seen))
         db.commit()
-    from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
+    if not plain: from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
     from .adult_posts import hidden_for; hide = hidden_for(db, u, [i.get("id") for i in items])   # R193 18+ block
     items = [i for i in items if i.get("id") not in hide]
     return {"mode": mode, "items": items, "next": nxt, "rankVersion": cfg["version"]}
