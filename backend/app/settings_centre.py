@@ -5,7 +5,7 @@
 
 It holds no value itself: a second copy of a setting could say something else than the real one. Values, checks, save and cancel stay on the places named here."""
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -49,7 +49,7 @@ KINDS: list[tuple[str, str, str, list[tuple[str, str, str, str, tuple[str, ...]]
 @router.get("/admin/settings-centre")
 def centre(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
     from .realtime import feature
-    if feature(db, a, KEY) is not True: raise HTTPException(404, "Not found")
+    if feature(db, a, "settingsCentre") is not True: raise HTTPException(404, "Not found")
     mine = set(user_perms(db, a)); logs = a.role == "owner" or "audit.read" in mine; last: dict[tuple, dict | None] = {}
     def changed(begin: tuple) -> dict | None:
         if not begin or not logs: return None
