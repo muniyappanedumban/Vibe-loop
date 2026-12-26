@@ -82,7 +82,7 @@ def test_the_bank_statement_shows_which_utr_came(client, admin, riya, on):
     oid = _order("pd5", 250)["orderId"]; ok(client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "555566667777"}))
     day = dt.date.today().isoformat()
     r = ok(client.post("/admin/money/bank-check", headers=admin, json={"rows": [{"date": day, "amount": 250, "text": "UPI/555566667777/riya"}, {"date": day, "amount": 251, "text": "UPI/555566667777"}]}))
-    assert r["utrSeen"] == [{"orderId": oid, "utr": "555566667777", "amount": 250}]
+    assert r["utrSeen"] == [{"orderId": oid, "utr": "555566667777", "amount": 250, "state": "waiting"}]
     with SessionLocal() as db: assert db.get(M.Order, oid).status == "created"      # shown only: finance still marks it
     now = M.now_ms(); assert "555566667777" in client.get(f"/admin/money/files/utr-checks?from={now - 86_400_000}&to={now + 1000}", headers=admin).text
 

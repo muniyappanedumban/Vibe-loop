@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off, Quiet } from '../TurnOn';
-import { ask } from '../Ask';
+import { ask, sure } from '../Ask';
+import { firstPick, importedSay, numbers, type Imported, type Utr } from '../utrModel';
 
 type Kind = { kind: string; name: string; mode: string };
 type Modes = { kinds: Kind[]; modes: string[]; direct: { upiId: string; payee: string; needs: string | null; qr?: string; bank?: string; accountSet?: boolean; accountEnd?: string; ifsc?: string } };
-type Utr = { to?: string | null; orderId: string; utr: string; amount: number; kind: string; at: number };
 type Problem = { owner?: string; escalated?: boolean; orderId: string; way: string; amount: number; whatName: string; utr: string | null; text: string; at: number };
 const WAY: Record<string, string> = { gateway: 'Payment gateway', direct: 'Company UPI ID', seller: "Seller's UPI ID" };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
@@ -26,20 +26,33 @@ export function SellerWays({ write }: { write: boolean }) {
     <li><div className="grow"><b>Cash</b><small>At the door, to the driver or to the helper.</small></div><a className="btn sm ghost" href="#/joinfees">Set cash limits</a></li></ul>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
+function UtrRow({ u, later, write, decide }: { u: Utr; /** staff had not found it before */ later?: boolean; write: boolean; decide: (u: Utr, ok: boolean, utr?: string) => void }) {
+  const all = numbers(u), [no, setNo] = useState(firstPick(u));
+  return <tr><td>{when(u.at)}</td><td>{u.orderId}</td><td>{rs(u.amount)}</td>
+    <td>{all.length > 1 ? <select aria-label={`Which number did you find for ${u.orderId}?`} value={no} disabled={!write} onChange={e => setNo(e.target.value)}>{all.map((n, i) => <option key={n} value={n}>{n}{i ? ' (sent before)' : ''}</option>)}</select> : u.utr}{u.inBank ? <div className="small">The bank statement shows {all.length > 1 ? u.inBank : 'it'}</div> : null}</td><td>{u.to ?? '—'}</td>
+    <td>{write ? <span className="row"><button className="btn sm" onClick={() => decide(u, true, no)}>{later ? 'Found now' : 'Paid'}</button>{later ? null : <button className="btn sm ghost" onClick={() => decide(u, false)}>Not found</button>}</span> : null}</td></tr>;
+}
+const UTR_HEAD = <thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th>Paid to</th><th /></tr></thead>;
+
 export function UtrChecks({ write }: { write: boolean }) {
-  const { Card } = KIT; const l = useApi<{ items: Utr[] }>('/admin/money/utr-checks'); const [msg, setMsg] = useState('');
-  const decide = async (u: Utr, ok: boolean) => {
-    const note = ok ? 'Seen in the bank by the person who pressed Paid' : 'Not found in the bank'; setMsg('');
-    try { await api(`/admin/money/utr-checks/${encodeURIComponent(u.orderId)}`, { method: 'POST', body: { ok, note } }); l.reload(); setMsg(ok ? `${rs(u.amount)} is marked paid. What they bought is open now.` : 'Not found. The person was told.'); } catch (e) { setMsg((e as Error).message); }
+  const { Card } = KIT; const l = useApi<{ items: Utr[] }>('/admin/money/utr-checks'), old = useApi<{ items: Utr[] }>('/admin/money/utr-checks?state=refused'), odd = useApi<{ items: { kind: string; utr: string; detail: string; at: number }[] }>('/admin/money/utr-statement/alerts'); const [msg, setMsg] = useState('');
+  const again = () => { l.reload(); old.reload(); odd.reload(); };
+  const decide = async (u: Utr, ok: boolean, utr?: string) => {
+    setMsg(''); const past = ok && old.data?.items.some(x => x.orderId === u.orderId); if (past && !await sure(`Is ${rs(u.amount)} with the number ${utr} in the bank now? What the person bought opens at once.`)) return;
+    const note = ok ? 'Seen in the bank by the person who pressed Paid' : 'Not found in the bank';
+    try { await api(`/admin/money/utr-checks/${encodeURIComponent(u.orderId)}`, { method: 'POST', body: { ok, note, ...(utr ? { utr } : {}) } }); again(); setMsg(ok ? `${rs(u.amount)} is marked paid. What they bought is open now.` : 'Not found. The person was told, and can send the number again.'); } catch (e) { setMsg((e as Error).message); }
   };
+  const statement = async (f?: File) => { if (!f) return; try { const r = await api<Imported>('/admin/money/utr-statement', { method: 'POST', body: { csv: await f.text() } }); again(); setMsg(importedSay(r)); } catch (x) { setMsg((x as Error).message); } };
   return <Card title="Payments to your UPI ID">
     <p className="small muted">Look in your bank or UPI app for the same amount and the same 12-digit number (UTR). Found: press Paid. What the person bought opens at that moment.</p>
-    {write ? <div className="row wrap"><label className="btn sm">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const r = await api<{ rows: number; matched: string[]; amountDifferent: number; duplicates: number; noOrder: number; alreadyPaid: number }>('/admin/money/utr-statement', { method: 'POST', body: { csv: await f.text() } }); l.reload(); setMsg(`${r.rows} credits: ${r.matched.length} paid, ${r.amountDifferent} amount different, ${r.duplicates} seen twice, ${r.noOrder} no order, ${r.alreadyPaid} already paid`); } catch (x) { setMsg((x as Error).message); } }} /></label>
+    {write ? <div className="row wrap"><label className="btn sm">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void statement(f); }} /></label>
       <span className="muted small">When the bank statement shows the same payment reference (UTR) and amount, the order is marked paid.</span></div> : null}
     {l.error ? <Off r={l} /> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">Nothing waiting.</p>
-      : <table><thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th>Paid to</th><th /></tr></thead><tbody>{l.data.items.map(u => <tr key={u.orderId}><td>{when(u.at)}</td><td>{u.orderId}</td><td>{rs(u.amount)}</td><td>{u.utr}</td><td>{u.to ?? '—'}</td>
-        <td>{write ? <span className="row"><button className="btn sm" onClick={() => void decide(u, true)}>Paid</button><button className="btn sm ghost" onClick={() => void decide(u, false)}>Not found</button></span> : null}</td></tr>)}</tbody></table>}
+      : <table>{UTR_HEAD}<tbody>{l.data.items.map(u => <UtrRow key={u.orderId + u.utr} u={u} write={write} decide={(...x) => void decide(...x)} />)}</tbody></table>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {old.data?.items.length ? <details open={old.data.items.some(u => u.inBank)}><summary>Not found before, and still not paid ({old.data.items.length})</summary><p className="small muted">The money can come later, or somebody overlooked it. If you find it now, the payment is completed as usual.</p>
+      <table>{UTR_HEAD}<tbody>{old.data.items.map(u => <UtrRow key={u.orderId + u.utr} later u={u} write={write} decide={(...x) => void decide(...x)} />)}</tbody></table></details> : null}
+    {odd.data?.items.length ? <details><summary>What needs a look in the bank statements ({odd.data.items.length})</summary><ul className="small">{odd.data.items.slice(0, 30).map((x, i) => <li key={i}>{when(x.at)}: {x.utr}, {x.detail}</li>)}</ul></details> : null}
   </Card>;
 }
 

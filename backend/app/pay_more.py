@@ -237,10 +237,11 @@ def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db
             else: rest.append(x)
         books = rest
     wait = [{**x, "day": x["day"].isoformat()} for x in books]
-    utr = []      # company UPI payments waiting for finance (pay_direct): a bank line with the same amount and the payer's UTR in its text. Only shown; finance still marks each one
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check")):
-        v = r.value or {}
-        if v.get("state") == "waiting" and any(x.amount == v.get("amount") and v.get("utr", "-") in x.text for x in b.rows): utr.append({"orderId": r.key, "utr": v["utr"], "amount": v["amount"]})
+    from .pay_direct import sent
+    utr = []      # company UPI payments finance can still complete (pay_direct), also one not found before: a bank line with the same amount and a UTR of the payer's in its text. Only shown; finance still marks each one
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check", M.KV.value["state"].as_string().in_(("waiting", "refused")))):
+        v = r.value or {}; hit = next((n for n in sent(v) if any(x.amount == v.get("amount") and n in x.text for x in b.rows)), None)
+        if hit: utr.append({"orderId": r.key, "utr": hit, "amount": v["amount"], "state": v["state"]})
     audit(db, a.handle, "money.bank_check", f"{lo} to {hi}: {same} agree, {len(wait)} not at the bank, {len(left)} not in the books"); db.commit()
     return {"agree": same, "notAtBank": wait[:500], "notInBooks": [{"day": r.date.isoformat(), "amount": r.amount, "text": r.text} for r in left][:500], "from": lo.isoformat(), "to": hi.isoformat(), "utrSeen": utr[:500]}
 
