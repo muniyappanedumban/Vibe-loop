@@ -6481,5 +6481,10 @@
   "shopContact": {"name": "Contact person of a store", "line": "A new store names who we may call. Staff see stores with the same details and can ask for a paper from the same page."},
   "storeJoinStop": {"name": "No new stores", "line": "Stops new stores everywhere, in chosen places or for some kinds. Stores that are open go on."},
   "priceJump": {"name": "Warning when a price jumps", "line": "A store is asked once more when a price moves a lot, and staff see it in a list. You set the percent."},
+  "shopDineKinds": {"name": "Restaurants and cafes", "line": "A store can open as a restaurant or a cafe with tables. It needs a food licence."},
+  "shopGallery": {"name": "Pictures of the store", "line": "A store shows more pictures of itself on its page. You choose how many, and staff can take them away."},
+  "shopStoreStars": {"name": "Stars of a store", "line": "People see the stars of a store on its page, made from the reviews of its products."},
+  "shopHomeBookings": {"name": "Bookings on the first page", "line": "A store sees on its first page which bookings wait, how many come today and which is next."},
+  "shopStoreArea": {"name": "Delivery area set by staff", "line": "Staff set the km and PIN codes for the quick orders of one store. The store sees it and cannot change it."},
   "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."}
 }

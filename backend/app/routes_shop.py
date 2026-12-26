@@ -106,7 +106,8 @@ def store(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     B.need(db, u); s = db.get(ST, sid)
     if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
     from .shop_days import shown
-    return {**store_json(db, s, C.point(_look(db, u)[1])), **({"special": x} if (x := shown(db, s)) else {}), **FF.shown(db, u, s), "ways": V.Look(db, u, C.point(_look(db, u)[1])).ways(None, s), "products": db.scalar(select(func.count()).select_from(I).where(I.store_id == sid, I.state == "live")), "chat": s.owner_id, "orderWays": s.order_ways, **({"siteUrl": s.site_url, "appUrl": s.app_url} if "outside" in (s.order_ways or []) and B.on(db, u, "shopLinks", s) else {"siteUrl": None, "appUrl": None})}
+    from .shop_place import shown as place
+    return {**store_json(db, s, C.point(_look(db, u)[1])), **place(db, u, s, V.Look(db, u)), **({"special": x} if (x := shown(db, s)) else {}), **FF.shown(db, u, s), "ways": V.Look(db, u, C.point(_look(db, u)[1])).ways(None, s), "products": db.scalar(select(func.count()).select_from(I).where(I.store_id == sid, I.state == "live")), "chat": s.owner_id, "orderWays": s.order_ways, **({"siteUrl": s.site_url, "appUrl": s.app_url} if "outside" in (s.order_ways or []) and B.on(db, u, "shopLinks", s) else {"siteUrl": None, "appUrl": None})}
 
 class ChatIn(BaseModel): about: str | None = Field(None, max_length=40)
 @router.post("/shop/stores/{sid}/chat")
