@@ -9,7 +9,7 @@ Others use: allow(), on_the_way(), paid(), move(), ON_STEP, running(), vehicles(
 
 ONE DRIVER, ONE SEAT, ONCE. Locks are always taken in this order: the order, the driver's row, the trip. A seat is taken with one UPDATE that only works while enough are free, and the database refuses less than 0.
 EMPTY = OFF. No price for the place, no fee set, or no checked paper of the state for a paid lift: that kind isn't offered, searched, answered or booked. The fare goes to the driver; here it is only written down."""
-import json, logging, math, secrets
+import json, logging, math, re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -181,18 +181,50 @@ def busy(db: Session, uid: str, a: int, b: int, trip: str | None = None, but: st
 
 def stars_of(db: Session, ids: set[str]) -> dict[str, dict]:
     S = L.LiftStar; return {i: {"stars": round(float(a), 1), "of": n} for i, a, n in db.execute(select(S.about_id, func.avg(S.stars), func.count()).where(S.about_id.in_(ids or {""})).group_by(S.about_id))}
+HOLE = 4000      # metres around the moved middle: 2 km, and at most 2 km from the real place to that middle
+def _hide_about(driver: str, p: list) -> tuple[float, float]:
+    """The middle of the circle that is left out around a start or an end: beside the real place by an amount only the server can work out, the same every time for one driver and one square kilometre."""
+    import hashlib, hmac
+    from .config import AI_HASH_KEY
+    la, ln = round(p[0], 2), round(p[1], 2); h = hmac.new(f"vl-way-ends:{AI_HASH_KEY}".encode(), f"{driver}:{la}:{ln}".encode(), hashlib.sha256).digest(); turn, far = int.from_bytes(h[:4], "big") / 2**32 * math.tau, math.sqrt(int.from_bytes(h[4:8], "big") / 2**32) * 1200
+    return la + far * math.sin(turn) / 110_540, ln + far * math.cos(turn) / (111_320 * math.cos(math.radians(la)))
+def _open(t: T) -> tuple[list, list]:
+    """What a stranger may know of an own-way drop: the middles of the two circles, and the way outside them as points of about a kilometre. The picture, the finding, the km and the price all come from this and from nothing else."""
+    ends = [_hide_about(t.driver_id, p) for p in (t.line[0], t.line[-1])] if len(t.line) > 1 else []; p: list = []
+    for x in t.line if ends else []:
+        q = [round(x[0], 2), round(x[1], 2)]
+        if (not p or p[-1] != q) and all(abs(q[0] - e[0]) > .04 or metres(q[0], q[1], *e) > HOLE for e in ends): p.append(q)
+    return ends, p
+def _fit(t: T, a: "Pt", b: "Pt", near: int) -> tuple[int, int] | None:
+    """(km from the start to a, km from a to b) when the drop passes both in this order. A place inside a circle counts as that end; nothing is measured from the driver's real start or end, so the edge of what is found draws the moved circle, never a home.
+    The km are in steps of five. Two points only (no road server, or a short drive): the straight way between the circles is a guess, so 2 km beside it still fit."""
+    ends, p = _open(t)
+    if not ends: return None
+    way = [list(ends[0]), *p, list(ends[1])]; n = len(way) - 1; hole = max(HOLE, near + 2000); (a0, a1), (b0, b1) = ([metres(q.lat, q.lng, *e) <= hole for e in ends] for q in (a, b)); five = lambda m: 5 * round(m / 5000)  # noqa: E731
+    if metres(*ends[0], *ends[1]) <= 2 * hole and (a0 or a1) and (b0 or b1):      # a short drive, the circles touch: only the direction can be told, and the km are the person's own
+        (ay, ax), (by, bx) = ends; ok = (b.lat - a.lat) * (by - ay) + (b.lng - a.lng) * (bx - ax) * math.cos(math.radians(ay)) ** 2 > 0; return (0, max(5, five(metres(a.lat, a.lng, b.lat, b.lng) * 1.3))) if ok else None
+    wide = max(near, 800 if p else 2000); i = 0 if a0 else n if a1 else along(way, a.lat, a.lng, wide); j = n if b1 else 0 if b0 else along(way, b.lat, b.lng, wide)
+    if i is None or j is None or j <= i: return None
+    run, base, mark = [0.0], 0.0, way[0]      # metres to each point, measured over pieces of 3 km: the steps of the rounding would make the way longer than it is
+    for k, q in enumerate(way[1:], 1):
+        d = metres(*mark, *q) * (1.3 if k in (1, n) else 1.1); run.append(max(run[-1], base + d))
+        if d >= 3000: base, mark = run[-1], q
+    at = lambda x: run[int(x)] + (run[min(n, int(x) + 1)] - run[int(x)]) * (x - int(x))  # noqa: E731
+    return five(at(i)), max(5, five(at(j) - at(i)))
+def _place_name(s: str) -> str:
+    """The driver's own words for the start or the end, without a house number."""
+    return ", ".join(x.strip() for x in s.split(",") if x.strip() and not re.search(r"\d", x)) or " ".join(w for w in s.replace(",", " ").split() if not re.search(r"\d", w)) or "A place on the map"
 def on_the_way(db: Session, u: M.User, a: "Pt", b: "Pt", service: str, seats: int, at: int, women: bool, place: tuple, kg: int = 0) -> list[tuple[T, V, int]]:
-    """Own-way drops that pass both places in this order, at about that time, with free seats. (trip, vehicle, km of the part)."""
-    p = {"state": place[0], "district": place[1]}; near = rule(db, "liftNearM", place=p); far = rule(db, "liftAroundMin", place=p) * MIN; e = near / 90_000
+    """Own-way drops that pass both places in this order, at about that time, with free seats. (trip, vehicle, km of the part). Anybody may ask this again and again: see _fit."""
+    p = {"state": place[0], "district": place[1]}; near = rule(db, "liftNearM", place=p); far = rule(db, "liftAroundMin", place=p) * MIN; e = (max(HOLE, near + 2000) + 2000) / 85_000      # wide enough for the circles of _fit, so the box itself never says no first
     q = select(T, V).join(V, V.id == T.vehicle_id).where(T.state == "open", T.leave_at > M.now_ms(), T.leave_at.between(at - far, at + far), T.driver_id != u.id, *(x for q in (a, b) for x in (T.lat0 <= q.lat + e, T.lat1 >= q.lat - e, T.lng0 <= q.lng + e, T.lng1 >= q.lng - e)))
     q = q.where(T.parcels.is_(True)) if service == "parcel" else q.where(T.free >= seats)
     out = []; w = is_woman(db, u)
     for t, v in db.execute(q.order_by(func.abs(T.leave_at - at), T.id).limit(3000)):      # the box around a way is far bigger than the way: many that only come near must not hide one that fits
-        i, j = along(t.line, a.lat, a.lng, near), along(t.line, b.lat, b.lng, near)
-        if i is None or j is None or j <= i: continue
+        if not (part := _fit(t, a, b, near)): continue
         d = db.get(M.User, t.driver_id)
         if _hidden(db, u, d) or t.women and not w or women and not woman_drives(db, d) or cannot(db, d, v, service, kg): continue
-        out.append((t, v, max(1, math.ceil(t.km * (j - i) / max(1, len(t.line) - 1)))))
+        out.append((t, v, part[1]))
         if len(out) == 30: break
     return sorted(out, key=lambda x: x[0].leave_at)
 def free_now(db: Session, u: M.User, a: "Pt", service: str, begin: int, end: int, women: bool, place: tuple, most: int, kg: int = 0) -> list[tuple[M.User, V]]:
@@ -309,20 +341,9 @@ def _way(db: Session, u: M.User, a: Pt, b: Pt, service: str, place: tuple) -> tu
     db.commit(); km, mins, line, exact = road(a, b, service); far = km >= rule(db, "liftFarKm", place={"state": place[0], "district": place[1]})
     if far and (not on(db, u, "liftFar") or not open_at(db, "liftFar", *place)): raise HTTPException(409, "Far trips aren't available here")
     return km, mins, line, exact, far
-def _hide_about(driver: str, p: list) -> tuple[float, float]:
-    """The middle of the circle that is left out around a start or an end: beside the real place by an amount only the server can work out, the same every time for one driver and one square kilometre."""
-    import hashlib, hmac
-    from .config import AI_HASH_KEY
-    la, ln = round(p[0], 2), round(p[1], 2); h = hmac.new(f"vl-way-ends:{AI_HASH_KEY}".encode(), f"{driver}:{la}:{ln}".encode(), hashlib.sha256).digest(); turn, far = int.from_bytes(h[:4], "big") / 2**32 * math.tau, math.sqrt(int.from_bytes(h[4:8], "big") / 2**32) * 1200
-    return la + far * math.sin(turn) / 110_540, ln + far * math.cos(turn) / (111_320 * math.cos(math.radians(la)))
 def _rough_way(t: T, b: "SearchIn") -> dict:
-    """Live engine wayTogether: the middle of an own-way drop as at most 24 points of about a kilometre, and the piece the person rides along. Nothing within 2 km of the driver's start or end is in it,
-    and all of it is worked out from what is left, so asking many times says no more than asking once. 4 km = 2 km, and at most 2 km from the real place to the middle of the circle."""
-    ends = [_hide_about(t.driver_id, p) for p in (t.line[0], t.line[-1])] if len(t.line) > 1 else []; p: list = []
-    for x in t.line if ends else []:
-        q = [round(x[0], 2), round(x[1], 2)]
-        if (not p or p[-1] != q) and all(metres(q[0], q[1], *e) > 4000 for e in ends): p.append(q)
-    p = thin(p, 24)
+    """Live engine wayTogether: the middle of an own-way drop as at most 24 points of about a kilometre, and the piece the person rides along. All of it is worked out from _open, so asking many times says no more than asking once."""
+    p = thin(_open(t)[1], 24)
     if len(p) < 2: return {}
     a, z = along(p, b.from_.lat, b.from_.lng, 10**8), along(p, b.to.lat, b.to.lng, 10**8)
     return {"way": {"line": p, "a": round(a, 2), "b": round(z, 2)}} if z > a else {}
@@ -341,7 +362,7 @@ def search(b: SearchIn, u: M.User = Depends(LOOK), db: Session = Depends(get_db)
     for s in ("way", "parcel"):
         if s not in kinds: continue
         rows = on_the_way(db, u, b.from_, b.to, s, b.seats, at, b.women, place, b.kg if s == "parcel" else 0); st = stars_of(db, {t.driver_id for t, _, _ in rows}); lim = limits(db, s, *place)
-        for t, v, km in rows: p = fare(lim, min(max(t.per_km, lim["least"]), lim["most"]), km, b.seats if s == "way" else 1); people.append({"tripId": t.id, "service": s, "leaveAt": t.leave_at, "from": t.from_name, "to": t.to_name, "km": km, "free": t.free, "womenOnly": t.women, **(_rough_way(t, b) if lines and FC.may(db, db.get(M.User, t.driver_id), "wayTogether") else {}), "price": p, "fee": m.person_fee(db, u, s, p, *place), **driver_card(db, t.driver_id, v, False, st)})
+        for t, v, km in rows: p = fare(lim, min(max(t.per_km, lim["least"]), lim["most"]), km, b.seats if s == "way" else 1); people.append({"tripId": t.id, "service": s, "leaveAt": t.leave_at, "from": _place_name(t.from_name), "to": _place_name(t.to_name), "km": km, "free": t.free, "womenOnly": t.women, **(_rough_way(t, b) if lines and FC.may(db, db.get(M.User, t.driver_id), "wayTogether") else {}), "price": p, "fee": m.person_fee(db, u, s, p, *place), **driver_card(db, t.driver_id, v, False, st)})
     return {"services": out, "people": people, "offer": on(db, u, "liftOffer") and open_at(db, "liftOffer", *place)}
 
 class OrderIn(SearchIn):
@@ -351,9 +372,9 @@ def _number(db: Session) -> str:
     while True:
         n = "LF-" + "-".join("".join(secrets.choice("23456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(4)) for _ in range(2))
         if not db.scalar(select(O.id).where(O.number == n)): return n
-def _after(t: T, a: Pt, p: dict, db: Session) -> int:
-    """Minutes from the driver's start to this pick up."""
-    i = along(t.line, a.lat, a.lng, rule(db, "liftNearM", place=p)); return round(t.km * (i or 0) / max(1, len(t.line) - 1) * 60 / SPEED["way"])
+def _after(t: T, a: Pt, b: Pt, p: dict, db: Session) -> int:
+    """Minutes from the driver's start to this pick up, from the same places as the finding."""
+    x = _fit(t, a, b, rule(db, "liftNearM", place=p)); return round(x[0] * 60 / SPEED["way"]) if x else 0
 @router.post("/lift/orders")
 def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """A request. It rings drivers on duty, or the one driver of that own-way drop. It ends by itself. The same key gives the same order."""
@@ -375,7 +396,7 @@ def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     if b.tripId:
         t = db.get(T, b.tripId); at = t.leave_at if t else now; hit = next((x for x in on_the_way(db, u, b.from_, b.to, b.service, b.seats, at, b.women, place, kg) if x[0].id == b.tripId), None) if t else None
         if not hit: raise HTTPException(409, "This one isn't free any more. Search again")
-        km, mins, far = hit[2], max(1, round(hit[2] * 60 / SPEED["way"])), hit[2] >= rule(db, "liftFarKm", place=p); who = [(db.get(M.User, t.driver_id), hit[1])]; begin, later = t.leave_at, t.leave_at; after = _after(t, b.from_, p, db)
+        km, mins, far = hit[2], max(1, round(hit[2] * 60 / SPEED["way"])), hit[2] >= rule(db, "liftFarKm", place=p); who = [(db.get(M.User, t.driver_id), hit[1])]; begin, later = t.leave_at, t.leave_at; after = _after(t, b.from_, b.to, p, db)
     else: after = 0; begin = _times(db, u, b.laterAt, place); later = b.laterAt; km, mins, _, _, far = _way(db, u, b.from_, b.to, b.service, place); who = free_now(db, u, b.from_, b.service, begin, begin + mins * MIN, b.women, place, rule(db, "liftRingMost", place=p), kg)
     lim = limits(db, b.service, *place); n = b.seats if b.service == "way" else 1
     if b.offer is not None and not fare(lim, lim["least"], km, n) <= b.offer <= fare(lim, lim["most"], km, n): raise HTTPException(422, {"code": "offer", "message": "Offer a price between the smallest and the biggest", "least": fare(lim, lim["least"], km, n), "most": fare(lim, lim["most"], km, n)})
