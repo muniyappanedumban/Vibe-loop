@@ -8,7 +8,7 @@ const src = readFileSync('src/pages/SwitchDesk.tsx', 'utf8');
 const app = readFileSync('src/App.tsx', 'utf8');
 
 test('the desk lists what the server knows, not a fixed list', () => {
-  assert.match(src, /api<Reg\[\]>\('\/admin\/features\/registry'\)/);
+  assert.match(src, /useApi<Reg\[\][^(]*>\('\/admin\/features\/registry'\)/);
   assert.doesNotMatch(src, /FEATURE_KEYS/);
 });
 test('it is a page staff can reach, with the config permission', () => {
