@@ -198,3 +198,12 @@ def test_raji_opens_the_contact_page_and_reads_nothing(client, dated, on, monkey
         a = R.contacts_answer(db, u, "Find Ravi Kumar in my contacts"); assert a["open"] == "FindByNumber" and a["params"] == {"who": "Ravi Kumar"}
         assert R.contacts_answer(db, u, "select all my contacts")["params"] == {} and R.contacts_answer(db, u, "How do I find my contacts on LoopVib?")["kind"] == "contacts"
         for q in ("contact support", "add my emergency contacts", "find a hospital near me"): assert R.contacts_answer(db, u, q) is None, q
+
+
+def test_scrub_hides_and_is_never_slow():
+    import time
+    from app.push import _scrub
+    assert _scrub("Mail riya.k+a@shop.example.co.in or +91 98765 43210 now") == "Mail ••• or ••• now"
+    t = time.process_time()
+    for c in ("+", "a", "1", "1 ", "a.", "a@a."): _scrub(c * 100_000)
+    assert time.process_time() - t < 1
