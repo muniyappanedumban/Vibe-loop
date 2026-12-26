@@ -82,9 +82,10 @@ def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     is_on = {k: on(db, u, k) for k in SWITCHES}; is_on["slotPrices"] = is_on["slots"] and is_on["slotPrices"]
     is_on["raji"] = is_on["raji"] and is_on["easy"] and raji_answers(db, u)
     slots = [{k: x[k] for k in ("id", "name", "from", "to")} | {"cpm": cpm * x["bps"] // 10000 if is_on["slotPrices"] else None} for x in table(pol)] if is_on["slots"] else []
+    from .ad_kinds import rule
     from .promo_settings import format_on
     from .routes_ad_creatives import FORMATS, format_limits
-    return {"on": is_on, "storyPages": format_limits(db)["blink"]["mediaMax"], "looks": [f for f in FORMATS if format_on(db, f) and look_for(db, u, f)] if is_on["formatPage"] else [], "slots": slots, "minBudget": pol["minBudget"], "cpm": cpm,
+    return {"on": is_on, "about": rule(pol), "storyPages": format_limits(db)["blink"]["mediaMax"], "looks": [f for f in FORMATS if format_on(db, f) and look_for(db, u, f)] if is_on["formatPage"] else [], "slots": slots, "minBudget": pol["minBudget"], "cpm": cpm,
             "radius": {k: rp[k] for k in ("enabled", "minKm", "maxKm")}, "minSlotMinutes": s["minSlotMinutes"], "maxZones": 5, "maxPins": 100,
             "holdsPerDay": s["holdsPerDay"], "minPeople": s["minPeople"], "noAgeGender": list(NO_AGE_GENDER)}
 

@@ -20,6 +20,7 @@ from . import models as M
 from . import models_ads as A
 from . import ad_hold as HOLD  # who paused a campaign
 from . import ad_seen as SEEN  # what staff approved
+from . import ad_kinds as KIND  # what an ad may be about, by the admin
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
 from . import routes_ad_creatives as CRV  # ADS-2 formats + creative review (router mounted below)
 from . import routes_ad_measure as MEAS  # ADS-3 conversions, attribution, A/B tests, Ad Library (router mounted below)
@@ -559,7 +560,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
-        goal_on(db, c.objective); never_gambling(c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at)
+        goal_on(db, c.objective); never_gambling(c); KIND.may_run(db, c, sending=True); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at)
         if FREE.is_free(c): FREE.sent(db, u, a, c); WZ.record(db, c, action, u.handle); audit(db, u.handle, "campaign.submit", f"{c.id} free"); return
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
@@ -572,7 +573,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
     elif action == "resume":
         if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
         if FREE.is_free(c): FREE.resume(db, a, c)
-        never_gambling(c); HOLD.resume(db, c, staff=False); _AN.resumed(db, c)
+        never_gambling(c); KIND.may_run(db, c); HOLD.resume(db, c, staff=False); _AN.resumed(db, c)
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
         c.status = "cancelled"; HOLD.forget(db, c)
@@ -671,6 +672,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     from .adult import is_known_adult
     t = c.targeting or {}; prof = u.profile or {}
     if prohibited(t.get("category")): return False   # R125: never served, whenever it was saved
+    if KIND.shut(db, c): return False      # a kind of ad the admin has closed
     if (t.get("adultsOnly") or norm_cat(t.get("category")) in RESTRICTED) and not is_known_adult(u): return False
     if prof.get("teen") and norm_cat(t.get("category")) in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
@@ -1001,7 +1003,7 @@ def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 # ================= staff =================
 @router.get("/admin/ads/policy")
-def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**(p := policy(db)), "shop": SHOP.settings(p), "goalsOff": _goals_off(db)}      # settings saved before a limit existed still carry it
+def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**(p := policy(db)), "shop": SHOP.settings(p), "about": KIND.rule(p), "goalsOff": _goals_off(db)}      # settings saved before a limit existed still carry it
 
 
 @router.get("/admin/ads/fee-places-check")
@@ -1075,6 +1077,9 @@ def _pv_slots(db, p, k, v, changes): return SHOP.check_slots(v)
 
 def _pv_shop(db, p, k, v, changes): return SHOP.check_settings(p.get("shop") or {}, v)      # owner 14 Dec: small-shop ads (shop_ads)
 
+def _pv_about(db, p, k, v, changes):      # 26 Dec: what an ad may be about
+    v = KIND.check(p.get("about"), v); KIND.tell(db, KIND.rule(p), v); return v
+
 def _pv_adjust(db, p, k, v, changes):
     from .ad_pricing import check_adjust
     return check_adjust(v)
@@ -1086,7 +1091,7 @@ POLICY_CHECKS = {**dict.fromkeys(POLICY_RANGES, _pv_range), "placements": _pv_pl
                  "packages": _pv_packages, "placeRates": _pv_pricing, "fees": _pv_pricing,
                  **dict.fromkeys(("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest", "hushAds"), _pv_bool),
                  "hushPlacements": _pv_hush_placements,
-                 "adjust": _pv_adjust, "shop": _pv_shop, "slots": _pv_slots, "kycFreeMonthly": _pv_kyc}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
+                 "about": _pv_about, "adjust": _pv_adjust, "shop": _pv_shop, "slots": _pv_slots, "kycFreeMonthly": _pv_kyc}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
 
 
 def _policy_value(db: Session, p: dict, k: str, v, changes: dict):
@@ -1190,7 +1195,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if b.action == "pause" and c.status == "paused" and HOLD.by(db, c) == "staff": raise HTTPException(409, "Our team has paused it already")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     if b.action in ("pause", "cancel") and not b.note.strip() and SHOP.feature(db, None, "adsHold") is True: raise HTTPException(400, "Write the reason. The business reads it")
-    if b.action in ("approve", "resume"): never_gambling(c)
+    if b.action in ("approve", "resume"): never_gambling(c); KIND.may_run(db, c)
     if b.action == "approve": PPL.check_submit(db, c)
     if b.action == "approve" and _RV.approve(db, c, a, b.seen, b.note):
         audit(db, a.handle, "campaign.approve_first", f"{cid} {b.note}"); db.commit(); return {**cmp_json(c, True), "awaitingSecondApproval": True}

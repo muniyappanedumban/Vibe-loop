@@ -48,15 +48,26 @@ export function TimesPick({ o, t, set }: { o: Options; t: Times; set: (t: Times)
 
 const ABOUT: [string, string][] = [['retail', 'Shop or products'], ['food', 'Food'], ['beauty', 'Beauty or clothes'], ['education', 'Education'], ['fitness', 'Fitness'], ['travel', 'Travel'], ['entertainment', 'Entertainment'], ['tech', 'Phones and computers'], ['services', 'Services'], ['local', 'Local event or news'], ['jobs', 'A job'], ['property', 'A house, land or rent'], ['loans', 'A loan or credit'], ['other', 'Something else']];
 
+/** What the ad is about. A kind the admin has closed isn't offered; one that was chosen before says so. */
+function AboutField({ o, now, hint, set, need }: { o: Options; now: string; hint: string; set: (k: string) => void; need?: boolean }) {
+  const shut = o.about?.closed ?? [], open = ABOUT.filter(([k]) => !shut.includes(k));
+  return <Field label={`What is this ad about?${need ? ' *' : ''}`} hint={hint}><select value={now} required={need} onChange={e => set(e.target.value)}><option value="">Choose one</option>{open.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+    {now && !open.some(x => x[0] === now) ? <option value={now}>{(ABOUT.find(x => x[0] === now)?.[1] ?? now) + (shut.includes(now) ? ' (closed at the moment)' : '')}</option> : null}</select></Field>;
+}
+/** On the first step, while the admin asks it of every ad: it must not sit in a part that is folded or skipped. */
+export function AboutFirst({ now, set }: { now: string; set: (k: string) => void }) {
+  const q = useLoad(loadOptions, []);
+  return q.data?.about?.ask ? <AboutField o={q.data} now={now} need hint="Every ad needs this. Ads for jobs, property and loans go to everyone: they can't choose an age or a gender." set={set} /> : null;
+}
+
 /** Who it is for: age, women or men, devices and small areas, each only while LoopVib has it on. */
 export function PeoplePick({ o, p, set, bg, place }: { o: Options; p: People; set: (p: People) => void; bg?: MapBg | null; /** a circle or map area is chosen already */ place: boolean }) {
-  const s = (k: Part) => shows(o, k), limited = o.noAgeGender.includes(p.category);
+  const s = (k: Part) => shows(o, k), limited = o.noAgeGender.includes(p.category), ask = o.about?.ask === true;
   if (!s('age') && !s('gender') && !s('device') && !s('smallZones')) return null;
   const ages = Array.from({ length: 48 }, (_, i) => i + 18);
   return <div data-mscreen="PeoplePick">
     {s('age') || s('gender') ? <>
-      <Field label="What is this ad about?" hint="Needed when you choose an age or a gender. Ads for jobs, property and loans can't choose them."><select value={p.category} onChange={e => set({ ...p, category: e.target.value })}>
-        <option value="">Choose one</option>{ABOUT.map(([k, n]) => <option key={k} value={k}>{n}</option>)}{p.category && !ABOUT.some(x => x[0] === p.category) ? <option value={p.category}>{p.category}</option> : null}</select></Field>
+      {ask ? null : <AboutField o={o} now={p.category} hint="Needed when you choose an age or a gender. Ads for jobs, property and loans can't choose them." set={category => set({ ...p, category })} />}
       {limited ? null : <div className="grid2">
         {s('age') ? <><Field label="Age from"><select value={p.min} onChange={e => set({ ...p, min: +e.target.value, max: Math.max(p.max, +e.target.value) })}>{ages.map(a => <option key={a}>{a}</option>)}</select></Field>
           <Field label="Age up to"><select value={p.max} onChange={e => set({ ...p, max: +e.target.value, min: Math.min(p.min, +e.target.value) })}>{ages.map(a => <option key={a} value={a}>{a === 65 ? '65 and over' : a}</option>)}</select></Field></> : null}

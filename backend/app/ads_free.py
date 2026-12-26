@@ -209,11 +209,12 @@ def renew(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     from . import ad_hold as HOLD, ad_seen as SEEN, campaign_wizard as WZ
     from .ad_limits import person_open
     from .routes_advertisers import cmp_json, never_gambling, owned_campaign
+    from .ad_kinds import may_run
     a, _ = owned_campaign(db, u, cid); person_open(db, u); c = HOLD.locked(db, cid); v = kept(db, cid)
     if not is_free(c) or v.get("gift"): raise HTTPException(409, "Only a free ad can be run once more here")
     if c.status not in ("completed", "active", "approved") or c.end_at > M.now_ms(): raise HTTPException(409, "It can be run once more when it has ended")
     if v.get("renewed", 0) >= rules(db)["renewals"]: raise HTTPException(409, "This ad can't be run once more. Make a new one")
-    never_gambling(c); same = SEEN.same(db, c); now = M.now_ms(); c.start_at, c.end_at = now, now + (v.get("length") or DAY); sent(db, u, a, c, again=True)
+    never_gambling(c); may_run(db, c); same = SEEN.same(db, c); now = M.now_ms(); c.start_at, c.end_at = now, now + (v.get("length") or DAY); sent(db, u, a, c, again=True)
     if not same: c.status = "pending"
     c.review_note = ""; WZ.record(db, c, "renew", u.handle); audit(db, u.handle, "campaign.renew", cid); db.commit(); return cmp_json(c)
 
