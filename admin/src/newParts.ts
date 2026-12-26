@@ -18,7 +18,7 @@ export const NEW_PARTS: [string, string[]][] = [
   ['Posts and shops (26 Dec)', ['dubTracks', 'videoBuy', 'captionCheck', 'bestTime', 'shopWords', 'creditRepost', 'waTaps']],
   ['Posting to other apps (26 Dec)', ['crossPost', 'crossTelegram', 'crossInstagram', 'crossFacebook', 'crossThreads', 'crossYoutube', 'crossInbox', 'crossAccounts', 'crossNumbers', 'crossRivals', 'crossHide', 'crossMentions']],
   ['Papers, voices and languages (26 Dec)', ['papersTable', 'speechIndian', 'voiceIndian', 'voiceOwnPlace', 'translateIndian']],
-  ['Sharing to other apps (26 Dec)', ['shareApps', 'shareWhatsapp', 'shareInstagram', 'shareYoutube', 'shareSms', 'shareMail', 'shareOther']]];
+  ['Sharing to other apps (26 Dec)', ['shareApps', 'shareWhatsapp', 'shareInstagram', 'shareFacebook', 'shareYoutube', 'shareTelegram', 'shareX', 'shareSms', 'shareMail', 'shareOther']]];
 /** What else must be on before a switch does anything. */
 export const NEEDS: Record<string, string> = { autoRenew: 'savedPay', storyFinder: 'storyViewers', listenTogether: 'sounds', quizPolls: 'polls',
   myDayRings: 'myDayHabits', myDayGarden: 'myDayVibe', myDayRoutines: 'myDay', myDayFriend: 'myDay', myDayJars: 'myDay', jarTogether: 'myDayJars', myDayTimer: 'myDay', myDayHead: 'rji', myDayEnergy: 'rji', myDayBrief: 'rji', rajiParts: 'raji01', rajiOwnTasks: 'rjiScheduling',
@@ -26,7 +26,7 @@ export const NEEDS: Record<string, string> = { autoRenew: 'savedPay', storyFinde
   chatPlan: 'rji', shieldMore: 'rjiShield', voiceMode: 'voiceSearch', dubTracks: 'autoDub', elderCare: 'elderMode', skillPairs: 'skillSwap', capsulePair: 'vibeCapsule', captionCheck: 'captionLangs', shopWords: 'commentLink', creditRepost: 'reposts', waTaps: 'shortLinks', gameMaker: 'chatGames', pathStats: 'loopPaths', fairQueue: 'shopFlash', stockForecast: 'shop', spinView: 'shop', deckShare: 'flashcards',
   crossInbox: 'crossPost', crossTelegram: 'crossPost', crossInstagram: 'crossPost', crossFacebook: 'crossPost', crossThreads: 'crossPost', crossYoutube: 'crossPost',
   crossAccounts: 'crossPost', crossNumbers: 'crossPost', crossRivals: 'crossPost', crossHide: 'crossInbox', crossMentions: 'crossInbox', papersTable: 'rajiPaper', voiceOwnPlace: 'rjiStudio', translateIndian: 'translation',
-  shareWhatsapp: 'shareApps', shareInstagram: 'shareApps', shareYoutube: 'shareApps', shareSms: 'shareApps', shareMail: 'shareApps', shareOther: 'shareApps' };
+  shareWhatsapp: 'shareApps', shareInstagram: 'shareApps', shareFacebook: 'shareApps', shareYoutube: 'shareApps', shareTelegram: 'shareApps', shareX: 'shareApps', shareSms: 'shareApps', shareMail: 'shareApps', shareOther: 'shareApps' };
 export const allKeys = NEW_PARTS.flatMap(g => g[1]);
 export type Row = { id: string; switchOn: boolean; name?: string; purpose?: string; rule?: Rule; controls?: string[] };
 /** Waiting for a switch that is off, by name; null: nothing in the way. */

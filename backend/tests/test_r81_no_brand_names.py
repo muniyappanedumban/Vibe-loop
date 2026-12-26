@@ -45,8 +45,9 @@ OWN_ACCOUNT = {f: ("telegram", "instagram", "facebook", "youtube", "whatsapp") f
     "backend/app/cross_post.py", "backend/app/cross_more.py", "backend/app/cross_net.py", "backend/app/erase_extra.py", "backend/app/data/switch_lines.json", "backend/app/data/feature_inventory.json", "backend/app/i18n_packs/_app_strings.json")}
 OWN_ACCOUNT["backend/app/cross_net.py"] += ("reels", "messenger")      # words of the other side's interface, never shown
 # Owner's own words, 26 Dec 2026, about 21:10, to vibeloop2: "also  other platform based share and post also admin control based admin on off based only ..now its showing dfalult
-# instagram whatsapp and youtube we need admin control base users only add this also completly ..with RAJI 1.0 also". Only the three apps named there, only where sharing and RAJI name them.
-SHARE_LIST = {"mobile/src/lib/shareApps.ts": ("instagram", "whatsapp", "youtube"), "backend/app/rji_chat.py": ("instagram", "youtube", "whatsapp")}
+# instagram whatsapp and youtube we need admin control base users only add this also completly ..with RAJI 1.0 also". Asked on 27 Dec whether Facebook, Telegram and X
+# come into that list too, each with its own switch that starts OFF: "yes admin control on and off based". Only these apps, only where sharing and RAJI name them.
+SHARE_LIST = dict.fromkeys(("mobile/src/lib/shareApps.ts", "backend/app/rji_chat.py"), ("instagram", "whatsapp", "youtube", "facebook", "telegram", "twitter"))
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
 }
