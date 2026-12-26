@@ -92,6 +92,7 @@ import { stopNote, waitingStops } from './stopNote';
 import { SignInProblems } from './pages/SignInProblems';
 import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, requestCode, loginWithCode, SWITCHED_OFF, tryAllAgain, useLost } from './api';
 import { forgetLost } from './lostReads';
+import { PageGuard } from './PageGuard';
 import { tagLike, was } from './settingsTag';
 import { StaffGoogleButton } from './pages/StaffGoogle';
 import { limitRows } from './limitRows';
@@ -857,7 +858,7 @@ function MoneyNowCard({ m, fresh }: { m: MoneyNow; fresh?: ReactNode }) {
 }
 function Dashboard() {
   const ov = useApi<Overview>('/admin/overview');
-  const health = useApi<{ ok: boolean; db: string; version: string }>('/health');
+  const health = useApi<{ ok: boolean; version: string }>('/health');
   const may = useMay(); const kill = useApi<KV<{ on: boolean }>>(may('config.read') ? '/admin/kv/kill' : null);
   const audit = useApi<AuditRow[]>(may('audit.read') ? '/admin/audit?limit=5' : null);
   const act = useApi<{ series: { day: string; dau: number }[] }>(may('analytics.read') ? '/admin/analytics/active?days=7' : null);
@@ -3611,7 +3612,7 @@ function Console() {
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content" onInput={() => { typed.current = true; }}><LostLine held={held} openAgain={openAgain} />{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}<div className="pagehead">{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : <span />}<PageFresh reads={reads} /><div id={PAGE_ACTIONS_ID} className="row pageacts" /></div>{REPORT_PAGES.includes(slug) ? <p className="small muted reportnote">{REPORT_NOTE}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<Suspense fallback={<Card><p className="muted">Loading…</p></Card>}><ReadsCtx.Provider value={reads}><View key={afresh} /></ReadsCtx.Provider></Suspense><HiddenParts /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
+          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<PageGuard at={`${slug} ${afresh}`}><Suspense fallback={<Card><p className="muted">Loading…</p></Card>}><ReadsCtx.Provider value={reads}><View key={afresh} /></ReadsCtx.Provider></Suspense></PageGuard><HiddenParts /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
       {mp.data ? <ExportTray /> : null}
       {mp.data?.perms.includes('config.read') ? <FindHelper canTeach={mp.data.perms.includes('config.write')} page={k => { const p = PAGES.find(x => x[0] === k); return p && !HIDDEN_PAGES.includes(k) && !hid.includes(k) ? { name: p[1], place: n20 ? sectionOf(k).replace(/^\d+ /, '') : groupOf(k), locked: !can(k) } : null; }} /> : null}
