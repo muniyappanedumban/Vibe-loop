@@ -1,21 +1,14 @@
-// Reads many photos one after another in a small size, on this phone (Make space, features.spaceSaver). One drawing place for all of them, and each photo is let go before the next one comes.
+// Reads photos of this phone one after another in a small size (Make space, features.spaceSaver; colours from a photo). Any kind of photo the phone itself can open, also those of an iPhone. Each one is let go before the next comes.
 import { Platform } from 'react-native';
-import { readPhoto, topFirst, type Pixels } from '../lib/glBake';
+import { readPhoto, type Pixels } from '../lib/glBake';
 
-/** A photo of more points than this is left out: opening it could take all the memory of a small phone. */
-export const MOST_POINTS = 17_000_000;
-export type Reader = { read: (uri: string, w: number, h: number) => Promise<Pixels | null>; close: () => Promise<void> };
-const V = 'attribute vec2 p; varying vec2 uv; void main(){ uv=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }', F = 'precision highp float; varying vec2 uv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,uv).rgb,1.0); }';
-export async function photoReader(most: number): Promise<Reader> {
-  if (Platform.OS === 'web') return { read: (u, w, h) => readPhoto(u, w, h, most).catch(() => null), close: async () => {} };
-  const { GLView } = require('expo-gl'); const gl: any = await GLView.createContextAsync(), part = (type: number, src: string) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
-  const prog = gl.createProgram(); gl.attachShader(prog, part(gl.VERTEX_SHADER, V)); gl.attachShader(prog, part(gl.FRAGMENT_SHADER, F)); gl.linkProgram(prog); gl.useProgram(prog); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const at = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0); gl.uniform1i(gl.getUniformLocation(prog, 't'), 0);
-  const fb = gl.createFramebuffer(), side = Math.min(8192, Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096); const texture = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
-  return { close: async () => { try { await GLView.destroyContextAsync(gl); } catch { /* gone */ } },
-    async read(uri, w0, h0) {
-      if (!w0 || !h0 || Math.max(w0, h0) > side || w0 * h0 > MOST_POINTS) return null; const k = Math.min(1, most / Math.max(w0, h0)), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k)); while (gl.getError()) { /* an old fault is not this photo's */ }
-      const out = texture(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0); const src = texture();
-      try { gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, { localUri: uri }); gl.viewport(0, 0, w, h); gl.clearColor(1, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); const d = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.endFrameEXP?.(); return gl.getError() ? null : { d: topFirst(d, w, h), w, h }; }
-      catch { return null; } finally { gl.deleteTexture(src); gl.deleteTexture(out); await new Promise(r => setTimeout(r, 0)); }
-    } };
+/** A photo of more points than this is left out: opening it could take all the memory of the phone. */
+export const mostPoints = (os: string) => (os === 'ios' ? 50_000_000 : 17_000_000);
+const PLACE: Record<string, [number, number, number, number]> = { RGBA: [0, 1, 2, 4], RGBX: [0, 1, 2, 4], BGRA: [2, 1, 0, 4], BGRX: [2, 1, 0, 4], ARGB: [1, 2, 3, 4], XRGB: [1, 2, 3, 4], ABGR: [3, 2, 1, 4], XBGR: [3, 2, 1, 4], RGB: [0, 1, 2, 3], BGR: [2, 1, 0, 3] };
+/** The numbers of a picture in the order red, green, blue, however the phone keeps them. null when it can't be read. */
+export function inOrder(d: Uint8Array, w: number, h: number, kind: string): Uint8Array | null { const p = PLACE[kind]; if (!p || d.length < w * h * p[3]) return null; if (kind === 'RGBA') return d; const o = new Uint8Array(w * h * 4), [r, g, b, n] = p; for (let i = 0, j = 0; j < o.length; i += n, j += 4) { o[j] = d[i + r]; o[j + 1] = d[i + g]; o[j + 2] = d[i + b]; o[j + 3] = 255; } return o; }
+export async function smallPhoto(uri: string, w0: number, h0: number, most: number): Promise<Pixels | null> {
+  if (Platform.OS === 'web') return readPhoto(uri, w0, h0, most).catch(() => null); if (!uri.startsWith('file:') || !w0 || !h0 || w0 * h0 > mostPoints(Platform.OS)) return null; let big: any = null, one: any = null;
+  try { const { loadImage } = require('react-native-nitro-image'); big = await loadImage({ filePath: uri }); const k = Math.min(1, most / Math.max(big.width, big.height)), w = Math.max(1, Math.round(big.width * k)), h = Math.max(1, Math.round(big.height * k)); one = await big.resizeAsync(w, h); const r = await one.toRawPixelDataAsync(), d = inOrder(new Uint8Array(r.buffer), r.width, r.height, r.pixelFormat); return d ? { d, w: r.width, h: r.height } : null; }
+  catch { return null; } finally { for (const x of [one, big]) try { x?.dispose?.(); } catch { /* gone */ } }
 }

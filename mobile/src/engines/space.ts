@@ -14,10 +14,11 @@ export function marksOf(d: ArrayLike<number>, w: number, h: number): Marks {
   const l = (i: number) => 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2], at: { range: number; edge: number }[] = []; for (let by = 1; by + 9 < h; by += 8) for (let bx = 1; bx + 9 < w; bx += 8) { let lo = 255, hi = 0, e = 0; for (let y = by; y < by + 8; y++) for (let x = bx; x < bx + 8; x++) { const i = y * w + x, c = l(i), v = Math.max(Math.abs(2 * c - l(i - 1) - l(i + 1)), Math.abs(2 * c - l(i - w) - l(i + w))); if (c < lo) lo = c; if (c > hi) hi = c; if (v > e) e = v; } at.push({ range: hi - lo, edge: e }); }
   const big = at.reduce((a, b) => Math.max(a, b.range), 0), strong = at.filter(b => b.range >= Math.max(28, big * 0.4)).map(b => b.edge / b.range).sort((a, b) => a - b); return { print, sharp: strong.length < 3 ? 1 : Math.round(strong[Math.floor(strong.length * 0.7)] * 100) / 100, light: Math.round(m), flat: Math.round(spread * 10) / 10 };
 }
-/** How much two photos differ: 0 the same, 1 nothing in common. The hand may have moved a little between them. */
-export function apart(a: string, b: string): number {
-  const p = [...a].map(c => parseInt(c, 16)), q = [...b].map(c => parseInt(c, 16)); let best = -1; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { let n = 0, x = 0, y = 0, xx = 0, yy = 0, xy = 0; for (let j = Math.max(0, dy); j < SIDE + Math.min(0, dy); j++) for (let i = Math.max(0, dx); i < SIDE + Math.min(0, dx); i++) { const u = p[j * SIDE + i], v = q[(j - dy) * SIDE + i - dx]; n++; x += u; y += v; xx += u * u; yy += v * v; xy += u * v; } const c = (n * xy - x * y) / (Math.sqrt((n * xx - x * x) * (n * yy - y * y)) || 1); if (c > best) best = c; } return Math.round((1 - best) * 1000) / 1000;
-}
+/** The tiny picture as numbers. The last few thousand are remembered: each is compared many times. */
+const known = new Map<string, Float32Array>(); const nums = (a: string) => { let v = known.get(a); if (!v) { if (known.size > 4000) known.clear(); v = Float32Array.from(a, c => parseInt(c, 16)); known.set(a, v); } return v; };
+const likeness = (p: Float32Array, q: Float32Array, dx: number, dy: number) => { let n = 0, x = 0, y = 0, xx = 0, yy = 0, xy = 0; for (let j = Math.max(0, dy); j < SIDE + Math.min(0, dy); j++) for (let i = Math.max(0, dx); i < SIDE + Math.min(0, dx); i++) { const u = p[j * SIDE + i], v = q[(j - dy) * SIDE + i - dx]; n++; x += u; y += v; xx += u * u; yy += v * v; xy += u * v; } return (n * xy - x * y) / (Math.sqrt((n * xx - x * x) * (n * yy - y * y)) || 1); };
+/** How much two photos differ: 0 the same, 1 nothing in common. The hand may have moved a little between them; two that have nothing in common are not looked at more closely. */
+export function apart(a: string, b: string): number { const p = nums(a), q = nums(b); let best = likeness(p, q, 0, 0); if (best > 0.3) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) best = Math.max(best, likeness(p, q, dx, dy)); return Math.round((1 - best) * 1000) / 1000; }
 export type Group = { kind: 'same'; keep: string; rest: string[] };
 /** Photos taken within `minutes` of each other that look alike: the sharpest, best lit one stays. */
 export function alike(shots: Shot[], marks: Record<string, Marks | undefined>, minutes = 10, most = 0.18): Group[] {
@@ -41,3 +42,11 @@ export function find(shots: Shot[], marks: Record<string, Marks | undefined>, ma
 export const bytesOf = (s: Shot) => s.bytes ?? (s.video ? Math.round((s.sec ?? 0) * Math.max(0.35, s.w * s.h / 1e6 * 0.9) * 1e6) : Math.round(s.w * s.h * 0.28));
 export const total = (ids: Iterable<string>, by: Map<string, Shot>) => { let n = 0; for (const i of ids) { const s = by.get(i); if (s) n += bytesOf(s); } return n; };
 export const size = (b: number) => b >= 1e9 ? { n: Math.round(b / 1e8) / 10, u: 'GB' as const } : { n: b >= 1e6 ? Math.round(b / 1e6) : Math.max(b > 0 ? 0.1 : 0, Math.round(b / 1e5) / 10), u: 'MB' as const };
+export type Loose = { uri: string; name: string; ms: number; bytes: number };
+/** Every file name that a waiting message, a draft or anything else kept by the app still speaks of. */
+export function namesIn(kept: (string | null | undefined)[]): Set<string> { const out = new Set<string>(); for (const v of kept) for (const m of (v ?? '').matchAll(/[^\s"'\\/?#&=<>]+\.[A-Za-z0-9]{2,5}(?![A-Za-z0-9])/g)) { out.add(m[0]); try { out.add(decodeURIComponent(m[0])); } catch { /* not written that way */ } } return out; }
+/** The app's own files that nobody needs any more: older than a day, and no message, draft or upload speaks of them. */
+export const leftovers = (files: Loose[], named: Set<string>, now: number) => files.filter(f => f.ms > 0 && now - f.ms > 86_400_000 && f.bytes > 0 && !named.has(f.name));
+/** What is remembered of a photo, short: tiny picture, sharpness, light, flatness, size. */
+export const packMarks = (m: Marks, bytes?: number) => [m.print, m.sharp, m.light, m.flat, bytes ?? 0].join('|');
+export function readMarks(v: unknown): { m: Marks; bytes?: number } | null { const p = typeof v === 'string' ? v.split('|') : []; if (p.length !== 5 || !/^[0-9a-f]{144}$/.test(p[0]) || p.slice(1).some(x => !isFinite(Number(x)))) return null; return { m: { print: p[0], sharp: Number(p[1]), light: Number(p[2]), flat: Number(p[3]) }, bytes: Number(p[4]) || undefined }; }
