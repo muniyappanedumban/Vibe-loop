@@ -110,10 +110,12 @@ def things(props, d, mv):
     if "laptop" in props: out += [box([0, top + .06, 4.75], [3.3, .12, 2.2], "#C9CCD4"), box([0, top + 1.12, 6.12], [3.3, 2.1, .10], "#C9CCD4", .22)]
     if "sheet" in props: out += [box([-.25, top + .02, 4.6], [2.1, .03, 2.9], "#FBF8F0")]
     if "board" in props: y = d["J"][5][1] - .3; out += [box([8.3, y, -1.2], [6.6, 4.9, .22], "#F4F3EE"), box([8.3, y + 2.55, -1.2], [6.8, .2, .34], dark), box([8.3, y - 2.55, -1.2], [6.8, .2, .34], dark)] + [box([8.3 + s, (y - 2.5) / 2, -1.2], [.22, y - 2.5, .22], dark) for s in (-2.6, 2.6)]
-    if "sticks" in props:
-        for q, c in (("l", "#E0A63C"), ("r", "#C4452F")):
-            i, j = BONES.index("hand_" + q), BONES.index("index_01_" + q); o = box([0, 0, 0], [.24, .24, 4.0], c); o.location = (0, 0, 0); h = bpy.data.objects.new("hold", None); bpy.context.scene.collection.objects.link(h); o.parent = h; r = bpy.data.objects["bones"]; h.parent = r; h.parent_type = "BONE"; h.parent_bone = BONES[j]
-            k, p = d["J"][j], d["J"][BONES.index("pinky_01_" + q)]; way = (k - p) / np.linalg.norm(k - p); mid = (k + p) / 2 + way * 1.1 + np.array([0, -.35, 0]); w = C @ way; h.matrix_world = Matrix.Translation(Vector(C @ mid * M)) @ Vector((0, 1, 0)).rotation_difference(Vector(w)).to_matrix().to_4x4(); out.append(o)
+    for q, c in (("l", "#E0A63C"), ("r", "#C4452F")) if "sticks" in props else ():      # in the fist, across the palm, frame by frame, as hold1() of g_move.js lays them
+        h, m, a = (BONES.index(b + q) for b in ("hand_", "middle_01_", "index_01_")); J = d["J"]; u = lambda v: v / np.linalg.norm(v); way = u(J[m] - J[h]); n = np.cross(way, J[a] - J[BONES.index("pinky_01_" + q)]); n = -n if n[1] > 0 else n; palm0 = u(n - way * (n @ way)); o = box([0, 0, 0], [.24, 4, .24], c); o.rotation_mode = "QUATERNION"; out.append(o); last = None
+        for t, f in enumerate(mv["frames"]):
+            H, mid = np.array(f["X"][h]), np.array(f["X"][m]); palm = np.array(f["R"][h]).reshape(3, 3) @ palm0; w = u(mid - H); y = np.cross(palm, w); y = u(y) * (1 if y[1] * .6 + y[2] >= 0 else -1); x = u(np.cross(y, [0, 1, 0] if abs(y[1]) < .9 else [1, 0, 0])); R = np.stack([x, y, np.cross(x, y)], 1); r = Matrix((C @ R @ C.T).tolist()).to_quaternion()
+            if last is not None and r.dot(last) < 0: r.negate()
+            last = r.copy(); o.location = C @ (mid - w * .12 + palm * .30 + y * 1.3) * M; o.rotation_quaternion = r; o.keyframe_insert("location", frame=t + 1); o.keyframe_insert("rotation_quaternion", frame=t + 1)
     return out
 
 
