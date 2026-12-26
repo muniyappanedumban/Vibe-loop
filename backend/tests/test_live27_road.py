@@ -53,13 +53,47 @@ def test_ways_and_busy_hours(lift, on, monkeypatch):      # noqa: F811
     for k in ("wayTogether", "fareWave"): KEYS.add(k); on.add(k)
     try:
         t = trip(lift, seats=3); find = lambda: ok(lift.c.post("/lift/search", headers=lift.u, json={"from": MID, "to": B, "service": "way", "laterAt": t["leaveAt"]}))["people"][0]
-        w = find()["way"]; assert 1 < len(w["line"]) <= 24 and 0 < w["a"] < w["b"] <= len(w["line"]) - 1 and all(round(v, 2) == v for p in w["line"] for v in p)      # a kilometre, never the door
+        assert "way" not in find()      # a straight way has only its two ends: nothing may be shown
+        with SessionLocal() as db: r = db.get(F.T, t["id"]); (y, x), (y2, x2) = r.line[0], r.line[-1]; r.line = [[y + (y2 - y) * i / 60, x + (x2 - x) * i / 60] for i in range(61)]; far = F.metres(y, x, y2, x2); db.commit()
+        w = find().get("way")
+        assert far > 14_000 and 1 < len(w["line"]) <= 24 and 0 <= w["a"] < w["b"] <= len(w["line"]) - 1 and all(F.metres(*p, *e) >= 2000 for p in w["line"] for e in ((y, x), (y2, x2)))
+        from app import feature_center as FC
+        now = FC.may; monkeypatch.setattr(FC, "may", lambda db, u, k, *a, **kw: False if k == "wayTogether" and u.id == lift.did else now(db, u, k, *a, **kw)); assert "way" not in find(); monkeypatch.setattr(FC, "may", now)      # the driver has it off: nobody sees their way
         on.discard("wayTogether"); assert "way" not in find()
         monkeypatch.setattr(LR, "busy_pct", lambda db, now=None: 20 if ((now or M.now_ms()) - M.now_ms()) < 90 * 60_000 else 0); monkeypatch.setitem(BASE["features"], "liftSurge", True)
         look = lambda: ok(lift.c.get("/lift/busy", headers=lift.u, params={"lat": A["lat"], "lng": A["lng"]}))
         r = look(); assert r["pct"] == 20 and r["next"] == [20, 20] + [0] * 11
         on.discard("fareWave"); assert look() == {"pct": 20}
     finally: KEYS.difference_update({"wayTogether", "fareWave"})
+
+
+def _drive(home, away, driver="d1", n=119):
+    import types
+    line = [[home[0] + (away[0] - home[0]) * i / n, home[1] + (away[1] - home[1]) * i / n] for i in range(n + 1)]; return types.SimpleNamespace(driver_id=driver, line=line)
+def _ask(a, b): return F.SearchIn(**{"from": {"lat": a[0], "lng": a[1]}, "to": {"lat": b[0], "lng": b[1]}})
+
+
+def test_a_drivers_home_is_not_in_the_way():
+    """Somebody who asks many times, for every drive of one driver, and looks for the start."""
+    import math, random, statistics
+    R = random.Random(27); off = []
+    for k in range(40):
+        home = (R.uniform(9, 27), R.uniform(74, 85)); ways = []
+        for q in range(6):      # six drives from one home, in all directions; the last ones come back to it
+            turn = R.random() * math.tau; away = (home[0] + .4 * math.sin(turn), home[1] + .4 * math.cos(turn)); t = _drive(home, away, f"d{k}"); t.line = t.line if q < 4 else t.line[::-1]
+            w = F._rough_way(t, _ask(t.line[20], t.line[-20]))["way"]; assert all(F.metres(*p, *e) >= 2000 for p in w["line"] for e in (t.line[0], t.line[-1])); ways.append(w["line"] if q < 4 else w["line"][::-1])
+        # the best guess: the place from which the first shown points are all equally far
+        first = [w[0] for w in ways]; c = min(((home[0] + i * .002, home[1] + j * .002) for i in range(-20, 21) for j in range(-20, 21)), key=lambda c: statistics.pvariance([F.metres(*c, *p) for p in first])); off.append(F.metres(*c, *home))
+    assert statistics.median(off) > 500 and sum(o < 100 for o in off) <= 4, sorted(off)
+
+
+def test_asking_again_says_nothing_more():
+    """a and b come from the shown line alone: another hidden door in the same square kilometre gives the same answers to every question."""
+    import random
+    R = random.Random(3); home, other, away = (12.1212, 78.1561), (12.1178, 78.1634), (12.6, 78.5); one = _drive(home, away); two = _drive(home, away); two.line = [list(other)] + two.line[1:]      # only the door is another one
+    for _ in range(300):
+        q = _ask((R.uniform(12.0, 12.6), R.uniform(78.0, 78.5)), (R.uniform(12.0, 12.6), R.uniform(78.0, 78.5))); assert F._rough_way(one, q) == F._rough_way(two, q)
+    q = _ask(home, away); w = F._rough_way(one, q)["way"]; assert w["a"] == 0 and w["b"] == len(w["line"]) - 1      # a pick up in the hidden part is put at the first shown point
 
 
 def test_all_off(): assert all(META[k]["default"] is False if "default" in META[k] else True for k in ("chatCinema", "nightOut", "touchSync", "wayTogether", "fareWave", "findEachOther", "riderHud"))

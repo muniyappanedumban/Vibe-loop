@@ -36,7 +36,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, KeyboardAvoidingView, View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput, LayoutAnimation } from 'react-native';
 import { useMotion } from '../../lib/motion';
 import { DUR } from '../../theme/motionTokens';
-import { loudest } from '../speakerRule';
+import { loudest, tableSpeaker } from '../speakerRule';
 import { CAvatar } from '../ui';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession } from '../../lib/api';
@@ -262,11 +262,11 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const extras = useCallExtras(); const [tall, setTall] = useState(44); const layer = phase === 'in' && (extras.chat || !!extras.emoji); const hiddenIds = useVaultForCounts();
   useSayCaller(phase === 'ring', { name: prm.from?.name, media, group: prm.title || 'Group', hidden: !hiddenIds || hiddenIds.includes(prm.convId) });
   const [barH, setBarH] = useState(66); const over = 48 + barH + 12;   // the buttons take one row or two: the chat, the host's panel and my picture stay above them
-  const reflowOn = useMotion('hush.r72_hush_calls_tile_reflow'); const outlineOn = useMotion('hush.r72_hush_calls_active_speaker_outline'); const [speaking, setSpeaking] = useState<string | null>(null);
+  const reflowOn = useMotion('hush.r72_hush_calls_tile_reflow'); const outlineOn = useMotion('hush.r72_hush_calls_active_speaker_outline'); const [speaking, setSpeaking] = useState<string | null>(null), [atTable, setAtTable] = useState<{ by: string | null; sure: boolean }>({ by: null, sure: false });
   useEffect(() => { if (reflowOn) LayoutAnimation.configureNext(LayoutAnimation.create(DUR.base, 'easeInEaseOut', 'opacity')); }, [others.length]);
-  useEffect(() => { if (!(outlineOn || table) || onSfu) { setSpeaking(null); return; } let live = true;
-    const t = setInterval(async () => { const lv: [string, number][] = []; for (const [pid, x] of peers.current) { try { const st = await x.pc.getStats(); st.forEach((r: any) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && typeof r.audioLevel === 'number') lv.push([pid, r.audioLevel]); }); } catch {} }
-      if (live) setSpeaking(loudest(lv)); }, 600); return () => { live = false; clearInterval(t); }; }, [outlineOn, table, onSfu]);
+  useEffect(() => { if (!(outlineOn || table) || onSfu) { setSpeaking(null); setAtTable({ by: null, sure: false }); return; } let live = true;
+    const t = setInterval(async () => { const lv: [string, number][] = []; let own: number | null = null; for (const [pid, x] of peers.current) { try { const st = await x.pc.getStats(); st.forEach((r: any) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && typeof r.audioLevel === 'number') lv.push([pid, r.audioLevel]); if (r.type === 'media-source' && r.kind === 'audio' && typeof r.audioLevel === 'number') own = Math.max(own ?? 0, r.audioLevel); }); } catch {} }
+      if (live) { setSpeaking(loudest(lv)); if (table && me) setAtTable(tableSpeaker(lv, me, own, mutedRef.current)); } }, 600); return () => { live = false; clearInterval(t); }; }, [outlineOn, table, onSfu, me]);
   const winH = useWindowDimensions().height; const Look: any = line ? CallLook : React.Fragment;
   const helpNow = <GroupCallHelp key="help" hide={mini || hostOpen || chatOpen} over={phase === 'ended'} callId={callId.current} live={phase === 'in'} muted={muted} seats={seats} me={me ?? ''} peers={peers} direct={!onSfu} busy={sharing} secs={secs} leave={() => leave()} bottom={over + (layer ? tall + 10 : 0) + 8} />;      // Handy answers (OFF)
   if (mini) { const lead = others.find(x => x.id === speaking) ?? others[0], pic = lead && media === 'video' && callVideoWorks ? peers.current.get(lead.id) : null;
@@ -290,7 +290,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       {phase === 'in' && blockedHere.length ? <Text style={gs.err} accessibilityLiveRegion="polite">{$t('app.chat.screens.GroupCall.blocked_here', 'You blocked {names}. They can still see and hear you in this group call.').replace('{names}', blockedHere.map(p => p.name).join(', '))}</Text> : null}
       {phase === 'ring' && extras.effects && prm.from ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: vsp(150) }}><CallRings on><CAvatar name={prm.from.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} h={(prm.from as any).hue ?? 190} size={110} uri={(prm.from as any).avatar} /></CallRings></View> : <ScrollView keyboardShouldPersistTaps="handled" style={line ? { marginBottom: over + (layer ? tall + 10 : 0) } : undefined} contentContainerStyle={gs.grid}>
         {tableOn && !onSfu && phase === 'in' && me ? <CallPress onPress={() => setTable(x => !x)} accessibilityRole="button" accessibilityState={{ selected: table }} style={gs.again}><Text style={gs.againT}>{table ? $t('app.chat.screens.GroupCall.tiles', 'Show the tiles') : $t('app.chat.screens.GroupCall.table', 'Sit at a round table')}</Text></CallPress> : null}
-        {tableOn && table && !onSfu && phase === 'in' && me ? <RoundTable people={people} me={me} by={speaking} peers={peers} />
+        {tableOn && table && !onSfu && phase === 'in' && me ? <RoundTable people={people} me={me} by={atTable.by} sure={atTable.sure} peers={peers} />
           : roomOn && !onSfu && phase === 'in' && me ? <RoomStage people={people} me={me} peers={peers} muted={muted} hand={hand} stage={stage} host={!!room?.host} micAllowed={may.mic} onMine={toggleMute} onHand={raise} onMute={id => hostDo('PUT', `/perms/${id}`, { mic: room?.perms?.[id]?.mic === false })} onStage={(id, on) => setStageTo({ on: true, speakers: on ? [...stage.speakers, id] : stage.speakers.filter(i => i !== id) })} say={setNote} tick={tick} />
           : onSfu ? shown.map(x => { const sp = sfuPeers.find(p => p.id === x.id); const ms = sp?.screen ?? sp?.video;
           return <Pressable key={x.id} {...grow(x.id)} style={[gs.tile, big === x.id && gs.big]} accessible accessibilityLabel={`${x.name}${sp?.muted ? ', muted' : ''}${sp?.screen ? ', sharing screen' : ''}`}>

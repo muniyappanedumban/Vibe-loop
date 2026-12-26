@@ -24,7 +24,7 @@ ENGINES = [
     ("beatRain", "rain", "glow", "normal", [], "Beat the rain", "A person says what falls and how long the way is. The app says how much longer it takes, and when. It is no forecast."),
     ("brightWay", "bright", "glow", "normal", ["travel", "travelMap", "travelRoute", "streetIssues"], "The way with working lights", "Ways to a place, with the broken street lights people of the town reported on them. Other lights are not known."),
     ("riderHud", "hud", "glow", "normal", ["travel", "travelMap", "travelRoute"], "Next turn on the road", "The next turn of a way in big letters on a drawn road, following the person's place while the page is open."),
-    ("wayTogether", "same", "glow", "normal", ["lift"], "Ways that run together", "Found own-way drops as lines, with the part a person would ride along. The lines are rough, about a kilometre."),
+    ("wayTogether", "same", "glow", "normal", ["lift"], "Ways that run together", "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."),
     ("fareWave", "wave", "glow", "normal", ["lift", "liftSurge"], "Busy hours as a wave", "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."),
 ]
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)

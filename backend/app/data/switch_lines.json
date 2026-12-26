@@ -6334,6 +6334,6 @@
   "beatRain": {"name": "Beat the rain", "line": "A person says what falls and how long the way is. The app says how much longer it takes, and when. It is no forecast."},
   "brightWay": {"name": "The way with working lights", "line": "Ways to a place, with the broken street lights people of the town reported on them. Other lights are not known."},
   "riderHud": {"name": "Next turn on the road", "line": "The next turn of a way in big letters on a drawn road, following the person's place while the page is open."},
-  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. The lines are rough, about a kilometre."},
+  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."},
   "fareWave": {"name": "Busy hours as a wave", "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."}
 }
