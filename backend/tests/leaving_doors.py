@@ -137,7 +137,7 @@ KEPT = {
     "the caller's own account, joining fee and plan (join_fee.py, routes_money.py, vibeloop5): no other person is read or named": ["GET /me/join/access", "POST /me/join/pay"],
     "my own work and the institution I ask for (employees.py, institutions.py, vibeloop9): the one name is the caller's own, or the name of the place": ["GET /me/work", "POST /me/work/{eid}/yes", "POST /institutions"],
     "a collection played in order (glow_library.py, vibeloop7): _visible leaves out posts of people who left, are suspended or blocked before posts_json gets them": ["GET /collections/{cid}/playlist"],
-    "the posts of one saved collection (routes_micro.collection_posts, vibeloop8): the same _visible runs before posts_json": ["GET /collections/{cid}/posts"],
+    "one's own earnings of a month as a file (routes_books._to_read, vibeloop5): it names only the person who asks": ["GET /me/earnings/statement"],
     "listen together (more_chat.py, vibeloop5): only for people of that chat; _listen asks gone_for before it names who is listening, and who added a song is an id. The scan reaches publish_msg through get_conv's own calls": [
         "GET /conv/{cid}/listen", "POST /conv/{cid}/listen"],
     "all my chat files (more_chat.py, vibeloop5): only files of chats the caller is in now; the one name is the chat's title, as the chat list shows it (chats stay for the other side); who sent a file is an id": [
