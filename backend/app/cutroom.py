@@ -50,10 +50,11 @@ class JobIn(BaseModel):
     music: MusicIn | None = None; voiceOver: VoiceIn | None = None; keepOriginal: bool = True; duck: bool = True
     originalVolume: float = Field(default=1.0, ge=0, le=1.5)      # RA2: the clips' own sound, beside the music and the voice
     # ONE LIST 579 (admin switch features.cutroomLooks, OFF): what happens between two clips, and the shape of the video.
-    transition: Literal["none", "fade", "black", "slide", "wipe"] = "none"; shape: Literal["9:16", "1:1", "16:9"] = "9:16"
+    transition: Literal["none", "fade", "black", "slide", "wipe", "punch", "whip", "flash", "split"] = "none"; shape: Literal["9:16", "1:1", "16:9"] = "9:16"
 
 
-XFADE = {"fade": "fade", "black": "fadeblack", "slide": "slideleft", "wipe": "wiperight"}
+XFADE = {"fade": "fade", "black": "fadeblack", "slide": "slideleft", "wipe": "wiperight", "punch": "zoomin", "whip": "smoothleft", "flash": "fadewhite", "split": "hlslice"}
+BEAT_CUTS, BEAT_SEC = ("punch", "whip", "flash", "split"), 0.2      # features.beatCuts (OFF): quick ones, made for a cut on the drum
 SHAPES = {"9:16": (720, 1280), "1:1": (720, 720), "16:9": (1280, 720)}
 XFADE_SEC = 0.5
 
@@ -87,7 +88,8 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing is switched off right now")
     from .ai_stop import refuse
     refuse(db)
-    if (b.transition != "none" or b.shape != "9:16") and not feature(db, u, "cutroomLooks"): raise HTTPException(403, "Transitions and video shapes are switched off")
+    if b.transition in BEAT_CUTS and not feature(db, u, "beatCuts"): raise HTTPException(403, "These cuts are switched off")
+    if ((b.transition != "none" and b.transition not in BEAT_CUTS) or b.shape != "9:16") and not feature(db, u, "cutroomLooks"): raise HTTPException(403, "Transitions and video shapes are switched off")
     total = 0.0
     for c in b.clips:
         mf = db.get(M.MediaFile, c.mediaUrl.split("/")[-1].split(".")[0])
@@ -181,7 +183,7 @@ def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, spe
     A transition needs every end; picture and sound of a clip are made exactly that long, or the next one would start at the wrong moment."""
     w, h = SHAPES[shape]; lens = [e - s if e else None for _, s, e, _ in inputs]
     if transition != "none" and any(not n or n <= 0 for n in lens): raise ValueError("A clip's length isn't known")
-    over = min([XFADE_SEC, *(n / 3 for n in lens)]) if transition != "none" else 0.0      # a very short clip isn't all transition
+    over = min([BEAT_SEC if transition in BEAT_CUTS else XFADE_SEC, *(n / 3 for n in lens)]) if transition != "none" else 0.0      # a very short clip isn't all transition
     from .render import FFMPEG, atempo
     cmd = [FFMPEG or "ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]   # pure: never a None in the list; whoever runs it checks FFMPEG first
     for p, _, _, _ in inputs: cmd += ["-i", p]

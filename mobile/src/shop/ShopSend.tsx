@@ -13,10 +13,11 @@ import { openMapApp } from '../lib/openMapApp';
 import { C, S, T } from '../theme/tokens';
 import { far } from './driver';
 import { aboutDays, choices, clean, fits, proofs, stops, type Counter, type Found, type Send } from './send';
+import { date, dateTime } from '../lib/locale';
 
 const K = 'app.shop.Send.';
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-const dayTime = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const day = (t: number) => date(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const dayTime = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const gap = { marginBottom: S.sm }, line = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm } as const;
 
 export function ShopSend({ route }: any) {

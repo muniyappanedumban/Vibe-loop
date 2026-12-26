@@ -6,7 +6,9 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { ruleForm, ruleOf, ruleProblem, type Rule, type RuleForm } from '../payoutTaxModel';
 import { codeWord } from '../plainWords';
+import { RuleFields, TaxHanded } from './PayoutTax';
 
 type Gst = { enabled: boolean; on: boolean; gstin: string; stateCode: string; rateBps: number; legalName: string; gstLegalName: string; address: string };
 type Sum = { gross: number; taxable: number; cgst: number; sgst: number; igst: number; count: number };
@@ -29,11 +31,11 @@ function Details() {
   };
   return <Gate rs={[r]}>{() => {
     const g = r.data!; const x = { ...g, ...edit }; const rate = edit.rate ?? String(g.rateBps / 100); const n = Number(rate);
-    const bad = (x.gstin.trim() !== '' && !/^\d{2}[A-Z0-9]{13}$/i.test(x.gstin.trim())) || rate.trim() === '' || !(n >= 0 && n <= 28) || x.gstLegalName.trim().length < 2;
+    const bad = (x.gstin.trim() !== '' && !/^\d{2}[A-Z0-9]{13}$/i.test(x.gstin.trim())) || rate.trim() === '' || !(n >= 0 && n <= 40) || x.gstLegalName.trim().length < 2;
     return <Card title="GST details" extra={<Pill tone={g.on ? 'mint' : 'amber'}>{g.on ? 'GST is charged' : 'GST is off'}</Pill>}>
       <div className="fgrid">
         <label><small>GSTIN</small><input maxLength={15} value={x.gstin} onChange={e => setEdit({ ...edit, gstin: e.target.value })} /></label>
-        <label><small>Rate in %</small><input type="number" min={0} max={28} step={0.5} value={rate} onChange={e => setEdit({ ...edit, rate: e.target.value })} /></label>
+        <label><small>Rate in %</small><input type="number" min={0} max={40} step={0.5} value={rate} onChange={e => setEdit({ ...edit, rate: e.target.value })} /></label>
         <label><small>Registered name on invoices</small><input maxLength={160} value={x.gstLegalName} onChange={e => setEdit({ ...edit, gstLegalName: e.target.value })} /></label>
         <label><small>Address, ending with the PIN code</small><input maxLength={300} value={x.address} onChange={e => setEdit({ ...edit, address: e.target.value })} /></label></div>
       <div className="row mt"><Toggle on={x.enabled} onClick={() => setEdit({ ...edit, enabled: !x.enabled })} label="Charge GST" /><span className="small">Charge GST</span>
@@ -73,17 +75,18 @@ function Invoices() {
         <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => open?.id === i.id ? setOpen(null) : run(async () => setOpen(await api<Full>(`/admin/ads/invoices/${i.id}`)))}>{open?.id === i.id ? 'Close' : 'Buyer'}</button></td></tr>)}</tbody></table>{r.data!.invoices.length >= 500 ? <p className="muted small">Only the newest 500 are shown. Choose a month to see the others.</p> : null}</div>}</Gate></Card>;
 }
 
-type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[]; rateBps?: Record<string, number>; names?: Record<string, string> };
+type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[]; rateBps?: Record<string, number>; names?: Record<string, string>; /** creators' payouts; shown while the switch payoutTax is on */ payout?: Partial<Rule>; payoutOn?: boolean };
 const RATES = [0, 500, 1200, 1800, 2800, 4000];
 /** Owner decision 2: SAC per category, TDS/TCS and promo credit booking (tax_rules.py, switch taxRules). Nothing is preset: values come from the CA. */
 function TaxRules() {
-  const { Card, Gate } = KIT; const r = useApi<Rules>('/admin/finance/tax-rules'); const [e, setE] = useState<Partial<Rules> & { tds?: string; tcs?: string; reason?: string }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const { Card, Gate } = KIT; const r = useApi<Rules>('/admin/finance/tax-rules'); const [e, setE] = useState<Partial<Rules> & { tds?: string; tcs?: string; reason?: string; pay?: RuleForm }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   return <Gate rs={[r]}>{() => {
     const g = r.data!; const sac = { ...g.sac, ...(e.sac ?? {}) }; const rates = e.rateBps ?? g.rateBps ?? {}; const called = (c: string) => g.names?.[c] ?? word(c); const pct = (v: number | null) => v === null ? '' : String(v / 100);
     const tds = e.tds ?? pct(g.tdsBps), tcs = e.tcs ?? pct(g.tcsBps); const bps = (v: string) => v.trim() === '' ? null : Math.round(Number(v) * 100);
     const bad = Object.values(sac).some(v => v && !/^99\d{4}$/.test(v)) || [tds, tcs].some(v => v.trim() !== '' && !(Number(v) >= 0 && Number(v) <= 30)) || (e.reason ?? '').trim().length < 5;
+    const pay = e.pay ?? ruleForm(g.payout), ca = e.caReference ?? g.caReference, payBad = g.payoutOn ? ruleProblem(pay, ca) : '';
     const save = async () => { setBusy(true); setMsg('');
-      try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, rateBps: rates, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: e.caReference ?? g.caReference, reason: e.reason } });
+      try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, rateBps: rates, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: ca, ...(g.payoutOn ? { payout: ruleOf(pay) } : {}), reason: e.reason } });
         setE({}); setMsg(res?.approvalRequired ? 'Sent for approval: a second finance person must approve it' : 'Saved successfully.'); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
     return <Card title="Tax rules (from your CA)">
       <p className="small">One line for each kind of payment. No rate chosen: the one GST rate above counts. No SAC: none is printed. Nothing is guessed.</p>
@@ -91,12 +94,13 @@ function TaxRules() {
         <td><select aria-label={`GST rate: ${called(c)}`} value={rates[c] ?? ''} onChange={ev => { const n = { ...rates }; if (ev.target.value === '') delete n[c]; else n[c] = Number(ev.target.value); setE({ ...e, rateBps: n }); }}><option value="">The one rate</option>{RATES.map(r => <option key={r} value={r}>{r / 100}%</option>)}</select></td>
         <td><input aria-label={`SAC: ${called(c)}`} maxLength={6} style={{ width: 90 }} value={sac[c] ?? ''} placeholder="99xxxx" onChange={ev => setE({ ...e, sac: { ...(e.sac ?? {}), [c]: ev.target.value.trim() } })} /></td></tr>)}</tbody></table>
       <div className="fgrid mt">
-        <label><small>TDS in %</small><input type="number" min={0} max={30} step={0.1} value={tds} onChange={ev => setE({ ...e, tds: ev.target.value })} /></label>
-        <label><small>TCS in %</small><input type="number" min={0} max={30} step={0.1} value={tcs} onChange={ev => setE({ ...e, tcs: ev.target.value })} /></label>
+        <label><small>TDS of stores in %</small><input type="number" min={0} max={30} step={0.1} value={tds} onChange={ev => setE({ ...e, tds: ev.target.value })} /></label>
+        <label><small>TCS of stores in %</small><input type="number" min={0} max={30} step={0.1} value={tcs} onChange={ev => setE({ ...e, tcs: ev.target.value })} /></label>
         <label><small>Promo credit is</small><select value={e.promoCredit ?? g.promoCredit} onChange={ev => setE({ ...e, promoCredit: ev.target.value as Rules['promoCredit'] })}><option value="discount">a discount on the invoice</option><option value="expense">a marketing expense</option></select></label>
         <label><small>CA reference</small><input maxLength={200} value={e.caReference ?? g.caReference} onChange={ev => setE({ ...e, caReference: ev.target.value })} /></label>
         <label><small>Why (for the record)</small><input maxLength={300} value={e.reason ?? ''} onChange={ev => setE({ ...e, reason: ev.target.value })} /></label></div>
-      <div className="row mt"><button className="btn sm" disabled={busy || bad} onClick={save}>Save</button></div>
+      {g.payoutOn ? <RuleFields f={pay} set={p => setE({ ...e, pay: p })} ca={ca} /> : null}
+      <div className="row mt"><button className="btn sm" disabled={busy || bad || !!payBad} onClick={save}>Save</button></div>
       {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
   }}</Gate>;
 }
@@ -115,4 +119,4 @@ function Register() {
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
-export function TaxDesk() { return <div className="grid"><Details /><TaxRules /><Summary /><Register /><DebitNotes /><Invoices /></div>; }
+export function TaxDesk() { return <div className="grid"><Details /><TaxRules /><TaxHanded /><Summary /><Register /><DebitNotes /><Invoices /></div>; }

@@ -13,3 +13,11 @@ test('the glass panel is as tall as its buttons, and small sizes win over a look
   const rail = page.match(/<View style=\{\[s\.rail,[^\n]*/)![0]; assert.doesNotMatch(rail, /top:/);
   assert.match(page, /vlook && vlook\.btn, tight && s\.railBtnS\]/); assert.doesNotMatch(page, /tight && s\.railBtnS, vlook/);
 });
+
+test('a short phone: only as many buttons as fit, the rest stand in More', async () => { const { railMost } = await import('../src/lib/railFit.ts'); assert.equal(railMost(228), 5); assert.equal(railMost(227), 4);
+  const { readFileSync } = await import('node:fs'); const page = readFileSync('src/screens/Social.tsx', 'utf8'), more = readFileSync('src/components/FlickMore.tsx', 'utf8');
+  assert.match(page, /<FlickMore [^>]*moved=\{moved\}/); assert.match(more, /moved\?\.map\(/); });
+
+test('a video that did not load: Try again lies above the tap layer of the Videos page', () => {
+  const clip = readFileSync(new URL('../src/components/VideoClip.tsx', import.meta.url), 'utf8');
+  assert.ok(clip.indexOf('<FlickParts ') > 0 && clip.indexOf('<VideoWait ') > clip.indexOf('<FlickParts ')); });

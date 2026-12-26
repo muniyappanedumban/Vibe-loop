@@ -9,6 +9,9 @@ import { SupportProblems } from './SupportProblems';
 import { Bills } from './PersonBilling';
 import { due, ruleLine, rulesProblem, STEPS, WHEN_WORDS, DO_WORDS, type AgeRule, type Sla } from '../supportDue';
 import { codeWord } from '../plainWords';
+import { SavedFilterBar } from './SavedFilterBar';
+import { Fresh } from '../Fresh';
+import { PageActions } from '../PageHead';
 
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number; sla?: Sla };
@@ -48,6 +51,7 @@ function Queue({ go }: { go: Go }) {
     <Card title="Queue" extra={<div className="row">
       <select value={dept} onChange={e => setDept(e.target.value)}><option value="">All departments</option>{depts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
       <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select></div>}>
+      <SavedFilterBar table="support" f={{ dept: [dept, setDept], status: [status, setStatus] }} />
       <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Due</th><th>Assignee</th></tr></thead><tbody>
         {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
           <td>{t.ticket}<div className="muted small">{codeWord(t.module)} · {codeWord(t.category)}</div></td>
@@ -163,8 +167,8 @@ function Reports() {
   const { Card, Gate, Kpi } = KIT; const [err, setErr] = useState('');
   const [days, setDays] = useState(30); const r = useApi<Report>(`/admin/support/reports?days=${days}`);
   return <Gate rs={[r]}>{() => { const x = r.data!; return <>
-    <Card title="Overview" extra={<div className="row"><select aria-label="Period" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>
-      {x.file ? <button className="btn sm ghost" onClick={() => { setErr(''); downloadCsv(`/admin/support/reports.csv?days=${days}`, `vibeloop-support-${days}-days.csv`).catch(e => setErr((e as Error).message)); }}>Download</button> : null}</div>}>
+    <Card title="Overview" extra={<div className="row"><Fresh r={r} /><select aria-label="Period" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>
+      {x.file ? <PageActions><button className="btn sm ghost" onClick={() => { setErr(''); downloadCsv(`/admin/support/reports.csv?days=${days}`, `vibeloop-support-${days}-days.csv`).catch(e => setErr((e as Error).message)); }}>Download</button></PageActions> : null}</div>}>
       {err ? <p className="small" role="alert">{err}</p> : null}
       {x.onlyNewest ? <p className="small" role="status">There are more tickets in this period. Only the newest {x.onlyNewest} are counted: choose a shorter period for complete numbers.</p> : null}
       <div className="kpis"><Kpi label="Tickets" value={String(x.tickets)} /><Kpi label="Satisfaction" value={x.csat.average == null ? '—' : `${x.csat.average}/5`} sub={`${x.csat.ratings} ratings`} />

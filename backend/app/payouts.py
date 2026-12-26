@@ -164,7 +164,7 @@ def _hold(db: Session, p: M.Payout, why: str):
 def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, reason: str = "", amount: int | None = None) -> M.Payout | None:
     """paid → ledger row paid + journal + payout.status paid; failed → ledger row reversed (money back) + payout.status failed.
     The books follow the provider: a transfer that bounces after "paid" comes back, one paid out after "failed" is booked, and finance is told."""
-    from . import ledger as L, journal as J
+    from . import ledger as L, journal as J, payout_tax as PT
     p = locked(db, payout_id)
     if not p or p.status not in ("processing", "approved", "paid", "failed"):
         if p and by.startswith("webhook:") and status == "paid":      # R114 port (69deda1d1): a provider says paid for what was never sent: not booked, but somebody must look
@@ -175,8 +175,9 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
         _alert(db, p, f"{by} reported {status}, but this payout was not sent there")
         if p.status == "approved": p.status = "processing"      # money may have left: it must not be sent again
         db.flush(); return p
-    if amount is not None and amount != p.amount_paise:
-        _alert(db, p, f"{by} reported {status} for {amount} paise, the payout is {p.amount_paise}"); return p
+    sent = p.amount_paise - PT.held(db, p.id)      # less the tax that was held back (payout_tax.py)
+    if amount is not None and amount != sent:
+        _alert(db, p, f"{by} reported {status} for {amount} paise, the payout is {sent}"); return p
     if p.status == status: return p
     if p.status == "approved" and t and t.status == "refused" and status == "failed": return p
     late = p.status in ("paid", "failed")
@@ -193,7 +194,7 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
             if x["available"] + x["held"] < 0:
                 _alert(db, p, f"paid after all; the creator now has {-(x['available'] + x['held'])} paise too much paid or asked for, and is on hold")
                 _hold(db, p, "paid after it was called failed, more went out than there was")
-        db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.sent", amount=f"₹{p.amount:g}", reference=f" · ref {ref}" if ref else ""))[0], body=w[1], route="Earnings"))
+        n, tax = PT.words(db, p); db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.sent", amount=n, reference=tax + (f" · ref {ref}" if ref else "")))[0], body=w[1], route="Earnings"))
     else:
         L.settle_payout(db, p.id, "reversed"); p.status = "failed"
         db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.failed", amount=f"₹{p.amount:g}", reason=reason))[0], body=w[1], route="Earnings"))
@@ -225,8 +226,9 @@ def send_screen(pid: str | None = None, a: M.User = Depends(FIN), db: Session = 
     p = db.get(M.Payout, pid)
     if not p: raise HTTPException(404, "Payout not found")
     u, h, k, t = db.get(M.User, p.creator_id), db.get(L.PayoutHold, p.creator_id), db.get(CreatorKyc, p.creator_id), db.get(PayoutTransfer, pid)
+    from . import payout_tax as PT
     d = D.open_for(db, p.creator_id)
-    return {**out, "payout": {"id": p.id, "amount": p.amount, "status": p.status, "creator": u.handle if u else p.creator_id, "kyc": k.status if k else "none",
+    return {**out, "payout": {"id": p.id, "amount": p.amount, **PT.rupees(p.amount_paise, PT.held(db, p.id)), "status": p.status, "creator": u.handle if u else p.creator_id, "kyc": k.status if k else "none",
                               "hold": {"reason": h.reason, "by": h.by, "at": h.at} if h else None, "dispute": {"id": d["id"], "amount": d["amount"], "at": d["at"]} if d else None, "waits": bool(h or D.holding(db, p.creator_id)),
                               "transfer": {"provider": t.provider, "ref": t.ref, "status": t.status, "error": t.error, "sentBy": t.sent_by, "at": t.at, "settledAt": t.settled_at} if t else None}}
 
@@ -268,14 +270,16 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(perm("payouts.approve")
     if b.provider == "sandbox" and not sandbox.enabled(): raise HTTPException(409, "The sandbox is only available on staging/dev")
     if b.provider != "sandbox" and not cfg: raise HTTPException(409, f"{b.provider} isn't configured (Admin → Integrations) — use provider 'sandbox' on staging")
     if cfg and _mode(b.provider, cfg) == "live" and not live_allowed(db): raise HTTPException(409, "Live payouts are off until the owner allows them. Nothing was sent")
-    if (g := MC.gate(db, a, "payout_paid", "payout.send", {"pid": pid, "provider": b.provider}, p.amount_paise, f"send payout {pid} (₹{p.amount:g}) via {b.provider}")): return g
+    from . import payout_tax as PT
+    n, tax = PT.words(db, p)
+    if (g := MC.gate(db, a, "payout_paid", "payout.send", {"pid": pid, "provider": b.provider}, p.amount_paise, f"send payout {pid} ({n}{tax}) via {b.provider}")): return g
     if b.provider == "sandbox":
         ref = sandbox.ref("UTR", p.id)
         db.merge(PayoutTransfer(payout_id=p.id, provider="sandbox", ref=ref, status="processing", sent_by=a.handle)); p.status = "processing"
         audit(db, a.handle, "payout.send", f"{p.id} via sandbox ref {ref}"); db.flush()
         settle(db, p.id, "paid", ref, "sandbox"); db.commit()
         return {"id": p.id, "status": p.status, "provider": "sandbox", "ref": ref, "sandbox": True}
-    u = db.get(M.User, p.creator_id); paise = p.amount_paise
+    u = db.get(M.User, p.creator_id); paise = p.amount_paise - PT.held(db, p.id)      # what is left after tax; the rest is owed to the government (journal: tds_payable)
     args = dict(payout_id=p.id, amount=paise, name=k.legal_name, email=(__import__("app.v2common", fromlist=["x"]).real_email(u.email) or None) if u else None, bank=json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None,
                 vpa=C.decrypt(k.vpa_enc) if k.vpa_enc else None, creator_id=p.creator_id)
     # Claimed and committed before the call: a second click, or the other provider, finds it "processing". One payout, one provider.

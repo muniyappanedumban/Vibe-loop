@@ -1,5 +1,6 @@
 // Directions by vehicle and the trip cost sum (owner yes 14 Dec 2026; off). The way comes from our own road server; the sum is done on the phone.
 import { pinAt, type At } from './cityMap';
+import { clockTime, num as fmtNum } from './locale';
 
 export type By = 'walk' | 'two' | 'auto' | 'car' | 'bus';
 export const BY: { key: By; name: string }[] = [{ key: 'walk', name: 'Walk' }, { key: 'two', name: 'Two-wheeler' }, { key: 'auto', name: 'Auto' }, { key: 'car', name: 'Car' }, { key: 'bus', name: 'Bus' }];
@@ -33,7 +34,7 @@ export function fitWay(pts: At[], w: number, h: number): { mid: At; z: number } 
 }
 export const metres = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 export const minutes = (n: number) => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ''}`);
-export const reachAt = (min: number, now: Date) => new Date(now.getTime() + min * 60_000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+export const reachAt = (min: number, now: Date) => clockTime(new Date(now.getTime() + min * 60_000));
 
 export const FUEL_WORDS: Record<Fuel, { name: string; unit: string; per: string; price: string }> = {
   petrol: { name: 'Petrol', unit: 'litres', per: 'km per litre', price: '₹ a litre' }, diesel: { name: 'Diesel', unit: 'litres', per: 'km per litre', price: '₹ a litre' },
@@ -49,6 +50,6 @@ export function costOf(c: CostIn): CostOut | null {
 /** Two- and three-wheelers normally pay no toll on national highways, so the box starts at 0 for them. */
 export const tollFree = (kind: By) => kind === 'walk' || kind === 'two' || kind === 'auto';
 export const num = (s: string) => { const n = Number(s.replace(/,/g, '.').trim()); return s.trim() && Number.isFinite(n) ? n : NaN; };
-export const rupees = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+export const rupees = (n: number) => `₹${fmtNum(Math.round(n))}`;
 /** A price is old after 30 days; the day is always shown. */
 export const priceOld = (at: number | undefined, now: number) => at != null && now - at > 30 * 86_400_000;

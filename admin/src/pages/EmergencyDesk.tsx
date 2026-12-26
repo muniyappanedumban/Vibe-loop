@@ -6,12 +6,13 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { REASONS, REASON_TEXT, canApprove, canView, maySeeInfo, minutesLeft, normId, requestProblem, type Req } from '../breakGlass';
 import { type Fail, failOf, Off } from '../TurnOn';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type View = { contacts: { name: string; relation: string; phone: string }[]; bloodGroup?: string | null; medicalNotes?: string | null; city?: string | null; watermark: string; expiresAt: number };
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-');
 
 export function EmergencyDesk() {
-  const { Card, Pill } = KIT;
+  const { Card, Pill } = KIT; const first = useUrgentFirst('emergency');
   const [items, setItems] = useState<Req[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ userShortId: '', reason: 'risk_to_life', proofRef: '', note: '' }); const [why, setWhy] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<{ id: string; v: View } | null>(null); const [now, setNow] = useState(Date.now());
@@ -42,7 +43,7 @@ export function EmergencyDesk() {
     </Card> : <p className="small muted">Only a super admin or the owner can ask to open emergency info.</p>}
     <Card title={`Requests · ${items?.length ?? '…'}`}>
       <table className="tbl"><thead><tr><th>ID</th><th>Reason</th><th>Proof</th><th>Status</th><th>When</th><th>Action</th></tr></thead><tbody>
-        {(items ?? []).map(r => <tr key={r.id}><td><code>{r.userShortId}</code></td><td>{REASON_TEXT[r.reason] ?? r.reason}</td><td>{r.proofRef}</td>
+        {first(items ?? [], r => r.status === 'pending' && r.id).map(r => <tr key={r.id}><td><code>{r.userShortId}</code></td><td>{REASON_TEXT[r.reason] ?? r.reason}{r.status === 'pending' ? <WorkLine q="emergency" id={r.id} at={r.requestedAt} label={`the request for ${r.userShortId}`} /> : null}</td><td>{r.proofRef}</td>
           <td><Pill tone={r.status === 'approved' ? 'mint' : r.status === 'refused' ? 'coral' : 'amber'}>{r.status}</Pill>{r.mine ? <span className="small muted"> yours</span> : null}</td>
           <td>{when(r.requestedAt)}</td>
           <td>{canApprove(r) ? <span className="row"><input aria-label={`Reason for ${r.id}`} placeholder="Why (5+)" maxLength={300} value={why[r.id] ?? ''} onChange={e => setWhy({ ...why, [r.id]: e.target.value })} />

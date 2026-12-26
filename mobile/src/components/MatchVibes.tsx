@@ -50,7 +50,7 @@ export function MatchVibes() {
                 <Chip label={`${m.away} · ${room.sides.away}`} active={room.mySide === 'away'} onPress={() => act('side', { side: 'away' })} />
               </View>
               <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
-                {MATCH_REACTIONS.map(e => <Pressable key={e} accessibilityRole="button" accessibilityLabel={`${REACT_LABEL[e]()}, ${room.reactions[e] ?? 0}`} onPress={() => act('react', { emoji: e })} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name={e} size={20} color={C.violet} /><Text style={[T.small, { color: C.ink }]}>{room.reactions[e] ?? 0}</Text></Pressable>)}
+                {MATCH_REACTIONS.map(e => <Pressable hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }} key={e} accessibilityRole="button" accessibilityLabel={`${REACT_LABEL[e]()}, ${room.reactions[e] ?? 0}`} onPress={() => act('react', { emoji: e })} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name={e} size={20} color={C.violet} /><Text style={[T.small, { color: C.ink }]}>{room.reactions[e] ?? 0}</Text></Pressable>)}
               </View>
               {room.messages.slice(-30).map(x => (
                 <Text key={x.id} style={[T.small, { marginBottom: 4 }]}>
@@ -59,7 +59,7 @@ export function MatchVibes() {
                 </Text>))}
               {room.canWrite ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
                 <TextInput value={txt} onChangeText={setTxt} maxLength={300} placeholder={$t("app.components.MatchVibes.say", "Say something to the fans")} onSubmitEditing={send} style={{ flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: vsp(10), color: C.ink }} />
-                <Pressable accessibilityRole="button" onPress={send} style={{ justifyContent: 'center', paddingHorizontal: vsp(12) }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.MatchVibes.send", "Send")}</Text></Pressable>
+                <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" onPress={send} style={{ justifyContent: 'center', paddingHorizontal: vsp(12) }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.MatchVibes.send", "Send")}</Text></Pressable>
               </View> : null}
             </> : null}
           </View> : null}

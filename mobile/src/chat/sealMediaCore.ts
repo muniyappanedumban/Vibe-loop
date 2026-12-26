@@ -4,7 +4,7 @@
 import nacl from 'tweetnacl';
 
 export const MAGIC = new TextEncoder().encode('VLENC1\n');      // routes_uploads.SEALED_MAGIC
-export type SealedFile = { url: string; key: string; mime: string; name: string; size: number; w?: number; h?: number; dur?: number };
+export type SealedFile = { url: string; key: string; mime: string; name: string; size: number; w?: number; h?: number; dur?: number; /** how a voice note sounds (lib/voiceWave.ts); read with readWave only */ wave?: string };
 export type SealedMedia = { vlm: 1; text: string; files: SealedFile[] };
 const TAG = '\u0001vlm:';
 

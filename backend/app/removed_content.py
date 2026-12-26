@@ -70,8 +70,13 @@ def save(db: Session, uid: str | None, label: str, kind: str, by: str, seen: lis
     return True
 
 def items(db: Session, uid: str) -> list[dict]:
-    r = db.get(M.KV, (NS, uid)); since = M.now_ms() - KEEP_DAYS * DAY
-    return [x for x in ((r.value or {}).get("items") or [] if r else []) if x["at"] > since]
+    r = db.get(M.KV, (NS, uid)); return _kept(r.value if r else None)
+def _kept(value) -> list[dict]:
+    since = M.now_ms() - KEEP_DAYS * DAY; return [x for x in (value or {}).get("items") or [] if x["at"] > since]
+def items_of(db: Session, ids) -> dict[str, list[dict]]:
+    """items() for many people, one question; people with nothing taken down are left out."""
+    from .db import among
+    return {k: _kept(v) for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS, among(M.KV.key, ids)))}
 def item(db: Session, uid: str, case: str) -> dict | None: return next((x for x in items(db, uid) if x["id"] == case), None)
 
 

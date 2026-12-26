@@ -68,7 +68,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
               {it.file.kind === 'video' && it.file.durationSec ? <Text style={st.dur}>{fmtDur(it.file.durationSec)}</Text> : null}
               {it.status === 'uploading' ? <View style={st.progWrap}><View style={[st.prog, { width: `${Math.round(it.progress * 100)}%`, backgroundColor: k.brand }]} /></View> : null}
               {it.status === 'done' ? <View style={[st.ok, { backgroundColor: C.money }]}><Icon name="check" size={12} color="#fff" stroke={2.6} /></View> : null}
-              {it.status === 'failed' ? <Pressable disabled={tray.locked} onPress={() => tray.retry(it.id).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Retry upload ${i + 1}`} style={st.failed}>
+              {it.status === 'failed' ? <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} disabled={tray.locked} onPress={() => tray.retry(it.id).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Retry upload ${i + 1}`} style={st.failed}>
                 <Icon name="undo" size={18} color="#fff" /><Text style={st.failedT}>{$t("app.components.MediaTray.retry", "Retry")}</Text></Pressable> : null}
             </Pressable>
             <View style={st.row}>

@@ -23,7 +23,7 @@ export function RajiHero({ title, sub, onAsk }: { title: string; sub: string; on
   if (useFeature('lookCompact')) return <View style={{ marginBottom: vsp(8) }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(12), padding: vsp(12), borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
       <RajiOrb size={48} /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: C.ink, fontSize: vfs(17), fontWeight: '800' }}>{title}</Text><Text style={{ color: C.inkSoft, fontSize: vfs(13), marginTop: 2 }}>{sub}</Text></View></View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: vsp(8), marginTop: vsp(8) }}>{asks.map(q => <Pressable key={q} accessibilityRole="button" onPress={() => onAsk(q)}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: vsp(8), marginTop: vsp(8) }}>{asks.map(q => <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} key={q} accessibilityRole="button" onPress={() => onAsk(q)}
       style={{ height: 36, paddingHorizontal: vsp(14), borderRadius: 18, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}><Text style={{ color: C.violet, fontSize: vfs(13), fontWeight: '700' }}>{q}</Text></Pressable>)}</View>
   </View>;
   return <View style={{ marginBottom: 10 }}>

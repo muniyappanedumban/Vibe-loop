@@ -48,10 +48,17 @@ const inCredits = (p: Phase, $t: Say): string | undefined => ({
   paid: $t('app.paySay.c_paid', 'Paid with your service credits.'), part_back: $t('app.paySay.c_part_back', '{back} of your {amount} was given back to you as service credits.'), back: $t('app.paySay.c_back', '{amount} was given back to you as service credits.') } as Partial<Record<Phase, string>>)[p];
 export const paySay = (o: Told, $t: Say, money: (paise: number) => string): string => ((o.credits && inCredits(phaseOf(o), $t)) || says(phaseOf(o), $t)).replace('{id}', o.id).replace('{amount}', money(o.amount)).replace('{back}', money(o.back?.done ?? 0));
 
+// ---------- what happened to one payment, step by step (GET /me/orders/{id}/history)
+const STEP: Record<string, Phase> = { created: 'unpaid', unknown: 'unsure', failed: 'failed', expired: 'expired', voided: 'cancelled', cancelled: 'cancelled', paid: 'paid', partially_refunded: 'part_back', refunded: 'back', chargeback: 'taken_back' };
+/** The word for each status the server wrote down. A status with no word for people ("creating") is left out. */
+export const stepWords = (steps: { from?: string | null; to: string; at: number }[], $t: Say): { word: string; at: number }[] => steps.flatMap(s => (
+  s.to === 'created' && (!s.from || s.from === 'creating') ? [{ word: $t('app.paySay.s_started', 'Started'), at: s.at }] : s.to === 'disputed' ? [{ word: $t('app.paySay.s_disputed', 'Your bank asked for it back'), at: s.at }] : STEP[s.to] ? [{ word: payShort(STEP[s.to], $t), at: s.at }] : []));
+
 // ---------- one line of Transactions: a payment, or money on its way back
 export type Line = { id: string; state: string; amount: number | null; phase?: string | null; credits?: boolean };
-/** null: an older server, or a line that is no payment; the page keeps its own word for the state. */
-export const lineWord = (x: Line, $t: Say): string | null => (x.phase === 'refund_sent' ? $t('app.paySay.back', 'Money given back') : x.phase === 'refund_coming' ? $t('app.paySay.s_coming', 'On its way back to you') : x.phase === 'refund_failed' ? $t('app.paySay.s_not_sent', 'Not sent back yet') : known(x.phase) ? payShort(x.phase, $t) : null);
+/** null: an older server, or a line that is no payment; the page keeps its own word for the state. A payment given back in full has a second line for the money
+ *  that came back (its state stays "paid"), so the two never say the same. */
+export const lineWord = (x: Line, $t: Say): string | null => (x.state === 'paid' && x.phase === 'back' ? $t('app.paySay.s_paid_back', 'Paid, then given back') : x.phase === 'refund_sent' ? $t('app.paySay.back', 'Money given back') : x.phase === 'refund_coming' ? $t('app.paySay.s_coming', 'On its way back to you') : x.phase === 'refund_failed' ? $t('app.paySay.s_not_sent', 'Not sent back yet') : known(x.phase) ? payShort(x.phase, $t) : null);
 export const lineSay = (x: Line, $t: Say, money: (paise: number) => string): string | null => (x.phase === 'refund_coming' ? $t('app.paySay.l_coming', 'We are sending this money back to you. A bank can take 5 to 7 working days to show it.')
   : x.phase === 'refund_failed' ? $t('app.paySay.l_not_sent', "Sending this money back didn't work. Our team is on it. You need to do nothing.") : known(x.phase) && x.phase !== 'paid' && x.phase !== 'part_back' && x.amount !== null ? paySay({ id: x.id, amount: x.amount, phase: x.phase, credits: x.credits }, $t, money) : null);
 

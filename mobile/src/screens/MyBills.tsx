@@ -11,6 +11,7 @@ import { call, online } from '../lib/api';
 import { useFiles } from '../components/useFiles';
 import { date, inr } from '../lib/locale';
 import { useChat } from '../chat/useChat';
+import { PartEnd } from '../chat/PartEnd';
 import { useShown } from '../chat/vault';
 import { bold, failed, gap, useLoad, wrap } from './shop/bits';
 import { monthNow, monthStep, share } from '../lib/myBills';
@@ -22,7 +23,7 @@ const e = encodeURIComponent;
 /** Which chat a cost goes to. Hidden chats aren't listed. */
 export function PickChat({ onPick, busy, only = () => true }: { onPick: (id: string) => void; busy: boolean; only?: (c: any) => boolean }) {
   const shown = useShown(); const list = useChat(s => s.convs).filter(c => !c.request && !c.self && shown(c.id) && only(c)).slice(0, 40);
-  if (!list.length) return <Text style={T.small}>{$t('app.bills.no_chats', 'No chats yet. Start one in Hush first.')}</Text>;
+  if (!list.length) return <PartEnd part="convs" none={<Text style={T.small}>{$t('app.bills.no_chats', 'No chats yet. Start one in Hush first.')}</Text>} />;
   return <>{list.map(c => <Row key={c.id} icon={c.group ? 'users' : 'chat'} title={c.group ? c.title : c.members[0]?.name ?? ''} onPress={() => { if (!busy) onPick(c.id); }} />)}</>;
 }
 

@@ -7,6 +7,7 @@ import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { t as $t, useSwitch } from '../lib/config';
 import { S } from '../theme/tokens';
+import { date } from '../lib/locale';
 
 type Page = { owner: boolean; running?: boolean; sponsor: { name: string; words: string; url?: string | null; until: number } | null; asks: { id: string; at: number; name: string; words: string; url?: string | null; days: number; state: string }[] };
 type Mine = { may: boolean; maxDays: number; again?: number | null; mine: { words: string; url?: string | null; days: number; state: string; why?: string } | null };
@@ -22,7 +23,7 @@ export function HoodSponsor({ tid, show }: { tid: string; show: (m: string, err?
   const end = () => run(async () => { if (await confirm({ title: $t('app.hoodSponsor.end_q', 'End this sponsorship?'), ok: $t('app.hoodSponsor.end', 'End it'), destructive: true })) setD(await call<Page>('DELETE', `/towns/${t}/sponsor/now`)); });
   // an ask that changed meanwhile is shown again, so the next press is about the words on the screen
   const answer = (a: Page['asks'][number], accept: boolean) => run(async () => { try { setD(await call<Page>('POST', `/towns/${t}/sponsor/${a.id}`, { accept, at: a.at })); } catch (e) { setD(await call<Page>('GET', `/towns/${t}/sponsor`)); throw e; } });
-  const again = biz?.again ? $t('app.hoodSponsor.again', 'You can ask again from {date}').replace('{date}', new Date(biz.again).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })) : '';
+  const again = biz?.again ? $t('app.hoodSponsor.again', 'You can ask again from {date}').replace('{date}', date(new Date(biz.again), { timeZone: 'Asia/Kolkata' })) : '';
   const m = biz?.mine, going = !!m && ['asked', 'accepted', 'live'].includes(m.state); const n = Number(days);
   const state = (x: string) => ({ asked: $t('app.hoodSponsor.s_asked', 'Waiting for the owner'), accepted: $t('app.hoodSponsor.s_accepted', 'Our team looks at it'), live: $t('app.hoodSponsor.s_live', 'Running'), no: $t('app.hoodSponsor.s_no', 'Not approved'), ended: $t('app.hoodSponsor.s_ended', 'Ended') } as Record<string, string>)[x] ?? x;
   return <>

@@ -9,14 +9,15 @@ import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { toIsoDate } from '../lib/whenField';
 import { useTravelOn } from '../lib/travel';
+import { date, inr } from '../lib/locale';
 
 type Mode = 'flight' | 'bus' | 'train' | 'hotel' | 'other'; type Refund = 'none' | 'asked' | 'waiting' | 'got' | 'refused';
 type Tix = { id: string; mode: Mode; title: string; frm: string; to: string; start: number; end: number | null; ref: string; seat: string; notes: string; refund: Refund; refund_paise: number; refund_by: number | null };
 type View_ = { ahead: Tix[]; past: Tix[]; refunds: Tix[]; refund_waiting_paise: number; late: string[]; people: { name: string; age: number | null; relation: string }[] };
 const K = 'app.screens.TripTickets.'; const w = (k: string, d: string) => $t(K + k, d);
 const ICON: Record<Mode, any> = { flight: 'send', bus: 'compass', train: 'compass', hotel: 'home', other: 'bookmark' };
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+const day = (ms: number) => date(ms);
+const rs = (p: number) => inr(p);
 
 export function TripTickets({ route }: any) {
   const side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const { d, err, load, setD: set } = useGet<View_>(`/travel/tickets?side=${side}`); const { toast, show } = useToast();

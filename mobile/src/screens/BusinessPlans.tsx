@@ -10,12 +10,13 @@ import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { When } from './Lift';
 import { dayKeys, newId, nextHalf, waitsWord, type Item, type Plan, type Plans, type Week } from '../lib/businessPlans';
+import { dateTime, date } from '../lib/locale';
 
 const K = 'app.screens.BusinessPlans.';
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm }; const gap = { marginBottom: S.md };
 const failed = (e: any) => e?.message ?? $t(K + 'failed', 'Not done. Try again.');
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'short' });
+const when = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const day = (ms: number) => date(new Date(ms), { weekday: 'long', day: 'numeric', month: 'short' });
 
 function useThing<D>(on: boolean, path: string) {
   const { toast, show } = useToast(); const [d, setD] = useState<D | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const last = useRef(path); last.current = path;

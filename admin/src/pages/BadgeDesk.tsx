@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type TypeRow = { label: string; enabled: boolean; sku: string };
 type Req = { user: string; handle: string | null; type: string; status: string; note?: string; orderId?: string | null; at?: number };
 
 export function BadgeDesk() {
-  const { Card, ApiErr } = KIT;
+  const { Card, ApiErr } = KIT; const first = useUrgentFirst('badges');
   const types = useApi<Record<string, TypeRow>>('/admin/badges/types'); const [status, setStatus] = useState('pending');
   const reqs = useApi<Req[]>(`/admin/badges/requests?status=${status}`);
   const [reason, setReason] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
@@ -29,8 +30,8 @@ export function BadgeDesk() {
         <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">{['pending', 'approved', 'rejected', 'withdrawn', 'closed_unreviewed', 'revoked', ''].map(s => <option key={s} value={s}>{s ? codeWord(s) : 'All'}</option>)}</select>
         {reqs.error ? <ApiErr msg={reqs.error} off={reqs.off} retry={reqs.reload} /> : (reqs.data ?? []).length === 0 ? <p className="muted small">No requests.</p> :
           <table className="tbl small mt"><thead><tr><th>Who</th><th>Badge</th><th>Note</th><th>Paid</th><th>Decision</th></tr></thead><tbody>
-            {(reqs.data ?? []).map(r => { const id = `${r.type}:${r.user}`; return <tr key={id}>
-              <td>{r.handle ?? r.user}</td><td>{codeWord(r.type)}</td><td style={{ maxWidth: 260 }}>{r.note}</td><td>{r.orderId ? 'yes' : '—'}</td>
+            {first(reqs.data ?? [], r => r.status === 'pending' && `${r.user}:${r.type}`).map(r => { const id = `${r.type}:${r.user}`; return <tr key={id}>
+              <td>{r.handle ?? r.user}{r.status === 'pending' ? <WorkLine q="badges" id={`${r.user}:${r.type}`} at={r.at} label={`the ${r.type} badge of ${r.handle ?? r.user}`} /> : null}</td><td>{codeWord(r.type)}</td><td style={{ maxWidth: 260 }}>{r.note}</td><td>{r.orderId ? 'yes' : '—'}</td>
               <td>{r.status === 'pending' ? <div className="row">
                 <input placeholder="Reason (shown to the user)" value={reason[id] ?? ''} onChange={e => setReason(x => ({ ...x, [id]: e.target.value }))} />
                 {(['approve', 'reject', 'unable'] as const).map(d => <button key={d} className={`btn sm ${d === 'approve' ? 'prism' : 'ghost'}`} disabled={(reason[id] ?? '').trim().length < 3}
@@ -42,7 +43,7 @@ export function BadgeDesk() {
         <div className="row">
           <select value={rv.type} onChange={e => setRv({ ...rv, type: e.target.value })} aria-label="Badge type">{Object.keys(types.data ?? {}).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
           <input placeholder="User id" value={rv.user} onChange={e => setRv({ ...rv, user: e.target.value })} aria-label="User id" />
-          <input placeholder="Reason (min 5 characters)" value={rv.reason} onChange={e => setRv({ ...rv, reason: e.target.value })} aria-label="Reason" style={{ flex: 1 }} />
+          <input placeholder="Reason (min 5 characters)" value={rv.reason} onChange={e => setRv({ ...rv, reason: e.target.value })} aria-label="Reason" style={{ flex: '1 1 200px' }} />
           <button className="btn sm" disabled={!rv.user || rv.reason.trim().length < 5} onClick={() => act(`/admin/badges/${rv.type}/${rv.user}/revoke`, { reason: rv.reason }, 'Badge removed; the user was told and can appeal')}>Remove</button>
         </div>
       </Card>

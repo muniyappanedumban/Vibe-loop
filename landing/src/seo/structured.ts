@@ -88,6 +88,7 @@ export function structuredData(path: string, site: string): Json[] {
   return out;
 }
 
-function faq(items: { q: string; a: string }[]): Json {
-  return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(i => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) };
+/** '@id' "#q-…" names a question the website was built with: server/index.mjs puts staff's words in, or leaves it out, by that name. */
+function faq(items: { id?: string; q: string; a: string }[]): Json {
+  return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(i => ({ '@type': 'Question', ...(i.id ? { '@id': `#q-${i.id}` } : {}), name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) };
 }

@@ -10,6 +10,7 @@ import { useConfig } from '../lib/config';
 import { askPath, mayAnswer } from '../lib/glowFinds';
 import { useGet } from '../lib/useGet';
 import type { Post } from '../store/useSocial';
+import { count } from '../lib/plural';
 
 type Kind = 'question' | 'request'; type Who = { id: string; handle: string; name: string };
 type Ask = { id: string; kind: Kind; text: string; status: string; votes: number; voted: boolean; mine: boolean; answerPostId: string | null; author: Who | null; creator: Who | null };
@@ -36,7 +37,7 @@ export function Asks({ navigation, route }: any) {
       <Text style={T.h3}>{a.text}</Text>
       <Text style={[T.small, { marginVertical: S.sm }]}>{[a.author?.handle, a.creator ? `to ${a.creator.name}` : '', a.status === 'answered' ? 'answered' : 'open'].filter(Boolean).join(' · ')}</Text>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <Chip icon="heart" label={`${a.votes} ${a.votes === 1 ? 'vote' : 'votes'}`} active={a.voted} onPress={() => run(() => call<Ask>(a.voted ? 'DELETE' : 'POST', `/asks/${a.id}/vote`), put)} />
+        <Chip icon="heart" label={count(a.votes, $t("app.screens.Asks.vote_one", "vote"), $t("app.screens.Asks.vote_other", "votes"))} active={a.voted} onPress={() => run(() => call<Ask>(a.voted ? 'DELETE' : 'POST', `/asks/${a.id}/vote`), put)} />
         {a.answerPostId ? <Chip icon="play" label={$t("app.screens.Asks.see_the_answer", "See the answer")} onPress={() => navigation.navigate('PostDetail', { id: a.answerPostId })} /> : null}
         {on[a.kind] && mayAnswer(a, me) ? <Chip label={$t("app.screens.Asks.answer_with_my_drop", "Answer with my Drop")} active={answering === a.id} onPress={() => setAnswering(answering === a.id ? null : a.id)} /> : null}
         {a.mine ? <Chip icon="trash" label={$t("app.screens.Asks.take_back", "Take back")} onPress={() => run(() => call('DELETE', `/asks/${a.id}`), () => setD(xs => xs?.filter(y => y.id !== a.id) ?? null))} />

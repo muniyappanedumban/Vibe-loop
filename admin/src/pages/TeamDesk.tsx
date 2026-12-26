@@ -7,6 +7,8 @@ import { Off } from '../TurnOn';
 import { ask, sure } from '../Ask';
 import { toPaise } from '../enterpriseDesk';
 import { rupees, todayIST } from '../financeHome';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { SavedFilterBar } from './SavedFilterBar';
 
 export type Rec = { id: string; kind: string; day: string; state: string; what?: string; start?: string; end?: string; until?: string; halfDay?: boolean; amount?: number; bill?: boolean; answer?: string; report?: string; in?: number; out?: number; basic?: number; extra?: number; less?: number; total?: number; at: number };
 type Person = { id: string; userId: string; name: string; handle: string; brand: string; brandName: string; job: string; state: string; number?: string | null; department?: string; branch?: string; place?: string; managerId?: string | null; joined?: string };
@@ -38,7 +40,7 @@ function useRun(after: () => void): [Run, boolean, string] {
 }
 
 function People({ write }: { write: boolean }) {
-  const { Card, Gate } = KIT; const asked = new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '';      /* one person, from the search bar */
+  const { Card, Gate } = KIT; const first = useUrgentFirst('team'); const asked = new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '';      /* one person, from the search bar */
   const [brand, setBrand] = useState(''), [state, setState] = useState(''), [find, setFind] = useState(asked), [q, setQ] = useState(asked), [after, setAfter] = useState(0);
   const r = useApi<Team>(`/admin/team?after=${after}${brand ? `&brand=${brand}` : ''}${state ? `&state=${state}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`); const a = useApi<{ items: (Rec & { person: Person; mine: boolean })[] }>('/admin/team-asks');
   const [run, busy, msg] = useRun(() => { r.reload(); a.reload(); }); const [f, setF] = useState({ handle: '', brand: 'loopvib', job: '' });
@@ -52,11 +54,12 @@ function People({ write }: { write: boolean }) {
         <label className="small">Job <input maxLength={80} value={f.job} onChange={e => setF({ ...f, job: e.target.value })} /></label>
         <button className="btn sm prism" disabled={busy || f.handle.trim().length < 2 || f.job.trim().length < 2} onClick={async () => { if (await run(() => api('/admin/team/invite', { method: 'POST', body: { handle: f.handle.trim(), brand: f.brand, job: f.job.trim() } }), 'Asked. They answer in the app.')) setF({ ...f, handle: '', job: '' }); }}>Ask them</button></div>
         <details className="mt"><summary className="small">What they read before they say yes</summary><p className="small">{d.words}</p></details></Card> : null}
-      <Card title={`Leave and expenses that wait (${d.waiting})`}>{a.error ? <Off r={a} /> : !a.data ? <p className="muted">Loading…</p> : !a.data.items.length ? <p className="muted">Nothing waits.</p> : a.data.items.map(x => <div key={x.id} className="mt"><b>{x.person.name}</b> <span className="muted small">{x.person.handle} · {x.person.brandName} · {x.day}</span><p className="small">{says(x)}</p>
+      <Card title={`Leave and expenses that wait (${d.waiting})`}>{a.error ? <Off r={a} /> : !a.data ? <p className="muted">Loading…</p> : !a.data.items.length ? <p className="muted">Nothing waits.</p> : first(a.data.items, x => x.id).map(x => <div key={x.id} className="mt"><b>{x.person.name}</b> <span className="muted small">{x.person.handle} · {x.person.brandName} · {x.day}</span><p className="small">{says(x)}</p><WorkLine q="team" id={x.id} at={x.at} label={`what ${x.person.name} asked`} />
         <div className="row wrap">{write && x.bill ? <KIT.CaseFile url={`/admin/team/records/${x.id}/bill`} label="bill" /> : null}{x.mine ? <span className="muted small">This is yours: somebody else answers.</span> : write ? <><button className="btn sm prism" disabled={busy} onClick={() => decide(x.id, true, x.kind === 'expense')}>Yes</button><button className="btn sm ghost" disabled={busy} onClick={() => decide(x.id, false, false)}>No</button></> : null}</div></div>)}</Card>
       <Card title="People" extra={<div className="row wrap"><input aria-label="Find a person" placeholder="Name, @ID or number" value={find} onChange={e => setFind(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { setAfter(0); setQ(find.trim()); } }} /><button className="btn sm ghost" disabled={find.trim() === q} onClick={() => { setAfter(0); setQ(find.trim()); }}>Find</button>
         <select aria-label="Brand" value={brand} onChange={e => { setAfter(0); setBrand(e.target.value); }}><option value="">All brands</option>{Object.entries(d.brands).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
         <select aria-label="State" value={state} onChange={e => { setAfter(0); setState(e.target.value); }}><option value="">All</option>{Object.entries(STATE).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select></div>}>
+        <SavedFilterBar table="team" f={{ brand: [brand, setBrand], state: [state, setState] }} then={() => setAfter(0)} />
         <p className="muted small">{sum('working')} work here · {sum('invited')} asked · {sum('paused')} paused · {sum('left')} left</p>
         {!d.items.length ? <p className="muted">Nobody here.</p> : d.items.map(x => <One key={x.id} x={x} all={d.items} write={write} busy={busy} run={run} />)}
         <div className="row mt">{after ? <button className="btn sm ghost" onClick={() => setAfter(Math.max(0, after - 50))}>Back</button> : null}{d.next !== null ? <button className="btn sm ghost" onClick={() => setAfter(d.next!)}>More</button> : null}</div></Card></>; }}</Gate>;

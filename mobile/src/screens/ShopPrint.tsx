@@ -12,11 +12,12 @@ import { paiseOf } from '../lib/chatToolRules';
 import { rupeesOf } from '../lib/bizShopRules';
 import { uploadMedia } from '../lib/uploads';
 import { bindingsOf, coloursOf, jobsOf, onceKey, papersOf, PRICE_KEYS, type JobKind, type Paper, type PriceKey, type Prices } from '../lib/shopPrintRules';
+import { dateTime } from '../lib/locale';
 
 const K = 'app.screens.ShopPrint.';
 const failed = (e: any) => e?.message ?? $t(K + 'failed', 'Not done. Try again.');
 const rs = (p: number) => rupeesOf(p) ?? '₹0';
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (ms: number) => dateTime(new Date(ms), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const pagesWord = (n: number) => (n === 1 ? $t(K + 'page1', '1 page') : $t(K + 'pages', '{n} pages').replace('{n}', String(n)));
 const jobWord = (j: JobKind) => ({ print: $t(K + 'print', 'Print'), copy: $t(K + 'copy', 'Copy'), scan: $t(K + 'scan', 'Scan'), photo: $t(K + 'photo', 'Photo print') })[j];
 const stateWord = (s: string) => ({ asked: $t(K + 's_asked', 'Sent'), accepted: $t(K + 's_accepted', 'Accepted'), printed: $t(K + 's_printed', 'Ready to collect'), collected: $t(K + 's_collected', 'Collected'), refused: $t(K + 's_refused', 'Refused'), cancelled: $t(K + 's_cancelled', 'Called off') } as Record<string, string>)[s] ?? s;

@@ -5,7 +5,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useIsFocused } from '@react-navigation/native';
 import { coverPart } from '../../lib/collagePlan';
 import { t as $t } from '../../lib/config';
-import { useStillFor } from '../../lib/motion';
+import { useEngineRun } from '../../lib/engineRun';
 import { type OnSheet, makeSheet } from '../../lib/sheet';
 import { useEngineValues } from '../../lib/socialEngines';
 import { toCreate } from '../../lib/toCreate';
@@ -17,7 +17,7 @@ const K = 'app.components.engines.PhotoBooth.'; type P = { uri: string; w: numbe
 const PAPER: Record<string, [string, string]> = { White: ['#FFFFFF', '#2A1424'], Black: ['#17131C', '#FFFFFF'], Pink: ['#FFB3CF', '#6B0F35'], Lemon: ['#FFE97A', '#4D3A00'] };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 export function PhotoBooth({ navigation }: any) {
-  const own = useEngineValues('photoBooth'); const still = useStillFor('glow.filter_swipe'); const focused = useIsFocused(); const win = useWindowDimensions(); const [perm, ask] = useCameraPermissions(); const cam = useRef<CameraView>(null); const words = useRef<WordPicRef>(null);
+  const own = useEngineValues('photoBooth'); const { still } = useEngineRun('photoBooth'); const focused = useIsFocused(); const win = useWindowDimensions(); const [perm, ask] = useCameraPermissions(); const cam = useRef<CameraView>(null); const words = useRef<WordPicRef>(null);
   const [shots, setShots] = useState<P[]>([]); const [left, setLeft] = useState(0); const [on, setOn] = useState(false); const [paper, setPaper] = useState<string>(own.boothPaper); const [mono, setMono] = useState(false); const [cap, setCap] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const run = useRef(0); const flash = useRef(new Animated.Value(0)).current, drop = useRef(new Animated.Value(0)).current;
   const many = own.boothShots, done = shots.length >= many; const sw = Math.min(win.width * 0.56, 230), pad = sw * 0.06, bw = sw - pad * 2, bh = Math.round(bw * (many > 3 ? 0.62 : 0.75)), foot = 46, sh = pad + many * (bh + pad) + foot, [back, ink] = PAPER[paper] ?? PAPER.White;
   useEffect(() => () => { run.current++; }, []); useEffect(() => { if (!focused) { run.current++; setOn(false); setLeft(0); } }, [focused]);      // leaving the screen stops it: nothing is taken from the background

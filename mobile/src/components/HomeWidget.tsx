@@ -13,10 +13,11 @@ import { hushUnread, unreadNotices } from '../lib/counts';
 import { widgetOffer, widgetShows } from '../lib/homeWidgetRules';
 import { useStore } from '../store/useStore';
 import { Btn, Card } from './UI';
+import { dateTime } from '../lib/locale';
 
 const N: any = Platform.OS === 'android' ? requireOptionalNativeModule('LoopvibWidget') : null;
 const safe = <T,>(f: () => T, or: T): T => { try { return f(); } catch { return or; } };
-const clockNow = () => new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const clockNow = () => dateTime(Date.now(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** Mounted once in App. Draws nothing. */
 export function HomeWidgetHost() { return N ? <Host /> : null; }

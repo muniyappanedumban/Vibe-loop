@@ -12,6 +12,7 @@ function ruleDecision(id: string, what: 'approve' | 'reject' | 'cancel', note: s
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { codeWord } from '../plainWords';
+import { Columns } from './AnyTable';
 
 export type Tier = { from: number; to?: number | null; unit: number };
 export type Slab = { type: string; amount?: number; unit?: number; per?: string; tiers?: Tier[]; bps?: number; min?: number; cap?: number; packs?: { qty: number; amount: number }[]; free?: number; then?: Slab };
@@ -178,11 +179,11 @@ export function PriceRules({ code, canWrite, onChanged, near = false, group = fa
       <h4>Location & time rules</h4>
       <p className="muted small">A matching price replaces the usual price and its tiers. A percentage changes the usual price and keeps its tiers. Adding or deleting a rule takes effect after a second person approves it.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
-      <table className="tbl small"><thead><tr><th>Price</th><th>Where</th><th>From</th><th>To</th><th>Note</th><th /></tr></thead><tbody>
+      <Columns><table className="tbl small"><thead><tr><th>Price</th><th>Where</th><th>From</th><th>To</th><th>Note</th><th /></tr></thead><tbody>
         {(rules.data ?? []).map(r => <tr key={r.id}><td>{r.pct != null ? `${r.pct > 0 ? '+' : ''}${r.pct}%` : rupee(r.price)}{r.slab ? <div className="muted">{slabText(r.slab)}</div> : null}</td><td>{r.states?.length ? r.states.join(', ') : r.zones?.length ? r.zones.join(', ') : NEAR.map(([k, l]) => r[k]?.length ? `${l}: ${r[k].join(', ')}` : '').filter(Boolean).join(' · ') || 'All India'}</td><td>{when(r.startAt)}</td><td>{when(r.endAt)}</td><td>{r.note}</td>
           <td>{canWrite ? <button className="btn sm ghost" onClick={() => del(r.id)}>Delete</button> : null}</td></tr>)}
         {(rules.data ?? []).length === 0 ? <tr><td colSpan={6} className="muted">No rules — everyone pays the base price.</td></tr> : null}
-      </tbody></table>
+      </tbody></table></Columns>
       {(pend.data ?? []).filter(r => r.payload.code === code).map(r => <div className="row small" key={r.id} style={{ flexWrap: 'wrap', gap: 6 }}>
         <b>Waiting for a second person:</b> <span>{r.summary}</span> <span className="muted">asked by {r.requestedBy} · expires {new Date(r.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
         {r.canApprove ? <><input placeholder="Note (needed to reject)" value={why[r.id] ?? ''} onChange={e => setWhy({ ...why, [r.id]: e.target.value })} aria-label="Decision note" />
@@ -221,7 +222,7 @@ export function PriceLine({ code, name, slab, draft, busy, saveDraft, onChanged 
       {slab ? <button className="btn sm ghost" disabled={busy} onClick={() => saveDraft({ clearSlab: true })}>Draft: remove tiers</button> : null}</div>
     <PriceRules code={code} canWrite onChanged={onChanged} near book />
     <h4>History</h4>
-    {past.error ? <Off r={past} /> : !past.data ? <p className="muted small">Loading…</p> : <table className="tbl small"><thead><tr><th>When (IST)</th><th>Before</th><th>After</th><th>Why</th><th>Asked by</th><th>Approved by</th></tr></thead>
-      <tbody>{past.data.map(x => <tr key={x.version}><td>{new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</td><td>{shown(x.from)}</td><td>{shown(x.to)}</td><td>{x.why}</td><td>{x.askedBy ?? '—'}</td><td>{x.approvedBy}</td></tr>)}</tbody></table>}
+    {past.error ? <Off r={past} /> : !past.data ? <p className="muted small">Loading…</p> : <Columns><table className="tbl small"><thead><tr><th>When (IST)</th><th>Before</th><th>After</th><th>Why</th><th>Asked by</th><th>Approved by</th></tr></thead>
+      <tbody>{past.data.map(x => <tr key={x.version}><td>{new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</td><td>{shown(x.from)}</td><td>{shown(x.to)}</td><td>{x.why}</td><td>{x.askedBy ?? '—'}</td><td>{x.approvedBy}</td></tr>)}</tbody></table></Columns>}
   </div>;
 }

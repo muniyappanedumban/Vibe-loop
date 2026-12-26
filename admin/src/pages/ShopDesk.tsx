@@ -13,8 +13,10 @@ import { LiftAreas, LiftRides } from './ListDesks';
 import { Quiet } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { whoLine, type Row } from '../newParts';
-import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
 import { codeWord } from '../plainWords';
+import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, rowTime, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type State = { code: string; name: string }; type District = { id: string; name: string };
 /** One change: ask why, send, say what happened. */
@@ -94,6 +96,7 @@ function DeskView({ desk }: { desk: Desk }) {
   useEffect(() => { const t = setTimeout(() => { setSent(q.trim()); setAfter([]); }, 350); return () => clearTimeout(t); }, [q]);
   const states = useApi<State[]>('/geo/states'); const path = `/admin/shop/desks/${desk.key}`; const last = after[after.length - 1] ?? '';
   const r = useApi<DeskPage>(`${path}?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}&after=${encodeURIComponent(last)}`);
+  const queue = `shop-${desk.key}`, first = useUrgentFirst(r.data?.work ? queue : '');
   return <><Gate rs={[r]}>{() => { const d = r.data!; const ranged = !!d.tabs && tabPairs(d.tabs).some(([k]) => k === 'week');
     const dates = (a: string, b: string) => { setDays([a, b]); if (a && b && a <= b) { setTab(`${a}:${b}`); setAfter([]); } };
     return <>
@@ -103,8 +106,9 @@ function DeskView({ desk }: { desk: Desk }) {
         {d.tabs?.length ? <div className="tabs">{tabPairs(d.tabs).map(([k, l]) => <button key={k} className={(tab || tabPairs(d.tabs!)[0][0]) === k ? 'on' : ''} aria-pressed={(tab || tabPairs(d.tabs!)[0][0]) === k} onClick={() => { setTab(k); setDays(['', '']); setAfter([]); }}>{l}</button>)}</div> : null}</div>
       {ranged ? <div className="row mb" style={{ flexWrap: 'wrap' }}><label className="small">From <input type="date" value={days[0]} onChange={e => dates(e.target.value, days[1])} /></label><label className="small">To <input type="date" value={days[1]} min={days[0]} onChange={e => dates(days[0], e.target.value)} /></label></div> : null}
       {d.note ? <p className="muted">{d.note}</p> : null}
+      <SavedFilterBar table={queue} f={{ state: [state, setState], tab: [d.tabs?.length && tab === tabPairs(d.tabs)[0][0] ? '' : tab, v => { setTab(v); setDays(['', '']); }] }} then={() => setAfter([])} />
       {d.calendar ? <Calendar d={d} tab={tab} setTab={t => { setTab(t); setAfter([]); }} open={setOpen} /> : null}
-      {d.rows?.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{d.rows.map(x => <tr key={x.id} className={open === x.id ? 'sel' : ''}>{x.cells.map((c, i) => <td key={i}>{i === 0 && d.opens ? <button className="btn sm ghost" onClick={() => setOpen(x.id)}><Show c={c} /></button> : <Show c={c} />}</td>)}</tr>)}</tbody></table></div>
+      {d.rows?.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{first(d.rows, x => !!d.work && x.id).map(x => <tr key={x.id} className={open === x.id ? 'sel' : ''}>{x.cells.map((c, i) => <td key={i}>{i === 0 && d.opens ? <button className="btn sm ghost" onClick={() => setOpen(x.id)}><Show c={c} /></button> : <Show c={c} />}{i === 0 && d.work ? <WorkLine q={queue} id={x.id} at={rowTime(x.cells)} label={cellText(c)} /> : null}</td>)}</tr>)}</tbody></table></div>
         : <p className="muted">{sent || state ? 'Nothing found.' : 'Nothing here yet.'}</p>}
       {d.rows?.length ? <div className="row mt"><button className="btn sm ghost" onClick={() => { setBad(''); void downloadCsv(`/admin/shop/files/${desk.key}.csv?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}`, `shop-${desk.key}.csv`).catch(e => setBad((e as Error).message)); }}>Save as CSV</button>{bad ? <span className="small" role="status">{bad}</span> : null}</div> : null}
       {after.length || d.next ? <div className="row mt"><button className="btn sm ghost" disabled={!after.length} onClick={() => setAfter(after.slice(0, -1))}>Back</button><button className="btn sm ghost" disabled={!d.next} onClick={() => setAfter([...after, d.next!])}>Next</button></div> : null}

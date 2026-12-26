@@ -62,7 +62,7 @@ export function PostIdeas({ post, navigation }: { post: any; navigation: any }) 
 }
 type Cap = { lang: string; name: string; text: string; checked: boolean; draft: boolean };
 function CaptionCheck({ pid }: { pid: string }) {
-  const read = useRead<{ items: Cap[]; original: string }>(`/posts/${pid}/captions`); const { run, busy, toast } = useDo(); const [t, setT] = useState<Record<string, string>>({}); const [open, setOpen] = useState<string | null>(null); const d = read.d; if (!d) return read.err ? <Note>{read.err}</Note> : null;
+  const read = useRead<{ items: Cap[]; original: string }>(`/posts/${pid}/caption-langs`); const { run, busy, toast } = useDo(); const [t, setT] = useState<Record<string, string>>({}); const [open, setOpen] = useState<string | null>(null); const d = read.d; if (!d) return read.err ? <Note>{read.err}</Note> : null;
   const put = (x: Cap, ok: boolean) => run(() => call<any>('PUT', `/posts/${pid}/captions/${x.lang}`, { text: t[x.lang] ?? x.text, ok }), undefined, r => { read.setD(r); setOpen(null); });
   return <Card style={{ marginTop: S.md, gap: S.sm }}><Head>{$t(K + 'six', 'One post, six languages')}</Head><Note>{$t(K + 'six_note', 'A language shows only after you checked it. People see the one in their own app language.')}</Note>
     <Btn small kind="ghost" icon="spark" title={$t(K + 'draft', 'Let RAJI draft the empty ones')} disabled={busy || !d.items.some(x => !x.text)} onPress={() => run(() => call<any>('POST', `/posts/${pid}/captions/draft`, { langs: d.items.filter(x => !x.text).map(x => x.lang) }), undefined, read.setD)} />

@@ -42,7 +42,7 @@ export function BlinkReplyBar({ id, to, text, glow, onSent, onBusy }: { glow?: b
         style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)' }}><CanvasArt art={a} size={44} /></Pressable>)}
     </ScrollView> : null}
     {tpl ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>{TEMPLATES.map(([k, l]) =>
-      <Pressable accessibilityRole="button" key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: vsp(12), paddingVertical: vsp(8), borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
+      <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} accessibilityRole="button" key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: vsp(12), paddingVertical: vsp(8), borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       {btn('camera', 'Photo or video', media)}{btn('clip', 'File', file)}
       {btn('mic', voice.on ? 'Stop and send voice note' : 'Record a voice note', () => (voice.on ? voice.stop(true) : (onBusy?.(true), may().then(() => voice.start()).catch(e => { onBusy?.(false); onSent(e.message); }))), voice.on)}

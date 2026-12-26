@@ -35,7 +35,7 @@ test('no other button sends bare words', () => {
   assert.deepEqual(bare.map(b => b.slice(0, 18)), ['{ text, ...meta, .', '{ text }', '{ text: mine, priv']);   // sendText, sendCard and a private reply, all only when the chat isn't encrypted
 });
 test('Edit is not offered on an encrypted message; cards are drawn from the opened text', () => {
-  assert.match(src, /sel\.kind === 'text' && !sel\.enc && !sel\.deleted \? <CChip icon="edit"/); assert.match(src, /const said = \(msg\.enc \? msg\.plain : msg\.text\) \?\? '';/); assert.match(src, /\|\| !!parseToken\(said\);/);
+  assert.match(src, /sel\.kind === 'text' && !sel\.enc && !sel\.deleted \? <CChip icon="edit"/); assert.match(src, /const said = \(msg\.enc \? msg\.plain : msg\.text\) \?\? '';/); assert.match(src, /\|\| !!parseToken\(said\)(;| \|\| \(hushedNow && )/);
 });
 test('a voice note or paper that can be sealed is sealed, and is never sent open after a failure', () => {
   assert.match(src, /if \(sealMediaRef\.current\) return sendSealedFile\(/); assert.match(src, /if \(sealMedia\) \{[^\n]*return sendSealedFile\(\{[^\n]*kind: 'paper' \}\); \}/);

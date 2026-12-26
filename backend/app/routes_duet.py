@@ -55,7 +55,8 @@ def _original(db: Session, pid: str, u: M.User) -> tuple[M.Post, M.User]:
 
 class DuetIn(BaseModel):
     mediaUrl: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); text: str = Field(default="", max_length=2200)  # caption optional (owner 30 Nov): the video is the content
-    layout: Literal["side", "top", "stitch"] = "side"
+    layout: Literal["side", "top", "stitch", "stage"] = "side"
+    fixTime: bool = False      # features.duetPlus (OFF): start the later one earlier, so that both move together
     stitchSec: int = Field(default=5, ge=1, le=5)   # R164 stitch: how much of the original comes first
 
 @router.post("/posts/{pid}/duet")
@@ -65,6 +66,9 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
     if b.layout == "stitch":
         from .realtime import feature
         if not feature(db, u, "stitch"): raise HTTPException(404, "Not available")   # R164 (tab vibeloop6), strict OFF; asked first, so nothing about the original shows
+    from .realtime import feature
+    plus = feature(db, u, "duetPlus")
+    if b.layout == "stage" and not plus: raise HTTPException(404, "Not available")
     orig, author = _original(db, pid, u)
     if db.get(M.KV, (NS, orig.id)): raise HTTPException(400, "You can't duet a duet — duet the original")
     if author.id != u.id and not author_allows(db, author, orig): raise HTTPException(403, f"{author.name} doesn't allow duets on this video")
@@ -78,7 +82,7 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
     np.edit = {**(np.edit or {}), "duetOf": orig.id, "duetLayout": b.layout, "duetMediaUrl": orig.media_url}   # app plays both until rendered
     from . import render
     row = db.get(M.KV, (render.NS, out["id"]))
-    if row: row.value = {**row.value, "duet": {"other": orig.media_url, "layout": b.layout, **({"secs": b.stitchSec} if b.layout == "stitch" else {})}}
+    if row: row.value = {**row.value, "duet": {"other": orig.media_url, "layout": b.layout, **({"secs": b.stitchSec} if b.layout == "stitch" else {"score": True, "fix": b.fixTime} if plus else {})}}
     if author.id != u.id:
         db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120] or "A video post", route="PostDetail", params={"id": out["id"]}))
     audit(db, u.handle, "post.duet", f"{out['id']} of {orig.id}"); db.commit()

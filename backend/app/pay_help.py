@@ -82,9 +82,8 @@ def staff_history(oid: str, a: M.User = Depends(perm("finance.read")), db: Sessi
 @router.get("/admin/money/order-history/unexpected")
 def unexpected(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     """Daily control check: status moves outside the allowed ones (pay_orders.ALLOWED), newest first."""
-    from .pay_orders import HIST
-    out = [{"orderId": r.key, **x} for r in db.scalars(select(M.KV).where(M.KV.ns == HIST).limit(20000)) for x in (r.value or {}).get("steps", []) if x.get("unexpected")]
-    return {"items": sorted(out, key=lambda x: -x["at"])[:500]}
+    from .pay_orders import odd_moves
+    return {"items": odd_moves(db)}
 
 
 # ---------------------------------------------------------------- daily control checks (owner spec §14), features.payDailyChecks OFF
@@ -95,8 +94,8 @@ def daily_checks(a: M.User = Depends(perm("finance.read")), db: Session = Depend
     """One page of what needs a person today. Reads only; each row says where it is worked. Counts, never card or bank data."""
     from .realtime import feature
     if feature(db, None, "payDailyChecks") is not True: raise HTTPException(404, "Not found")
-    from sqlalchemy import func
-    from . import journal as J, ledger as L
+    from sqlalchemy import BigInteger, cast, func
+    from . import journal as J, ledger as L, pay_orders as PO
     from .models_recon import Refund as RF
     now = M.now_ms(); DAY = 86_400_000; out = []
     def row(key, n, where, detail=""): out.append({"check": key, "count": int(n or 0), "ok": not n, "where": where, "detail": detail})
@@ -108,12 +107,14 @@ def daily_checks(a: M.User = Depends(perm("finance.read")), db: Session = Depend
     row("negative_balances", neg, "Ledger → creators")
     row("stale_pending_payments", db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")), M.Order.at < now - DAY)), "Reconciliation")
     row("overdue_refunds", db.scalar(select(func.count()).select_from(RF).where(RF.status.in_(("requested", "processing")), RF.at < now - 5 * DAY)), "Refunds")
-    w = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check").limit(5000)) if (r.value or {}).get("state") == "waiting" and (r.value or {}).get("at", now) < now - DAY]
-    row("unmatched_upi_over_a_day", len(w), "UTRs to check")
+    left = lambda ns, state, days: db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == ns, M.KV.value["state"].as_string() == state, cast(M.KV.value["at"].as_string(), BigInteger) < now - days * DAY))      # counted by the database: a list cut off at 5,000 rows would miss the newest
+    row("unmatched_upi_over_a_day", left("utr_check", "waiting", 1), "UTRs to check")
     al = db.get(M.KV, ("utr_alerts", "v")); row("statement_alerts_24h", sum(1 for x in ((al.value or {}).get("items", []) if al else []) if x.get("at", 0) > now - DAY), "UTR statement alerts")
-    row("unexpected_status_moves_24h", sum(1 for r in db.scalars(select(M.KV).where(M.KV.ns == "orderhist").limit(20000)) for x in (r.value or {}).get("steps", []) if x.get("unexpected") and x.get("at", 0) > now - DAY), "Order history")
-    pp = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "pay_problem").limit(5000)) if (r.value or {}).get("state") == "open" and (r.value or {}).get("at", now) < now - 2 * DAY]
-    row("payment_tickets_over_2_days", len(pp), "Problems with payments")
+    row("unexpected_status_moves_24h", len(PO.odd_moves(db, now - DAY, 5000)), "Order history")
+    row("payment_tickets_over_2_days", left("pay_problem", "open", 2), "Problems with payments")
+    row("settlements_not_booked", db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "settle_wait")), "Ledger → payouts of the payment companies")
+    from .pay_more import coming
+    late = coming(db)["late"] or 0; row("bank_payouts_late", 1 if late >= 100 else 0, "Finance Centre → Money on its way to the bank", f"₹{late / 100:,.2f}" if late >= 100 else "")
     row("payout_exceptions", db.scalar(select(func.count()).select_from(M.Payout).where(M.Payout.status.in_(("failed", "reversed", "unclear")))), "Payouts")
     row("audit_log_gap_24h", 0 if db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.at > now - DAY)) else 1, "Action log", "no action written in 24 h")
     return {"at": now, "items": out, "allOk": all(x["ok"] for x in out)}

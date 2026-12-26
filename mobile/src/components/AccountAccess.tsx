@@ -8,8 +8,9 @@ import { Btn, Card, Row } from './UI';
 import { call, online } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { accessWorth, inr, type Access } from '../lib/joinFee';
+import { date } from '../lib/locale';
 const K = 'app.components.AccountAccess.';
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' });
+const day = (ms: number) => date(new Date(ms), { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function AccountAccess() {
   const nav = useNavigation<any>(); const [a, setA] = useState<Access | null>(null);

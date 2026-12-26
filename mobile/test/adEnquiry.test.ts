@@ -18,4 +18,10 @@ test('a refused part is sent again whole, with new words and a new picture', () 
   const p = { id: 'c', format: 'lead_form', status: 'rejected', title: 'A', body: 'B', cta: 'Contact us', media: [{ mediaId: 'm1' }], leadForm: { fields: ['name'], privacyUrl: 'https://a.in' } };
   assert.deepEqual(partBody(p, ' New ', 'B'), { format: 'lead_form', title: 'New', body: 'B', cta: 'Contact us', url: '', media: [{ mediaId: 'm1' }], leadForm: p.leadForm });
   assert.deepEqual(partBody(p, 'A', 'B', '/media/m2.jpg').media, [{ mediaId: 'm2' }]);
+  // nothing else of it is lost: the extra words, the job, the service and the items stay with it
+  const more = { tagline: 'Fresh daily', hashtags: ['tea'], terms: 'One each', langs: { ta: { title: 'X' } } }; const kept: any = partBody({ ...p, format: 'image', leadForm: null, ...more, alt: null } as any, 'A', 'B');
+  for (const [k, v] of Object.entries(more)) assert.deepEqual(kept[k], v); assert.ok(!('alt' in kept));
+  const of = (x: object): any => partBody({ ...p, leadForm: null, ...x } as any, 'A', 'B');
+  assert.equal(of({ format: 'job_ad', job: { id: 'j1' } }).jobId, 'j1'); assert.equal(of({ format: 'service_ad', service: { id: 's1' } }).serviceId, 's1');
+  assert.equal(of({ format: 'product_ad', shop: { items: [{ id: 'a' }] } }).productId, 'a'); assert.deepEqual(of({ format: 'collection_ad', shop: { items: [{ id: 'a' }, { id: 'b' }] } }).productIds, ['a', 'b']);
 });

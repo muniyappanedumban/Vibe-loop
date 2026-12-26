@@ -6,6 +6,8 @@ import { noGreen, skyTint } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
+import { dateTime } from '../lib/locale';
+import { count } from '../lib/plural';
 import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
 import { QuestsCard } from '../components/QuestsCard';
@@ -23,6 +25,7 @@ import { Icon } from '../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../components/UI';
 import { FieldRow } from '../components/FieldRow';
 import { call, useSession } from '../lib/api';
+import { MoreRows } from '../components/ShowMore';
 import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 import { lost, reach, said, title, warn, words, type Action } from '../lib/safeArrival';
@@ -45,7 +48,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const addon = (path: string) => { const a = (useConfig.getState().cfg as any).addons; const [m, k] = path.split('.'); return a?.[m]?.[k] !== false; };
 const extra = (e: { route: string; flag?: string }) => { const c = useConfig.getState().cfg as any; return extraShown(e, c.addons, c.features); };
 const money = (minor: number, cur: string) => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toFixed(2)}`;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // ---------------- hubs ----------------
 export function GlowExtras({ navigation }: any) {
@@ -83,8 +86,11 @@ export function DailySpark() {
   const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [edit, setEdit] = useState(false);
   const send = async () => { setBusy(true); try { await call('POST', '/addons/spark', { text: txt.trim() }); setTxt(''); setEdit(false); reload(); show('Answer posted'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const cheer = (a: Ans) => call('POST', `/addons/spark/${a.id}/cheer`).then(reload).catch(e => show(e.message, 'err'));
+  const others = (r: any): Ans[] => (r?.answers ?? []).filter((a: Ans) => !a.mine);
+  const row = (a: Ans) => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
+    right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel={$t("app.screens.Addons.cheer", "Cheer")}><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${d.total} answer${d.total === 1 ? '' : 's'} today` : 'Today’s question'} />
+    <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${count(d.total, $t("app.screens.Addons.answer_one", "answer"), $t("app.screens.Addons.answer_other", "answers"))} today` : 'Today’s question'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Mo motionKey="glow.r72_glow_extras_spark_of_day_glint"><Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {niceDay(d.day)}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card></Mo>
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>
@@ -92,9 +98,8 @@ export function DailySpark() {
         <Btn title={busy ? 'Posting…' : d.answered ? 'Save' : 'Post answer'} disabled={busy || !txt.trim()} onPress={send} />
       </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint={noGreen("#0D795C")} title={$t("app.screens.Addons.you_answered", "You answered")} sub={d.mine?.text} right={<Btn small kind="ghost" title={$t("app.screens.Addons.edit", "Edit")} onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
       {d.answered ? <Section title={$t("app.screens.Addons.everyone_s_answers", "Everyone’s answers")}><Card>
-        {d.answers.filter(a => !a.mine).map(a => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
-          right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel={$t("app.screens.Addons.cheer", "Cheer")}><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />)}
-        {d.answers.filter(a => !a.mine).length === 0 ? <Text style={T.small}>{$t("app.screens.Addons.you_re_first_today_check_back_later", "You’re first today — check back later.")}</Text> : null}
+        {others(d).map(row)}<MoreRows path="/addons/spark" first={d} read={others} row={row} />
+        {!others(d).length && !(d as any).nextCursor ? <Text style={T.small}>{$t("app.screens.Addons.you_re_first_today_check_back_later", "You’re first today — check back later.")}</Text> : null}
       </Card></Section> : null}
     </>}
   </Screen>{toast}</View>;

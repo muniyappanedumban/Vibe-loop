@@ -4,6 +4,7 @@ from sqlalchemy import select
 from .db import SessionLocal
 from . import models as M
 from .route_path import route_path
+from .security import WHY, why_of
 
 MAX_BODY = 1_000_000  # 1 MB
 DESIGN_BODY = 8_100_000  # POST /maker/design/pdf: the picture as base64
@@ -53,12 +54,12 @@ def config_area(path: str):
 MODULE_MORE = {"chat": ("/status", "/towns", "/calls", "/channels", "/sealed-sender", "/upi-requests", "/biz-orders", "/biz-inbox", "/hush-business", "/transfers",
                         "/groups", "/chats", "/rooms", "/vibe-rooms", "/smart-filters", "/call-plans", "/rtc", "/bots", "/bot", "/friend-code", "/loop-chat",
                         "/moods", "/vibe-link", "/vibe-circle", "/pay-requests", "/me/mood", "/me/mood-mutes", "/me/moods", "/me/broadcast-lists", "/me/chat-lists", "/me/hush-archive", "/me/hush-business",
-                        "/me/starred", "/me/call-plans", "/me/private", "/me/friend-code", "/me/friend-requests", "/me/saved-hoods", "/me/snap-score"),
+                        "/me/starred", "/me/call-plans", "/me/private", "/me/friend-code", "/me/friend-orbit", "/moment", "/me/friend-requests", "/me/saved-hoods", "/me/snap-score"),
                "social": ("/premieres", "/live", "/loops", "/loops-open", "/loop-battles", "/blinks", "/spotlight", "/glow",
                           "/trails", "/topics", "/series", "/competitions", "/discovery", "/discover", "/asks", "/fame", "/colorday", "/moments",
                           "/collab-requests", "/sphere", "/search/trending", "/search/colour", "/search/mood",
                           "/_site/p", "/_site/embed", "/_site/watch", "/_site/trending", "/_site/categories", "/_site/c", "/_site/communities",
-                          "/creator", "/cutroom", "/namma-voice", "/quests", "/quest", "/market", "/matches", "/constellation", "/vibe-flow", "/vibe-capsules", "/vibemarks", "/scripts", "/studio", "/maker",
+                          "/creator", "/cutroom", "/namma-voice", "/quests", "/quest", "/market", "/matches", "/constellation", "/deck", "/me/week-recap", "/vibe-flow", "/vibe-capsules", "/vibemarks", "/scripts", "/studio", "/maker",
                           "/private-links", "/me/drafts", "/me/archive", "/me/chosen", "/me/creator", "/me/highlights", "/me/likes", "/me/blinks", "/me/blink-prefs", "/me/blink-reposts", "/me/story-prefs", "/me/tags",
                           "/me/topics", "/me/trails", "/me/series", "/me/drop-series", "/me/loops", "/me/grid-preview", "/me/profile-layout", "/me/growth", "/me/feed-dial", "/me/algorithm", "/me/hype-circle", "/me/team",
                           "/me/cheers", "/me/collab-requests", "/me/library", "/me/media-kit", "/me/vibe-trace")}
@@ -226,13 +227,14 @@ class RequestContextMiddleware:
             import anyio
             viewer = await anyio.to_thread.run_sync(touch_presence, authz)
         tp = PATH.set(route_path(scope)); tv, tm, tw, tl = VIEWER.set(viewer), MODULE.set(module_for(route_path(scope))), METHOD.set(scope.get("method") or "GET"), UNLOCK.set(headers.get(b"x-private-unlock", b"").decode("latin-1"))
+        ty = WHY.set(why_of(headers.get(b"x-reason", b"").decode("latin-1")) if route_path(scope).startswith("/admin/") and scope.get("method") != "GET" else "")      # UX 45: why staff make this change
         async def send_wrapped(msg):
             if msg["type"] == "http.response.start":
                 status["code"] = msg["status"]; msg["headers"] = list(msg.get("headers", [])) + [(b"x-request-id", rid.encode())]
             await send(msg)
         try: await self.app(scope, receive, send_wrapped)
         finally:
-            VIEWER.reset(tv); MODULE.reset(tm); METHOD.reset(tw); PATH.reset(tp); UNLOCK.reset(tl); _rc_end(rc)
+            VIEWER.reset(tv); MODULE.reset(tm); METHOD.reset(tw); PATH.reset(tp); UNLOCK.reset(tl); WHY.reset(ty); _rc_end(rc)
             try:  # EM-22-017: per-route usage for Vibe Pulse (route template, never ids or query strings)
                 from .pulse import record_api
                 r = scope.get("route"); record_api(scope.get("method", ""), getattr(r, "path", None) or "(unmatched)", status["code"], (time.perf_counter() - t0) * 1000)

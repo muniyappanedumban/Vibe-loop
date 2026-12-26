@@ -7,7 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { confirm } from '../lib/dialog';
-import { date } from '../lib/locale';
+import { date, inr } from '../lib/locale';
 import { PaySheet } from '../components/PaySheet';
 import type { PayOrder } from '../components/PaySheet';
 import { usePayShown } from '../lib/payShown';
@@ -17,7 +17,6 @@ import { pickEvidence } from './pro/Pro';
 const K = 'app.screens.SpecialAccounts.'; const w = (k: string, en: string) => $t(K + k, en); const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, alignItems: 'center' } as const;
 /** The price line: the amount, GST inside, the days it counts for. */
 const cost = (f: Fee) => [w('cost', '{a} for {n} days').replace('{a}', inr(f.amount)).replace('{n}', String(f.days)), f.gst ? w('gst', 'GST inside: {g}').replace('{g}', inr(f.gst)) : '', f.place ?? ''].filter(Boolean).join(' · ');
-const inr = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 
 export function SpecialAccounts({ navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).specialAccounts === true); const links = useConfig(x => (x.cfg.features as any).creatorAffiliate === true);

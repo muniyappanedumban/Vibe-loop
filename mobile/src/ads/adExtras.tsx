@@ -10,7 +10,8 @@ import { Btn, Chip, Field, LoadError, Row, Tag } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { moduleCall, online } from '../lib/api';
 import { useSwitch, t as $t } from '../lib/config';
-import { asksFor, ASK_MAX, ASK_MIN, formatName, isFreeAd, kindOf, LANGUAGES, linkName, linkPreview, linkShape, mayRenew, placeName, readAllowed, readCaptions, readLinkCheck, readTags,
+import { date, num } from '../lib/locale';
+import { aboutOf, asksFor, ASK_MAX, ASK_MIN, formatName, isFreeAd, kindOf, LANGUAGES, linkName, linkPreview, linkShape, mayRenew, placeName, readAllowed, readCaptions, readLinkCheck, readTags,
   rulesOf, SAY_TONE, sayOf, tagProblem, ways, WORD_MAX, type Allowed, type FreeOf, type LinkCheck, type Say, type Way, type Words, type WordsForm } from './adWords';
 
 const K = 'app.ads.plain.';
@@ -31,10 +32,10 @@ export function useAdsAllowed(want = true): { got: Allowed | null | false; no: s
 
 /** The switches and the server's answer together: what the ad screens show. All OFF: no call at all. */
 export function useAdParts() {
-  const sFree = useSwitch('adsFree'), sGift = useSwitch('adsGift'), sWords = useSwitch('adsTagline'), sLinks = useSwitch('adsLinkKinds'), sAccess = useSwitch('adsAccess'), sHelp = useSwitch('adsHelpAsk');
-  const { got, no, again } = useAdsAllowed(sFree || sGift || sWords || sLinks || sAccess || sHelp); const a = got || null;
+  const sFree = useSwitch('adsFree'), sGift = useSwitch('adsGift'), sWords = useSwitch('adsTagline'), sLinks = useSwitch('adsLinkKinds'), sAccess = useSwitch('adsAccess'), sHelp = useSwitch('adsHelpAsk'), sDates = useSwitch('adsVersionDates');
+  const { got, no, again } = useAdsAllowed(sFree || sGift || sWords || sLinks || sAccess || sHelp || sDates); const a = got || null;
   return { no, again, allowed: a, ways: a ? ways(a) : [], words: !!a && a.tagline, taglines: !!a && a.taglines === true, access: !!a && a.access === true,
-    links: !!a && a.linkCheck === true, help: !!a && a.help === true, buttons: a?.moreButtons?.filter(b => typeof b === 'string') ?? [] };
+    links: !!a && a.linkCheck === true, help: !!a && a.help === true, dates: !!a && a.versionDates === true, buttons: a?.moreButtons?.filter(b => typeof b === 'string') ?? [] };
 }
 
 /** At the top of an ad form: a free ad, a gift or the extra words may be open for this account, but that could not be read. Without this only the paid way stood there. */
@@ -42,7 +43,7 @@ export const PartsNo = ({ p }: { p: { no: string | null; again: () => void } }) 
 
 const TONES: Record<string, [string, string]> = { ok: [C.violet, C.violetSoft], warn: [C.warn, C.warnSoft], bad: [C.danger, C.dangerSoft], muted: [C.inkSoft, C.track] };
 const dayWord = (n: number) => (n === 1 ? $t(K + 'day_1', '1 day') : $t(K + 'days', '{n} days').replace('{n}', String(n)));
-const viewsWord = (n: number | null | undefined) => (n ? $t(K + 'views_n', 'shown at most {n} times a day').replace('{n}', n.toLocaleString('en-IN')) : $t(K + 'views_any', 'no limit on how often it is shown'));
+const viewsWord = (n: number | null | undefined) => (n ? $t(K + 'views_n', 'shown at most {n} times a day').replace('{n}', num(n, 3)) : $t(K + 'views_any', 'no limit on how often it is shown'));
 
 // ---- G1: the ways to pay for an ad (gift, free, paid), and what a free one may do.
 const wayName = (w: Way) => (w.kind === 'gift' ? $t(K + 'gift', 'Gift from LoopVib') : w.kind === 'free' ? $t(K + 'free', 'Free ad') : $t(K + 'paid', 'Paid ad'));
@@ -129,11 +130,24 @@ export function AdWordsFields({ w, set, taglines }: { w: WordsForm; set: SetWord
     <Field label={$t(K + 'brand', 'Brand name')} value={w.brand} onChangeText={v => set(x => ({ ...x, brand: v }))} maxLength={WORD_MAX.brand} />
     <Field label={$t(K + 'tags', 'Hashtags (up to 5)')} placeholder="#diwali #chennai" value={w.hashtags} autoCapitalize="none" maxLength={200} onChangeText={v => set(x => ({ ...x, hashtags: v }))} />
     {tagNo ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginTop: -4, marginBottom: 8 }]}>{tagNo}</Text> : null}
+    <Field label={$t(K + 'terms', 'Conditions of the offer')} placeholder={$t(K + 'terms_eg', 'For example: Till 31 December, one for each person')} value={w.terms} onChangeText={v => set(x => ({ ...x, terms: v }))} maxLength={WORD_MAX.terms} multiline />
   </View>;
+}
+/** The conditions, two lines at first; a tap opens the rest. */
+function Terms({ text, ink }: { text: string; ink: string }) {
+  const [all, setAll] = useState(false), long = text.length > 80;
+  return <Text onPress={long ? () => setAll(!all) : undefined} accessibilityRole={long ? 'button' : undefined} accessibilityState={long ? { expanded: all } : undefined} numberOfLines={all ? undefined : 2} style={[T.small, { color: ink, paddingVertical: 4 }]}>{$t(K + 'terms_x', 'Conditions: {t}').replace('{t}', text)}</Text>;
+}
+const KIND_WORDS: Record<string, () => string> = { retail: () => $t(K + 'k_retail', 'Shop'), food: () => $t(K + 'k_food', 'Food'), education: () => $t(K + 'k_education', 'Education'), entertainment: () => $t(K + 'k_fun', 'Entertainment'),
+  tech: () => $t(K + 'k_tech', 'Technology'), services: () => $t(K + 'k_services', 'Services'), travel: () => $t(K + 'k_travel', 'Travel'), beauty: () => $t(K + 'k_beauty', 'Beauty'), fitness: () => $t(K + 'k_fitness', 'Fitness'), local: () => $t(K + 'k_local', 'Local business') };
+/** For "Why this ad": the kind of business and the last day, as the ad itself tells them. Empty when the server sends none. */
+export function aboutLine(ad: unknown): string {
+  const a = aboutOf(ad), k = a ? KIND_WORDS[a.category]?.() : ''; if (!a) return '';
+  return [k ? $t(K + 'about_kind', 'Kind of business: {k}.').replace('{k}', k) : '', a.until ? $t(K + 'about_until', 'It runs until {d}.').replace('{d}', date(a.until, { day: 'numeric', month: 'long', year: 'numeric' })) : ''].filter(Boolean).join(' ');
 }
 /** The words as people see them on the ad. `light`: white text over a picture. */
 export function AdWordsLine({ w, light }: { w: Words; light?: boolean }) {
-  if (!w.tagline && !w.offer && !w.brand && !w.hashtags?.length) return null;
+  if (!w.tagline && !w.offer && !w.brand && !w.hashtags?.length && !w.terms) return null;
   const ink = light ? '#fff' : C.ink, soft = light ? 'rgba(255,255,255,.88)' : C.inkSoft;
   return <View style={{ gap: 3, marginTop: 6 }}>
     {w.brand ? <Text style={[T.small, { color: soft, fontWeight: '700' }]}>{w.brand}</Text> : null}
@@ -141,6 +155,7 @@ export function AdWordsLine({ w, light }: { w: Words; light?: boolean }) {
     {w.offer ? <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: light ? 'rgba(255,255,255,.2)' : C.violetSoft }}>
       <Text style={[T.small, { color: light ? '#fff' : C.violet, fontWeight: '700' }]}>{w.offer}</Text></View> : null}
     {w.hashtags?.length ? <Text style={[T.small, { color: light ? '#fff' : C.violet }]}>{w.hashtags.map(t => '#' + t).join(' ')}</Text> : null}
+    {w.terms ? <Terms text={w.terms} ink={soft} /> : null}
   </View>;
 }
 /** The more buttons the admin opened (Visit website, View profile, Follow us...): a tap puts one in the button field. */
@@ -218,9 +233,9 @@ export function LinkCheckCard({ url, a, onState }: { url: string; a: Allowed; on
 // ---- G11: help about one ad. The answer is a help ticket with the ad attached; its number is shown.
 const ASK_WORDS: Record<string, () => string> = { numbers: () => $t(K + 'ask_numbers', 'The numbers look wrong'), money: () => $t(K + 'ask_money', 'A money problem'),
   again: () => $t(K + 'ask_again', 'Please look at my ad again'), refund: () => $t(K + 'ask_refund', 'I want my money back') };
-export function AdAsk({ c }: { c: { id: string; pricing?: string | null } }) {
-  const parts = useAdParts(); const [what, setWhat] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [done, setDone] = useState<string | null>(null);
-  if (!parts.help || !c?.id) return null;
+export function AdAsk({ c, open }: { c: { id: string; pricing?: string | null }; /** this account may ask (useAdParts().help) */ open: boolean }) {
+  const [what, setWhat] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [done, setDone] = useState<string | null>(null);
+  if (!open || !c?.id) return null;
   const send = async () => {
     if (busy || text.trim().length < ASK_MIN) return; setBusy(true); setErr(null);
     try { const r = await call<any>('POST', `/business/campaigns/${encodeURIComponent(c.id)}/ask`, { what, text: text.trim() }); setDone(String(r?.ticket ?? r?.code ?? r?.id ?? '')); setText(''); setWhat(''); }

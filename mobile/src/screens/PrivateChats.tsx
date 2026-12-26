@@ -7,6 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, ToggleRow, Chip, useToast, LoadError } from '../components/UI';
 import { call, usePrivateUnlock } from '../lib/api';
+import { dateTime } from '../lib/locale';
 
 export function PrivateUnlock({ navigation }: any) {
   const [pin, setPin] = useState(''); const [rec, setRec] = useState(''); const [useRec, setUseRec] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
@@ -64,7 +65,7 @@ export function PrivateChatSettings() {
             </View>
             <Btn small kind="ghost" title="Lock now" onPress={async () => { await call('POST', '/me/private/lock'); usePrivateUnlock.setState({ token: null, until: 0 }); show('Locked'); }} style={{ marginTop: 10 }} />
           </Card>) : null}
-          {d.audit.length ? <Card style={{ marginTop: 12 }}><Text style={T.h3}>Recent activity</Text>{d.audit.slice().reverse().map((a, i) => <Text key={i} style={T.small}>{new Date(a.at).toLocaleString('en-IN')} · {a.action.replace('_', ' ')}</Text>)}</Card> : null}
+          {d.audit.length ? <Card style={{ marginTop: 12 }}><Text style={T.h3}>Recent activity</Text>{d.audit.slice().reverse().map((a, i) => <Text key={i} style={T.small}>{dateTime(new Date(a.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {a.action.replace('_', ' ')}</Text>)}</Card> : null}
         </>)}
       </Screen>
       {toast}

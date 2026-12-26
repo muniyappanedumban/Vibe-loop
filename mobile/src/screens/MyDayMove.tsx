@@ -11,6 +11,7 @@ import { useGet } from '../lib/useGet';
 import { changeMyDay, dayOf, removeMyDay, saveMyDay, saveMyDayList, useMyDay, useMyDayList, type MyDayEntry } from '../lib/myDayStore';
 import { clock, km, shape, stepMetres, whole, type Done, type Mode, type Trip } from '../lib/myDayMove';
 import { dropWalk, endWalk, followSteps, pauseWalk, resumeWalk, secondsOf, startWalk, useWalk, type Steps } from '../lib/walk';
+import { num } from '../lib/locale';
 
 const K = 'app.screens.MyDayMove.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const; const gap = { marginBottom: S.md } as const;
 export const MODE: Record<Mode, () => string> = { walk: () => $t(K + 'walk', 'Walk'), jog: () => $t(K + 'jog', 'Jog'), cycle: () => $t(K + 'cycle', 'Cycle') };
@@ -39,7 +40,7 @@ function Move({ act, busy }: { act: Act; busy: boolean }) {
     <Card style={gap}>
       <Text style={T.h3}>{$t(K + 'steps_today', 'Steps today')}</Text>
       {st === 'none' && steps === undefined ? <Text style={[T.body, { marginTop: S.sm }]}>{$t(K + 'no_steps', 'This phone or app version can’t count steps yet. You can still time a walk below.')}</Text>
-        : <View style={wrap}><Big v={(steps ?? 0).toLocaleString('en-IN')} l={aim ? $t(K + 'of_goal', 'of {n}').replace('{n}', aim.toLocaleString('en-IN')) : $t(K + 'steps', 'steps')} /><Big v={km(stepMetres(steps ?? 0))} l={$t(K + 'estimate', 'estimate')} /></View>}
+        : <View style={wrap}><Big v={num(steps ?? 0)} l={aim ? $t(K + 'of_goal', 'of {n}').replace('{n}', num(aim, 3)) : $t(K + 'steps', 'steps')} /><Big v={km(stepMetres(steps ?? 0))} l={$t(K + 'estimate', 'estimate')} /></View>}
       {aim ? <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round((steps ?? 0) / aim * 100)) }} style={{ height: 10, borderRadius: 5, backgroundColor: C.line, marginTop: S.sm, overflow: 'hidden' }}><View style={{ height: 10, borderRadius: 5, width: `${Math.min(100, (steps ?? 0) / aim * 100)}%`, backgroundColor: C.violet }} /></View> : null}
       <View style={wrap}>{st === 'ask' ? <Btn small title={$t(K + 'count', 'Count my steps')} onPress={() => follow(true)} /> : null}
         {goal === null && st !== 'none' ? <Btn small kind="ghost" title={aim ? $t(K + 'change_goal', 'Change goal') : $t(K + 'set_goal', 'Set a goal')} onPress={() => setGoal(aim ? String(aim) : '')} /> : null}</View>

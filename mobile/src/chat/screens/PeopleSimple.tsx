@@ -1,7 +1,8 @@
 // Simple version, duplicates row 13 (owner, 13 Dec): one People page for Hush and Glow. Friends (with the requests that wait for an answer
 // on top), followers and people you follow are its three sections; the search box adds people. Tap a friend to write; "⋯" holds everything else. Same server and same actions as the classic
 // Squad and Connections pages, which stay as they are while features.simpleMode is off.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Steps } from '../../components/Steps';
 import { Share, Text, View } from 'react-native';
 import { call, online, useSession } from '../../lib/api';
 import { same, scope } from '../../lib/accountScope';
@@ -14,6 +15,8 @@ import { S } from '../../theme/tokens';
 import type { ChatIconName } from '../ChatIcon';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CRow, CScreen, CSegmented, ct, useCToast, when } from '../ui';
 import { FriendCodeCard } from '../FriendCode';
+import { PartEnd } from '../PartEnd';
+import { FriendRows } from '../../components/engines/FriendRows';
 import { PeopleFinder } from '../PeopleFinder';
 import type { Person } from '../people';
 import { asker } from '../sealGate';
@@ -51,6 +54,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
   const add = (p: Person) => isFriend(p.id) ? undefined : asked(p.id) ? <Text style={ct.small}>{$t(K + 'asked', 'Asked')}</Text>
     : askOn ? <CBtn small title={$t(K + 'request', 'Request')} onPress={() => profile(p.id)} />
     : <CBtn small icon="plus" title={$t(K + 'add', 'Add')} disabled={busy} onPress={() => run(() => chat.friendRequest(at(p.handle)), $t(K + 'sent', 'Friend request sent'))} />;
+  const friends = useMemo(() => [...st.friends].sort((a, b) => Number(!!b.bestie) - Number(!!a.bestie)), [st.friends]);
   const privateMe = useSocial(s => s.privacy?.privateAccount === true); const waiting = st.incoming.length; const pal = menu ? st.friends.find(x => x.id === menu) : undefined;
   const nobody = (words: string) => <Text style={[ct.small, { textAlign: 'center', marginVertical: S.lg }]}>{words}</Text>;
 
@@ -60,9 +64,9 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
         <CRow lead={face(r.from)} title={r.from.name} sub={r.text || `${at(r.from.handle)} · ${when(r.at)}`} onPress={() => profile(r.from.id)} />
         <View style={{ flexDirection: 'row', gap: S.sm, paddingBottom: S.md }}><CBtn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => run(() => chat.answer(r.id, true), $t(K + 'now_friends', 'You are friends now'))} />
           <CBtn small kind="ghost" title={$t(K + 'decline', 'Decline')} disabled={busy} onPress={() => run(() => chat.answer(r.id, false), $t(K + 'declined', 'Declined'))} /></View></View>)}</CCard></> : null}
-      {st.friends.length ? <CCard>{[...st.friends].sort((a, b) => Number(!!b.bestie) - Number(!!a.bestie)).map(p => <CRow key={p.id} lead={face(p)} title={p.name} onPress={() => write(p.id)}
+      {st.friends.length ? <CCard><Steps items={friends} row={p => <CRow key={p.id} lead={face(p)} title={p.name} onPress={() => write(p.id)}
       sub={[at(p.handle), p.bestie ? $t(K + 'bestie', 'Bestie') : '', p.close ? $t(K + 'inner', 'Inner Circle') : ''].filter(Boolean).join(' · ')}
-      right={<CIconBtn size={44} name="more" label={`${$t(K + 'more_for', 'More for')} ${p.name}`} onPress={() => setMenu(p.id)} />} />)}</CCard> : nobody($t(K + 'no_friends', 'No friends yet. Find someone with the box above.'))}
+      right={<CIconBtn size={44} name="more" label={`${$t(K + 'more_for', 'More for')} ${p.name}`} onPress={() => setMenu(p.id)} />} />} /></CCard> : <PartEnd part="friends" none={nobody($t(K + 'no_friends', 'No friends yet. Find someone with the box above.'))} />}
       {st.outgoing.length ? <><Text accessibilityRole="header" style={[ct.h3, { marginTop: S.lg, marginBottom: S.sm }]}>{$t(K + 'you_asked', 'You asked')}</Text>
         <CCard>{st.outgoing.map(o => <CRow key={o.id} lead={face(o.to)} title={o.to.name} sub={at(o.to.handle)} onPress={() => profile(o.to.id)}
           right={connectionsOn(f) ? <CBtn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} disabled={busy} onPress={() => run(async () => { await call('POST', `/me/friend-requests/${encodeURIComponent(o.id)}/cancel`); await chat.loadAll(); }, $t(K + 'cancelled', 'Request cancelled'))} /> : undefined} />)}</CCard></> : null}</>
@@ -95,7 +99,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
           {f?.nearby === true ? <CRow icon="pin" title={$t(K + 'nearby', 'People nearby')} onPress={go('Orbit')} /> : null}
           <CRow icon="shield" title={$t(K + 'blocked', 'Blocked people')} onPress={go('HushBlocked')} />
         </CCard>
-        <FriendCodeCard show={show} /><VibeLinkCard show={show} navigation={navigation} />
+        <FriendRows navigation={navigation} before={() => setMore(false)} /><FriendCodeCard show={show} /><VibeLinkCard show={show} navigation={navigation} />
       </View> : null}
       <PeopleFinder navigation={navigation} known={false} right={add} onPick={p => (isFriend(p.id) ? write(p.id) : profile(p.id))} after={<>
         <CSegmented style={{ marginBottom: S.md }} value={tab} onChange={setTab} options={[{ key: 'friends' as Section, label: $t(K + 'friends', 'Friends') }, { key: 'followers' as Section, label: $t(K + 'followers', 'Followers') }, { key: 'following' as Section, label: $t(K + 'following', 'Following') }]} />

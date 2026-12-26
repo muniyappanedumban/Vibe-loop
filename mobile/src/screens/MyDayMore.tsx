@@ -22,12 +22,13 @@ import { dateLabel, MAX_TIMES, parseDate, parseTime, timeLabel, timesUsed, VIBES
 import { sleptMinutes, type OwnDate, type Sleep } from '../lib/myDayRest';
 import { clock, sorted, type Plan } from '../lib/myDayRaji';
 import { briefLines, curve, energyPlan, growth, habitPart, inARow, inJar, jarPct, MAX_ROUTINES, MAX_STEPS, minutesOf, PEAKS, rupees, sortHead, yearDays, type Habit, type Jar, type Job, type Peak, type Routine, type Thought } from '../lib/myDayMore';
+import { num } from '../lib/locale';
 
 /** Words RAJI filled in for the person (backend raji_parts.py). Nothing is saved until they tap Save here. */
 const useSaid = (): { amount?: number; jar?: string; min?: number; text?: string } => (useRoute<any>().params ?? {}) as any;
 const sameJar = (a: string, b?: string) => !b || a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
 const K = 'app.screens.MyDayMore.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const; const line = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const; const left = { alignSelf: 'flex-start', marginTop: S.sm } as const;
-const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; const inr = (n: number) => `₹${num(n, 3)}`;
 /** One day, or many. */
 const many = (n: number, one: string, more: string) => n === 1 ? one : more.replace('{n}', String(n));
 const mins = (n: number) => many(n, $t(K + 'one_min', 'One minute'), $t(K + 'mins', '{n} minutes'));
@@ -160,7 +161,7 @@ export const MyDayTimer = () => <MyDayPart part="timer" title={$t(K + 'timer', '
 function Timer({ act, busy }: { act: Act; busy: boolean }) {
   const nav = useNavigation<any>(), today = dayOf(), w = useMyWeek(today); const said = useSaid(); const [min, setMin] = useState(said.min ?? 30), [text, setText] = useState(said.text ?? ''), [now, setNow] = useState(Date.now()); const entry = w.week[6]?.find(e => e.id === 'focus-now'), run = entry?.value as Run | null | undefined, on = !!run && run.until > now; const held = useRef(true); const [quiet, setQuiet] = useState<boolean | null>(null);
   useEffect(() => { if (!on) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [on]);
-  const end = (r: Run, at: number) => act(async () => { const m = Math.round((Math.min(at, r.until) - r.from) / 60_000); if (m > 0) await saveMyDay('focus', { text: r.text, minutes: m }, { id: `f-${r.from}`, day: today }); await saveMyDay('focus', null, { id: 'focus-now', day: today }); if (at < r.until) await call('POST', '/me/focus/activate', { mode: null }).catch(() => {}); }, undefined, true);
+  const end = (r: Run, at: number) => act(async () => { const m = Math.round((Math.min(at, r.until) - r.from) / 60_000); if (m > 0) await saveMyDay('focus', { text: r.text, minutes: m }, { id: `f-${r.from}`, day: today }); await saveMyDay('focus', null, { id: 'focus-now', day: today }); if (at < r.until) await call('POST', '/me/focus/activate', { mode: null }); }, undefined, true);
   useEffect(() => { if (run && run.until <= now) end(run, now); }, [run?.until, on]);
   if (w.failed) return <NotRead />; if (!w.ready) return <LoadState loading />;
   const sum = (d: typeof w.week[0]) => d.reduce((a, e) => a + (e.kind === 'focus' && e.value?.minutes ? e.value.minutes : 0), 0), hm = (m: number) => $t(K + 'hm', '{h} h {m} min').replace('{h}', String(Math.floor(m / 60))).replace('{m}', String(m % 60));

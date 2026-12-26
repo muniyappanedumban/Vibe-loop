@@ -124,7 +124,7 @@ GIVEN = {
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
     "brief_invites": (["{u}"], some("on")), "ad_picture_drafts": (["{u}"], some("items")), "ad_unmarked": (["{u}"], some("ids")), "maker_pack": (["{u}"], some("clean")), "clean_person": (["{u}"], some("rule")), "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "entSsoLink": (["{u}"], some("at")), "access_pref": (["{u}"], _own),
     "vdub": (["=by"], some("lang", "status", "lines", "at")),   # R49/R125 dubbing: their speech as text and its translation (the .m4a is in their media)
-    "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
+    "flamefreeze": (["{u}:*"], some("at")), "moment": (["{u}:*"], some("at", "late")), "deckin": (["{u}"], some("at")), "deck": (["{u}:*"], some("hi", "at")), "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
     "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),
     "intapp": (["{u}:*"], lambda v: {**some("status", "at", "consentAt", "profile")(v), **each("history", "status", "at")(v)}),
     "localtalent": (["*:{u}"], some("at")), "hoodrsvp": (["*:{u}"], some("a")), "helpVotes": (["*:{u}"], some("helpful")), "loopx": (["note:*:{u}"], some("text", "at")),
@@ -158,6 +158,7 @@ GIVEN |= {k: (p, some(*f)) for k, (p, f) in _E26.GIVEN.items()}      # the engin
 BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
+    "what our staff noted on a request in a work queue: priority, who has it, when it is due (work of the company; it goes with the account)": "work_meta",
     "the code Google Play knows them by, and which plan belongs to which Google purchase (the plan is in the download)": "play_acct play_sub",
     "how often they did something today (Ask my town, cuts, blood help, posts to other apps)": "townaskday areacutday bloodday bloodtold crossday",
     "marks that point at other people's words or carts, and the ticks behind the medicine list": "townaskh cartfollow shopwordsent eldertook",

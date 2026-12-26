@@ -18,7 +18,7 @@ import { Fx, useMotion } from '../../lib/motion';
 import { useFeature } from '../../lib/config';
 import { stateForPin, stateName } from '../../lib/india';
 import { StateDropdown } from '../../components/StateDropdown';
-import { lexName } from '../../lib/lexicon';
+import { lexName, shownName } from '../../lib/lexicon';
 import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Ev } from '../../lib/motionEvent';
@@ -35,6 +35,7 @@ import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../bubblemoji';
 import { FavStar } from '../FavMojis';
 import { CScreen, CTop, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, useCToast, ct, CIconBtn } from '../ui';
 import { useChat, useChatParts, chat } from '../useChat';
+import { PartEnd } from '../PartEnd';
 import { forgetSealed } from '../sealGate';
 import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
 import { useLimit } from '../../lib/config';
@@ -53,13 +54,13 @@ function ChatMeFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.Me.s');
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
-  const glowOn = useConfig(s => s.cfg.modules.social !== false); const st = useChatParts('convs', 'friends', 'profile', 'towns'); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
+  const glowOn = useConfig(s => s.cfg.modules.social !== false); const st = useChatParts('convs', 'friends', 'profile', 'towns', 'parts'); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
   const sky = useSkyline('hush');      // R190 Skyline choice 1; null (switch OFF) = today's ID card
   const shown = useShown();
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');
   useEffect(() => { setChatBio(p?.chat_bio ?? ''); setSocialBio(p?.social_bio ?? ''); }, [p?.chat_bio, p?.social_bio]);
   if (!online()) return <SignInNeeded navigation={navigation} />;
-  const me = sess.accounts.find(a => a.id === sess.activeId);
+  const me = sess.accounts.find(a => a.id === sess.activeId); const num = (k: 'convs' | 'friends' | 'towns', n: number) => (n || st.parts[k] === true ? n : '–');      // 0 only when it was read
   const save = (b: any, ok = 'Saved') => chat.saveProfile(b).then(() => show(ok)).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -67,8 +68,8 @@ function ChatMeFull({ navigation }: any) {
       <CollapsibleSection hush screen="ChatMe" id="profile" index={0} title={$t("app.chat.screens.Me.profile", "Profile")}>
       {sky ? <SkylineProfileCard sky={sky} name={p?.name ?? me?.name ?? ''} handle={p?.handle ?? me?.handle ?? ''} bio={p?.chat_bio ?? undefined} hue={me?.hue ?? 180}
         avatar={(p as any)?.avatar_chat ?? (p as any)?.avatar_social} onAvatar={() => navigation.navigate('EditProfile', { module: 'chat' })}
-        stats={[{ label: plain(lexName('Squad')), value: st.friends.length }, { label: 'Groups', value: st.convs.filter(c => shown(c.id) && c.group).length },      // a hidden-vault chat isn't counted
-                { label: plain(lexName('Hoods')), value: st.towns.length }]}
+        stats={[{ label: plain(lexName('Squad')), value: num('friends', st.friends.length) }, { label: 'Groups', value: num('convs', st.convs.filter(c => shown(c.id) && c.group).length) },      // a hidden-vault chat isn't counted
+                { label: plain(lexName('Hoods')), value: num('towns', st.towns.length) }]}
         primary={$t("app.chat.screens.Me.edit", "Edit")} onPrimary={() => navigation.navigate('EditProfile', { module: 'chat' })}
         secondary={$t("app.chat.screens.Me.share", "Share")} onSecondary={() => navigation.navigate('MyCode')} />
       : <>
@@ -85,20 +86,21 @@ function ChatMeFull({ navigation }: any) {
           <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
-              <Pressable accessibilityRole="button" onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show($t('app.chat.screens.Me.account_removed_from_this_devi', 'Account removed from this device'))); })} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
+              <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} accessibilityRole="button" onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show($t('app.chat.screens.Me.account_removed_from_this_devi', 'Account removed from this device'))); })} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} /></Fx>))}
         <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= maxAcc ? `Account limit reached (${maxAcc})` : 'Add another account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatMe" id="bios" index={2} title={$t("app.chat.screens.Me.two_faces_bio_per_module", "Two Faces · bio per module")}>
-      <CCard>
+      {/* without the profile both boxes stood empty, and Save wrote that over both bios */}
+      {!p ? <PartEnd part="profile" /> : <CCard>
         <CInput label={$t("app.chat.screens.Me.hush_bio_your_squad_sees_this", "Hush bio (your Squad sees this)")} value={chatBio} onChangeText={setChatBio} maxLength={140} />
         <CInput label={$t("app.chat.screens.Me.glow_bio_public_profile", "Glow bio (public profile)")} value={socialBio} onChangeText={setSocialBio} maxLength={160} />
         <CBtn small title={$t("app.chat.screens.Me.save_bios", "Save bios")} icon="check" onPress={() => save({ chat_bio: chatBio, social_bio: socialBio }, 'Bios updated')} />
-      </CCard>
+      </CCard>}
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatMe" id="privacy" index={3} title={$t("app.chat.screens.Me.privacy_split", "Privacy split")}>
-      <CCard>
+      {!p ? <PartEnd part="profile" /> : <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.Me.hush_who_can_message_me", "Hush · who can message me")}</Text>
         <Fx on={moSplit} kind="slide" trigger={p?.who_can_message} style={{ flexDirection: 'row', gap: 6, marginVertical: S.sm }}>{(['everyone', 'friends', 'nobody'] as const).map(k => <CChip key={k} label={k[0].toUpperCase() + k.slice(1)} active={p?.who_can_message === k} onPress={() => save({ who_can_message: k })} />)}</Fx>
         <CRow icon="ghost" title={$t("app.chat.screens.Me.hidden_identity", "Hidden Identity")} sub={$t("app.chat.screens.Me.only_exact_id_search_by_friends_finds_yo", "Only exact-@ID search by friends finds you")} right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label={$t("app.chat.screens.Me.hidden_identity_2", "Hidden identity")} />} />
@@ -109,10 +111,10 @@ function ChatMeFull({ navigation }: any) {
         {feats.push !== false ? <CRow icon="bell" title={$t("app.chat.screens.Me.push_notifications", "Push notifications")} sub={$t("app.chat.screens.Me.tap_to_re_register_this_device", "Tap to (re)register this device")} onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => show(r.message, !r.ok))} /> : null}
         <CRow icon="check" title={$t("app.chat.screens.Me.read_receipts", "Read receipts")} right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.Me.read_receipts", "Read receipts")} />} />
         <CRow icon="eye" title={$t("app.chat.screens.Me.glow_private_profile", "Glow · private profile")} sub={$t("app.chat.screens.Me.only_approved_followers_see_your_posts", "Only approved followers see your posts")} right={<CToggle value={!!p?.social_private} onChange={v => savePrivate(privateDeps, v).then(() => show($t('app.chat.screens.Me.saved', 'Saved'))).catch(e => show(e.message, true))} label={$t("app.chat.screens.Me.private_social_profile", "Private social profile")} />} />
-      </CCard>
+      </CCard>}
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatMe" id="focus" index={4} title={$t("app.chat.screens.Me.focus_switch", "Focus switch")}>
-      <CCard><CRow icon="mute" title={$t("app.chat.screens.Me.mute_glow_keep_hush", "Mute Glow, keep Hush")} sub={$t("app.chat.screens.Me.glow_badges_alerts_pause_hush_messages_s", "Glow badges & alerts pause; Hush messages still arrive")} right={<CToggle value={!!p?.focus_social_muted} onChange={v => save({ focus_social_muted: v }, v ? 'Focus on — Social is quiet' : 'Focus off')} label={$t("app.chat.screens.Me.focus_switch", "Focus switch")} />} /></CCard>
+      {!p ? <PartEnd part="profile" /> : <CCard><CRow icon="mute" title={$t("app.chat.screens.Me.mute_glow_keep_hush", "Mute Glow, keep Hush")} sub={$t("app.chat.screens.Me.glow_badges_alerts_pause_hush_messages_s", "Glow badges & alerts pause; Hush messages still arrive")} right={<CToggle value={!!p?.focus_social_muted} onChange={v => save({ focus_social_muted: v }, v ? 'Focus on — Social is quiet' : 'Focus off')} label={$t("app.chat.screens.Me.focus_switch", "Focus switch")} />} /></CCard>}
 
       {/* vlq #374: Hush Me groups (config menus.meSections, module chat) instead of one long MORE list */}
       </CollapsibleSection>
@@ -223,7 +225,7 @@ export function BubbleMojiGallery() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: S.md }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={s.cell} accessibilityLabel={item.name}><BubbleMoji id={item.id} size={46} /></Pressable>} />
-      {sel ? <View style={s.sheet}><BubbleMoji id={sel} size={80} /><View style={{ flex: 1 }}><Text style={ct.h3}>{BUBBLEMOJI[sel - 1].name}</Text><Text style={ct.small}>#{sel} · {BUBBLEMOJI[sel - 1].category}</Text></View><FavStar id={sel} /><Pressable accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel={$t("app.chat.screens.Me.close", "Close")}><ChatIcon name="close" /></Pressable></View> : null}
+      {sel ? <View style={s.sheet}><BubbleMoji id={sel} size={80} /><View style={{ flex: 1 }}><Text style={ct.h3}>{BUBBLEMOJI[sel - 1].name}</Text><Text style={ct.small}>#{sel} · {BUBBLEMOJI[sel - 1].category}</Text></View><FavStar id={sel} /><Pressable hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }} accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel={$t("app.chat.screens.Me.close", "Close")}><ChatIcon name="close" /></Pressable></View> : null}
     </View>
   );
 }
@@ -265,7 +267,7 @@ function HushSections({ navigation }: { navigation: any }) {
   const secs = useMeSections('chat', navigation);
   if (!secs.length) return null;
   return <CollapsibleSection hush screen="ChatMe" id="more" index={5} title={$t("app.chat.screens.Me.more", "More")}><View style={{ marginTop: S.lg, gap: S.sm }}>{secs.map(sec => <CCard key={sec.key}>
-    <CRow icon={HUSH_ICON[sec.icon] ?? 'more'} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')}
+    <CRow icon={HUSH_ICON[sec.icon] ?? 'more'} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? shownName(sec.rows[0].label)) : sec.rows.map(r => shownName(r.label)).join(' · ')}
       onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module: 'chat', key: sec.key })} />
   </CCard>)}</View></CollapsibleSection>;
 }

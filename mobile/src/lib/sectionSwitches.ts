@@ -40,12 +40,17 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   // RAJI's pages follow the RAJI main switch (RajiAsk has its own switch, which needs it)
   ...Object.fromEntries(['Ads', 'Ai', 'Create', 'Inbox', 'Integrations', 'Learn', 'Outreach', 'Phone', 'Plans', 'Rules', 'Settings', 'Shield', 'Studio', 'Support', 'Tasks', 'Team', 'Tools', 'Vision', 'Write'].map(r => ['Rji' + r, ['rji']])),
   RajiFolders: ['rji', 'rajiFolders'], SpecialAccounts: ['specialAccounts'],
+  // Rows of "More in Glow" and "More in Hush" whose own flag names no add-on: the page's real switch, so no row leads to "isn't switched on yet"
+  // (found on the phone, 26 Dec: Local business, Ask or share a link, Safe search).
+  LocalBuzz: ['businessBuzz'], OrgUpdates: ['businessBuzz'], AskOrShare: ['questionPosts|linkPosts'], SafeSearch: ['safeSearch'],
+  RegionalHoods: ['regionalCommunities'], MoveChats: ['chatMovePhone'], FileTransfer: ['fileTransfers'], ChatBackup: ['chatBackup'],
+  ProfileOptions: ['hideMetrics|profileLayout|profileOrder|videosFriends'],
   RjiAds: ['rji', 'adsManagerApp'],      // RAJI's ad help goes with the Ads Manager
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
   TravelHome: ['travel', 'travelHome'], TravelList: ['travel', 'travelList'], TripCost: ['travel', 'travelCost'], WaysToGo: ['travel', 'travelGo'], LocalGuide: ['travel', 'travelLocal'], Trips: ['travel', 'travelTrips'], TripTickets: ['travel', 'travelTrips', 'travelTickets'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
-  Engines: ['photoBooth|autoCollage|mirrorLens'],   // the social engines' pages; each also checks its own switch
+  Engines: ['photoBooth|autoCollage|mirrorLens|fourInRow|friendOrbit|dailyMoment|weekRecap|vibeDeck|loopCode'],   // the social engines' pages; each also checks its own switch
   MyAlgorithm: ['myAlgorithm'],   // my_algorithm.py
   CompanyPanel: ['enterprise'],   // enterprise.py
   OneTap: ['oneTap'], OneTapShop: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],

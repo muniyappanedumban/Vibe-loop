@@ -9,7 +9,7 @@ with no order lock held. One order has one gateway and at most one create call; 
 """
 import contextvars, hashlib, logging, threading
 from fastapi import HTTPException
-from sqlalchemy import and_, or_, select
+from sqlalchemy import BigInteger, and_, cast, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .money_limits import link_ttl_ms
@@ -262,6 +262,7 @@ ALLOWED = {
     "chargeback": {"paid"}, "voided": set(), "refunded": set(), "cancelled": set(),
 }
 HIST = "orderhist"; _pending: list = []
+ODD = "orderodd"      # one row for each order with a move outside ALLOWED, so the daily check finds the few without reading every order
 
 def allowed(was: str | None, now: str) -> bool:
     return now in ALLOWED.get(was, set())
@@ -286,11 +287,18 @@ def _write_steps(session, flush_context) -> None:
         if not oid: continue
         step = {"from": was, "to": st, "at": now, **({} if allowed(was, st) else {"unexpected": True})}
         session.execute(pg_insert(t).values(ns=HIST, key=oid, value={"steps": []}).on_conflict_do_nothing(index_elements=[t.c.ns, t.c.key]))
+        if "unexpected" in step: session.execute(pg_insert(t).values(ns=ODD, key=oid, value={"at": now}).on_conflict_do_update(index_elements=[t.c.ns, t.c.key], set_={"value": {"at": now}}))
         cur = session.execute(select(t.c.value).where(t.c.ns == HIST, t.c.key == oid).with_for_update()).scalar() or {}
         session.execute(t.update().where(t.c.ns == HIST, t.c.key == oid).values(value={"steps": [*(cur.get("steps") or []), step][-200:]}))
 
 def history(db: Session, oid: str) -> list[dict]:
     r = db.get(M.KV, (HIST, oid)); return list((r.value or {}).get("steps", [])) if r else []
+
+def odd_moves(db: Session, since: int = 0, most: int = 500) -> list[dict]:
+    """The moves outside ALLOWED, newest first."""
+    at = cast(M.KV.value["at"].as_string(), BigInteger); ids = list(db.scalars(select(M.KV.key).where(M.KV.ns == ODD, at > since).order_by(at.desc()).limit(most)))
+    out = [{"orderId": r.key, **x} for r in db.scalars(select(M.KV).where(M.KV.ns == HIST, M.KV.key.in_(ids))) for x in (r.value or {}).get("steps", []) if x.get("unexpected") and x.get("at", 0) > since]
+    return sorted(out, key=lambda x: -x["at"])[:most]
 
 from sqlalchemy import event as _event  # noqa: E402
 from sqlalchemy.orm import Session as _S  # noqa: E402

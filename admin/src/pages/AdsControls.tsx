@@ -8,13 +8,18 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { ask, sure } from '../Ask';
 
-type Policy = { placements: string[]; hushAds?: boolean; hushPlacements?: Record<string, boolean>; maxPerUserDay: number; maxPerSession: number; minSpacing: number; maxBudgetRs?: number; minDays?: number; requireVerified: boolean; defaultFreqCapPerDay?: number };
+type Policy = { placements: string[]; hushAds?: boolean; hushPlacements?: Record<string, boolean>; maxPerUserDay: number; maxPerSession: number; minSpacing: number; maxBudgetRs?: number; minDays?: number; requireVerified: boolean; defaultFreqCapPerDay?: number; about?: { closed: string[]; ask: boolean } };
 /** The limits an admin can change here, with the server's own ranges (routes_advertisers POLICY_RANGES). */
 export const LIMITS = [['maxPerUserDay', 'Ads one person sees in a day, all advertisers together', 0, 50], ['maxPerSession', 'Ads in one visit', 0, 20], ['minSpacing', 'Posts between two ads', 3, 50], ['maxBudgetRs', 'Largest budget of one campaign in rupees (0 = no limit)', 0, 10_000_000], ['minDays', 'Fewest days a campaign runs (0 = no limit)', 0, 90],
   ['defaultFreqCapPerDay', 'Times one person sees the same campaign in a day, unless the advertiser sets fewer', 1, 50]] as const;
 type LimitKey = typeof LIMITS[number][0];
 const GLOW = [['feed', 'Home feed'], ['explore', 'Explore'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks'], ['search', 'Search results'], ['video_pre', 'Before a video (skippable)'], ['video_post', 'After a video']] as const;
 const HUSH = [['hush_inbox', 'Chat list'], ['hush_moods', 'Between Moods'], ['hush_channels', 'Channels discovery'], ['hush_directory', 'Business directory']] as const;
+
+/** What an ad may be about (server ad_kinds.WORDS). Money games are refused by law whatever is set here, so they have no switch. */
+export const KINDS = [['retail', 'Shops and products'], ['food', 'Food'], ['beauty', 'Beauty and clothes'], ['education', 'Education'], ['fitness', 'Fitness'], ['travel', 'Travel'], ['entertainment', 'Entertainment'], ['tech', 'Phones and computers'], ['services', 'Services'], ['local', 'Local events and news'],
+  ['jobs', 'Jobs'], ['property', 'Houses, land and rent'], ['loans', 'Loans and credit'], ['alcohol', 'Alcohol'], ['dating', 'Dating'], ['finance_risky', 'High-risk investments'], ['other', 'Other things']] as const;
+const KIND_NOTE: Record<string, string> = { jobs: 'Never by age or gender.', property: 'Never by age or gender.', loans: 'Never by age or gender.', alcohol: 'Adults only.', dating: 'Adults only.', finance_risky: 'Adults only. Never by age or gender.' };
 
 export function AdsControls() {
   const { Card, Toggle, Pill } = KIT;
@@ -56,6 +61,15 @@ export function AdsControls() {
           save({ hushPlacements: { [k]: !hushOn(k) }, reason }, `Hush ${label}`);
         }} /></div>)}
       <p className="small mt">Never inside a chat, call, Vault, payment, security, support or sign-in screen. Hush ads go only to people known to be adults and never use what they write, who they talk to or their contacts. Every change is kept in the history.</p>
+      {p.about ? <><h4 className="mt">What ads may be about</h4>
+        <div className="frow"><div className="grow"><b>Every ad says what it is about</b><small>Off: only an ad that chooses an age or a gender has to say it.</small></div>
+          <Toggle disabled={busy} label="Every ad says what it is about" on={p.about.ask} onClick={() => save({ about: { ask: !p.about!.ask } as Policy['about'] }, 'Every ad says what it is about')} /></div>
+        {KINDS.map(([k, label]) => { const open = !p.about!.closed.includes(k); return <div key={k} className="frow"><div className="grow"><b>{label}</b>{KIND_NOTE[k] ? <small>{KIND_NOTE[k]}</small> : null}</div>
+          <Toggle disabled={busy} label={`Ads about ${label}`} on={open} onClick={async () => {
+            if (open && !await sure(`Close ads about “${label}”? Ads of this kind that run now stop being shown at once, and their businesses are told. Nothing is deleted.`)) return;
+            save({ about: { closed: open ? [...p.about!.closed, k] : p.about!.closed.filter(x => x !== k) } as Policy['about'] }, `Ads about ${label}`);
+          }} /></div>; })}
+        <p className="small muted">An ad that names no kind counts as what the business is. An ad that paid one price for its whole time may need money back: Ads desk, Refund. Betting and money games are never allowed.</p></> : null}
       <h4 className="mt">Limits</h4>
       {LIMITS.map(([k, label, lo, hi]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{lo} to {hi}{p[k] === undefined ? ' · not set here: the app default applies' : ''}</small></div>
         <input type="number" aria-label={label} min={lo} max={hi} style={{ width: 90 }} disabled={busy} value={lim[k] ?? (p[k] === undefined ? '' : String(p[k]))} onChange={e => setLim({ ...lim, [k]: e.target.value })} /></div>)}

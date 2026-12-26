@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { TurnOn } from '../TurnOn';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Ask = { id: string; feature: string; mode: string; note: string; status: string; reason: string | null; sentAt: number; user: { id: string; handle: string }; missing: string[]; own: boolean };
 type Policy = { feature: string; verification: boolean; mobile: boolean; documents: string[]; admin_approval: boolean; valid_days: number | null; renew: 'none' | 'ask'; adults_only: boolean };
@@ -35,7 +36,7 @@ function Rules({ p, saved }: { p: Policy; saved: (p: Policy) => void }) {
 }
 
 export function AccessRequests() {
-  const { Card, Pill } = KIT;
+  const { Card, Pill } = KIT; const first = useUrgentFirst('access');
   const [status, setStatus] = useState('pending'); const [rows, setRows] = useState<Ask[] | null>(null); const [next, setNext] = useState<string | null>(null);
   const [rules, setRules] = useState<Policy[]>([]); const [f, setF] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [off, setOff] = useState(false);
   const get = useCallback((cursor: string) => api<{ items: Ask[]; next: string | null }>(`/admin/access/requests?status=${status}&cursor=${encodeURIComponent(cursor)}`), [status]);
@@ -55,7 +56,7 @@ export function AccessRequests() {
     <Card title="Access requests" extra={<select aria-label="Which requests" value={status} onChange={e => setStatus(e.target.value)}>{STATES.map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select>}>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Who</th><th>Feature</th><th>Their note</th><th>Still missing</th><th /></tr></thead><tbody>
-        {(rows ?? []).map(r => <tr key={r.id}><td>@{r.user.handle}</td><td>{r.feature} <small className="muted">{r.mode}</small></td><td className="small">{r.note}</td>
+        {first(rows ?? [], r => r.status === 'pending' && r.id).map(r => <tr key={r.id}><td>@{r.user.handle}{r.status === 'pending' ? <WorkLine q="access" id={r.id} at={r.sentAt} label={`the request of ${r.user.handle}`} /> : null}</td><td>{r.feature} <small className="muted">{r.mode}</small></td><td className="small">{r.note}</td>
           <td className="small">{r.status === 'pending' ? r.missing.length ? r.missing.map(need).join(', ') : <Pill tone="mint">Nothing</Pill> : r.reason}</td>
           <td className="r">{r.status !== 'pending' ? null : r.own ? <small className="muted">Yours: somebody else decides</small> : <>
             <button className="btn sm" disabled={busy || r.missing.length > 0} onClick={() => decide(r, 'approve')}>Approve</button> <button className="btn sm ghost" disabled={busy} onClick={() => decide(r, 'reject')}>Reject</button></>}</td></tr>)}

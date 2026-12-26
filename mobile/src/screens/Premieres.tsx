@@ -16,10 +16,11 @@ import { jumpTo } from '../lib/glowFinds';
 import { useGet } from '../lib/useGet';
 import type { Post } from '../store/useSocial';
 import { mediaUri } from '../lib/mediaUri';
+import { dateTime } from '../lib/locale';
 
 type Msg = { id: string; by: string; name: string; text: string };
 type Prem = { id: string; postId: string; title: string; startAt: number; status: 'upcoming' | 'live' | 'ended'; positionSec: number; viewers: number; chat: boolean; mine: boolean; host: { name: string } | null; messages?: Msg[] };
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+const when = (ms: number) => dateTime(new Date(ms), { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const video = (p?: Post | null) => (p && (p.media?.[0]?.kind === 'video' || p.mediaKind === 'video') ? mediaUri(p.media?.[0]?.url ?? p.mediaUrl) : null);
 
 export function Premieres({ navigation }: any) {

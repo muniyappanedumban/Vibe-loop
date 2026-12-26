@@ -110,7 +110,7 @@ def mood_list(key: str = Query(..., min_length=1, max_length=30), u: M.User = De
     cands = db.scalars(select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= since, V.authors(M.Post.author_id),
                                             or_(func.lower(M.Post.mood) == k, func.lower(func.cast(M.Post.tags, String)).contains(f'"#{k}"')))
                        .order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(300)).all()
-    out = [p for p in cands if V.suggest(p)][: int(cfg["maxItems"])]
+    out = V.picks(cands)[: int(cfg["maxItems"])]
     return {"mood": {k2: m.get(k2) for k2 in ("key", "label", "emoji")}, "finite": True, "count": len(out), "items": posts_json(db, out, u)}
 
 @router.get("/discovery/pulse")
@@ -127,7 +127,7 @@ def pulse(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,3}$"), u: M.User
          .where(C.at >= since, C.by != P.author_id, P.hidden.is_(False), P.audience == "public", P.publish_at.is_(None), U.suspended.is_(False), U.created_at <= young, V.authors(P.author_id), func.upper(au.c.state) == st))
     if cfg["excludeHeld"]: q = q.where(C.held.is_(False))
     rows = db.execute(q.group_by(C.post_id).having(func.count(distinct(C.by)) >= int(cfg["minCommenters"])).order_by(func.count(distinct(C.by)).desc()).limit(int(cfg["maxItems"]) * 2)).all()
-    n = dict(rows); posts = [p for p in (db.get(P, pid) for pid, _ in rows) if p and V.suggest(p)][: int(cfg["maxItems"])]
+    n = dict(rows); got = {p.id: p for p in db.scalars(select(P).where(P.id.in_(list(n))))}; posts = V.picks(got.get(pid) for pid, _ in rows)[: int(cfg["maxItems"])]
     items = posts_json(db, posts, u)
     for it in items: it["pulse"] = {"commenters": n.get(it["id"], 0)}
     return {"state": st, "windowHours": cfg["windowHours"], "finite": True, "items": items}
@@ -196,7 +196,7 @@ def digest_today(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from .serial import posts_json
     q = select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= M.now_ms() - 86_400_000, M.Post.author_id != u.id, (V := Viewer(db, u)).authors(M.Post.author_id))
     if pr["categories"]: q = q.where(func.lower(M.Post.interest).in_([c.lower() for c in pr["categories"]]))
-    ps = [p for p in db.scalars(q.order_by((M.Post.views + M.Post.shares * 5).desc()).limit(200)) if V.suggest(p)][: int(cfg["maxItems"])]
+    ps = V.picks(db.scalars(q.order_by((M.Post.views + M.Post.shares * 5).desc()).limit(200)))[: int(cfg["maxItems"])]
     return {"ready": True, "finite": True, "items": posts_json(db, ps, u)}
 
 DIGEST_PAGE = 2000
@@ -246,7 +246,7 @@ def timebox(minutes: int = Query(..., ge=1, le=240), u: M.User = Depends(current
     V = Viewer(db, u); since = M.now_ms() - lim(db, u, "glowDiscoveryDays") * 86_400_000
     cands = db.scalars(select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= since,
                                             M.Post.author_id != u.id, V.authors(M.Post.author_id)).order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(400)).all()
-    cands = [p for p in cands if V.suggest(p)]
+    cands = V.picks(cands)
     secs = _media_secs(db, cands, int(cfg["photoSec"])); budget = minutes * 60.0; out, used = [], 0.0
     for p in cands:
         if len(out) >= int(cfg["maxItems"]): break

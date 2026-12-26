@@ -7,9 +7,11 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen } from '../components/UI';
 import { TourSpot } from '../components/Tour';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { flash } from '../lib/flash';
 import { confirm } from '../lib/dialog';
 import { MOODS, cap, guessLine, tabsOf, week, words, type Care, type Food, type Guess, type Kept, type Mood } from '../lib/petCare';
+import { num, date } from '../lib/locale';
 
 const oops = (e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err');   // a change that did not save is said, not dropped
 const K = 'app.screens.PetCare.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const; const gap = { marginBottom: S.md } as const;
@@ -100,7 +102,7 @@ function Foods({ c, toMap }: { c: Care; toMap: () => void }) {
 export function PetFun({ toCamera, toMotion }: { toCamera: (look: string) => void; toMotion: () => void }) {
   const [st, setSt] = useState<Record<string, string[]> | null>(null); const [snd, setSnd] = useState<{ name: string; url: string }[] | null>(null); const [kind, setKind] = useState<'home' | 'wild'>('home'); const [looks, setLooks] = useState<string[] | null>(null);
   useEffect(() => { call<{ stickers: Record<string, string[]> }>('GET', '/pets/fun/stickers').then(r => setSt(r.stickers)).catch(() => setSt(null)); call<{ looks: string[] }>('GET', '/pets/fun/magic').then(r => setLooks(r.looks)).catch(() => setLooks(null)); }, []);
-  useEffect(() => { call<{ sounds: { name: string; url: string }[] }>('GET', `/pets/fun/sounds?kind=${kind}`).then(r => setSnd(r.sounds)).catch(() => setSnd(null)); }, [kind]);
+  const ask = useNewest(); useEffect(() => { ask(call<{ sounds: { name: string; url: string }[] }>('GET', `/pets/fun/sounds?kind=${kind}`), r => setSnd(r.sounds), () => setSnd(null)); }, [kind]);
   const play = (url: string) => require('react-native').Linking.openURL(url);
   return <>
     {st ? <Card style={gap}><Text style={T.h3}>{$t(K + 'stickers', 'Stickers with words')}</Text><View style={wrap}>{Object.values(st).flat().map(w => <Chip key={w} label={w} onPress={() => require('react-native').Share.share({ message: w })} />)}</View></Card> : null}
@@ -127,7 +129,7 @@ function PetStories({ id, open }: { id: string; open: (post: string) => void }) 
 }
 
 /** Pets, more (all OFF, each its own switch): vaccine card, vet visit notes, spending, birthday, remembering, sitter sheet. A part that is off is not shown. */
-const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`; const dateOf = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const inr = (p: number) => `₹${num(p / 100, 3)}`; const dateOf = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric' });
 function useGet2<R>(path: string): [R | null, (r: R) => void] { const [r, setR] = useState<R | null>(null); useEffect(() => { call<R>('GET', path).then(setR).catch(() => setR(null)); }, [path]); return [r, setR]; }
 function PetBook({ id }: { id: string }) {
   const [pp] = useGet2<{ done: { title: string; at: number }[]; due: { title: string; next: number }[]; code: string; note: string }>(`/pets/fun/${id}/passport`);

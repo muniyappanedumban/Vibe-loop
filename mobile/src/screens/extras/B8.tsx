@@ -1,4 +1,5 @@
 import { vsp } from '../../theme/tokens';
+import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
 import { Ev } from '../../lib/motionEvent';
@@ -14,7 +15,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, ToggleRow, useToast } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
+import { MoreRows } from '../../components/ShowMore';
 import { ago, DAY, HOUR } from '../../lib/util';
+import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -32,7 +36,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { paddingVertical: vsp(8) }]}>{text}</Text>;
 const NoConv = () => <Card><Text style={T.body}>{$t("app.screens.extras.B8.open_this_from_a_chat_extras", "Open this from a chat (⋯ › Extras).")}</Text></Card>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const parseHM = (s: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!m) return null; const v = +m[1] * 60 + +m[2]; return +m[1] < 24 && +m[2] < 60 ? v : null; };
 type Friends = { list: Friend[] | null; err: string | null; retry: () => void };
@@ -123,7 +127,7 @@ export function RemindThem() {
       </Card></CollapsibleSection>
       <CollapsibleSection screen="RemindThem" id="you-scheduled" index={1} title={$t("app.screens.extras.B8.you_scheduled", "You scheduled")}><Card>
         {d.sent.map(r => <Ev key={r.id} motionKey="hush.r72_hush_messages_reminder_set_check" kind="pop"><Row icon="clock" title={`${r.to?.name}: ${r.note}`} sub={`${when(r.dueAt)}${r.snoozes ? ` · snoozed ${r.snoozes}×` : ''}`}
-          right={r.status === 'pending' ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.cancel", "Cancel")} onPress={() => act(r, 'cancel')} /> : <Tag label={r.status} />} /></Ev>)}
+          right={r.status === 'pending' ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.cancel", "Cancel")} onPress={() => act(r, 'cancel')} /> : <Tag label={plainState(r.status, $t)} />} /></Ev>)}
         {!d.sent.length ? <Empty text="Nothing scheduled yet." /> : null}
       </Card></CollapsibleSection>
     </>}
@@ -183,14 +187,16 @@ type Jar = { id: string; msgId: string; text: string; msgAt: number; at: number;
 type Cand = { id: string; text: string; at: number; sender: U; saved: boolean };
 function MemoryJarScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
-  const [d, err, reload] = useLoad<{ items: Jar[]; total: number }>(cid ? `/addons/b8/convs/${cid}/jar` : null);
+  const path = cid ? `/addons/b8/convs/${cid}/jar` : null; const [d, err, reload] = useLoad<{ items: Jar[]; total: number }>(path);
   const [cands, setCands] = useState<Cand[] | null>(null); const [pickErr, setPickErr] = useState<string | null>(null);
   const pick = () => { setPickErr(null); call<Cand[]>('GET', `/addons/b8/convs/${cid}/jar/candidates`).then(setCands).catch(e => setPickErr(e.message)); };
   const save = (c: Cand) => call('POST', `/addons/b8/convs/${cid}/jar`, { msgId: c.id }).then(() => { reload(); pick(); show('Dropped in the jar'); }).catch(e => show(e.message, 'err'));
   const remove = (j: Jar) => call('DELETE', `/addons/b8/jar/${j.id}`).then(() => { reload(); show('Removed'); }).catch(e => show(e.message, 'err'));
   if (!cid) return <Screen><Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} /><NoConv /></Screen>;
+  const row = (j: Jar) => <Row key={j.id} icon="heart" tint={C.pink} title={`“${j.text}”`} sub={`${j.sender?.name ?? 'Someone'} · ${when(j.msgAt)} · saved by ${j.mine ? 'you' : j.savedBy?.name}`}
+    right={j.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.remove", "Remove")} onPress={() => remove(j)} /> : undefined} />;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} sub={d ? `${d.total} saved moment${d.total === 1 ? '' : 's'} in this chat` : 'Favourite messages, kept together'} />
+    <Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} sub={d ? `${count(d.total, $t("app.screens.extras.B8.saved_moment_one", "saved moment"), $t("app.screens.extras.B8.saved_moment_other", "saved moments"))} in this chat` : 'Favourite messages, kept together'} />
     {cands ? <Card>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B8.pick_a_message", "PICK A MESSAGE")}</Text>
       {cands.map(c => <Ev key={c.id} motionKey="hush.r72_hush_extras_memory_jar_shake" kind="wobble"><Row icon="chat" title={c.text} sub={`${c.sender?.name} · ${ago(c.at)}`} right={c.saved ? <Tag label={$t("app.screens.extras.B8.in_jar", "In jar")} /> : <Btn small title={$t("app.screens.extras.B8.save", "Save")} onPress={() => save(c)} />} /></Ev>)}
@@ -199,8 +205,7 @@ function MemoryJarScreen({ route }: any) {
     </Card> : <Btn title={$t("app.screens.extras.B8.add_a_message", "Add a message")} icon="bookmark" onPress={pick} />}
     {pickErr ? <Text style={[T.small, { color: C.pink }]}>{pickErr}</Text> : null}
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MemoryJar" id="the-jar" index={0} title={$t("app.screens.extras.B8.the_jar", "The jar")}><Card>
-      {d.items.map(j => <Row key={j.id} icon="heart" tint={C.pink} title={`“${j.text}”`} sub={`${j.sender?.name ?? 'Someone'} · ${when(j.msgAt)} · saved by ${j.mine ? 'you' : j.savedBy?.name}`}
-        right={j.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.remove", "Remove")} onPress={() => remove(j)} /> : undefined} />)}
+      {d.items.map(row)}<MoreRows path={path} first={d} row={row} />
       {!d.items.length ? <Empty text="The jar is empty — save a message you love." /> : null}
     </Card></CollapsibleSection>}
   </Screen>{toast}</View>;
@@ -227,7 +232,7 @@ export function KindnessStreak() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="KindnessStreak" id="your-streaks" index={0} title={$t("app.screens.extras.B8.your_streaks", "Your flames")}><Card>
       {d.pairs.map(p => <Row key={p.user?.id} icon="flame" tint={p.streak ? '#F07B1F' : C.inkSoft} title={p.user?.name ?? 'Friend'} sub={p.sentToday ? 'Sent today ✓' : 'Not sent today'}
-        right={<Tag label={`${p.streak} day${p.streak === 1 ? '' : 's'}`} />} onPress={() => open(p.user!.id)} />)}
+        right={<Tag label={`${count(p.streak, $t("app.screens.extras.B8.day_one", "day"), $t("app.screens.extras.B8.day_other", "days"))}`} />} onPress={() => open(p.user!.id)} />)}
       {!d.pairs.length ? <Empty text="No kind notes yet — start a flame above." /> : null}
     </Card></CollapsibleSection>}
     {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} own title={`With ${hist.user?.name} · ${hist.streak}-day flame`}><Card>

@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { plainState } from '../lib/plainState';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { payTitle, payShown, usePayShown, type PayKind } from '../lib/payShown';
 import { FeeLine } from '../components/FeeLine';
@@ -10,7 +11,7 @@ import { PlanTrial } from '../components/PlanTrial';
 import { PlayPlans } from '../components/PlayPlans';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
-import { date } from '../lib/locale';
+import { date, num } from '../lib/locale';
 import { tall, twoLines } from '../lib/tall';
 import { rupees } from '../lib/billPreview';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
@@ -59,7 +60,7 @@ export function PayMethods({ kind }: { kind?: PayKind } = {}) {
   const upi = m.upi?.enabled ? `UPI${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).length ? ` (${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).join(' · ')})` : ''}` : null;
   const ways = [upi, m.card && 'cards', m.netbanking && 'netbanking', m.wallet && 'wallets'].filter(Boolean);
   const onlyUpi = m.upi?.enabled && !m.card && !m.netbanking && !m.wallet;
-  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ₹${(m.minOrder / 100).toLocaleString('en-IN')}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ₹${(m.upi.maxPerTxn / 100).toLocaleString('en-IN')} per payment.` : ''}</Text>;
+  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ₹${num(m.minOrder / 100, 3)}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ₹${num(m.upi.maxPerTxn / 100, 3)} per payment.` : ''}</Text>;
 }
 
 /** #259: paid files are only for buyers — GET /store/products/{id}/access returns a short-lived signed link. */
@@ -81,7 +82,7 @@ export function Purchases({ navigation }: any) {
       {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
         : !xs ? <ListLoading style={{ marginTop: 24 }} />
         : !xs.length ? <LoadState empty={$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")} />
-        : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${new Date(p.paidAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</Text>
+        : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${date(new Date(p.paidAt), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : ''}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
               {(p as any).orderId ? <Btn small kind="ghost" title={$t("app.screens.Money2.request_a_refund", "Request a refund")} onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
       <Btn kind="ghost" title={$t("app.screens.Money2.my_refund_requests", "My refund requests")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('RefundRequests')} />
@@ -135,7 +136,7 @@ export function Stash({ navigation }: any) {
   if (!on) return <Off what={tr('name.store', 'Shop')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
+      <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
       <PayLabel /><PayMethods />
@@ -168,7 +169,7 @@ function SubHistory() {
   useEffect(() => { if (online()) call<SubHist[]>('GET', '/me/subscriptions/history').then(setRows).catch(() => setRows([])); }, []);
   if (!rows?.length) return null;
   return <Card style={{ marginBottom: 12 }}><Text style={T.tiny}>{$t("app.screens.Money2.your_subscription_history", "YOUR SUBSCRIPTION HISTORY")}</Text>
-    {rows.map(r => <View key={r.id}><Row icon="clock" title={`${r.planName} · ${r.status.replace('_', ' ')}`} sub={`Started ${date(r.startedAt)}${r.renewsAt ? ` · ${r.status === 'active' ? 'renews' : 'ended'} ${date(r.renewsAt)}` : ''}`} onPress={() => setOpen(open === r.id ? null : r.id)} />
+    {rows.map(r => <View key={r.id}><Row icon="clock" title={`${r.planName} · ${plainState(r.status, $t)}`} sub={`Started ${date(r.startedAt)}${r.renewsAt ? ` · ${r.status === 'active' ? 'renews' : 'ended'} ${date(r.renewsAt)}` : ''}`} onPress={() => setOpen(open === r.id ? null : r.id)} />
       {open === r.id ? r.events.map((e, i) => <Text key={i} style={[T.small, { marginLeft: 12 }]}>{date(e.at)} · {e.kind.replace('_', ' ')}{e.detail ? ` · ${e.detail}` : ''}</Text>) : null}</View>)}
   </Card>;
 }
@@ -297,7 +298,7 @@ export function RefundRequests({ route }: any) {
             <Text style={T.h3}>{r.ticket ?? $t('app.Money2.refund', 'Refund')} · {askedAmount(r, rupees)}</Text>
             {r.status === 'rejected' || r.status === 'failed' ? null : <Steps motionKey="both.refund_status" steps={['Requested', 'Approved', 'Refunded']} reached={({ requested: 0, approved: 1, refunded: 2 } as Record<string, number>)[r.status] ?? 0} style={{ marginVertical: 6 }} />}
             <Text style={T.small}>{askedSay(r, $t)}{r.message && ['requested', 'rejected'].includes(r.status) ? ` ${r.message}` : ''}</Text>
-            <Text style={[T.small, { color: C.inkSoft }]}>{new Date(r.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{r.refund?.providerRef ? ` · ref ${r.refund.providerRef}` : ''}</Text>
+            <Text style={[T.small, { color: C.inkSoft }]}>{date(new Date(r.at), { day: 'numeric', month: 'numeric', year: 'numeric' })}{r.refund?.providerRef ? ` · ref ${r.refund.providerRef}` : ''}</Text>
             {papers && r.status === 'refunded' && r.refund?.id ? <Btn small kind="ghost" icon="download" title={$t('app.Money2.refund_note', 'Refund note (PDF)')} style={{ alignSelf: 'flex-start', marginTop: S.xs }} disabled={files.busy} onPress={() => { void files.get(`/me/refunds/${encodeURIComponent(r.refund.id)}/pdf`, `loopvib-refund-${r.ticket ?? r.id}.pdf`); }} /> : null}
           </Card>)}
       {files.note}
@@ -314,7 +315,7 @@ function Eligibility() {
     <Card style={{ marginTop: 12 }}>
       <Text style={T.h3} accessibilityRole="header">{e.eligible ? $t('app.Money2.you_can_earn_on_glow', 'You can earn on Glow') : $t('app.Money2.not_eligible_to_earn_yet', 'Not eligible to earn yet')}</Text>
       {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(4) }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. Now: ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
-        <View style={{ height: tall(19), justifyContent: 'center' }}><Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} /></View>
+        <View style={{ height: tall(Math.round(T.body.fontSize * 1.35)), justifyContent: 'center' }}><Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} /></View>
         <View style={{ flex: 1 }}><Text style={T.body}>{r.need} · <Text style={T.small}>{r.have}</Text></Text>{r.ok ? null : <Text style={T.small}>{r.fix}</Text>}</View>
       </View>)}
       <Text style={[T.small, { marginTop: 6 }]}>{e.note}</Text>

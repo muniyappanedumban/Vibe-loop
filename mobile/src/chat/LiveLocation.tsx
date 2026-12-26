@@ -16,6 +16,7 @@ import { LocationPicker, type PickedPlace } from '../components/LocationPicker';
 import { aboutMin, ageOf, choices, kmBetween, LOOK_MS, minutesLeft, running, SEND_MS, type Look, type Share } from '../lib/liveLocation';
 import { askPlace } from '../lib/placePerm';
 import { useTravelOn } from '../lib/travel';
+import { clockTime } from '../lib/locale';
 
 type Show = (m: string, err?: boolean) => void;
 type Mine = { available: boolean; longest: number; groups: boolean; way?: boolean; sharing: Share[] };
@@ -30,7 +31,7 @@ async function point(): Promise<{ lat: number; lng: number } | null> {
   const p = await Promise.race([L.getCurrentPositionAsync({ accuracy: L.Accuracy.High }).catch(() => null), new Promise(r => { t = setTimeout(() => r(null), 12_000); })]).finally(() => clearTimeout(t)) as any;
   if (!p) return null; const at = { lat: p.coords.latitude, lng: p.coords.longitude }; useMine.setState({ last: at }); return at;
 }
-const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const clock = (ms: number) => clockTime(new Date(ms));
 const timeName = (m: number) => (m < 60 ? $t(K + 'minutes', '{n} minutes').replace('{n}', String(m)) : m === 60 ? $t(K + 'hour', '1 hour') : $t(K + 'hours', '{n} hours').replace('{n}', String(m / 60)));
 
 /** May this chat show "Live location"? The server decides who; one switch off and nothing is asked. */

@@ -1,6 +1,7 @@
 // vl5 money next phase (owner yes 21 Dec): the person's own money tools. Every part shows only while its switch is on
 // (admin + per person + per state through the Feature Center). Nothing here pays, holds or moves money.
 import React, { useEffect, useState } from 'react';
+import { plainState, plainKind } from '../lib/plainState';
 import { RajiHelpRow } from '../components/RajiHelpRow';
 import { openRoute } from '../lib/guard';
 import { View, Text } from 'react-native';
@@ -9,9 +10,11 @@ import { MonthFiles } from '../components/MonthFiles';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { C, T, S } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { useSwitch, t as $t } from '../lib/config';
-import { date } from '../lib/locale';
-import { payShort, paySay, phaseOf } from '../lib/paySay';
+import { date, dateTime } from '../lib/locale';
+import { payShort, paySay, phaseOf, stepWords } from '../lib/paySay';
+import { creditAmount, creditWord, type ServiceCredits } from '../lib/serviceCredits';
 import { openPaymentResult } from '../lib/payResult';
 import { money } from './MyReceipts';
 import QRCode from 'react-native-qrcode-svg';
@@ -20,8 +23,8 @@ const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const rs = (v: string) => Math.round(Number(v || 0) * 100);
 
 function useGet<X>(on: boolean, path: string): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [e, setE] = useState<string | null>(null);
-  const load = () => { setE(null); if (on) call<X>('GET', path).then(x => { setD(x); setE(null); }).catch(x => setE(x.message)); };
+  const [d, setD] = useState<X | null>(null); const [e, setE] = useState<string | null>(null); const ask = useNewest();
+  const load = () => { setE(null); if (on) ask(call<X>('GET', path), x => { setD(x); setE(null); }, x => setE(x.message)); };
   useEffect(load, [on, path]); return [d, e, load];
 }
 function Part({ title, err, loading, retry, children }: { title: string; err?: string | null; loading?: boolean; retry?: () => void; children?: React.ReactNode }) {
@@ -35,7 +38,7 @@ function Unpaid({ show }: { show: (m: string, k?: any) => void }) {
   if (!on) return null;
   return <Part title={$t('app.wallet.unpaid', 'Not paid yet')} err={e} retry={load} loading={!d}>
     {d && !d.items.length ? <EmptyNote text={$t('app.wallet.unpaid_none', 'Nothing waiting to be paid.')} /> : d?.items.map(o => <View key={o.id}>
-      <Row icon="clock" title={`${money(o.amount)} · ${o.kind.replace(/_/g, ' ')}`} sub={date(o.at)} onPress={() => openPaymentResult(o.id)} right={<View style={{ flexDirection: 'row', gap: 6 }}>
+      <Row icon="clock" title={`${money(o.amount)} · ${plainKind(o.kind, $t)}`} sub={date(o.at)} onPress={() => openPaymentResult(o.id)} right={<View style={{ flexDirection: 'row', gap: 6 }}>
         {doc ? <Btn small kind="ghost" title={$t('app.wallet.why', 'Why?')} onPress={() => call<any>('GET', `/me/orders/${o.id}/why`).then(w => setWhy(x => ({ ...x, [o.id]: w }))).catch(x => show(x.message, 'err'))} /> : null}
         <Btn small kind="ghost" title={$t('app.wallet.not_now', 'Not now')} onPress={() => call('POST', `/me/wallet/unpaid/${o.id}/later`).then(load).catch(x => show(x.message, 'err'))} /></View>} />
       {why[o.id] ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginLeft: S.lg, marginBottom: 6 }]}>{why[o.id].phase ? paySay({ ...o, phase: why[o.id].phase }, $t, money) : why[o.id].reason}</Text> : null}
@@ -149,8 +152,20 @@ function Cashback() {
   const on = useSwitch('cashbackList'); const [d, e, load] = useGet<{ items: { amount: number; why: string; at: number; kind: string }[] }>(on, '/me/wallet/cashback');
   if (!on) return null;
   return <Part title={$t('app.wallet.cashback', 'Money paid back to me')} err={e} retry={load} loading={!d}>
-    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.cashback_none', 'Nothing paid back yet.')} /> : d?.items.map((x, i) => <Row key={i} icon="download" title={money(x.amount)} sub={`${x.kind.replace(/_/g, ' ')} · ${x.why || ''} · ${date(x.at)}`} />)}
+    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.cashback_none', 'Nothing paid back yet.')} /> : d?.items.map((x, i) => <Row key={i} icon="download" title={money(x.amount)} sub={`${plainKind(x.kind, $t)} · ${x.why || ''} · ${date(x.at)}`} />)}
   </Part>;
+}
+
+/** Paid in advance for small services (switch myServiceCredits, OFF). Only shown here: they are bought and spent where the service is. */
+function Credits() {
+  const on = useSwitch('myServiceCredits'); const [d, e, load] = useGet<ServiceCredits>(on, '/me/service-credits');
+  if (!on) return null;
+  return <Part title={$t('app.svcCredits.title', 'My service credits')} err={e} retry={load} loading={!d}>{d ? <>
+    <Row icon="star" title={$t('app.svcCredits.to_spend', 'To spend')} right={<Text style={T.h3}>{money(d.available)}</Text>} />
+    {d.reserved ? <Row icon="clock" title={$t('app.svcCredits.reserve', 'Held for a service')} right={<Text style={T.h3}>{money(d.reserved)}</Text>} /> : null}
+    <Text style={[T.small, { color: C.inkSoft }]}>{d.frozen ? $t('app.svcCredits.frozen', "They can't be spent now. Write to our team if you think this is a mistake.") : $t('app.svcCredits.note', "Paid in advance for small services. They can't be sent to anybody or paid out.")}</Text>
+    {d.entries.length ? d.entries.slice(0, 10).map(x => <Row key={x.id} title={creditWord(x.kind, $t)} sub={date(x.at)} right={<Text style={T.small}>{creditAmount(x, money)}</Text>} />) : <EmptyNote text={$t('app.svcCredits.none', 'You have not had any yet.')} />}
+  </> : null}</Part>;
 }
 
 function Seller() {
@@ -182,17 +197,22 @@ function GstTools() {
 type Help = { orders: { id: string; kind: string; amount: number; status: string; at: number; why?: string | null; phase?: string; back?: number }[]; refunds: { id: string; ticket?: string; status: string; orderAmount?: number; message?: string | null; at: number }[]; invoices: string[] };
 const refundWord = (s: string): string => ({ requested: $t('app.wallet.rf_requested', 'Our team is looking at it'), approved: $t('app.wallet.rf_approved', 'On its way back to you'), refunded: $t('app.wallet.rf_refunded', 'Money given back'), rejected: $t('app.wallet.rf_rejected', 'Turned down'), failed: $t('app.wallet.rf_failed', 'Not sent back yet') } as Record<string, string>)[s] ?? s;
 const ticketWord = (s: string): string => ({ open: $t('app.wallet.tk_open', 'Our team is looking at it'), solved: $t('app.wallet.tk_solved', 'Solved'), turned_down: $t('app.wallet.tk_turned_down', 'Turned down') } as Record<string, string>)[s] ?? s;
+/** What happened to the payment that was picked, step by step. */
+function Steps({ id }: { id: string }) {
+  const [d, e, load] = useGet<{ steps: { from?: string | null; to: string; at: number }[] }>(true, `/me/orders/${encodeURIComponent(id)}/history`); const rows = d ? stepWords(d.steps, $t) : [];
+  return e ? <LoadError msg={e} onRetry={load} /> : !d ? <ListLoading /> : rows.length ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { fontWeight: '700' }]}>{$t('app.wallet.steps', 'What happened')}</Text>{rows.map((x, i) => <Text key={i} style={T.small}>{dateTime(x.at)} · {x.word}</Text>)}</View> : null;
+}
 /** Payment help centre (payHelpDesk): own records only, plain reasons, refunds, invoices, and "write to finance". */
 function PayHelp({ show }: { show: (m: string, k?: any) => void }) {
   const on = useSwitch('payHelpDesk'); const raji = [useSwitch('rajiPayHelp'), useSwitch('rji')].every(Boolean); const [d, e, load] = useGet<Help>(on, '/me/pay/help'); const [tk, , reTk] = useGet<{ items: { orderId: string; what: string; state: string; answer?: string | null; at: number }[] }>(on, '/me/pay-problems'); const [txt, setTxt] = useState(''); const [pick, setPick] = useState<string | null>(null);
   if (!on) return null;
   const send = () => call('POST', '/me/pay-problems', { orderId: pick, what: 'paid_not_seen', text: txt.trim() }).then(() => { setPick(null); setTxt(''); reTk(); show($t('app.wallet.help_sent', 'Sent to finance. You will get an answer in Notices.')); }).catch((x: any) => show(x?.message ?? 'Error', 'err'));
   return <Part title={$t('app.wallet.help', 'Payment help')} err={e} retry={load} loading={!d}>{d ? <>
-    {d.orders.length ? d.orders.map(o => { const x = { ...o, back: { done: o.back ?? 0, coming: 0 } }; return <Row key={o.id} title={`${money(o.amount)} · ${o.phase ? payShort(phaseOf(o), $t) : o.status}`} sub={o.phase ? paySay(x, $t, money) : o.why ?? date(o.at)} onPress={() => setPick(o.id)} />; }) : <EmptyNote text={$t('app.wallet.help_none', 'No payments yet.')} />}
+    {d.orders.length ? d.orders.map(o => { const x = { ...o, back: { done: o.back ?? 0, coming: 0 } }; return <Row key={o.id} title={`${money(o.amount)} · ${o.phase ? payShort(phaseOf(o), $t) : plainState(o.status, $t)}`} sub={o.phase ? paySay(x, $t, money) : o.why ?? date(o.at)} onPress={() => setPick(o.id)} />; }) : <EmptyNote text={$t('app.wallet.help_none', 'No payments yet.')} />}
     {d.refunds.map(r => <Row key={r.id} title={`${$t('app.wallet.refund', 'Refund')} ${r.ticket ?? ''} · ${refundWord(r.status)}`} sub={r.message ?? date(r.at)} />)}
-    {tk?.items.map(x => <Row key={'t' + x.orderId} title={`${x.what} · ${ticketWord(x.state)}`} sub={x.answer ?? date(x.at)} />)}
+    {tk?.items.map(x => <Row key={'t' + x.orderId} title={`${plainKind(x.what, $t)} · ${ticketWord(x.state)}`} sub={x.answer ?? date(x.at)} />)}
     {raji ? <Btn small kind="ghost" icon="spark" title={$t('app.wallet.help_raji', 'Ask RAJI about my payments')} onPress={() => openRoute('RajiAsk', { text: $t('app.wallet.help_raji_q', 'Help me with my payments') })} /> : null}
-    {pick ? <><Field label={$t('app.wallet.help_what', 'What went wrong with this payment?')} value={txt} onChangeText={setTxt} maxLength={500} />
+    {pick ? <><Steps key={pick} id={pick} /><Field label={$t('app.wallet.help_what', 'What went wrong with this payment?')} value={txt} onChangeText={setTxt} maxLength={500} />
       <Btn small title={$t('app.wallet.help_send', 'Write to finance')} disabled={txt.trim().length < 5} onPress={send} /></> : <Text style={T.small}>{$t('app.wallet.help_tap', 'Tap a payment to write to finance about it.')}</Text>}
   </> : null}</Part>;
 }
@@ -205,10 +225,10 @@ function BankTransfer() {
 
 export function MyWallet() {
   const { toast, show } = useToast();
-  const any = ['payHelpDesk', 'payBankTransfer', 'payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends', 'counterQr', 'cashbackList', 'sellerStatement', 'gstinCheck', 'supplySplit'].map(k => useSwitch(k)).some(Boolean);
+  const any = ['myServiceCredits', 'payHelpDesk', 'payBankTransfer', 'payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends', 'counterQr', 'cashbackList', 'sellerStatement', 'gstinCheck', 'supplySplit'].map(k => useSwitch(k)).some(Boolean);
   return <Screen><Header title={$t('app.wallet.title', 'My money tools')} sub={$t('app.wallet.sub', 'Limits, goals and your month. Nothing here pays or holds money.')} />
     {!any ? <EmptyNote text={$t('app.wallet.none_on', 'These tools are not switched on yet.')} /> : <>
-      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} /><Seller /><CounterQr show={show} /><Cashback /><GstTools /><PayHelp show={show} /><BankTransfer /><RajiHelpRow screen="MyWallet" />
+      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} /><Seller /><CounterQr show={show} /><Cashback /><Credits /><GstTools /><PayHelp show={show} /><BankTransfer /><RajiHelpRow screen="MyWallet" />
     </>}{toast}
   </Screen>;
 }

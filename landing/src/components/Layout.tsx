@@ -6,7 +6,7 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { MADE_IN } from '../content/company';
-import { brandLine, pathHidden, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { brandLine, pageWords, pathHidden, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
 import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
@@ -106,7 +106,7 @@ function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; o
         </div>
         <nav aria-label="Mobile">
           <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
-          <ul className="mobile-menu__sub">{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul className="mobile-menu__sub">{look?.live?.landingSearch === true ? <li><NavLink to="/find" onClick={onClose}>Search</NavLink></li> : null}{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
           {shows(look)('/signup') && <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>}
@@ -142,6 +142,7 @@ function Header({ look }: { look: SiteLook | null }) {
           <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="header-actions">
+          {look?.live?.landingSearch === true ? <Link to="/find" className="icon-btn" aria-label="Search" title="Search"><Icon name="search" size={20} /></Link> : null}{/* landingSearch (OFF) */}
           <ThemeToggle />
           {shows(look)('/login') && <CtaLink to="/login" id="header_login" variant="secondary" size="sm">Log in</CtaLink>}
           {shows(look)('/signup') && <CtaLink to="/signup" id="header_get_started" variant="prism" size="sm">Join the loop</CtaLink>}
@@ -165,7 +166,7 @@ const FOOT = [
 
 /** Pages with a switch of their own (all OFF): in the footer only while the server says the switch is on, so a page that is on can be found. */
 const OWN_SWITCH: [string, string, string][] = [['/compare', 'Why LoopVib', 'landingCompare'], ['/stories', 'Creator stories', 'landingStories'], ['/partners', 'Partner with us', 'landingPartners'], ['/press', 'Press kit', 'landingPress'],
-  ['/accessibility', 'Accessibility', 'landingA11y'], ['/status', 'Is LoopVib working?', 'landingStatus']];
+  ['/accessibility', 'Accessibility', 'landingA11y'], ['/status', 'Is LoopVib working?', 'landingStatus'], ['/find', 'Search', 'landingSearch']];
 
 type Fam = { play: string; ios: string; apps: { name: string; url: string }[] };
 /** Owner 15 Dec: the store links and sister apps staff set in admin (App Family). Nothing from the server: the fixed list stays. */
@@ -236,11 +237,13 @@ export function Layout() {
   useSeo(isMissing(pathname) ? '/__not-found__' : undefined);
   useVisit(pathname);       // page-open total for the admin; counted only while its switch is on
   useAssistantWords();      // the assistant's name and line from the admin, wherever a page prints them
-  useEffect(() => {   // after useSeo: staff's words for the home page, and "hide from search" for every page
+  useEffect(() => {   // after useSeo: staff's words for this page, and "hide from search". The server writes the same into the page it sends (server/index.mjs)
     if (!look) return; const set = (sel: string, v: string) => document.head.querySelector(sel)?.setAttribute('content', v);
-    if (pathname === '/' && look.title) { document.title = look.title; set('meta[property="og:title"]', look.title); }
-    if (pathname === '/' && look.description) { set('meta[name="description"]', look.description); set('meta[property="og:description"]', look.description); }
-    if (look.hideFromSearch) set('meta[name="robots"]', 'noindex,follow');
+    document.getElementById('first-look')?.remove();      // the server's line that hid parts until now
+    const w = pageWords(look, pathname);
+    if (w?.title) { document.title = w.title; set('meta[property="og:title"]', w.title); }
+    if (w?.description) { set('meta[name="description"]', w.description); set('meta[property="og:description"]', w.description); }
+    if (look.hideFromSearch || w?.hide) set('meta[name="robots"]', 'noindex,follow');
     if (siteLang(look) !== 'en') document.documentElement.lang = siteLang(look);      // landingLanguages: screen readers read the picked language
   }, [look, pathname]);
   useEffect(() => { track({ name: 'page_view', path: pathname }); }, [pathname]);

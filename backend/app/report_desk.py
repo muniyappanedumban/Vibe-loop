@@ -215,7 +215,7 @@ def waiting(db: Session) -> list[dict]:
 
 def tell_staff(db: Session, alerts: list[dict]):
     """Also without a webhook: who decides gets a notice, once a day for each kind while it lasts. Caller commits."""
-    from .perms import user_perms, STAFF_ROLES
+    from .perms import staff_with
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     if db.get_bind().dialect.name == "postgresql":      # two runs at once (the alerts job on two servers, or a request beside it): one row, taken in turn, never two inserts
         db.execute(pg_insert(M.KV).values(ns="ops", key="reports_told", value={}).on_conflict_do_nothing())
@@ -224,9 +224,7 @@ def tell_staff(db: Session, alerts: list[dict]):
         from .removed_content import sweep; sweep(db); told["swept"] = now; db.merge(M.KV(ns="ops", key="reports_told", value=dict(told)))
     due = [a for a in alerts if a["key"].startswith("reports_") and a["firing"] and (told.get(a["key"]) or 0) < now - 24 * HOUR]
     if not due: return
-    staff = db.scalars(select(M.User).where(M.User.role.in_({"owner", *STAFF_ROLES}), M.User.suspended == False).order_by(M.User.id).limit(500)).all()      # noqa: E712
-    for u in staff:
-        if u.role == "owner" or user_perms(db, u) & {"moderation.write", "support.write"}:
-            for a in due: db.add(M.Notice(user_id=u.id, kind="system", title=a["title"], body=a["detail"] + ". Open the admin console.", route="Notifications"))
+    for u in staff_with(db, "moderation.write", "support.write"):
+        for a in due: db.add(M.Notice(user_id=u.id, kind="system", title=a["title"], body=a["detail"] + ". Open the admin console.", route="Notifications"))
     for a in due: told[a["key"]] = now
     db.merge(M.KV(ns="ops", key="reports_told", value=told))

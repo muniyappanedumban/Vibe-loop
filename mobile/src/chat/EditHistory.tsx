@@ -9,8 +9,9 @@ import { CBtn, ct } from './ui';
 import { CC } from './theme';
 import { shortWords } from './shortWords';
 import type { Msg } from './useChat';
+import { dateTime } from '../lib/locale';
 type Answer = { versions: { text: string; at: number }[]; current: string };
-const when = (at: number) => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (at: number) => dateTime(new Date(at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** The texts a message had before, newest first. Closes with the message: an unsent one shows nothing. */
 export function EditHistory({ m, copy, onClose }: { m: Msg; /** may texts be copied (admin's chatCopy) */ copy: boolean; onClose: () => void }) {
   const [a, setA] = useState<Answer | null>(null); const [err, setErr] = useState(false); const [again, setAgain] = useState(0);

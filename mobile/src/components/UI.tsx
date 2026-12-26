@@ -1,13 +1,15 @@
+import { FirstLine } from './Glyph';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { PageRules } from './RulesButton';
 import { picture } from '../lib/picture';
+import { PAGE_COL, PAGE_MAX } from '../lib/sheetRoom';
 import { titleLines } from '../lib/titleLines';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { skyHue, onSpark, skylineOn, sparkOnHero, skyTint } from '../theme/skylineTheme';
 import { skyWords, SKY_RADIUS } from '../theme/skyline';
 import { SkyGlassGround } from './SkyGlassGround';
-import { inkOn } from '../lib/contrast';
+import { inkOn, readOn } from '../lib/contrast';
 import { tellPress } from '../lib/tellPress';
 import { tall } from '../lib/tall';
 import { remarkFor } from '../lib/remarks';
@@ -71,7 +73,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   } : undefined;
   const sh = useScrollHost(extra, keep);
   const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
-  const inner = <View ref={sh.inner} collapsable={false} style={[sky && { width: '100%', maxWidth: 640, alignSelf: 'center' }, { paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: Math.max(bottom, 58 + Math.max(ins.bottom, 14) + 28) }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, sky ? { width: '100%', maxWidth: 720, alignSelf: 'center' } : null, style]}>{children}</View>;   /* R190: Skyline pages keep a readable width on tablets */
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: Math.max(bottom, 58 + Math.max(ins.bottom, 14) + 28) }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, PAGE_COL, style]}>{children}</View>;   /* PAGE_COL: a readable width on tablets, in every design */
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
@@ -148,7 +150,7 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
   const h = sky ? (small ? 44 : 50) : small ? 44 : 54, lines = titleLines(w?.text ?? title); const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
   const off = !!sky && !!disabled && kind === 'prism';   // conform check 13 Dec: a main button that can't be pressed is a quiet flat pill, so its words stay readable in dark and glass
-  const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : kind === 'prism' ? sky.c.onAccent : kind === 'danger' ? inkOn(sky.c.danger) : sky.c.onAccent) : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
+  const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? readOn(sky.c.accent, sky.c.surface2) : kind === 'prism' ? sky.c.onAccent : kind === 'danger' ? inkOn(sky.c.danger) : sky.c.onAccent) : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: h, paddingVertical: sky && lines === 2 ? 4 : 0, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
@@ -192,7 +194,7 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
 }
 
 export function Tag({ label, color: given = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
-  const color = bg === C.lime && given === C.ink ? onSpark(given) : bg === C.danger && given === '#fff' ? inkOn(bg) : given;   // the spark is accent blue in Skyline: dark ink on it was hard to read
+  const color = bg === C.lime && given === C.ink ? onSpark(given) : bg === C.danger && given === '#fff' ? inkOn(bg) : readOn(given, bg);   // the spark is accent blue in Skyline: dark ink on it was hard to read
   const sky = useSkyline('glow'); const w = sky ? skyWords(label) : null;   // R190: a tick/cross/star in the label is drawn as an icon
   // The outer box follows the place it is put in: beside a title it is centred (pinned to the top in 70 rows before, 26 Dec), under a title it stays left; the pill itself never stretches.
   return <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}><View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: vsp(9), paddingVertical: vsp(4), borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, fontSize: vfs(11), fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View></View>;
@@ -219,7 +221,7 @@ export function NotReady({ feature, why, fallback, always, featureKey }: { featu
   if (!always && !show) return null;
   return (
     <View style={[st.notReady, sky && { backgroundColor: sky.c.surface2, borderWidth: 0, borderRadius: sky.radius.input, alignItems: 'flex-start' }]}>
-      <Icon name="flag" size={18} color={sky ? sky.c.inkSoft : C.tangerine} />
+      <FirstLine of={vfs(13)}><Icon name="flag" size={18} color={sky ? sky.c.inkSoft : C.tangerine} /></FirstLine>
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', color: C.ink, fontSize: vfs(13) }}>{always ? feature : `${feature} — not ready yet`}</Text>
         <Text style={[T.small, { marginTop: 2 }]}>{why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>
@@ -504,7 +506,7 @@ export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode
   // While the keyboard is up the home-indicator inset isn't needed: keep the button flush above the keyboard
   React.useEffect(() => { const a = Keyboard.addListener('keyboardWillShow', () => setKb(true)); const b = Keyboard.addListener('keyboardWillHide', () => setKb(false));
     const c = Keyboard.addListener('keyboardDidShow', () => setKb(true)); const d = Keyboard.addListener('keyboardDidHide', () => setKb(false)); return () => { a.remove(); b.remove(); c.remove(); d.remove(); }; }, []);
-  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: vsp(10), paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, skylineOn() && { width: '100%', maxWidth: 720 - 2 * (S.lg + 4), alignSelf: 'center' }]/* in line with the page above it on wide screens */}>{children}</View></View>;
+  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: vsp(10), paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, { ...PAGE_COL, maxWidth: PAGE_MAX - 2 * (S.lg + 4) }]/* in line with the page above it on wide screens */}>{children}</View></View>;
 }
 /** Wraps a screen that has a FixedFooter: the keyboard pushes the footer up instead of covering it (vibeloop3 L1); the inner Screen then skips its own KAV.
  *  Use in place of the screen's outer <View style={{ flex: 1 }}>. */

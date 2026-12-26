@@ -1,6 +1,7 @@
 // One media picker for the whole app (V7-MEDIA): posts, Blinks, Flicks, Moods, chat, comments and profile.
 // Gallery (multi-select photo + video) or camera (photo / record), with friendly limit errors, then a tray hook
 // that uploads each item through the resumable uploader with per-item progress, retry, remove and replace.
+import { takeHeld } from './givenFiles';
 import { useRef, useState } from 'react';
 import { makeTray, type TraySnapshot } from './tray';
 import * as ImagePicker from 'expo-image-picker';
@@ -54,6 +55,7 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   const mediaTypes: ImagePicker.MediaType[] = allow === 'all' ? ['images', 'videos'] : [allow];
   if (source === 'camera') { let p = await ImagePicker.getCameraPermissionsAsync(); if (!p.granted) { opening(); p = await ImagePicker.requestCameraPermissionsAsync(); } if (!p.granted) { if (!p.canAskAgain) await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
+  if (source === 'gallery') { const given = takeHeld().filter(f => allow === 'all' || allow === `${f.kind}s`).slice(0, max); if (given.length) return given.map(f => toPicked({ uri: f.uri, fileName: f.name, mimeType: f.mime, fileSize: f.size, type: f.kind, width: 0, height: 0 }, maxVid, maxBytes)); }      // dropped or pasted on a computer: the same limits as picked ones
   const crop = !!o.aspect && max === 1 && allow === 'images';
   const one = !o.original && askEachOn(useConfig.getState().cfg.features) ? await askQuality() : undefined; if (one === null) return [];   // chosen for this upload only
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...(o.original ? originalQuality() : pickerQuality(one)), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG

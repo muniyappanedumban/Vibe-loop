@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { t as $t } from '../lib/config';
 import { useKeyboardLift } from '../lib/useKeyboardLift';
 import { useChat } from './useChat';
+import { usePart } from './PartEnd';
 import { CAvatar } from './ui';
 import { ChatIcon, type ChatIconName } from './ChatIcon';
 
@@ -17,14 +18,15 @@ const IconBtn = ({ icon, label, onPress }: { icon: ChatIconName; label: string; 
 
 /** Pick a friend to bring in. `not`: whoever is on the call already. */
 export function AddToCall({ not, onAdd, onClose }: { not: string[]; onAdd: (id: string) => Promise<unknown>; onClose: () => void }) {
-  const friends = useChat(s => s.friends); const [q, setQ] = useState(''); const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState('');
+  const friends = useChat(s => s.friends), read = usePart('friends'); const [q, setQ] = useState(''); const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState('');
   const list = friends.filter(f => !not.includes(f.id) && `${f.name} ${f.handle}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 60);
   const add = (id: string) => { setBusy(id); setErr(''); onAdd(id).catch(e => setErr(e?.message ?? '')).finally(() => setBusy(null)); };
   return <Sheet title={$t('app.chat.CallPeople.add', 'Add a person')} onClose={onClose}>
     {friends.length > 8 ? <TextInput value={q} onChangeText={setQ} placeholder={$t('app.chat.CallPeople.find', 'Find a friend')} placeholderTextColor="rgba(255,255,255,.7)" accessibilityLabel={$t('app.chat.CallPeople.find', 'Find a friend')} style={st.find} /> : null}
     {err ? <Text style={st.err} accessibilityLiveRegion="polite">{err}</Text> : null}
     <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">{list.map(f => <View key={f.id} style={st.row}><CAvatar name={f.name} h={f.hue ?? 190} size={40} /><Text numberOfLines={1} style={st.name}>{f.name}</Text><Small main title={$t('app.chat.CallPeople.add_one', 'Add')} busy={busy === f.id} onPress={() => { if (!busy) add(f.id); }} /></View>)}
-      {list.length ? null : <Text style={st.note}>{$t('app.chat.CallPeople.nobody', 'No friend to add here.')}</Text>}</ScrollView></Sheet>;
+      {list.length ? null : <Text style={st.note}>{friends.length || read.got ? $t('app.chat.CallPeople.nobody', 'No friend to add here.') : read.no ?? $t('app.chat.screens.HushSettings.loading', 'Loading…')}</Text>}
+      {!friends.length && read.no ? <Small title={$t('app.components.UI.try_again', 'Try again')} onPress={read.again} /> : null}</ScrollView></Sheet>;
 }
 
 /** Screen 35. Everyone sees who is here; the host also lets people in, mutes all and locks. */

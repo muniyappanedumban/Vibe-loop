@@ -17,19 +17,22 @@ import { Icon } from '../components/Icon';
 import { CountUp, FadeInUp, useStillFor, SkeletonCard } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { mayGoPlain } from '../chat/sealGate';
 import { useChat, chat } from '../chat/useChat';
+import { PartEnd } from '../chat/PartEnd';
 import { useFeature } from '../lib/config';
 import { useShown } from '../chat/vault';
 import { HushLockInline } from '../components/HushLock';
 import { Mo } from '../lib/motionKit';
+import { num } from '../lib/locale';
 
 type Period = 'all' | 'year' | 'month';
 type Reel = any;
 const SECTIONS: [string, string][] = [['glow', 'Glow numbers'], ['moods', 'Moods'], ['places', 'Places'], ['friends', 'Friends'], ['hush', 'Hush counts'], ['creator', 'Creator'], ['bucket', 'Bucket list']];
 const PERIOD_LABEL: Record<Period, string> = { all: 'All time', year: 'This year', month: 'This month' };
 const monthName = (m: string) => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('en-IN', { month: 'short' }); };
-const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
+const fmt = (n: number) => num(Math.round(n));
 
 function Bars({ data }: { data: { month: string; drops: number }[] }) {
   const rm = useStillFor('glow.life_reel_bars'); const v = useRef(new Animated.Value(rm ? 1 : 0)).current; const max = Math.max(1, ...data.map(d => d.drops));
@@ -84,7 +87,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
     <Text style={st.kicker}>{$t("app.screens.LifeReel.your_people", "YOUR PEOPLE")}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={f.new ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.new_friends", "new friends")}</Text></View>
     <View style={{ flexDirection: 'row', marginTop: 12 }}>{(f.newest ?? []).map((x: any, k: number) => <View key={x.handle} style={{ marginLeft: k ? -12 : 0, borderRadius: 24, borderWidth: 2, borderColor: '#fff' }}><Avatar name={x.name} hue={x.hue} size={44} /></View>)}</View>
-    {f.bestFlame ? <Text style={[st.sub, { marginTop: 12 }]}>Best flame: {f.bestFlame} {$t("app.screens.LifeReel.days", "days")}</Text> : null}
+    {f.bestFlame ? <Text style={[st.sub, { marginTop: 12 }]}>{$t("app.screens.LifeReel.best_flame", "Best flame:")} {f.bestFlame} {$t("app.screens.LifeReel.days", "days")}</Text> : null}
   </> });
   const bk = (d as any).bucket;
   if (bk && bk.total) cards.push({ key: 'bucket', colors: [noGreen('#2FB67C'), '#1E4C80'], body: <>
@@ -120,8 +123,8 @@ export function LifeReel({ navigation, route }: any) {
   const [hush, setHush] = useState(false); const [sheet, setSheet] = useState(false); const [pick, setPick] = useState<string[]>(['glow', 'moods', 'places', 'friends']);
   const [aud, setAud] = useState<'friends' | 'link'>('friends'); const [shared, setShared] = useState<{ id: string; url: string } | null>(null); const [busy, setBusy] = useState(false);
   const convs = useChat(s => s.convs); const shown = useShown();
-  const read = () => { if (!online()) return; setD(null); setErr(null);
-    call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`).then(r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }).catch(e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); };
+  const ask = useNewest(); const read = () => { if (!online()) return; setD(null); setErr(null);
+    ask(call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`), r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }, e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); };
   useEffect(read, [period, sharedId]);
   useEffect(() => { if (sheet && !convs.length) chat.ensure?.(); }, [sheet]);
   const sections = useMemo(() => pick.filter(s => s !== 'hush' || hush), [pick, hush]);
@@ -156,7 +159,7 @@ export function LifeReel({ navigation, route }: any) {
             <Text style={[T.tiny, { marginTop: 12, marginBottom: 4 }]}>{$t("app.screens.LifeReel.send_to_a_friend", "SEND TO A FRIEND")}</Text>
             <HushLockInline>
             {convs.filter(c => shown(c.id) && !c.request).slice(0, 8).map(c => <Row key={c.id} icon="chat" title={c.title} onPress={() => send(c.id)} right={<Icon name="send" size={16} color={C.violet} />} />)}
-            {!convs.length ? <Text style={T.small}>{$t("app.screens.LifeReel.open_hush_once_to_load_your_chats", "Open Hush once to load your chats.")}</Text> : null}
+            {!convs.length ? <PartEnd part="convs" none={<Text style={T.small}>{$t('app.chat.screens.Chats.no_chats_here_yet', 'No chats here yet')}</Text>} /> : null}
             </HushLockInline>
           </>) : null}
         </Card> : null}

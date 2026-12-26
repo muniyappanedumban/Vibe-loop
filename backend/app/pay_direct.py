@@ -19,7 +19,7 @@ import re
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import BigInteger, cast, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -188,12 +188,13 @@ def draw_qr(upiId: str = Query(max_length=256), payee: str = Query("", max_lengt
     big = cv2.resize(cv2.copyMakeBorder(code, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255), None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST)
     return {"picture": "data:image/png;base64," + base64.b64encode(cv2.imencode(".png", np.asarray(big))[1].tobytes()).decode()}
 
+_AT = cast(M.KV.value["at"].as_string(), BigInteger)      # the database sorts and filters before it cuts a list off
+
 @router.get("/admin/money/utr-checks")
 def checks(state: str = "waiting", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     q = select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string() == state)
     if state == "refused": q = q.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status == "created")      # what was paid or cancelled since is finished
-    out = [{"orderId": r.key, **(r.value or {})} for r in db.scalars(q.limit(2000))]
-    out = sorted(out, key=lambda x: x.get("at") or 0)[:500]
+    out = [{"orderId": r.key, **(r.value or {})} for r in db.scalars(q.order_by(_AT if state in ("waiting", "refused") else _AT.desc()).limit(500))]      # still to do: the oldest first. Done: the newest first
     from .utr_statement import in_bank
     bank = in_bank(db, out); return {"items": [{**x, "inBank": bank.get(x["orderId"])} for x in out]}      # inBank: the UTR of theirs a bank statement has shown with this amount
 
@@ -285,8 +286,8 @@ def tell_problem(b: ProblemIn, u: M.User = Depends(current_user), db: Session = 
 
 @router.get("/admin/money/pay-problems")
 def problems(state: str = "open", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
-    out = [{"orderId": r.key, **(r.value or {}), "whatName": WHAT.get((r.value or {}).get("what"), "")} for r in db.scalars(select(M.KV).where(M.KV.ns == PROBLEM).limit(5000)) if (r.value or {}).get("state") == state]
-    return {"items": sorted(out, key=lambda x: x.get("at") or 0)[:500]}
+    out = [{"orderId": r.key, **(r.value or {}), "whatName": WHAT.get((r.value or {}).get("what"), "")} for r in db.scalars(select(M.KV).where(M.KV.ns == PROBLEM, M.KV.value["state"].as_string() == state).order_by(_AT if state == "open" else _AT.desc()).limit(500))]
+    return {"items": out}
 
 class AnswerIn(BaseModel): state: str; note: str = Field(min_length=3, max_length=500)
 
@@ -316,6 +317,6 @@ def take_problem(oid: str, b: TakeIn, a: M.User = Depends(perm("finance")), db: 
 def my_problems(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Only your own tickets, with the answers (never staff notes about others). Closed while every way to open one is off."""
     if not any(_feat(db, u, k) for k in ("payHelpDesk", "payDirectUpi", "paySellerUpi")): raise HTTPException(404, "Not found")
-    rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == PROBLEM).limit(5000)) if (r.value or {}).get("uid") == u.id]
-    return {"items": sorted(({"orderId": r.key, "what": WHAT.get(r.value.get("what"), ""), "state": r.value.get("state"), "answer": r.value.get("note") if r.value.get("state") != "open" else None,
-                              "at": r.value.get("at"), "steps": [{"what": x["what"], "at": x["at"]} for x in r.value.get("log") or []]} for r in rows), key=lambda x: -(x["at"] or 0))[:100]}
+    rows = db.scalars(select(M.KV).where(M.KV.ns == PROBLEM, M.KV.value["uid"].as_string() == u.id).order_by(_AT.desc()).limit(100))
+    return {"items": [{"orderId": r.key, "what": WHAT.get(r.value.get("what"), ""), "state": r.value.get("state"), "answer": r.value.get("note") if r.value.get("state") != "open" else None,
+                              "at": r.value.get("at"), "steps": [{"what": x["what"], "at": x["at"]} for x in r.value.get("log") or []]} for r in rows]}

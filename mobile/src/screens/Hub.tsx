@@ -1,5 +1,7 @@
+import { hueGround } from '../lib/contrast';
 import { vfs, vsp } from '../theme/tokens';
 import { TellUsRows } from '../components/FeedbackPrompt';
+import { plainState, plainKind } from '../lib/plainState';
 import { ProfileMore } from '../components/ProfilePostMore';
 import { ChannelTrailer } from '../components/VideoMore';
 import { tabAlias } from '../lib/tabs';
@@ -22,13 +24,14 @@ import { WaOnProfile } from '../ideas/Hooks';
 import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
+import { count } from '../lib/plural';
 import { PassportRow } from './Competitions';
 import { LoopPassportRow } from './LoopPassport';
 import { usePulled } from '../lib/usePulled';
 import { linkKey } from '../lib/linkKey';
 import { block, restrict } from '../lib/blocked';   // R114 port (hood-revoke): the wanted state is sent; shown only after the server's yes
 import { chatbotOn } from '../lib/saathi';
-import { date } from '../lib/locale';
+import { date, num, dateTime } from '../lib/locale';
 import { twoLines } from '../lib/tall';
 import { CollapsibleSection } from '../components/Collapsible';
 import { ContactRows, type Channels } from '../components/ContactRows';
@@ -50,6 +53,7 @@ import { dropHeight, dropWidth } from '../lib/profileTheme';
 import { Icon, IconName } from '../components/Icon';
 import { ShortIdChip } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api'; import { ProfileNote } from '../components/ProfileNote'; import { SharedFriends } from '../components/FoundParts';
+import { MoreRows } from '../components/ShowMore';
 import { useConfig, useFeature } from '../lib/config';
 import { VoiceAsk } from './Saathi';
 import { readNext } from '../lib/learnNext';
@@ -206,10 +210,10 @@ export function SpeakUp({ route, navigation }: any) {
         <Row icon="bolt" title={$t("app.screens.Hub.mark_as_urgent", "Mark as urgent")} right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }} aria-checked={urgent}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : C.line} /></Pressable>} />
         <Btn title={$t("app.screens.Hub.send_report", "Send report")} icon="flag" onPress={() => { if (details.trim().length < 10) return show('Add a few more details', 'err'); speakUp(call, useSession.getState().activeId, { category: cat, targetType: target?.type ?? 'none', targetId: target?.id, details: details.trim(), urgent: urgent || cat === 'self_harm' || cat === 'child_safety' }).then(r => { show(`Ticket ${r.ticket} opened`); setSent(x => x + 1); setDetails(''); setTab('mine'); }).catch(e => show(e.message, 'err')); }} />
       </>) : (<>
-        {mine.map(t => <Card holds key={t.id} style={{ marginBottom: 8 }} onPress={['account', 'login', 'payment', 'ads_billing', 'technical', 'privacy_help', 'feature_request', 'feedback'].includes(t.category) ? () => navigation.navigate('SupportTicket', { id: t.id }) : undefined}><Row icon="flag" title={`${t.ticket} · ${t.category.replace('_', ' ')}`} sub={`${t.status}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${new Date(t.sla.resolveDueAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label={$t("app.screens.Hub.urgent", "URGENT")} color="#fff" bg={C.danger} /> : undefined} />
+        {mine.map(t => <Card holds key={t.id} style={{ marginBottom: 8 }} onPress={['account', 'login', 'payment', 'ads_billing', 'technical', 'privacy_help', 'feature_request', 'feedback'].includes(t.category) ? () => navigation.navigate('SupportTicket', { id: t.id }) : undefined}><Row icon="flag" title={`${t.ticket} · ${plainKind(t.category, $t)}`} sub={`${plainState(t.status, $t)}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${date(new Date(t.sla.resolveDueAt), { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label={$t("app.screens.Hub.urgent", "URGENT")} color="#fff" bg={C.danger} /> : undefined} />
           {['actioned', 'closed'].includes(t.status) ? (t.rating ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.you_rated_this", "You rated this")} <SkyStars n={t.rating.stars} size={13} /></Text>
             : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text style={T.small}>{$t("app.screens.Hub.how_did_we_do", "How did we do?")}</Text>
-              {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} hitSlop={6}
+              {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${count(n, $t("app.screens.Hub.star_one", "star"), $t("app.screens.Hub.star_other", "stars"))}`} hitSlop={6}
                 onPress={() => call<any>('POST', `/speakup/${t.id}/rate`, { stars: n }).then(r => setMine(m => m.map(x => (x.id === t.id ? r : x)))).catch((e: any) => show(e?.message ?? 'Not sent. Please try again.', 'err'))}><Text style={{ fontSize: vfs(22), color: C.violet }}><SkyGlyph name="star" off="☆" size={22} tone="accent" /></Text></Pressable>)}</View>) : null}
         </Card>)}
         {!mine.length || mineSt.err ? <LoadState loading={mineSt.loading && !mine.length} err={mineSt.err} onRetry={loadMine} empty={mineSt.done && !mine.length ? 'No tickets yet.' : null} /> : null}
@@ -310,13 +314,13 @@ function CreatorProfileShown({ navigation, route }: any) {
         {f.money && f.tips && tipOn ? <Btn small kind="ghost" title={$t("app.screens.Hub.send_props", "Send Props")} icon="star" style={{ flex: 1 }} onPress={() => navigation.navigate('Props', { to: id })} /> : null}
         {f.money && f.store && sellOn ? <Btn small kind="ghost" title={$t("app.screens.Hub.their_kiosk", "Their Kiosk")} icon="shop" style={{ flex: 1 }} onPress={() => navigation.navigate('Stash', { creator: id })} /> : null}
       </View>
-      {personasOn && work && online() ? <Pressable onPress={toggleWork} accessibilityRole="switch" accessibilityState={{ checked: inWork }} aria-checked={inWork} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+      {personasOn && work && online() ? <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={toggleWork} accessibilityRole="switch" accessibilityState={{ checked: inWork }} aria-checked={inWork} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
         <Icon name="shop" size={16} color={inWork ? C.violet : C.inkSoft} /><Text style={{ fontWeight: '700', color: inWork ? C.violet : C.inkSoft }}>{inWork ? 'They see your work face · tap to undo' : 'Show them my work face'}</Text></Pressable> : null}
       <CodePosts uid={srv?.user?.id ?? ''} navigation={navigation} show={show} />
       {hl.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: vsp(4) }} style={{ marginTop: S.lg }}>
         {hl.map(h => <Pressable key={h.id} onPress={() => navigation.navigate('Highlights', { userId: id })} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
           <View style={{ width: 64, height: 64, borderRadius: 32, padding: vsp(3), borderWidth: 2, borderColor: C.line }}>
-            {h.cover?.mediaUrl ? <Media uri={pictureOf(h.cover)} hue={h.hue ?? h.cover.hue ?? 260} h={54} radius={27} /> : <View style={{ flex: 1, borderRadius: 27, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color="#fff" /></View>}
+            {h.cover?.mediaUrl ? <Media uri={pictureOf(h.cover)} hue={h.hue ?? h.cover.hue ?? 260} h={54} radius={27} /> : <View style={{ flex: 1, borderRadius: 27, backgroundColor: hueGround(h.hue), alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color="#fff" /></View>}
           </View>
           <Text style={{ fontSize: vfs(11), fontWeight: '700', marginTop: 4, color: C.ink }} numberOfLines={1}>{h.title}</Text>
         </Pressable>)}
@@ -343,7 +347,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches" index={1} title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}><SkyStars n={x.rating} /> · {(x.author ?? x.by)?.handle ?? ''}</Text><Text style={{ marginTop: 4, color: C.ink }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>{$t("app.screens.Hub.vouch_for", "VOUCH FOR")} {c.name.split(' ')[0].toUpperCase()}</Text>
-          <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: vfs(26), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View>
+          <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: vfs(26), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View>
           <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Hub.what_was_it_like_to_collab_follow_them", "What was it like to collab / follow them?")} maxLength={500} multiline />
           <Btn small title={$t("app.screens.Hub.post_vouch", "Post vouch")} onPress={() => call('POST', '/vouches', { userId: id, rating, text: txt.trim(), context: 'collab' }).then(() => { setTxt(''); show('Vouch posted'); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Hub.only_people_who_ve_actually_interacted_w", "Only people who've actually interacted with them can vouch.")}</Text></Card> : null}
@@ -378,14 +382,14 @@ export function ProductView({ navigation, route }: any) {
       {sellOn && p.compareAt && p.compareAt.display !== p.price.display ? <PriceChange motionKey="glow.price_change" oldText={p.compareAt.display} newText={p.price.display} style={T.body} /> : null}
       <Text style={{ marginTop: 6, lineHeight: 21, color: C.ink }}>{p.desc}</Text>
       {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title={$t("app.screens.Hub.open_your_file", "Open your file")} icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
-        : <>{p.price.amount > 0 && sellOn ? <><RefundRule creatorId={p.creatorId} /><FeeLine kind="product" amount={p.price.amount} creatorId={p.creatorId} /></> : null}{sellOn || p.price.amount === 0 ? <Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={(colour?.price ?? p.price.amount) === 0 ? 'Get it' : payTitle(colour?.price != null ? `₹${(colour.price / 100).toLocaleString('en-IN')}` : p.price.display)} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', colour ? { productId: p.id, variantId: colour.id } : { productId: p.id }, show); }} /></Pop> : null}</>}
+        : <>{p.price.amount > 0 && sellOn ? <><RefundRule creatorId={p.creatorId} /><FeeLine kind="product" amount={p.price.amount} creatorId={p.creatorId} /></> : null}{sellOn || p.price.amount === 0 ? <Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={(colour?.price ?? p.price.amount) === 0 ? 'Get it' : payTitle(colour?.price != null ? `₹${num(colour.price / 100, 3)}` : p.price.display)} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', colour ? { productId: p.id, variantId: colour.id } : { productId: p.id }, show); }} /></Pop> : null}</>}
       {sellOn && p.kind === 'physical' && typeof p.stock === 'number' && p.stock > 0 && p.stock <= 5 ? <Mo motionKey="glow.r72_kiosk_shop_paid_files_stock_low_pulse" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Hub.only_n_left", "Only {n} left").replace('{n}', String(p.stock))}</Text></Mo> : null}
       {p.locked && sellOn ? <Text style={[T.small, { marginTop: 6 }]}>The file unlocks after your payment is confirmed.</Text> : null}
       {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel={$t("app.screens.Hub.unlocked", "Unlocked")}>Unlocked — it's yours</Text></Stamp> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}${skyP ? ' stars' : '★'}` : ''}`}>
         {revErr ? <LoadState err={revErr} onRetry={load} /> : null}
         {r.items.map((x: any) => <Card key={x.id} style={skyP ? { marginBottom: 0, backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: skyP.c.line, borderRadius: 0, paddingHorizontal: 0 } : { marginBottom: 8 }}>{skyP ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} accessibilityLabel={`${x.rating} / 5`}>{[1, 2, 3, 4, 5].map(n => <Icon key={n} name="star" size={14} color={n <= x.rating ? skyP.c.accent : skyP.c.line} />)}<Text style={{ fontWeight: '700', color: skyP.c.ink, marginLeft: 4 }}>{x.verifiedPurchase ? '· Verified buyer' : ''}</Text></View> : <Text style={{ fontWeight: '700', color: C.ink }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text>}<Text style={{ marginTop: 4, color: C.ink }}>{x.text}</Text></Card>)}
-        <Card><View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} / 5`} accessibilityState={{ selected: n <= rating }} onPress={() => setRating(n)}><Text style={{ fontSize: vfs(24), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View>
+        <Card><View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={n} accessibilityRole="button" accessibilityLabel={`${n} / 5`} accessibilityState={{ selected: n <= rating }} onPress={() => setRating(n)}><Text style={{ fontSize: vfs(24), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View>
           <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Hub.honest_thoughts_after_using_it", "Honest thoughts after using it")} maxLength={500} multiline />
           <Btn small title={$t("app.screens.Hub.post_review", "Post review")} onPress={() => call('POST', `/store/products/${id}/reviews`, { rating, text: txt.trim() }).then(() => { setTxt(''); show('Review posted'); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Hub.only_verified_buyers_can_post_real_talk", "Only verified buyers can post Real Talk.")}</Text></Card>
@@ -410,7 +414,7 @@ export function AvailabilityBadge({ department }: { department?: string }) {
   return (
     <Card style={{ marginBottom: 12, borderColor: on ? C.mint : C.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moHours} kind="sway"><View accessibilityElementsHidden importantForAccessibility="no"><Icon name="clock" size={18} color={C.ink} /></View></Fx><Text style={[T.h3, { color: C.ink }]}>{sky ? '' : on ? '● ' : '○ '}{AVAIL_TEXT[a.status] ?? a.status}</Text></View>
-      <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' || (sky && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(a.nextOpen)) ? new Date(typeof a.nextOpen === 'number' ? a.nextOpen : /(Z|[+-]\d\d:?\d\d)$/.test(a.nextOpen) ? a.nextOpen : a.nextOpen + '+05:30').toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : sky && !isNaN(Date.parse(a.nextOpen)) ? new Date(a.nextOpen).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
+      <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' || (sky && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(a.nextOpen)) ? dateTime(new Date(typeof a.nextOpen === 'number' ? a.nextOpen : /(Z|[+-]\d\d:?\d\d)$/.test(a.nextOpen) ? a.nextOpen : a.nextOpen + '+05:30'), { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : sky && !isNaN(Date.parse(a.nextOpen)) ? dateTime(new Date(a.nextOpen), { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
     </Card>
   );
 }
@@ -455,7 +459,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
       <SupportContacts module={module} />
       {home.popular?.length ? <CollapsibleSection screen="AvailabilityBadge" id="popular" index={1} title={$t("app.screens.Hub.popular", "Popular")}><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></CollapsibleSection> : null}
       {home.categories?.length ? <CollapsibleSection screen="AvailabilityBadge" id="topics" index={2} title={$t("app.screens.Hub.topics", "Topics")}><Card>{home.categories.map(c => <View key={c.id}>
-        <Row icon="book" title={c.name} sub={`${c.articles.length} article${c.articles.length === 1 ? '' : 's'}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
+        <Row icon="book" title={c.name} sub={`${count(c.articles.length, $t("app.screens.Hub.article_one", "article"), $t("app.screens.Hub.article_other", "articles"))}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
         {open === c.id ? c.articles.map(a => <Row key={a.slug} title={`   ${a.title}`} onPress={() => go(a.slug)} />) : null}
       </View>)}</Card></CollapsibleSection> : null}
     </View>
@@ -533,14 +537,15 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
 
 /** R163 "Tagged" (features.taggedTab, OFF): Drops by others that name this person as an accepted collaborator. The server applies every visibility rule. */
 function TaggedShelf({ id, navigation }: { id: string; navigation: any }) {
-  const on = useConfig(s => (s.cfg.features as any).taggedTab === true); const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { if (on && online() && id) call<any>('GET', `/users/${id}/tagged`).then(r => setItems(r.items ?? [])).catch(() => setItems([])); }, [on, id]);
+  const on = useConfig(s => (s.cfg.features as any).taggedTab === true); const [d, setD] = useState<any>(null); const items: any[] = d?.items ?? []; const path = `/users/${id}/tagged`;
+  useEffect(() => { if (on && online() && id) call<any>('GET', path).then(setD).catch(() => setD(null)); }, [on, id]);
   if (!on || !items.length) return null;
+  const cell = (p: any) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.text || $t("app.screens.Hub.tagged_drop", "Tagged Drop")} onPress={() => navigation.navigate('PostDetail', { id: p.id })} style={{ width: '32%', aspectRatio: 1, borderRadius: 10, backgroundColor: `hsl(${p.hue ?? 200}, 60%, 85%)`, padding: vsp(6), justifyContent: 'flex-end' }}>
+    <Text style={T.small} numberOfLines={3}>{p.text}</Text></Pressable>;
   return (
-    <CollapsibleSection screen="CreatorProfile" id="tagged" index={1} title={`${$t("app.screens.Hub.tagged", "Tagged")} · ${items.length}`}>
+    <CollapsibleSection screen="CreatorProfile" id="tagged" index={1} title={`${$t("app.screens.Hub.tagged", "Tagged")} · ${items.length}${d.nextCursor ? '+' : ''}`}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {items.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.text || $t("app.screens.Hub.tagged_drop", "Tagged Drop")} onPress={() => navigation.navigate('PostDetail', { id: p.id })} style={{ width: '32%', aspectRatio: 1, borderRadius: 10, backgroundColor: `hsl(${p.hue ?? 200}, 60%, 85%)`, padding: vsp(6), justifyContent: 'flex-end' }}>
-          <Text style={T.small} numberOfLines={3}>{p.text}</Text></Pressable>)}
+        {items.map(cell)}<MoreRows path={path} first={d} row={cell} />
       </View>
     </CollapsibleSection>
   );

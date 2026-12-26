@@ -10,6 +10,8 @@ import { todayIST } from '../financeHome';
 import { usePeriod } from '../period';
 import { Sales } from './Figures';
 import { RiskFlags } from './RiskFlags';
+import { SavedFilterBar } from './SavedFilterBar';
+import { PageActions } from '../PageHead';
 
 type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
@@ -28,13 +30,17 @@ function LiveChecks() {
   return r.data ? <p className="small">Automatic checks of live orders are {r.data.on ? 'on' : 'off'}. <button className="btn sm ghost" disabled={busy} onClick={flip}>{r.data.on ? 'Turn off' : 'Turn on'}</button> <span className="muted">Only the owner can change this.</span> {msg ? <span role="status">{msg}</span> : null}</p> : null;
 }
 function OrderActions({ o, done }: { o: Order; done: () => void }) {
-  const [closing, setClosing] = useState(false); const [note, setNote] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const [closing, setClosing] = useState<'' | 'close' | 'void'>(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const go = async (path: string, body?: unknown) => { setBusy(true); setMsg(''); try { await api(`/admin/money/orders/${encodeURIComponent(o.id)}/${path}`, { method: 'POST', body }); done(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   if (!OPEN.includes(o.status)) return null;
   return <><div className="row"><button className="btn sm ghost" disabled={busy} onClick={() => go('recheck')}>Check again</button>
-    {['creating', 'unknown'].includes(o.status) && !closing ? <button className="btn sm ghost" onClick={() => setClosing(true)}>No payment</button> : null}</div>
-    {closing ? <div className="row"><input aria-label="What the provider's dashboard shows" placeholder="What the provider's dashboard shows" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
-      <button className="btn sm danger" disabled={busy || note.trim().length < 10} onClick={() => go('close-unknown', { note: note.trim() })}>Close the order</button><button className="btn sm ghost" onClick={() => setClosing(false)}>Cancel</button></div> : null}
+    {['creating', 'unknown'].includes(o.status) && !closing ? <button className="btn sm ghost" onClick={() => { setNote(''); setClosing('close'); }}>No payment</button> : null}
+    {o.status === 'created' && !closing ? <button className="btn sm ghost" onClick={() => { setNote(''); setClosing('void'); }}>Cancel this payment</button> : null}</div>
+    {closing === 'void' ? <div className="row"><input aria-label="Why it is cancelled" placeholder="Why it is cancelled (kept in the history)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
+      <button className="btn sm danger" disabled={busy || note.trim().length < 3} onClick={() => go('void', { why: note.trim() })}>Cancel the payment</button><button className="btn sm ghost" onClick={() => setClosing('')}>Keep it</button>
+      <p className="muted small">Nobody can pay it after that. If money still comes in for it, finance gets an alert and gives it back.</p></div> : null}
+    {closing === 'close' ? <div className="row"><input aria-label="What the provider's dashboard shows" placeholder="What the provider's dashboard shows" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
+      <button className="btn sm danger" disabled={busy || note.trim().length < 10} onClick={() => go('close-unknown', { note: note.trim() })}>Close the order</button><button className="btn sm ghost" onClick={() => setClosing('')}>Cancel</button></div> : null}
     {msg ? <div className="small" role="status">{msg}</div> : null}</>;
 }
 
@@ -68,7 +74,7 @@ export function TxMonitor() {
       </Card>
       <RiskFlags />
       <Sales />
-      <Card title="Transactions" extra={<div className="row"><span className="small muted">{list.data ? `${list.data.total} found` : ''}</span><button className="btn sm ghost" disabled={!list.data?.total} onClick={() => { setErr(''); exportLater(`/admin/money/orders.csv?${qs}`, 'vibeloop-orders.csv').catch(e => setErr(e instanceof Error ? e.message : String(e))); }}>Download</button></div>}>
+      <Card title="Transactions" extra={<div className="row"><span className="small muted">{list.data ? `${list.data.total} found` : ''}</span><PageActions><button className="btn sm ghost" disabled={!list.data?.total} onClick={() => { setErr(''); exportLater(`/admin/money/orders.csv?${qs}`, 'vibeloop-orders.csv').catch(e => setErr(e instanceof Error ? e.message : String(e))); }}>Download</button></PageActions></div>}>
         {err ? <p className="small error" role="alert">{err}</p> : null}
         <LiveChecks />
         <div className="row">
@@ -81,6 +87,7 @@ export function TxMonitor() {
           <select aria-label="real or test" value={real} onChange={e => setReal(e.target.value)}><option value="">real and test</option><option value="false">real only</option><option value="true">test only</option></select>
           <input type="date" aria-label="from" max={p.to} value={p.from} onChange={e => e.target.value && setP({ from: e.target.value })} /><input type="date" aria-label="to" min={p.from} value={p.to} onChange={e => e.target.value && setP({ to: e.target.value })} />
         </div>
+        <SavedFilterBar table="transactions" f={{ status: [status, setStatus], provider: [provider, setProvider], kind: [kind, setKind], way: [way, setWay], plan: [plan, setPlan], real: [real, setReal] }} />
         {q.trim() ? <p className="muted small">A search looks at every day.</p> : null}
         {by.error ? <Off r={by} /> : by.data?.gateway.length ? <details><summary>Counted by gateway, way to pay, plan and day</summary>{PARTS.map(([k, name]) => by.data![k].length ? <table className="tbl" key={k}>
           <thead><tr><th>{name}</th><th>Orders</th><th>Paid</th><th>Paid rate</th><th>Money paid</th></tr></thead><tbody>{by.data![k].map(x => <tr key={x.key ?? ''}><td>{x.name ?? x.key ?? 'not told by the gateway'}</td><td>{x.orders}</td><td>{x.paid}</td><td>{Math.round(x.paidRate * 100)}%</td><td>{inr(x.value)}</td></tr>)}</tbody></table> : null)}</details> : null}

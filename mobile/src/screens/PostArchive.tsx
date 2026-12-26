@@ -7,6 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadError, useToast, LoadState } from '../components/UI';
 import { DeletedRow } from './MoreParts'; import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { date } from '../lib/locale';
 
 export function PostArchive({ navigation }: any) {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -21,7 +22,7 @@ export function PostArchive({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={$t("app.screens.PostArchive.nothing_archived_use_archive_in_a_drop_s", "Nothing archived. Use “Archive” in a Drop's menu to hide it without deleting.")} /> :
         rows.map(p => <Card key={p.id} style={{ marginBottom: 8 }}>
           <Text style={T.body} numberOfLines={3}>{p.text}</Text>
-          <Text style={[T.small, { color: C.inkSoft, marginTop: 4 }]}>{new Date(p.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} · {p.kind}</Text>
+          <Text style={[T.small, { color: C.inkSoft, marginTop: 4 }]}>{date(new Date(p.at), { timeZone: 'Asia/Kolkata' })} · {p.kind}</Text>
           <Btn small kind="ghost" title={$t("app.screens.PostArchive.show_on_profile_again", "Show on profile again")} style={{ marginTop: 8 }} onPress={() => back(p.id)} />
         </Card>)}
     </Screen>{toast}</View>

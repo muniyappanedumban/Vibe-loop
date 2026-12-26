@@ -6,7 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Avatar, Btn, Card, Chip, Field, Header, LoadState, Screen, ToggleRow, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { inr } from '../lib/locale';
+import { inr, dateTime } from '../lib/locale';
 import { Off, failed, useLoad, wrap } from '../shop/storeKit';
 import { C, R, S, T } from '../theme/tokens';
 import { openDoor, type Way } from './door';
@@ -26,7 +26,7 @@ function EventPlanBody({ route }: any) {
   const me = (x: object) => run(() => call<View_>('PUT', `${at}/me`, x)); const set = (x: object) => run(() => call<View_>('PUT', at, x));
   const door = (w: Way) => { const d = w === 'food' ? food : ride; return d ? <Btn small icon="link" title={(w === 'food' ? $t(K + 'order', 'Order in {app}') : $t(K + 'book', 'Book in {app}')).replace('{app}', d.name)} disabled={busy} onPress={() => run(async () => { if (!(await openDoor(d))) show($t('app.own.no_open', 'It couldn’t be opened on this phone.'), 'err'); })} /> : null; };
   const price = paise(f.price), pay = each === null ? undefined : paise(each);
-  const when = v ? new Date(v.startsAt).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const when = v ? dateTime(new Date(v.startsAt), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   return <View style={{ flex: 1 }}><Screen><Header title={v?.title ?? title} sub={v ? [when, v.place].filter(Boolean).join(', ') : undefined} /><LoadState loading={!v && !l.err} err={l.err} onRetry={l.load} offline={!online()} />
     {v ? <><Card><Text style={T.h3}>{$t(K + 'who', 'Who is coming')}</Text><View style={[wrap, { marginTop: S.md, alignItems: 'center' }]}>{v.coming.slice(0, 8).map((p, i) => p ? <Avatar key={p.id} name={p.name} hue={p.hue ?? i * 47} size={38} /> : null)}<Text style={[T.body, { fontWeight: '700' }]}>{$t(K + 'count', '{a} yes, {b} waiting').replace('{a}', String(v.coming.length)).replace('{b}', String(v.waiting))}</Text></View>
         <View style={[wrap, { marginTop: S.md }]}>{([['yes', $t(K + 'yes', 'I am coming')], ['maybe', $t(K + 'maybe', 'Maybe')], ['no', $t(K + 'no', 'I can’t')]] as const).map(([k, n]) => <Chip key={k} label={n} active={v.me === k} onPress={() => run(async () => { await call('POST', `/addons/b6/plans/${encodeURIComponent(id)}/rsvp`, { answer: k }); l.load(); })} />)}</View></Card>
@@ -34,7 +34,7 @@ function EventPlanBody({ route }: any) {
         {v.food.map((x, i) => { const sel = v.myFood === x.id; return <View key={x.id}><Pressable accessibilityRole="radio" accessibilityState={{ checked: sel }} accessibilityLabel={`${x.title}, ${x.votes}`} disabled={busy} onPress={() => me({ food: sel ? null : x.id })}
           style={{ ...row, marginTop: S.sm, padding: S.md, borderRadius: R.lg, borderWidth: 2, borderColor: sel ? C.violet : C.line }}><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{x.title}</Text>{x.place || x.price ? <Text style={T.small}>{[x.place, x.price ? inr(x.price) : ''].filter(Boolean).join(', ')}</Text> : null}</View>
           <Text style={[T.h3, { color: i === 0 && x.votes ? C.violet : C.inkSoft }]}>{x.votes}</Text></Pressable>
-          {x.mine ? <Pressable accessibilityRole="button" hitSlop={10} onPress={() => run(() => call<View_>('DELETE', `${at}/food/${x.id}`))}><Text style={[T.small, { color: C.danger, marginTop: 6, marginLeft: S.md }]}>{$t(K + 'drop', 'Take away')}</Text></Pressable> : null}</View>; })}
+          {x.mine ? <Pressable accessibilityRole="button" hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={() => run(() => call<View_>('DELETE', `${at}/food/${x.id}`))}><Text style={[T.small, { color: C.danger, marginTop: 6, marginLeft: S.md }]}>{$t(K + 'drop', 'Take away')}</Text></Pressable> : null}</View>; })}
         {add ? <><Field label={$t(K + 'f_title', 'What to eat')} value={f.title} onChangeText={x => setF({ ...f, title: x })} maxLength={80} /><Field label={$t(K + 'f_place', 'From which place, if you know')} value={f.place} onChangeText={x => setF({ ...f, place: x })} maxLength={80} /><Field label={$t(K + 'f_price', 'About how much for all, ₹')} value={f.price} onChangeText={x => setF({ ...f, price: x })} keyboardType="decimal-pad" maxLength={9} />
           <View style={[wrap, { marginTop: S.sm }]}><Btn small title={$t(K + 'add_go', 'Add it')} disabled={busy || f.title.trim().length < 2 || price === undefined} onPress={() => run(async () => { const r = await call<View_>('POST', `${at}/food`, { title: f.title.trim(), place: f.place.trim(), price }); setAdd(false); setF({ title: '', place: '', price: '' }); return r; })} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setAdd(false)} /></View></>
           : <View style={[wrap, { marginTop: S.md }]}><Btn small kind="ghost" icon="plus" title={$t(K + 'add', 'Add a choice')} onPress={() => setAdd(true)} />{door('food')}</View>}</Card>

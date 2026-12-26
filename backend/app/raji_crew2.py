@@ -42,7 +42,8 @@ def chain_step(b: ChainIn, u: M.User = Depends(current_user), db: Session = Depe
     from .rji_ai import gate
     gate(db, u, "chat", switches=False); s = _skill(db, u, b.ids[b.at])
     nxt = b.at + 1 if b.at + 1 < len(b.ids) else None
-    return {"skill": s["name"], "at": b.at, "steps": run_steps(db, u, s["steps"]), "next": nxt, "note": "Check this, then tap Next. Nothing was sent."}
+    steps = run_steps(db, u, s["steps"]); db.commit()      # the use gate() counted is saved only when the answer is there
+    return {"skill": s["name"], "at": b.at, "steps": steps, "next": nxt, "note": "Check this, then tap Next. Nothing was sent."}
 
 # ---------------------------------------------------------------- 9. shared skills
 def _shared(db: Session) -> list: return _doc(db, "skills:shared").get("items") or []
@@ -121,7 +122,7 @@ def run_due(db: Session, now: int | None = None) -> int:
             if wd not in p["days"] or hr != p["hour"] or p.get("last") == day or p["skill"] not in mine: continue
             out = run_steps(db, u, mine[p["skill"]]["steps"]); p["last"] = day; done += 1
             rr = kv_lock(db, NS, f"sched:runs:{uid}", {"items": []}); rr.value = {"items": ([{"plan": p["id"], "name": p["name"], "at": now, "steps": out}] + list((rr.value or {}).get("items") or []))[:30]}
-            db.add(M.Notice(user_id=uid, kind="raji", title="RAJI finished a skill", body=p["name"][:120], route="RjiAi", params={"open": "RajiCrew", "tab": "schedule"}))
+            db.add(M.Notice(user_id=uid, kind="rji", title="RAJI finished a skill", body=p["name"][:120], route="RjiAi", params={"open": "RajiCrew", "tab": "schedule"}))
         row.value = {"items": items}; db.commit()
     return done
 
@@ -179,6 +180,7 @@ def script(b: ScriptIn, u: M.User = Depends(current_user), db: Session = Depends
     gate(db, u, "chat", switches=False)
     t = _write(db, u, f"Write short spoken lines for a {b.seconds}-second video, about {b.seconds * 2} words, one idea a line. Plain words.", b.topic)
     if not t: raise HTTPException(503, "RAJI can't write right now. Write your own lines in the box.")
+    db.commit()      # the use gate() counted is saved only when the answer is there
     return {"text": t}
 
 # ---------------------------------------------------------------- admin: hide a shared skill

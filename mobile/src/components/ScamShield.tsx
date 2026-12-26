@@ -10,6 +10,7 @@ import { block } from '../lib/blocked';
 import { blockAndReport } from '../lib/blockReport';
 import { t as $t, useSwitch } from '../lib/config';
 import { scamKind, type ScamKind } from '../lib/scamCheck';
+import { dateTime } from '../lib/locale';
 
 const K = 'app.components.ScamShield.';
 type Who = { id: string; name: string; handle: string };
@@ -90,7 +91,7 @@ export function FamilyAlert({ route, navigation }: any) {
   if (!on || !who) return <Screen><Header title={$t(K + 'alert', 'Scam Shield')} />{!on || d ? <Text style={T.small}>{$t(K + 'gone', 'This isn’t available any more.')}</Text> : <LoadState loading={!no} err={no || null} onRetry={read} />}</Screen>;
   return <Screen><Header title={$t(K + 'may_need', '{name} may need you').replace('{name}', who.name)} sub={$t(K + 'pressed', 'Sent because {name} pressed the button').replace('{name}', who.name)} />
     <Card style={{ marginBottom: S.md }}><Row icon="shield" title={$t(K + 'kind_other', 'A suspicious message')} sub={named(String(p.kind))} />
-      {at > 0 ? <Row icon="clock" title={$t(K + 'when', 'When')} sub={new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} /> : null}</Card>
+      {at > 0 ? <Row icon="clock" title={$t(K + 'when', 'When')} sub={dateTime(new Date(at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} /> : null}</Card>
     <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'cant_read', 'You can’t read the message. You only see this warning.')}</Text>
     <View style={{ gap: S.sm }}><Btn title={$t(K + 'call', 'Call {name}').replace('{name}', who.name)} onPress={() => navigation.navigate('Call', { peer: who, media: 'audio' })} />
       <Btn kind="ghost" title={$t(K + 'report_line', 'Report to {n}').replace('{n}', d!.helpLine)} onPress={() => dial(d!.helpLine)} /></View></Screen>;

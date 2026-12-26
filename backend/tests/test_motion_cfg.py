@@ -7,7 +7,7 @@ from app import models as M
 
 # An explicit expected count, changed on purpose (and logged in CHANGED_EXPECTATIONS) whenever motion keys are added.
 # The server catalogue and its mirror file must both equal it, so a key added in one place only fails here.
-CATALOGUE_ROWS = 1377      # + both.raji_orb_breath (19 Dec redesign)
+CATALOGUE_ROWS = 1385      # + both.raji_orb_breath (19 Dec redesign); + 8 hush.mood_* / both.mood_picker_cell (vibeloop8 26 Dec, LoopVib Chat effects; behind chatMoodSet / chatSendFx OFF)
 MIRROR_ROWS = len(json.loads((pathlib.Path(__file__).resolve().parents[1] / "app" / "data" / "motion_catalogue.json").read_text()))
 assert MIRROR_ROWS == CATALOGUE_ROWS, "app/data/motion_catalogue.json and the expected count differ: log the change in CHANGED_EXPECTATIONS"
 

@@ -10,13 +10,10 @@ import { Keeping } from './kept';
 import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { pageOn, PAGE_KEYS } from './roleMenu';
-import { Planner } from './Planner';
-import { Company, CompanyRequest } from './company';
 import { companyOn, requestOn, type Me as CompanyMe } from './companyModel';
 import { plannerOn } from './planModel';
 import { useRoute } from './router';
 import { mayOpen } from './roleMenu';
-import { Learn } from './learn';
 import { SiteBanner, SiteFooter, SiteLangPick, SiteMaker, SiteMenu, useSiteLook } from './siteLook';
 import { navKey, pickedLang, sayWeb } from './siteLookModel';
 import { adLibraryOn, measureOn } from './measureModel';
@@ -32,7 +29,6 @@ import { same } from './sameModel';
 import { advertiserTypeOn, showSeal, studioCreativesOn, trustcheckOn } from './trustModel';
 import { TrustcheckPage, TrustedSeal, type TrustAccount } from './trust';
 import { adsManagerOff, offAnswer } from './configHooks';
-import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
 import { Developers, DevShell } from './devPage';
 import { devOn, devPart, onDevSite } from './devModel';
@@ -44,6 +40,14 @@ import {
   BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
 } from './pages';
 // Speed (vl9, 21 Dec): pages load when opened.
+/* Pages one opens now and then come when they are opened (U23), so signing in loads less. */
+const Planner = lazy(() => import('./Planner').then(m => ({ default: m.Planner })));
+const Company = lazy(() => import('./company').then(m => ({ default: m.Company })));
+const CompanyRequest = lazy(() => import('./company').then(m => ({ default: m.CompanyRequest })));
+const Learn = lazy(() => import('./learn').then(m => ({ default: m.Learn })));
+const Audiences = lazy(() => import('./reach').then(m => ({ default: m.Audiences })));
+const CreateHub = lazy(() => import('./reach').then(m => ({ default: m.CreateHub })));
+const LeadForms = lazy(() => import('./reach').then(m => ({ default: m.LeadForms })));
 const SupportMail = lazy(() => import('./supportMail').then(m => ({ default: m.SupportMail })));
 const Levels = lazy(() => import('./levels').then(m => ({ default: m.Levels })));
 import { Grievance } from './grievance';

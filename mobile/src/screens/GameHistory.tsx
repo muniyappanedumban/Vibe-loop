@@ -7,8 +7,9 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { matchLine, type History } from '../lib/gameHistory';
+import { dateTime } from '../lib/locale';
 
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export function GameHistory() {
   const on = useConfig(s => (s.cfg.features as Record<string, unknown>).gameHistory === true) && online(); const { d, setD, err, load } = useGet<History>(on ? '/me/games/history' : null);
   const { toast, show } = useToast(); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false); const title = $t("app.screens.GameHistory.title", "My games");

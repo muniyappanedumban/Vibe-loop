@@ -8,6 +8,8 @@ import { sure } from '../Ask';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, ApprovalPending } from '../api';
 import { KIT } from '../App';
+import { oneByOne } from '../bulkRun';
+import { BulkPanel } from './BulkPanel';
 import { PendingPublish, PriceLine, type Slab } from './PriceParts';
 
 export type PriceRow = { code: string; section: string; audience: string; name: string; price: number; refundable: boolean; note?: string | null;
@@ -39,7 +41,7 @@ export function WorkPricing() {
   const [book, setBook] = useState<Book | null>(null); const [vers, setVers] = useState<Ver[]>([]);
   const [err, setErr] = useState<string | null>(null); const [missing, setMissing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState<Record<string, string>>({}); const [note, setNote] = useState(''); const [pub, setPub] = useState(0); const [open, setOpen] = useState<string | null>(null);
+  const [stop, setStop] = useState(false); const [edit, setEdit] = useState<Record<string, string>>({}); const [note, setNote] = useState(''); const [pub, setPub] = useState(0); const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(async () => {
     try { setBook(await api<Book>('/admin/prices')); setVers(await api<Ver[]>('/admin/prices/versions').catch(() => [])); setErr(null); }
     catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) setMissing(true); else setErr((e as Error).message); }
@@ -69,8 +71,9 @@ export function WorkPricing() {
       {msg ? <p className="small">{msg}</p> : null}
       {bad.length ? <Card title="Needs attention">
         <p className="note">These would be live at amounts the owner hasn't approved (service ₹1–₹9, company review ₹49, packs ₹10–₹1,000; §12 lines stay off).</p>
-        <button className="btn sm prism" disabled={busy} onClick={() => run(async () => { for (const i of bad) await api(`/admin/prices/${encodeURIComponent(i.code)}`, { method: 'PUT', body: { active: false } }); },
-          `${bad.length} draft${bad.length === 1 ? '' : 's'} to disable — publish to apply`)}>Draft: disable all {bad.length}</button>
+        <button className="btn sm prism" disabled={busy} onClick={() => setStop(true)}>Draft: disable all {bad.length}</button>
+        {stop ? <BulkPanel verb="Draft: disable" rows={bad.map(i => ({ id: i.code, label: i.name ?? i.code, note: rs(eff(i).price) }))} note="Drafts only: publish to apply."
+          send={ids => oneByOne(ids, code => api(`/admin/prices/${encodeURIComponent(code)}`, { method: 'PUT', body: { active: false } }))} onClose={changed => { setStop(false); if (changed) { void load(); setPub(n => n + 1); } }} /> : null}
       </Card> : null}
       {WORK_SECTIONS.map(([s, title]) => {
         const list = rows.filter(i => i.section === s); if (!list.length) return null;

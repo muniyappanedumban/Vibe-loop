@@ -8,6 +8,7 @@ import { KIT } from '../App';
 import { api, useApi, uploadFile, API_URL } from '../api';
 import { Off } from '../TurnOn';
 import { codeWord } from '../plainWords';
+import { PageActions } from '../PageHead';
 
 type Link = { url: string; enabled: boolean; appUrl?: string; latestVersion?: string; minVersion?: string; kind?: string };
 type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; people?: 'everyone' | 'stores' | 'drivers'; android: Link; ios: Link; web: Link;
@@ -147,7 +148,7 @@ export function AppFamily() {
       </tbody></table>}
     </Card>
     {edit !== null ? <Editor id={edit} app={edit ? live.apps[edit] : blank()} onDone={() => { setEdit(null); v.reload(); }} /> : null}
-    <Card title="Apps" extra={<button className="btn sm prism" onClick={() => setEdit('')}>Add an app</button>}>
+    <Card title="Apps" extra={<PageActions><button className="btn sm prism" onClick={() => setEdit('')}>Add an app</button></PageActions>}>
       <table><thead><tr><th>App</th><th>Shown</th><th>Android</th><th>iPhone</th><th>Web</th><th>Where</th><th>Taps</th><th /></tr></thead><tbody>
         {apps.map(([id, a]) => <tr key={id}>
           <td><b>{a.name}</b>{a.selfApp ? <div className="small muted">update info · latest {a.android?.latestVersion || '—'} / {a.ios?.latestVersion || '—'}</div> : <div className="small muted">{a.tagline}</div>}</td>

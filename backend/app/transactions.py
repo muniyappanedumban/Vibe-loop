@@ -76,7 +76,9 @@ def _rows(db: Session, u: M.User, span: tuple[int, int] | None = None, only: str
     if only is None or only.startswith("out:"):
         q = inside(select(M.Payout).where(M.Payout.creator_id == u.id, M.Payout.status == "paid"), M.Payout.at)
         if only: q = q.where(M.Payout.id == only[4:])
-        for p in db.scalars(q.order_by(M.Payout.at.desc()).limit(MOST)): out.append(_row(f"out:{p.id}", "payout", "Earnings sent to you", "received", p.amount_paise, "INR", p.at))
+        from .payout_tax import many, rs
+        gone = db.scalars(q.order_by(M.Payout.at.desc()).limit(MOST)).all(); tax = {i: int(v.get("tax") or 0) for i, v in many(db, [p.id for p in gone]).items()}
+        for p in gone: out.append(_row(f"out:{p.id}", "payout", "Earnings sent to you" + (f" ({rs(t)} tax held back)" if (t := tax.get(p.id)) else ""), "received", p.amount_paise - (t or 0), "INR", p.at))
     if only is None and _on(db, u, "ownBills"):
         from .models_shop import ShopOrder, ShopOrderPart
         mine = OB.items(db, u, "", span=span); parts = [x["id"] for x in mine if x["source"] == "shop"]

@@ -2,6 +2,7 @@
 // productWishlist: a heart on a product, kept on this phone (no server list, nobody else sees it).
 // productZoom: tap the product picture for a full-screen view with pinch zoom (the chat viewer's ZoomImage).
 // blogReadProgress: a thin line at the top of a post or news page showing how far you have read.
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -78,7 +79,7 @@ const s = liveSheet(() => StyleSheet.create({
   ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(0,0,0,0.15)' },
   heart: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10 },
-  close: { position: 'absolute', top: 50, right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
+  close: { position: 'absolute', top: topEdge(50), right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   track: { position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: 'transparent' },
   fill: { height: 3, backgroundColor: C.violet },
 }));
@@ -98,9 +99,9 @@ export function ProductSwatches({ id, mine, onPick }: { id: string; mine?: boole
     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
       <TextInput value={name} onChangeText={setName} placeholder={$t("app.components.HubParts.colour_name", "Colour name")} maxLength={30} style={s.input} />
       <TextInput value={hex} onChangeText={setHex} placeholder="#RRGGBB" maxLength={7} autoCapitalize="characters" style={[s.input, { width: 90, flex: 0 }]} />
-      <Pressable onPress={() => { if (!name.trim() || !/^#[0-9a-fA-F]{6}$/.test(hex)) return setErr($t("app.components.HubParts.colour_bad", "Give a name and a colour like #FFC23D")); save([...vs, { id: '', name: name.trim(), hex }].map(v => (v.id ? v : { ...v, id: undefined as any }))); setName(''); setHex('#'); }} accessibilityRole="button" style={s.add}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.components.HubParts.add_colour", "Add")}</Text></Pressable>
+      <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} onPress={() => { if (!name.trim() || !/^#[0-9a-fA-F]{6}$/.test(hex)) return setErr($t("app.components.HubParts.colour_bad", "Give a name and a colour like #FFC23D")); save([...vs, { id: '', name: name.trim(), hex }].map(v => (v.id ? v : { ...v, id: undefined as any }))); setName(''); setHex('#'); }} accessibilityRole="button" style={s.add}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.components.HubParts.add_colour", "Add")}</Text></Pressable>
     </View>
-    {cur ? <Pressable onPress={() => { save(vs.filter(v => v.id !== cur.id)); setPick(null); }} accessibilityRole="button"><Text style={{ color: C.danger, fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.HubParts.remove_colour", "Remove {name}").replace('{name}', cur.name)}</Text></Pressable> : null}
+    {cur ? <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={() => { save(vs.filter(v => v.id !== cur.id)); setPick(null); }} accessibilityRole="button"><Text style={{ color: C.danger, fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.HubParts.remove_colour", "Remove {name}").replace('{name}', cur.name)}</Text></Pressable> : null}
     {err ? <Text accessibilityRole="alert" style={{ color: C.danger, fontSize: vfs(12) }}>{err}</Text> : null}
   </View> : null;
   return <View style={{ marginTop: 10 }}>

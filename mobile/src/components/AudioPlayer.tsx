@@ -37,7 +37,7 @@ export function AudioPlayer({ url, title, sub, durationSec, dark, start }: { url
         <View style={{ height: 4, borderRadius: 2, backgroundColor: soft, marginTop: 6 }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: C.violet }} /></View>
         <Text style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: vfs(11), marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(dur)}s</Text>
       </View>
-      <Pressable accessibilityRole="button" onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel={$t("app.components.AudioPlayer.playback_speed", "Playback speed")}><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
+      <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel={$t("app.components.AudioPlayer.playback_speed", "Playback speed")}><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
     </View>
   );
 }

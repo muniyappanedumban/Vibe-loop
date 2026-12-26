@@ -15,6 +15,7 @@ import { TravelOff } from '../components/TravelOff';
 import { rupees } from '../lib/tripRoute';
 import { End, GoInfo, Site, aboutTime, goUrl } from '../lib/tripGo';
 import { showIsoDate } from '../lib/whenField';
+import { num } from '../lib/locale';
 
 const K = 'app.screens.WaysToGo.';
 export function WaysToGo({ route }: any) {
@@ -34,7 +35,7 @@ export function WaysToGo({ route }: any) {
     {a && b ? <LoadState loading={!info && !err} err={err} onRetry={() => setN(n + 1)} /> : null}
     {info ? <>{info.ways.map(w => <Card key={w.by} style={{ marginBottom: S.sm }}>
       <Text style={T.h3}>{$t(`${K}by.${w.by}`, w.name)}</Text>
-      <Text style={T.body}>{`${$t(K + 'about', "About")} ${aboutTime(w.minutes)} · ${w.km.toLocaleString('en-IN')} km`}</Text>
+      <Text style={T.body}>{`${$t(K + 'about', "About")} ${aboutTime(w.minutes)} · ${num(w.km, 3)} km`}</Text>
       {stop($t(K + 'start', "Nearest at the start"), w.start)}{stop($t(K + 'end', "Nearest at the end"), w.end)}
       {w.fare ? <Text style={[T.small, { marginTop: 2 }]}>{`${$t(K + 'fare', "Usual fare")} ${rupees(w.fare.low)} – ${rupees(w.fare.high)}, ${$t(K + 'typed', "entered by our team on")} ${showIsoDate(new Date(w.fare.at + 19_800_000).toISOString().slice(0, 10))}`}</Text> : null}
       {links(w.sites)}</Card>)}

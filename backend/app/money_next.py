@@ -230,14 +230,14 @@ def mismatch(months: int = Query(6, ge=1, le=24), a: M.User = Depends(READ), db:
     import datetime as dt
     from zoneinfo import ZoneInfo
     from .gst import TaxSnapshot as T
-    from .journal import JournalEntry as JE, JournalLine as JL
+    from .journal import JournalEntry as JE, JournalLine as JL, not_handed_over
     now = dt.datetime.now(ZoneInfo("Asia/Kolkata")); out = []
     for i in range(months):
         y, m = now.year, now.month - i
         while m <= 0: m += 12; y -= 1
         k = f"{y}-{m:02d}"; s, e = _month(k)
         sales = db.scalar(select(func.coalesce(func.sum(T.cgst + T.sgst + T.igst), 0)).where(T.at >= s, T.at < e, T.test_mode.is_(False))) or 0
-        books = -(db.scalar(select(func.coalesce(func.sum(JL.amount), 0)).join(JE, JE.id == JL.entry_id).where(JL.account == "tax_payable", JE.at >= s, JE.at < e, JE.test_mode.is_(False))) or 0)
+        books = -(db.scalar(select(func.coalesce(func.sum(JL.amount), 0)).join(JE, JE.id == JL.entry_id).where(JL.account == "tax_payable", JE.at >= s, JE.at < e, JE.test_mode.is_(False), not_handed_over())) or 0)
         out.append({"month": k, "sales": int(sales), "books": int(books), "gap": int(sales) - int(books)})
     return {"items": out, "note": "A gap is something to look at with the CA, not an error by itself (ad GST moves at the monthly invoice)."}
 
@@ -369,6 +369,7 @@ def _by_gateway(db: Session, s: int, e: int) -> dict:
         for l in db.scalars(select(JL).where(JL.entry_id == je.id)):
             if l.account == "gateway_clearing": x["settled"] += -l.amount
             elif l.account == "gateway_fees": x["fees"] += l.amount
+    if (own := out.get("upi_direct")): own["settled"] = own["taken"]      # our own UPI ID: the money was in our bank at once (journal.till), nothing waits
     return out
 
 @router.get("/admin/finance/settlements")

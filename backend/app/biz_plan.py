@@ -230,7 +230,7 @@ def desk(db: Session = Depends(get_db), _=Depends(perm("adreview.read"))):
     out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string().in_(("asked", "yes", "sending"))).limit(200)):
         own = db.get(M.User, r.key.split(":")[0])
-        if own: out.append({"owner": {"id": own.id, "name": own.name or own.handle}, **_out(db, own, r.key.split(":")[1], r.value, None, False)})
+        if own: out.append({"owner": {"id": own.id, "name": own.name or own.handle}, **_out(db, own, r.key.split(":")[1], r.value, None, False), "askedAt": r.value.get("changedAt") if r.value["state"] == "asked" else None})
     return {"rules": rules(db), "items": sorted(out, key=lambda x: (x["waitsFor"] != "staff", x["at"] or 0)), "note": "Only people who said yes to that business get a message. This can't be switched off."}
 
 @router.put("/admin/message-plans")

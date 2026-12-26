@@ -265,14 +265,14 @@ export function SignInLegacy({ navigation, route }: any) {
                     style={{ marginTop: 10, height: 52, paddingVertical: 0, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: vfs(22), letterSpacing: 8, textAlign: 'center' }} />
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
                     {ch === 'sms' && Platform.OS === 'android' ? <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.SignIn.android_may_fill_this_from_the_sms", "Android may fill this from the SMS.")}</Text> : <View style={{ flex: 1 }} />}
-                    <Pressable disabled={w > 0} onPress={() => resend2(ch)} accessibilityRole="button" hitSlop={10}><Text style={{ color: w ? C.inkSoft : C.violet, fontWeight: '700' }}>{w ? `${$t('app.screens.PhoneFirst.resend_in', 'Resend in')} ${w}s` : $t('app.screens.SignIn.resend', 'Resend')}</Text></Pressable>
+                    <Pressable disabled={w > 0} onPress={() => resend2(ch)} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ color: w ? C.inkSoft : C.violet, fontWeight: '700' }}>{w ? `${$t('app.screens.PhoneFirst.resend_in', 'Resend in')} ${w}s` : $t('app.screens.SignIn.resend', 'Resend')}</Text></Pressable>
                   </View>
                 </>) : null}
               </Card>);
           })}
           <Btn title={busy ? $t('app.screens.NewSignIn.checking', 'Checking…') : $t('app.screens.SignIn.verify_create', 'Verify & create account')} icon="lock" disabled={busy || (!done2.email && eCode.length !== 6) || (!done2.phone && pCode.length !== 6)} onPress={() => verifyBoth()} style={{ marginTop: S.lg }} />
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.codes_expire_in_5_minutes_and_lock_after", "Codes expire in 5 minutes and lock after 5 wrong tries. Your account turns on when both are verified.")}</Text>
-          <Pressable onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.change_details", "Change details")}</Text></Pressable>
+          <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.change_details", "Change details")}</Text></Pressable>
         </>) : (<>
           <Ev motionKey="both.signin_send_code" kind="rise"><Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.enter_the_6_digit_code_sent_to", "Enter the 6-digit code sent to")} <Text style={{ fontWeight: '700', color: C.ink }}>{ticket?.to}</Text>{identifier.trim().startsWith('@') ? <> {$t("app.screens.SignIn.for", "for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text></> : null}.</Text></Ev>
           {ticket?.demoCode ? (
@@ -289,8 +289,8 @@ export function SignInLegacy({ navigation, route }: any) {
             <Pressable disabled={wait > 0} onPress={send} style={s.link} hitSlop={8} accessibilityRole="button" accessibilityState={{ disabled: wait > 0 }}><Ev motionKey="both.r72_shared_resend_code_timer" kind="pop" when={wait <= 0} trigger={wait <= 0}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `${$t('app.screens.PhoneFirst.resend_in', 'Resend in')} ${wait}s` : $t('app.screens.SignIn.resend_code', 'Resend code')}</Text></Ev></Pressable>
           </View>
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.codes_expire_in_5_minutes_and_lock_after_2", "Codes expire in 5 minutes and lock after 5 wrong tries.")}</Text>
-          <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.lost_access_to_your_email", "Lost access to your email?")}</Text></Pressable>
-          <Pressable onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.need_help_help_centre", "Need help? Help centre")}</Text></Pressable>
+          <Pressable hitSlop={{ top: 13, bottom: 4, left: 12, right: 12 }} onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.lost_access_to_your_email", "Lost access to your email?")}</Text></Pressable>
+          <Pressable hitSlop={{ top: 4, bottom: 13, left: 12, right: 12 }} onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.need_help_help_centre", "Need help? Help centre")}</Text></Pressable>
         </>)}
         </View>
         {/* The API server is a developer setting: release builds always talk to the build-time server (no phishing via a swapped URL). */}

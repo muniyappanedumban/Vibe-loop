@@ -20,6 +20,7 @@ import { suggestCategory } from '../lib/ticketCategory';
 import { feature, useSwitch } from '../lib/config';
 import { troubleshootBundle } from '../lib/recovery';
 import { APP_VERSION, useSession } from '../lib/api';
+import { dateTime } from '../lib/locale';
 // L1776 (recovery, OFF): app facts (version, phone system, last sync; nothing personal) go under the details so support needn't ask.
 const withAppDetails = (d: string) => (feature('recovery') ? `${d}\n\n— App details —\n${troubleshootBundle({ version: APP_VERSION, configVersion: useConfig.getState().cfg.version, lastSync: useSession.getState().lastSync, online: online() })}` : d);
 
@@ -107,7 +108,7 @@ export function SupportTicket({ navigation, route }: any) {
       {t.mergedInto ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.SupportTickets.merged_into_another_ticket_replies_conti", "Merged into another ticket — replies continue there.")}</Text></Card> : null}
       <Card style={{ marginBottom: 8 }}><Text style={T.body}>{t.details}</Text></Card>
       {(t.conversation ?? []).map((m: any, i: number) => <Card key={i} style={sky ? { marginBottom: 6, maxWidth: '85%', alignSelf: m.from !== 'user' ? 'flex-start' : 'flex-end', borderRadius: 18, borderWidth: 0, backgroundColor: m.from !== 'user' ? sky.c.surface2 : sky.c.surface } : { marginBottom: 6, backgroundColor: m.from !== 'user' ? C.violetSoft : C.surface }}>
-        <Text style={[T.tiny, { marginBottom: 4 }]}>{m.from === 'staff' ? 'LOOPVIB SUPPORT' : m.from === 'raji' ? $t('app.screens.SupportTickets.raji_auto', 'RAJI · AUTOMATIC') : 'YOU'} · {new Date(m.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
+        <Text style={[T.tiny, { marginBottom: 4 }]}>{m.from === 'staff' ? 'LOOPVIB SUPPORT' : m.from === 'raji' ? $t('app.screens.SupportTickets.raji_auto', 'RAJI · AUTOMATIC') : 'YOU'} · {dateTime(new Date(m.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
         <Text style={T.body}>{m.text}</Text></Card>)}
       {!done && !t.mergedInto ? <><Field value={msg} onChangeText={setMsg} multiline maxLength={2000} placeholder={$t("app.screens.SupportTickets.reply_to_support", "Reply to support")} />
         <Btn title={busy ? 'Sending…' : 'Send reply'} disabled={busy || !msg.trim()} onPress={() => act('reply', { text: msg.trim() }, 'Sent').then(() => setMsg(''))} />

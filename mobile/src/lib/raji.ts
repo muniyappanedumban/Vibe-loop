@@ -1,3 +1,4 @@
+import { num } from './locale';
 // RAJI 1.0 (owner approved the preview, 13 Dec 2026): what POST /raji/ask answers and the small rules for showing it.
 // The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
 export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
@@ -33,13 +34,15 @@ export const kmText = (km?: number) => km == null ? '' : km < 1 ? `${Math.round(
 
 // One door (APK 217 fault): the main RAJI chat asks the fixed rules first ({ rulesOnly: true }). 'pass' = no rule spoke, the chat answers itself.
 // Answers with cards, places or a maker get one button to the page that shows them in full; nothing opens by itself.
-export type RuleLine = { text: string; label: string; actions: { label: string; route: string; params?: any }[] };
-export function ruleLine(a: any, q: string): RuleLine | null {
+// Numbers to call stand first, one tap from the phone's dialler.
+export type RuleLine = { text: string; label: string; actions: { label: string; route?: string; url?: string; params?: any }[] };
+export function ruleLine(a: any, q: string, $t: (key: string, en: string) => string = (_, en) => en): RuleLine | null {
   if (!a || a.kind === 'pass' || typeof a.say !== 'string' || !a.say) return null;
-  const actions = (a.kind === 'make' || a.kind === 'contacts') && a.open ? [{ label: 'Open', route: a.open, params: a.params }]
-    : ['products', 'places', 'needPoint', 'trip', 'emergency', 'directions', 'pet'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX), full: true } }]
-    : a.open ? [{ label: 'Open', route: a.open }] : [];
-  return { text: a.say, label: a.label ?? 'RAJI', actions };
+  const calls = (a.numbers ?? []).slice(0, 4).map((n: { n: string; name: string }) => ({ label: `${n.n} · ${n.name}`, url: `tel:${n.n}` }));
+  const page = ['products', 'places', 'needPoint', 'trip', 'emergency', 'directions', 'pet'].includes(a.kind) ? [{ label: $t('app.lib.raji.show', 'Show'), route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX), full: true } }]
+    : a.open === 'ContactSupport' ? [{ label: $t('app.screens.RjiAi.person', 'Get help from a person'), route: a.open }]
+    : a.open ? [{ label: $t('app.lib.raji.open', 'Open'), route: a.open, ...(a.params ? { params: a.params } : {}) }] : [];
+  return { text: a.say, label: a.label ?? 'RAJI', actions: [...calls, ...page] };
 }
 
 /** Where "Start directions" goes: the phone's own map app, to the place only. The starting point is the phone's own and is never put in the link. */
@@ -57,7 +60,7 @@ export const addressLink = (os: string, address: string): string => (os === 'ios
 
 /** What a RAJI plan gives, in words anyone knows. The numbers are the admin's. */
 export function planWords(f: Record<string, string | number>): string[] {
-  const n = (v: string | number | undefined) => typeof v === 'number' && v > 0 ? v.toLocaleString('en-IN') : null;
+  const n = (v: string | number | undefined) => typeof v === 'number' && v > 0 ? num(v, 3) : null;
   const chat = n(f.chat), mem = n(f.memory), auto = n(f.automations);
   return [chat && `${chat} messages a day`, mem && `Remembers up to ${mem} things you tell it`, auto && `Up to ${auto} ${auto === '1' ? 'job' : 'jobs'} it does for you, like reminders and replies`,
     f.voice === 'advanced' ? 'Talk to RAJI, with more voice choices' : f.voice === 'basic' ? 'Talk to RAJI' : null].filter(Boolean) as string[];

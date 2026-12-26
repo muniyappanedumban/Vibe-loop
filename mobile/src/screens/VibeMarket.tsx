@@ -7,6 +7,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Tag, useToast, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 import { rupees } from '../lib/earnTools';
+import { dateTime } from '../lib/locale';
 
 type Kind = 'session' | 'service' | 'item';
 type Offer = { kind: Kind; id: string; title: string; price: number; minutes?: number; at?: number; by: { id: string; handle: string; name: string }; open: { screen: string; params: any } };
@@ -26,7 +27,7 @@ export function VibeMarket({ navigation }: any) {
       : !rows.length ? <LoadState empty={$t('app.screens.VibeMarket.empty', 'Nothing here yet.')} />
       : rows.map(x => <Card key={`${x.kind}:${x.id}`} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate(x.open.screen, x.open.params)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={2}>{x.title}</Text><Tag label={$t(`app.screens.VibeMarket.k_${x.kind}`, x.kind)} /></View>
-        <Text style={T.small}>{x.by.name} · {x.price ? rupees(x.price) : $t('app.screens.VibeMarket.free', 'Free')}{x.minutes ? ` · ${x.minutes} min` : ''}{x.at ? ` · ${new Date(x.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</Text></Card>)}
+        <Text style={T.small}>{x.by.name} · {x.price ? rupees(x.price) : $t('app.screens.VibeMarket.free', 'Free')}{x.minutes ? ` · ${x.minutes} min` : ''}{x.at ? ` · ${dateTime(new Date(x.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</Text></Card>)}
     <Btn small kind="ghost" title={$t('app.screens.VibeMarket.turn_off', 'Turn VibeMarket off for me')} onPress={off} style={{ marginTop: S.md, alignSelf: 'flex-start' }} />
   </Screen>{toast}</View>;
 }

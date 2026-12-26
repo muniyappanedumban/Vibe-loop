@@ -36,7 +36,7 @@ class FreeDb:
     def __init__(self, app): self.app = app
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http": return await self.app(scope, receive, send)
-        mark = _request.set(weakref.WeakSet()); turn = place.set({})
+        mark = _request.set(weakref.WeakSet()); turn = place.set({"reads": scope.get("method") in ("GET", "HEAD")})
         async def out(message):
             if message["type"] == "http.response.start":
                 n = next((v for k, v in message.get("headers") or [] if k.lower() == b"content-length"), b"")

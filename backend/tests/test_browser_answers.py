@@ -26,6 +26,11 @@ def test_the_question_before_the_call_is_answered_for_a_closed_door():
     assert r.status_code == 200 and "GET" in r.headers["access-control-allow-methods"]
 
 
+def test_the_admin_may_send_why_a_change_is_made():
+    r = c.options("/admin/money/settings", headers={**H, "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization,content-type,x-step-up,x-reason"})
+    assert r.status_code == 200 and "x-reason" in r.headers["access-control-allow-headers"].lower()
+
+
 def test_a_slow_answer_says_so_to_the_browser():
     """The layers that answer 503, 504 and 429 stood outside the browser layer; the app and the panels have words for each of them."""
     from starlette.middleware.cors import CORSMiddleware

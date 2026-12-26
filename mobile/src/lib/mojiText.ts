@@ -4,6 +4,9 @@
  *  That is the Unicode "emoji tag sequence" form, so an older app, the website or another phone shows the normal emoji
  *  and hides the tags, while this app shows the drawn one. The server stores the text as it is. Pure: test/mojiText.test.ts.
  *  Code points are written as numbers, never as emoji characters (test/noEmoji.test.ts). */
+import { moodFromBox, moodToBox } from './moodBox';
+import { readToken } from './moodSet';
+
 export type MojiPack = 'vibe' | 'bubble' | 'icon';
 export type MojiPart = { text: string } | { moji: number; pack: MojiPack; plain: string };
 
@@ -39,8 +42,12 @@ const FIND = /(\p{Extended_Pictographic}️?)([\u{E0062}\u{E0069}\u{E0076}])([\u
  *  are drawn as nothing and belong to the emoji before them. Same length as the tags, so a cursor place means the same in both; only the box ever holds them. */
 const VS = 0xfe00, SIGNS = [0x62, 0x69, 0x76, ...Array.from({ length: 10 }, (_, i) => 0x30 + i), 0x7f];
 const IN_BOX = /(\p{Extended_Pictographic}\uFE0F?)((?:[\uFE00-\uFE03]{2}){3,6})/gu;
-export const toBox = (s: string): string => s.replace(FIND, (all, plain: string) => plain + [...all.slice(plain.length)].map(c => { const n = SIGNS.indexOf(c.codePointAt(0)! - TAG); return cp(VS + (n >> 2), VS + (n & 3)); }).join(''));
-export const fromBox = (s: string): string => s.replace(IN_BOX, (_all, plain: string, vs: string) => { let t = ''; for (let i = 0; i < vs.length; i += 2) { const n = SIGNS[(vs.charCodeAt(i) - VS) * 4 + vs.charCodeAt(i + 1) - VS]; if (n === undefined) return plain; t += cp(TAG + n); } return plain + t; });
+// LoopVib mood tokens (":joy-mango-dots:", features.chatMoodSet, OFF) show in the box as their normal emoji too (lib/moodBox), the same length
+// as the token; only while the mood set is on (lib/moodGates tells this file), otherwise a typed token stays as it was typed.
+let moodsInBox = false;
+export const setMoodBox = (on: boolean) => { moodsInBox = on; };
+export const toBox = (s: string): string => (moodsInBox ? moodToBox(s) : s).replace(FIND, (all, plain: string) => plain + [...all.slice(plain.length)].map(c => { const n = SIGNS.indexOf(c.codePointAt(0)! - TAG); return cp(VS + (n >> 2), VS + (n & 3)); }).join(''));
+export const fromBox = (s: string): string => moodFromBox(s).replace(IN_BOX, (_all, plain: string, vs: string) => { let t = ''; for (let i = 0; i < vs.length; i += 2) { const n = SIGNS[(vs.charCodeAt(i) - VS) * 4 + vs.charCodeAt(i + 1) - VS]; if (n === undefined) return plain; t += cp(TAG + n); } return plain + t; });
 
 /** Splits text into plain runs and drawn emojis. A sequence that names no drawn emoji (0, above 1000) stays as text. */
 export function parseMoji(s: string): MojiPart[] {
@@ -66,10 +73,12 @@ export function insertAt(text: string, sel: { start: number; end: number } | und
   return { text: text.slice(0, a) + add + text.slice(b), cursor: a + add.length };
 }
 
-/** Backspace right after a drawn emoji removes all of it, not one invisible tag. */
+/** Backspace right after a drawn emoji removes all of it, not one invisible tag; right after a mood token (while those show as emoji), all of it too. */
 export function deleteBefore(text: string, cursor: number): { text: string; cursor: number } {
   const c = Math.max(0, Math.min(cursor, text.length)); if (!c) return { text, cursor: 0 };
   for (const m of text.matchAll(FIND)) if (m.index! + m[0].length === c) return { text: text.slice(0, m.index) + text.slice(c), cursor: m.index! };
+  const tok = moodsInBox ? /:(?:i_)?[a-z]+-[a-z]+-[a-z]+:$/.exec(text.slice(0, c)) : null;
+  if (tok && readToken(tok[0])) return { text: text.slice(0, tok.index) + text.slice(c), cursor: tok.index };
   const prev = [...text.slice(0, c)]; prev.pop(); const head = prev.join('');
   return { text: head + text.slice(c), cursor: head.length };
 }

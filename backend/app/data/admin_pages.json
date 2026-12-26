@@ -179,6 +179,7 @@
  {"key":"glowtools","name":"Glow staff tools","help":"See how much each creator uses, and follow running tests of new screens.","section":"03 Application management","sub":"Glow","words":""},
  {"key":"motion","name":"Motion & Graphics","help":"Moving pictures and effects in the app: turn them on or off for each place.","section":"03 Application management","sub":"Look and motion","words":""},
  {"key":"effects","name":"Effects","help":"The effects engine: 2,000+ effects incl. 3D. Main switch, sides, groups, single effects, speed, strength, places, ads.","section":"03 Application management","sub":"Look and motion","words":""},
+ {"key":"socialengines","name":"Social engines","help":"The 36 engines for stories, camera, clips, chats and friends: on or off, who may use them, under 18s, how they run and their values.","section":"03 Application management","sub":"Look and motion","words":""},
  {"key":"vibemarks","name":"Vibe Marks","help":"The app’s own icons. Try new ones, publish them with a second person, or go back.","section":"03 Application management","sub":"Filters, stickers and emoji","words":""},
  {"key":"stickerpacks","name":"Sticker packs","help":"Sticker packs people can buy. Prepare one, have it published, or stop selling it.","section":"03 Application management","sub":"Filters, stickers and emoji","words":""},
  {"key":"hooks","name":"Hook Templates","help":"Ready opening lines for short videos that creators can use.","section":"03 Application management","sub":"Media and uploads","words":""},
@@ -207,6 +208,7 @@
  {"key":"stickers","name":"Sticker Watch","help":"Stickers people reported. Block the ones that are not fit.","section":"03 Application management","sub":"Filters, stickers and emoji","words":""},
  {"key":"settings","name":"General settings","help":"The reasons staff can choose from when they decide on a report.","section":"10 Configuration","sub":"Features and settings","words":""},
  {"key":"emoji","name":"VibeMoji Vault","help":"Our own emoji, called VibeMoji. Add a set or take one away.","section":"03 Application management","sub":"Filters, stickers and emoji","words":""},
+ {"key":"chatmoods","name":"Chat moods and effects","help":"LoopVib mood emoji (5,376), chat icons, the 37 send effects, magic words and chat moods: switches, what is live, effect use.","section":"03 Application management","sub":"Hush","words":""},
  {"key":"search","name":"Search","help":"Find a page, setting, person or ad anywhere in this admin panel.","section":"01 Overview","sub":"Home","words":""},
  {"key":"learn","name":"Admin help","help":"What each page of this admin panel is for.","section":"12 System and maintenance","sub":"Help","words":""}
 ],

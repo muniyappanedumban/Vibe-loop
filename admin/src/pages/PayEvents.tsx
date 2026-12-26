@@ -13,8 +13,8 @@ const NAME: Record<string, string> = { razorpay: 'Razorpay', cashfree: 'Cashfree
 export const RESULT: Record<string, string> = { received: 'Received', repeat: 'Sent again', later: 'Asked to send later', refused: 'Refused', failed: 'Failed here' };
 const when = (t: number | null) => t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'none yet';
 /** Rupee files for a period: what the server calls it, and what people call it. */
-export const FILES: [string, string][] = [['refunds', 'Refunds'], ['disputes', 'Disputes'], ['journal', 'Every entry in the books'], ['trial-balance', 'Trial balance'], ['ad-wallet', 'Advertisers’ wallets'], ['service-credits', 'Service credits'], ['credits', 'Points'],
-  ['payouts', 'Payouts to creators'], ['gstr3b', 'GSTR-3B summary'], ['tcs-tds', 'TCS and TDS of stores'], ['utr-checks', 'UTRs sent for our own UPI ID']];
+export const FILES: [string, string][] = [['settlements', 'Payouts of the payment companies to our bank'], ['refunds', 'Refunds'], ['disputes', 'Disputes'], ['journal', 'Every entry in the books'], ['trial-balance', 'Trial balance'], ['ad-wallet', 'Advertisers’ wallets'], ['service-credits', 'Service credits'], ['credits', 'Points'],
+  ['payouts', 'Payouts to creators'], ['gstr3b', 'GSTR-3B summary'], ['tcs-tds', 'TCS and TDS of stores'], ['payout-tax', 'TDS of creators’ payouts'], ['utr-checks', 'UTRs sent for our own UPI ID']];
 export const spanOf = (from: string, to: string) => ({ from: Date.parse(`${from}T00:00:00+05:30`), to: Date.parse(`${to}T00:00:00+05:30`) + 86_400_000 });
 
 export function PayEvents() {
@@ -56,9 +56,10 @@ export function BankCheck() {
 
 /** The day each gateway should pay out (pay_more.py). The number of days is set under Payment methods; nothing is guessed. */
 export function ExpectedPayouts() {
-  const { Card, ApiErr } = KIT; const r = useApi<{ rows: { day: string; gateway: string; amount: number; payments: number }[]; notSet: { gateway: string; amount: number }[] }>('/admin/money/expected');
+  const { Card, ApiErr } = KIT; const r = useApi<{ rows: { day: string; gateway: string; amount: number; payments: number }[]; late?: number | null; notSet: { gateway: string; amount: number }[] }>('/admin/money/expected');
   return <Card title="Money on its way to the bank">{r.error ? <ApiErr msg={r.error} off={r.off} retry={r.reload} /> : !r.data ? <p className="muted">Loading…</p> : <>
     <p className="muted small">What people paid, by the day the payment company should send us the money, before its fee and refunds. Weekends are left out. Bank holidays are not known here.</p>
     {r.data.rows.length ? <table className="tbl"><thead><tr><th>Expected day</th><th>Gateway</th><th>Payments</th><th>Amount</th></tr></thead><tbody>{r.data.rows.map(x => <tr key={x.day + x.gateway}><td>{x.day}</td><td>{x.gateway}</td><td className="num">{x.payments}</td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table> : <p>Nothing is on its way.</p>}
+    {(r.data.late ?? 0) >= 100 ? <p className="small error" role="alert">{rupees(r.data.late!)} should have reached our bank before today. Look under “Each payout to our bank” below: write down a payout that is missing there, or ask the payment company.</p> : null}
     {r.data.notSet.map(x => <p key={x.gateway} className="small">{x.gateway}: {rupees(x.amount)} in 60 days, but its payout days are not set. Set them under Payment methods, Times and limits.</p>)}</>}</Card>;
 }

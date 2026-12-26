@@ -13,7 +13,7 @@ import { shortWords } from '../shortWords';
 import { maySignOut } from '../../lib/maySignOut';
 import { usePulled } from '../../lib/usePulled';
 import { fileKind, saysNothing } from '../../lib/fileName';
-import { date } from '../../lib/locale';
+import { date, dateTime } from '../../lib/locale';
 import { sizeText } from '../../lib/moreParts';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
@@ -44,6 +44,7 @@ import { CC, BUBBLE_THEMES } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { CScreen, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CToggle, useCToast, ct, CNotReady, CInput } from '../ui';
 import { useChat, chat, type Profile } from '../useChat';
+import { PartEnd } from '../PartEnd';
 import { scope, same } from '../../lib/accountScope';
 import { sharedGet } from '../../lib/sharedGet';
 import { call, useSession, online } from '../../lib/api';
@@ -81,7 +82,8 @@ function useHush() {
   return { st, err, patch, toast, show, reload: load, saved };
 }
 /** GET /me/profile alone into the chat store (shared: two screens at once make one call). */
-const loadProfile = async () => { if (!online()) return; const mine = scope(); const r = await sharedGet<Profile>('profile:' + (mine.account ?? ''), () => call<Profile>('GET', '/me/profile'), 2000); if (same(mine)) useChat.setState({ profile: r }); };
+const loadProfile = async () => { if (!online()) return; const mine = scope(), say = (v: true | string, r?: Profile) => { if (same(mine)) useChat.setState(s => ({ parts: { ...s.parts, profile: v }, ...(r ? { profile: r } : {}) })); };
+  try { say(true, await sharedGet<Profile>('profile:' + (mine.account ?? ''), () => call<Profile>('GET', '/me/profile'), 2000)); } catch (e: any) { say(e?.message || 'Could not load'); throw e; } };
 function useProfileSave() {
   const p = useChat(s => s.profile); const { toast, show } = useCToast(); const [saved, setSaved] = useState(0);
   useEffect(() => { if (!p) loadProfile().catch(() => {}); }, [p]);   // only the profile: loadAll was 6 calls (the whole inbox) behind one screen
@@ -102,6 +104,7 @@ const mb = (b: number) => sizeText(b) || '0 KB';
 
 // ---------------- hub ----------------
 import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
+import { count } from '../../lib/plural';
 const MARK_NAME: Record<string, string> = { ticks: 'Ticks', rings: 'Rings', face: 'Their face', words: 'Words' };
 export function HushSettings({ navigation, route }: any) {
   const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: the same 8 groups as Glow; "All settings" opens this page in full
@@ -116,7 +119,7 @@ export function HushSettings({ navigation, route }: any) {
       <SkySide.Provider value="hush"><SettingsFinder navigation={navigation} side="hush" /><MoreTools /></SkySide.Provider>
       <CCard onPress={go('HushProfile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <CAvatar name={p?.name ?? me?.name ?? ''} h={me?.hue ?? 180} size={52} uri={p?.avatar_chat ?? p?.avatar_social} />
-        <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
+        <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{[p?.handle ?? me?.handle, p ? p.chat_bio || 'No Hush bio yet' : ''].filter(Boolean).join(' · ')}</Text></View>
         <ChatIcon name="edit" size={18} color={CC.inkSoft} />
       </CCard>
       <SectionsToolbar hush screen="HushSettings" />
@@ -169,6 +172,8 @@ function HushProfileMore({ navigation }: any) {
 export function HushProfile({ navigation }: any) {
   const { p, save, toast, saved } = useProfileSave(); const [name, setName] = useState(p?.name ?? ''); const [bio, setBio] = useState(p?.chat_bio ?? '');
   useEffect(() => { setName(p?.name ?? ''); setBio(p?.chat_bio ?? ''); }, [p?.name, p?.chat_bio]);
+  if (!online()) return <SignInNeeded navigation={navigation} />;
+  if (!p) return <CScreen><CHeader title={$t("app.chat.screens.HushSettings.hush_profile", "Hush profile")} /><PartEnd part="profile" own={loadProfile} /></CScreen>;      // an empty form here was saved over the real bio
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.hush_profile", "Hush profile")} sub={$t("app.chat.screens.HushSettings.what_your_squad_sees", "What your friends see")} />
@@ -270,7 +275,7 @@ export function HushNotifications() {
     try {
       const reg = await import('../../lib/push').then(m => m.registerPush());
       const r = await call<any>('POST', '/me/push-test');
-      show(r.sent ? `Test notification sent to ${r.devices} device${r.devices > 1 ? 's' : ''}` : reg.message || 'Notifications are not set up on this phone yet', !r.sent);
+      show(r.sent ? `Test notification sent to ${count(r.devices, $t("app.chat.screens.HushSettings.device_one", "device"), $t("app.chat.screens.HushSettings.device_other", "devices"))}` : reg.message || 'Notifications are not set up on this phone yet', !r.sent);
     } catch (e: any) { show(e.message, true); }
   };
   return (
@@ -485,7 +490,7 @@ export function HushStorage({ navigation }: any) {
     <CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.storage_data", "Storage & data")} />
       <CCard>
-        <CRow icon="clip" title={$t("app.chat.screens.HushSettings.your_uploads", "Your uploads")} sub={`${st.storage.uploads} file${st.storage.uploads === 1 ? '' : 's'} · ${mb(st.storage.bytes)} on LoopVib`} />
+        <CRow icon="clip" title={$t("app.chat.screens.HushSettings.your_uploads", "Your uploads")} sub={`${count(st.storage.uploads, $t("app.chat.screens.HushSettings.file_one", "file"), $t("app.chat.screens.HushSettings.file_other", "files"))} · ${mb(st.storage.bytes)} on LoopVib`} />
         {fOutbox ? <CRow icon="clock" title={$t("app.chat.screens.HushSettings.outbox", "Outbox")} sub={$t("app.chat.screens.HushSettings.messages_files_waiting_to_send", "Messages & files waiting to send")} onPress={() => navigation.navigate('Outbox')} /> : null}
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chat_settings", "Chat settings")} sub={$t("app.chat.screens.HushSettings.auto_download_storage_export", "Auto-download, storage, export")} onPress={() => navigation.navigate('HushChats')} />
       </CCard>
@@ -521,7 +526,7 @@ function StorageBreakdown({ navigation }: any) {
     </CCard> : null}
     <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.HushSettings.files_you_sent_by_chat", "Files you sent, by chat")}</Text>
-      {chats.length ? chats.slice(0, 10).map(r => <CRow key={r.convId} icon="folder" title={name(r.convId, r.title)} sub={`${r.files} file${r.files === 1 ? '' : 's'} · ${mb(r.bytes)}`} onPress={() => navigation.navigate('ChatMedia', { id: r.convId, title: name(r.convId, r.title) })} />)
+      {chats.length ? chats.slice(0, 10).map(r => <CRow key={r.convId} icon="folder" title={name(r.convId, r.title)} sub={`${count(r.files, $t("app.chat.screens.HushSettings.file_one", "file"), $t("app.chat.screens.HushSettings.file_other", "files"))} · ${mb(r.bytes)}`} onPress={() => navigation.navigate('ChatMedia', { id: r.convId, title: name(r.convId, r.title) })} />)
         : <Text style={ct.small}>{$t("app.chat.screens.HushSettings.you_haven_t_sent_any_files_yet", "You haven't sent any files yet.")}</Text>}
     </CCard>
     {d.largest.length ? <CCard style={{ marginTop: 12 }}>
@@ -583,7 +588,7 @@ function PausePings() {
   const live = until && until > Date.now();
   return (
     <View style={{ marginVertical: 6 }} accessibilityLiveRegion="polite">
-      <Text style={ct.small}>{live ? `Notifications paused until ${new Date(until!).toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · security alerts still arrive` : 'Pause all notifications'}</Text>
+      <Text style={ct.small}>{live ? `Notifications paused until ${dateTime(new Date(until!), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · security alerts still arrive` : 'Pause all notifications'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {live ? <CChip icon="bell" label={$t("app.chat.screens.HushSettings.resume_now", "Resume now")} onPress={() => set()} /> : ([[30, '30 min'], [60, '1 hour'], [480, '8 hours'], [1440, '1 day']] as const).map(([m, l]) => <CChip key={m} icon="mute" label={`Pause ${l}`} onPress={() => set(m)} />)}
       </View>

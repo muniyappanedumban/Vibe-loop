@@ -2845,7 +2845,7 @@
     "line": "A place page shows a Street view button that opens street pictures of the spot."
   },
   "travelTrips": {
-    "name": "Trip planner",
+    "name": "Trips page",
     "line": "People get a Trips page where they plan a trip as days with stops."
   },
   "travelWays": {
@@ -2897,7 +2897,7 @@
     "line": "People get one page gathering open jobs, work shifts, skill sessions, collaboration requests and new business leads."
   },
   "vibeCapsule": {
-    "name": "Time capsules",
+    "name": "Time capsules on a post or to myself",
     "line": "People can write a time capsule to themselves or on their own post that stays sealed until the date they pick."
   },
   "vibeCapsulePlace": {
@@ -4033,7 +4033,7 @@
     "line": "Points for orders."
   },
   "shopReviews": {
-    "name": "Reviews",
+    "name": "Product reviews in the shop",
     "line": "Stars and words from buyers."
   },
   "shopRaji": {
@@ -4053,8 +4053,8 @@
     "line": "Stores and delivery people keep money for LoopVib's plans and fees only."
   },
   "shopCash": {
-    "name": "Cash on delivery",
-    "line": "The buyer pays at the door."
+    "name": "Cash on delivery: offered in the shop",
+    "line": "The buyer pays at the door. Also needs payments, money's own cash rule and a highest amount."
   },
   "shopUpi": {
     "name": "UPI",
@@ -4530,8 +4530,8 @@
     "line": "With payments on, people can see and pay this: creator and brand editions. Off: it is hidden and refused; a payment under way is finished."
   },
   "cashDelivery": {
-    "name": "Cash on delivery",
-    "line": "A shop order can be paid in cash at the door, up to the highest amount set by the team."
+    "name": "Cash on delivery: allowed by payments",
+    "line": "Money's own rule: a shop order may be paid in cash at the door, up to the highest amount set by the team. The shop's switch offers it."
   },
   "cashDriver": {
     "name": "Cash to the driver",
@@ -5131,11 +5131,11 @@
   },
   "rajiSpendGuard": {
     "name": "RAJI: spending limit per task",
-    "line": "A person sets how much RAJI may spend on one task. RAJI stops and asks again before going over."
+    "line": "Not in use yet. RAJI never pays or orders by itself, so there is nothing to limit. Switching it on changes nothing."
   },
   "rajiConnectors": {
     "name": "RAJI: link mail, calendar, Notion",
-    "line": "A person links their own account on that service's sign-in page. LoopVib never sees the password."
+    "line": "Not in use yet. The app has no page for it and RAJI doesn't read linked accounts. Switching it on changes nothing."
   },
   "petSounds": {
     "name": "Sound library the admin fills",
@@ -5804,7 +5804,7 @@
     "line": "Everyday words of a state with how to say them, typed by our team. Admin fills them per state."
   },
   "travelGems": {
-    "name": "Hidden gems",
+    "name": "Hidden gems near me",
     "line": "Good places near you that few people have saved yet, from our own map."
   },
   "travelReelPlan": {
@@ -6139,5 +6139,43 @@
   "whatIf": {"name": "What would this switch do?", "line": "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads."},
   "ifThen": {"name": "Rules in plain words", "line": "A rule without code: when something happens too often, tell staff or hold payouts. It is tested on the last 30 days first."},
   "refundSend": {"name": "Refunds from the admin panel", "line": "A button on the Refunds page sends a refund back through the payment company, after a second question. Off: staff send it by hand."},
-  "playBilling": {"name": "Google Play payment", "line": "People who have the app from the Play Store can pay for a plan with Google Play. Your own UPI stays first everywhere else."}
+  "playBilling": {"name": "Google Play payment", "line": "People who have the app from the Play Store can pay for a plan with Google Play. Your own UPI stays first everywhere else."},
+  "payoutTax": {"name": "Tax held back on creators' payouts (TDS)", "line": "Holds back income tax from creators' payouts by the rule finance sets, with the CA's reference. No rule: nothing is held back."},
+  "taxHanded": {"name": "Tax paid to the government", "line": "Finance writes down GST and TDS it has paid, with the challan number, so what is owed goes down in the books. It moves no money."},
+  "myServiceCredits": {"name": "My service credits in the app", "line": "In My money tools: how many service credits a person has, what is held, and the last ten changes. Off: they work, but aren't shown."},
+  "landingSearch": {
+    "name": "Website: search",
+    "line": "A search on the website that finds its pages and answers; what people type stays in their browser"
+  },
+  "chatMoodSet": {"name": "Mood emoji in chats", "line": "Our own 5,376 drawn mood emoji: inside messages, big on their own, as reactions, and in the picker beside normal emoji."},
+  "chatSendFx": {"name": "Send effects", "line": "People can send a message with an effect such as ember, paper plane or foggy window. Each of the 37 effects has its own switch."},
+  "chatRoomMood": {"name": "Chat mood", "line": "A person picks a mood for a chat and that chat takes its colours, wallpaper pattern and picture, for them only."},
+  "chatMagicWords": {"name": "Magic words", "line": "A phrase from the admin's list, such as happy birthday, in a new message plays its effect full screen, once, when it arrives."},
+  "storyTurns": {"name": "Story turns", "line": "Stories turn into each other as a cube, a slide or a fade, and photos move slowly closer."},
+  "pollLive": {"name": "Live poll bar", "line": "People can put a poll on a story. It is one bar with two answers that keeps moving while friends vote."},
+  "hypeSlider": {"name": "Hype slider", "line": "The slider sticker is dragged with a finger. The mark grows, and then the friends' average shows."},
+  "flipCountdown": {"name": "Flip countdown", "line": "The countdown sticker gets digits that flip, in three colours, with a reminder."},
+  "addYoursWall": {"name": "Add yours wall", "line": "The answers to a story land on a wall of photos, a little crooked."},
+  "capsuleGather": {"name": "Capsule for friends", "line": "A memory capsule for up to five friends. It opens when enough of them are there, or after a wait."},
+  "clipFeedPlus": {"name": "Video feed extras", "line": "Two taps on a video burst into hearts where the finger is, and the next video can come by itself."},
+  "beatCuts": {"name": "Beat cuts", "line": "Join clips on the drum: punch, whip, flash or split, on every beat, every second or each half."},
+  "captionStyles": {"name": "Moving captions", "line": "Captions that move with the voice: pop, karaoke, typewriter and bounce."},
+  "duetPlus": {"name": "Duet extras", "line": "Both dancers on one stage, a score for how well they move together, and a fix for a late start."},
+  "speedCurve": {"name": "Speed curve", "line": "Slow down the best second of a video by dragging a dip on a line, with the rest faster."},
+  "liveHearts": {"name": "Live hearts", "line": "Hearts that fly over a live show, a count for fast taps, slow mode and hidden spam for the host."},
+  "vanishLook": {"name": "Vanishing messages", "line": "Messages of a chat of two go a few seconds after they are read: they turn to dust, melt or burn up."},
+  "voiceLooks": {"name": "Voice bubble", "line": "Voice notes show their sound as bars, a wave or dots. Drag to jump, tap to speed up, and the words light up."},
+  "fourInRow": {"name": "Four in a row", "line": "A new chat game for two, and against the phone in three levels."},
+  "drawGlow": {"name": "Draw together extras", "line": "Neon and rainbow pens, mirrors and lines that fade on the shared board, drawn live with a name."},
+  "peekHold": {"name": "Hold to peek", "line": "A photo that is seen once shows only while a finger holds the screen."},
+  "flamePage": {"name": "Friend flame", "line": "The Chat Flame as a real flame that grows, with the hours left today and a pass that freezes it."},
+  "skyTheme": {"name": "Living theme", "line": "A chat background with hills, sea or a city under a sky that follows the time of day."},
+  "friendMapAreas": {"name": "Friend map areas", "line": "Friends who share their place show as an area of a few hundred metres, never the exact spot, unless you allow it here."},
+  "friendOrbit": {"name": "Friend orbit", "line": "Your friends circle round you: the more you write to each other, the closer they are."},
+  "loopCode": {"name": "Loop code", "line": "The friend code as a round picture that another phone reads with its camera, also when part of it is covered."},
+  "dailyMoment": {"name": "Daily moment", "line": "Once a day, at the same surprise minute, friends take one photo each. You see theirs after you post yours."},
+  "weekRecap": {"name": "Week recap", "line": "Four moving cards about your own week: what you made, your people, your minutes together and your vibe."},
+  "avatarMoods": {"name": "Avatar with moods", "line": "A drawn you with eight hairstyles that blinks, winks and laughs. It can become the profile photo."},
+  "vibeDeck": {"name": "Vibe deck", "line": "Adults who joined swipe through people who like the same things. Both have to say hi before anybody is told."},
+  "audioRoomPlus": {"name": "Audio room look", "line": "Voice rooms as a stage: rings while somebody speaks, a raised hand to join, and taking turns."}
 }

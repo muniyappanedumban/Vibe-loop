@@ -6,6 +6,7 @@ import { Btn, Card, Chip, Field, LoadError } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { t as $t, useFeature } from '../lib/config';
 import { S, T } from '../theme/tokens';
+import { dateTime } from '../lib/locale';
 
 type Link = { token: string; url: string; until: number; opens: number; password: boolean; live: boolean };
 const K = 'app.shop.TrackLinks.';
@@ -28,7 +29,7 @@ export function TrackLinks({ ref_, show, ride }: { ref_: string; show: (m: strin
     <Field label={$t(K + 'pw', 'Password (optional, 4 or more)')} value={pw} onChangeText={setPw} secureTextEntry />
     <Btn small title={$t(K + 'make', 'Make a share link')} disabled={busy} onPress={() => act(async () => { const v = await call<Link>('POST', base, { hours, password: pw }); setPw(''); await Clipboard.setStringAsync(fullLink(v.url)); show($t(K + 'copied', 'Link copied')); })} />
     {rows.map(l => <View key={l.token} style={{ marginTop: S.sm }}>
-      <Text style={T.body}>{l.live ? $t(K + 'live', 'Open until {t}').replace('{t}', new Date(l.until).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })) : $t(K + 'ended', 'Ended')}{l.password ? ' · ' + $t(K + 'locked', 'with password') : ''}</Text>
+      <Text style={T.body}>{l.live ? $t(K + 'live', 'Open until {t}').replace('{t}', dateTime(new Date(l.until), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })) : $t(K + 'ended', 'Ended')}{l.password ? ' · ' + $t(K + 'locked', 'with password') : ''}</Text>
       <Text style={T.small}>{$t(K + 'opens', 'Opened {n} times').replace('{n}', String(l.opens))}</Text>
       {l.live ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: 4 }}>
         <Btn small kind="ghost" title={$t(K + 'copy', 'Copy')} onPress={() => Clipboard.setStringAsync(fullLink(l.url)).then(() => show($t(K + 'copied', 'Link copied')))} />

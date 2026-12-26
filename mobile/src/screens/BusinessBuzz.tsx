@@ -13,14 +13,15 @@ import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { mediaUri } from '../lib/mediaUri';
 import { linkKey } from '../lib/linkKey';
+import { date, dateTime } from '../lib/locale';
 const openLink = (l?: string | null) => { if (l && /^https:\/\//.test(l)) Linking.openURL(l).catch(() => {}); };
 
 type Upd = { id: string; kind: 'news' | 'offer' | 'event'; text: string; validUntil?: number | null; imageUrl?: string | null; link?: string | null; at: number; live?: boolean; startAt?: number; place?: string | null; coming?: number; iAmComing?: boolean; company?: { id: string; name: string; category?: string } };
 const off = (e: any) => (e?.status === 403 ? 'Local business updates are turned off.' : e?.message ?? 'Something went wrong');
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short' });
 
 const B = 'app.screens.BusinessBuzz.';
-const start = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const start = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 /** When and where an event is, how many come, and my own yes (bizEvents). The business sees the number, never who. */
 function Coming({ u }: { u: Upd }) {
   const [x, setX] = useState({ n: u.coming ?? 0, me: !!u.iAmComing }); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);

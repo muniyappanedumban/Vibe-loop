@@ -46,7 +46,7 @@ export function TileExtras({ p }: { p: Post }) {
         <Text style={[T.small, { color: C.ink }]} numberOfLines={open ? undefined : 2}>{text}</Text>
         {long && !open ? <Mo motionKey="glow.r72_glow_feed_long_caption_fade_mask" style={s.fadeWrap}>
           <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.fade} />
-          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={6} style={{ backgroundColor: C.bg, paddingLeft: vsp(2) }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.more", "more")}</Text></Pressable>
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} style={{ backgroundColor: C.bg, paddingLeft: vsp(2) }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.more", "more")}</Text></Pressable>
         </Mo> : null}
       </View> : null}
     </View>
@@ -122,7 +122,7 @@ export function ExploreSuggestions({ navigation }: { navigation: any }) {
     <View style={{ marginBottom: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
         <Text style={[T.tiny, { flex: 1 }]}>{$t("app.components.ExploreParts.people_to_follow", "PEOPLE YOU MIGHT LIKE")}</Text>
-        <Pressable onPress={shuffle} accessibilityRole="button" hitSlop={8}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.shuffle", "Shuffle")}</Text></Pressable>
+        <Pressable onPress={shuffle} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.shuffle", "Shuffle")}</Text></Pressable>
       </View>
       <Mo motionKey="glow.r72_glow_feed_follow_suggestions_shuffle" trigger={shuffles}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -133,7 +133,7 @@ export function ExploreSuggestions({ navigation }: { navigation: any }) {
               <Text style={T.tiny} numberOfLines={1}>{x.reason}</Text>
             </Pressable>
             <Btn small title={followLabel(so, x.user.id)} onPress={() => so.follow(x.user.id)} />
-            <Pressable onPress={() => hide(x.user.id)} accessibilityRole="button" hitSlop={6}><Text style={T.tiny}>{$t("app.components.ExploreParts.not_now", "Not now")}</Text></Pressable>
+            <Pressable onPress={() => hide(x.user.id)} accessibilityRole="button" hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}><Text style={T.tiny}>{$t("app.components.ExploreParts.not_now", "Not now")}</Text></Pressable>
           </View>)}
         </ScrollView>
       </Mo>

@@ -1,5 +1,6 @@
 // R62 (owner-approved R53/R54 screens D–M, P, Q): Creator Growth. Every row is OFF until the admin turns it on for this mode;
 // numbers are reports, never delivery promises; organic and paid are always shown apart. Pure helpers (tested).
+import { num } from './locale';
 export const GROWTH_SECTIONS = [
   { key: 'learningCentre', title: 'Learning Centre', route: 'GuideList', params: { section: 'learningCentre' } },
   { key: 'videoGuide', title: 'Video editing guide', route: 'GuideList', params: { section: 'videoGuide' } },
@@ -23,7 +24,7 @@ export const visibleSections = (c: Cfg, mode: 'hush' | 'glow') => GROWTH_SECTION
 /** Organic and paid kept apart; shares never exceed 100 and never hide a 0. */
 export function splitShare(organic: number, paid: number) { const o = Math.max(0, organic | 0), p = Math.max(0, paid | 0); const t = o + p; return { organic: o, paid: p, organicPct: t ? Math.round((o / t) * 100) : 0, paidPct: t ? 100 - Math.round((o / t) * 100) : 0 }; }
 /** Plain number for India: 1,240 · 12.4K only from 10,000. */
-export const short = (n: number) => (n >= 1e7 ? `${(n / 1e7).toFixed(1)} Cr` : n >= 1e5 ? `${(n / 1e5).toFixed(1)} L` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString('en-IN'));
+export const short = (n: number) => (n >= 1e7 ? `${(n / 1e7).toFixed(1)} Cr` : n >= 1e5 ? `${(n / 1e5).toFixed(1)} L` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : num(Math.round(n)));
 /** Counts under 5 people come back as "fewer than 5" (privacy, vibeloop2): show it as it is, never as 0. */
 export type Count = number | string;
 export const showCount = (c: Count | null | undefined) => (c == null ? '—' : typeof c === 'string' ? c : short(c));

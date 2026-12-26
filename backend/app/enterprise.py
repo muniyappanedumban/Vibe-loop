@@ -148,29 +148,33 @@ def dashboard(x: Ctx = Depends(company(need="reports.read"))):
 def _sum(x: Ctx) -> dict: from .enterprise_budgets import summary; return summary(x)
 
 # ---------------- branches ----------------
+class RowError(ValueError):
+    """What is wrong with one row, in our own words (`say`). Only these reach the person; the words of any other fault stay on the server."""
+    def __init__(self, say: str): super().__init__(say); self.say = say
+
 def _num(v, lo, hi, what):
     if v in (None, ""): return None
     try: n = float(v)
-    except ValueError: raise ValueError(f"{what} must be a number")
-    if not math.isfinite(n) or not lo <= n <= hi: raise ValueError(f"{what} must be between {lo} and {hi}")
+    except ValueError: raise RowError(f"{what} must be a number")
+    if not math.isfinite(n) or not lo <= n <= hi: raise RowError(f"{what} must be between {lo} and {hi}")
     return n
 
 def clean(x: Ctx, r: dict, brands: dict) -> dict:
-    """One branch as it will be stored; ValueError says what to fix. Brands are looked up among this company's own only."""
+    """One branch as it will be stored; RowError says what to fix. Brands are looked up among this company's own only."""
     t = lambda k, n: " ".join(str(r.get(k) or "").replace("\x00", "").split())[:n + 1]      # noqa: E731
     v = {"code": t("code", 40), "name": t("name", 120), "zone": t("zone", 60), "address": t("address", 300), "city": t("city", 80), "state": t("state", 60), "pincode": t("pincode", 6)}
     for k, n in (("code", 40), ("name", 120), ("zone", 60), ("address", 300), ("city", 80), ("state", 60)):
-        if len(v[k]) > n: raise ValueError(f"{k} is longer than {n} characters")
-    if not v["code"]: raise ValueError("Add a branch code")
-    if len(v["name"]) < 2: raise ValueError("Add a branch name")
+        if len(v[k]) > n: raise RowError(f"{k} is longer than {n} characters")
+    if not v["code"]: raise RowError("Add a branch code")
+    if len(v["name"]) < 2: raise RowError("Add a branch name")
     b = str(r.get("brand") or "").strip()
-    if not (bid := brands.get(b) or brands.get(b.lower())): raise ValueError("Brand not found")
-    if v["pincode"] and not (len(v["pincode"]) == 6 and v["pincode"].isascii() and v["pincode"].isdigit() and v["pincode"][0] != "0"): raise ValueError("PIN code must have 6 digits")
+    if not (bid := brands.get(b) or brands.get(b.lower())): raise RowError("Brand not found")
+    if v["pincode"] and not (len(v["pincode"]) == 6 and v["pincode"].isascii() and v["pincode"].isdigit() and v["pincode"][0] != "0"): raise RowError("PIN code must have 6 digits")
     lat, lng = _num(r.get("lat"), 6, 38, "lat"), _num(r.get("lng"), 68, 98, "lng")
-    if (lat is None) != (lng is None): raise ValueError("Give both lat and lng, or neither")
-    if not may_place(x, bid, v["zone"]): raise ValueError("This brand or zone is outside your part of the company")
+    if (lat is None) != (lng is None): raise RowError("Give both lat and lng, or neither")
+    if not may_place(x, bid, v["zone"]): raise RowError("This brand or zone is outside your part of the company")
     st = str(r.get("status") or "open").strip().lower()
-    if st not in ("open", "closed"): raise ValueError("status must be open or closed")
+    if st not in ("open", "closed"): raise RowError("status must be open or closed")
     return {**v, "brand_id": bid, "lat": lat, "lng": lng, "radius_m": int(_num(r.get("radius_m"), 0, 100_000, "radius_m") or 0), "status": st}
 
 def brand_map(x: Ctx) -> dict:
@@ -196,10 +200,10 @@ def check_rows(x: Ctx, rows: list[dict]) -> list[dict]:
     for i, r in enumerate(rows, 1):
         try:
             v = clean(x, r, bm)
-            if v["code"] in seen: raise ValueError(f"Same code as row {seen[v['code']]}")
-            if v["code"] in taken: raise ValueError("You already have a branch with this code")
+            if v["code"] in seen: raise RowError(f"Same code as row {seen[v['code']]}")
+            if v["code"] in taken: raise RowError("You already have a branch with this code")
             seen[v["code"]] = i; out.append({"row": i, "ok": True, "error": None, "value": v})
-        except ValueError as e: out.append({"row": i, "ok": False, "error": str(e), "value": {k: str(r.get(k) or "")[:120] for k in ("code", "name", "brand")}})
+        except RowError as e: out.append({"row": i, "ok": False, "error": e.say, "value": {k: str(r.get(k) or "")[:120] for k in ("code", "name", "brand")}})
     return out
 
 def room_for(x: Ctx, n: int):
@@ -256,7 +260,7 @@ def edit_branch(bid: str, b: BranchIn, x: Ctx = Depends(company(need="brands.wri
     if not e: raise HTTPException(404, "Branch not found")
     if x.scope and x.scope.branch_ids and (b.brandId, b.zone.strip()) != (e.brand_id, e.zone): raise HTTPException(403, "You can't move a branch to another brand or zone")
     try: v = clean(x if not (x.scope and x.scope.branch_ids) else Ctx(x.db, x.u, x.adv, x.co, x.role, None), _raw(b), brand_map(x))
-    except ValueError as er: raise HTTPException(400, str(er))
+    except RowError as er: raise HTTPException(400, er.say)
     if x.db.scalar(select(EntBranch.id).where(EntBranch.company_id == x.id, EntBranch.code == v["code"], EntBranch.id != bid)): raise HTTPException(409, "You already have a branch with this code")
     for k, val in v.items(): setattr(e, k, val)
     x.act("branch.edit", e.id, e.name); x.db.commit(); return bj(e, names(x))

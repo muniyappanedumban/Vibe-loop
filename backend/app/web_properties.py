@@ -101,7 +101,7 @@ def landing_off(db: Session) -> list[str]:
     return [part for part, k in LANDING_PARTS.items() if feature(db, None, k) is False]
 
 # Pages of the website with a switch of their own, all OFF. Off, the page answers "not found" and leaves the sitemap.
-LANDING_PAGES = {"compare": "landingCompare", "press": "landingPress", "status": "landingStatus", "accessibility": "landingA11y", "stories": "landingStories", "partners": "landingPartners"}
+LANDING_PAGES = {"compare": "landingCompare", "press": "landingPress", "status": "landingStatus", "accessibility": "landingA11y", "stories": "landingStories", "partners": "landingPartners", "search": "landingSearch"}
 
 
 def landing_modules_off(db: Session) -> list[str]:

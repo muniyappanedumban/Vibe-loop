@@ -26,7 +26,6 @@ def _readers_blob() -> str:
 
 OLD_APPS = {"demoMode": "SignIn in released apps up to android-prod-2026120202"}      # staff must still be able to switch these; off the list once no such app is in use
 OLD_APPS["adminMenu14"] = "the admin pages themselves (admin/src/App.tsx): the order of the menu, nothing a person's app or the server asks"
-OLD_APPS["adminSavedFilters"] = "the admin pages themselves (admin/src/App.tsx SavedFilterBar): saved table filters, nothing a person's app or the server asks"
 
 
 QUOTED = re.compile(r"""(?=(["'`])((?:glow|hush)\.)?([\w.]+)\1)""")      # lookahead: overlapping quotes are all seen, as re.search per key saw them
@@ -78,7 +77,8 @@ def test_dead_list_is_true_both_ways():
     listed = json.loads(re.search(r"DEAD_FEATURES: string\[\] = (\[.*?\]);", src, re.S).group(1))
     from app.feature_registry import registry
     parents = {r["key"]: list(r.get("dependsOn") or []) for r in registry()}
-    found = dead_features(BASE["features"], _readers_blob(), parents)
+    found = dead_features([k for k in BASE["features"] if not k.startswith("ai_toy")],      # the toys test_ai_platform.py registers in the same run
+                           _readers_blob(), parents)
     assert sorted(listed) == found, f"admin/src/deadSwitches.ts must be {found}"
 
 

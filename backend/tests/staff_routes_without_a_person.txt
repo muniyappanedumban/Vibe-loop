@@ -266,6 +266,7 @@
 /admin/hooks/{hid}
 /admin/legal/drafts/{slug}
 /admin/match-vibes/{mid}/ban
+/admin/match-vibes/{mid}/messages
 /admin/match-vibes/{mid}/messages/{msg}
 /admin/money/ad-coupons/{code}
 /admin/money/close/{day}

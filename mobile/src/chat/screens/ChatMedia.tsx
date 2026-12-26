@@ -1,5 +1,6 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
 import { vfs } from '../../theme/tokens';
+import { SmallPic } from '../../components/SmallPic';
 import { confirm } from '../../lib/dialog';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -7,7 +8,7 @@ import { openLinkSafely } from '../../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
-import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, Linking, ActivityIndicator } from 'react-native';
 import { useFeature } from '../../lib/config';
 import { Ev } from '../../lib/motionEvent';
 import { CScreen, CHeader, CCard, CRow, CSegmented, CInput, ct, when } from '../ui';
@@ -48,7 +49,7 @@ function ChatMediaScreen({ route, navigation }: any) {
           {items.map(x => { const a = x.attachment ?? {}; const vid = a.kind === 'video' || String(a.mime ?? '').startsWith('video/'); return (
             <Pressable key={x.id} onPress={() => open({ uri: absUrl(a.url), kind: vid ? 'video' : 'image', caption: x.caption || undefined })} onLongPress={x.from === 'me' && x.kind !== 'snap' && repostOn ? () => repostToGlow(navigation, a.url, vid ? 'video' : 'image') : undefined} accessibilityRole="button" accessibilityLabel={`${vid ? 'Video' : 'Photo'} from ${when(x.at)}`} style={{ width: '32.5%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B1F24' }}>
               {vid ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="video" size={26} color="#fff" />{a.durationSec ? <Text style={{ color: '#fff', fontSize: vfs(11), fontWeight: '700', marginTop: 4 }}>{Math.round(a.durationSec)}s</Text> : null}</View>
-                : <Image source={{ uri: absUrl(a.url) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
+                : <SmallPic uri={absUrl(a.url)} side={130} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
             </Pressable>); })}
         </View>
       ) : (
@@ -59,7 +60,7 @@ function ChatMediaScreen({ route, navigation }: any) {
           {!shown.length && !busy && !err ? <Text style={ct.small}>{k ? `Nothing matches “${q.trim()}” in what's loaded${next ? ' — tap Load older to look further back' : ''}.` : $t("app.chat.screens.ChatMedia.nothing_here_yet", "Nothing here yet.")}</Text> : null}
         </CCard>)}
       {kind === 'media' && !items.length && !busy && !err ? <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.ChatMedia.photos_and_videos_you_share_in_this_chat", "Photos and videos you share in this chat show up here.")}</Text> : null}
-      {busy ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{[0, 1, 2].map(k => <Skeleton key={k} w="32.5%" h={110} r={10} />)}</View> : next ? <Pressable onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.ChatMedia.load_older", "Load older")}</Text></Pressable> : null}
+      {busy ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{[0, 1, 2].map(k => <Skeleton key={k} w="32.5%" h={110} r={10} />)}</View> : next ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.ChatMedia.load_older", "Load older")}</Text></Pressable> : null}
       <Text style={[ct.small, { marginTop: 16 }]}>{$t("app.chat.screens.ChatMedia.end_to_end_encrypted_messages_aren_t_lis", "End-to-end encrypted messages aren't listed here — only your devices can read them.")}</Text>
     </Page>{viewer}</View>
   );

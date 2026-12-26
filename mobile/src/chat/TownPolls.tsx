@@ -4,6 +4,7 @@ import { View, Text, Pressable } from 'react-native';
 import { CCard, CBtn, CInput, CChip, ct, when } from './ui';
 import { CC } from './theme';
 import { call } from '../lib/api';
+import { MoreRows } from '../components/ShowMore';
 import { t as $t, useConfig } from '../lib/config';
 import { S } from '../theme/tokens';
 import { TownPoll, pollPct, canVote, cleanOptions, pollReady, closesAtFrom } from '../lib/townPolls';
@@ -20,24 +21,26 @@ export function TownPollsCard({ tid, role, show }: { tid: string; role: string |
   if (!on || !role) return null;
   const act = (p: Promise<any>) => p.then(load).catch(e => show(e.message, true));
   const create = () => act(call('POST', `/towns/${tid}/polls`, { q: q.trim(), options: cleanOptions(opts), closesAt: closesAtFrom(hours, Date.now()) }).then(() => { setMaking(false); setQ(''); setOpts(['', '']); setHours(0); }));
+  const row = (p: TownPoll) => { const can = canVote(p, Date.now()); return (
+    <View key={p.id} style={{ gap: 4, paddingVertical: vsp(4) }}>
+      <Text style={{ fontWeight: '700', color: CC.ink }}>{p.q}</Text>
+      {p.options.map((o, i) => (
+        <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} key={i} disabled={!can} accessibilityRole="button" accessibilityState={{ disabled: !can, selected: p.myVote === i }} onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/vote`, { option: i }))}
+          style={{ padding: vsp(8), borderRadius: 10, borderWidth: 1, borderColor: p.myVote === i ? CC.teal : CC.line }}>
+          <Text style={{ color: CC.ink }}>{o.text}{can ? '' : ` · ${pollPct(o.votes, p.total)}% (${o.votes})`}</Text>
+        </Pressable>))}
+      <Text style={ct.small}>{p.closed ? $t('app.chat.TownPolls.closed', 'Closed') : p.closesAt ? $t('app.chat.TownPolls.closes', 'Closes {when}').replace('{when}', when(p.closesAt)) : $t('app.chat.TownPolls.open', 'Open')}{` · ${$t('app.chat.TownPolls.votes', '{n} votes').replace('{n}', String(p.total))}`}</Text>
+      <View style={{ flexDirection: 'row', gap: S.md }}>
+        {!p.closed && (p.mine || data?.canManage) ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/close`))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t('app.chat.TownPolls.close', 'Close poll')}</Text></Pressable> : null}
+        {p.mine || data?.canManage || role === 'moderator' ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" onPress={() => act(call('DELETE', `/towns/${tid}/polls/${p.id}`))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t('app.chat.TownPolls.remove', 'Remove')}</Text></Pressable> : null}
+      </View>
+    </View>); };
   return (
     <CCard style={{ marginBottom: S.md, gap: S.sm }}>
       <Text style={ct.h3}>{$t('app.chat.TownPolls.title', 'Polls')}</Text>
       {data && !data.items.length ? <Text style={ct.small}>{$t('app.chat.TownPolls.empty', 'No polls yet.')}</Text> : null}
-      {(data?.items ?? []).map(p => { const can = canVote(p, Date.now()); return (
-        <View key={p.id} style={{ gap: 4, paddingVertical: vsp(4) }}>
-          <Text style={{ fontWeight: '700', color: CC.ink }}>{p.q}</Text>
-          {p.options.map((o, i) => (
-            <Pressable key={i} disabled={!can} accessibilityRole="button" accessibilityState={{ disabled: !can, selected: p.myVote === i }} onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/vote`, { option: i }))}
-              style={{ padding: vsp(8), borderRadius: 10, borderWidth: 1, borderColor: p.myVote === i ? CC.teal : CC.line }}>
-              <Text style={{ color: CC.ink }}>{o.text}{can ? '' : ` · ${pollPct(o.votes, p.total)}% (${o.votes})`}</Text>
-            </Pressable>))}
-          <Text style={ct.small}>{p.closed ? $t('app.chat.TownPolls.closed', 'Closed') : p.closesAt ? $t('app.chat.TownPolls.closes', 'Closes {when}').replace('{when}', when(p.closesAt)) : $t('app.chat.TownPolls.open', 'Open')}{` · ${$t('app.chat.TownPolls.votes', '{n} votes').replace('{n}', String(p.total))}`}</Text>
-          <View style={{ flexDirection: 'row', gap: S.md }}>
-            {!p.closed && (p.mine || data?.canManage) ? <Pressable accessibilityRole="button" onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/close`))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t('app.chat.TownPolls.close', 'Close poll')}</Text></Pressable> : null}
-            {p.mine || data?.canManage || role === 'moderator' ? <Pressable accessibilityRole="button" onPress={() => act(call('DELETE', `/towns/${tid}/polls/${p.id}`))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t('app.chat.TownPolls.remove', 'Remove')}</Text></Pressable> : null}
-          </View>
-        </View>); })}
+      {(data?.items ?? []).map(row)}
+      <MoreRows path={`/towns/${tid}/polls`} first={data} row={row} button={CBtn} />
       {data?.canCreate && !making ? <CBtn small title={$t('app.chat.TownPolls.new', 'New poll')} onPress={() => setMaking(true)} /> : null}
       {making ? (
         <View style={{ gap: S.xs }}>

@@ -84,10 +84,10 @@ export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, [
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
   const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const hostTools = useFeature('partyHost'); const joinOn = useFeature('partyJoin'), inviteOn = useFeature('partyInvite'), rajiOn = useFeature('partyRaji'); const [panel, setPanel] = useState(false); const talkOn = useFeature('partyTalk'); const me = useSession(x => x.activeId); const rajiA = useFeature('raji01'), rajiB = useFeature('rji'); const [sugg, setSugg] = useState<{ postId: string; title: string; why: string }[] | null>(null); const [how, setHow] = useState(false); const [raji, setRaji] = useState(false); const says = usePartyWords(convId, on && talkOn); const [people, setPeople] = useState<PartyPerson[]>([]); const groupOn = useFeature('groupCalls'); const pv = useFeature('partyVoice'); const callsOk = useFeature('calls'); const voiceOn = pv && callsOk; const conv = useChat(x => x.convs.find(v => v.id === convId)); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
-  const playerRef = useRef<any>(null); const ins = useSafeAreaInsets(); const [refused, setRefused] = useState(false);
+  const playerRef = useRef<any>(null); const ins = useSafeAreaInsets(); const [refused, setRefused] = useState(false); const [read, setRead] = useState<true | string | null>(null), again = useRef(() => {});      // read: the server answered (true) or why not
   useEffect(() => {
     if (!on) return;
-    call<any>('GET', `/conv/${convId}/party`).then(s => { if (s) setState(s); else if (startPost) rtSend({ type: 'party.start', convId, postId: startPost }); }).catch(e => show(e.message, 'err'));
+    const ask = () => { setRead(null); call<any>('GET', `/conv/${convId}/party`).then(s => { setRead(true); if (s) setState(s); else if (startPost) rtSend({ type: 'party.start', convId, postId: startPost }); }).catch(e => setRead(e.message)); }; ask(); again.current = ask;
     const offs = [
       onEvent('party.state', e => e.convId === convId && setState(e.state)), onEvent('party.start', e => e.convId === convId && setState(e.state)),
       onEvent('party.sync', e => { if (e.convId !== convId) return; setState(e.state); playerRef.current?.apply?.(e.state); }),
@@ -130,6 +130,7 @@ function WatchPartyScreen({ navigation, route }: any) {
       {panel && state ? <PartyPanel convId={convId} state={state} me={me} hostTools={hostTools} people={people} join={joinOn} invite={inviteOn} show={show} /> : null}
       {state?.mediaUrl ? <View>{away ? null : <SyncedVideo key={state.mediaUrl} ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={{ ...state, pos: partyPos({ pos: state.pos ?? 0, playing: !!state.playing, at: stamp.current }, Date.now()) }} onUser={sync} steer={steer} compact={talkOn} onHeart={() => party[0] && react(party[0])} />}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 90 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View></View>
+        : !state && (read !== true || (!!startPost && !refused)) ? <LoadState loading={read === null || read === true} err={typeof read === 'string' ? read : null} onRetry={() => again.current()} />
         : <Card><Text style={T.h3}>{$t('app.screens.Chains.no_video', 'No video yet')}</Text><Text style={[T.small, { marginVertical: S.sm }]}>{$t('app.screens.Chains.no_video_note', 'Open Videos, find one you like and tap Party on it.')}</Text>
           <Btn icon="play" title={$t('app.screens.Chains.choose_video', 'Choose a video')} onPress={() => openRoute('Motion')} /></Card>}
       {state ? <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: S.md }}>

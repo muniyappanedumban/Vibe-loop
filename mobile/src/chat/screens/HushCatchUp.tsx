@@ -8,6 +8,7 @@ import { CC } from '../theme';
 import { S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useChat, uname } from '../useChat';
+import { PartEnd } from '../PartEnd';
 import { useShown } from '../vault';
 import { useSocial } from '../../store/useSocial';
 import { actions, actionsOffered, brief, briefOffered, DIGEST_HOURS, digestOffered } from '../catchUpRules';
@@ -46,13 +47,13 @@ function AllCatchUp({ navigation }: any) {
         {a.length ? a.map(x => <CCard holds key={x.id} style={{ marginTop: S.sm }} onPress={() => open(x.convId)}>
           <Text style={ct.small}>{who(x.convId, x.from)} · {x.title}</Text><Text style={[ct.small, { color: CC.ink }]} numberOfLines={3}>{x.text}</Text>
           <CBtn small kind="ghost" title={$t("app.chat.screens.HushCatchUp.done", "Done")} onPress={() => set({ done: [...mine.done, x.id] })} style={{ alignSelf: 'flex-start' }} />
-        </CCard>) : <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.nothing_found_in_the_last_14_days", "Nothing found in the last 14 days.")}</Text>}</View> : null}
+        </CCard>) : <PartEnd part="convs" none={<Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.nothing_found_in_the_last_14_days", "Nothing found in the last 14 days.")}</Text>} />}</View> : null}
       {showBrief ? <View style={{ marginTop: S.lg }}><Text style={ct.h3}>{$t("app.chat.screens.HushCatchUp.unread_chats", "Unread chats")}</Text>
         {b.length ? b.map(c => <CCard key={c.id} style={{ marginTop: S.sm }} onPress={() => open(c.id)}>
           <Text style={ct.h3}>{c.title} · {c.unread}</Text>
           {c.lines.map(l => <Text key={l.id} style={[ct.small, { color: CC.ink }]} numberOfLines={2}>{who(c.id, l.from)}: {l.text}</Text>)}
           {c.more ? <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.open_the_chat_to_read_the_rest", "Open the chat to read the rest")}</Text> : null}
-        </CCard>) : <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.you_have_read_everything", "You have read everything.")}</Text>}</View> : null}
+        </CCard>) : <PartEnd part="convs" none={<Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.you_have_read_everything", "You have read everything.")}</Text>} />}</View> : null}
     </CScreen>
   );
 }

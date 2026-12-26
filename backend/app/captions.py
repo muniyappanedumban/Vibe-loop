@@ -88,7 +88,7 @@ def get_captions(pid: str, u: M.User = Depends(current_user), db: Session = Depe
 
 class Cap(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT); at: float = Field(ge=0, le=3600); until: float | None = Field(default=None, ge=0, le=3600)
-    align: Literal["left", "center", "right"] = "center"; style: Literal["pop", "clean", "neon"] = "clean"
+    align: Literal["left", "center", "right"] = "center"; style: Literal["pop", "clean", "neon", "word", "karaoke", "type", "bounce"] = "clean"
     alt: str | None = Field(default=None, max_length=MAX_TEXT)   # R49: a second line (e.g. Tanglish under Tamil) for bilingual captions
 class CapsIn(BaseModel): captions: list[Cap] = Field(max_length=MAX_SEGMENTS)
 

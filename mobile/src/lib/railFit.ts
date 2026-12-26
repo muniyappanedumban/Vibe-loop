@@ -8,3 +8,5 @@ export function railFit(o: { n: number; words: number; numbers: number; room: nu
   if (!o.short && o.n * o.btn + o.words * line + gaps * o.gap + (o.pad ?? 0) <= o.room) return 'full';
   return o.n * RAIL_SMALL + o.numbers * line + gaps * TIGHT_GAP <= o.room ? 'tight' : 'dense';
 }
+/** how many of the smallest buttons stand in `room` */
+export const railMost = (room: number) => Math.floor((room + DENSE_GAP) / (RAIL_SMALL + DENSE_GAP));

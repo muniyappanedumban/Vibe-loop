@@ -32,5 +32,5 @@ test('wired: the tabs stand on every page, the player gets the cover, and nobody
   const t = src('screens/Social.tsx'); assert.equal((t.match(/\{head\}|head=\{head\}/g) ?? []).length, 3);      // on a video, in an empty tab, after the last video
   assert.match(t, /poster=\{posterOf\(p\)\} keepPlace edit=/); assert.match(t, /at\.current < AD_AFTER\) at0\.current = true/); assert.match(t, /if \(!viewableItems\?\.length && listNow\.current\.list\.length\) return;/);
   assert.match(t, /onPress=\{\(\) => openTab\(k\)\} accessibilityRole="tab"/); assert.doesNotMatch(t, /onPress=\{\(\) => setFmode\(k\)\}/);
-  assert.match(t, /\{vlook && isVid \? <RailSpeaker /); assert.match(t, /const sound = !sideOn && !vlook && /);      // one speaker on every look, also with the buttons as words
+  assert.match(t, /const speaker = !sideOn && isVid \? <RailSpeaker /); assert.match(t, /\{isVid && !sideOn \? <RailSpeaker /); assert.match(t, /\{clean && speaker \? /);      // one speaker on every look, also with the buttons as words
 });

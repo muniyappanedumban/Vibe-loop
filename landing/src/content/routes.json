@@ -282,6 +282,12 @@
     "index": true
   },
   {
+    "path": "/find",
+    "title": "Search — LoopVib",
+    "description": "Search the LoopVib website: every part of the app, help, safety, business and account pages.",
+    "index": false
+  },
+  {
     "path": "/compare",
     "title": "What makes LoopVib different",
     "description": "How LoopVib works differently: chats and posts in one app, your own feed choices, made for India, visible safety and your data kept yours.",
@@ -308,7 +314,7 @@
   {
     "path": "/stories",
     "title": "Creator stories — LoopVib",
-    "description": "Creators on LoopVib, in their own words.",
+    "description": "Creators on LoopVib, in their own words: short stories about what they make and share.",
     "index": true
   },
   {
@@ -332,7 +338,7 @@
   {
     "path": "/terms",
     "title": "Terms of service — LoopVib",
-    "description": "LoopVib terms of service.",
+    "description": "The terms of service of LoopVib: who may use it, what you may post, payments, and how an account ends.",
     "index": true
   },
   {
@@ -356,7 +362,7 @@
   {
     "path": "/login",
     "title": "Log in — LoopVib",
-    "description": "Log in to LoopVib.",
+    "description": "Log in to LoopVib with your phone number, email or @ID, in Glow or in Hush.",
     "index": false
   },
   {
@@ -374,7 +380,7 @@
   {
     "path": "/signup",
     "title": "Join the loop — LoopVib",
-    "description": "Create a LoopVib account.",
+    "description": "Create a LoopVib account with your phone number and choose your @ID. One account for Glow and Hush.",
     "index": false
   },
   {

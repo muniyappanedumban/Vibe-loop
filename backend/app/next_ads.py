@@ -150,7 +150,8 @@ def footfall(cid: str, u: M.User = Depends(current_user), db: Session = Depends(
         rows = db.execute(select(S.ShopOrder.buyer_id, S.ShopOrder.at).join(S.ShopOrderPart, S.ShopOrderPart.order_id == S.ShopOrder.id)
                           .where(S.ShopOrderPart.store_id.in_(stores), S.ShopOrder.buyer_id.in_(list(first)))).all()
         came = len({b for b, at in rows if first[b] <= at <= first[b] + 7 * DAY})
-    return {"clicked": len(first), "ordered": came, "stores": len(stores), "days": 7}
+    from .ad_numbers import few
+    return {"clicked": few(db, len(first)), "ordered": few(db, came), "stores": len(stores), "days": 7}
 
 
 class Election(BaseModel): state: str = Field(min_length=2, max_length=4); from_: str = Field(alias="from", pattern=r"^\d{4}-\d{2}-\d{2}$"); to: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); source: str = Field(min_length=4, max_length=200)

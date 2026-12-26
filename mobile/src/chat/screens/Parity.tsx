@@ -1,3 +1,4 @@
+import { topEdge } from '../../lib/topEdge';
 import { mediaWords } from '../callWords';
 import { vfs, vsp, LOOK } from '../../theme/tokens';
 import { CallAgenda, CallBoard } from '../NextParts';
@@ -15,7 +16,7 @@ import { useStyles } from '../../theme/useStyles';
 import { SwipeToAnswer } from '../../components/SwipeToAnswer';
 import { useMotion } from '../../lib/motion';
 import { SwipeReveal } from '../../components/SwipeReveal';
-import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind } from '../callList';
+import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind, callWords } from '../callList';
 import { Ev, useLeave, Leaving } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { t as $t, useSwitch } from '../../lib/config';
@@ -43,10 +44,13 @@ import { BlinkActions } from '../BlinkActions';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { useConfig, useFeature, useLooksOn, feature } from '../../lib/config';
 import { chat, useChat } from '../useChat';
+import { PartEnd } from '../PartEnd';
 import { useSocial } from '../../store/useSocial';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
 import { snapOptions } from '../snapOptions';
+import { HoldPeek } from '../../components/engines/HoldPeek';
+import { useEngineValues } from '../../lib/socialEngines';
 import { ZapTools } from '../ZapTools';
 import { CallBack, CallsTop, PlannedCalls, useCallsHub, usePlans } from '../CallsTop';
 import { ZOOMS, type Flash } from '../../lib/zapTools';
@@ -357,7 +361,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
       {media === 'video' && local && callVideoWorks && !camOff && !onHold ? onMini
         ? <DragBox w={110} h={160} label={$t("app.chat.CallParts.my_picture", "Your picture. Drag it anywhere.")}><CallVideo key={`l${localN}`} stream={local} style={{ width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /></DragBox>
         : <CallVideo key={`l${localN}`} stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
-      {onMini && live ? <View style={{ position: 'absolute', left: 14, top: 54, zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={$t("app.chat.CallParts.make_small", "Make the call small")} onPress={onMini} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)' }}><ChatIcon name="back" size={24} color="#fff" /></Pressable></View> : null}
+      {onMini && live ? <View style={{ position: 'absolute', left: 14, top: topEdge(54), zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={$t("app.chat.CallParts.make_small", "Make the call small")} onPress={onMini} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)' }}><ChatIcon name="back" size={24} color="#fff" /></Pressable></View> : null}
       <View onLayout={e => setNameEnd(Math.round(e.nativeEvent.layout.y + e.nativeEvent.layout.height))} style={seen ? { alignItems: 'flex-start', marginTop: 56, marginLeft: onMini ? 74 : 18, marginRight: 140, gap: 4 } : { alignItems: 'center', marginTop: 120, gap: 12 }}>{/* a picture is on: the name sits at the top, off the face */}
         {seen ? null : <CallRings on={state === 'incoming' || state === 'ringing'}><Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? $t('app.chat.screens.Parity.friend', 'Friend')} h={who?.hue ?? 190} size={110} /></Mo></CallRings>}
         <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text numberOfLines={1} style={{ color: '#fff', fontSize: seen ? 18 : 26, fontWeight: '700', ...(seen ? { textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 } : null) }}>{who?.name ?? $t('app.chat.screens.Parity.friend', 'Friend')}</Text></Ev>
@@ -426,7 +430,7 @@ export function CallLog({ navigation }: any) {
       {simple && fresh ? <CCard style={{ marginBottom: 12 }}>{friends.length ? friends.map(f => <CRow key={f.id} lead={<CAvatar name={f.name} h={f.hue ?? 180} size={40} uri={f.avatar} />} title={f.name} sub={f.handle} right={<View style={{ flexDirection: 'row', gap: 8 }}>
         <CIconBtn size={44} name="phone" label={`${$t("app.chat.screens.Parity.voice_call_to", "Voice call")}: ${f.name}`} onPress={() => navigation.navigate('Call', { peer: f, media: 'audio' })} />
         <CIconBtn size={44} name="video" label={`${$t("app.chat.screens.Parity.video_call_to", "Video call")}: ${f.name}`} onPress={() => navigation.navigate('Call', { peer: f, media: 'video' })} /></View>} />)
-        : <><Text style={[ct.small, { marginBottom: 8 }]}>{$t("app.chat.screens.Parity.call_add_first", "Add people first, then you can call them.")}</Text><CBtn small title={$t("app.chat.screens.Parity.find_people", "Find people")} onPress={() => navigation.navigate('HushFriendsPage')} /></>}</CCard> : null}
+        : <PartEnd part="friends" none={<><Text style={[ct.small, { marginBottom: 8 }]}>{$t("app.chat.screens.Parity.call_add_first", "Add people first, then you can call them.")}</Text><CBtn small title={$t("app.chat.screens.Parity.find_people", "Find people")} onPress={() => navigation.navigate('HushFriendsPage')} /></>} />}</CCard> : null}
       <CallsTop navigation={navigation} />
       {sumOn ? <CCard style={{ marginBottom: 12 }}><CRow icon="board" title={$t("app.chat.CallSummary.title", "Call summaries")} onPress={() => navigation.navigate('CallSummary')} /></CCard> : null}
       {more || plans ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{(more ? CALL_KINDS : CALL_KINDS.slice(0, 1)).map(k => <CChip key={k} label={names[k]} active={k === kind && !soonOnly} onPress={() => { setPlanned(false); setKind(k); }} />)}
@@ -436,7 +440,7 @@ export function CallLog({ navigation }: any) {
       {err ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
       {!soonOnly && rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
         const tint = missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: vsp(6), paddingVertical: vsp(2), overflow: 'hidden', fontWeight: '800', fontSize: vfs(11) }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : null;   // one renderer for the missed tint, with or without the call-back button
-        const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : tint ?? undefined} />;
+        const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${callWords(r, $t)} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : tint ?? undefined} />;
         return swipeOn && r.peer ? <SwipeReveal key={r.id} animate={swipeMo} label={$t("app.chat.screens.Parity.call_back", "Call back")} color={CC.teal} onAction={back}>{row}</SwipeReveal> : <React.Fragment key={r.id}>{row}</React.Fragment>; })}</Ev> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <EmptyArt k="both.r132_screen_calls_empty_art" icon="clock" /> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? simple ? $t("app.chat.screens.Parity.calls_none_simple", "No calls yet. Tap + to call someone.") : $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
@@ -510,7 +514,7 @@ function LiveCameraScreen({ navigation, route }: any) {
       {shot ? <LensOverlay lens={lens} live={false} /> : <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>}{shot ? <View style={StyleSheet.absoluteFill} pointerEvents="none"><CanvasText stickers={onIt} /></View> : null}
       {trueOn && !typing ? <View style={StyleSheet.absoluteFill}><SwipeLooks value={lens} onPick={k => setLens(k)} peek={shot ? k => <><LookPic lens={k} source={{ uri: shot }} style={StyleSheet.absoluteFill} /><LensOverlay lens={k} live={false} /></> : undefined}><View style={{ width: '100%', height: '100%' }} /></SwipeLooks></View> : null}
       {shot ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><ShutterFlash key={shot} /></View> : null}
-      <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View style={{ position: 'absolute', top: topEdge(50), left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
         <Text style={{ flexShrink: 1, color: '#fff', fontWeight: '700', fontSize: vfs(16) }}>{convId ? `${mc.labelHush.replace(/s$/, "")} to ${route?.params?.title ?? "chat"}` : 'Lensbox'}</Text>
         {gridOn && !shot ? <Pressable accessibilityRole="button" accessibilityState={{ checked: grid }} onPress={() => { setGrid(g => !g); setGridN(n => n + 1); }} accessibilityLabel={$t("app.chat.screens.Parity.grid", "Grid lines")} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>#</Text></Pressable> : null}
@@ -523,15 +527,15 @@ function LiveCameraScreen({ navigation, route }: any) {
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0, display: typing && shot ? 'none' : 'flex' }}>{/* the keyboard would push these rows over the words */}
         {lookOn && shot ? <View style={{ paddingHorizontal: vsp(16) }}><MagicPick dark mode="hush" list={picked} onChange={setPicked} before={before} max={MAX_BLINK - 2} teenPublic={false} place="" onLens={k => setLens(trueOn ? nowKey(k) : k)} onError={m => show(m, true)} /></View> : null}
         {trueOn ? <View style={{ marginBottom: 14 }}><LookPicker dark uri={shot} value={lens} onPick={k => setLens(k)} art={shot && !busy ? { uri: shot, onMade: f => { live.swap(shot, f.uri); } } : null} /></View> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: vsp(16), marginBottom: 18 }}>
-          {LENSES.map(l => <React.Fragment key={l.key}><Ev motionKey="hush.magic_filter_swipe" kind="pop" when={lens === l.key} trigger={lens}><Pressable accessibilityRole="button" accessibilityState={{ selected: lens === l.key }} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{(l as any).name ?? l.key}</Text></Pressable></Ev></React.Fragment>)}
+          {LENSES.map(l => <React.Fragment key={l.key}><Ev motionKey="hush.magic_filter_swipe" kind="pop" when={lens === l.key} trigger={lens}><Pressable hitSlop={{ top: 6, bottom: 6, left: 12, right: 12 }} accessibilityRole="button" accessibilityState={{ selected: lens === l.key }} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{(l as any).name ?? l.key}</Text></Pressable></Ev></React.Fragment>)}
         </ScrollView>}
         {shot && magic.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: vsp(16), marginBottom: 10 }}>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: !magicUrl }} onPress={() => live.original()} style={[lc.lens, !magicUrl && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.chat.screens.Parity.original", "Original")}</Text></Pressable>
-          {magic.map(m => <Pressable accessibilityRole="button" key={m.id} disabled={!!magicBusy || busy} onPress={() => applyMagic(m.id)} style={lc.lens} accessibilityLabel={`Magic filter ${m.label}`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{magicBusy === m.id ? '…' : m.label}</Text></Pressable>)}
+          <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" accessibilityState={{ selected: !magicUrl }} onPress={() => live.original()} style={[lc.lens, !magicUrl && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.chat.screens.Parity.original", "Original")}</Text></Pressable>
+          {magic.map(m => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" key={m.id} disabled={!!magicBusy || busy} onPress={() => applyMagic(m.id)} style={lc.lens} accessibilityLabel={`Magic filter ${m.label}`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{magicBusy === m.id ? '…' : m.label}</Text></Pressable>)}
         </ScrollView> : null}
         {shot && convId ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: vsp(16), marginBottom: 12 }}>
-          {[1, 5, 10, 30, 60, 300, 3600].filter(n => n <= mc.maxShowSec).map(n => <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: (showSec ?? mc.defaultShowSec) === n }} onPress={() => setShowSec(n)} style={[lc.lens, (showSec ?? mc.defaultShowSec) === n && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]} accessibilityLabel={`Show for ${n} seconds`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{n < 60 ? `${n}s` : n < 3600 ? `${n / 60} min` : '1 h'}</Text></Pressable>)}
-          {(['once', 'one', 'many'] as const).filter(k => mc.replays.includes(k)).map(k => <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: replay === k }} onPress={() => setReplay(k)} style={[lc.lens, replay === k && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{k === 'once' ? 'View once' : k === 'one' ? '1 replay' : `${mc.manyMax - 1} replays`}</Text></Pressable>)}
+          {[1, 5, 10, 30, 60, 300, 3600].filter(n => n <= mc.maxShowSec).map(n => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={n} accessibilityRole="button" accessibilityState={{ selected: (showSec ?? mc.defaultShowSec) === n }} onPress={() => setShowSec(n)} style={[lc.lens, (showSec ?? mc.defaultShowSec) === n && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]} accessibilityLabel={`Show for ${n} seconds`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{n < 60 ? `${n}s` : n < 3600 ? `${n / 60} min` : '1 h'}</Text></Pressable>)}
+          {(['once', 'one', 'many'] as const).filter(k => mc.replays.includes(k)).map(k => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={k} accessibilityRole="button" accessibilityState={{ selected: replay === k }} onPress={() => setReplay(k)} style={[lc.lens, replay === k && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{k === 'once' ? 'View once' : k === 'one' ? '1 replay' : `${mc.manyMax - 1} replays`}</Text></Pressable>)}
         </ScrollView> : null}
         {count > 0 ? <Mo motionKey="glow.r72_create_make_timer_count_ring" now trigger={count}><Text style={{ color: '#fff', fontSize: vfs(72), fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text></Mo> : null}
         {tools && !shot && (convId || Platform.OS !== 'web') ? <ZapTools lens={Platform.OS !== 'web'} zoom={zoom} onZoom={setZoom} flash={flash} onFlash={setFlash} onGallery={convId ? gallery : undefined} busy={count > 0 || cam.capturing} /> : null}
@@ -553,7 +557,7 @@ function ShutterFlash() { const on = useMotion('hush.capture'); const v = useRef
   useEffect(() => { if (on) Animated.timing(v, { toValue: 0, duration: DUR.base, useNativeDriver: true }).start(); }, [on]);
   return on ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: v }]} /> : null; }
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
-function SnapViewScreen({ navigation, route }: any) {
+function SnapOnce({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
   const winH = useWindowDimensions().height;
   const { url, kind, msgId, showSec, replaysLeft, look } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
@@ -573,11 +577,22 @@ function SnapViewScreen({ navigation, route }: any) {
         : <LookPic key={go} lens={look?.lens} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}</Ev>}
       {ready && look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>{kind === 'video' && trueOn ? null : <LensOverlay lens={look.lens} />}<CanvasText stickers={look.layers} /></View> : null}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: vsp(30) }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link", "Couldn't load it. Try again soon: the link closes after about a minute.")}</Text><CBtn title={$t("app.chat.screens.Parity.try_again", "Try again")} onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
-      <Ev motionKey="hush.expiry" kind="pop" when={ready && left <= 5} trigger={left} style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */ }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }} accessibilityLabel={`${left} seconds left`}>{left}</Text></Ev>
+      <Ev motionKey="hush.expiry" kind="pop" when={ready && left <= 5} trigger={left} style={{ position: 'absolute', top: topEdge(56), ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */ }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }} accessibilityLabel={`${left} seconds left`}>{left}</Text></Ev>
       {mark && ready && me ? <ViewerMark name={me} /> : null}
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: vfs(13) }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable></Animated.View>
   );
+}
+/** peekHold: the same photo or video, shown only while the finger holds. */
+function SnapHeld({ navigation, msgId, convId, kind }: any) {
+  const winH = useWindowDimensions().height; const base = useSession(s => s.apiUrl); const own = useEngineValues('peekHold'); const trueOn = useTrueLooks(); const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
+  return <HoldPeek cover={own.peekCover} seed={String(msgId)} onClose={() => navigation.goBack()} open={async () => { const r = await chat.openSnap(convId, msgId); return { url: r.mediaUrl?.startsWith('/') ? base + r.mediaUrl : r.mediaUrl, showSec: Math.max(1, Math.min(3600, Number(r.showSec) || 10)), left: r.replaysLeft ?? 0, look: r.look }; }}
+    draw={(o, on) => <>{kind === 'video' ? <VideoClip uri={o.url} active={on.play} lens={trueOn ? o.look?.lens : undefined} h={winH} sound fit="contain" onReady={on.ready} onError={on.bad} /> : <LookPic lens={o.look?.lens} source={{ uri: o.url }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={on.ready} onError={on.bad} />}
+      {o.look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>{kind === 'video' && trueOn ? null : <LensOverlay lens={o.look.lens} />}<CanvasText stickers={o.look.layers} /></View> : null}{mark && me ? <ViewerMark name={me} /> : null}</>} />;
+}
+function SnapViewScreen({ navigation, route }: any) {
+  const { peek, msgId, convId, kind } = route?.params ?? {};
+  return peek ? <SnapHeld navigation={navigation} msgId={msgId} convId={convId} kind={kind} /> : <SnapOnce navigation={navigation} route={route} />;
 }
 export const SnapView = withVault('SnapView', SnapViewScreen);
 
@@ -618,7 +633,7 @@ export function SparkExtras({ id, to, mine, bottom, glow, tight, onHeight, onSen
     <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom, gap: 8 }}>
       {open && finder ? null : <><StoryComments id={id} tight={tight} onBusy={onTyping} />
       <BlinkActions id={id} mine /></>}
-      <Pressable accessibilityRole="button" onPress={() => { if (!open && noViewers !== null) setAgain(n => n + 1); setOpen(!open); onTyping?.(!open); }} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers ? viewers.length : ''}</Text></Pressable>
+      <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" onPress={() => { if (!open && noViewers !== null) setAgain(n => n + 1); setOpen(!open); onTyping?.(!open); }} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers ? viewers.length : ''}</Text></Pressable>
       {open && finder && viewers?.length ? <View style={{ backgroundColor: 'rgba(0,0,0,.8)', borderRadius: 16, padding: vsp(12), maxHeight: 340 }}><SeenList id={id} list={viewers} dark show={m => onSent?.(m)} /></View> : open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: vsp(12), maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: vsp(4) }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{viewers ? $t("app.chat.screens.Parity.no_views_yet", "No views yet") : noViewers !== null ? noViewers || $t("app.ux6.load_failed", "Couldn't load this. Try again.") : $t("app.components.UI.loading", "Loading")}</Text> : null}</View> : null}
     </View>);
   return (

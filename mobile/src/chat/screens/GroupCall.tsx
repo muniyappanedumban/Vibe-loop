@@ -1,3 +1,4 @@
+import { topEdge } from '../../lib/topEdge';
 import { vfs, vsp } from '../../theme/tokens';
 import { skylineOn } from '../../theme/skylineTheme';
 import { LightStatusBar } from '../../components/LightStatusBar';
@@ -23,7 +24,8 @@ import { useHeadset } from '../../lib/soundNative';
 import { BoardOver, useBoardOn } from '../Board';
 import { hasControls } from '../../components/SoundControls';
 import { canShareScreen } from '../../lib/canShareScreen';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
+import { RoomStage } from '../../components/engines/RoomStage';
 import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
@@ -96,6 +98,8 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const stageOn = feature('groupStage') && rooms; const [stage, setStage] = useState<{ on: boolean; speakers: string[] }>({ on: false, speakers: [] });
   const setStageTo = async (b: { on: boolean; speakers: string[] }) => { try { setStage(await call('PUT', `/calls/group/${callId.current}/stage`, b)); loadRoom(); } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_do_that', 'Could not do that')); } };
   useEffect(() => { const off = onEvent('call.group.stage', ev => { if (ev.callId === callId.current) { setStage({ on: ev.on, speakers: ev.speakers }); loadRoom(); } }); return () => { off(); }; }, []);
+  const roomOn = useSwitch('audioRoomPlus') && media === 'audio';      // the audio room look (OFF)
+  useEffect(() => { if (stageOn && phase === 'in' && callId.current) call('GET', `/calls/group/${callId.current}/stage`).then((s: any) => setStage({ on: s.on === true, speakers: s.speakers ?? [] })).catch(() => {}); }, [stageOn, phase]);      // who comes later sees the stage too
   const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_do_that', 'Could not do that')); } };
 
   const left = useRef(0);   // left while the camera was still opening: it must not stay on
@@ -267,8 +271,8 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
         picture={pic?.stream && !pic.camOff ? <CallVideo stream={pic.stream} style={StyleSheet.absoluteFill} fit="cover" /> : null} /></>; }
   return (<Look>
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: line ? undefined : skylineOn() ? '#0C0E24' : '#0B1F24', paddingTop: vsp(56) }}>
-      {onMini && phase !== 'ring' ? <View style={{ position: 'absolute', left: 14, top: 50, zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.CallParts.make_small', 'Make the call small')} onPress={onMini} style={gs.top}><ChatIcon name="back" size={24} color="#fff" /></Pressable></View> : null}
-      {addOn && phase === 'in' ? <View style={{ position: 'absolute', right: 14, top: 50, zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallPeople.people', 'People on the call')}, ${people.length}${room?.host && room.waiting?.length ? `, ${room.waiting.length} ${$t('app.chat.CallPeople.waiting_n', 'waiting')}` : ''}`} onPress={() => setSheet(s => (s ? null : 'people'))} style={gs.top}><ChatIcon name="friends" size={24} color="#fff" />{room?.host && room.waiting?.length ? <View style={gs.dot} /> : null}</Pressable></View> : null}
+      {onMini && phase !== 'ring' ? <View style={{ position: 'absolute', left: 14, top: topEdge(50), zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.CallParts.make_small', 'Make the call small')} onPress={onMini} style={gs.top}><ChatIcon name="back" size={24} color="#fff" /></Pressable></View> : null}
+      {addOn && phase === 'in' ? <View style={{ position: 'absolute', right: 14, top: topEdge(50), zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallPeople.people', 'People on the call')}, ${people.length}${room?.host && room.waiting?.length ? `, ${room.waiting.length} ${$t('app.chat.CallPeople.waiting_n', 'waiting')}` : ''}`} onPress={() => setSheet(s => (s ? null : 'people'))} style={gs.top}><ChatIcon name="friends" size={24} color="#fff" />{room?.host && room.waiting?.length ? <View style={gs.dot} /> : null}</Pressable></View> : null}
       <Text style={[gs.title, (onMini || addOn) && { marginHorizontal: 56 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
       <Ev motionKey="hush.incoming_call" kind="pop" when={phase === 'ring'}><Ev motionKey="hush.connected" kind="pop" when={phase === 'in'} trigger={phase}><Ev motionKey="hush.call_ended" kind="pop" when={phase === 'ended'} trigger={phase}><Text style={gs.sub} accessibilityLiveRegion="polite">
         {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}
@@ -280,8 +284,9 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       </View> : null}
       {note ? <Text style={gs.sub} accessibilityLiveRegion="polite">{note}</Text> : null}
       {phase === 'in' && blockedHere.length ? <Text style={gs.err} accessibilityLiveRegion="polite">{$t('app.chat.screens.GroupCall.blocked_here', 'You blocked {names}. They can still see and hear you in this group call.').replace('{names}', blockedHere.map(p => p.name).join(', '))}</Text> : null}
-      {phase === 'ring' && extras.effects && prm.from ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: vsp(150) }}><CallRings on><CAvatar name={prm.from.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} h={(prm.from as any).hue ?? 190} size={110} uri={(prm.from as any).avatar} /></CallRings></View> : <ScrollView style={line ? { marginBottom: over + (layer ? tall + 10 : 0) } : undefined} contentContainerStyle={gs.grid}>
-        {onSfu ? shown.map(x => { const sp = sfuPeers.find(p => p.id === x.id); const ms = sp?.screen ?? sp?.video;
+      {phase === 'ring' && extras.effects && prm.from ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: vsp(150) }}><CallRings on><CAvatar name={prm.from.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} h={(prm.from as any).hue ?? 190} size={110} uri={(prm.from as any).avatar} /></CallRings></View> : <ScrollView keyboardShouldPersistTaps="handled" style={line ? { marginBottom: over + (layer ? tall + 10 : 0) } : undefined} contentContainerStyle={gs.grid}>
+        {roomOn && !onSfu && phase === 'in' && me ? <RoomStage people={people} me={me} peers={peers} muted={muted} hand={hand} stage={stage} host={!!room?.host} micAllowed={may.mic} onMine={toggleMute} onHand={raise} onMute={id => hostDo('PUT', `/perms/${id}`, { mic: room?.perms?.[id]?.mic === false })} onStage={(id, on) => setStageTo({ on: true, speakers: on ? [...stage.speakers, id] : stage.speakers.filter(i => i !== id) })} say={setNote} tick={tick} />
+          : onSfu ? shown.map(x => { const sp = sfuPeers.find(p => p.id === x.id); const ms = sp?.screen ?? sp?.video;
           return <Pressable key={x.id} {...grow(x.id)} style={[gs.tile, big === x.id && gs.big]} accessible accessibilityLabel={`${x.name}${sp?.muted ? ', muted' : ''}${sp?.screen ? ', sharing screen' : ''}`}>
             {ms && Platform.OS === 'web' ? React.createElement('video', { autoPlay: true, playsInline: true, muted: true, ref: (el: any) => { if (el && el.srcObject !== ms) el.srcObject = ms; }, style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: sp?.screen ? 'contain' : 'cover' } })
               : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
@@ -302,27 +307,27 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, marginBottom: over, borderRadius: 14, padding: vsp(10), maxHeight: 220 }}>
         <ScrollView>{lines.length ? lines.map((l, i) => <Text key={i} style={{ color: '#fff', marginBottom: 4 }}><Text style={{ fontWeight: '700', color: '#fff' }}>{l.who}: </Text>{l.text}</Text>) : <Text style={gs.sub}>{$t("app.chat.screens.GroupCall.messages_here_are_only_for_people_in_thi", "Messages here are only for people in this call and aren't saved.")}</Text>}</ScrollView>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><TextInput value={say} onChangeText={setSay} onSubmitEditing={chatSend} placeholder={$t("app.chat.screens.GroupCall.say_something", "Say something")} placeholderTextColor="rgba(255,255,255,.5)" maxLength={300} style={{ flex: 1, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', borderRadius: 10, paddingHorizontal: vsp(10), height: 40, paddingVertical: 0 }} />
-          <Pressable onPress={chatSend} accessibilityRole="button" style={{ justifyContent: 'center', paddingHorizontal: vsp(12), backgroundColor: '#5B5BF0', borderRadius: 10 }}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.GroupCall.send", "Send")}</Text></Pressable></View>
+          <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={chatSend} accessibilityRole="button" style={{ justifyContent: 'center', paddingHorizontal: vsp(12), backgroundColor: '#5B5BF0', borderRadius: 10 }}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.GroupCall.send", "Send")}</Text></Pressable></View>
       </View> : null}
       {hostOpen ? null : <CallExtrasLayer group callId={callId.current} live={phase === 'in'} people={others} host={room ? room.host : iStarted.current} feel={feel} bottom={over} onTall={setTall} />}
       {hostOpen && room?.host && phase === 'in' ? <View style={[gs.panel, { bottom: over }]}>
         <ScrollView>
-          <Pressable onPress={() => hostDo('PUT', '/lobby', { on: !room.lobby })} accessibilityRole="switch" accessibilityState={{ checked: room.lobby }} style={gs.row}>
+          <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} onPress={() => hostDo('PUT', '/lobby', { on: !room.lobby })} accessibilityRole="switch" accessibilityState={{ checked: room.lobby }} style={gs.row}>
             <Text style={gs.rowT}>{$t("app.chat.screens.GroupCall.waiting_room", "Waiting room")}</Text><Text style={gs.rowV}>{room.lobby ? 'On' : 'Off'}</Text></Pressable>
-          {stageOn ? <Pressable onPress={() => setStageTo({ on: !stage.on, speakers: stage.speakers })} accessibilityRole="switch" accessibilityState={{ checked: stage.on }} style={gs.row}>
+          {stageOn ? <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} onPress={() => setStageTo({ on: !stage.on, speakers: stage.speakers })} accessibilityRole="switch" accessibilityState={{ checked: stage.on }} style={gs.row}>
             <Text style={gs.rowT}>{$t("app.chat.screens.GroupCall.stage", "Stage: only speakers talk")}</Text><Text style={gs.rowV}>{stage.on ? 'On' : 'Off'}</Text></Pressable> : null}
           {stageOn && stage.on ? others.map(x => { const sp = stage.speakers.includes(x.id);
             return <View key={'st' + x.id} style={gs.row}><Text style={gs.rowT} numberOfLines={1}>{x.name}</Text>
-              <Pressable onPress={() => setStageTo({ on: true, speakers: sp ? stage.speakers.filter(i => i !== x.id) : [...stage.speakers, x.id] })} accessibilityRole="button" style={gs.chip}>
+              <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => setStageTo({ on: true, speakers: sp ? stage.speakers.filter(i => i !== x.id) : [...stage.speakers, x.id] })} accessibilityRole="button" style={gs.chip}>
                 <Text style={gs.chipT}>{sp ? $t("app.chat.screens.GroupCall.to_listeners", "Move to listeners") : $t("app.chat.screens.GroupCall.to_speakers", "Invite to speak")}</Text></Pressable></View>; }) : null}
           {(room.waiting ?? []).map(id => <View key={id} style={gs.row}><Text style={gs.rowT}>{waitingNames[id] ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} {$t("app.chat.screens.GroupCall.is_waiting", "is waiting")}</Text>
-            <Pressable onPress={() => hostDo('POST', `/admit/${id}`)} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.let_in", "Let in")}</Text></Pressable></View>)}
+            <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('POST', `/admit/${id}`)} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.let_in", "Let in")}</Text></Pressable></View>)}
           {others.map(x => { const pr = room.perms?.[x.id] ?? { mic: true, cam: true, screen: false };
             return <View key={x.id} style={gs.row}><Text style={gs.rowT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.name}</Text>
-              <Pressable onPress={() => hostDo('PUT', `/perms/${x.id}`, { mic: !pr.mic })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.mic ? $t('app.chat.CallParts.c_mute', 'Mute') : $t('app.chat.screens.GroupCall.let_mic', 'Allow microphone')}</Text></Pressable>
-              {media === 'video' ? <Pressable onPress={() => hostDo('PUT', `/perms/${x.id}`, { cam: !pr.cam })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.cam ? $t('app.chat.screens.GroupCall.camera_off', 'Camera off') : $t('app.chat.screens.GroupCall.let_camera', 'Allow camera')}</Text></Pressable> : null}
-              <Pressable onPress={() => hostDo('PUT', `/perms/${x.id}`, { screen: !pr.screen })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.screen ? $t('app.chat.screens.GroupCall.stop_screen', 'Stop screen') : $t('app.chat.screens.GroupCall.let_screen', 'Allow screen')}</Text></Pressable>
-              <Pressable onPress={() => hostDo('POST', `/remove/${x.id}`)} accessibilityRole="button" style={[gs.chip, { backgroundColor: '#E5484D' }]}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.remove", "Remove")}</Text></Pressable></View>; })}
+              <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('PUT', `/perms/${x.id}`, { mic: !pr.mic })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.mic ? $t('app.chat.CallParts.c_mute', 'Mute') : $t('app.chat.screens.GroupCall.let_mic', 'Allow microphone')}</Text></Pressable>
+              {media === 'video' ? <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('PUT', `/perms/${x.id}`, { cam: !pr.cam })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.cam ? $t('app.chat.screens.GroupCall.camera_off', 'Camera off') : $t('app.chat.screens.GroupCall.let_camera', 'Allow camera')}</Text></Pressable> : null}
+              <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('PUT', `/perms/${x.id}`, { screen: !pr.screen })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.screen ? $t('app.chat.screens.GroupCall.stop_screen', 'Stop screen') : $t('app.chat.screens.GroupCall.let_screen', 'Allow screen')}</Text></Pressable>
+              <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('POST', `/remove/${x.id}`)} accessibilityRole="button" style={[gs.chip, { backgroundColor: '#E5484D' }]}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.remove", "Remove")}</Text></Pressable></View>; })}
         </ScrollView>
       </View> : null}
       <View style={[gs.bar, line && { gap: 10, paddingHorizontal: vsp(8) }]} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))}>

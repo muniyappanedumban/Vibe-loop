@@ -1,6 +1,7 @@
 // Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
 import { WarmHeader, useWarm } from '../components/WarmLook';
+import { plainState } from '../lib/plainState';
 import { OnMap } from '../components/OnMap';
 import { SkyGlyph } from '../components/SkyGlyph';
 import React, { useEffect, useState } from 'react';
@@ -9,18 +10,21 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, LoadError, useToast, LoadState } from '../components/UI';
 import { Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
+import { MoreRows } from '../components/ShowMore';
 import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
 import { t as $t, useConfig } from '../lib/config';
-import { ist } from '../lib/locale';
+import { ist, num, dateTime, date } from '../lib/locale';
 import { BookingPay, useBookingPay } from '../components/BookingPay';
+import { count } from '../lib/plural';
 
 const MODES: Record<string, string> = { onsite: 'On-site', remote: 'Remote', hybrid: 'Hybrid' };
 const TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', internship: 'Internship', freelance: 'Freelance' };
 const STATUS: Record<string, string> = { applied: 'Applied', reviewing: 'Being reviewed', shortlisted: 'Shortlisted', interview: 'Interview', offered: 'Offer', hired: 'Hired', rejected: 'Not selected', withdrawn: 'Withdrawn' };
-const inr = (n?: number | null) => n == null ? '' : `₹${n.toLocaleString('en-IN')}`;
+const inr = (n?: number | null) => n == null ? '' : `₹${num(n, 3)}`;
 const pay = (j: any) => j.salaryMin || j.salaryMax ? `${inr(j.salaryMin)}${j.salaryMax ? ` – ${inr(j.salaryMax)}` : '+'}` : 'Salary not listed';
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const WHEN = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' } as const;
 
 function JobRow({ j, onPress }: { j: any; onPress: () => void }) {
@@ -37,10 +41,10 @@ function JobRow({ j, onPress }: { j: any; onPress: () => void }) {
 /** EM-17-101 job discovery */
 export function Jobs({ navigation }: any) {
   const [q, setQ] = useState(''); const [mode, setMode] = useState<string | null>(null); const [type, setType] = useState<string | null>(null); const [state, setState] = useState('');
-  const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [list, setList] = useState<{ path: string; r: any } | null>(null); const rows: any[] | undefined = list?.r.items; const [err, setErr] = useState<string | null>(null); const ask = useNewest();
   const load = () => { setErr(null); const p = new URLSearchParams(); if (q.trim()) p.set('q', q.trim()); if (mode) p.set('mode', mode); if (type) p.set('type', type); if (state.trim()) p.set('state', state.trim());
-    call<any>('GET', `/hiring/jobs?${p}`).then(r => setRows(r.items)).catch(e => setErr(e.message)); };
-  useEffect(load, [mode, type]); const warm = useWarm();
+    const path = `/hiring/jobs?${p}`; ask(call<any>('GET', path), r => setList({ path, r }), e => setErr(e.message)); };
+  useEffect(load, [mode, type]); const warm = useWarm(); const row = (j: any) => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />;
   return (
     <View style={{ flex: 1 }}><Screen>
       {warm ? <WarmHeader kind="jobs" label={$t('app.warm.jobs', 'Jobs · work near you')} title="Jobs" sub="Verified employers · never pay to apply" /> : <Header title="Jobs" sub="Verified employers · never pay to apply" />}
@@ -55,7 +59,7 @@ export function Jobs({ navigation }: any) {
         <Btn small kind="ghost" title="Interviews" onPress={() => navigation.navigate('MyMeetings')} />
       </View>
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"No open jobs match."} /> :
-        rows.map(j => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
+        <>{rows.map(row)}<MoreRows path={list!.path} first={list!.r} row={row} /></>}
     </Screen></View>
   );
 }
@@ -78,7 +82,7 @@ export function JobDetail({ route, navigation }: any) {
       <Card style={{ marginBottom: 10 }}>
         <Text style={T.small}>{MODES[j.workMode]}{j.location ? ` · ${j.location}` : ''}{j.state ? `, ${j.state}` : ''} · {TYPES[j.jobType]}{j.durationMonths ? ` · ${j.durationMonths} months` : ''}</Text>
         {j.workMode === 'remote' ? null : <OnMap place={[j.location, j.state].filter(Boolean).join(', ')} />}
-        <Text style={T.small}>{pay(j)} · {j.expMin}{j.expMax != null ? `–${j.expMax}` : '+'} yrs · {j.vacancies} opening{j.vacancies > 1 ? 's' : ''} · apply by {new Date(j.deadlineAt).toLocaleDateString('en-IN')}</Text>
+        <Text style={T.small}>{pay(j)} · {j.expMin}{j.expMax != null ? `–${j.expMax}` : '+'} yrs · {count(j.vacancies, $t("app.screens.Jobs.opening_one", "opening"), $t("app.screens.Jobs.opening_other", "openings"))} · apply by {date(new Date(j.deadlineAt), { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
         {j.skills?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{j.skills.map((s: string) => <Tag key={s} label={s} />)}</View> : null}
         <Text style={[T.body, { marginTop: 10 }]}>{j.description}</Text>
         <Text style={[T.small, { marginTop: 8 }]}>Real employers never ask you to pay. Report this job if anyone does.</Text>
@@ -112,8 +116,8 @@ export function MyApplications({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"You haven't applied to any jobs yet."} /> :
         rows.map(a => <Card holds key={a.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('JobDetail', { id: a.jobId })}>
           <Text style={T.h3}>{a.job?.title ?? 'Job'}</Text>
-          <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {new Date(a.updatedAt ?? a.at).toLocaleDateString('en-IN')}{a.job?.status && a.job.status !== 'open' ? ` · job ${a.job.status}` : ''}</Text>
-          <View style={{ marginTop: 6 }}>{(a.history ?? []).map((h: any, i: number) => <Text key={i} style={T.small}>• {STATUS[h.status] ?? h.status} — {new Date(h.at).toLocaleDateString('en-IN')}</Text>)}</View>
+          <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {date(new Date(a.updatedAt ?? a.at), { day: 'numeric', month: 'short', year: 'numeric' })}{a.job?.status && a.job.status !== 'open' ? ` · job: ${plainState(a.job.status, $t)}` : ''}</Text>
+          <View style={{ marginTop: 6 }}>{(a.history ?? []).map((h: any, i: number) => <Text key={i} style={T.small}>• {STATUS[h.status] ?? h.status} — {date(new Date(h.at), { day: 'numeric', month: 'short', year: 'numeric' })}</Text>)}</View>
           {!['hired', 'rejected', 'withdrawn'].includes(a.status) ? <Btn small kind="ghost" title="Withdraw" onPress={() => withdraw(a.id)} /> : null}
         </Card>)}
     </Screen>{toast}</View>
@@ -124,7 +128,7 @@ export function MyApplications({ navigation }: any) {
 export function MyMeetings({ navigation }: any) {
   const pages = useConfig(x => (x.cfg.features as any).meetingPages === true); const [host, setHost] = useState(false);
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming'); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); setRows(null); call<any>('GET', `/meetings?when=${tab}`).then(r => { setRows(Array.isArray(r) ? r : r.items); setHost(r.canHost === true); }).catch(e => setErr(e.message)); };
+  const ask = useNewest(); const load = () => { setErr(null); setRows(null); ask(call<any>('GET', `/meetings?when=${tab}`), r => { setRows(Array.isArray(r) ? r : r.items); setHost(r.canHost === true); }, e => setErr(e.message)); };
   useEffect(load, [tab]); useEffect(() => navigation?.addListener?.('focus', () => { if (pages) load(); }), [navigation, pages, tab]);
   const upd = (m: any) => setRows(r => (r ?? []).map(x => x.id === m.id ? m : x)); const moBooked = useMotion('both.interview_booked');   // R124 (OFF)
   const respond = (id: string, response: 'accept' | 'decline') => call<any>('POST', `/meetings/${id}/respond`, { response }).then(upd).catch(e => show(e.message, 'err'));

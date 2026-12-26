@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { API_URL, api, useApi } from '../api';
 import { Calm, CalmSwitch } from '../calmView';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type V = boolean | number; type Cfg = { values: Record<string, V>; ranges: Record<string, { min: number; max: number }> };
 type Rep = { id: string; reason: string; status: string; at: number; state: 'here' | 'held' | 'gone'; kind: string | null; owner: { id: string; name: string; handle: string } | null };
@@ -38,7 +39,7 @@ export function Moods() {
   const { Card, Toggle, useSettings } = KIT; const st = useSettings();
   const me = useApi<{ perms: string[] }>('/admin/me/permissions'); const has = (p: string) => !!me.data?.perms.includes(p), cfg = has('config.read'), mod = has('moderation.read');      // a person sees the cards they can use
   const [c, setC] = useState<Cfg | null>(null); const [d, setD] = useState<Record<string, V>>({}); const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [reps, setReps] = useState<Rep[] | null>(null); const [open, setOpen] = useState<Full | null>(null); const [code, setCode] = useState(''); const [rmsg, setRmsg] = useState<string | null>(null);
+  const first = useUrgentFirst('reports'); const [reps, setReps] = useState<Rep[] | null>(null); const [open, setOpen] = useState<Full | null>(null); const [code, setCode] = useState(''); const [rmsg, setRmsg] = useState<string | null>(null);
   const [who, setWho] = useState<Who[] | null>(null); const [name, setName] = useState(''); const [lwhy, setLwhy] = useState(''); const [lmsg, setLmsg] = useState<string | null>(null);
   const load = useCallback(() => {
     if (cfg) api<Cfg>('/admin/moods').then(setC).catch(e => setMsg((e as Error).message));
@@ -63,7 +64,7 @@ export function Moods() {
         <button className="btn sm" disabled={busy || wrong || !changed.length || why.trim().length < 5} onClick={save}>Save changes</button></div>{wrong ? <p className="small" role="status">A number is outside its range.</p> : msg ? <p className="small" role="status">{msg}</p> : null}</Card><OldMoods /></>}
     {mod ? <><Card title={`Reported Moods${reps ? ` · ${reps.length}` : ''}`}>
       {reps && !reps.length ? <p className="muted small">No reports waiting.</p> : null}
-      {reps?.map(r => <div key={r.id} className="frow"><div className="grow"><b>{r.reason}</b><small className="muted">{r.owner ? `${r.owner.name} ${r.owner.handle}` : 'Account not found'} · {r.kind ?? 'Mood'} · {r.state === 'here' ? 'still showing' : r.state === 'held' ? 'ended or deleted; kept for this decision' : 'gone'}</small></div>
+      {first(reps ?? [], r => r.id).map(r => <div key={r.id} className="frow"><div className="grow"><b>{r.reason}</b><small className="muted">{r.owner ? `${r.owner.name} ${r.owner.handle}` : 'Account not found'} · {r.kind ?? 'Mood'} · {r.state === 'here' ? 'still showing' : r.state === 'held' ? 'ended or deleted; kept for this decision' : 'gone'}</small><WorkLine q="reports" id={r.id} at={r.at} label={`the report ${r.id}`} /></div>
         <button className="btn sm ghost" disabled={busy} onClick={() => go(async () => { setCode(''); setOpen(await api<Full>(`/admin/moods/reports/${r.id}`)); }, setRmsg)}>Open</button></div>)}
       {open ? <div className="mt"><p className="small muted">Opening it was written to the audit log.</p><CalmSwitch />
         {open.media ? open.media.kind === 'image' ? <Calm label="reported picture"><img alt="Reported Mood" src={API_URL + open.media.url} style={{ maxWidth: '100%', maxHeight: 420 }} /></Calm> : open.media.kind === 'video' ? <Calm label="reported video"><video controls src={API_URL + open.media.url} style={{ maxWidth: '100%', maxHeight: 420 }} /></Calm> : <audio controls src={API_URL + open.media.url} /> : null}

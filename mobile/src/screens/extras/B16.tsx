@@ -14,17 +14,19 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { FieldRow } from '../../components/FieldRow';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
 import { SkyIcon } from '../../components/SkyIcon';
 import { ago } from '../../lib/util';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 const GREEN = C.money;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -117,7 +119,7 @@ function WorkoutPairScreen({ route }: any) {
   const col = (s: Side, you: boolean, max: number) => <Card style={{ flex: 1, backgroundColor: you ? C.violetSoft : undefined }}>
     <Text style={T.tiny}>{you ? 'YOU' : (s.user?.name ?? 'Friend').toUpperCase()}</Text>
     <Text style={[T.h2, { marginTop: 4 }]}>{s.minutes} {$t("app.screens.extras.B16.min", "min")}</Text>
-    <Text style={T.small}>{s.sessions} {$t("app.screens.extras.B16.session", "session")}{s.sessions === 1 ? '' : 's'}</Text>
+    <Text style={T.small}>{count(s.sessions, $t("app.screens.extras.B16.session", "session"), $t("app.screens.extras.B16.session_other", "sessions"))}</Text>
     <View style={{ flexDirection: 'row', gap: 3, alignItems: 'flex-end', height: 48, marginTop: 8 }}>
       {s.perDay.map((m, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}>
         <View style={{ width: '100%', height: Math.max(2, Math.round(40 * m / (max || 1))), borderRadius: 3, backgroundColor: m ? (you ? C.violet : C.pink) : C.line }} /></View>)}
@@ -177,7 +179,7 @@ function PackingKitsScreen({ route }: any) {
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8) }}>
         <Ev motionKey="hush.r72_hush_extras_pack_item_tick" kind="pop" trigger={i.done} style={{ flex: 1 }}><Text style={[T.body, { textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? <SkyGlyph name="check" off="✓" /> : '☐'} {i.text}</Text></Ev>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
-        <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><View style={{ marginLeft: 10 }}><Icon name="close" size={16} color={C.inkSoft} /></View></Pressable>
+        <Pressable accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><View style={{ marginLeft: 10 }}><Icon name="close" size={16} color={C.inkSoft} /></View></Pressable>
       </Pressable>)}
       <FieldRow>
         <View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} maxLength={100} placeholder={$t("app.screens.extras.B16.add_an_item", "Add an item")} /></View>

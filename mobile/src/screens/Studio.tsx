@@ -107,6 +107,9 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useAutosave, listDrafts, useLocalCopy, readLocal, clearLocal, worthOffering, stillHere, COMPOSE, type LocalDraft } from '../lib/drafts';
 import { DualPhoto, schedulePresets, fmt } from './PostMedia';
 import { useSoundPick } from '../store/useSoundPick';
+import { useEngineValues } from '../lib/socialEngines';
+import { MOVING, isMoving } from '../lib/movingWords';
+import { moveName } from '../components/MovingWords';
 import { DishPicker } from '../own/Dish';
 import { NO_DISH, dishReady } from '../own/dishRules';
 import { ProductTagPicker } from '../components/ProductTags';
@@ -144,7 +147,7 @@ export function NewPost({ navigation, route }: any) {
   const mf = useMojiField(text, v => { if (v.length <= capMax) setText(v); });   // emoji keyboard (features.emojiKeyboard, OFF)
   const presetRef = React.useRef<Taken>({});   // R171: read by the clip reset below, set where the preset is read
   const clearEditOn = !!useSound()[0]?.edit;   // the stronger noise choice (CleanVideo) takes the place of the old chip
-  const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [moodPicked, setMood] = useState<string | null>(null); const moods = useMoods(), simpleMood = useSimple(), mood = simpleMood && !moodPicked ? '' : moodFor(moods, moodPicked ?? 'Happy');
+  const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const capMoves = useSwitch('captionStyles'); const { capStyles } = useEngineValues('captionStyles'); const capKinds = [...(['pop', 'clean', 'neon'] as const), ...(capMoves ? MOVING.filter(k => capStyles.includes(k)) : [])]; const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [moodPicked, setMood] = useState<string | null>(null); const moods = useMoods(), simpleMood = useSimple(), mood = simpleMood && !moodPicked ? '' : moodFor(moods, moodPicked ?? 'Happy');
   const linksOn = useSwitch('postLinks'); const [webLink, setWebLink] = useState('');   // owner 21 Dec (next phase): a website on the post, OFF
   const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locOpen, setLocOpen] = useState(false);
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members' | 'chosen'>('public'); const [chosen, setChosen] = useState<Chosen>(NOBODY); const [minTier, setMinTier] = useState<string | null>(null); /* R105: 'members' only with both levels on */ const [heldChoice, setHeldChoice] = useState(false);   // a draft said "only these people": not sent until it is chosen again
@@ -270,7 +273,7 @@ export function NewPost({ navigation, route }: any) {
   const takeLook = (lk: typeof LOOKS[number]) => { const d = local?.duration || 15; setLook(lk.key); setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, trimStart: 0, trimEnd: lk.maxSec ? Math.min(d, lk.maxSec) : d })); };
   const styleNow: Lock = { lens, look: local?.kind === 'video' ? look ?? '' : '', font: capStyle ?? '', color: layers.find(l => l.kind === 'text')?.color ?? styleColor };
   const takeStyle = (l: Lock) => {
-    const u = usable(l, { lenses: lenses.filter(x => offeredFor(x.key, local?.kind)).map(x => x.key), looks: local?.kind === 'video' ? looksNow.map(x => x.key) : [], fonts: ['pop', 'clean', 'neon'] });
+    const u = usable(l, { lenses: lenses.filter(x => offeredFor(x.key, local?.kind)).map(x => x.key), looks: local?.kind === 'video' ? looksNow.map(x => x.key) : [], fonts: capKinds });
     const lk = looksNow.find(x => x.key === u.look);
     // The person's own trim stays; a look with a longest length only shortens it. The speed is theirs too.
     setLook(lk?.key ?? null);
@@ -611,7 +614,7 @@ export function NewPost({ navigation, route }: any) {
               <Field placeholder={$t("app.screens.Studio.caption_text_shows_on_the_video", "Caption text (shows on the video)")} value={capText} onChangeText={setCapText} maxLength={80} />
               <View style={{ flexDirection: 'row', gap: S.xs, flexWrap: 'wrap' }}>
                 {(['left', 'center', 'right'] as const).map(a => <Chip key={a} label={a === 'left' ? 'Align left' : a === 'center' ? 'Centre' : 'Align right'} active={capAlign === a} onPress={() => setCapAlign(a)} />)}
-                {(['pop', 'clean', 'neon'] as const).map(st => <Chip key={st} label={st[0].toUpperCase() + st.slice(1)} active={capStyle === st} onPress={() => setCapStyle(st)} />)}
+                {capKinds.map(st => <Chip key={st} label={isMoving(st) ? moveName(st) : st[0].toUpperCase() + st.slice(1)} active={capStyle === st} onPress={() => setCapStyle(st)} />)}
                 {[0, 2, 5, 8].map(at => <Chip key={at} label={`at ${at}s`} active={capAt === at} onPress={() => setCapAt(at)} />)}
               </View>
               <Btn small kind="ghost" icon="plus" title={$t("app.screens.Studio.add_caption", "Add caption")} style={{ marginTop: S.sm }} onPress={() => { if (!capText.trim()) return; setVEdit(v => ({ ...v, captions: [...v.captions, { text: capText.trim(), align: capAlign, at: capAt, style: capStyle }].slice(0, 20) })); setCapText(''); }} />
@@ -697,7 +700,7 @@ export function NewPost({ navigation, route }: any) {
         {adv('canvas') && canvasOn && mode === 'post' && isOnline ? <Card style={{ marginTop: S.md }}>
           <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.canvas_layers", "CANVAS LAYERS")}</Text>
           <Row icon="music" title={canvasAudio ? canvasAudio.name : 'Add an audio layer'} sub={$t("app.screens.Studio.your_own_voice_or_a_track_you_have_right", "Your voice or a licensed track · 90s max")} right={canvasAudio
-            ? <Pressable accessibilityRole="button" onPress={() => setCanvasAudio(null)} accessibilityLabel={$t("app.screens.Studio.remove_audio", "Remove audio")}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
+            ? <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} accessibilityRole="button" onPress={() => setCanvasAudio(null)} accessibilityLabel={$t("app.screens.Studio.remove_audio", "Remove audio")}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
             : <Btn small kind="ghost" title={$t("app.screens.Studio.pick", "Pick")} onPress={async () => { const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true }); const a = !r.canceled ? r.assets[0] : null; if (a) setCanvasAudio({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'audio/mpeg' }); }} />} />
           <Row icon="text" title={$t("app.screens.Studio.caption_layer", "Caption layer")} sub={$t("app.screens.Studio.big_styled_text_over_your_photo_or_video", "Big styled text over your photo or video")} right={<Toggle value={capOn} onChange={setCapOn} label={$t("app.screens.Studio.caption_layer", "Caption layer")} />} />
           {capOn ? <><Field placeholder={$t("app.screens.Studio.up_to_120_characters", "Up to 120 characters")} value={canvasCap} onChangeText={setCanvasCap} maxLength={120} />

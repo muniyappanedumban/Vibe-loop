@@ -1,5 +1,6 @@
 // A sign written as a letter (a cross, an arrow, a turn) comes from the phone's spare font: another shape, size and height on every phone, so it stood off the middle
 // of its round button (owner 26 Dec). Here the sign is drawn with our own icons; words and numbers stay text.
+import { tall } from '../lib/tall';
 import React from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -15,3 +16,5 @@ export function Glyph({ t, style, size = 20 }: { t: string; style: StyleProp<Tex
   if (LINES[t]) return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d={LINES[t]} /></Svg>;
   return <Text style={[{ color }, style]}>{t}</Text>;
 }
+/** An icon beside words of several lines: on the middle of the FIRST line, at every letter size. of: how large the first line's letters are. */
+export const FirstLine = ({ of, children }: { of: number; children: React.ReactNode }) => <View style={{ height: tall(Math.round(of * 1.35)), justifyContent: 'center' }}>{children}</View>;

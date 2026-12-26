@@ -14,10 +14,11 @@ import { call } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { lastPhotos, nextStage, type Proof, type Stage } from '../../lib/orderProofRules';
+import { dateTime } from '../../lib/locale';
 
 const useProofOn = () => useConfig(x => (x.cfg.features as any).orderProof === true);
 const failed = (e: any) => e?.message ?? $t('app.chat.BizShopKeep.failed', 'That didn’t work. Try again.');
-const timeOf = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const timeOf = (ms: number) => dateTime(new Date(ms), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const stageWord = (s: Stage) => ({ before: $t('app.chat.Proof.before', 'Before packing'), packed: $t('app.chat.Proof.packed', 'Packed and closed'), pickup: $t('app.chat.Proof.pickup', 'Picked up'), delivered: $t('app.chat.Proof.delivered', 'At the door') })[s];
 const checkWord = (c: string) => ({ product: $t('app.chat.Proof.c_product', 'Right product and size'), number: $t('app.chat.Proof.c_number', 'Right number'), undamaged: $t('app.chat.Proof.c_undamaged', 'Not damaged, the date is good'),
   inside: $t('app.chat.Proof.c_inside', 'Everything is inside'), sealed: $t('app.chat.Proof.c_sealed', 'Closed and sealed'), label: $t('app.chat.Proof.c_label', 'The label is on it') } as Record<string, string>)[c] ?? c;

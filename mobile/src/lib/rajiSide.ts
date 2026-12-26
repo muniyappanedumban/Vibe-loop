@@ -11,3 +11,6 @@ export function sideNav(ref: { isReady: () => boolean; navigate: (r: any, p?: an
   const nav: any = { navigate: go, push: go, replace: go, goBack: close, canGoBack: () => true, isFocused: () => true, addListener: () => () => {}, setOptions: () => {}, setParams: () => {}, getState: () => undefined, getParent: () => undefined, dispatch: () => {}, getId: () => undefined };
   return nav;
 }
+
+/** The round Hush button is on the page: RAJI's small button stands beside it, not on it. */
+export const useBubbleUp = create<{ up: boolean }>(() => ({ up: false }));

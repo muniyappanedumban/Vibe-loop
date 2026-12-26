@@ -11,7 +11,7 @@ export async function exportLater(path: string, name: string): Promise<void> {
 }
 
 export function ExportTray() {
-  const [jobs, setJobs] = useState<ExportJob[] | null>(null); const [open, setOpen] = useState(true); const [msg, setMsg] = useState('');
+  const [jobs, setJobs] = useState<ExportJob[] | null>(null); const [open, setOpen] = useState(() => !matchMedia('(max-width: 640px)').matches); const [msg, setMsg] = useState('');
   const load = useCallback(() => api<ExportJob[]>('/admin/exports').then(setJobs, () => {}), []);
   useEffect(() => { void load(); const f = () => { setOpen(true); void load(); }; addEventListener(EXPORT_EVENT, f); return () => removeEventListener(EXPORT_EVENT, f); }, [load]);
   useEffect(() => { if (!anyWorking(jobs)) return; const t = setInterval(() => { if (!document.hidden) void load(); }, 3000); return () => clearInterval(t); }, [jobs, load]);

@@ -17,6 +17,8 @@ import { Ev } from '../../lib/motionEvent';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
+import { date, dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -49,7 +51,7 @@ export function VibeMeter() {
     {!d ? <Wait err={err} retry={reload} /> : !d.length ? <Card><Empty text="No posts to rate yet." /></Card> : d.map(p => <Card key={p.id} style={{ marginBottom: S.md }}>
       <Text style={T.tiny}>{p.author?.name ?? 'Someone'}{p.mine ? ' · YOUR POST' : ''}</Text>
       <Text style={[T.body, { marginTop: 4 }]} numberOfLines={3}>{p.text || '(media post)'}</Text>
-      <Text style={[T.small, { marginTop: 8 }]}>{p.vibe.count ? `Average ${p.vibe.average} · ${p.vibe.count} vote${p.vibe.count === 1 ? '' : 's'}` : 'No votes yet'}</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{p.vibe.count ? `Average ${p.vibe.average} · ${count(p.vibe.count, $t("app.screens.extras.B2.vote_one", "vote"), $t("app.screens.extras.B2.vote_other", "votes"))}` : 'No votes yet'}</Text>
       {p.vibe.count ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>{p.vibe.distribution.map((n, i) => <View key={i} style={{ flex: 1 }}>
         <Bar pct={Math.round(100 * n / p.vibe.count)} /><Text style={T.tiny}>{i * 20}+ · {n}</Text></View>)}</View> : null}
       {!p.mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -91,7 +93,7 @@ type Entry = { id: string; text: string; mediaUrl: string | null; at: number; us
 type Chal = { id: string; title: string; rules: string; endsAt: number; ended: boolean; entries: number; list?: Entry[]; mine?: Entry | null; winners?: Entry[] };
 export function MicroChallenges({ navigation }: any) {
   const [d, err, reload] = useLoad<{ live: Chal[]; past: Chal[] }>('/addons/b2/challenges');
-  const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + new Date(c.endsAt).toLocaleDateString('en-IN')}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
+  const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + date(new Date(c.endsAt), { day: 'numeric', month: 'short', year: 'numeric' })}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
   return <Screen><Header title={$t("app.screens.extras.B2.micro_challenges", "Micro Challenges")} sub={$t("app.screens.extras.B2.a_new_challenge_from_the_vibeloop_team_e", "A new challenge from the LoopVib team every week")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="MicroChallenges" id="live-now" index={0} title={$t("app.screens.extras.B2.live_now", "Live now")}><Card>{d.live.map(item)}{!d.live.length ? <Empty text="No live challenge right now — check back soon." /> : null}</Card></CollapsibleSection>
@@ -104,7 +106,7 @@ export function MicroChallenge({ route }: any) {
   const [txt, setTxt] = useState(''); const [media, setMedia] = useState('');
   if (!id) return <Screen><Header title={$t("app.screens.extras.B2.challenge", "Challenge")} /><Card><Empty text="Open a challenge from the list." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={d?.title ?? 'Challenge'} sub={d ? (d.ended ? 'Ended — winners below' : `Ends ${new Date(d.endsAt).toLocaleString('en-IN')}`) : ''} />
+    <Header title={d?.title ?? 'Challenge'} sub={d ? (d.ended ? 'Ended — winners below' : `Ends ${dateTime(new Date(d.endsAt), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`) : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B2.rules", "RULES")}</Text><Text style={[T.body, { marginTop: 4 }]}>{d.rules}</Text></Card>
       {d.ended ? <CollapsibleSection screen="MicroChallenge" id="winners" index={0} title={$t("app.screens.extras.B2.winners", "Winners")}><Card>{(d.winners ?? []).map((e, i) => <Row key={e.id} icon="trophy" title={`#${i + 1} ${e.user?.name ?? 'Someone'}`} sub={`${e.text} · ${e.votes} upvotes`} />)}
@@ -202,7 +204,7 @@ export function GratitudeJar() {
       <Btn title={busy ? 'Saving…' : 'Drop it in the jar'} disabled={busy || !txt.trim()} onPress={() => run(() => call('POST', '/addons/b2/gratitude', { text: txt.trim() }).then(() => setTxt('')), 'Added to your jar')} />
     </Card>
     {r ? <CollapsibleSection screen="GratitudeJar" id="this-month" index={0} title={$t("app.screens.extras.B2.this_month", "This month")}><Card>
-      <Ev motionKey="hush.r72_squad_moods_hoods_note_into_jar" kind="pop" trigger={r.allTime}><Row icon="heart" title={`${r.notes} note${r.notes === 1 ? '' : 's'} on ${r.days} day${r.days === 1 ? '' : 's'}`} sub={`${r.allTime} in your jar all-time`} /></Ev>
+      <Ev motionKey="hush.r72_squad_moods_hoods_note_into_jar" kind="pop" trigger={r.allTime}><Row icon="heart" title={`${count(r.notes, $t("app.screens.extras.B2.note_one", "note"), $t("app.screens.extras.B2.note_other", "notes"))} on ${count(r.days, $t("app.screens.extras.B2.day_one", "day"), $t("app.screens.extras.B2.day_other", "days"))}`} sub={`${r.allTime} in your jar all-time`} /></Ev>
       {r.throwback ? <Row icon="archive" title={$t("app.screens.extras.B2.from_your_jar", "From your jar")} sub={`${r.throwback.text} · ${r.throwback.day}`} /> : null}
     </Card></CollapsibleSection> : null}
     <CollapsibleSection screen="GratitudeJar" id="notes" index={1} title={$t("app.screens.extras.B2.notes", "Notes")}>{!d ? <Wait err={err} retry={reload} /> : <Card>

@@ -18,40 +18,44 @@ import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { MoneyHead, moneyPage, useMoneyTab } from '../components/MoneyTabs';
 import { call, online } from '../lib/api';
+import { MoreRows } from '../components/ShowMore';
 import { AccountAccess } from '../components/AccountAccess';
 import { CancelPay, DirectPay, PayProblem, type Direct } from '../components/DirectPay';
 import { useFiles } from '../components/useFiles';
 import { downloadFile } from '../lib/downloadPdf';
 import { payShort, paySay, payTitle, phaseOf, startsAgain, stillOpen, wasPaid, wentWrong, type Phase } from '../lib/paySay';
+import { dateTime, rupees } from '../lib/locale';
 
 type Order = { direct?: Direct; canCancel?: boolean; id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
   testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; restartParams?: { id: string } | null; providerRef?: string | null; note?: string;
   /** what became of it (pay_words.py), and what went back or is on its way back */ phase?: Phase; word?: string; title?: string; say?: string; back?: { done: number; coming: number }; credits?: boolean; statusNote?: string | null; receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string; /** the page of the same order, and who still has to say yes */ open?: { route: string; params: Record<string, string>; waits: 'store' | 'driver' | 'helper' | 'creator' | null } | null };
 
-const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
-const when = (ms?: number | null) => ms ? new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST' : '—';
+const inr = (p: number) => rupees(p);
+const when = (ms?: number | null) => ms ? dateTime(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST' : '—';
 const TONE: Record<Order['status'], string> = { pending: C.inkSoft, paid: C.money, failed: C.danger, refunded: C.inkSoft, cancelled: C.inkSoft, expired: C.inkSoft };
 
 export { openPaymentResult } from '../lib/payResult';
 
+const ORDERS = '/me/orders?limit=50';
 export const Payments = moneyPage('payments', PaymentsBody);
 function PaymentsBody({ navigation }: any) {
   const { go } = useMoneyTab(); const ml = useMoneyLook(); const sells = usePayShown('product'); const planKind = usePayShown('subscription'); const anyKind = usePayShown(PAY_KINDS); const plans = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true) && planKind;
-  const [rows, setRows] = useState<Order[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [d, setD] = useState<{ orders: Order[]; next?: number | null } | null>(null); const rows = d?.orders; const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); if (!online()) { setErr($t('app.screens.Payments.offline', 'You’re offline. Connect and try again.')); return; }
-    call<{ orders: Order[] }>('GET', '/me/orders?limit=50').then(r => setRows(r.orders)).catch(e => setErr(e.message)); }, []);
+    call<{ orders: Order[]; next?: number | null }>('GET', ORDERS).then(setD).catch(e => setErr(e.message)); }, []);
   usePulled(() => load());
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load]); const many = `${rows?.length ?? 0}${d?.next ? '+' : ''}`;
+  const row = (o: Order) => { const p = phaseOf(o); return <Row key={o.id} icon={p === 'paid' || p === 'part_back' ? 'check' : p === 'failed' || p === 'cancelled' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
+    sub={`${payShort(p, $t)}${o.testMode ? ` · ${$t('app.screens.Payments.test', 'test')}` : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />; };
   return (
     <Screen>
-      <MoneyHead sub={$t("app.screens.Payments.everything_you_paid_for_on_vibeloop", "Everything you paid for on LoopVib")} right={rows?.length ? <Pop motionKey="glow.cart_badge" trigger={rows.length}><Text style={{ fontWeight: '800', color: C.violet }} accessibilityLabel={`${rows.length} payments`}>{rows.length}</Text></Pop> : undefined} />
+      <MoneyHead sub={$t("app.screens.Payments.everything_you_paid_for_on_vibeloop", "Everything you paid for on LoopVib")} right={rows?.length ? <Pop motionKey="glow.cart_badge" trigger={rows.length}><Text style={{ fontWeight: '800', color: C.violet }} accessibilityLabel={`${many} payments`}>{many}</Text></Pop> : undefined} />
       <AccountAccess />
       {err ? <Card><Text style={[T.body, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title={$t("app.screens.Payments.try_again", "Try again")} onPress={load} style={{ marginTop: 8 }} /></Card>
         : !rows ? <ListSkeleton rows={3} label={$t("app.screens.Payments.loading_payments", "Loading payments")} />
         : !rows.length ? <Card style={{ alignItems: 'center', paddingVertical: vsp(28) }}><Text style={T.h3}>{$t("app.screens.Payments.no_payments_yet", "No payments yet")}</Text>{anyKind ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.when_you_buy_tip_or_subscribe_it_shows_u", "When you buy, tip or subscribe, it shows up here with a receipt.")}</Text> : null}
             <Btn title={plans ? $t("app.screens.Payments.see_the_plans", "See the plans") : $t("app.screens.Payments.see_my_plan", "See my plan")} style={{ marginTop: 14 }} onPress={() => (plans ? navigation.navigate('BackstagePass') : go('plan'))} /></Card>
-        : <Card style={ml?.card}>{rows.map(o => { const p = phaseOf(o); return <Row key={o.id} icon={p === 'paid' || p === 'part_back' ? 'check' : p === 'failed' || p === 'cancelled' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
-            sub={`${payShort(p, $t)}${o.testMode ? ` · ${$t('app.screens.Payments.test', 'test')}` : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />; })}</Card>}
+        : <Card style={ml?.card}>{rows.map(row)}<MoreRows path={ORDERS} first={d} read={r => r?.orders ?? []} row={row} /></Card>}
       {!sells && rows?.some(o => o.kind === 'product') ? <Btn small kind="ghost" icon="download" title={$t("app.screens.Money2.my_purchases", "My purchases")} onPress={() => navigation.navigate('Purchases')} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
       {rows?.length ? <Card style={{ marginTop: 8, ...(ml?.card ?? {}) }}><Text style={T.small}>{$t("app.screens.Payments.latest", "Latest:")} {rows[0].label}</Text><Steps motionKey="glow.order_status" steps={[$t('app.screens.Payments.st_started', 'Started'), $t('app.screens.Payments.st_paid', 'Paid'), $t('app.screens.Payments.st_done', 'Done')]} reached={wasPaid(phaseOf(rows[0])) ? 2 : 0} style={{ marginTop: 6 }} /></Card> : null}
     </Screen>

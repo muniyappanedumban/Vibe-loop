@@ -40,6 +40,8 @@ test('a line of Transactions: a refund that failed is not called "not paid", and
   const line = (phase?: string | null) => ({ id: 'or_7', state: 'pending', amount: 100, phase });
   assert.equal(lineWord(line('refund_failed'), t), 'Not sent back yet'); assert.equal(lineWord(line('refund_coming'), t), 'On its way back to you'); assert.equal(lineWord(line('utr'), t), 'Checking your UTR'); assert.equal(lineWord(line(null), t), null); assert.equal(lineWord(line('?'), t), null);
   assert.match(lineSay(line('refund_failed'), t, rs)!, /You need to do nothing/); assert.equal(lineSay(line('paid'), t, rs), null); assert.equal(lineSay({ ...line('failed'), amount: null }, t, rs), null);
+  // given back in full: the payment and the money that came back are two lines, with two words; without a line of its own (staff wrote it down) the payment says it
+  assert.equal(lineWord({ ...line('back'), state: 'paid' }, t), 'Paid, then given back'); assert.equal(lineWord(line('refund_sent'), t), 'Money given back'); assert.equal(lineWord({ ...line('back'), state: 'refunded' }, t), 'Money given back');
 });
 test('another UPI ID of ours can be chosen only while no number was sent: the server keeps the one the money went to', () => {
   assert.match(src('components/DirectPay.tsx'), /accounts\?\.length \?\? 0\) > 1 && !given\.utr \?/); assert.match(readFileSync(new URL('../../web/src/payments.tsx', import.meta.url), 'utf8'), /accounts\?\.length \?\? 0\) > 1 && !given\.utr &&/);

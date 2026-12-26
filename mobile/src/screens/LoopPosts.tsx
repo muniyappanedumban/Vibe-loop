@@ -1,9 +1,10 @@
 import type { IconName } from '../components/Icon';
+import { SmallPic } from '../components/SmallPic';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 // R155: posts people answer (HelpLoop, LoopMarket, FindBack, ReuseLoop). Server: loop_posts.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen, Segmented, useToast } from '../components/UI';
@@ -16,6 +17,7 @@ import { uploadMedia } from '../lib/uploads';
 import { CheckedByUs, TeacherDoor } from '../components/TeacherCheck';
 import { AlertCard, SESSION_MODULES } from './LoopSessions';
 import { mediaUri } from '../lib/mediaUri';
+import { num } from '../lib/locale';
 
 type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string; teacherChecked?: boolean };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };
@@ -24,11 +26,11 @@ type Options = { name: string; sides: Side[]; types: Record<string, string>; kin
 type List = { items: Line[]; next: string | null };
 
 const K = 'app.screens.LoopPosts.';
-const Photo = ({ url, h = 220, label }: { url: string; h?: number; label: string }) => <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line, marginBottom: 10 }} resizeMode="cover" accessibilityLabel={label} />;
+const Photo = ({ url, h = 220, label }: { url: string; h?: number; label: string }) => <SmallPic uri={mediaUri(url)!} side={h} style={{ height: h, borderRadius: 14, backgroundColor: C.line, marginBottom: 10 }} resizeMode="cover" accessibilityLabel={label} />;
 export const POST_MODULES: Record<string, string> = { helpLoop: 'HelpLoop', loopMarket: 'LoopMarket', findBack: 'FindBack', reuseLoop: 'ReuseLoop', loopServices: 'Loop Services', localLoop: 'LocalLoop', decisionHub: 'DecisionHub', splitNow: 'SplitNow', approveFlow: 'ApproveFlow' };
 const GLOW_ONLY = ['lifeSync', 'splitNow', 'approveFlow'];      // their Hush side is in the chat (LoopChat.tsx)
 const VOTES = 'decisionHub';
-const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const inr = (n: number) => `₹${num(n, 3)}`;
 const statusName = (s: Line['status']) => ({ review: $t(K + 'review', 'Waiting for approval'), open: $t(K + 'open', 'Open'), agreed: $t(K + 'agreed', 'Agreed'), done: $t(K + 'done', 'Done'), closed: $t(K + 'closed', 'Closed') })[s];
 const line = (p: Line) => [p.typeName, p.kind, p.area, p.price ? inr(p.price) : '', p.status === 'open' ? '' : statusName(p.status)].filter(Boolean).join(' · ');
 

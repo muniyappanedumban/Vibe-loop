@@ -7,7 +7,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Field, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
 import { FieldRow } from '../../components/FieldRow';
 import { Icon } from '../../components/Icon';
-import { inDigits, inr, validINPhone } from '../../lib/locale';
+import { inDigits, inr, validINPhone, clockTime } from '../../lib/locale';
 import { t as $t, useSwitch } from '../../lib/config';
 import { PhoneField } from '../../components/PhoneField';
 import { PaySheet } from '../../components/PaySheet';
@@ -140,7 +140,7 @@ function Placed({ o, navigation }: { o: Order & { pay?: Pay | null }; navigation
 }
 
 // Delivery slots: a row of days, then the times of that day in a compact grid (owner 19 Dec, grocery).
-const hm = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const hm = (t: number) => clockTime(new Date(t));
 const dayOf = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 function SlotPick({ slots, at, onPick }: { slots: { from: number; to: number }[] | null; at: number | null | undefined; onPick: (t: number) => void }) {
   const days = [...new Set((slots ?? []).map(x => dayOf(x.from)))]; const [day, setDay] = useState<number | null>(null); const d = day ?? (at ? dayOf(at) : days[0]);
@@ -149,6 +149,6 @@ function SlotPick({ slots, at, onPick }: { slots: { from: number; to: number }[]
   const today = dayOf(Date.now()), name = (t: number) => t === today ? $t('app.shop.today', 'Today') : t === today + 86_400_000 ? $t('app.shop.tomorrow', 'Tomorrow') : new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' });
   return <View style={{ gap: S.sm }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{days.map(t => <Chip key={t} label={name(t)} active={t === d} onPress={() => setDay(t)} />)}</View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{slots.filter(x => dayOf(x.from) === d).map(x => <Pressable key={x.from} accessibilityRole="button" accessibilityState={{ selected: at === x.from }} onPress={() => onPick(x.from)} style={{ width: '31.5%', paddingVertical: vsp(8), borderRadius: 12, alignItems: 'center', backgroundColor: at === x.from ? C.violet : C.violetSoft }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: at === x.from ? '#fff' : C.ink }}>{hm(x.from)}</Text></Pressable>)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{slots.filter(x => dayOf(x.from) === d).map(x => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={x.from} accessibilityRole="button" accessibilityState={{ selected: at === x.from }} onPress={() => onPick(x.from)} style={{ width: '31.5%', paddingVertical: vsp(8), borderRadius: 12, alignItems: 'center', backgroundColor: at === x.from ? C.violet : C.violetSoft }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: at === x.from ? '#fff' : C.ink }}>{hm(x.from)}</Text></Pressable>)}</View>
   </View>;
 }

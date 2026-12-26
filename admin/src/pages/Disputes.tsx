@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KIT, Who } from '../App';
 import { ApiError, ApprovalPending, api, useApi } from '../api';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Order = { id: string; userId: string; creatorId: string | null; kind: string; amount: number; currency: string; provider: string; providerRef: string | null; status: string; at: number };
 type Dispute = { id: string; provider: string; providerRef: string; orderId: string | null; amount: number; takenBack?: number | null; status: 'open' | 'unmatched' | 'won' | 'lost'; outcome?: 'won' | 'lost' | null; reason: string; at: number; history: { at: number; by: string; what: string }[]; dueAt?: number | null; proof?: { at: number; by: string; note: string }[] | null };
@@ -21,7 +22,7 @@ const NAME: Record<string, string> = { open: 'Open', unmatched: 'No order yet', 
 const waits = (d: Dispute) => d.outcome && (d.status === 'open' || d.status === 'unmatched');
 
 export function DisputesPage() {
-  const { Card, Pill, ApiErr } = KIT;
+  const { Card, Pill, ApiErr } = KIT; const first = useUrgentFirst('disputes'), open = (d: Dispute) => d.status === 'open' || d.status === 'unmatched';
   const [f, setF] = useState<(typeof FILTERS)[number]>('open'); const [sel, setSel] = useState<string | null>(null);
   const list = useApi<Dispute[]>(`/admin/money/disputes?status=${f}`); const me = useApi<{ perms: string[]; role: string }>('/admin/me/permissions');
   const canWrite = !!me.data && (me.data.role === 'owner' || me.data.perms.includes('finance.write'));
@@ -33,7 +34,7 @@ export function DisputesPage() {
       {me.error ? <ApiErr msg={me.error} off={me.off} retry={me.reload} /> : null}
       {list.error ? <ApiErr msg={list.error} off={list.off} retry={list.reload} /> : !list.data ? <p className="muted">Loading…</p> : !rows.length ? <p className="empty">{f === 'all' ? 'No disputes.' : `No disputes here: ${NAME[f].toLowerCase()}.`}</p> :
         <table><thead><tr><th>Dispute</th><th>Order</th><th className="num">Amount</th><th>Age</th><th>Status</th><th /></tr></thead><tbody>
-          {rows.map(d => <tr key={d.id}><td className="mono">{d.id}<br /><small className="muted">{d.reason}</small></td><td className="mono">{d.orderId ?? '—'}</td><td className="num">{d.amount ? rs(d.amount) : 'not given'}</td><td>{age(d.at)}</td>
+          {first(rows, d => open(d) && d.id).map(d => <tr key={d.id}><td><span className="mono">{d.id}</span><br /><small className="muted">{d.reason}</small>{open(d) ? <WorkLine q="disputes" id={d.id} at={d.at} label={`dispute ${d.id}`} /> : null}</td><td className="mono">{d.orderId ?? '—'}</td><td className="num">{d.amount ? rs(d.amount) : 'not given'}</td><td>{age(d.at)}</td>
             <td><Pill tone={d.status === 'won' ? 'green' : d.status === 'lost' ? 'gray' : waits(d) ? 'red' : 'amber'}>{NAME[d.status]}</Pill>{waits(d) ? <><br /><small>The bank decided: {d.outcome}. It waits for {d.status === 'unmatched' ? 'its order' : d.amount ? 'the order’s payment to be confirmed' : 'an amount'}.</small></> : null}</td>
             <td><button className="btn sm ghost" aria-label={`Open dispute ${d.id}`} onClick={() => setSel(d.id)}>Open</button></td></tr>)}
         </tbody></table>}

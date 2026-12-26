@@ -1,5 +1,6 @@
 /* Sends ONE approved payout. Shown only when the owner switched the screen on; that switch hides this screen, it doesn't block the API.
-   GET/PUT /admin/payouts/send-screen[?pid=], POST /admin/payouts/{id}/send. Never a list, never more than one. */
+   GET/PUT /admin/payouts/send-screen[?pid=], POST /admin/payouts/{id}/send, …/paid and …/failed. Never a list, never more than one.
+   Tax held back (payoutTax, OFF): the creator gets `net`, and `net` is what is typed, sent and compared; `amount` leaves their balance. */
 import { sure } from '../Ask';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
@@ -7,10 +8,12 @@ import { ApiError, ApprovalPending, api, useApi } from '../api';
 import { codeWord } from '../plainWords';
 
 type Prov = { name: string; configured: boolean; mode: 'test' | 'live' | null };
-type Info = { on: boolean; live: boolean; providers: Prov[]; payout?: { id: string; amount: number; status: string; creator: string; kyc: string; hold: { reason: string; by: string; at: number } | null; dispute: { id: string; amount: number; at: number } | null; waits: boolean;
+type Info = { on: boolean; live: boolean; providers: Prov[]; payout?: { id: string; amount: number; tax?: number; net?: number; status: string; creator: string; kyc: string; hold: { reason: string; by: string; at: number } | null; dispute: { id: string; amount: number; at: number } | null; waits: boolean;
   transfer: { provider: string; ref: string | null; status: string; error: string; sentBy: string; at: number; settledAt: number | null } | null } };
 const NAME: Record<string, string> = { razorpayx: 'RazorpayX', cashfreePayouts: 'Cashfree Payouts', sandbox: 'Sandbox (no money)' };
 const rs = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const sent = (p: { amount: number; net?: number }) => p.net ?? p.amount;
+const taxSay = (p: { amount: number; tax?: number }) => p.tax ? ` ${rs(p.tax)} of the ${rs(p.amount)} is tax (TDS) held back.` : '';
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' IST';
 
 type Live = { live: boolean; gateways: { name: string; set: boolean; webhookSet: boolean; mode: 'test' | 'live' | null; source: 'server' | 'admin' | null }[] };
@@ -55,24 +58,24 @@ function saysNo(e: unknown): { bad: boolean; text: string } | null {
 export function SendConfirm({ pid, provider, onOk }: { pid: string; provider: string; onOk: (ok: boolean) => void }) {
   const q = useApi<Info>(`/admin/payouts/send-screen?pid=${encodeURIComponent(pid)}`); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const p = q.data?.payout;
   const ready = !!p && !q.error && !p.waits && p.status === 'approved' && q.data!.providers.some(x => x.name === provider && x.configured && (x.mode !== 'live' || q.data!.live));
-  const good = ready && who.trim() === p!.creator && amountIs(amt, p!.amount);
+  const good = ready && who.trim() === p!.creator && amountIs(amt, sent(p!));
   useEffect(() => { onOk(good); return () => onOk(false); }, [good]);   // what is typed HERE and now: not on mount, not after leaving, not without the payout
   if (q.error) return <p role="alert">Couldn’t load this payout, so it can’t be approved here: {q.error} <button className="btn sm ghost" onClick={q.reload}>Try again</button></p>;
   if (!p) return <p className="muted">Loading the payout…</p>;
   const mode = q.data!.providers.find(x => x.name === provider && x.configured)?.mode;
-  return <div className="small"><p>Approving SENDS {rs(p.amount)} to {p.creator} with {NAME[provider] ?? provider} ({mode === 'live' ? 'LIVE: real money' : mode === 'test' ? 'test' : 'not set up now'}). The payout is {codeWord(p.status)}.</p>
+  return <div className="small"><p>Approving SENDS {rs(sent(p))} to {p.creator} with {NAME[provider] ?? provider} ({mode === 'live' ? 'LIVE: real money' : mode === 'test' ? 'test' : 'not set up now'}).{taxSay(p)} The payout is {codeWord(p.status)}.</p>
     {p.hold ? <p role="alert"><b>Payouts on hold: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by}).</b></p> : null}{p.dispute ? <p role="alert"><b>Open dispute {p.dispute.id}, since {when(p.dispute.at)}.</b></p> : null}
     <input aria-label={`Type the creator ${p.creator}`} placeholder={`Type ${p.creator}`} value={who} autoComplete="off" onChange={e => setWho(e.target.value)} />
-    <input aria-label="Type the amount in rupees" placeholder={`Type ${p.amount.toFixed(2)}`} inputMode="decimal" value={amt} autoComplete="off" onChange={e => setAmt(e.target.value)} />{!ready ? <p role="alert">{p.waits ? 'It can’t be sent: it waits until the hold and the dispute are over.' : p.status !== 'approved' ? `It can’t be sent: the payout is ${p.status}.` : 'This provider isn’t set up now, so it can’t be sent.'}</p> : null}</div>;
+    <input aria-label="Type the amount in rupees" placeholder={`Type ${sent(p).toFixed(2)}`} inputMode="decimal" value={amt} autoComplete="off" onChange={e => setAmt(e.target.value)} />{!ready ? <p role="alert">{p.waits ? 'It can’t be sent: it waits until the hold and the dispute are over.' : p.status !== 'approved' ? `It can’t be sent: the payout is ${p.status}.` : 'This provider isn’t set up now, so it can’t be sent.'}</p> : null}</div>;
 }
 const amountIs = (s: string, want: number) => /^\d{1,9}(\.\d{1,2})?$/.test(s.trim()) && Math.round(Number(s) * 100) === Math.round(want * 100);
 
 export function PayoutSend({ id, close, changed }: { id: string; close: () => void; changed: () => void }) {
   const { Card, ApiErr } = KIT; const q = useApi<Info>(`/admin/payouts/send-screen?pid=${encodeURIComponent(id)}`);
-  const [prov, setProv] = useState(''); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const [utr, setUtr] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ bad: boolean; text: string } | null>(null);
+  const [prov, setProv] = useState(''); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const [utr, setUtr] = useState(''); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ bad: boolean; text: string } | null>(null);
   if (q.error && !q.data) return <Card title={id}><ApiErr msg={q.error} off={q.off} retry={q.reload} /><button className="btn sm ghost" onClick={close}>Close</button></Card>;
   const p = q.data?.payout; if (!q.data || !p) return <Card title={id}><p className="muted">Loading…</p></Card>;
-  const sel = q.data.providers.find(x => x.name === prov); const okWho = who.trim() === p.creator; const okAmt = amountIs(amt, p.amount);
+  const sel = q.data.providers.find(x => x.name === prov); const okWho = who.trim() === p.creator; const okAmt = amountIs(amt, sent(p));
   const send = async () => { setBusy(true); setDone(null);
     try { const r = await api<{ status: string; ref?: string | null }>(`/admin/payouts/${encodeURIComponent(id)}/send`, { method: 'POST', body: { provider: prov } });
       setDone(r.status === 'paid' ? { bad: false, text: `Carried out: paid, reference ${r.ref ?? 'not given'}.` } : r.status === 'failed' ? { bad: true, text: 'Refused: the provider failed it. The amount is back in the creator’s balance.' } : { bad: false, text: `Handed to the provider, not paid yet (${r.status}). Its notice settles it.` }); }
@@ -83,10 +86,14 @@ export function PayoutSend({ id, close, changed }: { id: string; close: () => vo
     try { await api(`/admin/payouts/${encodeURIComponent(id)}/paid`, { method: 'POST', body: { reference: utr.trim() } }); setDone({ bad: false, text: 'Marked paid.' }); }
     catch (e) { setDone(e instanceof ApprovalPending ? { bad: false, text: `${e.message} Nothing is marked yet.` } : { bad: true, text: `Not marked: ${(e as Error).message}` }); }
     finally { setBusy(false); q.reload(); changed(); } };
+  const back = async () => { if (!await sure(`Put ${rs(p.amount)} back into the balance of ${p.creator}? ${p.status === 'paid' ? 'Do this only when the bank shows that the money came back.' : 'Do this only when nothing was sent.'}`)) return; setBusy(true); setDone(null);
+    try { await api(`/admin/payouts/${encodeURIComponent(id)}/failed`, { method: 'POST', body: { reason: why.trim() } }); setWhy(''); setDone({ bad: false, text: `Noted. ${rs(p.amount)} is back in the creator’s balance, and they were told why.` }); }
+    catch (e) { setDone(e instanceof ApprovalPending ? { bad: false, text: `${e.message} Nothing has changed yet.` } : { bad: true, text: `Not noted: ${(e as Error).message}` }); }
+    finally { setBusy(false); q.reload(); changed(); } };
   return <Card title={`Send payout ${p.id}`} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     {done ? <p role={done.bad ? 'alert' : 'status'} className={done.bad ? 'error' : ''}>{done.text}</p> : null}
     {q.error ? <ApiErr msg={q.error} off={q.off} retry={q.reload} /> : null}
-    <table><tbody><tr><td>Creator</td><td>{p.creator} · payout details {p.kyc}</td></tr><tr><td>Amount</td><td>{rs(p.amount)}</td></tr><tr><td>Status</td><td>{codeWord(p.status)}</td></tr>
+    <table><tbody><tr><td>Creator</td><td>{p.creator} · payout details {p.kyc}</td></tr><tr><td>Amount</td><td>{rs(p.amount)}</td></tr>{p.tax ? <><tr><td>Tax held back (TDS)</td><td>{rs(p.tax)}</td></tr><tr><td>To be sent</td><td><b>{rs(sent(p))}</b></td></tr></> : null}<tr><td>Status</td><td>{codeWord(p.status)}</td></tr>
       <tr><td>Hold</td><td>{p.hold ? <b>On hold: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</b> : 'none'}</td></tr>
       <tr><td>Open dispute</td><td>{p.dispute ? <b>{p.dispute.id}, {p.dispute.amount ? rs(p.dispute.amount / 100) : 'amount not given'}, since {when(p.dispute.at)}</b> : 'none'}</td></tr>
       <tr><td>Last send</td><td>{p.transfer ? `${NAME[p.transfer.provider] ?? p.transfer.provider} · ${p.transfer.status} · reference ${p.transfer.ref ?? 'none'} · by ${p.transfer.sentBy}, ${when(p.transfer.at)}${p.transfer.settledAt ? ` · settled ${when(p.transfer.settledAt)}` : ''}${p.transfer.error ? ` · ${p.transfer.error}` : ''}` : 'never sent'}</td></tr></tbody></table>
@@ -96,7 +103,10 @@ export function PayoutSend({ id, close, changed }: { id: string; close: () => vo
         {p.waits ? <p role="alert"><b>It waits.</b> While payouts are on hold or a dispute is open, the server sends nothing. The button comes back when that is over.</p> : p.dispute ? <p role="alert">The dispute is open, but two people ended its hold.</p> : null}
         <label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Send with<select value={prov} onChange={e => setProv(e.target.value)}><option value="">Choose</option>{q.data.providers.filter(x => x.configured).map(x => <option key={x.name} value={x.name}>{NAME[x.name] ?? x.name}, {x.mode === 'live' ? 'LIVE: real money' : 'test'}</option>)}</select></label>
         <label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Type the creator to confirm ({p.creator})<input value={who} autoComplete="off" onChange={e => setWho(e.target.value)} /></label>
-        <label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Type the amount in ₹ to confirm ({p.amount.toFixed(2)})<input inputMode="decimal" value={amt} autoComplete="off" onChange={e => setAmt(e.target.value)} /></label>
-        <button className="btn sm prism" disabled={busy || p.waits || (sel?.mode === 'live' && !q.data.live) || !sel || !okWho || !okAmt} aria-busy={busy} onClick={send}>{busy ? 'Sending…' : p.waits ? 'Waits' : !sel ? 'Choose a provider' : sel.mode === 'live' && !q.data.live ? 'Live payouts are off' : sel.mode === 'live' ? `Send ${rs(p.amount)} of real money` : 'Send (test)'}</button></>}
+        <label className="lbl" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>Type the amount in ₹ to confirm ({sent(p).toFixed(2)})<input inputMode="decimal" value={amt} autoComplete="off" onChange={e => setAmt(e.target.value)} /></label>
+        <button className="btn sm prism" disabled={busy || p.waits || (sel?.mode === 'live' && !q.data.live) || !sel || !okWho || !okAmt} aria-busy={busy} onClick={send}>{busy ? 'Sending…' : p.waits ? 'Waits' : !sel ? 'Choose a provider' : sel.mode === 'live' && !q.data.live ? 'Live payouts are off' : sel.mode === 'live' ? `Send ${rs(sent(p))} of real money` : 'Send (test)'}</button></>}
+    {p.status === 'approved' || p.status === 'paid' ? <details className="mt"><summary>{p.status === 'approved' ? 'Sent by hand, or it can’t be sent' : 'The money came back'}</summary><p className="small">This only notes what happened. It sends nothing.</p>
+      {p.status === 'approved' ? <div className="row wrap"><label className="lbl grow">The bank’s reference for the {rs(sent(p))} you sent yourself<input value={utr} maxLength={80} autoComplete="off" onChange={e => setUtr(e.target.value)} /></label><button className="btn sm" disabled={busy || utr.trim().length < 3} onClick={mark}>Note that it was paid</button></div> : null}
+      <div className="row wrap"><label className="lbl grow">What happened (the creator reads it)<input value={why} maxLength={150} onChange={e => setWhy(e.target.value)} /></label><button className="btn sm danger" disabled={busy || why.trim().length < 3} onClick={back}>Put it back in their balance</button></div></details> : null}
   </Card>;
 }

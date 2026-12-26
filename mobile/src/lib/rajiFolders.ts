@@ -1,8 +1,9 @@
 // RAJI folders and paper drafts: small pure helpers (tested).
+import { date } from './locale';
 export type PaperFacts = { kind: string | null; due: string | null; amount: number | null; text: string };
 /** The start of what a message, a post or an ad says: the kind, the last day and the first words of the paper. Long numbers (accounts, phones) stay out; the person adds what is right. */
 export function ideaOf(p: PaperFacts): string {
-  const day = p.due ? new Date(p.due + 'T09:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const day = p.due ? date(new Date(p.due + 'T09:00:00+05:30'), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const words = p.text.replace(/\S*\d[\d -]{6,}\d\S*/g, ' ').replace(/\s+/g, ' ').trim(); const cut = words.length > 400 ? words.slice(0, 400).replace(/\s\S*$/, '') + '…' : words;
   return [p.kind, day && `Last day: ${day}`, cut].filter(Boolean).join('. ').slice(0, 1200);
 }

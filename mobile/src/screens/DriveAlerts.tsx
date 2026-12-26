@@ -37,7 +37,7 @@ export function DriveAlerts({ route }: any) {
     } catch { setErr($t(K + 'no_fix', "Couldn't read your place. Try again outdoors.")); } finally { starting.current = false; } };
   useEffect(() => { here.current = open; if (!open) stop(); return () => { here.current = false; sub.current?.remove(); sub.current = null; stayAwake(false); }; }, [open]);      // leaving the page, also to a page on top of it, stops it
   return <Screen><Header title={$t(K + 'title', 'Drive alerts')} sub={$t(K + 'sub', 'Works while this page is open. The screen stays on.')} />
-    <Card><Text style={[T.h1, { textAlign: 'center' }]} accessibilityLabel={kmh == null ? 'Speed not known' : `${kmh} kilometres an hour`}>{kmh == null ? '--' : kmh}<Text style={T.small}> km/h</Text></Text>
+    <Card><Text style={[T.h1, { textAlign: 'center' }]} accessibilityLabel={kmh == null ? 'Speed not known' : `${kmh} kilometres an hour`}>{kmh == null ? '--' : kmh}<Text style={T.small}> {$t("app.screens.DriveAlerts.km_h", "km/h")}</Text></Text>
       {line ? <Text style={[T.h3, { textAlign: 'center', marginTop: S.sm, color: C.pink }]} accessibilityRole="alert">{line}</Text> : null}
       {on && noPts ? <Text style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{$t(K + 'no_points', "Road points can't load right now. The speed alert still works.")}</Text> : null}
       <Btn style={{ marginTop: S.md }} icon={on ? 'close' : 'pin'} kind={on ? 'ghost' : 'prism'} title={on ? $t(K + 'stop', 'Stop drive alerts') : $t(K + 'start', 'Start drive alerts')} onPress={on ? stop : start} />

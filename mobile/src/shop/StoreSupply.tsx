@@ -9,9 +9,10 @@ import { keep } from './storeApi';
 import { failed, wrap } from './storeKit';
 import { newKey, toCount } from './storeRules';
 import type { Problem, StoreOrder, Supplier, SupplyOrder } from './storeTypes';
+import { date } from '../lib/locale';
 
 const K = 'app.shop.supply.';
-const day = (at: number) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const day = (at: number) => date(new Date(at), { day: 'numeric', month: 'short' });
 
 export function SupplyPart({ id, show }: { id: string; show: (m: string, k?: any) => void }) {
   const on = useSwitch('shopSuppliers'); const [sup, setSup] = useState<Supplier[]>([]), [orders, setOrders] = useState<SupplyOrder[]>([]), [busy, setBusy] = useState(false);

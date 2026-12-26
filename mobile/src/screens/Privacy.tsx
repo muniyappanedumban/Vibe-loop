@@ -7,7 +7,7 @@ import { DetailsForm } from './Winners';
 import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
-import { dateTime } from '../lib/locale';
+import { dateTime, date } from '../lib/locale';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -32,7 +32,7 @@ function useLoad<X>(path: string): [X | null, string | null, () => void] {
   useFocusEffect(load);
   return [d, err, load];
 }
-const when = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function DeleteAccount({ navigation }: any) {
   const canDeactivate = useConfig(c => canServer(c.cfg, 'deactivate'));
@@ -187,7 +187,7 @@ export function AccountStanding({ navigation }: any) {
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
             <Ev motionKey="both.r72_shared_standing_status_settle" kind="rise" when={!d.suspended && !d.restrictedUntil}><Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : noGreen('#0D795C')}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}
-              sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
+              sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${dateTime(new Date(d.restrictedUntil), { day: 'numeric', month: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })} because of unusual activity.` : 'No actions against your account.'}
               right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} /></Ev>
           </Card>
           {d.limits ? <Card style={{ marginTop: S.sm }}>

@@ -6,6 +6,8 @@ import { Linking, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadError, LoadState, Screen, Tag, useToast } from '../components/UI';
 import { ApiError, call } from '../lib/api';
+import { useNewest } from '../lib/newest';
+import { flash } from '../lib/flash';
 import { LANG_NAMES, t as $t } from '../lib/config';
 import { hushShown } from '../lib/sides';
 import { pickEvidence } from '../screens/pro/Pro';
@@ -13,8 +15,8 @@ import { saveFile } from '../lib/savePng';
 import { actions, listingsPath, PRICE_WORD, routeLink, withoutStop, withStop, type LrCategory, type LrListing } from './learnRouteModel';
 
 function useGet<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<T>('GET', path).then(setData).catch((e: unknown) =>
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<T>('GET', path), setData, (e: unknown) =>
     setErr(e instanceof ApiError && e.status === 404 ? $t("app.learn.LearnRoute.not_available", "Learn Route isn’t available here yet.") : e instanceof ApiError ? e.message : $t("app.learn.LearnRoute.offline", "Couldn’t load. Check your connection."))); }, [path]);
   useEffect(load, [load]);
   return { data, err, load, wait: !!path && !data && !err };
@@ -83,9 +85,9 @@ function KeepButtons({ l }: { l: LrListing }) {
   const isSaved = !!saved.data?.items.some(x => x.id === l.id); const ids = plan.data?.stops.map(x => x.id) ?? []; const inPlan = ids.includes(l.id);
   return <>
     {saved.data ? <Btn small kind="ghost" title={isSaved ? $t("app.learn.LearnRoute.unsave", "Remove from saved") : $t("app.learn.LearnRoute.save", "Save")}
-      onPress={() => { call(isSaved ? 'DELETE' : 'PUT', `/learn-route/saved/${encodeURIComponent(l.id)}`).then(saved.load).catch(() => undefined); }} /> : null}
+      onPress={() => { call(isSaved ? 'DELETE' : 'PUT', `/learn-route/saved/${encodeURIComponent(l.id)}`).then(saved.load).catch((e: any) => flash(e?.message || $t('app.ux6.not_saved', 'Not saved. Try again.'), 'err')); }} /> : null}
     {plan.data && l.kind === 'physical' ? <Btn small kind="ghost" title={inPlan ? $t("app.learn.LearnRoute.remove_stop", "Remove from my route") : $t("app.learn.LearnRoute.add_stop", "Add to my route")}
-      onPress={() => { call('PUT', '/learn-route/plan', { stops: inPlan ? withoutStop(ids, l.id) : withStop(ids, l.id) }).then(plan.load).catch(() => undefined); }} /> : null}
+      onPress={() => { call('PUT', '/learn-route/plan', { stops: inPlan ? withoutStop(ids, l.id) : withStop(ids, l.id) }).then(plan.load).catch((e: any) => flash(e?.message || $t('app.ux6.not_saved', 'Not saved. Try again.'), 'err')); }} /> : null}
   </>;
 }
 

@@ -12,7 +12,7 @@ export function ReportFiles() {
   if (none) return null;
   const save = async (r: Report & { q: string }, fmt: string) => {
     setBusy(r.name + fmt); setMsg('');
-    try { await downloadCsv(`/admin/export/reports/${r.name}?${r.q ? r.q + '&' : ''}fmt=${fmt}`, `${r.name}.${fmt}`); setMsg(`${r.title}: saved.`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(''); }
+    try { const was = await downloadCsv(`/admin/export/reports/${r.name}?${r.q ? r.q + '&' : ''}fmt=${fmt}`, `${r.name}.${fmt}`); setMsg(was === 'later' ? `${r.title}: still being made. It will be under Files at the bottom.` : `${r.title}: saved.`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(''); }
   };
   return <div className="repfiles" onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
     <button className="btn sm ghost" aria-expanded={open} aria-controls="repfiles" onClick={() => setOpen(o => !o)}>Save as file</button>

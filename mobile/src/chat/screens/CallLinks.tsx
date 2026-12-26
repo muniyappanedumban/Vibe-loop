@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View, Text, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { chat, useChat } from '../useChat';
+import { PartEnd } from '../PartEnd';
 import { sayTo } from '../sayTo';
 import { useVaultView } from '../vault';
 import { shownChat } from '../../lib/vaultRules';
@@ -15,9 +16,10 @@ import { ChatIcon } from '../ChatIcon';
 import { CC } from '../theme';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, useCToast } from '../ui';
 import { call } from '../../lib/api';
+import { dateTime } from '../../lib/locale';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet, or the link has expired.' : e?.message ?? $t('app.chat.screens.CallLinks.something_went_wrong', 'Something went wrong'));
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export function CallLinks() {
   const [media, setMedia] = useState<'audio' | 'video'>('audio'); const [hours, setHours] = useState(24); const [uses, setUses] = useState(1);
@@ -49,7 +51,7 @@ export function CallLinks() {
         <Text selectable style={{ color: CC.teal, fontWeight: '700' }}>{made.url}</Text>
         <Text style={{ color: CC.inkSoft }}>{`${made.media === 'video' ? $t('app.chat.CallPlan.video', 'Video call') : $t('app.chat.CallPlan.voice', 'Voice call')} · ${$t('app.chat.screens.CallLinks.ends', 'ends')} ${when(made.expiresAt)}`}</Text>
         <CBtn icon="send" title={$t('app.chat.screens.CallLinks.send_hush', 'Send in Hush')} onPress={() => setTo(v => !v)} />
-        {to ? people.length ? people.map(f => <CRow key={f.id} lead={<CAvatar name={f.name} h={f.hue ?? 180} size={40} uri={f.avatar} />} title={f.name} sub={sent[f.id] === 'ok' ? $t('app.chat.screens.CallLinks.sent', 'Sent') : f.handle} onPress={() => give(f.id)} right={<ChatIcon name={sent[f.id] === 'ok' ? 'check' : 'send'} size={20} color={CC.teal} />} />) : <Text style={{ color: CC.inkSoft }}>{$t('app.chat.screens.Parity.call_add_first', 'Add people first, then you can call them.')}</Text> : null}
+        {to ? people.length ? people.map(f => <CRow key={f.id} lead={<CAvatar name={f.name} h={f.hue ?? 180} size={40} uri={f.avatar} />} title={f.name} sub={sent[f.id] === 'ok' ? $t('app.chat.screens.CallLinks.sent', 'Sent') : f.handle} onPress={() => give(f.id)} right={<ChatIcon name={sent[f.id] === 'ok' ? 'check' : 'send'} size={20} color={CC.teal} />} />) : <PartEnd part="friends" none={<Text style={{ color: CC.inkSoft }}>{$t('app.chat.screens.Parity.call_add_first', 'Add people first, then you can call them.')}</Text>} /> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}><CBtn style={{ flex: 1 }} kind="ghost" icon="link" title={$t('app.chat.screens.CallLinks.copy', 'Copy link')} onPress={copy} /><CBtn style={{ flex: 1 }} kind="ghost" icon="share" title={$t('app.chat.screens.CallLinks.share', 'Share')} onPress={() => { Share.share({ message: words(made.url) }).catch(() => {}); }} /></View>
       </CCard> : null}
       {rows?.length ? <CCard>{rows.map(r => <CRow key={r.id} icon={r.media === 'video' ? 'video' : 'phone'} title={`…${r.endsWith} · ${r.used}/${r.uses} used`} sub={`Ends ${when(r.expiresAt)}`}

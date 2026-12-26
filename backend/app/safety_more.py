@@ -1,8 +1,8 @@
 """Safety ideas (owner 21 Dec "all ok", preview DKUGhKpF), each behind its own switch, all OFF:
   proofKeeper  POST /reports/{rid}/shots {media:[ids]}   up to 5 of MY OWN uploaded pictures added to MY report; staff see them on the report.
                GET /admin/reports/{rid}/shots (staff, perm moderation)
-  safeWord     POST /me/sos {note}   the app sends this when the person types their own safe word (the word stays on the phone, the server
-               never reads chats for it). Their trusted contacts (trusted_contacts.py) get an urgent notice. At most one per 10 minutes.
+  safeWord     POST /me/sos {note, late}   the app sends this when the person types their own safe word (the word stays on the phone, the
+               server never reads chats for it). Their trusted contacts (trusted_contacts.py) are called as in SafeCircle; once in 10 minutes while it runs.
   fakeSignals  GET /admin/accounts/{uid}/signals (staff)   plain facts that often go with fake accounts: age of the account, picture or not,
                follows in the first day, open reports, posts. A guide for staff; nothing is decided or blocked by it."""
 import time
@@ -19,7 +19,7 @@ from .feature_registry import META as _META
 
 router = APIRouter(tags=["safety-more"])
 for _k, _risk in (("proofKeeper", "safety"), ("safeWord", "safety"), ("fakeSignals", "safety")):
-    _BASE["features"].setdefault(_k, False); _META[_k] = ("both", "vibeloop3", _risk, [])
+    _BASE["features"].setdefault(_k, False); _META[_k] = ("both", "vibeloop3", _risk, ["trustedContacts"] if _k == "safeWord" else [])
 MOD = perm("moderation")
 
 
@@ -46,27 +46,42 @@ def add_proof(rid: str, b: ProofIn, db: Session = Depends(get_db), u=Depends(cur
     db.commit(); return {"media": media}
 
 
+ENDING = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}      # the four kinds of picture an upload can be
+
 @router.get("/admin/reports/{rid}/shots")
 def see_proof(rid: str, db: Session = Depends(get_db), a=Depends(MOD)):
-    row = db.get(M.KV, ("report_proof", rid)); return {"media": row.value.get("media", []) if row else []}
+    """files: what to open with GET /admin/case-files/report/{rid}/{file} (media_cases.py). Staff with zones see only the reports of their zones, as on the report itself."""
+    from .staff_security import report_in_zones, staff_zones
+    if (z := staff_zones(db, a)) and not db.scalar(select(M.Report.id).where(M.Report.id == rid, report_in_zones(z))): raise HTTPException(404, "Report not found")
+    row = db.get(M.KV, ("report_proof", rid)); ids = row.value.get("media", []) if row else []
+    kind = {f.id: f.mime for f in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_(ids or [""])))}
+    return {"media": ids, "files": [f"{i}.{ENDING.get(kind[i], 'jpg')}" for i in ids if i in kind]}
 
 
 class SosIn(BaseModel):
-    note: str = Field(default="", max_length=140)
+    note: str = Field(default="", max_length=140); late: int = Field(default=0, ge=0, le=1500)      # late: minutes the alarm waited on the phone for a connection
 
+
+def _ago(n: int) -> str: return f"{n} minutes" if n < 120 else f"{round(n / 60)} hours"
 
 @router.post("/me/sos")
 def sos(b: SosIn, db: Session = Depends(get_db), u=Depends(current_user)):
-    _on(db, u, "safeWord")
-    last = db.get(M.KV, ("sos", u.id)); now = int(time.time() * 1000)
-    if last and now - last.value.get("at", 0) < 600_000: return {"sent": 0, "again": True}
-    t = db.get(M.KV, ("trusted", u.id)); ids = (t.value.get("ids") if t else []) or []
+    """SafeCircle's call (loop_help.call_out) to the trusted contacts: past quiet hours and Focus, tried again for an hour, and it can be ended there. Ended and used again, it goes out again."""
+    from .loop_help import AGAIN, call_out, running
+    from .trusted_contacts import trusted_of
+    _on(db, u, "safeWord"); db.get(M.User, u.id, with_for_update=True, populate_existing=True)      # two phones, or a try whose answer was lost: one alarm
+    old = running(db, u.id); last = db.get(M.KV, ("sos", u.id), populate_existing=True)
+    if old and last and last.value.get("id") == old.id and (old.answered_at or 0) > M.now_ms() - AGAIN: return {"sent": 0, "again": True, "id": old.id}
+    ids = trusted_of(db, u)
     if not ids: raise HTTPException(409, "Add trusted contacts first")
-    for c in ids:
-        db.add(M.Notice(user_id=c, kind="account", title=f"@{u.handle} may need help", body=(b.note.strip() or "They used their safe word. Try to reach them now."), route="Profile", params={"id": u.id}))
-    if last: last.value = {"at": now}
-    else: db.add(M.KV(ns="sos", key=u.id, value={"at": now}))
-    db.commit(); return {"sent": len(ids)}
+    if old:
+        from .loop_sessions import hidden_from
+        ids = list(dict.fromkeys([*ids, *(i for i in old.alerted or [] if i not in hidden_from(db, u, old.alerted))]))      # who was called before stays in it
+    late = f"They used their safe word {_ago(b.late)} ago. Their phone had no connection until now. Try to reach them now." if b.late > 1 else "They used their safe word. Try to reach them now."
+    c = call_out(db, u, ids, b.note.strip() or "Safe word", (f"{u.name[:60]} may need help", late)); at = {"at": M.now_ms(), "id": c.id}
+    if last: last.value = at
+    else: db.add(M.KV(ns="sos", key=u.id, value=at))
+    db.commit(); return {"sent": len(ids), "id": c.id}
 
 
 @router.get("/admin/accounts/{uid}/signals")

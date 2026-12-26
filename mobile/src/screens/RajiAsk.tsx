@@ -20,6 +20,7 @@ import { PlacesMap } from '../components/PlacesMap';
 import { recentWhy } from '../lib/push';
 import { openLinkSafely } from '../lib/linkSafety';
 import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink, placeLine, mapReach } from '../lib/raji';
+import { num } from '../lib/locale';
 
 const K = 'app.screens.RajiAsk.';
 export function RajiAsk({ navigation, route }: any) {
@@ -76,13 +77,14 @@ export function RajiAsk({ navigation, route }: any) {
                   {storeLinks(c).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>{storeLinks(c).map(l => <Btn key={l.label} small kind="ghost" title={l.label} onPress={() => openLinkSafely(l.url)} />)}</View> : null}
                 </View>) : null}
                 {t.a.kind === 'needPoint' ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" disabled={busy} title={$t(K + 'use_place', 'Use my place for this answer')} onPress={() => withPlace(t.q)} /> : null}
-                {t.a.kind === 'emergency' ? <>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{(t.a.numbers ?? []).map(n => <Btn key={n.n} small kind={n.n === '112' ? undefined : 'ghost'} icon="bell" title={`${n.n} · ${n.name}`} onPress={() => { Linking.openURL(`tel:${n.n}`).catch(() => {}); }} />)}</View>
+                {t.a.kind === 'emergency' || t.a.numbers?.length ? <>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{(t.a.numbers ?? []).map((n, j) => <Btn key={n.n} small kind={j ? 'ghost' : undefined} icon="bell" title={`${n.n} · ${n.name}`} onPress={() => { Linking.openURL(`tel:${n.n}`).catch(() => {}); }} />)}</View>
                   {[...(t.a.hospitals ?? []), ...(t.a.police ?? [])].map(p => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
                     <Text style={T.h3}>{p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{kmText(p.km)}</Text>
                     <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p.lat, lng: p.lng })} /></View>)}
                   {t.a.needPoint ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" disabled={busy} title={$t(K + 'use_place', 'Use my place for this answer')} onPress={() => withPlace(t.q)} /> : null}
-                  {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="shield" title={$t(K + 'emergency_page', 'Open the emergency page')} onPress={() => navigation.navigate('Emergency')} /> : null}</> : null}
+                  {t.a.kind === 'emergency' && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="shield" title={$t(K + 'emergency_page', 'Open the emergency page')} onPress={() => navigation.navigate('Emergency')} /> : null}
+                  {t.a.open === 'ContactSupport' ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t('app.screens.RjiAi.person', 'Get help from a person')} onPress={() => navigation.navigate('ContactSupport')} /> : null}</> : null}
                 {t.a.kind === 'directions' ? <>{[t.a.to, ...(t.a.others ?? [])].filter(Boolean).map((p, j) => <View key={p!.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
                     <Text style={T.h3}>{p!.name}</Text>{p!.km != null ? <Text style={[T.small, { color: C.inkSoft }]}>{kmText(p!.km)}</Text> : null}
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>
@@ -97,7 +99,7 @@ export function RajiAsk({ navigation, route }: any) {
                 {t.a.kind === 'pet' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
                   {t.a.level === 'vet' || t.a.verdict === 'never' ? <Btn small icon="pin" title={$t(K + 'find_vet', 'Find a vet on the map')} onPress={() => navigation.navigate('CityMap')} /> : null}
                   <Btn small kind="ghost" icon="heart" title={$t(K + 'open_pets', 'Open Pet Corner')} onPress={() => navigation.navigate('PetCorner')} /></View> : null}
-                {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${it.budget.toLocaleString('en-IN')}` : ''}</Text>)}
+                {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${num(it.budget, 3)}` : ''}</Text>)}
                   {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
                 {t.a.kind === 'app' && t.a.dated ? <RajiSources items={t.a.sources as any} agree={t.a.agree} /> : t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
                 {t.a.kind === 'make' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="image" title={$t(K + 'open_maker', 'Open the maker')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}

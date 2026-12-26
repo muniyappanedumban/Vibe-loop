@@ -7,6 +7,7 @@ import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
 import { Off } from '../TurnOn';
 import { AdRefund } from './AdRefund';
+import { CreditLine } from './CreditLine';
 import { sure } from '../Ask';
 import { AdWords, type AdWordsV } from './FreeAds';
 import { FestivalDates } from './FestivalDates';
@@ -19,11 +20,13 @@ import { AdsControls } from './AdsControls';   // owner decision 28 Nov: every a
 import { ReachStop } from './ReachStop';
 import { Calm } from '../calmView';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { Fresh } from '../Fresh';
 
-type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
-type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string; label?: string;
+type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; creditLimit?: number; creditTermsDays?: number; at: number };
+type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; at?: number; sentAt?: number | null; reviewNote: string; label?: string;
   seen?: string | null; post?: { text: string; media: string[] } | null; assignee?: string | null; firstApproval?: string | null };
-type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown>; words?: AdWordsV | null };
+type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown>; words?: AdWordsV | null; at?: number; sentAt?: number | null };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
 const sandbox = /staging|localhost|127\.0\.0\.1/.test(API_URL);
@@ -44,7 +47,7 @@ function AdFiles({ x, ok, set }: { x: Cr; ok: string[]; set: (l: string[]) => vo
 }
 
 export function AdsDesk() {
-  const { Card, Pill, Kpi } = KIT;
+  const { Card, Pill, Kpi } = KIT; const first = useUrgentFirst('ads'), firstFile = useUrgentFirst('adpictures');
   const [tab, setTab] = useState<'campaigns' | 'creatives' | 'advertisers'>('campaigns');
   const [cst, setCst] = useState('pending'); const [ast, setAst] = useState('pending');
   const cmps = useApi<Cmp[]>(`/admin/ad-review/queue?view=${cst}`);
@@ -67,7 +70,7 @@ export function AdsDesk() {
   return (
     <div className="grid">
       {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{perms.some(p => p === 'marketing' || p === 'marketing.write') ? <AdBundles /> : null}{fin ? <AdsControls /> : null}{fin ? <PlacesAds /> : null}{fin ? <AdsMoney write={perms.includes('finance.write')} /> : null}{perms.some(p => p.startsWith('moderation')) ? <AdViewDesk /> : null}{perms.some(p => p.startsWith('config')) ? <p className="muted small">The Business API has its own page: <a className="link" href="#/bizapi">Business API</a>.</p> : null}{fin ? <ShopAds /> : null}{perms.some(p => p.startsWith('marketing')) ? <FestivalDates /> : null}{perms.some(p => p.startsWith('marketing')) ? <><WebAdsCard can={perms.includes('marketing.write')} /><NextAdsCard can={perms.includes('marketing.write')} /><MarketingCard can={perms.includes('marketing.write')} /><SeasonTipsCard can={perms.includes('marketing.write')} /><AdsPlusCard can={perms.includes('marketing.write')} money={perms.some(p => p.startsWith('finance'))} /></> : null}
-      {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
+      {money ? <Card title="Ads revenue" extra={<div className="row"><Fresh r={all} />{sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}</div>}>
         <div className="kpis">
           <Kpi label={`Ad spend (${all.data!.length < 500 ? 'all' : 'newest 500'} campaigns)`} value={inr(totals.spend)} />
           <Kpi label="Impressions" value={totals.imp.toLocaleString('en-IN')} />
@@ -86,9 +89,9 @@ export function AdsDesk() {
             <span className="small muted">Empty: one person is enough.</span></div>
           {cmps.error ? <Off r={cmps} /> : !cmps.data?.length ? <p className="muted">Nothing here.</p> : (
             <table className="mt"><thead><tr><th>Campaign</th><th>Creative</th><th>Audience · placements</th><th>Budget</th><th>Delivery</th><th /></tr></thead>
-              <tbody>{cmps.data.map(c => (
+              <tbody>{first(cmps.data, c => c.status === 'pending' && c.id).map(c => (
                 <tr key={c.id}>
-                  <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.assignee ? <div className="small">Assigned to {c.assignee}</div> : null}{c.firstApproval ? <div className="small">First approval: {c.firstApproval}. A second person is needed.</div> : null}</td>
+                  <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.assignee ? <div className="small">Assigned to {c.assignee}</div> : null}{c.firstApproval ? <div className="small">First approval: {c.firstApproval}. A second person is needed.</div> : null}{c.status === 'pending' ? <WorkLine q="ads" taken id={c.id} at={c.sentAt ?? c.at} label={c.name} /> : null}</td>
                   <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div><AdWords w={c.creative as unknown as AdWordsV} />{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}{c.post ? <div className="small muted">Post: {c.post.text}{c.post.media.map(u => { const src = u.startsWith('/') ? API_URL + u : u, kind = /\.(mp4|mov|webm)(\?|$)/i.test(u) ? 'video' : /\.(jpe?g|png|gif|webp)(\?|$)/i.test(u) ? 'photo' : 'file'; return <div key={u}>{kind === 'video' ? <video src={src} controls preload="metadata" style={{ maxWidth: 240, maxHeight: 240 }} /> : kind === 'photo' ? <img src={src} alt="The post's photo" style={{ maxWidth: 240, maxHeight: 240 }} /> : null} <a href={src} target="_blank" rel="noreferrer">Open the {kind}</a></div>; })}</div> : null}</td>
                   <td className="small"><TargetChips t={c.targeting} /><br />{(c.placements ?? []).join(', ')}</td>
                   <td>{c.label ? c.label : c.budget === undefined ? '' : `${inr(c.spent)} / ${inr(c.budget)}`}</td>
@@ -122,9 +125,9 @@ export function AdsDesk() {
         </>) : tab === 'creatives' ? (
           crs.error ? <Off r={crs} /> : !crs.data?.creatives.length ? <p className="muted">No creatives waiting.</p> : (
             <table className="mt"><thead><tr><th>Creative</th><th>Media</th><th>Campaign</th><th /></tr></thead>
-              <tbody>{crs.data.creatives.map(x => (
+              <tbody>{firstFile(crs.data.creatives, x => x.id).map(x => (
                 <tr key={x.id}>
-                  <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><AdWords w={x.words} /><div className="small muted">{x.cta} → {x.url}</div></td>
+                  <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><AdWords w={x.words} /><div className="small muted">{x.cta} → {x.url}</div><WorkLine q="adpictures" id={x.id} at={x.sentAt ?? x.at} label={x.title} /></td>
                   <td><AdFiles x={x} ok={seen[x.id] ?? []} set={l => setSeen(o => ({ ...o, [x.id]: l }))} /></td>
                   <td className="small">{x.advertiser}<br />{x.campaign}<br /><TargetChips t={x.targeting} /></td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center' }}>{noteBox(x.id)}
@@ -145,7 +148,7 @@ export function AdsDesk() {
                     {a.status !== 'verified' ? <button className="btn sm prism" disabled={busy === a.id} onClick={() => run(a.id, () => api(`/admin/advertisers/${a.id}/verify`, { method: 'POST', body: { status: 'verified', note: note[a.id] ?? '' } }), 'Verified', advs.reload)}>Verify</button> : null}
                     {a.status === 'pending' ? <button className="btn sm ghost" disabled={busy === a.id || needNote(a.id)} onClick={() => run(a.id, () => api(`/admin/advertisers/${a.id}/verify`, { method: 'POST', body: { status: 'rejected', note: note[a.id] } }), 'Rejected', advs.reload)}>Reject</button> : null}
                     {a.status === 'verified' ? <button className="btn sm ghost" disabled={busy === a.id || needNote(a.id)} onClick={() => run(a.id, () => api(`/admin/advertisers/${a.id}/verify`, { method: 'POST', body: { status: 'suspended', note: note[a.id] } }), 'Suspended (live campaigns paused)', advs.reload)}>Suspend</button> : null}
-                  </div></td>
+                  </div>{a.status === 'verified' && a.creditLimit !== undefined ? <CreditLine a={a} done={advs.reload} /> : null}</td>
                 </tr>))}</tbody></table>)}
         </>)}
       </Card>

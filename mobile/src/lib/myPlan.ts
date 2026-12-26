@@ -1,3 +1,4 @@
+import { date } from './locale';
 /** What a person's plan says, in words. No imports (test/myPlan.test.ts). Here nothing renews by itself: every renewal is paid by the person. The one exception is a plan paid through Google Play (byPlay), which Google renews. */
 export type Sub = { id: string; planId: string; planName: string; period: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; pendingPlan: { id: string; name: string } | null; failedRenewals?: number; renewalOrderId?: string | null; renewal?: Renewal | null; entitlements?: { active: boolean; perks: string[] } };
 /** Newer server: what the next payment would be. null: it can't be renewed. Missing: an older server, then the plan's own price is shown. */
@@ -9,7 +10,7 @@ export const appOf = (p: { module?: string }): App => (p.module === 'glow' || p.
 export const appsOf = (ps: { module?: string }[]): App[] => (['glow', 'hush', 'both'] as const).filter(a => ps.some(p => appOf(p) === a));
 /** How many of these fall in this month, by the clock in India. */
 export const thisMonth = (times: number[], now: number): number => { const m = (t: number) => new Date(t + 19_800_000).toISOString().slice(0, 7); return times.filter(t => m(t) === m(now)).length; };
-export const day = (ms: number | null | undefined): string => { if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return 'an unknown date'; const d = new Date(ms); return Number.isNaN(d.getTime()) ? 'an unknown date' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }); };
+export const day = (ms: number | null | undefined): string => { if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return 'an unknown date'; const d = new Date(ms); return Number.isNaN(d.getTime()) ? 'an unknown date' : date(d, { day: 'numeric', month: 'long', year: 'numeric' }); };
 export const every = (p: string): string => { if (p === 'month' || p === 'week' || p === 'year') return `per ${p}`; if (p === 'once') return 'once, for good'; const m = /^([1-9]\d{0,3})d$/.exec(p ?? ''); return m ? (m[1] === '1' ? 'for 1 day' : `for ${m[1]} days`) : ''; };
 /** A trial ends without a charge: the server says so in its history, not in the plan. */
 export const isTrial = (history: { kind: string }[]): boolean => history.some(h => /^trial/.test(h.kind)) && !history.some(h => h.kind === 'renewed' || h.kind === 'renewal_link');

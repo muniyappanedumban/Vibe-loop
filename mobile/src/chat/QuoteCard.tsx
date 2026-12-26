@@ -23,7 +23,7 @@ export function QuoteCard({ id, me, text, ink, soft, accent }: { id: string; me:
     {q.status !== 'sent' ? <Text style={{ fontWeight: '700', color: accent }}>{q.status === 'accepted' ? $t('app.chat.QuoteCard.accepted', 'Accepted') : $t('app.chat.QuoteCard.declined', 'Declined')}</Text>
       : !q.open ? <Text style={{ color: soft }}>{$t('app.chat.QuoteCard.expired', 'Expired')}</Text>
       : !me ? <View style={{ flexDirection: 'row', gap: S.md }}>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => answer(true)}><Text style={{ fontWeight: '700', color: accent }}>{$t('app.chat.QuoteCard.accept', 'Accept')}</Text></Pressable>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => answer(false)}><Text style={{ color: soft }}>{$t('app.chat.QuoteCard.decline', 'Decline')}</Text></Pressable></View> : null}
+        <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" disabled={busy} onPress={() => answer(true)}><Text style={{ fontWeight: '700', color: accent }}>{$t('app.chat.QuoteCard.accept', 'Accept')}</Text></Pressable>
+        <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" disabled={busy} onPress={() => answer(false)}><Text style={{ color: soft }}>{$t('app.chat.QuoteCard.decline', 'Decline')}</Text></Pressable></View> : null}
   </View>;
 }

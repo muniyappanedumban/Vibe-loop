@@ -12,7 +12,7 @@ const ts = createRequire(import.meta.url)('typescript');
 const ROOT = path.join(import.meta.dirname, '..', 'src');
 const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.tsx') ? [path.join(d, e.name)] : []);
 const ICON = /^(Icon|ChatIcon|Svg|MarkOr|SkyGlyph|ShopIcon|VibeMoji|BubbleMoji|SpeakerIcon)$/, TALL = /^(Avatar|CAvatar|MoodAvatar|Toggle|CToggle|Btn|CBtn|IconBtn|CIconBtn|Chip|CChip|Switch|Tag)$/, BOX = /^(View|Pressable|PressScale|TouchableOpacity|Animated\.View|LinearGradient)$/;
-const crooked: string[] = [], pushes: string[] = [], byHand: string[] = [], hidden: string[] = [], twice: string[] = [];
+const crooked: string[] = [], floats: string[] = [], pushes: string[] = [], byHand: string[] = [], hidden: string[] = [], twice: string[] = [];
 
 for (const f of walk(ROOT)) {
   const text = fs.readFileSync(f, 'utf8'); if (!text.includes("'row'") && !text.includes('<MoModal')) continue; const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX); const name = path.relative(ROOT, f), named: Record<string, any> = {};
@@ -47,6 +47,7 @@ for (const f of walk(ROOT)) {
       if (/row/.test(st.flexDirection ?? '')) {
         const ks = kids(n), names = ks.map(tag), words = ks.filter(k => tag(k) === 'Text');
         if (!dim && !st.alignItems && words.length && names.some(x => ICON.test(x) || TALL.test(x))) crooked.push(`${name}:${at(n)}`);
+        if (!dim && /flex-start/.test(st.alignItems ?? '') && ks.length > 1 && names.some(x => /^(Icon|ChatIcon|SkyGlyph)$/.test(x))) floats.push(`${name}:${at(n)}`);
         if (ks.some(box) && names.some(x => /^(C?Btn|C?IconBtn|C?Chip)$/.test(x))) byHand.push(`${name}:${at(n)}`);
         if (!/wrap/.test(st.flexWrap ?? '') && ks.length > 1) for (const t of words) {
           unknown = false; const own = style(t); if (unknown || ['flex', 'flexShrink', 'width', 'maxWidth', 'minWidth', 'position'].some(k => k in own)) continue;
@@ -59,6 +60,7 @@ for (const f of walk(ROOT)) {
   }; visit(sf);
 }
 test('an icon or a button stands on one middle with the words beside it', () => assert.deepEqual(crooked, []));
+test('beside words of several lines the icon stands on the middle of the first line: <FirstLine of={letter size}> from components/Glyph', () => assert.deepEqual(floats, []));
 test('words in a row shrink before they push the rest off the screen', () => {
   // short by themselves: a count, a clock time
   const short = /reactionText\(|toFixed\(|E\.clock\(|rain_n|spanText\(/; assert.deepEqual(pushes.filter(x => !short.test(x)), []);

@@ -52,7 +52,10 @@ import { untouched } from '../lib/travel';
 import { Look360 } from '../components/Look360';
 import { LocationPicker, PickedPlace } from '../components/LocationPicker';
 import { useMediaTray, fromApiEdit } from '../lib/media';
-import { useFeature, useLimit, useDefaults, useConfig } from '../lib/config';
+import { useFeature, useLimit, useDefaults, useConfig, useSwitch } from '../lib/config';
+import { useEngineValues } from '../lib/socialEngines';
+import { MOVING, type Moving } from '../lib/movingWords';
+import { moveName } from '../components/MovingWords';
 import { useMyLockTiers } from '../lib/membersPosts'; import { offerMembers, editAudienceBody, membersLocked } from '../lib/membersPostsRules';
 import { Chosen, chosenBody, chosenOn, chosenStop, NOBODY } from '../lib/chosenRules'; import { ChosenOfPost, ChosenPicker } from '../components/ChosenPicker';
 import { Media } from '../components/Lens';
@@ -72,7 +75,8 @@ import { WorthAsk } from './GlowCreator';
 import { ThoughtLinks } from './GlowProfile';
 import { PostChapters } from '../components/PostChapters';
 import { PostPair } from '../components/PostPair';
-import { mediaChanged } from '../lib/postVersions';     // R187 §19 (bg vibeloop4)
+import { mediaChanged } from '../lib/postVersions';
+import { dateTime } from '../lib/locale';     // R187 §19 (bg vibeloop4)
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string; /** the cover of a video */ poster?: string };
 
@@ -177,7 +181,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
           {p.scheduled ? null : <ReelList pid={p.id} navigation={navigation} show={show} />}
-          {tplOn ? <Btn small kind="ghost" icon="palette" title={$t('app.screens.PostMedia.use_layout', 'Use this layout')} style={{ marginBottom: S.sm }} onPress={() => call<any>('GET', `/posts/${p.id}/template`).then(t => navigation.navigate('NewPost', { template: t })).catch(e => show(e?.message ?? 'Not available', 'err'))} /> : null}
+          {tplOn ? <Btn small kind="ghost" icon="palette" title={$t('app.screens.PostMedia.use_layout', 'Use this layout')} style={{ marginBottom: S.sm }} onPress={() => call<any>('GET', `/posts/${p.id}/layout`).then(t => navigation.navigate('NewPost', { template: t })).catch(e => show(e?.message ?? 'Not available', 'err'))} /> : null}
           {p.by === me || p.by === 'me' ? <PostKeywords pid={p.id} /> : null}
           <ThoughtLinks p={p} show={show} />
           <PhotoTags p={p} navigation={navigation} show={show} />
@@ -204,6 +208,7 @@ function PostDetailScreen({ navigation, route }: any) {
 function CaptionsCard({ postId }: { postId: string }) {
   const on = useFeature('autoCaptions'); const { ai } = useAi(); const off = ai.state !== 'on' && ai.state !== 'none'; const { toast, show } = useToast();
   const [d, setD] = useState<{ status: string; error?: string | null; captions: any[] } | null>(null); const [rows, setRows] = useState<{ text: string; at: string }[]>([]); const [busy, setBusy] = useState(false);
+  const moves = useSwitch('captionStyles'); const { capStyles } = useEngineValues('captionStyles'); const [kind, setKind] = useState<string | null>(null); const look = kind ?? d?.captions?.[0]?.style ?? 'clean';      // one style for all lines
   const edited = useRef(false); const [made, setMade] = useState<CapRow[] | null>(null); const now = useRef(rows); now.current = rows;
   const edit = (f: (x: CapRow[]) => CapRow[]) => { edited.current = true; setRows(f); };
   const load = () => call<any>('GET', `/posts/${postId}/captions`).then(r => { const t = tookCaptions(now.current, edited.current, r); setD(r); setRows(x => (edited.current ? x : t.rows)); setMade(t.made); }).catch(() => setD(lostAnswer));
@@ -211,7 +216,7 @@ function CaptionsCard({ postId }: { postId: string }) {
   useEffect(() => { load(); }, [postId]);
   useEffect(() => { if (!d || !['queued', 'running'].includes(d.status)) return; const t = setTimeout(load, 4000); return () => clearTimeout(t); }, [d]);   // every answer, also the same one: a waiting job is asked for until it is done
   const auto = () => { setBusy(true); call<any>('POST', `/posts/${postId}/captions/auto`).then(r => { setD(x => ({ ...(x ?? { captions: [] }), ...r })); if (r.status === 'unavailable') show(r.error, 'err'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
-  const save = () => { setBusy(true); call<any>('PUT', `/posts/${postId}/captions`, { captions: rows.filter(r => r.text.trim()).map(r => ({ text: r.text.trim(), at: Math.max(0, Number(r.at) || 0) })) })
+  const save = () => { setBusy(true); call<any>('PUT', `/posts/${postId}/captions`, { captions: rows.filter(r => r.text.trim()).map(r => ({ text: r.text.trim(), at: Math.max(0, Number(r.at) || 0), ...(moves ? { style: look } : {}) })) })
     .then(r => { edited.current = false; setMade(null); setRows(r.captions.map((c: any) => ({ text: c.text, at: String(c.at) }))); show('Captions saved'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   if (!d) return null;
   return (
@@ -226,6 +231,7 @@ function CaptionsCard({ postId }: { postId: string }) {
           <View style={{ flex: 1 }}><Field label={`Line ${i + 1}`} value={r.text} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} maxLength={80} /></View>
           <Btn small kind="ghost" iconOnly icon="close" title={$t('app.common.remove', 'Remove')} onPress={() => edit(x => x.filter((_, j) => j !== i))} />
         </FieldRow>))}
+      {moves && rows.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }} accessibilityRole="radiogroup" accessibilityLabel={$t('app.screens.PostMedia.cap_look', 'How the words come')}>{['clean', ...MOVING.filter(k => capStyles.includes(k))].map(k => <Chip key={k} active={look === k} label={k === 'clean' ? $t('app.screens.PostMedia.cap_plain', 'Plain') : moveName(k as Moving)} onPress={() => setKind(k)} />)}</View> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => edit(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
         <Btn small icon="check" title={busy ? 'Saving…' : 'Save captions'} disabled={busy} onPress={save} />
@@ -366,7 +372,7 @@ export function EditPost({ navigation, route }: any) {
   );
 }
 
-export const fmt = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const fmt = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Quick picks for a publish time (no native date picker needed). */
 export function schedulePresets(maxDays: number): { label: string; at: number }[] {

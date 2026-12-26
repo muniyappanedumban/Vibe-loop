@@ -20,7 +20,7 @@ export function TravelMore() {
   return <>
     {toastEl}
     {phr ? <Section title={$t('app.components.TravelMore.phrases', 'Language card')}><Card>
-      <Field label={$t('app.components.TravelMore.state', 'State')} value={state} onChangeText={setState} maxLength={40} placeholder="Tamil Nadu" />
+      <Field label={$t('app.components.TravelMore.state', 'State')} value={state} onChangeText={setState} maxLength={40} placeholder={$t("app.components.TravelMore.tamil_nadu", "Tamil Nadu")} />
       <Btn small title={$t('app.components.TravelMore.show', 'Show words')} disabled={!state.trim()} onPress={() => call<any>('GET', `/travel/phrases/${encodeURIComponent(state.trim())}`).then(r => setWords(r.phrases)).catch(err)} />
       {words?.length === 0 ? <Text style={T.small}>{$t('app.components.TravelMore.none', 'No words for this state yet.')}</Text> : null}
       {words?.map((w, i) => <Row key={i} icon="globe" title={`${w.en} — ${w.local}`} sub={w.say} />)}</Card></Section> : null}

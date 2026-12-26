@@ -10,9 +10,11 @@ import { call, online } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { APPLY_STATUS, canWithdraw, fromSaved, rewardLine, toSend, type Details } from '../lib/competitions';
 import { Ev } from '../lib/motionEvent';
+import { date } from '../lib/locale';
+import { count } from '../lib/plural';
 
 const useOn = (k: 'gameRewards' | 'internships') => useConfig(s => (s.cfg.features as Record<string, unknown>)[k] === true) && online();
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+const day = (t: number) => date(new Date(t), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Winners.off", "This isn't switched on right now.")}</Text></Screen>;
 
 export function GamePrizes() {
@@ -56,7 +58,7 @@ export function Internships() {
       {x.history.map((h, i) => <Text key={i} style={T.small}>{`${APPLY_STATUS[h.status] ?? h.status} · ${day(h.at)}`}</Text>)}{x.certificate ? <Text selectable style={[T.body, { marginTop: 4 }]}>{`Certificate ${x.certificate}`}</Text> : null}
       {canWithdraw(x.status) ? <Btn small kind="ghost" title={$t("app.screens.Winners.withdraw", "Withdraw")} disabled={busy} onPress={() => run('DELETE', `/me/internships/${encodeURIComponent(x.programme)}`)} /> : null}</Card>)}</Section> : a.err ? <LoadState err={a.err} onRetry={a.load} /> : null}
     {!p.d ? <LoadState loading={!p.err} err={p.err} onRetry={p.load} /> : !p.d.eligible ? <Text style={T.body}>{$t("app.screens.Winners.who", "Internships are for verified competition winners aged 18 or over.")}</Text>
-      : p.d.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{[x.partner, x.seats ? `${x.seats} ${x.seats === 1 ? 'place' : 'places'}` : '', `apply by ${day(x.closesAt)}`].filter(Boolean).join(' · ')}</Text>{x.about ? <Text style={[T.body, { marginTop: 4 }]}>{x.about}</Text> : null}
+      : p.d.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{[x.partner, x.seats ? count(x.seats, $t("app.screens.Winners.place_one", "place"), $t("app.screens.Winners.place_other", "places")) : '', `apply by ${day(x.closesAt)}`].filter(Boolean).join(' · ')}</Text>{x.about ? <Text style={[T.body, { marginTop: 4 }]}>{x.about}</Text> : null}
         {x.applied && x.applied !== 'withdrawn' ? <Ev motionKey="both.apply_sent" kind="pop" when={sent === x.id}><Text style={[T.small, { marginTop: S.sm }]}>{APPLY_STATUS[x.applied] ?? x.applied}</Text></Ev> : ask === x.id ? <><Row title={$t("app.screens.Winners.share", "Share my saved details with LoopVib staff for this")} right={<Toggle value={ok} onChange={setOk} label={$t("app.screens.Winners.share", "Share my saved details with LoopVib staff for this")} />} />
           <Btn small title={$t("app.screens.Winners.send", "Send application")} disabled={busy || !ok} onPress={() => run('POST', `/internships/${encodeURIComponent(x.id)}/apply`, { consent: true })} /></> : <Btn small title={$t("app.screens.Winners.apply", "Apply")} style={{ marginTop: S.sm }} onPress={() => { setAsk(x.id); setOk(false); }} />}</Card>)}
     {p.d?.eligible && !p.d.items.length ? <Text style={T.small}>{$t("app.screens.Winners.none", "No internships are open right now.")}</Text> : null}

@@ -54,6 +54,7 @@ export function EmojiKeyboardAdmin() {
         <p><Toggle label="Suggest while typing" on={tips} onClick={() => !busy && save({ tips: !tips })} /> {tips ? 'Suggestions on' : 'Suggestions off'}</p>
         <p className="muted small">Our emojis and icons for the words being typed, in English and Hindi. It is worked out on the phone; what people type isn't sent to us.</p>
         <p className="muted small">Single emojis can still be taken out in VibeMoji Vault.</p>
+        <p className="small">LoopVib's mood emoji, send effects and chat moods: <a href="#/chatmoods">Chat moods and effects</a></p>
       </>}
     </Card>
     <Card title="Your own suggestions">

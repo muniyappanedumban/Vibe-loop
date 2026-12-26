@@ -9,3 +9,13 @@ export const PAIRS = [['ink', 'bg', 4.5, 'Text on the background'], ['ink', 'sur
 export function checks(p: Pal5) {
   return PAIRS.map(([fg, bg, need, what]) => { const r = contrast(p[fg], bg === '#FFFFFF' ? bg : p[bg]); return { what, need, ratio: Math.floor(r * 10) / 10, ok: r >= need }; });   // rounded down: never shows 4.5 for a 4.46
 }
+/** A coloured ground for white words, made from a story's or a post's own hue: dark enough for every hue (yellow and green were 2.1 to 1). */
+export const hueGround = (hue: number | null | undefined): string => `hsl(${hue ?? 260}, 55%, 28%)`;
+const HEX = /^#[0-9a-f]{6}$/i;
+/** The same colour, only as much darker (on a light ground) or lighter (on a dark one) as small letters need: 4.5 to 1. A colour that is fine, or no plain #RRGGBB, stays. */
+export function readOn(fg: string, bg: string, need = 4.5): string {
+  if (!HEX.test(fg ?? '') || !HEX.test(bg ?? '')) return fg;
+  const to = contrast('#000000', bg) >= contrast('#FFFFFF', bg) ? 0 : 255, part = (i: number) => parseInt(fg.slice(i, i + 2), 16); let c = fg;
+  for (let k = 0.05; contrast(c, bg) < need && k <= 1.001; k += 0.05) c = '#' + [1, 3, 5].map(i => Math.round(part(i) + (to - part(i)) * k).toString(16).padStart(2, '0')).join('');
+  return c;
+}

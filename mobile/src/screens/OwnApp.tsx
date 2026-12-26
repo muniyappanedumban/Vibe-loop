@@ -43,7 +43,7 @@ function Codes({ a }: { a: OwnApp }) {
 function AddLink({ a, busy, run, done }: { a: OwnApp; busy: boolean; run: (fn: () => Promise<unknown>) => void; done: () => void }) {
   const [open, setOpen] = useState(false); const [url, setUrl] = useState('');
   return <Card style={{ ...gap, paddingVertical: open ? S.md : 4 }}><Row icon="link" title={$t('app.own.add_link', 'Follow an order here')} sub={$t('app.own.add_link_sub', 'Add the share link from {a}').replace('{a}', a.name)} onPress={() => setOpen(v => !v)} />
-    {open ? <><Field placeholder="https://" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} /><Btn small title={$t('app.own.add', 'Add to My orders')} disabled={busy || !/^https:\/\/\S{4,}$/.test(url.trim())} onPress={() => run(async () => { await ownApi.link(a.id, url.trim()); setUrl(''); setOpen(false); done(); })} /></> : null}</Card>;
+    {open ? <><Field placeholder={$t("app.screens.OwnApp.https", "https://")} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} /><Btn small title={$t('app.own.add', 'Add to My orders')} disabled={busy || !/^https:\/\/\S{4,}$/.test(url.trim())} onPress={() => run(async () => { await ownApi.link(a.id, url.trim()); setUrl(''); setOpen(false); done(); })} /></> : null}</Card>;
 }
 
 export const CODE: Record<string, string> = { dendo: 'food', nxaride: 'ride' };      // own_apps.CODE: what the list of orders and rides calls them; a later app stands there with its own id

@@ -218,6 +218,29 @@ def test_capsule_for_two(client, people, on, told):
     two = client.post(f"/capsule-pairs/{k}/here", headers=b).json(); assert two["state"] == "open" and [w["text"] for w in two["words"]] == ["I was so happy", "Me too"]
 
 
+def test_capsule_for_friends(client, people, on, told):
+    """The social engines, 26 Dec (features.capsuleGather, OFF): up to five, open when enough are there, or after a wait."""
+    a, b, c = people["usr_riya"], people["u1"], people["u2"]; friends("usr_riya", "u1"); friends("usr_riya", "u2"); friends("u1", "u2")
+    body = {"withId": "u1", "withIds": ["u2"], "need": 3, "way": "gather", "title": "Our summer", "text": "Best day", "openAt": M.now_ms()}
+    assert client.post("/me/capsule-pairs", headers=a, json=body).status_code == 422      # OFF: a capsule for two, with a day
+    on.add("capsuleGather")
+    assert client.post("/me/capsule-pairs", headers=a, json={**body, "need": 4}).status_code == 422
+    r = client.post("/me/capsule-pairs", headers=a, json=body); assert r.status_code == 200, r.text; k = r.json()["id"]
+    see = lambda h: next(x for x in client.get("/me/capsule-pairs", headers=h).json()["items"] if x["id"] == k); press = lambda h: client.post(f"/capsule-pairs/{k}/here", headers=h)
+    assert see(c)["state"] == "asked" and "Best day" not in client.get("/me/capsule-pairs", headers=c).text and press(c).status_code == 409
+    for h, t in ((b, "Mine too"), (c, "")): assert client.post(f"/capsule-pairs/{k}/answer", headers=h, json={"yes": True, "text": t}).status_code == 200
+    assert client.post(f"/capsule-pairs/{k}/answer", headers=b, json={"yes": True}).status_code == 409
+    assert press(a).json()["state"] == "closed" and press(b).json()["state"] == "closed"; assert [p["here"] for p in see(c)["people"]] == [True, True, False]
+    last = press(c).json(); assert last["state"] == "open" and [w["text"] for w in last["words"]] == ["Best day", "Mine too"]
+    w = client.post("/me/capsule-pairs", headers=a, json={**body, "way": "wait", "need": 2, "openAt": M.now_ms() + 2 * N.HOUR}).json()["id"]; client.post(f"/capsule-pairs/{w}/answer", headers=b, json={"yes": True})
+    with SessionLocal() as db: x = db.get(M.KV, ("cappair", w)); x.value = {**x.value, "openAt": M.now_ms() - 5}; db.commit()
+    assert next(x for x in client.get("/me/capsule-pairs", headers=b).json()["items"] if x["id"] == w)["state"] == "open"
+    assert client.delete(f"/capsule-pairs/{k}", headers=c).status_code == 200 and client.get("/me/capsule-pairs", headers=a).text.count("Our summer") == 2      # c only leaves it
+    with SessionLocal() as db:
+        from app.pairs_more import forget
+        assert "u2" not in str(db.get(M.KV, ("cappair", k)).value); forget(db, "usr_riya"); db.commit(); assert db.get(M.KV, ("cappair", k)) is None
+
+
 # ---------------------------------------------------------------- 5, 6, 13, 14, 15, 17
 def _post(i="v1", by="usr_riya", **k):
     with SessionLocal() as db: db.add(M.Post(id=i, author_id=by, kind="thought", text=k.pop("text", "New cotton sarees today"), **k)); db.commit()
@@ -242,6 +265,7 @@ def test_captions_checked_one_by_one(client, people, on, monkeypatch):
     p, r = _post(), people["usr_riya"]; assert client.post(f"/posts/{p}/captions/draft", headers=r, json={"langs": ["ta"]}).status_code == 503      # no engine here: said, not hidden
     from app import local_ai
     monkeypatch.setattr(local_ai, "translate_text", lambda t, l, source="auto": {"text": f"{l}:{t}"}); d = client.post(f"/posts/{p}/captions/draft", headers=r, json={"langs": ["ta", "hi"]}).json()
+    assert [x["lang"] for x in client.get(f"/posts/{p}/caption-langs", headers=r).json()["items"] if x["draft"]] == ["ta", "hi"] and client.get(f"/posts/{p}/caption-langs", headers=people["u1"]).status_code == 404      # what the page reads first
     assert [x["draft"] for x in d["items"][:2]] == [True, True]; from app.post_extras import shown
     def seen():
         with SessionLocal() as db: u = db.get(M.User, "u1"); u.settings = {**(u.settings or {}), "lang": "ta"}; db.commit(); return shown(db, u, db.get(M.Post, p), db.get(M.KV, ("postx", p)).value).get("captionShown")

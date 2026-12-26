@@ -6,6 +6,9 @@ import { KIT } from '../App';
 import { keyInWords } from '../plainWords';
 import { useApi } from '../api';
 import { Off } from '../TurnOn';
+import { SavedFilterBar } from './SavedFilterBar';
+import { Fresh } from '../Fresh';
+import { PageActions } from '../PageHead';
 
 /** What each number means, in words (the server's own notes are for developers: routes_reach_overview.py DEFINITIONS). */
 const DEF: Record<string, [string, string]> = { impressions: ['Times shown', 'How often an ad was seen. The same person counts once an hour for one ad.'], uniqueReach: ['People reached', 'How many different people saw it at least once.'], clicks: ['Clicks', 'The same person counts once a day for one ad.'], ctr: ['Click rate', 'Of 100 times shown, how often somebody clicked.'],
@@ -34,7 +37,7 @@ export function ReachOverview() {
   const download = () => { const u = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv' })); const a = document.createElement('a'); a.href = u; a.download = `vibe-reach-${days}d.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
   return (
     <div className="grid">
-      <Card title="Vibe Reach" extra={<select aria-label="Window" value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map(x => <option key={x} value={x}>Last {x} days</option>)}</select>}>
+      <Card title="Vibe Reach" extra={<div className="row"><Fresh r={d} /><select aria-label="Window" value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map(x => <option key={x} value={x}>Last {x} days</option>)}</select></div>}>
         <div className="kpis">
           <Kpi label="Ad revenue (delivered)" value={inr(o.totals.adRevenue)} sub="GST-inclusive, before refunds" />
           <Kpi label="Ad impressions" value={n(o.totals.adImpressions)} sub={`CTR ${pct(o.totals.adCtr)}`} />
@@ -46,7 +49,8 @@ export function ReachOverview() {
       <Card title="All campaigns" extra={<div className="row">
         {(['all', 'adworks', 'promotion', 'notify'] as const).map(s => <button key={s} className={'btn sm ' + (sys === s ? 'prism' : 'ghost')} aria-pressed={sys === s} onClick={() => setSys(s)}>{s === 'all' ? 'All' : s === 'adworks' ? 'Paid ads' : s === 'promotion' ? 'Promotions' : 'Notifications'}</button>)}
         <input aria-label="Search campaigns" placeholder="Search name or brand" value={q} onChange={e => setQ(e.target.value)} />
-        <button className="btn sm ghost" onClick={download}>Export CSV</button></div>}>
+        <PageActions><button className="btn sm ghost" onClick={download}>Export CSV</button></PageActions></div>}>
+        <SavedFilterBar table="reach" f={{ kind: [sys, v => setSys(v as typeof sys), 'all'], days: [String(days), v => setDays(Number(v)), '30'] }} />
         {rows.length ? <div className="table-wrap"><table>
           <thead><tr><th scope="col">Campaign</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Impr.</th><th scope="col">Unique reach</th><th scope="col">Clicks</th><th scope="col">CTR</th><th scope="col">Dismiss / skip</th><th scope="col">Watch time</th><th scope="col">Revenue</th></tr></thead>
           <tbody>{rows.map(r => <tr key={r.system + r.id}>

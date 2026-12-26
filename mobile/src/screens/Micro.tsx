@@ -37,12 +37,14 @@ import { confirm } from '../lib/dialog';
 import { FieldRow } from '../components/FieldRow';
 import { useSession } from '../lib/api';
 import { CommentToGroup } from '../components/FoundParts';
+import { useNewest } from '../lib/newest';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { Media } from '../components/Lens';
 import { mediaUri } from '../lib/mediaUri';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { call, online } from '../lib/api';
+import { MoreRows } from '../components/ShowMore';
 import { arrived, retryId } from '../lib/retryId';
 import { scope } from '../lib/accountScope';
 import { pictureLabel } from '../lib/pictureLabel';
@@ -84,7 +86,7 @@ export function Comments({ route, navigation }: any) {
   // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
   // R95 @mention suggestions (features.mentionSuggest, OFF): people from /search/v2 while typing "@name".
   const mentionOn = useConfig(c => (c.cfg.features as any).mentionSuggest === true); const mq = mentionOn ? mentionQuery(txt) : null; const [ment, setMent] = useState<any[]>([]);
-  useEffect(() => { if (!mentionOn || !mq || !online()) { setMent([]); return; } const t = setTimeout(() => call<any>('GET', `/search/v2?q=${encodeURIComponent(mq)}&type=people&limit=5`).then(r => setMent((r?.people ?? []).filter((p: any) => p?.handle).slice(0, 5))).catch(() => setMent([])), 250); return () => clearTimeout(t); }, [mq, mentionOn]);
+  const askNames = useNewest(); useEffect(() => { if (!mentionOn || !mq || !online()) { askNames(Promise.resolve([]), setMent); return; } const t = setTimeout(() => askNames(call<any>('GET', `/search/v2?q=${encodeURIComponent(mq)}&type=people&limit=5`), r => setMent((r?.people ?? []).filter((p: any) => p?.handle).slice(0, 5)), () => setMent([])), 250); return () => clearTimeout(t); }, [mq, mentionOn]);
   const foldOn = useConfig(c => (c.cfg.features as any).commentThreads === true); const [openT, setOpenT] = useState<Record<string, boolean>>({});
   const cGifs = useSwitch('commentGifs'), gifLib = useSwitch('gifLibrary'), gifOn = cGifs && gifLib; const [gifOpen, setGifOpen] = useState(false); const vidOn = useSwitch('commentVideoAnswer'); const [ansFor, setAnsFor] = useState<Cm | null>(null);   // owner 15 Dec (OFF)
   const richOn = useFeature('richReplies'); const [mojiOpen, setMojiOpen] = useState(false); const [busyPhoto, setBusyPhoto] = useState(false);
@@ -133,7 +135,7 @@ export function Comments({ route, navigation }: any) {
         <Mo motionKey="glow.r72_glow_feed_comment_pin_slide_top" trigger={!!c.pinned}>{c.pinned ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.pinned_by_author", "PINNED BY AUTHOR")}</Text></View> : null}</Mo>
         <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}{c.editedAt ? ' · edited' : ''}</Text></Text>
         <Mo motionKey="glow.r72_glow_feed_creator_heart_badge" trigger={!!(heartOn && c.creatorHeart)}>{heartOn && c.creatorHeart ? (() => { const a = typeof postBy === 'string' ? creator(postBy) : null; return <View accessibilityLabel={$t("app.screens.Micro.loved_by_the_creator", "Loved by the creator")} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><Avatar name={a?.name ?? '?'} hue={a?.hue ?? 200} size={16} uri={(a as any)?.avatar} /><Icon name="heart" size={12} color={C.danger} /><Text style={[T.tiny, { color: C.danger }]}>{$t("app.screens.Micro.creator", "Creator")}</Text></View>; })() : null}</Mo>
-        {pics.length && !pic && (c as any).slide ? <Pressable onPress={() => setPic((c as any).slide)} accessibilityRole="button" hitSlop={8}><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.on_photo", "About photo")} {(c as any).slide}</Text></Pressable> : null}
+        {pics.length && !pic && (c as any).slide ? <Pressable onPress={() => setPic((c as any).slide)} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.on_photo", "About photo")} {(c as any).slide}</Text></Pressable> : null}
         {child && byId(c.replyTo) ? <Text style={[T.small, { color: C.violet }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>↳ {(byId(c.replyTo)!.user ?? creator(byId(c.replyTo)!.by))?.handle ?? ''}</Text> : null}
         {stk ? <VibeMoji id={stk.id} size={44} /> : c.text ? <Folded folded={(c as any).folded} style={{ marginTop: 2, lineHeight: 20, ...(sky ? { color: sky.c.ink } : null) }}><MojiInline s={c.text} /></Folded> : null}
         {c.moji ? <View style={{ marginTop: 4 }}><VibeMoji id={c.moji} size={56} /></View> : null}
@@ -166,7 +168,7 @@ export function Comments({ route, navigation }: any) {
       {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: vsp(10), marginTop: S.sm }}>
         <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
-        <Pressable accessibilityRole="button" onPress={reset} accessibilityLabel={$t("app.screens.Micro.cancel", "Cancel")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
+        <Pressable hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityRole="button" onPress={reset} accessibilityLabel={$t("app.screens.Micro.cancel", "Cancel")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" f={mf} onPick={m => send(stickerToken('vibe', m))} />
       {tapOn && !commentsOff && !editing && !txt ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>{quickPicks().slice(0, 5).map(x => <Pressable key={x.key} onPress={() => send(stickerToken('vibe', x.id))} accessibilityRole="button" accessibilityLabel={$t('app.screens.Micro.answer_with', 'Answer with {name}').replace('{name}', x.label)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><VibeMoji id={x.id} size={32} /></Pressable>)}</View> : null}
       {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
@@ -184,15 +186,16 @@ export function Comments({ route, navigation }: any) {
 }
 
 export function LoveTrail({ navigation }: any) {
-  const [items, setItems] = useState<any[]>([]); const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
-  const load = () => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); call<any>('GET', '/me/likes').then(r => { setItems(Array.isArray(r) ? r : r.items ?? []); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your Love Trail'); setPhase('err'); }); };
+  const [d, setD] = useState<any>(null); const items: any[] = Array.isArray(d) ? d : d?.items ?? []; const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
+  const load = () => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); call<any>('GET', '/me/likes').then(r => { setD(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your Love Trail'); setPhase('err'); }); };
   usePulled(() => load());
   useEffect(load, []);
+  const cell = (p: any) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={pictureOf(p)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>;
   return (
     <Screen>
       <Header title={$t("app.screens.Micro.love_trail", "Love Trail")} sub={$t("app.screens.Micro.everything_you_reacted_to_private_to_you", "Everything you reacted to — private to you")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {items.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={pictureOf(p)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>)}
+        {items.map(cell)}<MoreRows path="/me/likes" first={d} row={cell} />
       </View>
       <LoadState offline={phase === 'offline'} loading={phase === 'loading'} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !items.length ? "React to posts and they'll show up here." : null} />
     </Screen>

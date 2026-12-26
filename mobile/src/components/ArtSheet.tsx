@@ -7,7 +7,8 @@ import { ArtStage, How, Pic, makeArt, openPic, secondOf } from '../lib/artStage'
 import { artOf } from '../lib/photoArt';
 import { t as $t } from '../lib/config';
 import { pickMedia } from '../lib/media';
-import { MoModal, useStillFor } from '../lib/motion';
+import { MoModal } from '../lib/motion';
+import { useEngineRun } from '../lib/engineRun';
 import { letGo, swiped } from '../lib/newLooks';
 import { S, vfs } from '../theme/tokens';
 import { SlideBar } from './SlideBar';
@@ -18,7 +19,7 @@ export const howFor = (i: ArtItem): How => ({ id: i.key, amt: i.amt ?? 1, v: i.v
 
 export function ArtSheet({ pic, list, start, onClose, onUse }: { pic: Pic; list: ArtItem[]; start: How; onClose: () => void; onUse: (p: Pic) => void }) {
   const GLView = useMemo(() => { try { return require('expo-gl').GLView; } catch { return null; } }, []);
-  const still = useStillFor('glow.filter_swipe'); const ins = useSafeAreaInsets(); const win = useWindowDimensions(); const free = useMemo(() => list.filter(i => !i.locked), [list]); const keys = useMemo(() => free.map(i => i.key), [free]);
+  const { still, gap } = useEngineRun('artFilters'); const ins = useSafeAreaInsets(); const win = useWindowDimensions(); const free = useMemo(() => list.filter(i => !i.locked), [list]); const keys = useMemo(() => free.map(i => i.key), [free]);
   const [how, setHow] = useState<How>(start); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const x = artOf(how.id); const item = free.find(i => i.key === how.id);
   // the picture: as large as fits above the controls; drawn with at most about 900 points across, so the moving ones stay smooth on a small phone
   const room = { w: win.width - S.lg * 2, h: Math.max(220, win.height - ins.top - ins.bottom - 350) }; const k = Math.min(room.w / pic.w, room.h / pic.h); const W = Math.round(pic.w * k), H = Math.round(pic.h * k); const less = Math.min(1, 900 / (Math.max(W, H) * PixelRatio.get()));
@@ -31,8 +32,8 @@ export function ArtSheet({ pic, list, start, onClose, onUse }: { pic: Pic; list:
       gl.endFrameEXP?.(); } catch (e: any) { setErr(e?.message ?? $t(K + 'cant', 'This filter could not be drawn on this phone')); } }, [st, forId]);
   const pickId = (id: string) => { st.kept[st.how.id] = st.how; const h = forId(id); st.how = h; setHow(h); setErr(null); };
   // the moving ones: about 30 times a second, and only while nothing else moves
-  useEffect(() => { let last = 0; let on = true; const loop = (at: number) => { if (!on) return; if (!st.busy && !st.next && artOf(st.how.id)?.moves && at - last > 32) { st.t += Math.min(0.1, last ? (at - last) / 1000 : 0); last = at; draw(); } st.raf = requestAnimationFrame(loop); };
-    if (!still) st.raf = requestAnimationFrame(loop); return () => { on = false; cancelAnimationFrame(st.raf); }; }, [still, draw, st]);
+  useEffect(() => { let last = 0; let on = true; const loop = (at: number) => { if (!on) return; if (!st.busy && !st.next && artOf(st.how.id)?.moves && at - last > gap(32)) { st.t += Math.min(0.1, last ? (at - last) / 1000 : 0); last = at; draw(); } st.raf = requestAnimationFrame(loop); };
+    if (!still) st.raf = requestAnimationFrame(loop); return () => { on = false; cancelAnimationFrame(st.raf); }; }, [still, gap, draw, st]);
   useEffect(() => { draw(); const n = setTimeout(() => { try { for (const d of [1, -1] as const) st.stage?.ready(swiped(keys, st.how.id, d), ''); } catch { /* said when it is drawn */ } }, 250); return () => clearTimeout(n); }, [how, draw, keys, st]);
   useEffect(() => { let on = true; if (!st.stage) return; if (!how.second) { st.stage.two(null); draw(); return; } secondOf(how.second).then(m => { if (on) { st.stage?.two(m); draw(); } }).catch(e => setErr(e?.message ?? null)); return () => { on = false; }; }, [how.second, draw, st]);
   const begin = async (gl: any) => { try { const src = await openPic(pic.uri); st.gl = gl; st.stage = new ArtStage(gl, src); if (st.how.second) st.stage.two(await secondOf(st.how.second)); draw(); } catch (e: any) { setErr(e?.message ?? $t(K + 'cant', 'This filter could not be drawn on this phone')); } };
@@ -48,12 +49,12 @@ export function ArtSheet({ pic, list, start, onClose, onUse }: { pic: Pic; list:
   const other = async () => { try { const f = await pickMedia('gallery', 'images'); if (f?.width && f.height) setHow(h => ({ ...h, second: { uri: f.uri, w: f.width!, h: f.height! } })); } catch (e: any) { setErr(e?.message ?? null); } };
   const word = (s: string) => ({ color: '#fff', fontSize: vfs(s === 'big' ? 20 : 13), fontWeight: (s === 'big' ? '800' : '500') as '800' | '500' });
   if (!x || !item) return null;
-  return <MoModal visible animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen"><View style={{ flex: 1, backgroundColor: '#0E0B14', paddingTop: ins.top + S.xs, paddingBottom: ins.bottom + S.sm }}>
+  return <MoModal visible typed animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen"><View style={{ flex: 1, backgroundColor: '#0E0B14', paddingTop: ins.top + S.xs, paddingBottom: ins.bottom + S.sm }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: S.lg }}>
       <Pressable onPress={onClose} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={word('small')}>{$t(K + 'cancel', 'Cancel')}</Text></Pressable>
       <Pressable onPress={use} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} style={{ minHeight: 44, minWidth: 84, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: S.lg }}>{busy ? <ActivityIndicator color="#0E0B14" /> : <Text style={{ fontWeight: '800', color: '#0E0B14', fontSize: vfs(14) }}>{$t(K + 'use', 'Use')}</Text>}</Pressable>
     </View>
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <View {...pan.panHandlers} style={{ width: W, height: H, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1D1826' }} accessible accessibilityRole="adjustable" accessibilityLabel={`${item.name}. ${x.does}`} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => pickId(swiped(keys, how.id, e.nativeEvent.actionName === 'increment' ? 1 : -1))}>
         {GLView ? <GLView pointerEvents="none" onContextCreate={begin} style={{ width: W * less, height: H * less, transform: [{ translateX: (W - W * less) / 2 }, { translateY: (H - H * less) / 2 }, { scale: 1 / less }] }} /> : null}</View>
     </View>

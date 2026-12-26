@@ -18,6 +18,9 @@ import { mojiMatches, MOOD_HI } from '../lib/mojiSearch';
 import { deleteBefore, insertAt, mojiToText, parseMoji, type MojiPack } from '../lib/mojiText';
 import { fromKey, keyOf, packOrder } from '../lib/mojiKeyRules';
 import { useEmojiKeyboardOn, useMojiKeys, useMojiPacks, useMyMojiKeys } from '../lib/mojiKeys';
+import { useMoodSetOn, type MoodSide } from '../lib/moodGates';
+import { hasMoodToken } from '../lib/moodSet';
+import { MoodPicker, pickTabName, type PickTab } from '../chat/MoodPicker';
 
 export type MojiItem = { key: string; pack: MojiPack; id: number; name: string; category: string; words?: string };
 type Item = MojiItem;
@@ -38,9 +41,11 @@ export function useMojiField(text: string, setText: (s: string) => void) {
   const put = (add: string) => { const r = insertAt(text, sel.current, add); sel.current = { start: r.cursor, end: r.cursor }; setText(r.text); };
   /** One of ours into the text, where the cursor is. */
   const putMoji = (m: MojiItem) => { put(spaced(text, sel.current?.start, mojiToText(m.pack, m.id, m.category, m.pack === 'icon' ? String.fromCodePoint(MOJI_ICONS[m.id - 1].cp) : undefined))); useMojiKeys.getState().used(m.key); };
+  /** Any text (a mood token, a standard emoji) where the cursor is, with a space around a token. */
+  const putText = (add: string) => put(add.startsWith(':') ? spaced(text, sel.current?.start, add) : add);
   const back = () => { const r = deleteBefore(text, sel.current?.start ?? text.length); sel.current = { start: r.cursor, end: r.cursor }; setText(r.text); };
   const toggle = () => { if (!open) Keyboard.dismiss(); setOpen(!open); };
-  return { on, open: on && open, setOpen, toggle, put, putMoji, back, onSelectionChange };
+  return { on, open: on && open, setOpen, toggle, put, putMoji, putText, back, onSelectionChange };
 }
 
 /** The smile button next to a text box; nothing while the keyboard is off. */
@@ -52,15 +57,18 @@ export function MojiKeyButton({ f }: { f: ReturnType<typeof useMojiField> }) {
 }
 
 /** The phone's own text box can only draw normal emojis, so what is written shows here as the others will see it. */
-export function MojiPreview({ text }: { text: string }) {
-  const any = useMemo(() => parseMoji(text).some(p => 'moji' in p), [text]); if (!any) return null;
-  return <View style={s.preview}><Text style={s.previewT} numberOfLines={3} accessibilityLabel={$t('app.components.MojiKeyboard.preview', 'How it will look')}><MojiInline s={text} size={22} /></Text></View>;
+// LoopVib mood set (chatMoodSet, OFF): a mood token in the box (":joy-mango-dots:") shows here drawn, on the side's switch.
+export function MojiPreview({ text, side = 'glow' }: { text: string; side?: MoodSide }) {
+  const mood = useMoodSetOn(side);
+  const any = useMemo(() => parseMoji(text).some(p => 'moji' in p) || (mood && hasMoodToken(text)), [text, mood]); if (!any) return null;
+  return <View style={s.preview}><Text style={s.previewT} numberOfLines={3} accessibilityLabel={$t('app.components.MojiKeyboard.preview', 'How it will look')}><MojiInline s={text} size={22} side={side} /></Text></View>;
 }
 
 /** The panel under the text box. hush: the BubbleMoji pack comes first. */
 export function MojiKeyboard({ f, hush = false }: { f: ReturnType<typeof useMojiField>; hush?: boolean }) {
   const packs = packOrder(useMojiPacks(), hush); const all = useMojiItems(hush); const mine = useMyMojiKeys();
   const [q, setQ] = useState(''); const [tab, setTab] = useState<string>('recent');
+  const moodOn = useMoodSetOn(hush ? 'hush' : 'glow'); const [kind, setKind] = useState<'drawn' | PickTab>('drawn');   // LoopVib mood set: three more tabs (OFF)
   const tabs = useMemo(() => ['recent', 'favs', ...packs.flatMap(p => (p === 'vibe' ? VIBEMOJI_CATEGORIES : p === 'icon' ? ['Icons'] : BUBBLE_CATEGORIES).map(c => `${p}:${c}`))], [packs.join()]);
   const list: Item[] = useMemo(() => {
     const allowed = new Set(all.map(m => m.key));
@@ -73,7 +81,13 @@ export function MojiKeyboard({ f, hush = false }: { f: ReturnType<typeof useMoji
   const label = (t: string) => t === 'recent' ? $t('app.components.MojiKeyboard.recent', 'Recent') : t === 'favs' ? $t('app.components.MojiKeyboard.favs', 'Favourites') : t === 'icon:Icons' ? $t('app.components.MojiKeyboard.icons', 'Icons') : `${t.split(':')[1]} · ${MOOD_HI[t.split(':')[1]] ?? ''}`;
   const empty = q.trim() ? $t('app.components.MojiKeyboard.none_found', 'Nothing found. Try another word, in English or Hindi.')
     : tab === 'favs' ? $t('app.components.MojiKeyboard.no_favs', 'Press and hold an emoji to keep it here.') : $t('app.components.MojiKeyboard.no_recent', 'Emojis you use show here.');
+  const kinds = moodOn ? <View style={[s.row, { marginBottom: 4 }]} accessibilityRole="tablist">
+    {(['drawn', 'mood', 'icon', 'std'] as const).map(k => <Pressable key={k} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }} onPress={() => setKind(k)} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} style={[s.chip, kind === k && s.chipOn, { flexShrink: 1 }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontWeight: '700', fontSize: vfs(12), color: kind === k ? C.white : C.ink }}>{k === 'drawn' ? $t('app.components.MojiKeyboard.drawn', 'Ours') : pickTabName(k)}</Text></Pressable>)}
+  </View> : null;
+  if (moodOn && kind !== 'drawn') return <View style={[s.panel, { height: 380 }]}>{kinds}<MoodPicker tab={kind} onPick={f.putText} /></View>;
   return <View style={s.panel}>
+    {kinds}
     <View style={s.row}>
       <TextInput value={q} onChangeText={setQ} placeholder={$t('app.components.MojiKeyboard.search', 'Search emojis (English or Hindi)')} placeholderTextColor={C.inkSoft} style={s.search}
         accessibilityLabel={$t('app.components.MojiKeyboard.search', 'Search emojis (English or Hindi)')} />

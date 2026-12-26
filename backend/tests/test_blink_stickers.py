@@ -52,3 +52,24 @@ def test_mention_sticker_notifies(client, riya):
     db = SessionLocal()
     assert db.query(M.Notice).filter(M.Notice.user_id == "u4", M.Notice.kind == "mention").count() >= 1
     db.close()
+
+
+def test_live_poll_and_flip_countdown(client, riya, admin):
+    """The social engines, 26 Dec: a poll of two answers on a story and its two counts for the moving bar (pollLive, OFF), and the colour of a countdown."""
+    from tests.test_v5 import set_features
+    bob, other = login(client, "u4@demo.vibeloop.app"), _blink(client, riya); sid = _blink(client, riya); new = {"kind": "poll", "prompt": "Coffee or chai?", "options": ["Coffee", "Chai"]}; url = f"/sparks/{sid}/poll"
+    set_features(client, admin, pollLive=False); assert client.post(f"/sparks/{sid}/stickers", json=new, headers=riya).status_code == 403 and client.get(url, headers=bob).status_code == 404
+    set_features(client, admin, pollLive=True)
+    try:
+        for bad in (["Coffee"], ["Coffee", "coffee"], ["a", "b", "c"]): assert client.post(f"/sparks/{sid}/stickers", json={**new, "options": bad}, headers=riya).status_code == 400
+        p = client.post(f"/sparks/{sid}/stickers", json=new, headers=riya).json(); q = f"{url}?sticker={p['id']}"; see = client.get(f"/sparks/{sid}/stickers", headers=bob).json()[0]
+        assert see["counts"] is None and "correct" not in see["config"] and client.get(q, headers=bob).status_code == 404 and client.get(q, headers=riya).json() == {"va": 0, "vb": 0}      # the result is there after voting, and for its author
+        assert client.post(f"/stickers/{p['id']}/answer", json={"option": 2}, headers=bob).status_code == 400 and client.post(f"/stickers/{p['id']}/answer", json={"option": 1}, headers=bob).json()["counts"] == [0, 1]
+        assert client.post(f"/stickers/{p['id']}/answer", json={"option": 0}, headers=bob).status_code == 409 and client.get(q, headers=bob).json() == {"va": 0, "vb": 1}
+        assert client.get(f"/sparks/{other}/poll?sticker={p['id']}", headers=bob).status_code == 404 and client.get("/sparks/nope/poll", headers=bob).status_code == 404 and client.get(url, headers=bob).status_code == 404
+        with SessionLocal() as db: db.get(M.Spark, other).poll = {"q": "Dosa or idli?", "a": "Dosa", "b": "Idli", "va": 4, "vb": 2}; db.commit()      # a poll the story was made with
+        client.post(f"/sparks/{other}/vote", json={"v": "b"}, headers=bob); assert client.get(f"/sparks/{other}/poll", headers=bob).json() == {"va": 4, "vb": 3}
+        assert client.post(f"/admin/stickers/{p['id']}/hide", json={}, headers=admin).status_code == 200 and client.get(q, headers=bob).status_code == 404 and client.get("/admin/stickers?kind=poll", headers=admin).json()["total"] == 1
+    finally: set_features(client, admin, pollLive=False)
+    c = client.post(f"/sparks/{other}/stickers", json={"kind": "countdown", "prompt": "Album drop", "endsAt": M.now_ms() + 60_000, "tint": "Lagoon"}, headers=riya); assert c.status_code == 200 and c.json()["config"]["tint"] == "Lagoon"
+    assert client.post(f"/sparks/{other}/stickers", json={"kind": "countdown", "prompt": "x", "endsAt": M.now_ms() + 60_000, "tint": "Neon"}, headers=riya).status_code == 422

@@ -44,13 +44,14 @@ def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(perm("payouts.approve")),
     t = db.get(PayoutTransfer, pid, populate_existing=True); unclear = p.status == "processing" and not (t and t.ref)   # sent, answer lost, no webhook
     if p.status != "approved" and not unclear: raise HTTPException(409, f"Only approved payouts can be marked paid (status: {p.status})")
     if unclear and t and M.now_ms() - t.at < 300_000: raise HTTPException(409, "It may still be on its way to the provider. Try in five minutes")
-    from . import makerchecker as MC   # an unclear one always needs a second person, who looks in the provider's dashboard (owner decision 47)
-    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, p.amount_paise, ("UNCLEAR, look in the provider's dashboard first: " if unclear else "") + f"mark payout {pid} (₹{p.amount:g}) paid, ref {b.reference}", always=unclear)): return g
+    from . import makerchecker as MC, payout_tax as PT   # an unclear one always needs a second person, who looks in the provider's dashboard (owner decision 47)
+    n, tax = PT.words(db, p)      # what was sent, and what was held back of it
+    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, p.amount_paise, ("UNCLEAR, look in the provider's dashboard first: " if unclear else "") + f"mark payout {pid} ({n}{tax}) paid, ref {b.reference}", always=unclear)): return g
     if unclear and t: t.ref, t.status, t.settled_at = b.reference.strip()[:80], "paid", M.now_ms()
     e = L.settle_payout(db, p.id, "paid", b.reference.strip())
     if not e: raise HTTPException(409, "This payout has no ledger reservation (created before the ledger) — settle it manually")
     p.status = "paid"
-    db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.sent", amount=f"₹{p.amount:g}", reference=f" · ref {b.reference.strip()}"))[0], body=w[1], route="Earnings"))
+    db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.sent", amount=n, reference=f"{tax} · ref {b.reference.strip()}"))[0], body=w[1], route="Earnings"))
     audit(db, a.handle, "payout.paid", f"{p.id} ref {b.reference.strip()}"); db.commit()
     return {"id": p.id, "status": p.status, "reference": e.settlement_id}
 
@@ -108,7 +109,9 @@ def statement(db: Session, cid: str, month: str | None) -> dict:
     totals: dict[str, int] = {}
     for x in lines: totals[x["kind"]] = totals.get(x["kind"], 0) + x["net"]
     opening = bal_before(start)
-    return {"creatorId": cid, "month": label, "currency": "INR", "opening": opening, "closing": opening + sum(totals.values()),
+    from .payout_tax import many
+    tds = {k: t for k, v in many(db, [x["payoutId"] for x in lines if x["kind"] == "payout" and x["status"] != "reversed" and x["payoutId"]]).items() if (t := int(v.get("tax") or 0))}      # tax held back of a payout (payout_tax.py)
+    return {"creatorId": cid, "month": label, "tds": tds, "currency": "INR", "opening": opening, "closing": opening + sum(totals.values()),
             "totalsByKind": totals, "gross": sum(x["gross"] for x in lines if x["kind"] not in ("payout", "adjustment")),
             "commission": sum(x["commission"] for x in lines), "lines": lines,
             "note": "Opening/closing are earned-minus-withdrawn balances including amounts still in the hold window."}
@@ -126,9 +129,11 @@ def _to_read(s: dict, u: M.User, fmt: str) -> Response:
     from .money_book import as_file
     from .money_next import _rs
     from .pay_more import _when
+    from .payout_tax import rs
+    what = lambda x: EARNED.get(x["kind"], x["kind"].replace("_", " ").capitalize()) + (f" ({rs(t)} of it tax, TDS, held back)" if (t := s["tds"].get(x["payoutId"])) else "")      # noqa: E731
     ms = lambda x: int(dt.datetime.fromisoformat(x).timestamp() * 1000)      # noqa: E731
     return as_file({"title": f"Earnings of {u.name or u.handle}, {s['month']}", "header": ["When (IST)", "What", "Sale (₹)", "Fee (₹)", "Tax (₹)", "You get (₹)", "State", "Payment"],
-                    "rows": [["", "At the start of the month", "", "", "", _rs(s["opening"]), "", ""], *([_when(ms(x["date"])), EARNED.get(x["kind"], x["kind"].replace("_", " ").capitalize()), _rs(x["gross"]), _rs(x["commission"]), _rs(x["tax"]), _rs(x["net"]), x["status"], x["orderId"] or x["payoutId"]] for x in s["lines"])],
+                    "rows": [["", "At the start of the month", "", "", "", _rs(s["opening"]), "", ""], *([_when(ms(x["date"])), what(x), _rs(x["gross"]), _rs(x["commission"]), _rs(x["tax"]), _rs(x["net"]), x["status"], x["orderId"] or x["payoutId"]] for x in s["lines"])],
                     "total": ["Total", "At the end of the month", "", _rs(s["commission"]), "", _rs(s["closing"]), "", ""], "below": [s["note"]]}, f"loopvib-earnings-{s['month']}", fmt)
 
 @router.get("/admin/books/statements/{cid}")
@@ -176,18 +181,20 @@ def year_summary(db: Session, cid: str, fy: str) -> dict:
     """One Indian financial year (April to March) of a creator's own ledger, month by month, from the same monthly statement."""
     try: y = int(fy[:4]); assert fy == f"{y}-{str(y + 1)[2:]}"
     except (ValueError, AssertionError): raise HTTPException(400, "fy is like 2025-26")
-    months, tot = [], {"gross": 0, "commission": 0, "tax": 0, "earned": 0, "paidOut": 0}
+    from .payout_tax import rs
+    months, tot = [], {"gross": 0, "commission": 0, "tax": 0, "earned": 0, "paidOut": 0}; held = 0
     for i in range(12):
         yy, mm = (y, 4 + i) if i < 9 else (y + 1, i - 8)
         s = statement(db, cid, f"{yy}-{mm:02d}")
         tax = sum(x["tax"] for x in s["lines"])
         paid = -sum(x["net"] for x in s["lines"] if x["kind"] == "payout" and x["status"] == "paid")
+        held += sum(s["tds"].get(x["payoutId"], 0) for x in s["lines"] if x["kind"] == "payout" and x["status"] == "paid")
         earned = sum(x["net"] for x in s["lines"] if x["kind"] != "payout")
         months.append({"month": s["month"], "gross": s["gross"], "commission": s["commission"], "tax": tax, "earned": earned, "paidOut": paid})
         for k, v in (("gross", s["gross"]), ("commission", s["commission"]), ("tax", tax), ("earned", earned), ("paidOut", paid)): tot[k] += v
-    return {"creatorId": cid, "financialYear": fy, "currency": "INR", "months": months, "totals": tot,
+    return {"creatorId": cid, "financialYear": fy, "currency": "INR", "months": months, "totals": tot, "tds": held,      # tds: held back from what was paid out
             "note": "A summary of your LoopVib earnings ledger for your own records and your tax filing. It is not a tax certificate: "
-                    "LoopVib has not deducted or deposited TDS on these amounts. Amounts are in paise."}
+                    + (f"LoopVib held back {rs(held)} of tax (TDS) from the payouts of this year; paid out is before that tax. Your certificate is the one from the income tax department." if held else "LoopVib has not deducted or deposited TDS on these amounts.") + " Amounts are in paise."}
 
 
 @router.get("/me/earnings/tax-summary")

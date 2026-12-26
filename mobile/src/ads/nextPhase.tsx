@@ -9,7 +9,9 @@ import { FieldRow } from '../components/FieldRow';
 import { PhoneField } from '../components/PhoneField';
 import { AskRajiHere } from '../components/AskRajiHere';
 import { moduleCall } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
+import { date, dateTime, num } from '../lib/locale';
 
 const call = moduleCall('ads'); const K = 'app.ads.next.'; const enc = encodeURIComponent;
 const said = (e: unknown) => (e instanceof Error ? e.message : $t(K + 'error', 'Something went wrong. Try again.'));
@@ -20,7 +22,7 @@ type Next = { pincodes?: string[]; matchMode?: string | null; salaryWeek?: boole
 /** Under a campaign: weather, audience pack, districts, budget guard, festival boost, website places, and what came of it. */
 export function CampaignNext({ cid }: { cid: string }) {
   const [d, setD] = useState<Next | null>(null); const [packs, setPacks] = useState<{ id: string; name: string }[]>([]); const [dist, setDist] = useState('');
-  const [foot, setFoot] = useState<{ clicked: number; ordered: number } | null>(null); const [web, setWeb] = useState<{ slot: string; impressions: number; clicks: number }[]>([]);
+  const [foot, setFoot] = useState<{ clicked: number | null; ordered: number | null } | null>(null); const [web, setWeb] = useState<{ slot: string; impressions: number; clicks: number }[]>([]);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [pins, setPins] = useState<string | null>(null); const [kw, setKw] = useState<string | null>(null); const [ng, setNg] = useState<string | null>(null);
   const [rq, setRq] = useState(''); const [rl, setRl] = useState<{ id: string; name: string }[]>([]); const [health, setHealth] = useState<{ score: number; fixes: { text: string }[] } | null>(null);
   const path = `/business/campaigns/${enc(cid)}`;
@@ -66,7 +68,7 @@ export function CampaignNext({ cid }: { cid: string }) {
       <Field label={$t(K + 'neg', 'Words that never show it, with commas')} value={ng ?? ((d as any).negatives ?? []).join(', ')} onChangeText={setNg} autoCapitalize="none" />
       <Btn small kind="ghost" title={$t(K + 'save', 'Save')} disabled={busy || (kw === null && ng === null)} onPress={() => { const sp = (x: string | null, was: string[]) => x === null ? was : x.split(',').map(w => w.trim()).filter(Boolean); void save({ keywords: sp(kw, (d as any).keywords ?? []), negatives: sp(ng, (d as any).negatives ?? []) } as any).then(() => { setKw(null); setNg(null); }); }} /></> : null}
     {d.on.mkRetention ? <Chip label={$t(K + 'repeat_only', 'Only people who bought twice from me')} active={!!(d as any).repeatOnly} onPress={() => void save({ repeatOnly: !(d as any).repeatOnly } as any)} /> : null}
-    {foot ? <Text style={T.small}>{$t(K + 'footfall', '{c} people clicked; {o} of them ordered from your stores within 7 days').replace('{c}', String(foot.clicked)).replace('{o}', String(foot.ordered))}</Text> : null}
+    {foot ? <Text style={T.small}>{$t(K + 'footfall', '{c} people clicked; {o} of them ordered from your stores within 7 days').replace('{c}', String(foot.clicked ?? $t(K + 'few', 'fewer than 50'))).replace('{o}', String(foot.ordered ?? $t(K + 'few', 'fewer than 50')))}</Text> : null}
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
   </Card>;
 }
@@ -94,7 +96,7 @@ function LeadForm({ fid }: { fid: string }) {
     {q?.average != null ? <Text style={T.small}>{$t(K + 'quality', 'Lead quality: {n} out of 100').replace('{n}', String(q.average))}{' · '}{['hot', 'warm', 'cold'].map(b => `${(q.items ?? []).filter(i => i.band === b).length} ${b}`).join(', ')}</Text> : null}
     <PhoneField label={$t(K + 'find', 'Find a lead by phone')} value={phone} onChange={setPhone} />
     <Btn small kind="ghost" title={$t(K + 'search', 'Search')} disabled={phone.replace(/\D/g, '').length < 10} onPress={() => call<any>('GET', `${p}/search?phone=${enc(phone)}`).then(x => setHits(x.items ?? []), e => setMsg(said(e)))} />
-    {hits ? hits.length ? hits.map(h => <Text key={h.id} style={T.small}>{h.status}{h.assignee ? ` · ${h.assignee}` : ''} · {new Date(h.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</Text>) : <Text style={T.small}>{$t(K + 'none', 'No lead with that number.')}</Text> : null}
+    {hits ? hits.length ? hits.map(h => <Text key={h.id} style={T.small}>{h.status}{h.assignee ? ` · ${h.assignee}` : ''} · {date(new Date(h.at), { day: 'numeric', month: 'numeric', year: 'numeric' })}</Text>) : <Text style={T.small}>{$t(K + 'none', 'No lead with that number.')}</Text> : null}
     <LeadNext fid={fid} />
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
   </View>;
@@ -109,7 +111,7 @@ function LeadNext({ fid }: { fid: string }) {
   useEffect(() => { call<{ slots: string[] }>('GET', `${p}/callback`).then(x => { setHas(true); setSlots(x.slots.join(', ')); }).catch(() => setHas(false));
     call<any>('GET', `${p}/board`).then(x => setBoard(x.columns)).catch(() => setBoard(null)); call<any>('GET', `${p}/cost-alert`).then(setCost).catch(() => setCost(null)); }, [fid]);
   useEffect(() => { setCons(null); setQuote(null); if (pick) call<any>('GET', `${p}/responses/${enc(pick)}/consent`).then(setCons).catch(() => setCons(null)); }, [pick]);
-  const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  const when = (ms: number) => dateTime(new Date(ms), { dateStyle: 'medium', timeStyle: 'short' });
   return <View style={{ gap: S.sm }}>
     {has ? <><Field label={$t(K + 'slots', 'Call-back times people can pick, with commas')} value={slots ?? ''} onChangeText={setSlots} />
       <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => call('PUT', `${p}/callback`, { slots: (slots ?? '').split(',').map(x => x.trim()).filter(Boolean) }).then(() => setTold($t(K + 'saved', 'Saved.')), e => setTold(said(e)))} />{told ? <Text accessibilityLiveRegion="polite" style={T.small}>{told}</Text> : null}</> : null}
@@ -121,7 +123,7 @@ function LeadNext({ fid }: { fid: string }) {
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 2 }}><Field label={$t(K + 'q_item', 'Item')} value={qi.name} onChangeText={v => setQi({ ...qi, name: v })} /></View>
         <View style={{ flex: 1 }}><Field label={$t(K + 'q_qty', 'Qty')} keyboardType="number-pad" value={qi.qty} onChangeText={v => setQi({ ...qi, qty: v })} /></View>
         <View style={{ flex: 1 }}><Field label={$t(K + 'q_price', 'Price ₹')} keyboardType="decimal-pad" value={qi.price} onChangeText={v => setQi({ ...qi, price: v })} /></View>
-        <View style={{ flex: 1 }}><Field label="GST %" keyboardType="decimal-pad" value={qi.gst} onChangeText={v => setQi({ ...qi, gst: v })} /></View></View>
+        <View style={{ flex: 1 }}><Field label={$t("app.ads.nextPhase.gst", "GST %")} keyboardType="decimal-pad" value={qi.gst} onChangeText={v => setQi({ ...qi, gst: v })} /></View></View>
       <Btn small kind="ghost" title={$t(K + 'q_make', 'Make quote')} disabled={!qi.name.trim() || !(Number(qi.price) >= 0) || !(Number(qi.qty) >= 1)} onPress={() => call<any>('POST', `${p}/responses/${enc(pick)}/quote`, { items: [{ name: qi.name.trim(), qty: Number(qi.qty), price: Math.round(Number(qi.price) * 100) }], gstPct: Number(qi.gst) || 0 }).then(x => setQuote(x.text), e => setQuote(said(e)))} />
       {quote ? <Text selectable style={T.small}>{quote}</Text> : null}</> : null}
     {cost ? <><Text style={[T.small, cost.over ? { fontWeight: '700' } : null]}>{$t(K + 'cpl', 'Cost per lead: {n}').replace('{n}', rs(cost.perLead))}{cost.over ? ' · ' + $t(K + 'cpl_over', 'above your limit') : ''}</Text>
@@ -144,7 +146,7 @@ function LeadsTop() {
 }
 
 type Goal = { id: string; name: string; festival: string; target: number; saved: number; by: string; left: number; pct: number };
-const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+const rs = (p: number) => `₹${num(p / 100, 3)}`;
 /** Festival savings goals (festivalSavings, OFF): the person's own record; the money stays in their bank. */
 export function SavingsGoals() {
   const [d, setD] = useState<{ items: Goal[]; note: string } | null>(null); const [name, setName] = useState(''); const [amt, setAmt] = useState(''); const [add, setAdd] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
@@ -204,9 +206,9 @@ export function CampaignMarketing({ cid }: { cid: string }) {
       <FieldRow style={{ gap: S.sm }}><Field label={$t(K + 'target_in', 'Target cost per result, rupees')} keyboardType="decimal-pad" value={tgt} onChangeText={setTgt} />
         <Btn small kind="ghost" title={$t(K + 'apply', 'Apply')} disabled={!(Number(tgt) >= 1)} onPress={() => run(call('POST', `${p}/optimise/set`, { targetPaise: Math.round(Number(tgt) * 100), apply: true }))} /></FieldRow>
       <Text style={T.small}>{opt.note}</Text></> : null}
-    {ap ? <><Text style={T.small}>{ap.places.map((x: any) => `${x.placement}: ${x.impressions} views, CTR ${pct(x.ctr)}`).join(' · ')}</Text>
+    {ap ? <><Text style={T.small}>{ap.places.map((x: any) => x.impressions == null ? `${x.placement}: -` : `${x.placement}: ${x.impressions} views, CTR ${pct(x.ctr)}`).join(' · ')}</Text>
       {ap.keep.length < ap.places.length ? <Btn small kind="ghost" title={$t(K + 'keep_places', 'Keep only {p}').replace('{p}', ap.keep.join(', '))} onPress={() => run(call('POST', `${p}/auto-places/apply`))} /> : <Text style={T.small}>{ap.note}</Text>}</> : null}
-    {fun ? <View>{fun.steps.map((s: any) => <Text key={s.step} style={T.small}>{s.step}: {s.people}</Text>)}</View> : null}
+    {fun ? <View>{fun.steps.map((s: any) => <Text key={s.step} style={T.small}>{s.step}: {s.people ?? $t(K + 'few', 'fewer than 50')}</Text>)}</View> : null}
     {fat ? <Text style={T.small}>{fat.byTimesSeen.map((r: any) => `${$t(K + 'seen', 'seen')} ${r.seen}: ${pct(r.tapRate)}`).join(' · ')}{fat.advice ? `\n${fat.advice}` : ''}</Text> : null}
     {lift && lift.holdoutPct ? <Text style={T.small}>{$t(K + 'lift', 'Lift')}: {lift.lift != null ? `${Math.round(lift.lift * 100)}%` : '-'} · {lift.note}</Text> : null}
     {opt || ap ? <><Field label={$t(K + 'utm', 'Your website link, for a tracked link')} value={url} onChangeText={setUrl} autoCapitalize="none" />
@@ -227,15 +229,15 @@ export function BusinessMarketing() {
   const [ev, setEv] = useState<any>(null); const [adv, setAdv] = useState<any>(null); const [rep, setRep] = useState<any>(null); const [nn, setNn] = useState(''); const [nv, setNv] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { call<any>('GET', '/business/ads/metrics').then(setM, () => setM(null)); call<any>('GET', '/business/measure/analytics').then(setAn, () => setAn(null)); call<any>('GET', '/business/measure/events').then(setEv, () => setEv(null));
     call<any>('GET', '/business/ads/advice').then(setAdv, () => setAdv(null)); call<any>('GET', '/business/ads/repeat').then(setRep, () => setRep(null)); }, []);
-  useEffect(() => { call<any>('GET', `/business/measure/attribution?model=${model}`).then(setAt, () => setAt(null)); }, [model]);
+  const askModel = useNewest(); useEffect(() => { askModel(call<any>('GET', `/business/measure/attribution?model=${model}`), setAt, () => setAt(null)); }, [model]);
   if (!m && !at && !an && !ev && !adv && !rep) return null;
   const n = (x: number | null, f: (y: number) => string = String) => (x == null ? '-' : f(x));
   return <Card style={{ marginTop: S.md, gap: S.sm }}><Text style={T.h3}>{$t(K + 'mk_biz', 'Marketing results')}</Text>
-    {adv ? adv.items.map((x: any, i: number) => <Text key={i} style={T.small}>RAJI: {x.text}</Text>) : null}
+    {adv ? adv.items.map((x: any, i: number) => <Text key={i} style={T.small}>{$t("app.ads.nextPhase.raji", "RAJI:")} {x.text}</Text>) : null}
     {m ? <><Text style={T.small}>{$t(K + 'last_days', 'Last {d} days').replace('{d}', String(m.days))}: {$t(K + 'spend', 'spent')} {rs(m.spend)} · CTR {n(m.ctr, x => `${x}%`)} · CPC {n(m.cpc, rs)} · CPM {n(m.cpm, rs)} · CPA {n(m.cpa, rs)}</Text>
-      <Text style={T.body}>ROAS {n(m.roas, x => `${x}x`)} · CAC {n(m.cac, rs)} · LTV {n(m.ltv, rs)}</Text><Text style={T.small}>{m.ltvNote}</Text></> : null}
+      <Text style={T.body}>{$t("app.ads.nextPhase.roas", "ROAS")} {n(m.roas, x => `${x}x`)} · CAC {n(m.cac, rs)} · LTV {n(m.ltv, rs)}</Text><Text style={T.small}>{m.ltvNote}</Text></> : null}
     {at ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{[['first', $t(K + 'm_first', 'First tap')], ['last', $t(K + 'm_last', 'Last tap')], ['linear', $t(K + 'm_even', 'Even')], ['decay', $t(K + 'm_recent', 'Recent counts more')]].map(([k, l]) => <Chip key={k} label={l} active={model === k} onPress={() => setModel(k)} />)}</View>
-      {at.campaigns.map((c: any) => <Text key={c.campaignId} style={T.small}>{c.name}: {c.conversions}</Text>)}<Text style={T.small}>{$t(K + 'not_matched', 'Not matched to a tap: {n}').replace('{n}', String(at.notMatched))}</Text></> : null}
+      {at.campaigns.map((c: any) => <Text key={c.campaignId} style={T.small}>{c.name}: {c.conversions ?? $t(K + 'few', 'fewer than 50')}</Text>)}<Text style={T.small}>{$t(K + 'not_matched', 'Not matched to a tap: {n}').replace('{n}', String(at.notMatched))}</Text></> : null}
     {an ? <Text style={T.small}>{Object.entries(an.byEvent).map(([k, v]) => `${k} ${v}`).join(' · ') || $t(K + 'no_events', 'No events yet')}</Text> : null}
     {rep ? <Text style={T.small}>{$t(K + 'repeat', 'Returning buyers: {n}').replace('{n}', String(rep.repeatBuyers))}</Text> : null}
     {ev ? <><Text style={T.body}>{$t(K + 'events', 'Your events')}</Text>{ev.items.map((x: any) => <Text key={x.name} style={T.small}>{x.name} · {rs(x.value)}</Text>)}

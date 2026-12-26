@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { SwitchHere } from '../TurnOn';
 import { codeWord } from '../plainWords';
+import { PageActions } from '../PageHead';
 
 type Hook = { id: string; title: string; pattern: string; style: string; active: boolean; seconds: number; kind?: string; own?: boolean };
 type Draft = { id: string | null; title: string; pattern: string; style: string; active: boolean; kind: string; own: boolean };
@@ -37,7 +38,7 @@ export function HookTemplatesPage() {
         <label className="small"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /> Offered to creators</label>
         <button className="btn sm" disabled={busy || !ok} onClick={save}>{edit.id ? 'Save' : 'Add'}</button>
         <button className="btn sm ghost" onClick={() => setEdit(null)}>Back</button>
-      </div> : <p><button className="btn sm" onClick={() => { setMsg(''); setEdit({ id: null, title: '', pattern: '', style: styles[0] ?? 'bold-caption', active: true, kind: 'text', own: false }); }}>Add a hook</button></p>}
+      </div> : <p><PageActions><button className="btn sm" onClick={() => { setMsg(''); setEdit({ id: null, title: '', pattern: '', style: styles[0] ?? 'bold-caption', active: true, kind: 'text', own: false }); }}>Add a hook</button></PageActions></p>}
       {r.data!.items.length === 0 ? <p className="empty">No hook templates yet.</p> :
         <table><thead><tr><th>Name</th><th>Words</th><th>What it is for</th><th>Offered</th><th /></tr></thead><tbody>
           {r.data!.items.map(h => <tr key={h.id}><td>{h.title}</td><td>{h.pattern}{h.own ? <div className="small muted">Only with one's own result</div> : null}</td><td>{KIND[h.kind ?? 'text'] ?? h.kind}{(h.kind ?? 'text') === 'text' ? <div className="small muted">{LOOK[h.style] ?? h.style}</div> : null}</td><td>{h.active ? 'Yes' : 'No'}</td>

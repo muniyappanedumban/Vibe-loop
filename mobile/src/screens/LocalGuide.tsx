@@ -13,9 +13,10 @@ import { Side, useTravelOn } from '../lib/travel';
 import { TravelOff } from '../components/TravelOff';
 import { minutes } from '../lib/tripRoute';
 import { Fact, LocalPage, LocalStates, bySeason, clock, gateNow, indiaMinutes, monthLine, priceLine } from '../lib/localGuide';
+import { date } from '../lib/locale';
 
 const K = 'app.screens.LocalGuide.';
-const day = (n: number) => new Date(n).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const day = (n: number) => date(new Date(n), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 function Line({ f, at, first, onMap }: { f: Fact; at: number; first: boolean; onMap?: () => void }) {
   const g = f.gate && f.opens && f.closes ? gateNow(f.opens, f.closes, at) : null; const price = priceLine(f), months = monthLine(f.months);
   return <View style={{ paddingVertical: vsp(12), borderTopWidth: first ? 0 : 1, borderTopColor: C.line }}>

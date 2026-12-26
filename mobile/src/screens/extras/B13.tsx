@@ -1,4 +1,5 @@
 import { vsp } from '../../theme/tokens';
+import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { SessionsLink } from '../LoopSessions';
 import { OnMap } from '../../components/OnMap';
@@ -16,16 +17,19 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, useToast } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import { Mo } from '../../lib/motionKit';
+import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -43,7 +47,7 @@ const Pill = ({ label, onPress, active, a11y }: { label: string; onPress: () => 
   <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={6}>
     <Tag label={label} color={active ? C.violet : C.inkSoft} bg={active ? C.violetSoft : C.track} /></Pressable>;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{children}</View>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // ---------------- Curious Corner (Q&A) ----------------
 type Ans = { id: string; text: string; at: number; user: U; mine: boolean; upvotes: number; upvoted: boolean; best: boolean };
@@ -76,13 +80,13 @@ export function CuriousCorner({ navigation }: any) {
       {d?.tags.length ? <Chips>{d.tags.map(t => <Pill key={t} label={`#${t}`} active={tag === t} a11y={`Filter by ${t}`} onPress={() => setTag(tag === t ? null : t)} />)}</Chips> : null}
       {!d ? <Wait err={err} retry={reload} /> : <Card>
         {d.questions.map(x => <Row key={x.id} icon={x.solved ? 'check' : 'bulb'} title={x.title}
-          sub={`${x.user?.name ?? 'Someone'} · ${x.answers} answer${x.answers === 1 ? '' : 's'} · ${x.tags.map(t => '#' + t).join(' ')} · ${ago(x.at)}`}
+          sub={`${x.user?.name ?? 'Someone'} · ${count(x.answers, $t("app.screens.extras.B13.answer_one", "answer"), $t("app.screens.extras.B13.answer_other", "answers"))} · ${x.tags.map(t => '#' + t).join(' ')} · ${ago(x.at)}`}
           right={x.solved ? <Tag label={$t("app.screens.extras.B13.solved", "SOLVED")} color={C.money} bg={C.moneySoft} /> : undefined} onPress={() => navigation.navigate('CuriousQuestion', { id: x.id })} />)}
         {!d.questions.length ? <Empty text={q || tag || filter !== 'all' ? 'Nothing matches — try another filter.' : 'No questions yet — ask the first one.'} /> : null}
       </Card>}
     </Section>
     <Section title={`Top helpers${lb ? ` · ${lb.perBest} pts per best answer` : ''}`}><Card>
-      {(lb?.leaders ?? []).map((l, i) => <Row key={l.user?.id ?? i} icon="trophy" title={`#${i + 1} ${l.user?.name ?? 'Someone'}`} sub={`${l.best} best answer${l.best === 1 ? '' : 's'}`} right={<Tag label={`${l.points} pts`} />} />)}
+      {(lb?.leaders ?? []).map((l, i) => <Row key={l.user?.id ?? i} icon="trophy" title={`#${i + 1} ${l.user?.name ?? 'Someone'}`} sub={count(l.best, $t("app.screens.extras.B13.best_answer_one", "best answer"), $t("app.screens.extras.B13.best_answer_other", "best answers"))} right={<Tag label={`${l.points} pts`} />} />)}
       {lb && !lb.leaders.length ? <Empty text="No best answers picked yet." /> : null}
       {!lb ? <Wait err={lbErr} retry={reloadLb} /> : null}
     </Card></Section>
@@ -94,7 +98,7 @@ export function CuriousQuestion({ route, navigation }: any) {
   const [txt, setTxt] = useState('');
   if (!id) return <Screen><Header title={$t("app.screens.extras.B13.question", "Question")} /><Card><Empty text="Open a question from Curious Corner." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B13.question", "Question")} sub={d ? `${d.answers} answer${d.answers === 1 ? '' : 's'}${d.solved ? ' · solved' : ''}` : ''} />
+    <Header title={$t("app.screens.extras.B13.question", "Question")} sub={d ? `${count(d.answers, $t("app.screens.extras.B13.answer_one", "answer"), $t("app.screens.extras.B13.answer_other", "answers"))}${d.solved ? ' · solved' : ''}` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.h2}>{d.title}</Text>
@@ -352,7 +356,7 @@ export function LendAHand({ navigation }: any) {
       {d ? <Chips>{Object.entries(d.causes).map(([k, n]) => <Pill key={k} label={n} active={cause === k} a11y={`Filter by ${n}`} onPress={() => setCause(cause === k ? null : k)} />)}</Chips> : null}
       {!d ? <Wait err={err} retry={reload} /> : <Card>
         {d.needs.map(n => <Row key={n.id} icon="heart" title={n.title} sub={`${n.causeLabel} · ${n.place} · ${when(n.startsAt)} · ${n.confirmed}/${n.slots} confirmed`}
-          right={n.mySignup ? <Tag label={n.mySignup.status.toUpperCase()} /> : n.full ? <Tag label={$t("app.screens.extras.B13.full", "FULL")} color={C.inkSoft} bg={C.track} /> : n.status === 'closed' ? <Tag label={$t("app.screens.extras.B13.closed", "CLOSED")} color={C.inkSoft} bg={C.track} /> : undefined}
+          right={n.mySignup ? <Tag label={plainState(n.mySignup.status, $t).toUpperCase()} /> : n.full ? <Tag label={$t("app.screens.extras.B13.full", "FULL")} color={C.inkSoft} bg={C.track} /> : n.status === 'closed' ? <Tag label={$t("app.screens.extras.B13.closed", "CLOSED")} color={C.inkSoft} bg={C.track} /> : undefined}
           onPress={() => navigation.navigate('LendAHandNeed', { id: n.id })} />)}
         {!d.needs.length ? <Empty text={view === 'upcoming' ? 'No upcoming needs — post one if you need hands.' : view === 'joined' ? "You haven't signed up for anything yet." : "You aren't organising anything."} /> : null}
       </Card>}
@@ -385,7 +389,7 @@ export function LendAHandNeed({ route, navigation }: any) {
       </Card> : <>
         <CollapsibleSection screen="LendAHandNeed" id="volunteers" index={0} title={`Volunteers (${d.signups?.length ?? 0})`}><Card>
           {(d.signups ?? []).map(s => <View key={s.id} style={{ paddingVertical: vsp(6) }}>
-            <Row icon="user" title={s.user?.name ?? 'Volunteer'} sub={`${s.status}${s.note ? ' · ' + s.note : ''} · ${ago(s.at)}`} right={s.note ? <ReportFlag id={`signup:${s.id}`} /> : undefined} />
+            <Row icon="user" title={s.user?.name ?? 'Volunteer'} sub={`${plainState(s.status, $t)}${s.note ? ' · ' + s.note : ''} · ${ago(s.at)}`} right={s.note ? <ReportFlag id={`signup:${s.id}`} /> : undefined} />
             {s.status !== 'declined' || !d.full ? <View style={{ flexDirection: 'row', gap: 8 }}>
               {s.status !== 'confirmed' ? <Btn small title={$t("app.screens.extras.B13.confirm", "Confirm")} style={{ flex: 1 }} disabled={busy || d.full} onPress={() => run(() => call('POST', `/addons/b13/signups/${s.id}/decide`, { confirm: true }), 'Confirmed')} /> : null}
               {s.status !== 'declined' ? <Btn small kind="ghost" title={$t("app.screens.extras.B13.decline", "Decline")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/signups/${s.id}/decide`, { confirm: false }), 'Declined')} /> : null}

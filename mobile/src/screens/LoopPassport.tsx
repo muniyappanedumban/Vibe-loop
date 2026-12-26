@@ -9,7 +9,7 @@ import { shareMessage } from '../components/ShareProfileCard';
 import { Btn, Card, Chip, Header, LoadState, Row, Screen, Section, Segmented, ToggleRow, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { inr } from '../lib/locale';
+import { inr, date, num } from '../lib/locale';
 import { PaperFiles } from '../shop/PaperFiles';
 import { appearanceMode, isDark } from '../theme/appearance';
 import { S, T } from '../theme/tokens';
@@ -18,7 +18,7 @@ const K = 'app.screens.LoopPassport.';
 type Page = 'profile' | 'store' | 'rides'; type Design = 'classic' | 'card' | 'bold'; type Look = 'light' | 'dark' | 'glass'; type Who = 'everyone' | 'friends' | 'me'; type Tones = [string, string, string, string, string];
 export type Pass = { page: Page; title: string; name: string; sub: string; since: number; link: string | null; note: string; level: { name: string; next: string | null; left: number; percent: number }; facts: { key: string; name: string; value: number | string; money?: boolean }[];
   stamps: { key: string; name: string; at: number | null }[]; trips: { from: string; to: string; km: number; at: number; parcel: boolean }[]; design: Design; colours: Record<Design, Record<Look, Tones>>; who?: Record<Page, Who>; money?: boolean; showTrips?: boolean; stores?: { id: string; name: string }[] };
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 export const lookNow = (): Look => (appearanceMode('social') === 'glass' ? 'glass' : isDark('social') ? 'dark' : 'light');
 
 /** The passport itself. The colours come with it, so a saved copy looks the same. */
@@ -26,11 +26,11 @@ export function PassportFace({ d, design, look }: { d: Pass; design: Design; loo
   const [bg, ink, soft, acc, two] = d.colours[design][look]; const s = (size: number, color = ink, bold = false) => ({ fontSize: size, lineHeight: Math.round(size * 1.35), color, fontWeight: (bold ? '800' : '400') as '800' | '400' }); const v = d.level; const card = design === 'card', classic = design === 'classic';
   const word = (k: string, n: string) => $t(K + 'f_' + k, n);
   return <LinearGradient colors={design === 'bold' || look === 'glass' ? [bg, two] : [bg, bg]} style={{ borderRadius: 28, padding: vsp(22), overflow: 'hidden', ...(classic ? { borderWidth: 2, borderColor: acc } : {}) }}>
-    <View style={card ? { margin: -10, marginBottom: 12, padding: vsp(16), borderRadius: 22, backgroundColor: two } : { marginBottom: 14 }}><Text style={s(15, acc, true)}>LoopVib</Text><Text style={s(13, soft)}>{$t(K + 't_' + d.page, d.title)}</Text>
+    <View style={card ? { margin: -10, marginBottom: 12, padding: vsp(16), borderRadius: 22, backgroundColor: two } : { marginBottom: 14 }}><Text style={s(15, acc, true)}>{$t("app.screens.LoopPassport.loopvib", "LoopVib")}</Text><Text style={s(13, soft)}>{$t(K + 't_' + d.page, d.title)}</Text>
       <Text accessibilityRole="header" style={[s(design === 'bold' ? 32 : 26, ink, true), { marginTop: classic ? 20 : 10 }]}>{d.name}</Text><Text style={s(14, soft)}>{d.sub}</Text><Text style={s(13, soft)}>{$t(K + 'since', 'Since {d}').replace('{d}', day(d.since))}</Text></View>
     <Text style={s(20, acc, true)}>{$t(K + 'l_' + v.name, v.name)}</Text><View accessible accessibilityLabel={`${v.percent}%`} style={{ height: 8, borderRadius: 4, borderWidth: 1, borderColor: soft, overflow: 'hidden', marginVertical: 6 }}><View style={{ height: 8, width: `${Math.max(3, v.percent)}%`, backgroundColor: acc }} /></View>
-    <Text style={s(12, soft)}>{v.next ? $t(K + 'more_to', '{n} more to {l}').replace('{n}', v.left.toLocaleString('en-IN')).replace('{l}', $t(K + 'l_' + v.next, v.next)) : $t(K + 'top', 'The highest level')}</Text>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, marginHorizontal: -5 }}>{d.facts.map(f => <View key={f.key} style={{ width: '50%', padding: vsp(5) }}><View style={card ? { backgroundColor: two, borderRadius: 14, padding: vsp(10) } : classic ? { borderTopWidth: 1, borderTopColor: acc, paddingTop: vsp(6) } : {}}><Text style={s(22, ink, true)}>{f.money ? inr(Number(f.value)) : typeof f.value === 'number' ? f.value.toLocaleString('en-IN') : f.value}</Text><Text style={s(12, soft)}>{word(f.key, f.name)}</Text></View></View>)}</View>
+    <Text style={s(12, soft)}>{v.next ? $t(K + 'more_to', '{n} more to {l}').replace('{n}', num(v.left, 3)).replace('{l}', $t(K + 'l_' + v.next, v.next)) : $t(K + 'top', 'The highest level')}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, marginHorizontal: -5 }}>{d.facts.map(f => <View key={f.key} style={{ width: '50%', padding: vsp(5) }}><View style={card ? { backgroundColor: two, borderRadius: 14, padding: vsp(10) } : classic ? { borderTopWidth: 1, borderTopColor: acc, paddingTop: vsp(6) } : {}}><Text style={s(22, ink, true)}>{f.money ? inr(Number(f.value)) : typeof f.value === 'number' ? num(f.value, 3) : f.value}</Text><Text style={s(12, soft)}>{word(f.key, f.name)}</Text></View></View>)}</View>
     {d.stamps.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{d.stamps.map(x => <View key={x.key} style={{ borderWidth: 2, borderColor: acc, borderRadius: classic ? 40 : 12, paddingHorizontal: vsp(12), paddingVertical: vsp(8), alignItems: 'center' }}><Text style={s(13, ink, true)}>{$t(K + 's_' + x.key, x.name)}</Text>{x.at ? <Text style={s(11, soft)}>{day(x.at)}</Text> : null}</View>)}</View> : null}
     {d.link ? <View style={{ alignSelf: 'flex-end', backgroundColor: '#fff', padding: vsp(8), borderRadius: 10, marginTop: 14 }} accessible accessibilityLabel={$t('app.screens.Passport.qr', 'QR code of your profile link')}><QRCode value={d.link} size={92} color="#0E1838" backgroundColor="#fff" /></View> : null}
     <Text style={[s(11, soft), { marginTop: 12 }]}>{$t(K + 'note', 'Made by LoopVib from finished orders and trips. Not an identity document.')}</Text></LinearGradient>;

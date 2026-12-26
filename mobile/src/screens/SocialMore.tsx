@@ -17,6 +17,7 @@ import { Icon } from '../components/Icon';
 import { OffNote } from '../components/OffNote';
 import { SlideBar } from '../components/SlideBar';
 import { useEngineValues } from '../lib/socialEngines';
+import { date } from '../lib/locale';
 
 type Show = (m: string, k?: 'err') => void;
 const abs = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
@@ -93,7 +94,7 @@ export function CodePosts({ uid, navigation, show }: { uid: string; navigation: 
   if (!on || !items.length) return null;
   const go = async (id: string) => { if (busy || !code.trim()) return; setBusy(true); setSaid(null); const me = scope(); try { await call('POST', `/posts/${encodeURIComponent(id)}/unlock`, { code }); if (same(me)) { setItems(x => x.filter(y => y.id !== id)); setOpen(null); setCode(''); show($t('app.screens.SocialMore.opened', "Opened for you")); navigation.navigate('PostDetail', { id }); } } catch (e: any) { if (same(me)) setSaid(e.message); } finally { setBusy(false); } };
   return <Section title={$t('app.screens.SocialMore.locked_posts', "Locked posts")}>{items.map(p => <Card key={p.id} style={{ marginBottom: S.sm }}>
-    <Row icon="lock" title={p.hint || $t('app.screens.SocialMore.no_hint', "Opens with a secret code")} sub={new Date(p.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} onPress={() => { setOpen(open === p.id ? null : p.id); setCode(''); setSaid(null); }} />
+    <Row icon="lock" title={p.hint || $t('app.screens.SocialMore.no_hint', "Opens with a secret code")} sub={date(new Date(p.at), { day: 'numeric', month: 'short' })} onPress={() => { setOpen(open === p.id ? null : p.id); setCode(''); setSaid(null); }} />
     {open === p.id ? <View style={{ marginTop: S.sm }}><Field label={$t('app.screens.SocialMore.enter_code', "Enter the code")} value={code} onChangeText={setCode} maxLength={40} autoCapitalize="none" autoCorrect={false} onSubmitEditing={() => { go(p.id); }} />
       {said ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{said}</Text> : null}
       <Btn small title={$t('app.screens.SocialMore.open', "Open")} disabled={busy || !code.trim()} onPress={() => { go(p.id); }} /><Text style={[T.small, { marginTop: S.sm }]}>{$t('app.screens.SocialMore.they_see', "Its author can see who opened it.")}</Text></View> : null}</Card>)}</Section>;

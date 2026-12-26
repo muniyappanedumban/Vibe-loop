@@ -122,7 +122,7 @@ import { PlayerHost } from './src/components/PlayerHost';   // the media player 
 import { MakeTab } from './src/screens/MakeStart';
 import { Home, Motion, Sparks } from './src/screens/Social';
 import { NewPost } from './src/screens/Studio';
-import { FlashHost } from './src/components/FlashHost';
+import { FlashHost } from './src/components/FlashHost'; import { flash } from './src/lib/flash';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
 import { LifeReel } from './src/screens/LifeReel';
@@ -138,6 +138,7 @@ import { LearnRouteHome, LearnRouteList, LearnRouteDetail } from './src/learn/Le
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { startImportantDigest } from './src/chat/importantDigest';
 import { startMyDayReminders } from './src/lib/myDayReminders';
+import { startMomentBell } from './src/lib/momentBell';
 import { startStyleWeekly } from './src/lib/styleWeekly';
 import { PostQr } from './src/screens/PostQr';
 import { InviteLink } from './src/screens/InviteLink';
@@ -382,6 +383,7 @@ export default function App() {
   useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
   useEffect(() => startStyleWeekly(), []);   // My Style once a week (features.myStyle, OFF)
   useEffect(() => startMyDayReminders(), []);   // My Day (features.myDayReminders, OFF)
+  useEffect(() => startMomentBell(), []);   // the daily moment (features.dailyMoment, OFF)
   useEffect(() => startFocusRing(), []);   // 045 (features.focusRing, OFF)
   useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {
@@ -395,6 +397,7 @@ export default function App() {
     startWellbeingNudges();   // R4 reminders the person set themselves
     registerEngine();      // RAJI on the phone: only says the engine is there, nothing is opened or downloaded
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
+    import('./src/lib/safeWord').then(m => m.sendAlarm()).catch(() => {});      // an alarm that still waits for a connection
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
     // After sign-in, token restore or an account switch, fetch the signed-in config at once (the profile's language,
     // per-person switches): otherwise the pre-login config stays until the next refresh or a reload.
@@ -412,13 +415,15 @@ export default function App() {
   const target = rawTarget ? (allowedWebTab(tabAlias(rawTarget)) ?? rawTarget) : rawTarget;   // a config alias may only lead to another tab
   const chatRoot = landOn(modules, module === 'chat' ? 'chat' : 'social') === 'chat' && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
-  const initial = startScreen(target, mode, root);
+  const keyGone = Platform.OS === 'web' && mode === 'online' && !useSession.getState().token;      // a browser tab opened again
+  const initial = startScreen(target, mode, root, keyGone);
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     // vl9 13 Dec: vibeloop://open/Chats from the Glow side opened Home; a tab name goes through its tab stack (Main / ChatMain).
     const go = (route: string, params?: any) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} };
     Linking.getInitialURL().catch(() => null).then(u => { void reopenLast(() => !u && !target && initial === root && navRef.getRootState()?.routes.length === 1, go); openIncoming(u, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
+    if (keyGone) flash($t('app.web.tab_closed', 'Please sign in again. This browser forgets you when its tab is closed.'), 'err', () => {}, $t('app.web.ok', 'OK'));
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
     else if (Object.keys(CHAT_TABS).includes(target)) {
@@ -435,7 +440,7 @@ export default function App() {
       <QuickHide goHome={() => { try { if (navRef.isReady()) (navRef as any).navigate(chatRoot ? 'ChatMain' : 'Main'); } catch {} }}>
       <AppStatusBar mod={chatRoot ? "chat" : "social"} />
       <AppErrorBoundary>
-      <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
+      <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} documentTitle={{ enabled: false }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
         {/* a row (RAJI may stand beside the page): the column is centred by the row. alignSelf 'center' centres up and down here and took the page's whole height away on a computer */}<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, paddingTop: vsp(12), overflow: 'hidden' }]}>
         <Stack.Navigator UNSTABLE_router={onePageBack as any} initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>

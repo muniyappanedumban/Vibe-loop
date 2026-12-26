@@ -94,13 +94,75 @@ def test_someone_else_changed_it_promos_catalogue_people(client, admin):
     assert client.patch(f"/admin/users/{v['id']}?was={v['tag']}", headers=admin, json={"suspended": False}).status_code == 409
 
 
-def test_first_page_counts_every_queue_and_what_is_critical(client, admin):
-    q = client.get("/admin/overview", headers=admin).json()["queues"]
-    assert {"appeals", "spam", "scan", "incidents", "incidentsSerious", "tickets", "ticketsUrgent"} <= set(q) and all(isinstance(v, int) for v in q.values())
+def _all_yes(client, admin):
+    """The first page as the owner sees it: {queue: how many wait}."""
+    r = client.get("/admin/overview", headers=admin).json(); return {w["key"]: w["n"] for w in r["work"]}, r
+
+
+def test_first_page_counts_every_queue_this_person_may_open(client, admin):
+    from app import work_meta as W
+    n, r = _all_yes(client, admin)
+    assert set(n) >= set(W.QUEUES) and all(isinstance(x, int) for x in n.values()) and all(w["name"] and w["page"] for w in r["work"]), r["work"]
+    for role in ("support", "moderator", "finance_admin"):
+        h = as_role(client, role); mine = expand_actions(set(DEFAULT_MATRIX[role])); o = client.get("/admin/overview", headers=h)
+        if o.status_code == 200: assert {w["key"] for w in o.json()["work"] if not w["key"].startswith("shop-")} == {k for k, q in W.QUEUES.items() if q.look in mine}, role
+
+
+# KV queues: what a waiting row looks like, and the same row after somebody decided
+WAITS = {"alerts": ("safety_alert", "a1", {"status": "open", "urgent": True, "at": 1}, {"status": "dismissed"}), "lawful": ("lawful", "l1", {"status": "logged", "at": 1}, {"status": "released"}),
+         "signups": ("signupReview", "u3", {"state": "open", "score": 0.9, "at": 1}, {"state": "closed"}), "gifs": ("gifs", "g1", {"shared": "pending", "url": "/media/x.gif", "at": 1}, {"shared": "yes"}),
+         "badges": ("badgeReq", "u3:artist", {"status": "pending", "at": 1}, {"status": "approved"}), "special": ("special", "u3:s1", {"state": "asked", "at": 1}, {"state": "yes"}),
+         "followers": ("audienceReview", "u3", {"status": "requested", "at": 1}, {"status": "done"}), "pros": ("pro_verify", "u3", {"status": "pending", "at": 1}, {"status": "approved"}),
+         "orgs": ("org", "adv_x", {"verification": {"status": "pending"}}, {"verification": {"status": "approved"}}), "companysignin": ("entSso", "c1", {"status": "waiting", "at": 1}, {"status": "on"}),
+         "bizpages": ("biz_web", "adv_x", {"state": "waiting", "sentAt": 1}, {"state": "live"}), "colleges": ("institution", "i1", {"state": "asked", "at": 1}, {"state": "yes"}),
+         "learnplaces": ("learnRoute", "l:1", {"status": "pending", "at": 1}, {"status": "verified"}), "learncerts": ("learncert", "u3:c1", {"status": "waiting", "at": 1}, {"status": "yes"}),
+         "sponsors": ("hoodsponsor", "t1:adv_x", {"state": "accepted", "at": 1}, {"state": "live"}), "offers": ("winback", "shop:u3", {"items": [{"id": "o1", "state": "review"}, {"id": "o2", "state": "on"}]}, {"items": [{"id": "o1", "state": "on"}]}),
+         "upi": ("utr_check", "ord1", {"state": "waiting", "at": 1}, {"state": "paid"}), "payproblems": ("pay_problem", "ord1", {"state": "open", "at": 1}, {"state": "done"}),
+         "disputes": ("disputes", "d1", {"id": "d1", "status": "unmatched", "at": 1}, {"status": "won"}), "ideas": ("idea", "idea_1", {"status": "open", "by": "u3", "title": "x", "at": 1}, {"status": "planned"}),
+         "faults": ("fault", "f1", {"solved": False, "last": 4_000_000_000_000}, {"solved": True, "last": 4_000_000_000_000})}
+
+
+def test_a_waiting_item_is_counted_until_somebody_decides(client, admin):
+    before, _ = _all_yes(client, admin); db = SessionLocal()
+    for ns, key, waits, _d in WAITS.values(): db.merge(M.KV(ns=ns, key=key, value=waits))
+    db.commit(); mid, _ = _all_yes(client, admin)
+    assert {k: mid[k] - before[k] for k in WAITS} == dict.fromkeys(WAITS, 1)
+    for ns, key, _w, done in WAITS.values(): db.merge(M.KV(ns=ns, key=key, value=done))
+    db.commit(); db.close(); after, _ = _all_yes(client, admin); assert {k: after[k] for k in WAITS} == {k: before[k] for k in WAITS}
+
+
+def test_feedback_waits_until_staff_put_a_state_on_it(client, admin):
+    from app.routes_app_feedback import week
+    key = f"{week():05d}:abcd"; db = SessionLocal(); was = _all_yes(client, admin)[0]["feedback"]
+    db.merge(M.KV(ns="app_feedback", key=key, value={"app": "glow", "score": 2, "note": "The map is slow"})); db.merge(M.KV(ns="app_feedback", key=key + "2", value={"app": "glow", "score": 5, "note": ""})); db.commit(); db.close()
+    assert _all_yes(client, admin)[0]["feedback"] == was + 1      # a score without words isn't work
+    client.put(f"/admin/work-meta/feedback/{key}", headers=admin, json={"state": "looking"}); assert _all_yes(client, admin)[0]["feedback"] == was
+
+
+def test_what_cannot_wait_is_said_only_to_who_may_open_it(client, admin):
+    assert client.get("/admin/overview", headers=admin).json()["critical"].get("alertsUrgent") is None
+    db = SessionLocal(); db.merge(M.KV(ns="safety_alert", key="a1", value={"id": "a1", "status": "open", "urgent": True, "at": 1}))
+    db.add(M.PrivacyRequest(id="pr_old", user_id="u3", kind="export", status="pending", at=1)); db.commit(); db.close()
+    c = client.get("/admin/overview", headers=admin).json()["critical"]; assert c["alertsUrgent"] == 1 and c["privacyLate"] >= 1
+    h = as_role(client, "finance_admin"); mine = expand_actions(set(DEFAULT_MATRIX["finance_admin"])); o = client.get("/admin/overview", headers=h)
+    if o.status_code == 200: assert ("alertsUrgent" in o.json()["critical"]) == ("moderation.read" in mine)
+
+
+def test_every_queue_keeps_its_own_desks_right(client, admin):
+    from app import shop_admin as SA, work_meta as W
+    from app.perms import ACTION_PERMS, PERMISSIONS
+    assert all({q.look, q.change} <= {*PERMISSIONS, *ACTION_PERMS} for q in W.QUEUES.values())
+    assert set(SA.WORK) <= set(SA.DESKS)
     h = as_role(client, "support"); mine = expand_actions(set(DEFAULT_MATRIX["support"]))
-    if "analytics.read" in mine or "users.read" in mine:      # whoever may open the first page sees only the queues they may open
-        r = client.get("/admin/overview", headers=h)
-        if r.status_code == 200: assert ("appeals" in r.json()["queues"]) == ("moderation.read" in mine)
+    for k, q in W.QUEUES.items(): assert client.get(f"/admin/work-meta/{k}", headers=h).status_code == (404 if q.own else 200 if q.look in mine else 403), k
+    for k in SA.WORK: assert client.get(f"/admin/work-meta/shop-{k}", headers=h).status_code == (200 if f"{SA.DESKS[k].area}.read" in mine else 403), k
+    assert client.get("/admin/work-meta/shop-history", headers=admin).status_code == 404 and client.put("/admin/work-meta/tickets/t1", headers=admin, json={"priority": "high"}).status_code == 404
+    assert client.put("/admin/work-meta/shop-sellers/st1", headers=admin, json={"owner": "me"}).json()["owner"]
+
+
+def test_notes_on_a_persons_request_go_with_the_person():
+    from app.erase_extra import BY_PERSON
+    assert "work_meta" in BY_PERSON
 
 
 def test_who_has_a_switch_by_place_person_and_rollout(client, admin):
@@ -136,3 +198,34 @@ def test_who_acknowledged_an_announcement(client, admin):
     h = as_role(client, "moderator"); mine = expand_actions(set(DEFAULT_MATRIX["moderator"]))
     ok = bool({"content.read", "security.read"} & mine) and "users.read" in mine
     assert client.get("/admin/announcements/an_ux5/acks/people", headers=h).status_code == (200 if ok else 403)
+
+
+def test_the_reason_typed_for_a_change_stands_beside_it(client, admin):
+    """UX 45: the admin asks why once, for a change about money, keys or staff rights, and sends it as X-Reason (percent-encoded: a header holds no Tamil)."""
+    from urllib.parse import quote
+    def last(action):
+        with SessionLocal() as db: return [x.detail for x in db.query(M.Audit).filter(M.Audit.action == action).order_by(M.Audit.id.desc()).limit(1)]
+    say = {**admin, "X-Reason": quote("Festival offer\nபொங்கல்")}
+    was = client.get("/admin/money/settings", headers=admin).json()["feePercent"]
+    assert client.put("/admin/money/settings", headers=say, json={"feePercent": was + 1}).status_code == 200
+    assert last("money.settings")[0].endswith("· Why: Festival offer பொங்கல்") and f"feePercent: {was} → {was + 1}" in last("money.settings")[0]
+    assert client.put("/admin/money/settings", headers={**admin, "X-Reason": quote("Back again")}, json={"feePercent": was, "reason": "Back again"}).status_code == 200
+    assert last("money.settings")[0].count("Back again") == 1      # the page sent it in the body too: said once
+    lay = "/admin/config/role:moderator"
+    assert client.put(lay, headers=say, json={"features": {"games": False}}).status_code == 200 and "reason: Festival offer" in last("config.layer_put")[0]
+    assert client.delete(lay, headers={**admin, "X-Reason": quote("Not needed")}).status_code == 200
+    n = last("admin.reason"); client.get("/admin/money/settings", headers=say); assert last("admin.reason") == n      # looking at a page is no change
+    assert "· Why" not in str(last("work_meta.set")) and client.put("/admin/work-meta/orgs/o1", headers=admin, json={"priority": "high"}).status_code == 200 and "Why" not in last("work_meta.set")[0]
+
+
+def test_a_line_that_is_only_an_id_stays_exact_and_the_second_person_reads_why(client, admin):
+    from app.makerchecker import ApprovalRequest, gate
+    from app.security import WHY, audit
+    tok = WHY.set("The sum was wrong")
+    try:
+        with SessionLocal() as db:
+            audit(db, "@x", "campaign.hold", "cmp_1"); db.flush(); rows = [(x.action, x.detail) for x in db.query(M.Audit).order_by(M.Audit.id.desc()).limit(2)][::-1]
+            assert rows == [("campaign.hold", "cmp_1"), ("admin.reason", "campaign.hold cmp_1: The sum was wrong")]
+            gate(db, db.get(M.User, "u1"), "fee", "ux45.test", {}, 0, "Fee 5 to 7", always=True)
+            r = db.query(ApprovalRequest).filter(ApprovalRequest.target == "ux45.test").one(); assert r.summary == "Fee 5 to 7 · Why: The sum was wrong"; db.delete(r); db.commit()
+    finally: WHY.reset(tok)

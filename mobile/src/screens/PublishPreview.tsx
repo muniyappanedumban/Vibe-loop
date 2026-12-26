@@ -12,6 +12,7 @@ import { EditedMedia } from '../components/EditedMedia';
 import { CanvasText } from '../components/CanvasText';
 import { CanvasDrawing } from '../components/CanvasDrawing';
 import { mediaUri } from '../lib/mediaUri';
+import { count } from '../lib/plural';
 
 type Dest = 'feed' | 'profile' | 'story' | 'flicks' | 'drift';
 const DESTS: { key: Dest; label: string; kind: Destination }[] = [
@@ -48,7 +49,7 @@ export function PublishPreview({ navigation, route }: any) {
             <CanvasText stickers={p.stickers ?? null} play={false} /><CanvasDrawing drawing={p.drawing ?? null} />
           </EditedMedia>
         ) : null}
-        <Text style={[T.small, { color: C.inkSoft, marginTop: p.uri ? S.sm : 0 }]}>{$t('app.screens.PublishPreview.media', 'Media')}: {photos} {photos === 1 ? 'photo' : 'photos'}, {videos} {videos === 1 ? 'video' : 'videos'}</Text>
+        <Text style={[T.small, { color: C.inkSoft, marginTop: p.uri ? S.sm : 0 }]}>{$t('app.screens.PublishPreview.media', 'Media')}: {count(photos, $t("app.screens.PublishPreview.photo_one", "photo"), $t("app.screens.PublishPreview.photo_other", "photos"))}, {count(videos, $t("app.screens.PublishPreview.video_one", "video"), $t("app.screens.PublishPreview.video_other", "videos"))}</Text>
         <Text style={[T.body, { color: C.ink, marginTop: S.sm }]} accessibilityRole="text">{(p.text ?? '').toString() || $t('app.screens.PublishPreview.no_text', 'No caption')}</Text>
       </Card>
       {why ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: S.md }]}>{why}</Text>

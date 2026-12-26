@@ -28,7 +28,7 @@ SWITCH = "financeStatements"
 BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", ["finance"])
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = r"^20\d\d-\d\d-\d\d$"
 LABEL = {"gateway_clearing": "Money at payment gateways, not yet in the bank", "bank": "Bank", "gst_input_credit": "GST on gateway fees we can claim back", "receivable": "Still owed to us (debit notes, shop cash with drivers)",
-         "creator_payable": "Owed to creators", "advertiser_wallet": "Advertisers' prepaid balances", "shop_wallet": "Stores' and delivery people's wallets", "shop_held": "Shop orders not delivered yet", "shop_payable": "Owed to stores", "shop_delivery_cost": "Paid to delivery people", "tax_payable": "GST owed to the government",
+         "creator_payable": "Owed to creators", "advertiser_wallet": "Advertisers' prepaid balances", "shop_wallet": "Stores' and delivery people's wallets", "shop_held": "Shop orders not delivered yet", "shop_payable": "Owed to stores", "shop_delivery_cost": "Paid to delivery people", "tax_payable": "GST owed to the government", "tds_payable": "Tax held back from creators (TDS), owed to the government",
          "deferred_revenue": "Plans paid for, not yet earned", "revenue_commission": "Share of creators' sales, and our own fees and services", "revenue_subscription": "Plans",
          "revenue_ads": "Ads and leads", "gateway_fees": "Payment gateway fees", "adjustments_expense": "Goodwill and corrections", "creator_rewards": "Creators' income for views, ads and rewards"}
 

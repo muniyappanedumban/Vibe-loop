@@ -17,6 +17,7 @@ import { call } from '../lib/api';
 import { downloadPdf } from '../lib/downloadPdf';
 import { Side, mapLink, routeLink, tripCost, tripDay, useTravelOn } from '../lib/travel';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
+import { num } from '../lib/locale';
 
 export type Stop = { id: string; time: string; title: string; note: string; cost?: number | null; done?: boolean; /** a ride or food: opens our own app (ownTrip) */ way?: Way | null; place?: { id: string; name: string; kind: string; lat: number; lng: number } | null };
 export type Trip = { id: string; mine: boolean; title: string; starts?: string | null; createdBy: { id: string; name: string; handle: string } | null; days: { id: string; label: string; items: Stop[] }[]; stops: number };
@@ -24,7 +25,7 @@ type Person = { id: string; name: string; state: string };
 type Own = Trip & { plus: boolean; people: Person[] };
 type Found = { id: string; name: string; area: string };
 type Form = { dayId: string; id?: string; time: string; title: string; note: string; cost: string; way?: Way | null; place?: Found };
-const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const rupees = (n: number) => `₹${num(n, 3)}`;
 
 /** The days of a trip. patch changes it and answers whether that worked. plus: dates, places and costs are on. fixed: only to look at and take away. */
 export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side = 'hush', onPlan }: { side?: Side; onPlan?: (area: string) => void; t: Trip; plus: boolean; people?: number; busy: boolean; patch: (body: object, ok?: string) => Promise<boolean>; remove?: () => void; fixed?: boolean }) {

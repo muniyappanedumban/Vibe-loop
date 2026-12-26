@@ -67,3 +67,10 @@ test('a drawn area keeps the server\u2019s limits, and goes only while that part
   assert.ok(areaProblem([[12.1, 78.1], [12.2, 78.2], [12.1001, 78.1001]], 1)); assert.ok(areaProblem(Array.from({ length: 51 }, () => sq[0]), 1));
   const w = { ...NO_WHO, areas: [{ name: 'Area 1', points: sq }] }; assert.deepEqual(whoBody(w, { ...o, on: { smallZones: true } }), { areas: w.areas }); assert.deepEqual(whoBody(w, o), {});
 });
+test('what an ad may be about follows the admin: a closed kind is refused, and every ad says it when the admin wants that', () => {
+  const quiet = { ...o, on: {} }, on: AdOptions = { ...quiet, about: { closed: ['travel'], ask: true } };
+  assert.equal(anyWho(quiet), false); assert.equal(anyWho(on), true);      // the question has a place to stand, also with every other part off
+  assert.match(whoProblem(NO_WHO, on)!, /Say what this ad is about/); assert.match(whoProblem({ ...NO_WHO, kind: 'travel' }, on)!, /at the moment/);
+  assert.equal(whoProblem({ ...NO_WHO, kind: 'food' }, on), null); assert.deepEqual(whoBody({ ...NO_WHO, kind: 'food' }, on), { category: 'food' });
+  assert.equal(whoProblem(NO_WHO, quiet), null);      // a server that doesn't say anything about it asks nothing
+});

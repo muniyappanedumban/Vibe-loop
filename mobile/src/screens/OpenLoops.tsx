@@ -7,6 +7,7 @@ import { LoopOffers, useLoopExtras } from '../components/LoopOffers';
 import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
+import { count } from '../lib/plural';
 
 type Open = { id: string; title: string; theme?: string; owner: string | null; room: number };
 export function OpenLoops({ navigation }: any) {
@@ -23,7 +24,7 @@ export function OpenLoops({ navigation }: any) {
     <LoopOffers onJoin={id => navigation.navigate('LoopDetail', { id })} />
     <Field label={$t("app.screens.OpenLoops.theme", "Theme")} value={theme} onChangeText={setTheme} maxLength={40} placeholder={$t("app.screens.OpenLoops.theme_eg", "comedy, food, travel")} />
     {items.map(x => <Card key={x.id} style={{ marginTop: S.md }}>
-      <Text style={T.h3}>{x.title}</Text><Text style={[T.small, { marginVertical: S.sm }]}>{[x.owner, x.theme, `${x.room} ${x.room === 1 ? 'place' : 'places'} left`].filter(Boolean).join(' · ')}</Text>
+      <Text style={T.h3}>{x.title}</Text><Text style={[T.small, { marginVertical: S.sm }]}>{[x.owner, x.theme, count(x.room, $t("app.screens.OpenLoops.place_left_one", "place left"), $t("app.screens.OpenLoops.place_left_other", "places left"))].filter(Boolean).join(' · ')}</Text>
       {sent.includes(x.id) ? <Text style={T.small}>{$t("app.screens.OpenLoops.sent", "Request sent. The creator decides.")}</Text>
         : ask === x.id ? <View><Field label={$t("app.screens.OpenLoops.note", "Note to the creator (optional)")} value={note} onChangeText={setNote} maxLength={200} multiline />
           <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.screens.OpenLoops.send", "Send request")} disabled={busy} onPress={() => send(x.id)} /><Btn small kind="ghost" title={$t("app.screens.OpenLoops.cancel", "Cancel")} onPress={() => setAsk(null)} /></View></View>

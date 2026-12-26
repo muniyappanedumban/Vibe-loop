@@ -11,9 +11,10 @@ import { dateLabel, parseDate } from '../lib/myDayRules';
 import { dayTimes } from '../lib/dayTimes';
 import { hereFor } from '../lib/hereFor';
 import { studyPlan, spendLeft, leaveBy, type Subject, type Spend } from '../lib/myDayExtra';
+import { num } from '../lib/locale';
 
 const K = 'app.screens.MyDayExtra.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
-const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const inr = (n: number) => `₹${num(n, 3)}`;
 
 // ---- three good things ----
 type Good = { day: string; lines: string[] };

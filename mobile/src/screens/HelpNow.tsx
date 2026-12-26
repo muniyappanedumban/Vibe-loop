@@ -16,6 +16,7 @@ import { tel } from '../lib/emergency';
 import { openMapApp } from '../lib/openMapApp';
 import { here } from '../shop/driveNow';
 import { C, S, T } from '../theme/tokens';
+import { clockTime } from '../lib/locale';
 
 const K = 'app.HelpNow.', gap = { marginBottom: S.sm }, HOLD = 3000;
 type Who = 'trusted' | 'near' | 'team';
@@ -27,7 +28,7 @@ const useMine = create<{ of: string | null; d: Mine | null }>(() => ({ of: null,
 const me = () => useSession.getState().activeId;
 const keep = (d: Mine, of = me()) => { if (of && of === me()) useMine.setState({ of, d }); };
 const load = async () => { const of = me(); if (of) keep(await call<Mine>('GET', '/me/help-now'), of); };
-const time = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const time = (t: number) => clockTime(new Date(t));
 /** Help is asked first, also without a place: the place follows when the phone has found it. */
 export async function startHelp(kind: 'danger' | 'breakdown') {
   if (kind === 'breakdown') { const at = await here(true); keep(await call<Mine>('POST', '/me/help-now/start', { kind, ...(at ?? {}) })); return; }

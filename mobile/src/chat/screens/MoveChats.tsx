@@ -12,6 +12,7 @@ import { newCode, parts, readCode } from '../../lib/chatExtras';
 import { dateTime } from '../../lib/locale';
 import { collect, lock, unlock, type Backup } from '../backup';
 import { useChat, chat } from '../useChat';
+import { PartEnd, usePart } from '../PartEnd';
 import { useVaultView } from '../vault';
 import { opens, shownChat } from '../../lib/vaultRules';
 import { CC } from '../theme';
@@ -20,7 +21,7 @@ import { CBtn, CCard, CHeader, CInput, CNotReady, CScreen, ct, useCToast } from 
 const name = () => `moved-chats-${useSession.getState().activeId}.vlbackup`; const passKey = () => `vl_moved_${String(useSession.getState().activeId).replace(/[^\w.-]/g, '_')}`;
 export function MoveChats() {
   const on = useSwitch('chatMovePhone'); const { toast, show } = useCToast(); const [side, setSide] = useState<'old' | 'new' | null>(null);
-  const ready = useChat(s => s.ready); const all = useChat(s => s.convs); const vault = useVaultView(); const convs = all.filter(c => shownChat(vault, c.id) || (vault.ready && opens(vault, c.id)));
+  const read = usePart('convs'), ready = read.got; const all = useChat(s => s.convs); const vault = useVaultView(); const convs = all.filter(c => shownChat(vault, c.id) || (vault.ready && opens(vault, c.id)));
   const [code, setCode] = useState<string | null>(null); const [typed, setTyped] = useState(''); const [busy, setBusy] = useState<string | null>(null); const [opened, setGot] = useState<Backup | null>(null); const [view, setView] = useState<string | null>(null); const [taken, setTaken] = useState(false); const live = useRef(true);
   useEffect(() => { live.current = true; if (on) chat.ensure(); return () => { live.current = false; }; }, [on]);
   useEffect(() => { if (!on) return; (async () => { const f = new File(Paths.document, name()); const p = f.exists ? await require('expo-secure-store').getItemAsync(passKey()) : null; if (p && live.current) setGot(await unlock(await f.text(), p)); })().catch(() => {}); }, [on]);
@@ -47,6 +48,7 @@ export function MoveChats() {
         <CBtn small kind="ghost" style={{ marginTop: 10 }} title={$t("app.chat.screens.MoveChats.remove", "Remove them from this phone")} onPress={forget} /></> : null}</>
     : side === 'old' ? <CCard>{code ? <View style={{ alignItems: 'center', gap: 10 }}><Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.screens.MoveChats.show_code", "On your new phone, open this page and enter this code within 15 minutes. Don't share it with anyone.")}</Text><Text selectable style={{ color: CC.ink, fontSize: vfs(22), fontWeight: '800' }}>{code}</Text></View>
       : taken ? <Text style={ct.small}>{$t("app.chat.screens.MoveChats.gone", "Your new phone has taken them, or the time ran out. If they aren't on your new phone, send them again.")}</Text> : <Text style={ct.small}>{$t("app.chat.screens.MoveChats.send_why", "Your chats are locked on this phone and sent. Keep this page open.")}</Text>}
+      {code || ready ? null : <PartEnd part="convs" />}
       {code ? null : <CBtn style={{ marginTop: 10 }} title={busy ?? $t("app.chat.screens.MoveChats.send", "Lock and send my chats")} disabled={!!busy || !ready || (vault.on && !vault.ready)} onPress={send} />}</CCard>
     : <CCard><CInput label={$t("app.chat.screens.MoveChats.code", "Code on your old phone")} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} /><CBtn title={busy ?? $t("app.chat.screens.MoveChats.get", "Get my chats")} disabled={!!busy || !typed} onPress={take} /></CCard>}</>}
     {toast}</CScreen>;

@@ -12,11 +12,12 @@ import { briefSteps, dealSays, readyToOpen, saysItIsPaid, stepsNow, type Agreeme
 import { CampaignFields, CampaignFind, CampaignPeople, DealParts, EMPTY_REACH, InviteBox, InviteSwitch, type Reach } from '../components/CampaignParts';
 import { paiseOf, rupees } from '../lib/earnTools';
 import { checkout, useMoney } from './Money2';
+import { date } from '../lib/locale';
 
 export type Deal = { id: string; briefId: string; creator: { id: string; handle: string | null; name?: string | null }; pitch: string; status: DealStatus; postId: string | null; note: string; invited?: boolean; offer?: Offer | null; agreement?: Agreement | null; can?: string[] };
 export type Brief = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; mine?: boolean; applications?: Deal[]; myApplication?: Deal | null; can?: string[]; reviewNote?: string | null; /** briefProgress (OFF): the business's own view */ progress?: BriefProgress; ready?: ReadyCheck[]; why?: string };
 type Work = Deal & { brief: Brief | null };
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (ms: number) => date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
 const DO: Record<Step, string> = { withdraw: 'Pull out', deliver: 'Hand in my post', accept: 'Accept', reject: 'Not this time', verify: 'Work is right', request_fix: 'Ask for a change', pay: 'Pay' };
 const EMPTY = { title: '', body: '', fee: '', slots: '1', until: '' };
 

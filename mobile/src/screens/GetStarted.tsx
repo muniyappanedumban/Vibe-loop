@@ -48,13 +48,13 @@ export function GetStarted({ navigation }: any) {
   const [step, setStep] = useState<Step>('interests'); const [picked, setPicked] = useState<string[]>([]);
   const [sug, setSug] = useState<Sug[] | null>(null); const [sel, setSel] = useState<string[]>([]); const [busy, setBusy] = useState(false);
   const load = () => {
-    if (!online()) { setErr('Sign in to set up your account.'); return; }
+    if (!online()) { setErr($t('app.screens.GetStarted.sign_in_first', 'Sign in to set up your account.')); return; }
     setErr(null);
     call<Ob>('GET', '/onboarding').then(r => {
       setOb(r); setPicked(r.interests ?? []); setPreset(r.preset ?? 'balanced');
       const mine = ORDER.filter(x => r.steps.includes(x) && (x !== 'vibeQuiz' || (r.quiz?.length ?? 0) >= 3) && (x !== 'privacy' || (r.presets?.length ?? 0) > 0));
       setSteps(mine);
-      if (!mine.length) setErr('Nothing to set up right now.'); else setStep(mine.includes(r.step as Step) ? (r.step as Step) : mine[0]);
+      if (!mine.length) setErr($t('app.screens.GetStarted.nothing_to_set_up', 'Nothing to set up right now.')); else setStep(mine.includes(r.step as Step) ? (r.step as Step) : mine[0]);
     }).catch(e => setErr(e.status === 403 ? 'Setup is switched off right now.' : e.message));
   };
   useEffect(load, []);
@@ -73,7 +73,7 @@ export function GetStarted({ navigation }: any) {
   const loadSug = () => { setSugErr(null); call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(r => { setSug(r); setSel(r.filter(x => !x.private).slice(0, 5).map(x => x.user.id)); }).catch((e: any) => setSugErr(e?.message || 'Could not load suggestions')); };
   useEffect(() => { if (step === 'follow' && !sug) loadSug(); }, [step]);
   const progress = (body: { step?: string; done?: boolean }) => call('POST', '/onboarding/progress', body).catch(() => {});
-  const finish = async () => { await progress({ step: 'done', done: true }); show('All set'); setTimeout(() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'), 500); };
+  const finish = async () => { await progress({ step: 'done', done: true }); show($t('app.screens.GetStarted.all_set', 'All set')); setTimeout(() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'), 500); };
   const saveInterests = async () => {
     setBusy(true);
     try {
@@ -84,7 +84,7 @@ export function GetStarted({ navigation }: any) {
   const follow = async () => {
     setBusy(true);
     try {
-      if (sel.length) { const r = await call<{ following: number; requested: number }>('POST', '/onboarding/follow', { ids: sel }); show(`Following ${r.following}${r.requested ? ` · ${r.requested} requests sent` : ''}`); }
+      if (sel.length) { const r = await call<{ following: number; requested: number }>('POST', '/onboarding/follow', { ids: sel }); show([r.following ? $t('app.screens.GetStarted.following_n', 'Following {n}').replace('{n}', String(r.following)) : '', r.requested ? $t('app.screens.GetStarted.asked_n', '{n} asked to be followed').replace('{n}', String(r.requested)) : ''].filter(Boolean).join(', ') || $t('app.screens.GetStarted.saved_choice', 'Saved')); }
       await next('follow');
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
@@ -92,7 +92,7 @@ export function GetStarted({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen key={step /* each step begins at its top, not where the last one was scrolled to */}>
       <Header title={$t("app.screens.GetStarted.get_started", "Get started")} sub={steps.length > 1 ? `Step ${steps.indexOf(step) + 1} of ${steps.length}` : 'Quick setup'} />
-      <MyShortId onCopied={() => show('ID copied')} />
+      <MyShortId onCopied={() => show($t('app.screens.GetStarted.id_copied', 'ID copied'))} />
       <StepArt step={step} />
       {err ? <LoadError msg={err} onRetry={load} /> : !ob ? <SkeletonCard media={false} /> : step === 'vibeQuiz' ? (vibe ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.you_re", "You're")} {vibe.title}</Text>

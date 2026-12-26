@@ -28,20 +28,20 @@ export function SafetyCentre({ navigation }: any) {
   const go = (s: string, p?: any) => () => navigation.navigate(s, p);
   return (
     <Screen>
-      <Header title="Safety centre" sub="Tools to stay in control of who reaches you" />
+      <Header title={$t("app.screens.SafetyCentre.safety_centre", "Safety centre")} sub={$t("app.screens.SafetyCentre.tools_to_stay_in_control_of_who_reaches_", "Tools to stay in control of who reaches you")} />
       <Card>
         {help ? <TourSpot id="safety.help"><Row icon="live" tint={C.danger} title={$t('app.HelpNow.title', 'Help in danger')} onPress={go('HelpNow')} /></TourSpot> : null}
-        <Row icon="shield" title="Security centre" sub="Sign-ins, devices, two-factor" onPress={go('SecurityCenter')} />
-        <Row icon="lock" title="Privacy" sub="Who can see and contact you" onPress={go('Settings', { section: 'privacy' })} />
-        <Row icon="users" title="Blocked people" sub="People who can't reach you in Hush" onPress={go('HushBlocked')} />
-        <Row icon="flag" title="Report something" sub="Harassment, scams, impersonation" onPress={go('SpeakUp')} />
-        <Row icon="clock" title="My reports" sub="See what happened to what you reported" onPress={go('SpeakUp', { tab: 'mine' })} />
-        <Row icon="shield" title="SOS Lane" sub="Emergency numbers and what to do" onPress={go('PageView', { slug: 'sos-lane' })} />
+        <Row icon="shield" title={$t("app.screens.SafetyCentre.security_centre", "Security centre")} sub={$t("app.screens.SafetyCentre.sign_ins_devices_two_factor", "Sign-ins, devices, two-factor")} onPress={go('SecurityCenter')} />
+        <Row icon="lock" title={$t("app.screens.SafetyCentre.privacy", "Privacy")} sub={$t("app.screens.SafetyCentre.who_can_see_and_contact_you", "Who can see and contact you")} onPress={go('Settings', { section: 'privacy' })} />
+        <Row icon="users" title={$t("app.screens.SafetyCentre.blocked_people", "Blocked people")} sub={$t("app.screens.SafetyCentre.people_who_can_t_reach_you_in_hush", "People who can't reach you in Hush")} onPress={go('HushBlocked')} />
+        <Row icon="flag" title={$t("app.screens.SafetyCentre.report_something", "Report something")} sub={$t("app.screens.SafetyCentre.harassment_scams_impersonation", "Harassment, scams, impersonation")} onPress={go('SpeakUp')} />
+        <Row icon="clock" title={$t("app.screens.SafetyCentre.my_reports", "My reports")} sub={$t("app.screens.SafetyCentre.see_what_happened_to_what_you_reported", "See what happened to what you reported")} onPress={go('SpeakUp', { tab: 'mine' })} />
+        <Row icon="shield" title={$t("app.screens.SafetyCentre.sos_lane", "SOS Lane")} sub={$t("app.screens.SafetyCentre.emergency_numbers_and_what_to_do", "Emergency numbers and what to do")} onPress={go('PageView', { slug: 'sos-lane' })} />
       </Card>
-      {tips ? <Section title="Safety tips"><Card>{TIPS.map(t => <Text key={t} style={[T.body, { marginBottom: 8 }]}>• {t}</Text>)}</Card></Section> : null}
-      {guide ? <Section title="If you lose access to your account"><Card>
+      {tips ? <Section title={$t("app.screens.SafetyCentre.safety_tips", "Safety tips")}><Card>{TIPS.map(t => <Text key={t} style={[T.body, { marginBottom: 8 }]}>• {t}</Text>)}</Card></Section> : null}
+      {guide ? <Section title={$t("app.screens.SafetyCentre.if_you_lose_access_to_your_account", "If you lose access to your account")}><Card>
         {RECOVERY.map((t, i) => <Text key={t} style={[T.body, { marginBottom: 8 }]}>{i + 1}. {t}</Text>)}
-        <Row icon="user" title="Start account recovery" onPress={go('AccountRecovery')} />
+        <Row icon="user" title={$t("app.screens.SafetyCentre.start_account_recovery", "Start account recovery")} onPress={go('AccountRecovery')} />
       </Card></Section> : null}
     </Screen>
   );

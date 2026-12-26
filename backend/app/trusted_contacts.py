@@ -40,6 +40,13 @@ def mutual(db, a: str, b: str) -> bool:
     return (a, b) in got and (b, a) in got
 
 
+def trusted_of(db: Session, u: M.User) -> list[str]:
+    """Whom the person chose, without those blocked since (either way), suspended, leaving or gone."""
+    from .loop_sessions import hidden_from
+    ids = _kv(db, "trusted", u.id, {"ids": []})[1].get("ids") or []; gone = hidden_from(db, u, ids) if ids else set()
+    return [i for i in ids if i not in gone]
+
+
 @router.get("/me/trusted-contacts")
 def mine(db: Session = Depends(get_db), u=Depends(current_user)):
     _on(db, u); _, v = _kv(db, "trusted", u.id, {"ids": []})
@@ -67,14 +74,14 @@ class AskIn(BaseModel):
 def ask(uid: str, b: AskIn, db: Session = Depends(get_db), a=Depends(STAFF)):
     owner = db.get(M.User, uid)
     if not owner: raise HTTPException(404, "No such account")
-    _, v = _kv(db, "trusted", uid, {"ids": []})
-    if not v["ids"]: raise HTTPException(409, "This person named no trusted contacts")
+    ids = trusted_of(db, owner)
+    if not ids: raise HTTPException(409, "This person named no trusted contacts")
     rid = uuid.uuid4().hex[:12]
-    _put(db, "vouch", rid, {"uid": uid, "by": a.id, "note": b.note.strip(), "at": int(time.time() * 1000), "asked": v["ids"], "answers": {}})
-    for c in v["ids"]:
+    _put(db, "vouch", rid, {"uid": uid, "by": a.id, "note": b.note.strip(), "at": int(time.time() * 1000), "asked": ids, "answers": {}})
+    for c in ids:
         db.add(M.Notice(user_id=c, kind="account", title="Is this really your friend?", body=f"LoopVib support is helping @{owner.handle} get back into their account. Only answer if you are sure.",
                         route="VouchAsk", params={"rid": rid}))
-    db.commit(); return {"rid": rid, "asked": len(v["ids"])}
+    db.commit(); return {"rid": rid, "asked": len(ids)}
 
 
 @router.get("/me/vouch-asks")

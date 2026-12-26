@@ -128,7 +128,7 @@ def billing_json(db: Session, adv_id: str) -> dict:
 class BillingIn(BaseModel):
     gstin: str = Field(default="", max_length=15)
     stateCode: str = Field(default="", max_length=2, pattern=r"^([0-9]{2})?$")
-    spendLimitMonth: int | None = Field(default=None, ge=0, le=10_000_000_000)
+    spendLimitMonth: int | None = Field(default=None, ge=0, le=2_000_000_000)      # what the column can hold; more answered with an error of the server
     rechargeOn: bool = False
     rechargeBelow: int = Field(default=0, ge=0, le=100_000_000)
     rechargeAmount: int = Field(default=0, ge=0, le=100_000_000)
@@ -202,7 +202,7 @@ def my_invoice_pdf(iid: str, u: M.User = Depends(current_user), db: Session = De
 
 # ---------------- finance ----------------
 class CreditIn(BaseModel):
-    creditLimit: int = Field(ge=0, le=10_000_000_000); termsDays: int = Field(default=30, ge=0, le=90); reason: str = Field(min_length=3, max_length=200)
+    creditLimit: int = Field(ge=0, le=2_000_000_000); termsDays: int = Field(default=30, ge=0, le=90); reason: str = Field(min_length=3, max_length=200)
 
 @router.put("/admin/advertisers/{aid}/credit")
 def set_credit(aid: str, b: CreditIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -323,7 +323,7 @@ class GstIn(BaseModel):
     enabled: bool
     gstin: str = Field(default="", max_length=15)
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
-    rateBps: int = Field(default=1800, ge=0, le=2800)
+    rateBps: int = Field(default=1800, ge=0, le=4000)
     legalName: str = Field(default="LoopVib", max_length=160)
     gstLegalName: str | None = Field(default=None, min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices; left out = kept
     address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""

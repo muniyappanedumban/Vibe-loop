@@ -11,6 +11,7 @@ import { call, useSession } from '../lib/api';
 import { listLine } from '../lib/chatActs';
 import { absUrl } from '../chat/media';
 import { confirm } from '../lib/dialog';
+import { dateTime } from '../lib/locale';
 
 type U = { id: string; name: string } | null;
 type Rec = { id: string; title: string; about: string; status: 'open' | 'doing' | 'done' | 'waiting' | 'approved' | 'rejected'; dueAt: number | null; mine: boolean; myTurn: boolean; hasFile?: boolean; file?: { url: string | null; name?: string | null } | null; by: U; people: { user: U; status: 'waiting' | 'yes' | 'no'; text: string }[] };
@@ -48,7 +49,7 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
   const lineOn = useConfig(s => (s.cfg.features as any).listPerson === true) && tasks, [line, setLine] = useState(''), [exact, setExact] = useState<number | null>(null), [asks, setAsks] = useState<string | null>(null); const mineId = useSession(s => s.activeId);      // listPerson (OFF): one line fills the form
   const read = (x: string) => { setLine(x); const r = listLine(x, d?.members ?? [], mineId ?? '', Date.now()); setTitle(r.title); setWho(r.who ? [r.who] : mineId && !r.asks && x.trim() ? [mineId] : []); setExact(r.dueAt); setDays(0); setAsks(r.asks); };
   const choose = () => run(async () => { const xs = await Promise.all((['files', 'media'] as const).map(k => call<{ items: any[] }>('GET', `/conv/${cid}/media?kind=${k}&limit=20`)));
-    setFiles(xs.flatMap(x => x.items).map(m => ({ id: m.id, name: m.attachment?.name || m.caption || new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) }))); });
+    setFiles(xs.flatMap(x => x.items).map(m => ({ id: m.id, name: m.attachment?.name || m.caption || dateTime(new Date(m.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) }))); });
   const load = useCallback(() => { setErr(''); call<List>('GET', `/loop-chat/${cid}/${kind}`).then(setD).catch(e => setErr(e.message)); }, [cid, kind]);
   useFocusEffect(load);
   const run = async (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await f(); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -65,7 +66,7 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
     {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ListLoading style={{ marginTop: 30 }} /> : <>
       <Card>
         {lineOn ? <><Field label={$t(K + 'in_a_line', 'In one line')} value={line} onChangeText={read} maxLength={160} placeholder={$t(K + 'in_a_line_eg', 'Power bank, for Arjun, by Friday')} />
-          <Text style={[T.small, { marginBottom: S.md }]} accessibilityLiveRegion="polite">{asks ? $t(K + 'who_is', 'Who is {w}? Choose below.').replace('{w}', asks) : exact ? $t(K + 'by_day', 'By {d}').replace('{d}', new Date(exact).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : $t(K + 'line_how', 'Write a name and a day: it goes to that person.')}</Text></> : null}
+          <Text style={[T.small, { marginBottom: S.md }]} accessibilityLiveRegion="polite">{asks ? $t(K + 'who_is', 'Who is {w}? Choose below.').replace('{w}', asks) : exact ? $t(K + 'by_day', 'By {d}').replace('{d}', dateTime(new Date(exact), { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : $t(K + 'line_how', 'Write a name and a day: it goes to that person.')}</Text></> : null}
         <Field label={tasks ? $t(K + 'new_task', 'New task') : $t(K + 'new_request', 'New request')} value={title} onChangeText={setTitle} maxLength={120} />
         <Field label={$t(K + 'about', 'Details (optional)')} value={about} onChangeText={setAbout} maxLength={600} multiline />
         <Text style={[T.small, { marginBottom: 6 }]}>{tasks ? $t(K + 'who', 'Who does it') : $t(K + 'reviewers', 'Reviewers, in order')}</Text>
@@ -79,7 +80,7 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
       {tasks && navigation ? <Btn small kind="ghost" title={$t(K + 'files', 'Files shared in this chat')} onPress={() => navigation.navigate('ChatMedia', { id: chat })} style={{ marginTop: S.md }} /> : null}
       {!d.items.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'none', 'Nothing here yet.')}</Text> : d.items.map(r => <Card key={r.id} style={{ marginTop: S.md }}>
         <Text style={T.h3}>{r.title}</Text>
-        <Text style={T.small}>{[statusName(r.status), r.dueAt ? new Date(r.dueAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '', left(r.by)].filter(Boolean).join(' · ')}</Text>
+        <Text style={T.small}>{[statusName(r.status), r.dueAt ? dateTime(new Date(r.dueAt), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '', left(r.by)].filter(Boolean).join(' · ')}</Text>
         {r.about ? <Text style={[T.body, { marginTop: 6 }]}>{r.about}</Text> : null}
         {r.file ? <Btn small kind="ghost" title={r.file.name || $t(K + 'open_file', 'Open the file')} onPress={() => { if (!r.file!.url) return navigation?.navigate('ChatMedia', { id: chat }); Linking.openURL(absUrl(r.file!.url)!).catch(() => show($t(K + 'file_bad', 'The file could not be opened'), 'err')); }} style={{ marginTop: 6 }} />
           : r.hasFile ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'file_gone', 'The file isn’t available to you any more.')}</Text> : null}

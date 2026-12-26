@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, useContext, useRef } from 'react';
+import { ReadsCtx } from './pageReads';
 import { refusal, SWITCHED_OFF } from './refusal';
 import { noteClosed, noteOpen } from './switchedOff';
+import { askLost, isLoss, lostCount, noteLost, onLost } from './lostReads';
 export { SWITCHED_OFF };
 import { CHANGED, keepTags, withWas } from './settingsTag';
+import { LAYERS, REGISTRY, asksRegistry, changesOf, needs, withReason, type Needs } from './saveDoor';
+import type { Change } from './settingsDiff';
+import { EXPORT_EVENT, inBackground, type ExportJob } from './exportJobs';
 import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
@@ -15,9 +20,9 @@ export interface ApiUser { tag?: string; id: string; email: string; handle: stri
 export interface OverviewSpan { accounts: number; active: number; posts: number; reactions: number; reports: number; payments: number | null; paidPaise: number | null; failed?: number; adsPaise?: number; before?: Omit<OverviewSpan, 'before'> }
 /** What is waiting right now (backend money_now.py); null for staff who may not see finance. */
 export interface MoneyNow { plansRunning: number; plansLate: number; plansEnded: number; paymentsWaiting: number; paymentsToCheck: number; refundsWaiting: number }
-export interface Overview { queues?: Record<string, number>; money?: MoneyNow | null; periods?: Record<'day' | 'week' | 'month', OverviewSpan>; users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
+export interface Overview { work?: { key: string; name: string; page: string; n: number }[]; critical?: Record<string, number>; money?: MoneyNow | null; periods?: Record<'day' | 'week' | 'month', OverviewSpan>; users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
 export interface Report { id: string; reporter: string; target: string; reason: string; reasonCode: string | null; status: string; at: number }
-export interface ApiPayout { id: string; creator: string; creatorId?: string; amount: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
+export interface ApiPayout { id: string; creator: string; creatorId?: string; amount: number; /** rupees held back and sent (payoutTax) */ tax?: number; net?: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
 export interface PrivacyReq { id: string; user: string; kind: string; status: string; at: number; overdue?: boolean; undated?: boolean; deleteAt?: number | null; held?: boolean; moneySince?: number; heldSince?: number; first?: { action: string; by: string; until: number; reason?: string | null } | null }
 export interface ApiAnnouncement { id: string; title: string; body: string; audience: string; by: string; at: number }
@@ -85,11 +90,43 @@ async function prove(need: StepUpNeed, tok: string | null, used?: string): Promi
 }
 export const setStepUpHandler = (h: typeof stepUpHandler) => { stepUpHandler = h; };
 
+/** UX 45: what a change about money, keys or staff rights is asked before it goes out (saveDoor.ts). The window is WhyDoor.tsx; null = cancelled, nothing is sent. */
+export type WhyNeed = Needs & { changes: Change[] };
+let whyHandler: ((n: WhyNeed) => Promise<string | null>) | null = null;
+export const setWhyHandler = (h: typeof whyHandler) => { whyHandler = h; };
+/** The newest answer of the admin addresses read on this visit: what stood there before a change. */
+const answers = new Map<string, unknown>();
+function noteRead(path: string, data: unknown) { if (!path.startsWith('/admin/') || path.includes('?')) return; answers.delete(path); answers.set(path, data); if (answers.size > 60) answers.delete(answers.keys().next().value!); }
+async function whyNeed(path: string, o: Opts): Promise<WhyNeed | null> {
+  if (asksRegistry(o.method, path)) for (const p of [REGISTRY, LAYERS]) if (!answers.has(p)) await api(p).catch(() => null);      // without them the server still decides who may
+  const reg = answers.get(REGISTRY) as { key: string; sensitivity?: string }[] | undefined, layers = (answers.get(LAYERS) as { layers?: Record<string, unknown> } | undefined)?.layers;
+  const n = needs(o.method, path, o.body, layers, k => Array.isArray(reg) ? reg.find(r => r.key === k)?.sensitivity : undefined);
+  if (!n.why && !n.high.length) return null;
+  const p = path.split('?')[0], layer = /^\/admin\/config\/([^/]+)$/.exec(p);
+  return { ...n, changes: changesOf(layer ? layers?.[decodeURIComponent(layer[1])] : answers.get(p), o.body) };
+}
 /** A page never says "Loading…" for ever: a read without an answer ends here. Changes have no limit, so nobody presses twice for one that is still running. */
 const READ_MS = 60_000;
+/** Is the page that asked still the open one? An answer for a page that was left says nothing about this one. */
+const onPage = (hash: string) => hash === location.hash.split('?')[0];
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false, fresh = false): Promise<T> {
+/** asked: the page put its own questions (the settings editor, the Switch desk). why: the typed reason, kept beside the change in the history. */
+type Opts = { method?: string; body?: unknown; asked?: boolean; why?: string; /** useApi: this read asks again by itself */ asksAgain?: boolean };
+export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
+  const write = (opts.method ?? 'GET') !== 'GET';
+  if (write && whyHandler && !opts.asked && opts.why === undefined) {
+    const n = await whyNeed(path, opts); const why = n ? await whyHandler(n) : '';
+    if (why === null) throw new ApiError('Not changed: nothing was sent.', 400);
+    opts = { ...opts, why, body: withReason(opts.body, why) };
+  }
+  net(write, 'start');
+  try { const d = await send<T>(path, opts); net(write, 'done'); return d; } catch (e) { net(write, 'failed'); throw e; }
+}
+/** Said to the page for the forms that show what is changed and not saved yet (formWatch.ts). */
+const net = (write: boolean, state: 'start' | 'done' | 'failed') => { if (typeof window !== 'undefined' && typeof CustomEvent === 'function') window.dispatchEvent?.(new CustomEvent('vl-net', { detail: { write, state } })); };
+async function send<T>(path: string, opts: Opts, stepUp?: string, retried = false, fresh = false): Promise<T> {
   const headers: Record<string, string> = {};
+  if (opts.why) headers['X-Reason'] = encodeURIComponent(opts.why);
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
   if (stepUp) headers['X-Step-Up'] = stepUp;
@@ -99,13 +136,14 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), ...(read ? { signal: AbortSignal.timeout(READ_MS) } : {}) });
     text = await res.text();
   } catch (e) {
+    if (read && onPage(here)) noteLost(path, true, opts.asksAgain);
     if ((e as Error)?.name === 'TimeoutError') throw new ApiError('LoopVib is taking too long to answer. Try again in a moment.', 0);
     throw new ApiError('LoopVib can’t be reached right now. Check your connection and try again.', 0);
   }
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   const reads = read, offKey = res.headers?.get('X-Switch-Off') ?? null;
-  if (reads && here === location.hash.split('?')[0]) { if (offKey && !path.startsWith('/admin/turn-on/')) noteClosed(path, offKey); else if (res.ok) noteOpen(path); }      // an answer for a page that was left says nothing about this one
+  if (reads && onPage(here)) { noteLost(path, isLoss(res.status, (data as { detail?: unknown } | null)?.detail), opts.asksAgain); if (offKey && !path.startsWith('/admin/turn-on/')) noteClosed(path, offKey); else if (res.ok) noteOpen(path); }
   if (!res.ok) {
     const d = (data as { detail?: unknown } | null)?.detail;
     const need = res.status === 401 && d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_required' ? d as StepUpNeed : null;
@@ -113,7 +151,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       if (stepUpHandler && !fresh) {      // fresh: this try already carried a proof given just now
         const { t, asked } = await prove(need, tok, stepUp);
         if (getToken() !== tok) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
-        if (t) return api<T>(path, opts, t, retried, asked);
+        if (t) return send<T>(path, opts, t, retried, asked);
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
@@ -126,12 +164,12 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path)) {
       const cur = getToken();
       if (cur !== tok) {   // the token changed while this call was out
-        if (sameSignIn(rotated, tok, cur)) return api<T>(path, opts, stepUp, true);   // a refresh of the SAME sign-in: use it, don't rotate again
+        if (sameSignIn(rotated, tok, cur)) return send<T>(path, opts, stepUp, true);   // a refresh of the SAME sign-in: use it, don't rotate again
         throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);  // another person's sign-in now: never retried as them
       }
       const t = await refreshOnce();
       if (t === OFFLINE) throw new ApiError('LoopVib isn’t answering right now. You are still signed in; try again.', 0);
-      if (t) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
+      if (t) return send<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
     }
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
     const ra = Number(res.headers.get('Retry-After'));
@@ -143,7 +181,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const r = (data as { request?: { id?: string; summary?: string } }).request;
     throw new ApprovalPending(`Sent for approval — a second staff member must approve it in Approvals${r?.summary ? ` (${r.summary})` : ''}.`, r?.id ?? '');
   }
-  keepTags(path, data);
+  keepTags(path, data); if (read) noteRead(path, data);
   return data as T;
 }
 /** Somebody else saved the settings first: load them again. */
@@ -197,11 +235,16 @@ export function useShows(path: string | null) { useEffect(() => { if (!path?.sta
 /** The reads that failed because of the connection or the server, on the page that is open. One "Try again" asks for all of them, and so does the connection when it
  *  comes back. Before 26 Dec every card had to be pressed by itself. */
 const failed = new Set<() => void>();
-export function tryAllAgain(): void { const all = [...failed]; failed.clear(); for (const again of all) again(); }
+/** One press asks for everything the page did not get: useApi by itself, a page that reads with api() by opening it again ('vl-read-again', the frame in App.tsx). */
+export function tryAllAgain(): void { askLost(() => { const all = [...failed]; failed.clear(); for (const again of all) again(); }, () => window.dispatchEvent(new Event('vl-read-again', { cancelable: true }))); }
+export const useLost = () => useSyncExternalStore(onLost, lostCount);
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('online', tryAllAgain);
 
+/** What the signed-in person may do is asked by many cards of one page. The last answer stands until the new one is there, so nothing jumps and nothing disappears when the connection does. */
+const MINE = '/admin/me/permissions'; let mine: { tok: string | null; d: unknown } | null = null;
+
 export function useApi<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState<T | null>(() => path === MINE && mine && mine.tok === getToken() ? mine.d as T : null);
   const [error, setError] = useState<string | null>(null); const [off, setOff] = useState<string | null>(null);      // off: the switch that closed it
   const [loading, setLoading] = useState(!!path);
   const [n, setN] = useState(0); const [at, setAt] = useState<number | null>(null);      // at: when it last loaded (UX 55, "Updated N min ago")
@@ -209,12 +252,14 @@ export function useApi<T>(path: string | null) {
   useEffect(() => {
     if (!path) { setLoading(false); return; }
     let live = true; setLoading(true);
-    api<T>(path).then(d => { if (live) { setData(d); setError(null); setOff(null); setAt(Date.now()); } }, e => { if (live) { const s = (e as ApiError).status; if (s === 0 || s >= 500) failed.add(again); setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
+    api<T>(path, { asksAgain: true }).then(d => { if (path === MINE) mine = { tok: getToken(), d }; if (live) { setData(d); setError(null); setOff(null); setAt(Date.now()); } }, e => { if (live) { const s = (e as ApiError).status; if (s === 0 || s >= 500) failed.add(again); setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
     return () => { live = false; failed.delete(again); };
   }, [path, n, again]);
   useShows(data !== null && !error ? path : null);
   const reload = useCallback(() => { if (failed.has(again)) tryAllAgain(); else again(); }, [again]);
   useSettingsChanged(useCallback(() => { if (path === '/admin/config/layers') reload(); }, [path, reload]));
+  const page = useContext(ReadsCtx), me = useRef({});      // UX 55: the page's own "Updated N min ago" counts this read
+  useEffect(() => { if (!page || !path) return; page.put(me.current, { at, loading, reload }); const who = me.current; return () => page.drop(who); }, [page, path, at, loading, reload]);
   return { data, error, off, loading, reload, at };
 }
 
@@ -234,11 +279,23 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void)
   return api<Uploaded>(`/uploads/${start.uploadId}/complete`, { method: 'POST' });
 }
 
-/** Download an authenticated CSV (token in the header, never in the URL). */
-export async function downloadCsv(path: string, filename: string) {
-  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}` }, cache: 'no-store' });
-  if (!res.ok) { const d = (await res.json().catch(() => null))?.detail; throw new ApiError(typeof d === 'string' ? d : `Export failed (${res.status})`, res.status); }
-  const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+const saveBlob = async (res: Response, filename: string) => { const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+/** Straight from the address (token in the header, never in the URL); asks "Confirm it's you" like api(). */
+async function straight(path: string, filename: string, stepUp?: string): Promise<void> {
+  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' });
+  if (res.ok) return saveBlob(res, filename);
+  const d = (await res.json().catch(() => null))?.detail;
+  if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const { t } = await prove(d, getToken()); if (t) return straight(path, filename, t); }
+  throw new ApiError(typeof d === 'string' ? d : d?.message ?? `Export failed (${res.status})`, res.status);
+}
+/** Every admin file is made in the background (UX 52, pages/ExportTray.tsx), so a big one never holds the page. One that is ready within a few seconds is saved at once;
+ *  a slower one waits under "Files" at the bottom ('later'), and one that failed says why there, with "Try again". */
+export async function downloadCsv(path: string, filename: string): Promise<'saved' | 'later'> {
+  if (!path.startsWith('/admin/') || path.startsWith('/admin/exports/')) { await straight(path, filename); return 'saved'; }
+  return inBackground({
+    start: async () => (await api<{ id: string }>('/admin/exports', { method: 'POST', body: { path, name: filename } })).id, look: async id => (await api<ExportJob[]>('/admin/exports')).find(x => x.id === id),
+    save: id => straight(`/admin/exports/${id}/file`, filename), gone: id => api(`/admin/exports/${id}`, { method: 'DELETE' }).catch(() => null), straight: () => straight(path, filename),
+    show: () => { dispatchEvent(new Event(EXPORT_EVENT)); }, wait: ms => new Promise(r => setTimeout(r, ms)), now: Date.now });
 }
 
 /** POST JSON and save the binary answer (R123 ID files): token and reason in the request, never the URL; step-up asked like api(). */
@@ -251,5 +308,5 @@ export async function postDownload(path: string, body: unknown, filename: string
     if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const { t } = await prove(d, getToken()); if (t) return postDownload(path, body, filename, t); }
     throw new ApiError(refusal(d, res.status), res.status);
   }
-  const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  await saveBlob(res, filename);
 }

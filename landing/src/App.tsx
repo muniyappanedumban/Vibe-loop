@@ -10,6 +10,7 @@ import { About, Help, Safety } from './pages/Company';
 import Contact from './pages/Contact';
 import { Enterprise } from './pages/Enterprise';
 import { StatePage, StatesIndex } from './pages/States';
+import { Find } from './pages/Find';
 import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ChildSafety, DeleteAccount } from './pages/PlayPages';
@@ -43,6 +44,7 @@ export function AppRoutes() {
         <Route path="download" element={<Download />} />
         <Route path="about" element={<Hideable page="about"><><About /><WebPromo page="about" /></></Hideable>} />
         <Route path="help" element={<Help />} />
+        <Route path="find" element={<Find />} />
         <Route path="contact" element={<Hideable page="contact"><Contact /></Hideable>} />
         <Route path="compare" element={<Compare />} />
         <Route path="press" element={<Press />} />

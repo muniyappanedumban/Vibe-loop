@@ -104,15 +104,14 @@ def helpers_of(db: Session, uid: str) -> list[str]:
     return [c for c in (row.contacts if row else []) if c in ok]
 
 ANSWER_PAUSE_MS, HELP_HOUR_MS, LOUD_PER_HOUR = 600_000, 3_600_000, 5
-def call_for_help(db: Session, u: M.User, c) -> tuple[list[int], list]:
+def call_for_help(db: Session, u: M.User, c, words: tuple[str, str] | None = None) -> tuple[list[int], list]:
     """The duty to tell, written down with the answer: one letter and one notice each. Nothing is dropped: the first five in an hour from this person to this one go past every switch, later ones are
     ordinary pushes. The note stays off the push: it may name a place, and this stands on a locked screen."""
-    from ..deadletter import DeadLetter
+    from ..deadletter import duty
     before = [x for a in db.scalars(select(B17SilentCheck.alerted).where(B17SilentCheck.target_id == u.id, or_(B17SilentCheck.answer == "need_help", B17SilentCheck.asker_id == u.id), B17SilentCheck.answered_at >= now_ms() - HELP_HOUR_MS, B17SilentCheck.id != c.id)) for x in a or []]
-    title, body = f"{u.name[:60]} needs help", "They asked for help in Silent Check. Open it for their words, and reach out now."
-    rows = [DeadLetter(source="push", ref=f"help:{c.id}:{h}"[:80], next_at=now_ms(), payload={"uid": h, "by": u.id, "kind": "addon", "title": title, "body": body, "data": {"route": "SilentCheck", "params": {"help": c.id}}, "module": None, "force": before.count(h) < LOUD_PER_HOUR}) for h in c.alerted]
-    db.add_all(rows); db.flush()
-    return [r.id for r in rows], notify(db, [(h, title, body) for h in c.alerted], route="SilentCheck", by=u.id)
+    title, body = words or (f"{u.name[:60]} needs help", "They asked for help in Silent Check. Open it for their words, and reach out now.")
+    ids = duty(db, u.id, c.id, "SilentCheck", c.alerted, title, body, lambda h: before.count(h) < LOUD_PER_HOUR)
+    return ids, notify(db, [(h, title, body) for h in c.alerted], route="SilentCheck", by=u.id)
 
 def told(db: Session, c) -> set[str] | None:
     """For whom the push service has taken it: SENT, never "reached" (a taken push says nothing about the phone). None: not a call for help, or an old one."""
@@ -135,7 +134,8 @@ def check_json(db: Session, c: B17SilentCheck, u: M.User) -> dict:
 
 @router.get("/addons/b17/silent")
 def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_SC, "Silent Check")
+    called = db.scalar(select(B17SilentCheck.id).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - DAY, cast(B17SilentCheck.alerted, String).contains(u.id)).limit(1))
+    if not called: need(db, u, F_SC, "Silent Check")      # whoever was called for help finds the call, also with the module off
     since = now_ms() - 30 * DAY
     incoming = db.scalars(select(B17SilentCheck).where(B17SilentCheck.target_id == u.id, B17SilentCheck.asker_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
     sent = db.scalars(select(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.target_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()

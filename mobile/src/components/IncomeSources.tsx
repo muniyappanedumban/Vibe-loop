@@ -14,11 +14,12 @@ import { rupees } from '../lib/earnTools';
 import { dayText } from '../ads/readModel';
 import { useFiles } from './useFiles';
 import { final, K, move, objection, sorted, sourceName, stateName, steps, today, viewsFit, viewsTyped, type Income, type Line, type Period, type Views } from '../lib/income';
+import { num as fmtNum } from '../lib/locale';
 
 const ICON: Record<string, IconName> = { views: 'play', ads: 'chart', premium: 'star', month: 'user', year: 'user', brand: 'shop', sponsored: 'shop', gifts: 'gift', tips: 'spark', affiliate: 'link', courses: 'book', digital: 'download', referral: 'users', campaign: 'calendar' };
 export const useIncome = () => useConfig(s => (s.cfg.features as any).incomePage === true);
 const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' } as const;
-const num = (n: number) => n.toLocaleString('en-IN');
+const num = (n: number) => fmtNum(n, 3);
 const dayOf = (d: string) => dayText(Date.parse(`${d}T12:00:00+05:30`));
 type P = { navigation: any; show: (m: string, k?: 'ok' | 'err') => void };
 

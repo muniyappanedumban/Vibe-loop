@@ -52,15 +52,14 @@ def _save(db: Session, seen: dict[str, dict | None]) -> list[str]:
 
 def check_all(db: Session) -> int:
     from .promotions import Promotion, effective
-    from .perms import STAFF_ROLES, user_perms
+    from .perms import staff_with
     ps = db.scalars(select(Promotion).where(Promotion.channel == "card", Promotion.status == "live").order_by(Promotion.id).limit(BATCH)).all()
     todo = [(p.id, p.title, _url(p)) for p in ps if _url(p) and effective(p) == "live"]; old = _row(db); seen: dict = {k: None for k in old if k not in {t[0] for t in todo}}
     for pid, _t, url in todo: why, at_once = ask(db, url); seen[pid] = _note(old.get(pid), url, why, at_once) if why else None
     if not seen: return 0
     new = _save(db, seen); names = {t[0]: t[1] for t in todo}
     if new:
-        for u in db.scalars(select(M.User).where(M.User.role.in_({"owner", *STAFF_ROLES}), M.User.suspended == False).order_by(M.User.id).limit(500)).all():      # noqa: E712
-            if u.role != "owner" and "marketing.write" not in user_perms(db, u): continue
+        for u in staff_with(db, "marketing.write"):
             for k in new: db.add(M.Notice(user_id=u.id, kind="system", title="A banner's link does not open", body=f"{names[k][:80]}: {seen[k]['why']}. People still see the banner but can't tap it. Change the link in the admin console, Promotion Centre.", route="Notifications"))
     db.commit(); cache.delete(CACHE); return len(new)
 

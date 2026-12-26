@@ -10,6 +10,7 @@ import { DailyChecks } from './PayWays';
 import { FinanceNext } from './FinanceNext';
 import { MoneyPauses } from './RefundRequests';
 import { PendingPublish, PriceRules, shown, type Change } from './PriceParts';
+import { Columns } from './AnyTable';
 
 type Join = { kinds: Kind[]; missing: { slug: string; title: string; words: string }[]; counts: Record<string, number>; sinceOn: number | null; settings?: Settings };
 type Settings = { store: boolean; minors: boolean; refund: { days: number; percent: number; reasons: string } | null; places: Places; placeCounts: 'says' | 'checked' | 'one' };
@@ -118,8 +119,8 @@ function PayTroubles() {
 
 function Past({ code }: { code: string }) {
   const r = useApi<Change[]>(`/admin/prices/${code}/history`);
-  return <><h4>History</h4>{r.error ? <Off r={r} /> : !r.data ? <p className="muted small">Loading…</p> : !r.data.length ? <p className="muted small">No changes yet.</p> : <table className="tbl stack small"><thead><tr><th>When</th><th>Before</th><th>After</th><th>Why</th><th>Asked by</th><th>Second yes</th></tr></thead>
-    <tbody>{r.data.map(x => <tr key={x.version}><td>{when(x.at)}</td><td>{shown(x.from)}</td><td>{shown(x.to)}</td><td>{x.why}</td><td>{x.askedBy ?? '–'}</td><td>{x.approvedBy}</td></tr>)}</tbody></table>}</>;
+  return <><h4>History</h4>{r.error ? <Off r={r} /> : !r.data ? <p className="muted small">Loading…</p> : !r.data.length ? <p className="muted small">No changes yet.</p> : <Columns><table className="tbl stack small"><thead><tr><th>When</th><th>Before</th><th>After</th><th>Why</th><th>Asked by</th><th>Second yes</th></tr></thead>
+    <tbody>{r.data.map(x => <tr key={x.version}><td>{when(x.at)}</td><td>{shown(x.from)}</td><td>{shown(x.to)}</td><td>{x.why}</td><td>{x.askedBy ?? '–'}</td><td>{x.approvedBy}</td></tr>)}</tbody></table></Columns>}</>;
 }
 
 function People({ counts, write, changed }: { counts: Join['counts']; write: boolean; changed: () => void }) {

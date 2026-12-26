@@ -76,7 +76,7 @@ function MonthView({ show }: { show: any }) {
 
 /** April to March, as it is asked for a tax filing: the server's own totals, and the months in one file. OFF: features.creatorTaxDocs. */
 function YearView({ show }: { show: any }) {
-  type Y = { totals: Record<'gross' | 'commission' | 'tax' | 'earned' | 'paidOut', number>; note: string };
+  type Y = { totals: Record<'gross' | 'commission' | 'tax' | 'earned' | 'paidOut', number>; /** held back from what was paid out (payoutTax) */ tds?: number; note: string };
   const now = fyNow(); const [y, setY] = useState(now); const files = useFiles(show); const { a, wait } = useGet<Y>(`/me/earnings/tax-summary?fy=${fyName(y)}`);
   const file = () => files.get(`/me/earnings/tax-summary?fy=${fyName(y)}&format=csv`, `loopvib-earnings-${fyName(y)}.csv`);
   const line = (label: string, n: number, strong?: boolean) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: vsp(6) }}><Text style={[T.body, { flex: 1 }, strong && { fontWeight: '700' }]}>{label}</Text><Text style={[T.body, strong && { fontWeight: '700' }]}>{rupees(n)}</Text></View>;
@@ -91,8 +91,9 @@ function YearView({ show }: { show: any }) {
       {line($t("app.screens.CreatorBooks.our_fee", "LoopVib’s fee"), a!.totals.commission)}
       {line($t("app.screens.CreatorBooks.tax", "Tax"), a!.totals.tax)}
       {line($t("app.screens.CreatorBooks.you_earned", "You earned"), a!.totals.earned, true)}
-      {line($t("app.screens.CreatorBooks.sent_to_bank", "Sent to your bank"), a!.totals.paidOut)}
-      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorBooks.not_a_certificate", "For your own records and your tax filing. This is not a tax certificate, and LoopVib has not taken off or paid any tax for you.")}</Text>
+      {line($t("app.screens.CreatorBooks.sent_to_bank", "Sent to your bank"), a!.totals.paidOut - (a!.tds ?? 0))}
+      {a!.tds ? line($t('app.payoutTax.held', 'Tax held back (TDS)'), a!.tds) : null}
+      <Text style={[T.small, { marginTop: 6 }]}>{a!.tds ? $t('app.payoutTax.certificate', 'For your own records and your tax filing. This is not a tax certificate: that one comes from the income tax department.') : $t("app.screens.CreatorBooks.not_a_certificate", "For your own records and your tax filing. This is not a tax certificate, and LoopVib has not taken off or paid any tax for you.")}</Text>
       <Btn small kind="ghost" title={files.busy ? $t("app.screens.CreatorBooks.making_file", "Making the file…") : $t("app.screens.CreatorBooks.months_file", "Save all months as a file")} disabled={files.busy} onPress={file} style={{ marginTop: 8 }} />{files.note}
     </Card>}
   </>;

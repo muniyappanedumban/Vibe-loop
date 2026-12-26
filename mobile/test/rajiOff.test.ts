@@ -26,7 +26,7 @@ test('RAJI chat off and RAJI 1.0 on: the RAJI page opens RAJI 1.0, before the "c
 test('one RAJI page: with chat on, every Ask RAJI door is the RAJI home; only "Show" opens the full answer', () => {
   const s = src('screens/RjiAi.tsx'); assert.match(s, /return chat && p\.route\?\.params\?\.full !== true \? <RjiAi \{\.\.\.p\} \/> : <RajiAsk/);
   assert.match(src('screens/extras/index.ts'), /RajiAsk: RajiDoor/); assert.doesNotMatch(s, /navigate\('RajiAsk'\)\}><Row/);
-  const home = s.slice(s.indexOf('export function RjiAi('), s.indexOf('const GROUPS')); assert.ok(home.indexOf("'Ask RAJI')} value={txt}") < home.indexOf('<BriefCard'), 'the ask box comes before the cards');
+  const home = s.slice(s.indexOf('export function RjiAi('), s.indexOf('export const alwaysText')); assert.ok(home.indexOf("'Ask RAJI')} value={txt}") < home.indexOf('<BriefCard'), 'the ask box comes before the cards');
   const set = s.slice(s.indexOf('export function RjiSettings('), s.indexOf('export function RjiPlans(')); assert.ok(set.indexOf('Stop all RAJI activity') > set.indexOf('RjiPanel'), 'Stop is last');
 });
 test('plans say what you get in plain words; the last words of Hold to talk are kept', async () => {

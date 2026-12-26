@@ -16,11 +16,15 @@ export function MonthButtons({ month, path, name, show }: { month: string; path:
   const files = useFiles(show);
   return <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{(['pdf', 'xlsx'] as const).map(k => <Btn key={k} small kind="ghost" icon="download" title={k === 'pdf' ? $t('app.file.pdf', 'Download PDF') : $t('app.file.excel', 'Download Excel')} disabled={files.busy} onPress={() => { void files.get(path(month, k), `${name}-${month}.${k}`); }} />)}</View>{files.note}</>;
 }
+/** The month between its two buttons. */
+export function MonthPick({ month, onChange }: { month: string; onChange: (month: string) => void }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
+    <Btn small kind="ghost" title={$t('app.bills.before', 'Month before')} onPress={() => onChange(monthStep(month, -1))} /><Text style={[T.body, { flexShrink: 1, textAlign: 'center' }]}>{monthName(month)}</Text>
+    <Btn small kind="ghost" title={$t('app.bills.after', 'Next month')} disabled={month >= monthNow()} onPress={() => onChange(monthStep(month, 1))} /></View>;
+}
 /** With the month to choose. */
 export function MonthFiles(p: { path: (month: string, ending: 'pdf' | 'xlsx') => string; name: string; show: Show }) {
   const [m, setM] = useState(monthNow());
-  return <View><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
-    <Btn small kind="ghost" title={$t('app.bills.before', 'Month before')} onPress={() => setM(monthStep(m, -1))} /><Text style={[T.body, { flexShrink: 1, textAlign: 'center' }]}>{monthName(m)}</Text>
-    <Btn small kind="ghost" title={$t('app.bills.after', 'Next month')} disabled={m >= monthNow()} onPress={() => setM(monthStep(m, 1))} /></View>
+  return <View><MonthPick month={m} onChange={setM} />
     <MonthButtons key={m} month={m} path={p.path} name={p.name} show={p.show} /></View>;
 }

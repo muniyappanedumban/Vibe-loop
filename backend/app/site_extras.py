@@ -151,6 +151,13 @@ def site_reports(a: M.User = Depends(perm("moderation.read")), db: Session = Dep
     return {"reports": [r.value for r in rows]}
 
 
+@router.get("/admin/site/calm")
+def get_calm(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
+    """For the panel's card "The website's quiet page": the topics that show now, and the ones to choose from."""
+    from .routes_onboarding import INTERESTS
+    return {"topics": [t for t in (_kv(db, "site", "calm") or CALM) if t in INTERESTS][:10], "choices": list(INTERESTS)}
+
+
 @router.put("/admin/site/calm")
 def put_calm(topics: list[str], a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     from .routes_onboarding import INTERESTS
@@ -158,7 +165,8 @@ def put_calm(topics: list[str], a: M.User = Depends(perm("config.write")), db: S
     r = db.get(M.KV, ("site", "calm"))
     if r: r.value = t
     else: db.add(M.KV(ns="site", key="calm", value=t))
-    db.commit(); return {"topics": t}
+    from .security import audit
+    audit(db, a.handle, "site.calm", ", ".join(t)[:300]); db.commit(); return {"topics": t}
 
 
 class PublicIn(BaseModel):

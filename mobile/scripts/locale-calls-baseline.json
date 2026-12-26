@@ -1,0 +1,15 @@
+{
+ "total": 20,
+ "files": {
+  "chat/screens/Chats.tsx": 6,
+  "chat/smart.tsx": 1,
+  "components/UI.tsx": 2,
+  "lib/motionKit.tsx": 1,
+  "screens/CreatorGrowth.tsx": 1,
+  "screens/LoopSessions.tsx": 2,
+  "screens/RajiCrewMore.tsx": 2,
+  "screens/RajiLife.tsx": 1,
+  "screens/RjiAi.tsx": 3,
+  "screens/StudioEditor.tsx": 1
+ }
+}

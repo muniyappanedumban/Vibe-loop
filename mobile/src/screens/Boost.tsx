@@ -11,12 +11,15 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Chip, Field, StatStrip, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { boostCount, boostViews } from '../lib/boostRules';
 import { SandboxBadge } from './Business';
 import { Mo } from '../lib/motionKit';
+import { num, date } from '../lib/locale';
+import { count } from '../lib/plural';
 
-const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
+const inr = (p?: number) => `₹${num((p ?? 0) / 100, 2)}`;
+const day = (t?: number) => (t ? date(new Date(t), { day: 'numeric', month: 'short' }) : '—');
 
 /** The disclosure shown on every boosted Drop / Blink. */
 export const BoostedTag = ({ label }: { label?: string }) => <Tag label={(label || 'Boosted').toUpperCase()} color={C.white} bg={C.night} />;
@@ -27,11 +30,11 @@ export function BoostCreate({ navigation, route }: any) {
   const targetKind: 'post' | 'blink' = route?.params?.targetKind ?? 'post'; const targetId: string = route?.params?.targetId; const preview: string = route?.params?.title ?? '';
   const { toast, show } = useToast(); const [budget, setBudget] = useState('200'); const [days, setDays] = useState(3); const [mult, setMult] = useState(1.25);
   const [q, setQ] = useState<any>(null); const [err, setErr] = useState<{ status?: number; msg: string } | null>(null); const [busy, setBusy] = useState(false);
-  const paise = Math.round(Number(budget || 0) * 100);
+  const paise = Math.round(Number(budget || 0) * 100); const ask = useNewest();      // the price of the amount typed last, never of the one before it
   useEffect(() => {
     if (!online()) { setErr({ msg: 'Sign in to boost your posts.' }); return; }
-    if (paise < 100) { setQ(null); return; }
-    const t = setTimeout(() => call<any>('GET', `/boosts/quote?budget=${paise}`).then(r => { setQ(r); setErr(null); if (r?.maxMultiplier) setMult(m => m <= r.maxMultiplier ? m : Math.max(MULTS[0], ...MULTS.filter(x => x <= r.maxMultiplier))); }).catch(e => setErr({ status: e.status, msg: e.message })), 250);
+    if (paise < 100) { ask(Promise.resolve(null), setQ); return; }
+    const t = setTimeout(() => ask(call<any>('GET', `/boosts/quote?budget=${paise}`), r => { setQ(r); setErr(null); if (r?.maxMultiplier) setMult(m => m <= r.maxMultiplier ? m : Math.max(MULTS[0], ...MULTS.filter(x => x <= r.maxMultiplier))); }, e => setErr({ status: e.status, msg: e.message })), 250);
     return () => clearTimeout(t);
   }, [paise]);
   const buy = async () => {
@@ -47,9 +50,9 @@ export function BoostCreate({ navigation, route }: any) {
       {preview ? <Card><Text style={T.small}>“{preview.slice(0, 140)}”</Text></Card> : null}
       {q && !q.enabled ? <OffNote text={$t("app.screens.Boost.spark_boost_is_switched_off_right_now", "Spark Boost is switched off right now.")} />
         : q && !q.canBuy ? <Card style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Boost.boosts_are_for_adults_18", "Boosts are for adults (18+).")}</Text></Card> : (<>
-        <Field label={`Budget (₹${q ? `, minimum ₹${(q.minBudget / 100).toLocaleString('en-IN')}` : ''})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+        <Field label={`Budget (₹${q ? `, minimum ₹${num(q.minBudget / 100, 3)}` : ''})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.days", "DAYS")}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{[1, 3, 7, 14, 30].filter(d => !q || d <= q.maxDays).map(d => <Chip key={d} label={`${d} day${d > 1 ? 's' : ''}`} active={days === d} onPress={() => setDays(d)} />)}</View>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{[1, 3, 7, 14, 30].filter(d => !q || d <= q.maxDays).map(d => <Chip key={d} label={`${count(d, $t("app.screens.Boost.day_one", "day"), $t("app.screens.Boost.day_other", "days"))}`} active={days === d} onPress={() => setDays(d)} />)}</View>
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.how_much_extra_reach", "HOW MUCH EXTRA REACH")}</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{mults.map(m => <Chip key={m} label={`${m}×`} active={mult === m} onPress={() => setMult(m)} />)}</View>
         {q ? <StatStrip items={[{ label: 'Estimated extra views', value: String(q.estimatedImpressions) }, { label: 'Per 1,000', value: inr(q.pricePerImpression * 1000), money: true }, { label: 'Total', value: inr(paise), money: true }]} /> : <SkeletonCard media={false} />}

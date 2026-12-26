@@ -14,6 +14,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { extname, join, normalize, resolve } from 'node:path';
 import { brotliCompressSync, gzipSync, constants as zc } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { builtQuestions, dressed, llmsWith, sitemapAsked, wordsOf } from './words.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const config = () => ({
@@ -65,7 +66,7 @@ async function readBody(req, max = 16_384) {
 }
 
 function clientIp(req, cfg) {
-  if (cfg.trustProxy) { const f = req.headers['x-forwarded-for']; if (f) return String(f).split(',')[0].trim(); }
+  if (cfg.trustProxy) { const f = req.headers['x-forwarded-for']; if (f) return String(f).split(',').pop().trim(); }      // the last one is what our own proxy saw; the ones before it are the caller's words
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -254,11 +255,12 @@ export const PRODUCTS = {
   accessibility: ['/accessibility'],
   stories: ['/stories'],
   partners: ['/partners'],
+  search: ['/find'],
   enterprise: ['/enterprise'],
 };
 // Owner 19 Dec: "admin off, not shown; not shown by default". Until the API has answered once, every product behind a main switch is
 // treated as OFF (its pages 404 and leave the sitemap); after that the last answer stays, as before.
-const CLOSED = () => ({ at: 0, pages: Object.values(PRODUCTS).flat().map(x => x.slice(1)), staff: [], off: [], gone: Object.keys(PRODUCTS) });
+const CLOSED = () => ({ at: 0, pages: Object.values(PRODUCTS).flat().map(x => x.slice(1)), staff: [], off: [], gone: Object.keys(PRODUCTS), words: wordsOf(null) });
 let hidden = CLOSED();
 /** Is this address inside one of the hidden pages ("features" hides "/features/hush", "features/raji" only itself)? */
 export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').replace(/\\/g, '/').replace(/\/index\.html$/i, ''); return pages.some(h => p === h || p.startsWith(h + '/')); };
@@ -266,7 +268,7 @@ export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').r
 export async function sectionOff(cfg, part, now = Date.now()) { await hiddenPages(cfg, now); return hidden.off.includes(part); }
 export async function hiddenPages(cfg, now = Date.now()) {
   // No admin address set (a build check or a copy without the app): the build's own pages are shown. With one set, nothing of a product shows until it answers.
-  if (!cfg.apiOrigin) { if (!hidden.at) hidden = { at: 1, pages: [], staff: [], off: [], gone: [] }; return hidden.pages; }
+  if (!cfg.apiOrigin) { if (!hidden.at) hidden = { at: 1, pages: [], staff: [], off: [], gone: [], words: wordsOf(null) }; return hidden.pages; }
   if (now - hidden.at < 60_000) return hidden.pages;
   const first = !hidden.at; hidden.at = now;
   if (first) await remembered(cfg);
@@ -279,6 +281,7 @@ export async function hiddenPages(cfg, now = Date.now()) {
       hidden.off = (Array.isArray(p?.off) ? p.off : []).filter(x => typeof x === 'string' && SECTIONS.includes(x));
       hidden.gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter(x => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
       hidden.staff = (Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x));
+      hidden.words = wordsOf(l);
       hidden.pages = pagesOf(hidden); known = true;
       await remember(cfg);
     }
@@ -289,19 +292,19 @@ export async function hiddenPages(cfg, now = Date.now()) {
 const pagesOf = h => [...h.staff, ...h.off.filter(x => SECTION_PAGES.includes(x)), ...h.gone.flatMap(k => PRODUCTS[k]).map(x => x.slice(1))];
 /** The last answer, kept in DATA_DIR. A release starts this website and the API together, and the API takes longer: without it every product page answered
  *  "not found" until the API was up, to visitors and to search engines. Names we don't know are left out, as in an answer from the API. */
-const KEPT = 'last-switches.json'; let written = '';
+const KEPT = 'last-switches.json', NONE = JSON.stringify(wordsOf(null)); let written = '';
 async function remembered(cfg) {
   try {
     const k = JSON.parse(await readFile(join(cfg.dataDir, KEPT), 'utf8')); const list = (v, ok) => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && ok(x));
     if (!Array.isArray(k?.gone) || !Array.isArray(k.off) || !Array.isArray(k.staff)) return;
-    hidden.staff = list(k.staff, x => HIDEABLE.includes(x)); hidden.off = list(k.off, x => SECTIONS.includes(x)); hidden.gone = list(k.gone, x => Object.hasOwn(PRODUCTS, x)); hidden.pages = pagesOf(hidden);
+    hidden.staff = list(k.staff, x => HIDEABLE.includes(x)); hidden.off = list(k.off, x => SECTIONS.includes(x)); hidden.gone = list(k.gone, x => Object.hasOwn(PRODUCTS, x)); hidden.words = wordsOf(k.words); hidden.pages = pagesOf(hidden);
   } catch { /* nothing kept yet: every product stays closed until the first answer */ }
 }
 async function remember(cfg) {
-  const text = JSON.stringify({ staff: hidden.staff, off: hidden.off, gone: hidden.gone }); if (text === written || !cfg.dataDir) return;
+  const text = JSON.stringify({ staff: HIDEABLE.filter(x => hidden.staff.includes(x)), off: SECTIONS.filter(x => hidden.off.includes(x)), gone: Object.keys(PRODUCTS).filter(x => hidden.gone.includes(x)), ...(JSON.stringify(hidden.words) === NONE ? {} : { words: hidden.words }) }); if (text === written || !cfg.dataDir) return;
   try { await mkdir(cfg.dataDir, { recursive: true }); const to = join(cfg.dataDir, KEPT), part = `${to}.${process.pid}`; await writeFile(part, text, { mode: 0o600 }); await rename(part, to); written = text; } catch { /* a read-only copy: asked again after the next restart */ }
 }
-export const _resetHidden = () => { hidden = CLOSED(); written = ''; };
+export const _resetHidden = () => { hidden = CLOSED(); written = ''; made.clear(); };
 /** sitemap.xml without the hidden pages' entries. */
 const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */
@@ -324,12 +327,17 @@ async function loadFile(path) {
     body = await fh.readFile();
   } finally { await fh.close(); }
   const type = TYPES[extname(path)] || 'application/octet-stream';
-  const entry = { body, type, mtime: s.mtimeMs, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+  const entry = { ...packed(body, type), mtime: s.mtimeMs };
+  if (fileCache.size < 500) fileCache.set(path, entry);
+  return entry;
+}
+/** A body with its name for "not changed" and its compressed copies. */
+function packed(body, type) {
+  const entry = { body, type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   if (COMPRESSIBLE.test(type) && body.length > 1024) {
     entry.br = brotliCompressSync(body, { params: { [zc.BROTLI_PARAM_QUALITY]: 10 } });
     entry.gz = gzipSync(body, { level: 9 });
   }
-  if (fileCache.size < 500) fileCache.set(path, entry);
   return entry;
 }
 
@@ -350,6 +358,23 @@ export function oneSlash(p) {
 const SHORT = { '/hush': '/features/hush', '/glow': '/features/glow', '/app': '/download', '/ads': '/advertisers', '/legal/privacy': '/privacy', '/legal/terms': '/terms' };
 export const shortAddress = p => (Object.hasOwn(SHORT, p.toLowerCase()) ? SHORT[p.toLowerCase()] : null);
 
+/** The file with what staff set in the admin: the products that are off, hidden pages, search words and questions. Made once for each change, not for each visitor; the file as built stays in fileCache. */
+const made = new Map();
+async function asStaffHaveIt(cfg, file, rel, hide) {
+  const key = JSON.stringify([file.etag, hide, hidden.gone, hidden.words]); const hit = made.get(rel); if (hit?.key === key) return hit.file;
+  const was = file.body.toString('utf8'); let text = was;
+  if (rel === '/sitemap.xml') text = sitemapAsked(sitemapWithout(was, hide), hidden.words);
+  else if (rel === '/llms.txt') text = llmsWithout(was, hide);
+  else if (rel === '/llms-full.txt') { const help = await loadFile(join(cfg.dist, 'help/index.html')); text = llmsWith(llmsWithout(was, hide), help ? builtQuestions(help.body.toString('utf8')) : [], hidden.words); }
+  else {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
+    if (hidden.gone.length) text = text.replace(/<html([^>]*)>/, (_, a) => `<html${a} data-off="${hidden.gone.join(' ')}">`);
+    text = dressed(text, rel, hidden.words);
+  }
+  const now = text === was ? file : packed(Buffer.from(text), file.type);
+  if (made.size < 500 || made.has(rel)) made.set(rel, { key, file: now });
+  return now;
+}
+
 async function serveStatic(req, res, cfg) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
   const url = new URL(req.url, 'http://x');
@@ -369,14 +394,7 @@ async function serveStatic(req, res, cfg) {
   const meant = file ? null : shortAddress(url.pathname);
   if (meant && !isHidden(meant, hide) && await loadFile(join(cfg.dist, meant, 'index.html'))) { res.writeHead(302, { Location: meant + url.search }); return res.end(); }
   let status = 200;
-  if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt') && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
-    const body = Buffer.from((rel === '/sitemap.xml' ? sitemapWithout : llmsWithout)(file.body.toString('utf8'), hide));
-    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
-  }
-  if (file && hidden.gone.length && file.type.startsWith('text/html')) {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
-    const body = Buffer.from(file.body.toString('utf8').replace(/<html([^>]*)>/, (_, a) => `<html${a} data-off="${hidden.gone.join(' ')}">`));
-    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
-  }
+  if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt' || file.type.startsWith('text/html'))) file = await asStaffHaveIt(cfg, file, rel, hide);
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }
   if (!file) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
   const immutable = rel.startsWith('/assets/');

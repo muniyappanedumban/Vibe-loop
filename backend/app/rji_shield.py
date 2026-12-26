@@ -216,6 +216,7 @@ def check(b: CheckIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if b.kind == "link" and not kind_on(db, "link"): return {"level": "none", "score": 0, "categories": [], "why": [], "lang": lang, "advice": "", "safeReply": None}
     if b.kind == "document": out["documentNote"] = "RAJI Shield cannot tell a real document from a fake one. It can only say whether this request for a document looks like a known scam. Never send ID photos to someone you have not verified."
     if b.kind == "payment": out["paymentNote"] = "Pay only inside LoopVib or an app you opened yourself. Nobody genuine asks for an OTP, a PIN or a fee to receive money."
+    db.commit()      # the use gate() counted is saved only when the answer is there
     return out
 
 @router.get("/rji/shield/caller/{uid}")

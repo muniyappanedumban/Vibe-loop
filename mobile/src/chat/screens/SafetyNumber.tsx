@@ -8,7 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import QRCode from 'react-native-qrcode-svg';
 import { t as $t } from '../../lib/config';
 import { CScreen, CHeader, CCard, CBtn, useCToast, ct } from '../ui';
-import { Again } from '../Again';
+import { LoadState } from '../../components/UI';
 import { CC } from '../theme';
 import { clearVerified, markVerified, safetyNumbers, scannedKey, verifyState, type SafetyDevice } from '../e2ee';
 
@@ -34,7 +34,7 @@ export function SafetyNumber({ route }: any) {
     <CHeader title={$t(K + 'title', 'Safety number')} sub={name ? `${$t(K + 'with', 'With')} ${name}` : undefined} />
     {st === 'changed' ? <CCard style={{ borderColor: CC.coral, borderWidth: 1 }}><Text style={[ct.h3, { color: CC.coral }]} accessibilityRole="alert">{$t(K + 'changed', 'A device of theirs isn’t checked')}</Text>
       <Text style={ct.small}>{$t(K + 'changed_sub', 'A new phone, or somebody else. Check it before you share anything private.')}</Text></CCard> : null}
-    {err ? <Again text={err} onPress={load} /> : !n ? null : <>
+    {err || !n ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
       <CCard><Text style={ct.small}>{$t(K + 'how', 'Ask them how many phones and computers they use LoopVib on. Each one is listed here with its own number: it must match the number their device shows for you. A device they don’t know is somebody else.')}</Text>
         <Text style={[ct.h3, { marginTop: 8 }]}>{`${n.devices.length} ${n.devices.length === 1 ? $t(K + 'device', 'device') : $t(K + 'devices', 'devices')}`}</Text></CCard>
       {n.devices.map((d, i) => <CCard key={d.key} style={{ marginTop: 8, alignItems: 'center', gap: 8 }}>

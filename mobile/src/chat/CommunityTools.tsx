@@ -6,7 +6,9 @@ import { Share, Text, View } from 'react-native';
 import { CBtn, CCard, CChip, CInput, CRow, CToggleRow, ct } from './ui';
 import { CC } from './theme';
 import { chat, useChat } from './useChat';
+import { PartEnd } from './PartEnd';
 import { call } from '../lib/api';
+import { MoreRows } from '../components/ShowMore';
 import { confirm } from '../lib/dialog';
 import { t as $t, useConfig } from '../lib/config';
 import { S } from '../theme/tokens';
@@ -98,7 +100,7 @@ export function InviteFriends({ tid, show, member }: { tid: string; show: Show; 
   return <><CRow icon="friends" title={$t('app.chat.InviteFriends.title', 'Invite friends')} sub={$t('app.chat.InviteFriends.sub', 'Pick up to 20 friends at once')} onPress={() => setOpen(!open)} />
     {open ? <View style={{ gap: S.sm, marginBottom: S.sm }}>
       {friends.length ? <View style={wrap}>{friends.map(f => { const on1 = ids.includes(f.id); return <CChip key={f.id} icon={on1 ? 'check' : 'user'} label={f.name} active={on1} onPress={() => on1 ? setIds(ids.filter(x => x !== f.id)) : ids.length < 20 ? setIds([...ids, f.id]) : show($t('app.chat.InviteFriends.most', 'Up to 20 at a time'), true)} />; })}</View>
-        : <Text style={ct.small}>{$t('app.chat.InviteFriends.none', 'You have no friends to invite yet.')}</Text>}
+        : <PartEnd part="friends" none={<Text style={ct.small}>{$t('app.chat.InviteFriends.none', 'You have no friends to invite yet.')}</Text>} />}
       <CBtn small title={$t('app.chat.InviteFriends.send', 'Send invitations')} disabled={busy || !ids.length} onPress={send} />
     </View> : null}</>;
 }
@@ -133,15 +135,15 @@ export function GroupWelcome({ tid }: { tid: string }) {
 
 /** On the local groups page: find one by words, topic or language; keep some for later. */
 export function FindGroups({ navigation, show }: { navigation: any; show: Show }) {
-  const on = useOn('hoodFind'); const [q, setQ] = useState(''); const [tag, setTag] = useState(''); const [lang, setLang] = useState(''); const [items, setItems] = useState<Found[] | null>(null); const [kept, setKept] = useState<Found[]>([]); const [no, setNo] = useState<string | null>(null); const [nth, setNth] = useState(0);
+  const on = useOn('hoodFind'); const [q, setQ] = useState(''); const [tag, setTag] = useState(''); const [lang, setLang] = useState(''); const [found, setFound] = useState<{ path: string; r: any } | null>(null); const items: Found[] | null = found?.r.items ?? null; const [kept, setKept] = useState<Found[]>([]); const [no, setNo] = useState<string | null>(null); const [nth, setNth] = useState(0);
   const asking = !!(q.trim() || tag || lang);
   const loadKept = () => call<{ items: Found[] }>('GET', '/me/saved-hoods').then(r => setKept(r.items)).catch(() => {});
   useEffect(() => { if (on) loadKept(); }, [on]);
-  useEffect(() => { if (!on || !asking) { setItems(null); setNo(null); return; } let live = true; setNo(null);
-    const h = setTimeout(() => call<{ items: Found[] }>('GET', `/towns/find?q=${encodeURIComponent(q.trim())}&tag=${encodeURIComponent(tag)}${lang ? `&lang=${lang}` : ''}`).then(r => { if (live) setItems(r.items); }).catch(e => { if (live) setNo(e.message); }), 300);
+  useEffect(() => { if (!on || !asking) { setFound(null); setNo(null); return; } let live = true; setNo(null); const path = `/towns/find?q=${encodeURIComponent(q.trim())}&tag=${encodeURIComponent(tag)}${lang ? `&lang=${lang}` : ''}`;
+    const h = setTimeout(() => call<any>('GET', path).then(r => { if (live) setFound({ path, r }); }).catch(e => { if (live) setNo(e.message); }), 300);
     return () => { live = false; clearTimeout(h); }; }, [on, q, tag, lang, nth]);
   if (!on) return null;
-  const keep = (g: Found) => call(g.saved ? 'DELETE' : 'POST', `/me/saved-hoods/${g.id}`).then(() => { setItems(xs => xs && xs.map(x => x.id === g.id ? { ...x, saved: !g.saved } : x)); loadKept(); }).catch(e => show(e.message, true));
+  const keep = (g: Found) => call(g.saved ? 'DELETE' : 'POST', `/me/saved-hoods/${g.id}`).then(() => { setFound(f => f && { ...f, r: { ...f.r, items: f.r.items.map((x: Found) => x.id === g.id ? { ...x, saved: !g.saved } : x) } }); loadKept(); }).catch(e => show(e.message, true));
   const row = (g: Found) => <CCard key={g.id} holds style={{ marginBottom: S.sm, gap: S.xs }} onPress={() => navigation.navigate('TownRoom', { id: g.id })}>
     <Text style={ct.h3}>{g.name}</Text><Text style={ct.small}>{[g.about, $t('app.chat.FindGroups.members', '{n} members').replace('{n}', String(g.members)), LANGS.find(l => l[0] === g.language)?.[1]].filter(Boolean).join(' · ')}</Text>
     <View style={wrap}>{g.tags.map(x => <CChip key={x} label={x} active={tag === x} onPress={() => setTag(tag === x ? '' : x)} />)}<CChip icon="star" label={g.saved ? $t('app.chat.FindGroups.kept', 'Saved') : $t('app.chat.FindGroups.keep', 'Save for later')} active={g.saved} onPress={() => keep(g)} /></View>
@@ -149,7 +151,7 @@ export function FindGroups({ navigation, show }: { navigation: any; show: Show }
   return <View style={{ marginBottom: S.md, gap: S.sm }}>
     <CInput label={$t('app.chat.FindGroups.title', 'Find a local group')} placeholder={$t('app.chat.FindGroups.hint', 'Name or what it is about')} value={q} onChangeText={setQ} maxLength={60} />
     {asking ? <View style={wrap}>{tag ? <CChip icon="close" label={tag} active onPress={() => setTag('')} /> : null}{LANGS.map(([k, l]) => <CChip key={k} label={l} active={lang === k} onPress={() => setLang(lang === k ? '' : k)} />)}</View> : null}
-    {no ? <View style={{ gap: S.sm }}><Text style={ct.small}>{no}</Text><CBtn small kind="ghost" title={$t('app.components.UI.try_again', 'Try again')} onPress={() => setNth(nth + 1)} /></View> : items ? items.length ? items.map(row) : <Text style={ct.small}>{$t('app.chat.FindGroups.none', 'No group found. Try another word.')}</Text> : null}
+    {no ? <View style={{ gap: S.sm }}><Text style={ct.small}>{no}</Text><CBtn small kind="ghost" title={$t('app.components.UI.try_again', 'Try again')} onPress={() => setNth(nth + 1)} /></View> : items ? items.length ? <>{items.map(row)}<MoreRows path={found!.path} first={found!.r} by="offset" row={row} button={CBtn} /></> : <Text style={ct.small}>{$t('app.chat.FindGroups.none', 'No group found. Try another word.')}</Text> : null}
     {!asking && kept.length ? <><Text style={ct.small}>{$t('app.chat.FindGroups.saved_title', 'Saved groups')}</Text>{kept.map(row)}</> : null}
   </View>;
 }

@@ -62,7 +62,34 @@ _BASE["features"].setdefault("orbitPrecise", False)   # owner R32: precision is 
 
 def _precision(db: Session, u: M.User, asked: str) -> str:
     from .realtime import feature
-    return asked if asked == "approx" or feature(db, u, "orbitPrecise") else "approx"   # an older build asking "precise" gets approx
+    return asked if asked == "approx" or feature(db, u, "orbitPrecise") or _shows(db, u) == "Exact spot" else "approx"   # an older build asking "precise" gets approx
+
+
+# ---------- friendMapAreas (social engines, OFF): an approximate share is an area of 100 to 900 m instead of about 1.1 km ----------
+AREA_NS, AREA_KEY = "orbitarea", "since"      # one row for everybody: when areas began. A share that was started before keeps the area its owner saw then
+
+def _shows(db: Session, u: M.User) -> str | None:
+    """None: switched off. Else what the admin lets friends show: "Exact spot", "Area only" or "Nothing"."""
+    from .realtime import feature
+    if not feature(db, u, "friendMapAreas"): return None
+    from .user_app import setting
+    return str(setting(db, "defaults.social.mapShow", u) or "Area only")
+
+def _area(db: Session, u: M.User) -> int | None:
+    if _shows(db, u) is None: return None
+    from .user_app import setting
+    v = setting(db, "defaults.social.mapArea", u); return min(900, max(100, v)) if isinstance(v, int) and not isinstance(v, bool) else 350
+
+def _area_since(db: Session) -> int:
+    from .kvutil import insert_once
+    ask = lambda: db.scalar(select(M.KV.value).where(M.KV.ns == AREA_NS, M.KV.key == AREA_KEY)); v = ask()
+    if v is None: insert_once(db, M.KV, ns=AREA_NS, key=AREA_KEY, value={"at": now_ms()}); v = ask()
+    return int((v or {}).get("at") or 0)
+
+def snap(lat: float, lng: float, m: int) -> tuple[float, float]:
+    """The middle of the square of about 1.1 x m that holds the place. The same as the phone's areaOf (lib/orbitPos.ts), and snapping twice changes nothing."""
+    import math
+    k = m * 1.1 / 111_320; a = round(round(lat / k) * k, 6); q = k / max(0.05, math.cos(math.radians(a))); return max(-90.0, min(90.0, a)), max(-180.0, min(180.0, round(round(lng / q) * q, 6)))
 
 
 def _enabled(db: Session, u: M.User) -> bool:
@@ -129,12 +156,14 @@ def _drop_unshared(db: Session, owner_id: str):
     if not _active(db, owner_id): db.execute(delete(OrbitPosition).where(OrbitPosition.owner_id == owner_id))
 
 
-def _store(db: Session, owner_id: str, lat: float, lng: float):
+def _store(db: Session, owner_id: str, lat: float, lng: float, starting: bool = False):
+    """starting: a share begins now, so the place is kept at once: an older, coarser one would show the wrong area for ten seconds."""
     shares = _active(db, owner_id)
     if not shares: raise HTTPException(409, "You're not sharing your location")
-    d = 4 if any(s.precision == "precise" for s in shares) else 2
+    exact = any(s.precision == "precise" for s in shares); area = None if exact else _area(db, db.get(M.User, owner_id)); d = 4 if exact else 2
+    if area and any(s.started_at >= _area_since(db) for s in shares): lat, lng = snap(lat, lng, area); d = 6
     p = db.get(OrbitPosition, owner_id)
-    if p and now_ms() - p.at < MIN_UPDATE_MS: return p, True
+    if p and not starting and now_ms() - p.at < MIN_UPDATE_MS: return p, True
     if not p: p = OrbitPosition(owner_id=owner_id, lat=0, lng=0); db.add(p)
     p.lat, p.lng, p.at = round(lat, d), round(lng, d), now_ms()
     return p, False
@@ -151,19 +180,23 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                                                    OrbitShare.expires_at > t).order_by(OrbitShare.started_at.desc())).all()
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([s.owner_id for s in incoming] or [""])))}
     from .leaving import leaving
+    since = _area_since(db) if _area(db, u) else None; area_of = {i: _area(db, x) for i, x in owners.items()} if since is not None else {}; hidden = {i for i, x in owners.items() if _shows(db, x) == "Nothing"}; my_area = _area(db, u)
+    if since is not None: db.commit()
+    sized = lambda s, m: m if m and since is not None and s.precision == "approx" and s.started_at >= since else None
     with_me = []
     for s in incoming:
         if leaving(owners[s.owner_id]): continue      # asked when it is read: a share can be older than the deletion, or made beside it
         pos = None
-        if on and (p := db.get(OrbitPosition, s.owner_id)):
-            d = DIGITS[s.precision]
-            pos = {"lat": round(p.lat, d), "lng": round(p.lng, d), "at": p.at, "stale": t - p.at > STALE_MS}
+        if on and s.owner_id not in hidden and (p := db.get(OrbitPosition, s.owner_id)):
+            d = DIGITS[s.precision]; m = sized(s, area_of.get(s.owner_id)); la, ln = snap(p.lat, p.lng, m) if m else (round(p.lat, d), round(p.lng, d))
+            pos = {"lat": la, "lng": ln, "at": p.at, "stale": t - p.at > STALE_MS, **({"area": m} if m else {})}
         with_me.append({"id": s.id, "owner": user_json(owners[s.owner_id]), "precision": s.precision, "startedAt": s.started_at,
                         "expiresAt": s.expires_at, "position": pos})
     return {"enabled": on, "ttlOptionsMin": ttl, "maxViewers": mv,
             "mine": {"active": bool(mine), "lastUpdate": my_pos.at if my_pos else None,
                      "shares": [{"id": s.id, "viewer": user_json(vs[s.viewer_id]), "precision": s.precision, "startedAt": s.started_at,
-                                 "expiresAt": s.expires_at} for s in mine if s.viewer_id in vs]},
+                                 "expiresAt": s.expires_at, **({"area": m} if (m := sized(s, my_area)) else {})} for s in mine if s.viewer_id in vs]},
+            **({"area": my_area, "show": _shows(db, u)} if my_area else {}),
             "withMe": with_me}
 
 
@@ -193,13 +226,15 @@ def start(b: ShareIn, u: M.User = Depends(write_limit("orbit_share")), db: Sessi
     for s in _active(db, u.id):
         if s.viewer_id in ids: _end(s, "stopped", t)            # re-sharing replaces the old window/precision
     db.flush()
-    prec = _precision(db, u, b.precision)
+    if _shows(db, u) == "Nothing": raise HTTPException(403, "Friends' places are hidden right now")
+    prec = _precision(db, u, b.precision); area = _area(db, u) if prec == "approx" else None
+    if area: _area_since(db); t = max(t, now_ms())
     for v in ids:
         db.add(OrbitShare(owner_id=u.id, viewer_id=v, precision=prec, started_at=t, expires_at=exp))
         span = f"{b.ttlMin} min" if b.ttlMin < 60 else f"{b.ttlMin // 60} h" + (f" {b.ttlMin % 60} min" if b.ttlMin % 60 else "")
-        chat_notice(db, v, "orbit", f"{u.name} is sharing their location with you", f"For {span}" + (" · approximate area" if prec == "approx" else ""), "Orbit")
+        chat_notice(db, v, "orbit", f"{u.name} is sharing their location with you", f"For {span}" + (f" · an area of about {area} m" if area else " · approximate area" if prec == "approx" else ""), "Orbit")
     db.flush()
-    if b.lat is not None and b.lng is not None: _store(db, u.id, b.lat, b.lng)
+    if b.lat is not None and b.lng is not None: _store(db, u.id, b.lat, b.lng, starting=True)
     db.commit()
     return status(u, db)
 

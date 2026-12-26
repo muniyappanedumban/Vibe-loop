@@ -7,7 +7,7 @@ import { PaySheet, type PayOrder } from '../components/PaySheet';
 import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
-import { inr } from '../lib/locale';
+import { inr, date } from '../lib/locale';
 import { usePayShown } from '../lib/payShown';
 import { VerifyCard } from '../components/VerifyCard';
 import { C, S, T } from '../theme/tokens';
@@ -17,7 +17,7 @@ import { newKey, toPaise } from './storeRules';
 import type { PlanCost, PlanOffer } from './storeTypes';
 
 const K = 'app.shop.store.';
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'long', year: 'numeric' });
 const FEE = (k: string) => ({ first: $t(K + 'pf_first', 'First amount, once'), checking: $t(K + 'pf_checking', 'Checking the papers'), opening: $t(K + 'pf_opening', 'Opening'), late_renewal: $t(K + 'pf_late', 'Renewed late'), plan: $t(K + 'pf_plan', 'The plan') } as Record<string, string>)[k] ?? k;
 const STATE = (s: string) => ({ trial: $t(K + 'ps_trial', 'Trying it out'), live: $t(K + 'ps_live', 'Running'), grace: $t(K + 'ps_grace', 'Ended, renew it now'), ended: $t(K + 'ps_ended', 'Ended'), waiting: $t(K + 'ps_waiting', 'Waits for the payment'), stopped: $t(K + 'ps_stopped', 'Stopped') } as Record<string, string>)[s] ?? s;
 

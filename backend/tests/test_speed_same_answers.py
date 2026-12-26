@@ -30,14 +30,17 @@ def test_every_address_finds_the_same_route():
     from app.main import app
     import app.route_index as RI
     words = [(r, RI._words(r)) for r in app.router.routes]
+    known = set().union(*(w for _, w in words if w)); known |= {(one, "") for one, _ in known}
     assert sum(w is not None for _, w in words) > 100      # the index does something
     paths = {(re.sub(r"\{[^}]*\}", "x1", p), m) for p, ms in _flat(app.router.routes, []) if p for m in ms}
-    paths |= {("/nothing/here", "GET"), ("/", "GET"), ("//feed", "GET"), ("/feed/", "GET"), ("/feed", "DELETE"), ("/@someone", "GET")}
+    paths |= {("/nothing/here", "GET"), ("/", "GET"), ("//feed", "GET"), ("/feed/", "GET"), ("/feed", "DELETE"), ("/@someone", "GET"), ("/me", "GET"), ("/me/", "GET"), ("/me/no-such-page", "GET"), ("/admin/users/", "GET"), ("", "GET")}
     assert len(paths) > 1000
     for p, m in sorted(paths):
-        seg = p.split("/", 2)[1] if p.startswith("/") else ""
-        few = NS(routes=[r for r, w in words if w is None or seg in w])
+        few = NS(routes=RI.few(words, RI.place(p, known)))
         assert _first_match(app.router, p, m) == _first_match(few, p, m), (p, m)
+    assert len(RI.few(words, RI.place("/me/access", known))) < 20 < len([1 for _, w in words if w and any(one == "me" for one, _ in w)])      # one look for a page, not hundreds
+    # A stranger's made-up addresses share one answer each: the lists don't grow with what is asked.
+    assert {RI.place(f"/{x}/y", known) for x in ("wp-admin", "zzz", ".env")} == {("", "")} and len({RI.place(f"/me/zz{x}", known) for x in range(9)}) == 1
 
 
 def test_wrong_method_and_unknown_address_answer_as_before(client):

@@ -13,15 +13,18 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
+import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null, needConv = true): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to load'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path, needConv]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to load'); return; } setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path, needConv]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -30,8 +33,8 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B15.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const clock = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const clock = (t: number) => dateTime(new Date(t), { hour: '2-digit', minute: '2-digit' });
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
 // "6:30" / "06:30" → the next time that clock time comes round (today or tomorrow); NaN when malformed
 const nextClock = (s: string) => { const m = s.trim().match(/^(\d{1,2}):(\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return NaN;
@@ -191,7 +194,7 @@ function CountdownTogetherScreen({ route }: any) {
         <Text style={[T.small, { marginTop: 2 }]}>{when(x.targetAt)} · by {x.mine ? 'you' : x.createdBy?.name}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           {d.emoji.map(e => { const n = x.reactions.find(r => r.emoji === e)?.count ?? 0;
-            return <Pressable accessibilityRole="button" key={e} disabled={busy} onPress={() => act('POST', `/addons/b15/countdowns/${x.id}/react`, { emoji: e })} accessibilityLabel={`React ${e}`}
+            return <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" key={e} disabled={busy} onPress={() => act('POST', `/addons/b15/countdowns/${x.id}/react`, { emoji: e })} accessibilityLabel={`React ${e}`}
               style={{ paddingHorizontal: vsp(10), paddingVertical: vsp(6), borderRadius: 14, borderWidth: 2, borderColor: x.myReaction === e ? C.violet : C.line }}>
               <Text style={T.body}>{e}{n ? ` ${n}` : ''}</Text></Pressable>; })}
         </View>
@@ -227,7 +230,7 @@ export function WakeUpBuddy() {
     <Header title={$t("app.screens.extras.B15.wake_up_buddy", "Wake-up Buddy")} sub={$t("app.screens.extras.B15.wake_a_friend_up_they_confirm_streaks_gr", "Wake a friend up — they confirm, flames grow")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Text style={T.h2}>{d.me.streak} {$t("app.screens.extras.B15.on_time_wake", "on-time wake")}{d.me.streak === 1 ? '' : 's'}</Text>
+        <Text style={T.h2}>{count(d.me.streak, $t("app.screens.extras.B15.on_time_wake", "on-time wake"), $t("app.screens.extras.B15.on_time_wake_other", "on-time wakes"))}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.extras.B15.best", "Best")} {d.me.best} · {d.me.onTime}/{d.me.total} {$t("app.screens.extras.B15.on_time_confirm_within", "on time · confirm within")} {d.graceMinutes} {$t("app.screens.extras.B15.min_to_count", "min to count")}</Text>
       </Card>
       <Card style={{ marginTop: S.md }}>

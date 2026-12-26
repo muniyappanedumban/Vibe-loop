@@ -583,11 +583,12 @@ def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = De
 # ---------------- staff review ----------------
 @router.get("/admin/ads/creatives")
 def review_queue(status: str = Query("pending", pattern="^(draft|pending|approved|rejected)$"), a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    from .ad_review import sent_at
     rows = db.scalars(select(AdCreative).where(AdCreative.status == status).order_by(AdCreative.at).limit(200)).all()
-    out = []
+    out = []; sent = sent_at(db, "creative.submit", [x.id for x in rows] if status == "pending" else [])
     for x in rows:
         adv = db.get(A.Advertiser, x.advertiser_id); c = db.get(A.Campaign, x.campaign_id)
-        out.append({**cr_json(db, x), "words": (x.lead_form or {}).get("words"),      # all of them, also while their switch is off: the yes covers every word that could be shown later
+        out.append({**cr_json(db, x), "sentAt": sent.get(x.id), "words": (x.lead_form or {}).get("words"),      # all of them, also while their switch is off: the yes covers every word that could be shown later
                     "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}})
     return {"creatives": out}
 

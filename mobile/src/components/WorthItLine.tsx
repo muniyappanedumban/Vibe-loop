@@ -1,4 +1,5 @@
 // The line under an opened Drop that names a product. Asked for only in the opened Drop, only while the switch is on; a 404 is nothing to show.
+import { t as $t } from '../lib/config';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text } from 'react-native';
@@ -19,7 +20,7 @@ export function WorthItLine({ postId, mine, navigation }: { postId: string; mine
   return (
     <Ev motionKey="both.moment_worthit_01" kind="rise"><Pressable accessibilityRole="button" onPressIn={() => setTap(n => n + 1)} /* at the touch: the page opens over it on release */ onPress={() => navigation.navigate(p.v ? 'WorthIt' : 'WorthItEdit', { id: postId })}
       style={{ marginHorizontal: 14, marginTop: 10, padding: vsp(12), minHeight: 44, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
-      <Ev motionKey="both.moment_worthit_02" kind="wobble" when={tap > 0} trigger={tap}><Text style={T.tiny}>WORTHIT</Text></Ev><Text style={T.body} numberOfLines={2}>{p.v ? p.v.name : 'Name the product in this post'}</Text>
+      <Ev motionKey="both.moment_worthit_02" kind="wobble" when={tap > 0} trigger={tap}><Text style={T.tiny}>{$t("app.components.WorthItLine.worthit", "WORTHIT")}</Text></Ev><Text style={T.body} numberOfLines={2}>{p.v ? p.v.name : 'Name the product in this post'}</Text>
     </Pressable></Ev>
   );
 }

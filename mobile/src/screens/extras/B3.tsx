@@ -1,4 +1,5 @@
 import { PageLink } from '../../ideas/Hooks';
+import { plainState } from '../../lib/plainState';
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { niceDay } from '../../lib/niceDay';
@@ -16,16 +17,19 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, ToggleRow, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
+import { MoreRows } from '../../components/ShowMore';
 import { SessionsLink } from '../LoopSessions';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -47,11 +51,20 @@ function useAct() {
 type Pulse = { id: string; area: string; text: string; at: number; expiresAt: number; user: U; mine: boolean };
 export function LocalPulse() {
   const { toast, busy, run } = useAct(); const [area, setArea] = useState<string | null>(null);
-  const [d, err, reload] = useLoad<{ items: Pulse[] }>(`/addons/b3/pulse${area ? `?area=${encodeURIComponent(area)}` : ''}`);
+  const path = `/addons/b3/pulse${area ? `?area=${encodeURIComponent(area)}` : ''}`; const [d, err, reload] = useLoad<{ items: Pulse[] }>(path);
   const [areas, , reloadAreas] = useLoad<{ area: string; count: number }[]>('/addons/b3/pulse/areas');
   const [a, setA] = useState(''); const [txt, setTxt] = useState('');
   const refresh = () => { reload(); reloadAreas(); };
   const post = () => run(() => call('POST', '/addons/b3/pulse', { area: a.trim(), text: txt.trim() }), 'Posted to Local Pulse', () => { setTxt(''); refresh(); });
+  const row = (p: Pulse) => <Card key={p.id} style={{ marginBottom: S.sm }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Tag label={p.area} /><Text style={T.tiny}>{ago(p.at)}</Text></View>
+    <Text style={[T.body, { marginVertical: 6 }]}>{p.text}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Text style={T.small}>{name(p.user)} · fades {ago(p.expiresAt).replace(' ago', '')}</Text>
+      {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B3.delete", "Delete")} onPress={() => run(() => call('DELETE', `/addons/b3/pulse/${p.id}`), 'Deleted', refresh)} />
+        : <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B3.report", "Report")} onPress={() => run(() => call('POST', `/addons/b3/pulse/${p.id}/report`, { reason: 'Reported from Local Pulse' }), 'Thanks — our team will review it', refresh)} />}
+    </View>
+  </Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.local_pulse", "Local Pulse")} sub={$t("app.screens.extras.B3.what_s_happening_around_you_right_now", "What’s happening around you, right now")} />
     <Card>
@@ -64,16 +77,7 @@ export function LocalPulse() {
       {(areas || []).map(x => <Mo key={x.area} motionKey="glow.r72_discover_search_pulse_dots_twinkle"><Chip label={`${x.area} · ${x.count}`} active={area?.toLowerCase() === x.area.toLowerCase()} onPress={() => setArea(x.area)} /></Mo>)}
     </View>
     <CollapsibleSection screen="LocalPulse" id="latest" index={0} own title={area ? `In ${area}` : 'Latest'}>
-      {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Empty text="No live updates here. Updates fade after a few hours." /> : d.items.map(p =>
-        <Card key={p.id} style={{ marginBottom: S.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Tag label={p.area} /><Text style={T.tiny}>{ago(p.at)}</Text></View>
-          <Text style={[T.body, { marginVertical: 6 }]}>{p.text}</Text>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={T.small}>{name(p.user)} · fades {ago(p.expiresAt).replace(' ago', '')}</Text>
-            {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B3.delete", "Delete")} onPress={() => run(() => call('DELETE', `/addons/b3/pulse/${p.id}`), 'Deleted', refresh)} />
-              : <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B3.report", "Report")} onPress={() => run(() => call('POST', `/addons/b3/pulse/${p.id}/report`, { reason: 'Reported from Local Pulse' }), 'Thanks — our team will review it', refresh)} />}
-          </View>
-        </Card>)}
+      {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Empty text="No live updates here. Updates fade after a few hours." /> : <>{d.items.map(row)}<MoreRows path={path} first={d} row={row} /></>}
     </CollapsibleSection>
   </Screen>{toast}</View>;
 }
@@ -116,7 +120,7 @@ export function SkillSwapBoard({ navigation }: any) {
         {matches?.id === s.id ? (matches.rows.length ? <Mo motionKey="glow.r72_glow_extras_skill_match_connect" trigger={matches.rows.length} now>{matches.rows.map(m => <SkillCard key={m.id} s={m} req />)}</Mo> : <Empty text="No matches yet — check back soon." />) : null}
       </Card>)}</CollapsibleSection>
       <CollapsibleSection screen="SkillSwapBoard" id="requests" index={1} title={$t("app.screens.extras.B3.requests", "Requests")}>{!swaps ? <Wait err={swapErr} retry={reloadSwaps} /> : !swaps.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
-        title={s.incoming ? `${name(s.from)} wants a swap` : `You asked ${name(s.to)}`} sub={`${s.listing ? `${s.listing.teach} ⇄ ${s.listing.learn} · ` : ''}${s.status}`}
+        title={s.incoming ? `${name(s.from)} wants a swap` : `You asked ${name(s.to)}`} sub={`${s.listing ? `${s.listing.teach} ⇄ ${s.listing.learn} · ` : ''}${plainState(s.status, $t)}`}
         right={s.incoming && s.status === 'pending' ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}>
           <Btn small title={$t("app.screens.extras.B3.accept", "Accept")} onPress={() => answer(s, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B3.decline", "Decline")} onPress={() => answer(s, 'decline')} /><ReportFlag id={`swap:${s.id}`} /></View> : undefined} />)}</CollapsibleSection>
       <CollapsibleSection screen="SkillSwapBoard" id="board" index={2} title={$t("app.screens.extras.B3.board", "Board")}><Field value={q} onChangeText={setQ} placeholder={$t("app.screens.extras.B3.search_skills", "Search skills")} />
@@ -211,7 +215,7 @@ export function GoalLadder() {
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={[T.h3, { flexShrink: 1 }]}>{g.title}</Text>{g.complete ? <Tag label={$t("app.screens.extras.B3.done", "DONE")} color={C.ink} bg={C.lime} /> : null}</View>
     {!g.mine ? <Text style={T.small}>{name(g.user)}</Text> : null}<ReportFlag id={`goal:${g.id}`} mine={g.mine} />
     <Bar pct={g.total ? (100 * g.done) / g.total : 0} /><Text style={[T.tiny, { marginTop: 4 }]}>{g.done}/{g.total} {$t("app.screens.extras.B3.milestones", "MILESTONES ·")} {g.cheers} {$t("app.screens.extras.B3.cheers", "CHEERS")}</Text>
-    {g.steps.map(s => <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: vsp(4) }}>
+    {g.steps.map(s => <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: vsp(4) }}>
       <Text style={[T.body, { textDecorationLine: s.done ? 'line-through' : 'none' }]}>{s.done ? '✓' : '☐'} {s.text}</Text></Pressable>)}
     {g.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B3.remove", "Remove")} onPress={() => run(() => call('DELETE', `/addons/b3/goals/${g.id}`), 'Removed', reload)} />
       : <Btn small kind={g.cheered ? 'ghost' : 'prism'} icon="flame" title={g.cheered ? 'Cheered' : 'Cheer'} onPress={() => run(() => call('POST', `/addons/b3/goals/${g.id}/cheer`), undefined, reload)} />}
@@ -241,7 +245,7 @@ export function WishShelf() {
   const add = () => run(() => call('POST', '/addons/b3/wishes', { title: title.trim(), link: link.trim() || null, note: note.trim() }), 'Added to your shelf', () => { setTitle(''); setLink(''); setNote(''); reload(); });
   const Item = ({ w, children }: { w: W; children?: React.ReactNode }) => <Card style={{ marginBottom: S.sm }}>
     <Text style={T.h3}>{w.title}</Text>{w.note ? <Text style={T.small}>{w.note}</Text> : null}
-    {w.link ? <Pressable accessibilityRole="link" onPress={() => Linking.openURL(w.link!)}><Text style={[T.small, { color: C.violet, marginTop: 4 }]} numberOfLines={1}>{w.link}</Text></Pressable> : null}{children}
+    {w.link ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="link" onPress={() => Linking.openURL(w.link!)}><Text style={[T.small, { color: C.violet, marginTop: 4 }]} numberOfLines={1}>{w.link}</Text></Pressable> : null}{children}
   </Card>;
   if (of) return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.wish_shelf", "Wish Shelf")} sub={f ? `${name(f.owner)}’s shelf · claims stay secret` : 'Loading…'} />
@@ -262,7 +266,7 @@ export function WishShelf() {
       <CollapsibleSection screen="WishShelf" id="my-shelf" index={0} title={$t("app.screens.extras.B3.my_shelf", "My shelf")}>{!d.items.length ? <Empty text="Your shelf is empty." /> : <Mo motionKey="glow.r72_glow_extras_wish_shelf_place" trigger={d.items.length}>{d.items.map(w => <Item key={w.id} w={w}>
         <Btn small kind="ghost" title={$t("app.screens.extras.B3.remove", "Remove")} onPress={() => run(() => call('DELETE', `/addons/b3/wishes/${w.id}`), 'Removed', reload)} style={{ marginTop: 6 }} /></Item>)}</Mo>}</CollapsibleSection>
       <CollapsibleSection screen="WishShelf" id="friends-shelves" index={1} title={$t("app.screens.extras.B3.friends_shelves", "Friends’ shelves")}>{!d.friends.length ? <Empty text="No friend has a shelf yet." /> : d.friends.map(x => x.user && <Row key={x.user.id} icon="gift"
-        title={x.user.name} sub={`${x.count} wish${x.count === 1 ? '' : 'es'}`} onPress={() => setOf(x.user!.id)} />)}</CollapsibleSection>
+        title={x.user.name} sub={`${count(x.count, $t("app.screens.extras.B3.wish_one", "wish"), $t("app.screens.extras.B3.wish_other", "wishes"))}`} onPress={() => setOf(x.user!.id)} />)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }

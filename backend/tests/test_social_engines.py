@@ -34,3 +34,16 @@ def test_the_phone_ships_with_the_same_values():
 def test_the_admin_list_has_every_lens_of_the_phone():
     ts = (ROOT / "mobile/src/lib/lens30.ts").read_text(); ids = re.findall(r"^  ln\('(\w+)'", ts, re.M)
     assert len(ids) == 30 and ids == S.LENSES and "faceLenses" in dict((e[1], e[5]) for e in S.ENGINES)["faceLens30"]
+
+
+def test_how_an_engine_runs_and_the_admin_list():
+    have = {s["path"]: s for s in UA.SETTINGS}
+    for k in ("enginesSave", "enginesStill"):
+        r = have["defaults.social." + k]; assert r["type"] == "multi" and r["default"] == [] and r["options"] == S.MOVING and r["enforced"] and BASE["defaults"]["social"][k] == [], k
+    assert set(S.CALM) < set(S.NEW_KEYS) and set(S.CALM) | set(S.MOVING) == set(S.NEW_KEYS)
+    ts = (ROOT / "mobile/src/lib/socialEngines.data.ts").read_text(); assert json.loads(re.search(r"ENGINE_KEYS = (\[.*?\]) as const;", ts).group(1)) == S.NEW_KEYS
+    adm = (ROOT / "admin/src/engineList.ts").read_text(); rows = {}; group = None
+    for line in adm.splitlines():
+        if m := re.match(r'  \["(\w+)", \[$', line): group = m.group(1)
+        elif line.startswith("    {"): d = json.loads(line.rstrip(",];")); rows[d["k"]] = (group, d["n"], d["needs"], d["own"], d.get("calm", False), d.get("adults", False))
+    assert rows == {k: (g, n, needs, [o[1] for o in S.OPTIONS if o[0] == k], k in S.CALM, k in S.ADULTS) for n, k, g, _m, _t, needs, _name, _line in S.ENGINES}

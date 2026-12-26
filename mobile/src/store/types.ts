@@ -12,7 +12,7 @@ export type Loop = {
 };
 export type Clip = { id: string; track: 'video' | 'audio' | 'text'; label: string; start: number; len: number; hue: number; speed: number };
 export type Txn = { id: string; kind: 'tip' | 'paid_loop' | 'membership' | 'product' | 'ticket'; from: string; gross: number; fee: number; at: number; demo?: boolean };
-export type Payout = { id: string; amount: number; status: 'pending_review' | 'approved' | 'rejected' | 'paid'; at: number; tokenId: string };
+export type Payout = { id: string; amount: number; status: 'pending_review' | 'approved' | 'rejected' | 'paid'; at: number; tokenId: string; tax?: number; net?: number };      // tax, net: rupees held back and sent (payoutTax)
 export type ApprovalToken = { id: string; actor: string; action: 'publish' | 'payout' | 'message'; payloadHash: string; expiresAt: number; used: boolean };
 export type Notice = { id: string; kind: 'loop' | 'reaction' | 'earning' | 'system' | 'approval'; title: string; body: string; at: number; read: boolean; route?: string; params?: any };
 export type Audit = { id: string; at: number; actor: string; action: string; detail: string };

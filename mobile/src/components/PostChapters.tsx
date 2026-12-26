@@ -32,7 +32,7 @@ export function PostChapters({ id, mine, video, onJump, show }: { id: string; mi
   return <Card style={{ marginTop: S.sm }}>
     <Text style={[T.h3, { marginBottom: 6 }]}>{w('title', 'Chapters')}</Text>
     {!edit ? <>
-      {xs.map(x => <Pressable key={x.at} accessibilityRole="button" accessibilityLabel={`${clock(x.at)} ${x.name}`} disabled={!onJump} onPress={() => onJump?.(x.at)} style={{ flexDirection: 'row', gap: 10, paddingVertical: 6 }}>
+      {xs.map(x => <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} key={x.at} accessibilityRole="button" accessibilityLabel={`${clock(x.at)} ${x.name}`} disabled={!onJump} onPress={() => onJump?.(x.at)} style={{ flexDirection: 'row', gap: 10, paddingVertical: 6 }}>
         <Text style={[T.small, { color: C.violet, fontWeight: '700', minWidth: 44 }]}>{clock(x.at)}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{x.name}</Text></Pressable>)}
       {mine ? <Btn small kind="ghost" title={xs.length ? w('edit', 'Change chapters') : w('add', 'Add chapters')} onPress={open} /> : null}
     </> : <>

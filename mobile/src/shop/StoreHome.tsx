@@ -8,7 +8,7 @@ import { Btn, Card, Chip, Field, KeptReset, LoadState, Row, Section, Tag, Toggle
 import { useKept } from '../lib/recovery';
 import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { inr } from '../lib/locale';
+import { inr, dateTime } from '../lib/locale';
 import { addressLink } from '../lib/raji';
 import { C, R, S, T } from '../theme/tokens';
 import { showUrl } from '../lib/showUrl';
@@ -28,7 +28,7 @@ import { PaperFiles, billOf } from './PaperFiles';
 
 const K = 'app.shop.store.';
 
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const PW = (s: PartState) => $t(K + 'ps_' + s, PART_WORD[s]);
 const what = (o: StoreOrder) => o.lines.map(l => `${l.qty} × ${l.name}${l.variant ? `, ${l.variant}` : ''}`).join(', ');
 

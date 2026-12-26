@@ -15,6 +15,7 @@ import { reachableRoutes } from '../lib/meGate';
 import { useGet } from '../lib/useGet';
 import { dayOf, daysUpTo, deleteMyDay, onMyDay, readMyDay, useMyDay, type MyDayEntry } from '../lib/myDayStore';
 import { km, minutesOf, stepMetres, totals } from '../lib/myDayMove';
+import { num } from '../lib/locale';
 
 const K = 'app.screens.MyDay.'; const gap = { marginBottom: S.md } as const;
 /** Part id, its screen, picture and words; in the order of the page. A part whose screen isn't in this app version has no row. */
@@ -51,7 +52,7 @@ const PARTS: [string, string, IconName, () => string, () => string][] = [
   ['raji', 'MyDayRaji', 'spark', () => $t(K + 'p_raji', 'Ask RAJI'), () => $t(K + 'd_raji', 'Plan the day together')],
 ];
 const Num = ({ v, l }: { v: string; l: string }) => <View accessible style={{ flexGrow: 1, minWidth: 92 }}><Text style={T.h2}>{v}</Text><Text style={T.small}>{l}</Text></View>;
-const n = (x: number) => x.toLocaleString('en-IN');
+const n = (x: number) => num(x, 3);
 
 export function MyDay({ navigation }: any) {
   const on = useSwitch('myDay'); const g = useGet<MyDayInfo>(on ? '/me/myday' : null); const today = dayOf(), d = useMyDay(today); const { toast, show } = useToast(); const [all, setAll] = useState(false); const [ask, setAsk] = useState(false);

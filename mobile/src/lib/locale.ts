@@ -6,7 +6,10 @@ export const IST = 'Asia/Kolkata';
 
 export const num = (n?: number | null, max = 0) => (n == null ? '—' : n.toLocaleString(LOCALE, { maximumFractionDigits: max }));
 /** Paise → "₹1,23,456.50". */
-export const inr = (paise?: number | null) => (paise == null ? '—' : `₹${(paise / 100).toLocaleString(LOCALE, { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`);
+export const inr = (paise?: number | null) => rupees(paise);
+/** Paise → "₹1,234" for whole rupees and "₹1,234.50" when there are paise (never "₹12.5"): bills, fees, receipts. `sign` for
+ *  another currency: rupees(500, 'USD ') = "USD 5". The one formula behind inr() too (UX gap 38, 26 Dec). */
+export const rupees = (paise?: number | null, sign = '₹') => (paise == null ? '—' : `${sign}${(paise / 100).toLocaleString(LOCALE, { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`);
 export const date = (t: number | Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(t).toLocaleDateString(LOCALE, { timeZone: IST, ...o });
 /** The one clock style for chats: 9:46 pm, India time. */
 export const clockTime = (t: number | Date) => new Date(t).toLocaleTimeString(LOCALE, { timeZone: IST, hour: 'numeric', minute: '2-digit' });

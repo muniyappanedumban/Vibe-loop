@@ -1,8 +1,8 @@
+import { Fragment, type ReactNode } from 'react';
 import { Linked } from '../components/Linked';
-import { On } from '../lib/siteLook';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { ArrowLink, CtaBand, CtaLink, Faq, tileStyle } from '../components/ui';
+import { ArrowLink, CtaBand, CtaLink, tileStyle } from '../components/ui';
 import { AppPhone } from '../components/ThemedTour';
 import { ShortAnswer } from '../components/Answers';
 import { MapGraphic } from '../components/MapGraphic';
@@ -10,12 +10,12 @@ import { StoreBadges, storeState } from '../components/StoreBadges';
 import { LearnRouteSection } from '../components/LearnRouteSection';
 import { WebPromo } from '../components/WebPromo';
 import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features';
-import { say, useSiteLook, withText } from '../lib/siteLook';
+import { homeParts, On, say, useSiteLook, withText } from '../lib/siteLook';
 import { MADE_IN } from '../content/company';
 import { SiteTagline } from '../components/SiteTagline';
 import { WatchStrip } from '../components/WatchStrip';
 import { SiteAd } from '../components/SiteAd';
-import { HOME_FAQ } from '../content/faq';
+import { SiteFaq } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
 import { LangPicker, PeopleCount } from '../components/SiteExtras';
 
@@ -34,7 +34,7 @@ function Spotlight({ f, tint, eyebrow, title, lead, points, cta }: { f: Feature;
 }
 
 /** Every part by what it is for, small enough to see them all. A part that isn't open to everyone yet carries a mark, explained once below. */
-function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
+export function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
   const groups = FEATURE_GROUPS.map(g => ({ title: g.title, parts: g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => withText(look, featureBySlug(s)!)) })).filter(g => g.parts.length);
   return <>
     <div className="parts">{groups.map(g => <section key={g.title} className="parts__panel" aria-label={g.title}><h3>{g.title}</h3><ul>{g.parts.map(f => <li key={f.slug}>
@@ -46,42 +46,9 @@ function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
 export default function Home() {
   const look = useSiteLook();      // B30: staff's words (admin Websites → landing text), else the text as built
   const glow = featureBySlug('glow')!, hush = featureBySlug('hush')!, loops = featureBySlug('loops')!, hoods = featureBySlug('hoods')!, raji = featureBySlug('raji')!, myDay = featureBySlug('my-day')!;
-  return (
-    <>
-      {/* C. Hero */}
-      <section className="hero" aria-labelledby="hero-title">
-        <svg className="orbit" viewBox="0 0 520 520" aria-hidden="true">
-          <circle cx="200" cy="260" r="150" stroke="rgb(124 108 255 / 0.5)" />
-          <circle cx="320" cy="260" r="150" stroke="rgb(43 217 168 / 0.35)" />
-          <circle cx="410" cy="150" r="10" fill="#ffb21e" stroke="none" />
-        </svg>
-        <div className="container hero__inner">
-          <div>
-            <span className="pill"><span className="pill__dot" aria-hidden="true" /> {MADE_IN}</span>
-            <SiteTagline />
-            <h1 id="hero-title">{look?.texts?.["home.heroTitle"] || <><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></>}</h1>
-            <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Short videos, stories and local groups fill in the rest \u2014 built India-first.")}</p>
-            <div className="btn-row">
-              <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
-              <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
-              <a className="btn btn--ghost-night" href={storeState(look).play} rel="noopener" target="_blank">Get it on Google Play</a>
-            </div>
-          </div>
-          <div>
-            <div className="phones">
-              <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in LoopVib, Dark look: who can message you, last seen and read receipts" />
-              <AppPhone file="make" look="light" alt="The New post screen in LoopVib, Light look: a post, a Thought or a story" eager />
-              <AppPhone file="my-day" look="glass" alt="My Day in LoopVib, Glass look: walks, food and water, habits and reminders" />
-            </div>
-            <p className="phones-caption">Real screens, in the Dark, Light and Glass looks.</p>
-          </div>
-        </div>
-      </section>
-
-      <ShortAnswer path="/" />
-      <WatchStrip />
-      <SiteAd />
-
+  // The parts below the first screen by name: staff order and hide them (admin Websites → Parts of the home page; lib/siteLook.ts homeParts).
+  const part: Record<string, ReactNode> = {
+    inside: <>
       {/* E. Ecosystem */}
       <section className="section" aria-labelledby="eco-title">
         <div className="container">
@@ -93,10 +60,11 @@ export default function Home() {
           <PartPanels look={look} />
         </div>
       </section>
-
+    </>,
+    main: <>
       {/* F–I. The main parts in words; the screens are on the Features page */}
       <section className="section section--alt" aria-labelledby="parts-title"><div className="container">
-      <div className="section-head"><span className="eyebrow">The main parts</span><h2 id="parts-title">What you can do with LoopVib.</h2></div>
+      <div className="section-head"><span className="eyebrow">The main parts</span><h2 id="parts-title">{say(look, "home.partsTitle", "What you can do with LoopVib.")}</h2></div>
       <div className="words">
       <On part="glow">
       <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
@@ -135,7 +103,8 @@ export default function Home() {
       </On>
 
       </div></div></section>
-
+    </>,
+    who: <>
       {/* J–L. Creators, business, advertisers */}
       <section className="section" aria-labelledby="who-title">
         <div className="container">
@@ -170,7 +139,8 @@ export default function Home() {
           </div>
         </div>
       </section>
-
+    </>,
+    safety: <>
       {/* M. Safety */}
       <section className="section section--night" aria-labelledby="safety-title">
         <div className="container">
@@ -184,15 +154,16 @@ export default function Home() {
           </div>
         </div>
       </section>
-
+    </>,
+    travel: <>
       {/* Travel guide */}
       <section className="section section--alt" aria-labelledby="travel-title">
         <div className="container spot">
           <div className="spot__media spot__media--map"><MapGraphic /></div>
           <div>
             <span className="eyebrow"><Icon name="pin" size={16} /> Travel guide</span>
-            <h2 id="travel-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Plan the trip where your people already are.</h2>
-            <p className="lead">Pick a place in India and LoopVib shows the practical facts: an area guide, real places, and a day plan ordered by distance.</p>
+            <h2 id="travel-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.travelTitle", "Plan the trip where your people already are.")}</h2>
+            <p className="lead">{say(look, "home.travelLead", "Pick a place in India and LoopVib shows the practical facts: an area guide, real places, and a day plan ordered by distance.")}</p>
             <ul className="checks">
               {['An area guide with current alerts for the place', 'Real places, with a card for each one', 'Official links for tickets and permits, never a made-up price or rating', 'Day plans ordered by distance from the middle of the area', 'Travel never reads your phone\'s location: you pick the place'].map(t => <li key={t}><Icon name="check" size={18} /><span>{t}</span></li>)}
             </ul>
@@ -201,15 +172,16 @@ export default function Home() {
           </div>
         </div>
       </section>
-
+    </>,
+    ads: <>
       {/* Ads Manager */}
       <On part="adsApp">
       <section className="section" aria-labelledby="adworks-title">
         <div className="container">
           <div className="section-head section-head--center">
             <span className="eyebrow"><Icon name="megaphone" size={16} /> Ads Manager</span>
-            <h2 id="adworks-title">Reach the right town, not the whole country.</h2>
-            <p>Ads Manager is where a business advertises on LoopVib. Create a campaign, choose who should see it and follow the rules everyone can read.</p>
+            <h2 id="adworks-title">{say(look, "home.adsTitle", "Reach the right town, not the whole country.")}</h2>
+            <p>{say(look, "home.adsLead", "Ads Manager is where a business advertises on LoopVib. Create a campaign, choose who should see it and follow the rules everyone can read.")}</p>
           </div>
           <div className="grid grid--3">
             {([['Create', 'A sponsored post, an app install campaign or a lead form.'], ['Choose who sees it', 'Audiences built only from what people chose to share.'], ['Clear rules', 'What is never allowed is written down for every advertiser.']] as const).map(([h, p]) => <article key={h} className="card"><h3>{h}</h3><p>{p}</p></article>)}
@@ -218,11 +190,15 @@ export default function Home() {
         </div>
       </section>
       </On>
-
+    </>,
+    learn: <>
       <LearnRouteSection />
+    </>,
+    offers: <>
       <WebPromo />
       <WebPromo page="local" title="Made in Dharmapuri" />
-
+    </>,
+    how: <>
       {/* N. How it works */}
       <section className="section" aria-labelledby="how-title">
         <div className="container">
@@ -239,7 +215,8 @@ export default function Home() {
           </ol>
         </div>
       </section>
-
+    </>,
+    values: <>
       {/* O. Built around (no testimonials exist yet, so none are shown) */}
       <section className="section section--alt" aria-labelledby="values-title">
         <div className="container">
@@ -256,7 +233,8 @@ export default function Home() {
           </div>
         </div>
       </section>
-
+    </>,
+    lang: <>
       {/* Languages (R100: English only until a language is native-reviewed) */}
       <section className="section" aria-labelledby="lang-title">
         <div className="container container--narrow">
@@ -273,35 +251,76 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-
+    </>,
+    faq: <>
       {/* P. FAQ */}
       <section className="section" aria-labelledby="faq-title">
         <div className="container container--narrow">
           <div className="section-head">
             <span className="eyebrow">FAQ</span>
-            <h2 id="faq-title">Still curious?</h2>
+            <h2 id="faq-title">{say(look, "home.faqTitle", "Still curious?")}</h2>
           </div>
-          <Faq items={HOME_FAQ} />
+          <SiteFaq look={look} page="home" />
           <p className="muted" style={{ marginTop: 'var(--s-5)' }}>More in the <Link to="/help">help centre</Link>.</p>
         </div>
       </section>
-
+    </>,
+    get: <>
       {/* Get the app */}
       <section className="section section--night" aria-labelledby="get-title">
         <div className="container getapp">
           <div>
             <span className="eyebrow"><Icon name="download" size={16} /> Get the app</span>
-            <h2 id="get-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>LoopVib for Android and iPhone.</h2>
-            <p className="lead" style={{ color: '#d9d5f2' }}>One account opens Glow and Hush, in Light, Dark or Glass.</p>
+            <h2 id="get-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.getTitle", "LoopVib for Android and iPhone.")}</h2>
+            <p className="lead" style={{ color: '#d9d5f2' }}>{say(look, "home.getLead", "One account opens Glow and Hush, in Light, Dark or Glass.")}</p>
             <StoreBadges night />
           </div>
         </div>
       </section>
-
+    </>,
+    join: <>
       {/* Q. Final CTA */}
-      <CtaBand title="Your loop is waiting." body="One app for both sides of your social life. Come say hello."
+      <CtaBand title={say(look, "home.joinTitle", "Your loop is waiting.")} body={say(look, "home.joinLead", "One app for both sides of your social life. Come say hello.")}
         primary={{ to: '/signup', label: 'Join the loop', id: 'final_get_started' }} secondary={{ to: '/features', label: "See what's inside", id: 'final_explore' }} />
+    </>,
+  };
+  return (
+    <>
+      {/* C. Hero */}
+      <section className="hero" aria-labelledby="hero-title">
+        <svg className="orbit" viewBox="0 0 520 520" aria-hidden="true">
+          <circle cx="200" cy="260" r="150" stroke="rgb(124 108 255 / 0.5)" />
+          <circle cx="320" cy="260" r="150" stroke="rgb(43 217 168 / 0.35)" />
+          <circle cx="410" cy="150" r="10" fill="#ffb21e" stroke="none" />
+        </svg>
+        <div className="container hero__inner">
+          <div>
+            <span className="pill"><span className="pill__dot" aria-hidden="true" /> {MADE_IN}</span>
+            <SiteTagline />
+            <h1 id="hero-title">{look?.texts?.["home.heroTitle"] || <><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></>}</h1>
+            <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Short videos, stories and local groups fill in the rest \u2014 built India-first.")}</p>
+            <div className="btn-row">
+              <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
+              <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
+              <a className="btn btn--ghost-night" href={storeState(look).play} rel="noopener" target="_blank">Get it on Google Play</a>
+            </div>
+          </div>
+          <div>
+            <div className="phones">
+              <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in LoopVib, Dark look: who can message you, last seen and read receipts" />
+              <AppPhone file="make" look="light" alt="The New post screen in LoopVib, Light look: a post, a Thought or a story" eager />
+              <AppPhone file="my-day" look="glass" alt="My Day in LoopVib, Glass look: walks, food and water, habits and reminders" />
+            </div>
+            <p className="phones-caption">Real screens, in the Dark, Light and Glass looks.</p>
+          </div>
+        </div>
+      </section>
+
+      <ShortAnswer path="/" />
+      <WatchStrip />
+      <SiteAd />
+
+      {homeParts(look).map(k => <Fragment key={k}>{part[k]}</Fragment>)}
     </>
   );
 }

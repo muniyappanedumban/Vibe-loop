@@ -1,11 +1,11 @@
 import { SupportMail } from '../components/SupportMail';
 import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
-import { CtaBand, CtaLink, Crumbs, Faq, Notice, SiteLink } from '../components/ui';
+import { CtaBand, CtaLink, Crumbs, Notice, SiteLink } from '../components/ui';
 import { ProductCard } from '../components/ProductCard';
 import { StoreBadges } from '../components/StoreBadges';
 import { COMPANY, OTHER_APPS, MISSION } from '../content/company';
-import { HELP_FAQ, HOME_FAQ } from '../content/faq';
+import { SiteFaq } from '../content/faq';
 import { Questions, ShortAnswer } from '../components/Answers';
 import { say, useSiteLook } from '../lib/siteLook';
 
@@ -212,7 +212,7 @@ export function Help() {
       <section className="section" aria-labelledby="hfaq">
         <div className="container container--narrow">
           <H2 id="hfaq">Frequently asked questions</H2>
-          <Faq items={[...HOME_FAQ, ...HELP_FAQ]} />
+          <SiteFaq look={look} page="help" />
         </div>
       </section>
       </On>

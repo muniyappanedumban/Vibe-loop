@@ -64,7 +64,7 @@ def test_the_customers_side_holds_when_it_goes_out(client, riya, admin, shop, mo
 def test_stop_time_and_staff(client, riya, admin, shop):
     t = "Later one"; later = M.now_ms() + 3 * P.DAY; p = plan(client, riya, text=t, at=later); assert client.put(f"{URL}/plan0002", headers=riya, json={"text": "x", "list": "all", "at": later + 200 * P.DAY}).status_code == 422
     with SessionLocal() as db: db.execute(delete(M.KV).where(M.KV.ns == "org_seat")); r = db.scalar(select(M.KV).where(M.KV.ns == "org", M.KV.key == db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == ME)))); r.value = {"members": {}}; db.commit()
-    assert do(client, riya, "ask")["waitsFor"] == "staff"; d = client.get("/admin/message-plans", headers=admin).json(); assert d["items"][0]["owner"]["id"] == ME and d["items"][0]["text"] == t
+    assert do(client, riya, "ask")["waitsFor"] == "staff"; d = client.get("/admin/message-plans", headers=admin).json(); assert d["items"][0]["owner"]["id"] == ME and d["items"][0]["text"] == t and d["items"][0]["askedAt"] > M.now_ms() - 600_000
     a = f"/admin/message-plans/{ME}/plan0001/"; assert client.post(a + "yes", headers=riya, json={"seen": p["seen"]}).status_code == 403 and client.post(a + "no", headers=admin, json={}).status_code == 422 and client.post(a + "yes", headers=admin, json={"seen": "old"}).status_code == 409
     assert client.post(a + "yes", headers=admin, json={"seen": p["seen"]}).status_code == 200 and go() == 0 and got("u1", t) == 0; assert do(client, riya, "stop")["state"] == "stopped"
     with SessionLocal() as db: r = db.get(M.KV, (P.NS, f"{ME}:plan0001")); r.value = {**r.value, "at": 1}; db.commit()

@@ -32,6 +32,7 @@ import { GroupQrPanel } from './QrJoin';
 import { RoomThemePicker } from '../RoomThemePicker';
 import { GroupPermsCard } from '../GroupPerms';
 import { outsiderRows } from '../../lib/roomOutsiders';
+import { dateTime } from '../../lib/locale';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; memberCount?: number; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
@@ -49,7 +50,7 @@ function GroupInfoScreen({ navigation, route }: any) {
   useEffect(() => { if (hypeOn && online()) call<{ convId: string | null }>('GET', '/me/hype-circle').then(r => setHype(r.convId)).catch(() => {}); }, [hypeOn]);   // R132 screen 55 (OFF); the server refuses the photo
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const given = React.useRef<G | null>(null);   // what the boxes were last filled with
-  const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [rules, setRules] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
+  const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [rules, setRules] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[] | null>(null), [noTowns, setNoTowns] = useState<string | null>(null);
   const load = () => { if (!online()) { setErr('Group info needs a connection.'); return; } setErr(null);
     call<G>('GET', `/conv/${id}/group?memberLimit=${MEMBER_PAGE}`).then(x => { setG(x); const was = given.current; given.current = x;
       setTitle(t => keepTyped(t, was?.title, x.title)); setPurpose(t => keepTyped(t, was?.purpose, x.purpose)); setRules(t => keepTyped(t, was ? was.rules ?? '' : undefined, x.rules ?? '')); }).catch(e => setErr(e.message)); };
@@ -64,7 +65,8 @@ function GroupInfoScreen({ navigation, route }: any) {
     return () => { live = false; clearTimeout(t); setSeeking(false); }; }, [find]);
   usePulled(() => load());
   useEffect(load, [id]);
-  useEffect(() => { if (g && g.myRole !== 'member') call<any[]>('GET', '/towns').then(xs => setTowns(xs.filter(t => ['owner', 'admin'].includes(t.myRole ?? t.role)))).catch(() => {}); }, [g?.myRole]);
+  const readTowns = () => { if (!g || g.myRole === 'member') return; setNoTowns(null); call<any[]>('GET', '/towns').then(xs => setTowns(xs.filter(t => ['owner', 'admin'].includes(t.myRole ?? t.role)))).catch((e: any) => setNoTowns(e?.message || $t('app.ux6.load_failed', "Couldn't load this. Try again."))); };
+  useEffect(readTowns, [g?.myRole]);
   useUnsavedGuard(navigation, !!g && (title.trim() !== (g.title ?? '').trim() || purpose !== (g.purpose ?? '') || rules !== (g.rules ?? '')));   // typed name, purpose or rules not saved yet: leaving asks first
   const act = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { const r = await fn(); if (r && r.id) setG(r); if (ok) show(ok); chat.loadAll?.(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
   const actOwner = (path: string, body: object, ok?: (r: any) => string) => { act(async () => { const r = await call<any>('POST', `/conv/${id}/${path}`, body); if (ok) show(ok(r)); return r; }); };
@@ -149,7 +151,7 @@ function GroupInfoScreen({ navigation, route }: any) {
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.linked_community", "Linked community")}</Text>
         <Text style={[ct.small, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.linking_shows_the_community_from_this_gr", "Linking shows the community from this group. Joining the community never adds anyone to this chat.")}</Text>
         {g.community ? <CRow icon="towns" title={g.community.name} right={<CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.unlink", "Unlink")} onPress={() => act(() => call('PUT', `/conv/${id}/community`, { townId: null }))} />} />
-          : towns.length ? towns.map(t => <CRow key={t.id} icon="towns" title={t.name} right={<CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.link", "Link")} onPress={() => act(() => call('PUT', `/conv/${id}/community`, { townId: t.id }), 'Linked')} />} />)
+          : !towns ? <LoadState loading={!noTowns} err={noTowns} onRetry={readTowns} /> : towns.length ? towns.map(t => <CRow key={t.id} icon="towns" title={t.name} right={<CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.link", "Link")} onPress={() => act(() => call('PUT', `/conv/${id}/community`, { townId: t.id }), 'Linked')} />} />)
           : <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.you_don_t_run_a_hood_yet", "You don't run a Hood yet.")}</Text>}
       </CCard> : g.community ? <CCard style={{ marginBottom: 10 }}><CRow icon="towns" title={g.community.name} sub={$t("app.chat.screens.GroupInfo.linked_community", "Linked community")} /></CCard> : null}
       </CollapsibleSection>
@@ -170,7 +172,7 @@ function GroupInfoScreen({ navigation, route }: any) {
         {owner ? <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.reopen", "Reopen")} onPress={() => act(() => call('POST', `/conv/${id}/reopen`), 'Reopened')} /> : null}</CCard>
         : admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.wrap_up", "Wrap up")}</Text>
-        <Text style={[ct.small, { marginBottom: 6 }]}>{g.endsAt ? `Closes ${new Date(g.endsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}. ` : ''}{$t("app.chat.screens.GroupInfo.for_trips_events_and_short_projects_clos", "For trips, events and short projects: closing stops new messages and members and turns off invites.")}{g.historyDays ? ` ${$t("app.chat.screens.GroupInfo.history_days", "Its messages can be deleted {n} days after the end.").replace('{n}', String(g.historyDays))}` : ''}</Text>
+        <Text style={[ct.small, { marginBottom: 6 }]}>{g.endsAt ? `Closes ${dateTime(new Date(g.endsAt), { dateStyle: 'medium', timeStyle: 'short' })}. ` : ''}{$t("app.chat.screens.GroupInfo.for_trips_events_and_short_projects_clos", "For trips, events and short projects: closing stops new messages and members and turns off invites.")}{g.historyDays ? ` ${$t("app.chat.screens.GroupInfo.history_days", "Its messages can be deleted {n} days after the end.").replace('{n}', String(g.historyDays))}` : ''}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {[['1 day', 86_400_000], ['1 week', 7 * 86_400_000], ['1 month', 30 * 86_400_000]].map(([l, ms]) => <CBtn key={l as string} small kind="ghost" title={`Close in ${l}`} onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: Date.now() + (ms as number) }), 'End time set')} />)}
           {g.endsAt ? <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.no_end_time", "No end time")} onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: null }))} /> : null}

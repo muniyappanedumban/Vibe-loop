@@ -14,7 +14,7 @@ const PLACE: Record<string, string> = { feed: 'Home feed', explore: 'Explore', s
 const KIND: Record<string, string> = { flick: 'Short video', blink: 'Story', video: 'Video', click_to_chat: 'Opens a chat', lead_form: 'Form for enquiries', audio: 'Sound', group_invite: 'Invite to a group', banner_ad: 'Banner', job_ad: 'Job', product_ad: 'Product', service_ad: 'Service', collection_ad: 'Several products', carousel: 'Several pictures', image: 'Picture', text: 'Words only', event: 'Event' };
 const place = (p: string) => PLACE[p] ?? p; const words = (s: string) => { const t = s.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 const turn = (xs: string[], x: string) => xs.includes(x) ? xs.filter(y => y !== x) : [...xs, x];
-const Load = ({ q }: { q: { data: unknown } }) => q.data ? null : <p className="muted" role="status">Loading…</p>;
+const Load = ({ q }: { q: { data: unknown; error: string | null } }) => q.data ? null : <p className="muted" role="status">{q.error ? 'This part could not be loaded.' : 'Loading…'}</p>;
 /** Who changed it last, and the reasons before. */
 const Past = ({ h }: { h: Past[] }) => h.length ? <details className="mt"><summary>Last changed by {h[0].by}, {day(h[0].at)}</summary><ul className="small">{h.slice(0, 10).map(x => <li key={x.v}>{day(x.at)}, {x.by}: {x.reason}</li>)}</ul></details> : <p className="small muted">Nobody has changed this yet.</p>;
 const Num = ({ label, v, set, busy }: { label: string; v: number; set: (n: number) => void; busy: boolean }) => <label>{label}<input inputMode="numeric" value={String(v)} maxLength={8} disabled={busy} onChange={e => set(whole(e.target.value))} /></label>;

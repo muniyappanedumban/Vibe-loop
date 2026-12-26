@@ -15,7 +15,7 @@ test('every list that swipes page by page and watches what is in view says where
 test('a Flick that takes the place in view without a swipe starts too', () => {
   assert.deepEqual([pageAt(0, 0), pageAt(0, 5), pageAt(4, 5), pageAt(4, 2)], [0, 0, 4, 1]);
   assert.match(__RFS(new URL('screens/Social.tsx', src), 'utf8'), /onView\(\{ viewableItems: x \? \[\{ item: x, index: i \}\] : \[\] \}\); \}, \[hereId\]\)/);
-  const t = __RFS(new URL('screens/Social.tsx', src), 'utf8'); assert.match(t, /<FlatList key=\{fmode\} data=\{withAd\} keyExtractor=\{pageKey\}/);      // each tab from its first Flick
+  const t = __RFS(new URL('screens/Social.tsx', src), 'utf8'); assert.match(t, /<FlatList key=\{fmode\} style=\{[^\n]*?\} data=\{withAd\} keyExtractor=\{pageKey\}/);      // each tab from its first Flick
   assert.match(t, /Platform\.OS === 'web' \? String\(i\) : p\.id/); assert.match(t, /<SponsoredPage key=\{p0\.id\}/); assert.match(t, /<Pressable key=\{p\.id\} \{\.\.\.HOLDS\}/);      // a page stays in its place, and no Flick takes over another one's player
 });
 test('a video stopped before it started is no crash; any other lost error still is', () => {

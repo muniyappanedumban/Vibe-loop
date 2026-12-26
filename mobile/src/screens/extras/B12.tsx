@@ -1,4 +1,5 @@
 import { niceDay } from '../../lib/niceDay';
+import { SmallPic } from '../../components/SmallPic';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { PetCareEntry } from '../PetCare';
 import { PetPlanEntry } from '../PetPlan';
@@ -9,26 +10,30 @@ import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 12 (Glow): Fit Check · Study Notes Exchange · Pet Corner · Local Deals Board · Daily Doodle Prompt · Creator Milestones.
 // Every screen talks to /addons/b12/* — the server enforces each switch (addons.glow.*), privacy, blocks and every rule.
 import React, { useCallback, useState } from 'react';
-import { View, Text, ActivityIndicator, Pressable, Image } from 'react-native';
+import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { TourSpot } from '../../components/Tour';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
+import { MoreRows } from '../../components/ShowMore';
 import { ago } from '../../lib/util';
 import { uploadMedia } from '../../lib/uploads';
 import { pickMedia } from '../../chat/media';
 import { mediaUri } from '../../lib/mediaUri';
 import { useOpenFormGuard, useUnsavedGuard } from '../../lib/unsaved';
 import { Mo } from '../../lib/motionKit';
+import { num } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 const DAY = 86_400_000;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -39,7 +44,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{children}</View>;
 const Photo = ({ url, h = 220, label }: { url: string | null; h?: number; label: string }) => url
-  ? <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={label} /> : null;
+  ? <SmallPic uri={mediaUri(url)!} side={h} style={{ height: h, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={label} /> : null;
 const Toggle = ({ on, label, onPress, a11y }: { on: boolean; label: string; onPress: () => void; a11y: string }) =>
   <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={10}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : C.track} /></Pressable>;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
@@ -58,9 +63,15 @@ type Fit = { id: string; mediaUrl: string; caption: string; items: string[]; at:
 const CATS: { k: 'style' | 'colour' | 'vibe'; label: string }[] = [{ k: 'style', label: 'Style' }, { k: 'colour', label: 'Colour' }, { k: 'vibe', label: 'Vibe' }];
 export function FitCheck({ navigation }: any) {
   const { toast, show } = useToast(); const [mine, setMine] = useState(false);
-  const [d, err, reload] = useLoad<{ items: Fit[] }>(`/addons/b12/fits${mine ? '?mine=true' : ''}`); const { busy, run } = useAct(show, reload);
+  const path = `/addons/b12/fits${mine ? '?mine=true' : ''}`; const [d, err, reload] = useLoad<{ items: Fit[] }>(path); const { busy, run } = useAct(show, reload);
   const [caption, setCaption] = useState(''); const [items, setItems] = useState(''); const [photo, setPhoto] = useState<string | null>(null);
   const list = items.split(',').map(x => x.trim()).filter(Boolean);
+  const row = (f: Fit) => <Card key={f.id} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('FitCheckPost', { id: f.id })}>
+    <Photo url={f.mediaUrl} label={f.caption || 'Outfit photo'} />
+    <Text style={[T.tiny, { marginTop: 8 }]}>{f.user?.name ?? 'Someone'}{f.mine ? ' · YOU' : ''} · {ago(f.at)}</Text>
+    {f.caption ? <Text style={T.body}>{f.caption}</Text> : null}
+    <Text style={T.small}>{f.ratings ? CATS.map(c => `${c.label} ${f.averages[c.k]}`).join(' · ') + ` · ${count(f.ratings, $t("app.screens.extras.B12.rating_one", "rating"), $t("app.screens.extras.B12.rating_other", "ratings"))}` : 'No ratings yet'}</Text>
+  </Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.fit_check", "Fit Check")} sub={$t("app.screens.extras.B12.show_today_s_outfit_people_rate_style_co", "Show today's outfit — people rate style, colour and vibe")} />
     <Card>
@@ -73,12 +84,7 @@ export function FitCheck({ navigation }: any) {
     </Card>
     <Chips><Chip label={$t("app.screens.extras.B12.everyone", "Everyone")} active={!mine} onPress={() => setMine(false)} /><Chip label={$t("app.screens.extras.B12.my_fits", "My fits")} active={mine} onPress={() => setMine(true)} /></Chips>
     {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Card><Empty text={mine ? 'You haven’t posted a fit yet.' : 'No fits yet — post the first one.'} /></Card>
-      : d.items.map(f => <Card key={f.id} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('FitCheckPost', { id: f.id })}>
-        <Photo url={f.mediaUrl} label={f.caption || 'Outfit photo'} />
-        <Text style={[T.tiny, { marginTop: 8 }]}>{f.user?.name ?? 'Someone'}{f.mine ? ' · YOU' : ''} · {ago(f.at)}</Text>
-        {f.caption ? <Text style={T.body}>{f.caption}</Text> : null}
-        <Text style={T.small}>{f.ratings ? CATS.map(c => `${c.label} ${f.averages[c.k]}`).join(' · ') + ` · ${f.ratings} rating${f.ratings === 1 ? '' : 's'}` : 'No ratings yet'}</Text>
-      </Card>)}
+      : <>{d.items.map(row)}<MoreRows path={path} first={d} row={row} /></>}
   </Screen>{toast}</View>;
 }
 export function FitCheckPost({ route, navigation }: any) {
@@ -93,7 +99,7 @@ export function FitCheckPost({ route, navigation }: any) {
       <Photo url={d.mediaUrl} h={320} label={d.caption || 'Outfit photo'} />
       <Card style={{ marginTop: S.md }}>{d.caption ? <Text style={T.h2}>{d.caption}</Text> : null}
         <Text style={T.tiny}>{$t("app.screens.extras.B12.the_fit", "THE FIT")}</Text>{d.items.map((x, i) => <Row key={i} icon="star" title={x} />)}<ReportFlag id={`fit:${d.id}`} mine={d.mine} /></Card>
-      <CollapsibleSection screen="FitCheckPost" id="scores" index={0} title={`Scores · ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}><Card>
+      <CollapsibleSection screen="FitCheckPost" id="scores" index={0} title={`Scores · ${count(d.ratings, $t("app.screens.extras.B12.rating_one", "rating"), $t("app.screens.extras.B12.rating_other", "ratings"))}`}><Card>
         {CATS.map(c => <View key={c.k} style={{ marginBottom: 8 }}><Text style={T.small}>{c.label} {d.averages[c.k] ?? '–'} / 5</Text><Bar pct={((d.averages[c.k] ?? 0) / 5) * 100} /></View>)}
       </Card></CollapsibleSection>
       {d.mine ? <Btn kind="danger" title={$t("app.screens.extras.B12.delete_fit", "Delete fit")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/fits/${id}`).then(() => navigation.goBack()), 'Deleted')} />
@@ -111,8 +117,10 @@ type Note = { id: string; title: string; subject: string; text: string; at: numb
 export function StudyNotesExchange({ navigation }: any) {
   const { toast, show } = useToast(); const [subject, setSubject] = useState<string | null>(null); const [saved, setSaved] = useState(false);
   const qs = [subject ? `subject=${encodeURIComponent(subject)}` : '', saved ? 'saved=true' : ''].filter(Boolean).join('&');
-  const [d, err, reload] = useLoad<{ items: Note[]; subjects: string[] }>(`/addons/b12/notes${qs ? '?' + qs : ''}`); const { busy, run } = useAct(show, reload);
+  const path = `/addons/b12/notes${qs ? '?' + qs : ''}`; const [d, err, reload] = useLoad<{ items: Note[]; subjects: string[] }>(path); const { busy, run } = useAct(show, reload);
   const [f, setF] = useState({ title: '', subject: '', text: '' });
+  const row = (n: Note) => <Row key={n.id} icon="book" title={n.title} sub={`${n.subject} · ${n.user?.name ?? ''}${n.mine ? ' (you)' : ''} · ▲ ${n.upvotes} · ${ago(n.at)}`}
+    onPress={() => navigation.navigate('StudyNoteView', { id: n.id })} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.study_notes", "Study Notes")} sub={$t("app.screens.extras.B12.share_notes_with_your_fans_save_and_upvo", "Share notes with your Fans — save and upvote the best")} />
     <Card>
@@ -128,8 +136,7 @@ export function StudyNotesExchange({ navigation }: any) {
       {(d?.subjects ?? []).map(s => <Chip key={s} label={s} active={subject === s} onPress={() => setSubject(s)} />)}
     </Chips>
     {!d ? <Wait err={err} retry={reload} /> : <Card>
-      {d.items.map(n => <Row key={n.id} icon="book" title={n.title} sub={`${n.subject} · ${n.user?.name ?? ''}${n.mine ? ' (you)' : ''} · ▲ ${n.upvotes} · ${ago(n.at)}`}
-        onPress={() => navigation.navigate('StudyNoteView', { id: n.id })} />)}
+      {d.items.map(row)}<MoreRows path={path} first={d} row={row} />
       {!d.items.length ? <Empty text={saved ? 'Nothing saved yet.' : 'No notes yet — follow classmates or share your own.'} /> : null}
     </Card>}
   </Screen>{toast}</View>;
@@ -209,7 +216,7 @@ export function PetCornerPet({ route, navigation }: any) {
       <Photo url={d.mediaUrl} h={280} label={d.name} />
       <Card style={{ marginTop: S.md }}>
         <Text style={T.body}>{d.bio || 'No bio yet.'}</Text>
-        <Text style={[T.small, { marginTop: 6 }]}>{d.followers} {$t("app.screens.extras.B12.fan", "Fan")}{d.followers === 1 ? "" : "s"} · {d.likes} {$t("app.screens.extras.B12.glow", "Glow")}{d.likes === 1 ? "" : "s"}</Text>
+        <Text style={[T.small, { marginTop: 6 }]}>{count(d.followers, $t("app.screens.extras.B12.fan", "Fan"), $t("app.screens.extras.B12.fan_other", "Fans"))} · {count(d.likes, $t("app.screens.extras.B12.glow", "Glow"), $t("app.screens.extras.B12.glow_other", "Glows"))}</Text>
         {!d.mine ? <Chips>
           <Btn small kind={d.following ? 'ghost' : 'prism'} title={d.following ? 'Following' : 'Follow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/follow`), d.following ? 'Unfollowed' : `Following ${d.name}`)} />
           <Btn small kind="ghost" icon="heart" title={d.liked ? 'Glowed' : 'Glow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} /><ReportFlag id={`pet:${d.id}`} />
@@ -247,7 +254,7 @@ export function LocalDealsBoard() {
       <Field label={$t("app.screens.extras.B12.the_deal", "The deal")} value={f.text} onChangeText={v => setF({ ...f, text: v })} maxLength={300} placeholder="20% off all cakes after 8 pm" />
       <Field label={$t("app.screens.extras.B12.area", "Area")} value={f.area} onChangeText={v => setF({ ...f, area: v })} maxLength={60} placeholder={d?.myArea ?? 'Your neighbourhood'} />
       <Text style={T.small}>{$t("app.screens.extras.B12.runs_for", "Runs for")}</Text>
-      <Chips>{[1, 3, 7, 14, 30].map(n => <Chip key={n} label={`${n} day${n > 1 ? 's' : ''}`} active={f.days === n} onPress={() => setF({ ...f, days: n })} />)}</Chips>
+      <Chips>{[1, 3, 7, 14, 30].map(n => <Chip key={n} label={`${count(n, $t("app.screens.extras.B12.day_one", "day"), $t("app.screens.extras.B12.day_other", "days"))}`} active={f.days === n} onPress={() => setF({ ...f, days: n })} />)}</Chips>
       <Btn title={busy ? 'Sharing…' : 'Share deal'} disabled={busy || !f.shop.trim() || f.text.trim().length < 3 || (f.area.trim() || d?.myArea || '').length < 2}
         onPress={() => run(() => call('POST', '/addons/b12/deals', { shop: f.shop.trim(), text: f.text.trim(), area: f.area.trim() || d?.myArea, expiresAt: Date.now() + f.days * DAY }).then(() => setF({ ...f, shop: '', text: '' })), 'Deal shared')} />
     </Card>
@@ -260,7 +267,7 @@ export function LocalDealsBoard() {
             right={x.mine ? <Tag label={`▲ ${x.upvotes}`} /> : <Toggle on={x.upvoted} label={`${x.upvoted ? '▲' : '△'} ${x.upvotes}`} a11y="Upvote deal" onPress={() => run(() => call('POST', `/addons/b12/deals/${x.id}/upvote`))} />} /></Mo>
           {!x.mine ? (x.reported ? <Text style={T.tiny}>{$t("app.screens.extras.B12.reported_thanks", "REPORTED — thanks")}</Text> : reporting === x.id
             ? <Chips>{REASONS.map(r => <Chip key={r} label={cap(r)} onPress={() => run(() => call('POST', `/addons/b12/deals/${x.id}/report`, { reason: r }).then(() => setReporting(null)), 'Reported — our team will check it')} />)}<Chip label={$t("app.screens.extras.B12.cancel", "Cancel")} onPress={() => setReporting(null)} /></Chips>
-            : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B12.report_deal", "Report deal")} onPress={() => setReporting(x.id)}><Text style={T.tiny}>{$t("app.screens.extras.B12.report", "Report")}</Text></Pressable>) : null}
+            : <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B12.report_deal", "Report deal")} onPress={() => setReporting(x.id)}><Text style={T.tiny}>{$t("app.screens.extras.B12.report", "Report")}</Text></Pressable>) : null}
         </View>)}
         {!d.items.length ? <Empty text="No live deals here — share one you spotted." /> : null}
       </Card>
@@ -289,7 +296,7 @@ export function DailyDoodlePrompt() {
       {d.today ? <Card style={{ marginTop: S.md }}>
         {d.mine ? <>
           <Photo url={d.mine.mediaUrl} h={200} label={$t("app.screens.extras.B12.your_doodle", "Your doodle")} />
-          <Row icon="palette" title={$t("app.screens.extras.B12.your_doodle_is_in", "Your doodle is in")} sub={`${d.mine.likes} Glow${d.mine.likes === 1 ? '' : 's'}${d.mine.caption ? ' · ' + d.mine.caption : ''}`}
+          <Row icon="palette" title={$t("app.screens.extras.B12.your_doodle_is_in", "Your doodle is in")} sub={`${count(d.mine.likes, $t("app.screens.extras.B12.glow", "Glow"), $t("app.screens.extras.B12.glow_other", "Glows"))}${d.mine.caption ? ' · ' + d.mine.caption : ''}`}
             right={<Btn small kind="ghost" title={$t("app.screens.extras.B12.redraw", "Redraw")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/doodles/${d.mine!.id}`), 'Removed — submit a new one')} />} />
         </> : <>
           <Field label={$t("app.screens.extras.B12.caption_optional", "Caption (optional)")} value={caption} onChangeText={setCaption} maxLength={140} placeholder={$t("app.screens.extras.B12.drawn_on_the_metro", "Drawn on the metro")} />
@@ -319,9 +326,9 @@ export function CreatorMilestones({ navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{$t("app.screens.extras.B12.your_progress", "YOUR PROGRESS")}</Text>
-        <Text style={[T.h2, { marginTop: 4 }]}>{d.progress.followers.toLocaleString('en-IN')} {$t("app.screens.extras.B12.fans", "Fans")}</Text>
+        <Text style={[T.h2, { marginTop: 4 }]}>{num(d.progress.followers)} {$t("app.screens.extras.B12.fans", "Fans")}</Text>
         <Mo motionKey="glow.r72_profile_creator_milestone_trail_step"><Bar pct={d.progress.pct} /></Mo>
-        <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${d.progress.next.toLocaleString('en-IN')}` : 'Every milestone unlocked'}</Text>
+        <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${num(d.progress.next, 3)}` : 'Every milestone unlocked'}</Text>
       </Card>
       {d.mine.length ? <CollapsibleSection screen="CreatorMilestones" id="your-cards" index={0} title={$t("app.screens.extras.B12.your_cards", "Your cards")}><Card>{d.mine.map(m => <Row key={m.id} icon="trophy" title={m.label} sub={`${m.congrats} congrats · ${ago(m.at)}`} onPress={() => open(m)} />)}</Card></CollapsibleSection> : null}
       <CollapsibleSection screen="CreatorMilestones" id="from-creators-you-follow" index={1} title={$t("app.screens.extras.B12.from_creators_you_follow", "From creators you follow")}><Card>

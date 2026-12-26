@@ -14,6 +14,7 @@ import { useGet } from '../lib/useGet';
 import { pullSync } from '../lib/sync';
 import { busiest, EXIT, ownsLoop, reportText, type Report } from '../lib/loopTools';
 import { mediaUri } from '../lib/mediaUri';
+import { count } from '../lib/plural';
 
 type Loop = { id: string; title: string; status: string; members: { id: string; name: string }[]; drafts: { version: string; title: string; hook: string; caption: string }[]; reactions: { id: string; version: string; kind: string; text: string; memberId: string; anonymous: boolean }[] };
 type Q = { id: string; by: string | null; version: string; text: string; answer: string | null };
@@ -115,7 +116,7 @@ function Thumbs({ l, run, busy, owner }: P & { owner?: boolean }) {
   return <Section title={$t("app.screens.LoopTools.covers", "Which cover is best?")}><Card>{!t.d ? <LoadState loading={!t.err} err={t.err} onRetry={t.load} /> : <>
     {x ? <View style={{ flexDirection: 'row', gap: S.sm }}>{x.urls.map((u, i) => { const mine = x.myVote === i, can = !owner && x.myVote === null && !busy; return <Pressable key={u} style={{ flex: 1 }} disabled={!can} accessibilityRole="button" accessibilityLabel={`Cover ${i + 1}`} accessibilityState={{ selected: mine, disabled: !can }} onPress={() => run(() => call('POST', `${at(l)}/thumbnails/vote`, { index: i }).then(() => t.load()))}>
       <Image source={{ uri: mediaUri(u)! }} style={{ width: '100%', aspectRatio: 0.8, borderRadius: 12, borderWidth: mine ? 3 : 0, borderColor: C.violet }} />
-      <Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>{x.votes ? `${x.votes[i]} ${x.votes[i] === 1 ? 'vote' : 'votes'}` : mine ? 'Your pick' : `Cover ${i + 1}`}</Text></Pressable>; })}</View> : null}
+      <Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>{x.votes ? count(x.votes[i], $t("app.screens.LoopTools.vote_one", "vote"), $t("app.screens.LoopTools.vote_other", "votes")) : mine ? 'Your pick' : `Cover ${i + 1}`}</Text></Pressable>; })}</View> : null}
     {owner ? <View><Text style={[T.small, { marginTop: S.sm }]}>{x ? $t("app.screens.LoopTools.covers_again", "New pictures start a new vote.") : $t("app.screens.LoopTools.covers_how", "Pick 2 or 3 pictures. Members vote once.")}</Text><View style={row}><Btn small kind="ghost" icon="image" title={$t("app.screens.LoopTools.pick", "Pick pictures")} disabled={busy} onPress={pick} /></View></View> : null}</>}</Card></Section>;
 }
 

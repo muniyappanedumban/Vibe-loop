@@ -22,7 +22,7 @@ export function PlaceReviews({ placeId, side }: { placeId: string; side: string 
     <Text style={T.small}>{starLine(d.avg, d.count)}</Text>
     {d.items.filter(r => r.id !== d.mine?.id).slice(0, 3).map(r => <Text key={r.id} style={[T.small, { marginTop: S.xs, color: C.inkSoft }]} numberOfLines={3}>{r.rating}/5{r.author ? ` · ${r.author.name}` : ''}{r.text ? ` · ${r.text}` : ''}</Text>)}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs, marginTop: S.sm }}>
-      {[1, 2, 3, 4, 5].map(i => <Pressable key={i} onPress={() => setN(i)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${i} of 5 stars`} accessibilityState={{ selected: n === i }}>
+      {[1, 2, 3, 4, 5].map(i => <Pressable key={i} onPress={() => setN(i)} hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={`${i} of 5 stars`} accessibilityState={{ selected: n === i }}>
         <Icon name="star" size={26} color={i <= n ? C.violet : C.line} /></Pressable>)}
     </View>
     {n ? <><Field value={txt} onChangeText={setTxt} maxLength={500} placeholder={$t(K + 'say', 'Say a little about it (optional)')} />

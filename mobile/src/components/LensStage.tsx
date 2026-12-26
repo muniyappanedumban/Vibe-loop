@@ -9,7 +9,7 @@ import { type LensIn, drawLens, lens30 } from '../lib/lens30';
 import type { Found } from '../lib/lensPhoto';
 import { Pen } from '../lib/pen';
 import { type Layer, PenStage } from '../lib/penStage';
-import { useStillFor } from '../lib/motion';
+import { useEngineRun } from '../lib/engineRun';
 
 type Who = { f: Follow; S: any; pen: Pen; gone: number }; type At = { x: number; y: number };
 /** layers(): what is drawn now, for the finished photo. */
@@ -17,7 +17,7 @@ export type LensHandle = { layers: () => Layer[] };
 export function LensStage({ id, found, W, H, size, grip, word, photo, shift, shot, onError, handle }: { id: string; found: React.MutableRefObject<Found[]>; W: number; H: number; size: number; grip: number; word?: string;
   /** a finished photo, drawn under the lens */ photo?: string | null; /** how far it was dragged */ shift?: React.MutableRefObject<At>; /** a picture of the moment, for the few lenses that use one */ shot?: () => Promise<{ uri: string; done: () => void } | null>;
   onError: (m: string) => void; handle?: React.MutableRefObject<LensHandle | null> }) {
-  const GLView = useMemo(() => { try { return require('expo-gl').GLView; } catch { return null; } }, []); const still = useStillFor('glow.filter_swipe');
+  const GLView = useMemo(() => { try { return require('expo-gl').GLView; } catch { return null; } }, []); const { still, gap: pace } = useEngineRun('faceLens30');
   const less = Math.min(1, 1280 / (Math.max(W, H) * PixelRatio.get())); const px = 1 / (less * PixelRatio.get()); const cant = $t('app.components.LensStage.cant', 'This lens could not be drawn on this phone');
   const st = useRef<{ gl: any; stage: PenStage | null; t: number; last: number; cost: number; who: Who[]; snapAt: { h: (Head | null)[]; ok: boolean }; busy: boolean; lens: string; dead: boolean }>({ gl: null, stage: null, t: 0.4, last: 0, cost: 0, who: [], snapAt: { h: [], ok: false }, busy: false, lens: id, dead: false }).current;
   const p = useRef({ id, W, H, size, grip, word, photo, still }); p.current = { id, W, H, size, grip, word, photo, still }; if (st.lens !== id) { st.lens = id; st.t = 0.4; for (const w of st.who) { w.S = {}; w.pen.kept.clear(); } }
@@ -33,7 +33,7 @@ export function LensStage({ id, found, W, H, size, grip, word, photo, shift, sho
   const frame = useCallback((dt: number) => { const { gl, stage } = st, o = p.current; if (!gl || !stage || st.dead) return; const a = Date.now(); if (!o.still) st.t += dt;
     try { stage.draw(paint(o.still && o.photo ? 0.0001 : dt), o.W, o.H, gl.drawingBufferWidth, gl.drawingBufferHeight, !!o.photo && stage.ready); gl.endFrameEXP?.(); } catch (e: any) { st.dead = true; onError(e?.message ?? cant); } st.cost = st.cost * 0.9 + (Date.now() - a) * 0.1; }, [cant, onError, paint, st]);
   useEffect(() => { if (handle) handle.current = { layers: () => paint(0) }; return () => { if (handle) handle.current = null; }; }, [handle, paint]);
-  useEffect(() => { let raf = 0; const go = (at: number) => { raf = requestAnimationFrame(go); const gap = st.cost > 22 ? 64 : st.cost > 12 ? 47 : 30; if (at - st.last < gap) return; const dt = st.last ? Math.min(0.1, (at - st.last) / 1000) : 0.033; st.last = at; frame(dt); }; raf = requestAnimationFrame(go); return () => cancelAnimationFrame(raf); }, [frame, st]);
+  useEffect(() => { let raf = 0; const go = (at: number) => { raf = requestAnimationFrame(go); const gap = pace(st.cost > 22 ? 64 : st.cost > 12 ? 47 : 30); if (at - st.last < gap) return; const dt = st.last ? Math.min(0.1, (at - st.last) / 1000) : 0.033; st.last = at; frame(dt); }; raf = requestAnimationFrame(go); return () => cancelAnimationFrame(raf); }, [frame, pace, st]);
   // the picture of the moment: taken again as soon as the last one is in place, with a pause, and only for a lens that needs it
   useEffect(() => { if (photo || !shot || !lens30(id)?.snap) return; let on = true, wait: any; const again = async () => { if (!on) return; if (st.stage && !st.busy && st.who.some(w => w.f.head)) { st.busy = true; const h = st.who.map(w => w.f.head); try { const s = await shot(); if (s) { if (on) { st.stage.picture(await openPic(s.uri)); st.snapAt = { h, ok: true }; } s.done(); } } catch { /* the lens is drawn without it */ } st.busy = false; } if (on) wait = setTimeout(again, 450); };
     wait = setTimeout(again, 200); return () => { on = false; clearTimeout(wait); st.snapAt = { h: [], ok: false }; }; }, [id, photo, shot, st]);

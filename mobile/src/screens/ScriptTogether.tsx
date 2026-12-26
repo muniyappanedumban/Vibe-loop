@@ -44,7 +44,7 @@ export function ScriptTogether() {
     </Card>
   </Screen>;
 
-  const row = (h: Head) => <Pressable key={h.owner + h.id} accessibilityRole="button" onPress={() => show(h)} style={{ paddingVertical: S.sm }}>
+  const row = (h: Head) => <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} key={h.owner + h.id} accessibilityRole="button" onPress={() => show(h)} style={{ paddingVertical: S.sm }}>
     <Text style={T.body}>{h.title}</Text></Pressable>;
   return <Screen>
     <Header title={$t('app.screens.ScriptTogether.title', 'Script Together')} sub={$t('app.screens.ScriptTogether.sub', 'Write video scripts with your creator team.')} />

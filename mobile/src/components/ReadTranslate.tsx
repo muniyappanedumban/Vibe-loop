@@ -38,6 +38,6 @@ export function Translate({ text }: { text: string }) {
   const go = () => { if (out) return setOut(null); setBusy(true); setErr(null);
     call<{ text: string; source: string }>('POST', '/translate', { text: text.slice(0, 5000), target }).then(r => setOut(r.source === target ? text : r.text)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   return <View style={{ marginTop: 4 }}>
-    <Pressable onPress={go} disabled={busy} accessibilityRole="button" hitSlop={8}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Translating…' : out ? 'Show original' : 'See translation'}</Text></Pressable>
+    <Pressable onPress={go} disabled={busy} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Translating…' : out ? 'Show original' : 'See translation'}</Text></Pressable>
     {out ? <Text style={[T.body, { marginTop: 4 }]}>{out}<Text style={T.tiny}>{'\n'}Machine translation</Text></Text> : null}{err ? <Text style={T.tiny}>{err}</Text> : null}</View>;
 }

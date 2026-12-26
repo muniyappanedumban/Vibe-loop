@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { siteBase } from '../lib/links';
 import { t as $t, useConfig } from '../lib/config';
 import { TABS, connectionsOn, type Tab } from '../lib/connections';
@@ -22,12 +23,13 @@ function ConnectionsFull({ navigation }: any) {
   const so = useSocial(); const [tab, setTab] = useState<Tab>('requests'); const [counts, setCounts] = useState<Record<string, number>>({});
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const [sure, setSure] = useState<string | null>(null);   // audit #36: unfollow / remove a follower asks once more (tap again)
+  const ask = useNewest();      // the requests of the tab before never stand under this tab: their buttons are others
   const load = () => {
     if (!on || !online()) return; setErr(null); setList(null);
     call<any>('GET', '/me/connections').then(setCounts).catch(() => {});
     const p = tab === 'requests' || tab === 'sent' ? call<any>('GET', '/friends').then(r => (tab === 'requests' ? r.incoming : r.outgoing) ?? [])
       : tab === 'followers' || tab === 'following' ? call<any>('GET', `/users/${me}/${tab}`).then(r => r.items ?? r ?? []) : Promise.resolve([]);
-    p.then(setList).catch((e: any) => { setList([]); setErr(e?.message ?? $t("app.screens.Connections.load_failed", "Couldn't load this list.")); });
+    ask(p, setList, (e: any) => { setList([]); setErr(e?.message ?? $t("app.screens.Connections.load_failed", "Couldn't load this list.")); });
   };
   useEffect(load, [on, tab]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <Screen><Header title={$t("app.screens.Connections.title", "Connections")} /><Text style={T.small}>{$t("app.screens.Connections.off", "Connections isn't available right now.")}</Text></Screen>;

@@ -1,5 +1,6 @@
 // The media player everywhere (lib/playingNow holds the queue; owner approved 15 Dec): the whole page, and the small bar while other pages are used.
 // One expo-video player for both, so the sound never breaks between them. Sound choices are SoundControls', captions and sizes are lib/stream's.
+import { claimSound, releaseSound } from '../lib/soundOwner';
 import { useFlickMuted } from '../lib/sound';
 import { SpeakerBtn } from './SpeakerBtn';
 import { vfs, vsp } from '../theme/tokens';
@@ -94,6 +95,8 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
     try { player.audioMixingMode = inCall() ? 'mixWithOthers' : 'auto'; if (playing) player.play(); else player.pause(); } catch {}
     if (!playing) keepNow();
   }, [player, playing]);
+  // one sound at a time (lib/oneSound): heard here = the other players pause; another one is heard = this one pauses. Its own rule for the background stays: it may go on there.
+  useEffect(() => { if (!playing || muted) return; const me = { stop: () => set({ playing: false }) }; claimSound(me); return () => releaseSound(me); }, [playing, muted, it.key]);
   // a call starts: pause, or go on quietly beside it when the admin and the person chose that
   const route = useRoute(s => s.name);
   useEffect(() => { if (!inCall()) return; if (!P.mayPlay(c, prefs, true)) set({ playing: false }); else try { player.audioMixingMode = 'mixWithOthers'; } catch {} }, [route]);

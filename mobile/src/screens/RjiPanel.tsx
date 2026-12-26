@@ -9,14 +9,16 @@ import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadState, ToggleRow } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { confirm } from '../lib/dialog';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { date, dateTime } from '../lib/locale';
 import { cameFrom } from '../lib/rajiTrust';
+import { dueWords, type Due } from '../lib/rajiWords';
 
-type Item = { id: string; text: string; kind?: string; at?: number; when?: string | null; by?: string; editedAt?: number };
+type Item = Due & { id: string; text: string; kind?: string; at?: number; by?: string; editedAt?: number };
 type Guess = { key: string; text: string; from: number };
 type Act = { at: number; action: string; detail: string };
 type Conv = { id: string; title: string; at?: number; messages: number; pinned?: boolean; archived?: boolean ; noMemory?: boolean };
@@ -108,7 +110,7 @@ function MemoryTab({ show }: P) {
 function HistoryTab({ show }: P) {
   const on = useFlag('rji'); /* vl10: same as memory */ const [items, setItems] = useState<Conv[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState(''); const [arch, setArch] = useState(false); const [ren, setRen] = useState<{ id: string; title: string } | null>(null);
-  const load = () => { setErr(null); call<{ items: Conv[] }>('GET', `/rji/conversations?q=${encodeURIComponent(q.trim())}&archived=${arch}`).then(r => setItems(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb10', 'Could not load'))); };
+  const ask = useNewest(); const load = () => { setErr(null); ask(call<{ items: Conv[] }>('GET', `/rji/conversations?q=${encodeURIComponent(q.trim())}&archived=${arch}`), r => setItems(r.items), e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb10', 'Could not load'))); };
   useEffect(() => { if (on) load(); }, [on, arch]);      // eslint-disable-line react-hooks/exhaustive-deps
   const edit = (c: Conv, b: Partial<Conv>) => call('PATCH', `/rji/conversations/${c.id}`, b).then(() => { setRen(null); load(); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb11', 'Not saved'), 'err'));
   const del = async (c: Conv) => {
@@ -135,17 +137,17 @@ function RemindersTab({ show }: P) {
   const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [at, setAt] = useState('');
   const load = () => { setErr(null); call<{ items: Item[] }>('GET', '/rji/reminders').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb13', 'Could not load'))); };
   useEffect(load, []);
-  const add = () => call('POST', '/rji/reminders', { text: text.trim(), when: at.trim() || null }).then(() => { setText(''); setAt(''); show($t('app.screens.RjiPanel.reminder_added', 'Reminder added')); load(); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb14', 'Not added'), 'err'));
+  const add = () => call<Item>('POST', '/rji/reminders', { text: text.trim(), when: at.trim() || null }).then(r => { setText(''); setAt(''); show($t('app.screens.RjiPanel.reminder_set', 'Reminder set: {t}').replace('{t}', () => dueWords($t, r, dateTime))); load(); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb14', 'Not added'), 'err'));
   const del = async (r: Item) => {
     if (!(await confirm({ title: $t('app.screens.RjiPanel.reminder_delete_ask', 'Delete this reminder?'), message: r.text, ok: $t('app.screens.RjiPanel.delete', 'Delete'), destructive: true }))) return;
     call<{ items: Item[] }>('DELETE', `/rji/reminders/${r.id}`).then(x => setItems(x.items)).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb15', 'Not deleted'), 'err'));
   };
   return <View>
     <Card><Field label={$t('app.screens.RjiPanel.reminder_text', 'Remind me to')} value={text} onChangeText={setText} maxLength={500} />
-      <Field label={$t('app.screens.RjiPanel.reminder_when', 'When (optional)')} value={at} onChangeText={setAt} maxLength={60} />
+      <Field label={$t('app.screens.RjiPanel.reminder_when_eg', 'When, for example: every day at 9 pm')} value={at} onChangeText={setAt} maxLength={60} />
       <Btn small title={$t('app.screens.RjiPanel.add', 'Add')} disabled={!text.trim()} onPress={add} style={{ marginTop: S.sm }} /></Card>
     {!items || err ? <LoadState loading={!items && !err} err={err} onRetry={load} /> : items.length === 0 ? <LoadState empty={$t('app.screens.RjiPanel.reminders_empty', 'No reminders.')} /> :
-      <Card>{items.map(r => <Row key={r.id} title={r.text} sub={r.when ?? ''} right={<Btn small kind="ghost" title={$t('app.screens.RjiPanel.delete', 'Delete')} onPress={() => del(r)} />} />)}</Card>}
+      <Card>{items.map(r => <Row key={r.id} title={r.text} sub={dueWords($t, r, dateTime)} right={<Btn small kind="ghost" title={$t('app.screens.RjiPanel.delete', 'Delete')} onPress={() => del(r)} />} />)}</Card>}
   </View>;
 }
 

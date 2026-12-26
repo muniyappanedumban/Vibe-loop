@@ -11,10 +11,10 @@ import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { S } from '../theme/tokens';
 import { paiseOf } from '../lib/chatToolRules';
+import { rupees } from '../lib/locale';
 
 type Show = (m: string, err?: boolean) => void;
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any)[k] === true);
-const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0 })}`;
 
 /** Above the message box: ask this person for an amount. The first time, your UPI ID. */
 export function UpiAsk({ cid, onClose, show }: { cid: string; onClose: () => void; show: Show }) {

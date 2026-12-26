@@ -4,7 +4,7 @@ import { Animated, Image, Pressable, Text, View, useWindowDimensions } from 'rea
 import { type Box, coverPart, plan } from '../../lib/collagePlan';
 import { t as $t } from '../../lib/config';
 import { pickMany } from '../../lib/media';
-import { useStillFor } from '../../lib/motion';
+import { useEngineRun } from '../../lib/engineRun';
 import { makeSheet } from '../../lib/sheet';
 import { useEngineValues } from '../../lib/socialEngines';
 import { toCreate } from '../../lib/toCreate';
@@ -20,7 +20,7 @@ function Place({ p, to, gap, round, still }: { p: P; to: Box; gap: number; round
   return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: Animated.add(a.x, g), top: Animated.add(a.y, g), width: Animated.subtract(a.w, gap), height: Animated.subtract(a.h, gap), borderRadius: Math.min(round, w / 2, h / 2), overflow: 'hidden' }}><Image source={{ uri: p.uri }} accessible={false} style={{ position: 'absolute', width: full, height: (full * p.h) / p.w, left: -l * full, top: (-t * full * p.h) / p.w }} /></Animated.View>;
 }
 export function AutoCollage({ navigation }: any) {
-  const own = useEngineValues('autoCollage'); const still = useStillFor('glow.filter_swipe'); const win = useWindowDimensions(); const [pics, setPics] = useState<P[]>([]); const [seed, setSeed] = useState(5); const [gap, setGap] = useState(own.collageGap); const [round, setRound] = useState(own.collageRound); const [shape, setShape] = useState(1); const [back, setBack] = useState(BACKS[0]); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const own = useEngineValues('autoCollage'); const { still } = useEngineRun('autoCollage'); const win = useWindowDimensions(); const [pics, setPics] = useState<P[]>([]); const [seed, setSeed] = useState(5); const [gap, setGap] = useState(own.collageGap); const [round, setRound] = useState(own.collageRound); const [shape, setShape] = useState(1); const [back, setBack] = useState(BACKS[0]); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const W = Math.min(win.width - S.lg * 2, win.height * 0.46 * shape), H = W / shape; const pad = Math.max(gap / 2, 4); const at = useMemo(() => plan(seed, pics.length, W - pad * 2, H - pad * 2), [seed, pics.length, W, H, pad]);
   const choose = async () => { try { const got = await pickMany('gallery', { allow: 'images', max: own.collageMost }); const l = got.filter(f => f.width && f.height).map(f => ({ uri: f.uri, w: f.width!, h: f.height! })); if (l.length === 1) setErr($t(K + 'two', 'Choose at least two photos')); else if (l.length) { setErr(null); setPics(l); setSeed(s => s + 1); } } catch (e: any) { setErr(e?.message ?? null); } };
   const use = async () => { if (busy) return; setBusy(true); try { const r = await makeSheet(W, H, back, pics.map((p, i) => ({ uri: p.uri, pw: p.w, ph: p.h, x: at[i].x + pad + gap / 2, y: at[i].y + pad + gap / 2, w: at[i].w - gap, h: at[i].h - gap, round }))); if (!r) throw new Error('sheet'); await toCreate(navigation, r, 'collage'); } catch { setErr($t(K + 'cant', 'This collage could not be made on this phone')); setBusy(false); } };
