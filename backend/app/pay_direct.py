@@ -283,6 +283,8 @@ def extra(oid: str, b: ExtraIn, a: M.User = Depends(perm("finance")), db: Sessio
     if o.status not in ("paid", "refunded", "voided"): raise HTTPException(409, {"code": "not_paid", "message": "This payment isn't paid yet. Look at its UTR under Payments to your UPI ID first"})
     if db.scalar(select(M.KV.key).where(M.KV.ns == NS, M.KV.value["utr"].as_string() == b.utr, M.KV.value["state"].as_string() == "paid").limit(1)): raise HTTPException(409, {"code": "utr_used", "message": "This UTR is written down already"})
     if US.on(db, "utrStatementOnly") and not US.seen(db, b.utr, b.amount): raise HTTPException(409, {"code": "no_statement", "message": "The bank statement doesn't show this UTR and amount yet. Import the statement first"})
+    from .money_settled import may_begin
+    may_begin(db, o.user_id, leaving_may=True)      # somebody who is leaving gets the money back too; never while the account is being erased
     now = M.now_ms(); x = M.Order(user_id=o.user_id, kind=o.kind, ref_id=o.ref_id, creator_id=None, amount=b.amount, currency=o.currency, provider=PROVIDER, note="", status="voided", test_mode=o.test_mode, at=now)
     db.add(x); db.flush(); owe_back(db, x, b.amount, f"came once more for {o.id}: to give back")
     db.add(M.KV(ns=NS, key=x.id, value={"utr": b.utr, "amount": b.amount, "uid": o.user_id, "state": "paid", "by": a.handle, "note": f"came once more for {o.id}: {b.note}"[:300], "at": now, "done": now}))
