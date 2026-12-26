@@ -37,6 +37,7 @@ NOBODY = {"rajiTopicLines", "rajiTextVersions", "rajiFairTests", "trainTwoPeople
           "bookingDesk",      # staff: every booking in one list (bookings_all.py)
           "dispatchPlus",      # staff: the dispatch desk is on or off as a whole; each driver's own switch is asked by name (shop_dispatch.py)      # staff: what RAJI sees coming, from totals (raji_ahead.py)
           "joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
+          "cancelRules", "feeMore",      # prices are counted for guests and in clocks too: one rule book for everybody (cancel_rules.py, fee_more.py)
           "rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)
           "brandDesk",     # staff: one section for every brand (brand_desk.py)
           "avatarWorkshop",   # staff: the 3D workshop has no person's screen (people3d.py)
