@@ -10,7 +10,9 @@ export const FINDS: Find[] = [
   { key: 'timeBox', route: 'TimeBox', icon: 'clock', label: 'TimeBox' },
   { key: 'discoveryReset', route: 'DiscoveryReset', icon: 'undo', label: 'Start fresh' },
 ];
-export const findsOn = (f: any): Find[] => FINDS.filter(x => f?.[x.key] === true);
+/** These three read /discovery/…, which the server also closes with the main switch `discovery`: offered while that one is off, they open to "switched off". */
+const UNDER_DISCOVERY = ['loopPulse', 'timeBox', 'discoveryReset'];
+export const findsOn = (f: any): Find[] => FINDS.filter(x => f?.[x.key] === true && !(f.discovery === false && UNDER_DISCOVERY.includes(x.key)));
 /** Where a premiere's video should be now, from the server's clock; null = close enough, don't jump. */
 export const jumpTo = (now: number, wanted: number): number | null => (Math.abs(now - wanted) > 1.5 ? wanted : null);
 /** Tapping again takes it out; the order of taps is the order of the trail. */
