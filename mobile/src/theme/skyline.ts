@@ -25,6 +25,7 @@ export type SkyColors = {
   /** danger stays red (not part of the brand palette) */ danger: string;
   /** warning / story ring warm tones (orange to pink to violet), never green */ warm: readonly [string, string, string];
   /** today's festival lends the colours (festivalLooks, OFF) */ fest?: boolean;
+  /** LoopVib look only (features.loopLook): the filled blue of buttons, chosen chips and switches, the words on it, and the edge of an empty switch or field. Read them with mainOf(). */ main?: string; onMain?: string; edge?: string;
 };
 
 export type SkyGlass = {
@@ -69,11 +70,13 @@ let FEST: Record<SkyModule, Festival | null> | null = null;
 export const setFestival = (f: typeof FEST) => { FEST = f; };
 // The LoopVib look (owner's package, step 56; features.loopLook, OFF): the values of its tokens.json, one set for both sides. In dark a filled button is the
 // lighter blue with dark words: one word colour has to read on the accent and on the button (4.5:1 on both).
+// 27 Dec (newest pattern): `main` is the filled blue in every mode, with white words (4.82:1). The shared parts take it through mainOf(); a page that still
+// draws gradient + onAccent itself keeps a pair that reads.
 const LOOP: Record<'light' | 'dark', SkyColors> = {
   light: { bg: '#F7F8FC', surface: '#FFFFFF', surface2: '#ECEFF8', ink: '#0A0F1E', inkSoft: '#4A5268', line: '#E2E6F1',
-    accent: '#1A4FE0', accent2: '#2F6BFF', onAccent: '#FFFFFF', gradient: ['#2F6BFF', '#2F6BFF'], danger: '#B3202E', warm: ['#FFB21E', '#E0592A', '#8F3FD1'] },
+    accent: '#1A4FE0', accent2: '#2F6BFF', onAccent: '#FFFFFF', gradient: ['#2A66FA', '#2A66FA'], danger: '#B3202E', warm: ['#FFB21E', '#E0592A', '#8F3FD1'], main: '#2A66FA', onMain: '#FFFFFF', edge: '#7B86A3' },
   dark: { bg: '#05070D', surface: '#10141F', surface2: '#1A2030', ink: '#F5F7FF', inkSoft: '#A9B3CC', line: '#222A3D',
-    accent: '#8FB0FF', accent2: '#5B8CFF', onAccent: '#05070D', gradient: ['#5B8CFF', '#5B8CFF'], danger: '#FF9EA6', warm: ['#FFB21E', '#EF7446', '#B36BF0'] },
+    accent: '#8FB0FF', accent2: '#5B8CFF', onAccent: '#05070D', gradient: ['#5B8CFF', '#5B8CFF'], danger: '#FF9EA6', warm: ['#FFB21E', '#EF7446', '#B36BF0'], main: '#2A66FA', onMain: '#FFFFFF', edge: '#7484AB' },
 };
 const LOOP_GLASS_BASE = '#0A1030';
 const LOOP_GLASS: SkyGlass = { glows: [['#2F6BFF', 8, 4, 48], ['#B3541E', 98, 16, 40], ['#1D49C9', 84, 100, 60], ['#7A2A6A', 6, 92, 46]],
@@ -82,11 +85,19 @@ let loop = false;
 
 /** Colours for one module in one mode. Glass keeps the dark accents and reads white text on the frosted panels. */
 export function skyColors(m: SkyModule, mode: SkyMode): SkyColors {
-  const own = (loop ? LOOP : m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'], f = FEST?.[m]; const base: SkyColors = f ? { ...own, ...festColors(f, mode !== 'light', m === 'hush'), fest: true } : own;
+  const own = (loop ? LOOP : m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'], f = FEST?.[m]; const base: SkyColors = f ? { ...own, ...festColors(f, mode !== 'light', m === 'hush'), fest: true, main: undefined, onMain: undefined, edge: undefined } : own;
   if (mode !== 'glass') return base;
   const g = skyGlass(m);
-  return { ...base, bg: loop ? LOOP_GLASS_BASE : GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line, accent: g.accent };   // buttons keep the gradient + onAccent
+  return { ...base, bg: loop ? LOOP_GLASS_BASE : GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line, accent: g.accent, ...(base.main ? { edge: '#A9B9EE' } : null) };   // buttons keep the gradient + onAccent
 }
+/** What a filled button, a chosen chip and a switch that is on wear: the pattern's blue with white words in the LoopVib look, else the module's own gradient and accent. */
+export const mainOf = (c: SkyColors) => c.main && c.onMain ? { grad: [c.main, c.main] as readonly [string, string], fill: c.main, ink: c.onMain, loop: true } : { grad: c.gradient, fill: c.accent, ink: c.onAccent, loop: false };
+/** The chosen one of a row of tabs: in the light LoopVib look a white pill with blue words, in dark and glass the filled blue. */
+export const pickOf = (c: SkyColors, mode: SkyMode) => c.main && mode === 'light' ? { grad: ['#FFFFFF', '#FFFFFF'] as readonly [string, string], ink: c.accent } : mainOf(c);
+/** A box to type in, in the LoopVib look: no fill, a clear edge, a thicker blue one while typing (the box keeps its size). null = the module's own box. */
+export const boxOf = (c: SkyColors, focus: boolean) => c.main ? { backgroundColor: 'transparent', borderColor: focus ? c.accent : c.edge, borderWidth: focus ? 2.5 : 1.5, margin: focus ? 0 : 1 } : null;
+/** The LoopVib look is on (set once at start-up, wearLook). */
+export const loopWorn = () => loop;
 export const skyGlass = (m: SkyModule): SkyGlass => (loop ? LOOP_GLASS : GLASS[m]);
 
 /** Type: Manrope for headings, Plus Jakarta Sans for everything else (the preview's two families). Sizes from the preview. */

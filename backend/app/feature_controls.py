@@ -43,6 +43,7 @@ NOBODY = {"rajiTopicLines", "rajiTextVersions", "rajiFairTests", "trainTwoPeople
           "brandDesk",     # staff: one section for every brand (brand_desk.py)
           "avatarWorkshop",   # staff: the 3D workshop has no person's screen (people3d.py)
           "quietAccount",  # staff: an account reads but does not post for some days; asked when a report is decided (suspend_days.py)
+          "integrationHealth",      # staff: how calls to outside services went; asked by the clock, no person in it (integration_health.py)
           "jobsDesk",      # staff: holding back or waking an automatic job (job_control.py)
           "rajiSources",      # the hourly round reads the admin's pages for everybody (raji_trust.read_pages); whether an answer shows its source is asked per person
           "adsOrder",      # which ad comes first when several fit: one order for everybody (ads_order.py)

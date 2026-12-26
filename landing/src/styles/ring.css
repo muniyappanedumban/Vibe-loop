@@ -5,7 +5,7 @@
   --font: 'LV Anek', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; --font-title: var(--font);
   --bg: #f7f8fc; --bg-elev: #fff; --surface: #fff; --surface-2: #eceff8; --ink: #0a0f1e; --ink-2: #26304a; --ink-soft: #4a5268; --line: #e2e6f1; --line-strong: #7b86a3;
   --accent: #1a4fe0; --accent-ink: #fff; --accent-soft: #dbe4ff; --focus: #2f6bff; --night: #05070d; --night-2: #10141f; --night-ink: #f5f7ff; --night-soft: #a9b3cc;
-  --vl-prism: linear-gradient(#2f6bff, #2f6bff); --r-sm: 10px; --r-md: 16px; --r-lg: 20px; --r-xl: 30px; --fs-body: 1rem;
+  --vl-prism: linear-gradient(#2a66fa, #2a66fa); --r-sm: 10px; --r-md: 16px; --r-lg: 20px; --r-xl: 30px; --fs-body: 1rem;
 }
 :root[data-ring][data-theme='dark'] {
   --bg: #05070d; --bg-elev: #10141f; --surface: #10141f; --surface-2: #1a2030; --ink: #f5f7ff; --ink-2: #dbe1f5; --ink-soft: #a9b3cc; --line: #222a3d; --line-strong: #7484ab;

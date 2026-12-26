@@ -90,6 +90,7 @@ export function VitalsPage() {
       {svc('Calls relay (TURN)', { ok: v.rtc.turnConfigured ? true : null, status: 'not configured' }, [['Note', v.rtc.note]])}
     </div>
     <SecondCopy />
+    <BackupKeys />
     {o.data && <Card title="Alerts (evaluated now)" extra={<Pill tone={o.data.alerts.some(a => a.firing) ? 'red' : 'mint'}>{o.data.alerts.filter(a => a.firing).length} firing</Pill>}>
       <table><thead><tr><th>Rule</th><th>State</th><th>Now</th><th>Runbook</th></tr></thead><tbody>
         {o.data.alerts.map(a => <tr key={a.key}><td>{a.title} <span className="muted small">({a.severity})</span></td>
@@ -144,4 +145,19 @@ function SecondCopy() {
       <div className="row mt"><button className="btn" disabled={!ok} onClick={() => void save(d.on)}>Save</button>
         <button className={`btn${d.on ? ' danger' : ' prism'}`} disabled={!ok} onClick={() => void save(!d.on)}>{d.on ? 'Switch off' : 'Switch on'}</button></div></> : <p className="small muted">Only the owner can change this.</p>}
     <p className="small muted">The key that locks the copies is set on the server only, never here. The place may cost money: you pay its owner, not LoopVib.</p>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}
+
+type Kept = { items: { key: string; name: string; at: number | null; by: string | null; due: boolean }[]; againDays: number };
+/** backupKeyCheck (OFF: no card): a backup can only be opened with its key. The owner notes the day they looked; there is no field where a key could be typed. */
+function BackupKeys() {
+  const { Card, Pill } = KIT; const r = useApi<Kept>('/admin/vitals/backup-keys'); const me = useApi<{ role: string }>('/admin/me/permissions'); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const d = r.data;
+  if (!d) return null;      // switched off, or not for this person
+  const say = async (key: string, kept: boolean) => { setBusy(key); setMsg(''); try { await api('/admin/vitals/backup-keys', { method: 'PUT', body: { key, kept } }); setMsg('Saved'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved. Try again.'); } setBusy(''); };
+  const open = d.items.filter(x => x.due).length;
+  return <Card title="Keys of the backups" extra={<Pill tone={open ? 'red' : 'mint'}>{open ? `${open} to check` : 'Checked'}</Pill>}>
+    <p className="small">Without its key a backup can't be opened. Keep each key in a safe place outside the server too, and look again every {d.againDays} days. Never type a key here.</p>
+    {d.items.map(x => <div className="row" key={x.key}><span className="small" style={{ flex: 1 }}>{x.name}<br /><span className="muted">{x.at ? `Checked on ${new Date(x.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })} by ${x.by}${x.due ? ', due again' : ''}` : 'Nobody has checked it yet'}</span></span>
+      {me.data?.role === 'owner' ? <><button className="btn" disabled={!!busy} aria-label={`I checked: ${x.name}`} onClick={() => void say(x.key, true)}>I checked it</button>{x.at ? <button className="btn" disabled={!!busy} aria-label={`Take back: ${x.name}`} onClick={() => void say(x.key, false)}>Take back</button> : null}</> : null}</div>)}
+    <p className="small muted">Our goal after a failure: at most 15 minutes of data lost, and back within 4 hours. A goal, not a measurement: the practice restore above shows what was really tried.</p>
+    {me.data && me.data.role !== 'owner' ? <p className="small muted">Only the owner can note this.</p> : null}{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
