@@ -38,7 +38,7 @@ def first_id(v, deep: int = 0) -> str | None:
 
 
 def choice(name: str, v) -> str | None:
-    """The first choice for a part of the question, out of an answer that lists them: brand, out of {"brands": {"dendo": "Dendo"}}."""
+    """The first choice for a part of the question, out of an answer that lists them: brand, out of {"brands": {"one": "One"}}."""
     has = v.get(name + "s") if isinstance(v, dict) else None
     return next(iter(has), None) if isinstance(has, dict) else (str(has[0]) if isinstance(has[0], (str, int)) else first_id(has)) if isinstance(has, list) and has else None
 
@@ -68,7 +68,7 @@ def self_test():
     assert wrong(want, {"items": [{"id": 1}, {"id": "b", "note": None}], "by": {"a": 1}, "n": 0}) == []
     assert wrong(want, {"items": [{}], "by": None}) == [("items[].id is missing", False), ("by is null", True), ("n is missing", False)] and wrong(want, [])[0][1] and wrong(want, {"items": {}, "by": {}, "n": {}}) == [("items is a dict, a list expected", True), ("n is a dict, one word or number expected", True)]
     assert first_id({"total": 3, "items": [{"id": 7}]}) == "7" and first_id({"id": "top"}) is None and first_id([{"on": True, "key": "x"}]) == "x"
-    assert choice("brand", {"brands": {"dendo": "Dendo"}}) == "dendo" and choice("brand", {"brands": ["a"]}) == "a" and choice("brand", {"brands": [{"id": "z"}]}) == "z" and choice("brand", {}) is None
+    assert choice("brand", {"brands": {"one": "One"}}) == "one" and choice("brand", {"brands": ["a"]}) == "a" and choice("brand", {"brands": [{"id": "z"}]}) == "z" and choice("brand", {}) is None
     assert address(f"/admin/audit{GAP}") == "/admin/audit" and address(f"/admin/users/{GAP}{GAP}") == f"/admin/users/{GAP}" and address(f"/admin/users/{GAP}/x") == f"/admin/users/{GAP}/x"
     assert better("/a?x=", [{"loc": ["query", "x"], "type": "literal_error", "msg": "Input should be 'day' or 'week'"}]) == "/a?x=day" and better("/a", [{"loc": ["query", "m"], "type": "string_pattern_mismatch", "ctx": {"pattern": r"^\d{4}-\d{2}$"}}]) == "/a?m=2026-11" and better("/a", [{"loc": ["query", "userId"], "type": "missing"}]) == "/a?userId=usr_riya"
 
