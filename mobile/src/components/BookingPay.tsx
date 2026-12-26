@@ -8,9 +8,10 @@ import { t as $t, useConfig } from '../lib/config';
 import { T } from '../theme/tokens';
 import { Btn } from './UI';
 import { PaySheet, type PayOrder } from './PaySheet';
+import { inr } from '../lib/locale';
 
 type One = { amount: number; state: 'wait' | 'due' | 'begun' | 'paid' | 'back' | 'off'; mine: boolean; canPay: boolean };
-const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const rupees = (p: number) => inr(p);
 
 /** The payments of my bookings, by meeting. Asked again when the app comes back (the payment page is outside). `again`: anything that changes when the list does. */
 export function useBookingPay(again?: unknown) {
