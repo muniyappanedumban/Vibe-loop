@@ -90,6 +90,20 @@ def test_a_job_from_the_store_to_the_door(client, people):
         assert seen == [("open", "taken"), ("taken", "picked"), ("picked", "at_door"), ("at_door", "delivered")]
     finally: S.ON_STEP.remove(f)
 
+def test_giving_back_has_an_end(client, people, admin):
+    (h, uid), _, (hb, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); j = job(buyer_id=buyer); w = lambda x: client.post(f"/shop-jobs/{j}/{x}", headers=h)
+    f = client.post("/me/driver/jobs", headers=h, json={}).json()["free"][0]; assert f["trip"] == 1500 and w("take").json()["trip"] not in (None, 1500); w("release")      # half kilometres before, exact after
+    for _ in range(4): assert w("take").status_code == 200 and w("release").status_code == 200
+    w("take"); r = w("release"); assert r.status_code == 409 and "gave back 5 jobs" in r.text and "Safety" in r.text
+    d = client.get(f"/admin/shop/desks/drivers/{uid}", headers=admin).json(); assert next(x for x in d["facts"] if x[0] == "Gave back today")[2] == 5
+    assert next(x for x in client.get("/admin/shop/desks/drivers", headers=admin).json()["settings"] if x["key"] == "releasesDay")["value"] == 5
+    i = client.post("/me/driver/help", headers=h, json={"kind": "wrong", "note": "Too heavy", "jobId": j}).json()["id"]; p = f"/admin/shop/desks/driver-help/{i}"; assert "release" in [a["key"] for a in client.get(p, headers=admin).json()["actions"]]
+    r = client.post(p, headers=admin, json={"action": "release", "reason": "Too heavy for them"}); assert r.status_code == 200 and "Taken back" in r.text
+    with SessionLocal() as db: x = db.get(ShopJob, j); assert (x.state, x.driver_id) == ("open", None); r = db.get(M.KV, ("shop", "drivers")) or M.KV(ns="shop", key="drivers", value={}); was = dict(r.value); r.value = {**was, "releasesDay": 6}; db.merge(r); db.commit()
+    try: w("take"); assert w("release").status_code == 200; w("take"); assert w("release").status_code == 409      # the admin's number
+    finally:
+        with SessionLocal() as db: db.get(M.KV, ("shop", "drivers")).value = was; db.commit()
+
 def test_nobody_at_home(client, people, monkeypatch):
     (h, uid), _, (hb, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); j = job(buyer_id=buyer)
     client.post(f"/shop-jobs/{j}/take", headers=h); go(client, h, j, "picked"); go(client, h, j, "at_door"); do = lambda x: client.post(f"/shop-jobs/{j}/nobody", headers=h, json={"do": x}).status_code
