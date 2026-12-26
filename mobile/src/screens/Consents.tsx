@@ -12,13 +12,14 @@ import { SkeletonCard } from '../lib/motion';
 import { online } from '../lib/api';
 import { WorkConsentRow } from './MyWork';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
+import { websitePage } from '../lib/links';
 
 const when = (t: number | null) => (t ? date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 export function Consents({ navigation }: any) {
   const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({}); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   // UX gap 13 (consentHistory, OFF): every version accepted or withdrawn, with dates, under each document.
-  const histOn = useSwitch('consentHistory'); const [hist, setHist] = useState<{ document: string; version: string; accepted: boolean; at: number }[] | null>(null); const [histErr, setHistErr] = useState(false); const [opened, setOpened] = useState<string | null>(null);
+  const histOn = useSwitch('consentHistory'); const [hist, setHist] = useState<{ document: string; version: string; accepted: boolean; at: number }[] | null>(null); const [histErr, setHistErr] = useState(false); const [opened, setOpened] = useState<string | null>(null); const thanks = websitePage('/licences');
   const loadHist = () => { setHistErr(false); call<{ items: any[] }>('GET', '/me/consents/history').then(r => setHist(r.items ?? [])).catch(() => setHistErr(true)); };
   const read = () => { setLoaded(false); load().finally(() => setLoaded(true)); }; useEffect(read, []);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (histOn) loadHist(); }, [histOn, c?.documents?.marketing?.at, c?.documents?.voice?.at]);      // a change here shows up in the list
@@ -57,6 +58,11 @@ export function Consents({ navigation }: any) {
           </View>
         </Card>
       </>)}
+      {loaded && thanks ? <Card style={{ marginTop: S.sm }}>
+        <Text style={T.h3}>{$t("app.screens.Consents.free_software", "Free software in LoopVib")}</Text>
+        <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Consents.free_software_what", "The parts of this app that other people wrote and shared, with their names and licences.")}</Text>
+        <Pressable onPress={() => Linking.openURL(thanks).catch(() => {})} accessibilityRole="link" hitSlop={{ top: 13, bottom: 13 }} style={{ marginTop: 6 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.Consents.read_it", "Read it →")}</Text></Pressable>
+      </Card> : null}
     </Screen>{toast}</View>
   );
 }

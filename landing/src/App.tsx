@@ -13,7 +13,7 @@ import { StatePage, StatesIndex } from './pages/States';
 import { Find } from './pages/Find';
 import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, SpaceLogin, Signup } from './pages/Auth';
-import { ChildSafety, DeleteAccount } from './pages/PlayPages';
+import { ChildSafety, DeleteAccount, Licences } from './pages/PlayPages';
 import { Download } from './pages/Download';
 import { ProductDetail, ProductsIndex } from './pages/Products';
 import { Accessibility, Compare, Partners, Press, Status, Stories } from './pages/More';
@@ -41,6 +41,7 @@ export function AppRoutes() {
         <Route path="safety" element={<Safety />} />
         <Route path="delete-account" element={<DeleteAccount />} />
         <Route path="child-safety" element={<ChildSafety />} />
+        <Route path="licences" element={<Licences />} />
         <Route path="download" element={<Download />} />
         <Route path="about" element={<Hideable page="about"><><About /><WebPromo page="about" /></></Hideable>} />
         <Route path="help" element={<Help />} />
