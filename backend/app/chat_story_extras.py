@@ -183,15 +183,11 @@ def my_activity(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user),
     n = lambda t, c: db.scalar(select(func.count()).select_from(t).where(c)) or 0
     rows = db.execute(select(M.Comment, M.Post.text).join(M.Post, M.Post.id == M.Comment.post_id).where(M.Comment.by == u.id)
                       .order_by(M.Comment.at.desc(), M.Comment.id).offset(cursor).limit(41)).all()
+    from .routes_feed import viewable_posts
+    ok = viewable_posts(db, [c.post_id for c, _ in rows[:40]], u)      # what I may still see of each post, asked once; my own comment stays mine to find and remove
     return {"likes": n(M.PostReaction, M.PostReaction.user_id == u.id), "comments": n(M.Comment, M.Comment.by == u.id), "posts": n(M.Post, M.Post.author_id == u.id), "most": REMOVE_MAX,
-            "items": [{"id": c.id, "postId": c.post_id, "text": c.text, "photo": bool(c.media_url), "at": c.at, "on": _title(db, c.post_id, t, u)} for c, t in rows[:40]],
+            "items": [{"id": c.id, "postId": c.post_id, "text": c.text, "photo": bool(c.media_url), "at": c.at, "on": (t or "")[:60] if c.post_id in ok else ""} for c, t in rows[:40]],
             "nextCursor": cursor + 40 if len(rows) > 40 else None}
-
-def _title(db: Session, pid: str, text: str, u: M.User) -> str:
-    """What I may still see of the post; my own comment stays mine to find and remove."""
-    from .routes_feed import viewable_post
-    try: viewable_post(db, pid, u); return text[:60]
-    except HTTPException: return ""
 
 class RemoveIn(BaseModel):
     comments: list[str] = Field(default=[], max_length=REMOVE_MAX); likes: list[str] = Field(default=[], max_length=REMOVE_MAX)

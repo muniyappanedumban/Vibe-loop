@@ -97,7 +97,8 @@ def all_meta(db: Session) -> dict:
     def build():
         cat = catalogue(db); keys = translatable(cat, db); total = len(keys) or 1; out = {}
         for l in R.languages(db).get("available") or []:
-            cov = 1.0 if l == "en" else round(sum(1 for k in keys if effective(db, l).get(k)) / total, 4)  # English is the source text
+            have = {} if l == "en" else effective(db, l)
+            cov = 1.0 if l == "en" else round(sum(1 for k in keys if have.get(k)) / total, 4)  # English is the source text
             out[l] = {"coverage": cov, **pack_meta(db, l)}
         return out
     return cache.get_or_set(f"i18nmeta:{R.version(db)}", 300, build)
