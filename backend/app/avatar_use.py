@@ -74,12 +74,12 @@ def whom(db: Session, u: M.User) -> set[str]:
     from .adult import is_known_adult
     from .realtime import feature
     on = value(db, u, "who"); on = list(K.WHO.values()) if on is None else on
-    return {k for k, w in K.WHO.items() if w in on and (k != "mine" or feature(db, u, MINE.KEY) and is_known_adult(u))}
+    return {k for k, w in K.WHO.items() if w in on and (k != "mine" or feature(db, u, "myAvatar") and is_known_adult(u))}
 
 
 def need(db: Session, u: M.User, place: str, who: str | None = None) -> None:
     from .realtime import feature
-    if feature(db, u, K.KEY) is not True: raise HTTPException(404, "Not available")
+    if feature(db, u, "avatarUse") is not True: raise HTTPException(404, "Not available")
     on = value(db, u, "places")
     if on is not None and K.PLACES[place] not in on: raise HTTPException(403, f"{K.PLACES[place]} with a person: switched off just now")
     if who is None: return
@@ -117,7 +117,7 @@ def pictures(db: Session, uid: str, who: str, wear: str = "") -> dict:
 
 def in_use(db: Session, uid: str) -> None:
     """It was used: the days it is kept start again."""
-    A.one_at_a_time(db, uid)
+    A.avatar_turn(db, uid)
     if (r := db.get(M.KV, (MINE.NS, uid), populate_existing=True)): r.value = {**r.value, "used": M.now_ms()}
 
 
@@ -235,11 +235,11 @@ def _sound(m: M.MediaFile) -> tuple[int, int]:
 @router.put("/me/avatar/pictures")
 def keep(b: PicturesIn, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
     from .realtime import feature
-    if feature(db, u, K.KEY) is not True: raise HTTPException(404, "Not available")
+    if feature(db, u, "avatarUse") is not True: raise HTTPException(404, "Not available")
     A.ready(db, u)
     if "mine" not in whom(db, u): raise HTTPException(403, "This person can't be used just now")
     if not b.ok: raise HTTPException(400, "First say yes: our server keeps these pictures for you")
-    A.one_at_a_time(db, u.id); v = A.mine(db, u.id)
+    A.avatar_turn(db, u.id); v = A.mine(db, u.id)
     if not v: raise HTTPException(404, "You have no avatar yet")
     if v["at"] != b.was: raise HTTPException(409, "Your avatar was changed somewhere else. Make the pictures again.")
     if v["made"] == "photo" and not A.agreed(db, u.id): raise HTTPException(403, "First agree that your photos may be looked at on your phone")
@@ -304,7 +304,7 @@ def in_making(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.delete("/me/avatar/pictures")
 def remove(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    A.one_at_a_time(db, u.id); n = len(kept(db, u.id).get("sets") or {}); names = forget(db, u.id, "You took the pictures of your avatar away"); db.commit(); _erase(db, names); return {"deleted": n}
+    A.avatar_turn(db, u.id); n = len(kept(db, u.id).get("sets") or {}); names = forget(db, u.id, "You took the pictures of your avatar away"); db.commit(); _erase(db, names); return {"deleted": n}
 
 
 class Loose(BaseModel):
@@ -313,6 +313,6 @@ class Loose(BaseModel):
 @router.post("/me/avatar/pictures/loose")
 def loose(b: Loose, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
     """The phone drew and sent the pictures, but they were not kept (a no, or another avatar meanwhile): the sent files go. Only this person's own fresh avatar files that nothing uses."""
-    A.one_at_a_time(db, u.id); ids = {mid_of(x) for x in b.files} - _ids(kept(db, u.id))
+    A.avatar_turn(db, u.id); ids = {mid_of(x) for x in b.files} - _ids(kept(db, u.id))
     fresh = db.scalars(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids), M.MediaFile.owner_id == u.id, M.MediaFile.name == SENT, M.MediaFile.kind == "image", M.MediaFile.at > M.now_ms() - 3_600_000)).all()
     names = _drop(db, u.id, fresh); db.commit(); _erase(db, names); return {"deleted": len(names)}

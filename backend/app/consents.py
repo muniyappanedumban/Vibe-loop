@@ -98,8 +98,8 @@ def give(b: ConsentIn, req: Request, u: M.User = Depends(current_user_any), db: 
     from .voice_consent import switch_on
     if b.document == "voice" and not switch_on(db, u): raise HTTPException(404, "Voice help isn't available")
     if b.document == "face":
-        from .my_avatar import one_at_a_time, withdrawn
-        one_at_a_time(db, u.id)      # an avatar being kept right now waits, and then sees the answer
+        from .my_avatar import avatar_turn, withdrawn
+        avatar_turn(db, u.id)      # an avatar being kept right now waits, and then sees the answer
     if b.document == "face" and b.accepted and not face_open(db, u): raise HTTPException(404, "Your own avatar isn't available")
     if b.version != versions(db)[b.document] and not (b.document == "face" and not b.accepted): raise HTTPException(409, "That isn't the current version — reload and read the latest")
     from .ratelimit import client_ip

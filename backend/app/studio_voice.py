@@ -124,7 +124,7 @@ def speak(job: dict) -> dict:
     with SessionLocal() as db:
         from .realtime import feature
         owner = db.get(M.User, job["owner"])
-        if owner is None or feature(db, owner, U.K.VOICE) is not True: raise CantMake("Words to voice is switched off just now.")      # asked again: it may have waited
+        if owner is None or feature(db, owner, "studioVoice") is not True: raise CantMake("Words to voice is switched off just now.")      # asked again: it may have waited
         if own_off(owner): raise CantMake(OWN + ".")
         gap = U.value(db, owner, "voiceGap")
     mid = secrets.token_hex(12); enc, mime, ext = SF.AUDIO[fmt]
