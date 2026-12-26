@@ -69,7 +69,8 @@ def test_the_game_of_an_ad_goes_through_the_review_and_only_to_known_adults(clie
     cr = ok(client.post(new, headers=riya, json={**base, "format": "image", "media": [{"mediaId": upload(client, riya)}]})); text = ok(client.post(new, headers=riya, json={**base, "format": "text", "style": "classic", "media": []})); p = f"/business/creatives/{cr['id']}"
     put = lambda g, who=riya, at=p: client.put(at + "/game", json={"game": g}, headers=who)      # noqa: E731
     slot = lambda: client.get("/ads/slot?place=feed", headers=v).json().get("ad") or {}      # noqa: E731
-    say = lambda a, note="": ok(client.post(f"/admin/ads/creatives/{cr['id']}/review", json={"action": a, "note": note}, headers=admin))      # noqa: E731
+    queue = lambda: next((x for x in ok(client.get("/admin/ad-review/creatives", headers=admin))["creatives"] if x["id"] == cr["id"]), {})      # noqa: E731
+    say = lambda a, note="": ok(client.post(f"/admin/ads/creatives/{cr['id']}/review", json={"action": a, "note": note, "version": queue()["version"]}, headers=admin))      # noqa: E731
     send = lambda: ok(client.post(p + "/submit", headers=riya))      # noqa: E731
     send(); say("approve"); assert put("cold").status_code == 404 and client.get(p + "/game", headers=riya).status_code == 404      # switched off
     cfg(adsFestival=True, playableAd=True)
@@ -85,3 +86,30 @@ def test_the_game_of_an_ad_goes_through_the_review_and_only_to_known_adults(clie
     assert ok(put(None)) == {"game": None, "status": "approved", "fits": True} and "game" not in slot()      # less than staff said yes to needs no new look
     assert ok(put("wipe"))["status"] == "draft"; ok(client.delete(p, headers=riya))
     with SessionLocal() as db: assert db.get(M.KV, (PA.NS, cr["id"])) is None
+
+
+def test_staff_say_yes_only_to_what_they_saw_and_a_copy_keeps_the_game(client, dated, admin, riya, cfg, monkeypatch):      # noqa: F811
+    from app.providers import razorpay
+    from app.routes_ad_creatives import AdCreative
+    from tests.test_ad_creatives import setup, go_live, upload
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
+    _, cp = setup(client, admin, riya); go_live(client, admin, riya, cp); cfg(adsFestival=True, playableAd=True); new = f"/business/campaigns/{cp['id']}/creatives"
+    body = {"title": "Lime soda", "body": "Cold lime soda for a hot day in town.", "cta": "Order now", "url": "https://soda.example.in", "format": "image", "media": [{"mediaId": upload(client, riya)}]}
+    cr = ok(client.post(new, headers=riya, json=body)); p = f"/business/creatives/{cr['id']}"; ok(client.put(p + "/game", json={"game": "cold"}, headers=riya)); ok(client.post(p + "/submit", headers=riya))
+    seen = lambda: next(x for x in ok(client.get("/admin/ad-review/creatives", headers=admin))["creatives"] if x["id"] == cr["id"])["version"]      # noqa: E731
+    say = lambda v, a="approve": client.post(f"/admin/ads/creatives/{cr['id']}/review", json={"action": a, "note": "Not this", **({"version": v} if v else {})}, headers=admin)      # noqa: E731
+    old = seen(); assert old == seen() and say(None).status_code == 409      # a game is never approved unseen
+    marks = {old}
+    for change in ({"title": "Lime soda two"}, {"body": "Another text about the same cold soda."}, {"url": "https://soda.example.in/2"}, {"media": [{"mediaId": "x"}]}, None):      # each part of what staff look at has a mark of its own
+        with SessionLocal() as db:
+            if change is None: g = db.get(M.KV, ("playableAd", cr["id"])); g.value = {"game": "wipe", "ok": False}
+            else:
+                for k, v in change.items(): setattr(db.get(AdCreative, cr["id"]), k, v)
+            db.commit()
+        r = say(old); assert r.status_code == 409 and say(old, "reject").status_code == 409; d = r.json()["detail"]; assert d["code"] == "ad_changed" and d["row"]["id"] == cr["id"] and d["row"]["version"] == seen(); marks.add(d["row"]["version"])
+    assert len(marks) == 6 and d["row"]["game"] == "wipe" and d["row"]["title"] == "Lime soda two"
+    with SessionLocal() as db: db.get(AdCreative, cr["id"]).media = [{"mediaId": body["media"][0]["mediaId"]}]; db.commit()
+    assert say(seen()).status_code == 200
+    copy = ok(client.post(p + "/copy", headers=riya, json={"campaignId": cp["id"]})); assert copy["game"] == "wipe" and copy["status"] == "draft"
+    with SessionLocal() as db: assert db.get(M.KV, ("playableAd", copy["id"])).value == {"game": "wipe", "ok": False} and db.get(M.KV, ("playableAd", cr["id"])).value["ok"] is True      # the copy waits for staff
+    cfg(playableAd=False); left = ok(client.post(p + "/copy", headers=riya, json={"campaignId": cp["id"]})); assert left["gameLeftOut"] is True and "game" not in left      # said, not silently lost

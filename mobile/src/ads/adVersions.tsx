@@ -42,7 +42,7 @@ export function AdVersions({ c, parts, gap, dates, fix, onDone }: { c: Camp; par
   const over = ['cancelled', 'completed', 'archived'].includes(c.status), mayDate = dates && !over, mayChange = same && !over;
   if (!parts.length || !(mayDate || mayChange || (game && !over) || parts.some(p => p.showFrom || p.showUntil))) return null;
   const close = () => { setAt(''); onDone(); };
-  const copy = async (p: Part) => { if (busy) return; setBusy(true); setErr(null); try { await call('POST', `/business/creatives/${encodeURIComponent(p.id)}/copy`, { campaignId: c.id }); onDone(); } catch (e) { setErr(no(e)); } finally { setBusy(false); } };
+  const copy = async (p: Part) => { if (busy) return; setBusy(true); setErr(null); try { const r = await call<{ gameLeftOut?: boolean }>('POST', `/business/creatives/${encodeURIComponent(p.id)}/copy`, { campaignId: c.id }); if (r?.gameLeftOut) setErr($t(K + 'no_game', 'The small game could not come along. The ad is copied without it.')); onDone(); } catch (e) { setErr(no(e)); } finally { setBusy(false); } };
   return <Card style={{ marginTop: S.md }}>
     <Text style={T.h3}>{$t(K + 'title', 'Versions of this ad')}</Text>
     {mayDate ? <Text style={[T.small, { marginTop: 2 }]}>{$t(K + 'sub', 'For a festival, show one picture from Friday to Sunday and the usual one before and after. The ad goes on.')}</Text> : null}

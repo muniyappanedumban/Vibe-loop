@@ -77,9 +77,14 @@ def used(db: Session, uid: str, pid: str) -> None:
     r = db.get(M.KV, (IN, f"{pid}:{uid}"))
     if r and r.value.get("until") and not r.value.get("used"): r.value = {**r.value, "used": True}
 
+def _why(db: Session, pid: str, now: int) -> str:
+    """No waiting room now: the last sale is sold out, its time is over, or none is planned (or the store let it go)."""
+    f = F.rows(db, [pid]).get(pid)
+    return "none" if not f or not f.get("until") else "sold" if f["sold"] >= f["pieces"] else "ended" if f["until"] <= now else "none"
+
 def show(db: Session, u: M.User, pid: str) -> dict:
     sale = _sale(db, pid); v = _room(db, pid); now = M.now_ms()
-    if not sale or not v: return {"open": False}
+    if not sale or not v: return {"open": False, "why": _why(db, pid, now), "now": now}
     m = _me(db, pid, u.id, sale); same = v.get("from") == sale["from"]; on = not m.get("used") and m.get("until", 0) > now
     state = "none" if not m else "done" if m.get("used") else "turn" if on else "missed" if m.get("until") else "wait"
     return {"open": True, "from": sale["from"], "until": sale["until"], "started": sale["from"] <= now, "opens": sale["from"] - EARLY, "price": sale["price"], "left": sale["pieces"] - sale["sold"], "waiting": v.get("waiting", 0) if same else 0, "now": now, "atOnce": v["atOnce"], "minutes": v["minutes"],
