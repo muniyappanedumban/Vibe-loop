@@ -282,7 +282,8 @@ SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles
  leads/settings legal media/presets moments money/billing-rules money/country-pricing money/methods money/plans money/plans/{}/meta money/settings money/recon/settings motion/assets motion/catalogue
  notice-words onboarding/art prices/ranges promotions/settings quality/availability quality/crash-free ranking/config retention/policy risk/settings safety/rules safety/words safety/now shop shop/desks/{} shop/desks/{}/{} shop/files/{}.csv shop/places shop/parts search/restricted search/sensitive
  search/synonyms site/settings smart-filters/templates speakup/canned status/notices subscriptions/settings support/contacts support/departments support/hours support/reasons support/routing trust/rules
- web-properties break-glass approvals/settings"""      # no people in these
+ web-properties break-glass approvals/settings
+ bookings bookings.csv bookings/one bookings/numbers bookings/words"""      # no people in these
 OPEN = re.compile("/admin/(?:" + "|".join(re.escape(x).replace(r"\{\}", "[^/]+") for x in (PEOPLE_PAGES + " " + SETTINGS_PAGES).split()) + ")/?")
 def may_read(request: Request, path: str) -> bool:
     p = request.path_params

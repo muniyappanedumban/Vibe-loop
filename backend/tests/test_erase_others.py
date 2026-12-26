@@ -7,7 +7,7 @@ pytestmark = pytest.mark.usefixtures("dated")
 
 def test_a_row_that_is_somebody_elses_is_never_deleted_with_the_person_it_names():
     """A column the database would only empty (SET NULL): in DETACH, the table is kept, or the whole row is about that person."""
-    own = {("onetap_orders", "user_id")}      # their own order: it goes
+    own = {("onetap_orders", "user_id"), ("store_waits", "user_id")}      # their own order, their own place in a waiting list: it goes
     cols = {(t, c): Base.metadata.tables[t].c[c] for t, c in T._user_fk_columns() if t not in T.PURGE_KEEP}
     ours = {("shop_bookings", "user_id"), ("shop_prints", "user_id"), ("shop_proofs", "by_id")}      # the database has no rule for these: shop_erase.py empties what the person wrote, the store's count stays
     assert ours <= set(T.DETACH) and all(cols[k].nullable for k in ours)

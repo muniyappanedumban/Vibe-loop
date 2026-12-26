@@ -32,7 +32,8 @@ export const shop = {
   payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),
   checkout: (payWay: string) => call<{ key: string; until: number; cart: Cart }>('POST', '/shop/checkout', { payWay }),
   place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number; ifMissing?: 'similar' | 'call' | 'remove' }) => call<Order & { pay?: Pay | null }>('POST', '/shop/orders', b, 30000),
-  slots: (sid: string) => call<{ slots: { from: number; to: number }[]; ifMissing: ('similar' | 'call' | 'remove')[] }>('GET', `/shop/stores/${encodeURIComponent(sid)}/slots`),
+  cartAt: (later: number) => call<Cart>('GET', `/shop/cart?later=${later}`),      // the hours, slots and price of the time it is for
+  slots: (sid: string, way = '') => call<{ slots: { from: number; to: number; left?: number | null }[]; ifMissing: ('similar' | 'call' | 'remove')[] }>('GET', `/shop/stores/${encodeURIComponent(sid)}/slots${way ? `?way=${way}` : ''}`),
   addresses: () => call<Address[]>('GET', '/shop/addresses'),
   addAddress: (b: Omit<Address, 'id'>) => call<Address>('POST', '/shop/addresses', b),
   reach: () => call<{ items: AddressReach[] }>('GET', '/shop/addresses/reach'),      // shopAddressReach (OFF)

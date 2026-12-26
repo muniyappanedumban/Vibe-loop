@@ -11,6 +11,7 @@ import { downloadFile } from '../lib/downloadPdf';
 import { useFiles } from '../components/useFiles';
 import { inr, date, clockTime } from '../lib/locale';
 import { C, S, T } from '../theme/tokens';
+import { MoneySends } from './MoneySends';
 import { PaperFiles } from './PaperFiles';
 import { keep } from './storeApi';
 import { Frame, Num, Off, Wait, failed, useLoad, useStore, wrap } from './storeKit';
@@ -22,8 +23,8 @@ const K = 'app.shop.store.';
 const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short' });
 const MS = (s: MoneyRow['state']) => ({ waiting: $t(K + 'ms_waiting', 'Coming'), ready: $t(K + 'ms_ready', 'Ready to be sent'), paid: $t(K + 'ms_paid', 'Sent'), held: $t(K + 'ms_held', 'Waits for an answer') })[s];
 const CASH = (k: string) => ({ cash_in: $t(K + 'c_in', 'Cash came in'), cash_out: $t(K + 'c_out', 'Cash went out'), we_owe: $t(K + 'c_owe', 'We owe somebody'), owes_us: $t(K + 'c_owes', 'Somebody owes us'), we_paid: $t(K + 'c_paid', 'We paid back'), paid_us: $t(K + 'c_paidus', 'They paid us back') } as Record<string, string>)[k] ?? k;
-const REPORT = (k: string) => ({ store_sales: $t(K + 'r_sales', 'Sales'), store_fees: $t(K + 'r_fees', 'Fees'), to_stores: $t(K + 'r_sent', 'Money sent to us'), gst: $t(K + 'r_gst', 'GST'), money_back: $t(K + 'r_back', 'Money back to buyers'), cash_book: $t(K + 'r_cash', 'Cash book'), plans: $t(K + 'r_plans', 'Plans'), opening: $t(K + 'r_opening', 'Opening fees') } as Record<string, string>)[k];
-const REPORTS = ['store_sales', 'store_fees', 'to_stores', 'gst', 'money_back', 'cash_book', 'plans', 'opening'];
+const REPORT = (k: string) => ({ pickups: $t(K + 'r_pickups', 'Collected at the store'), store_sales: $t(K + 'r_sales', 'Sales'), store_fees: $t(K + 'r_fees', 'Fees'), to_stores: $t(K + 'r_sent', 'Money sent to us'), gst: $t(K + 'r_gst', 'GST'), money_back: $t(K + 'r_back', 'Money back to buyers'), cash_book: $t(K + 'r_cash', 'Cash book'), plans: $t(K + 'r_plans', 'Plans'), opening: $t(K + 'r_opening', 'Opening fees') } as Record<string, string>)[k];
+const REPORTS = ['store_sales', 'store_fees', 'to_stores', 'gst', 'money_back', 'cash_book', 'plans', 'opening', 'pickups'];
 const SPAN = (k: string) => ({ day: $t(K + 'sp_day', 'One day'), week: $t(K + 'sp_week', 'One week'), month: $t(K + 'sp_month', 'One month'), gstyear: $t(K + 'sp_year', 'April to March'), dates: $t(K + 'sp_dates', 'My own dates') } as Record<string, string>)[k];
 const useRun = (show: (m: string, k?: any) => void) => { const [busy, setBusy] = useState(false); const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } }; return { busy, run }; };
 
@@ -41,7 +42,7 @@ function Coming({ id, go }: { id: string; go: (part: string) => void }) {
     {rows.map(r => <Card key={r.id} style={{ marginBottom: S.sm }}><Row title={r.order} sub={`${day(r.at)}, ${MS(r.state)}`} onPress={() => setOpen(open === r.id ? null : r.id)} right={<Text style={[T.h3, { fontVariant: ['tabular-nums'] }]}>{inr(r.state === 'paid' ? r.sent ?? 0 : r.left)}</Text>} />
       {open === r.id ? <View style={{ marginTop: S.sm }}>{line($t(K + 'ml_sold', 'Products'), r.sold)}{line($t(K + 'ml_packing', 'Packing'), r.packing)}{line($t(K + 'ml_delivery', 'Delivery'), r.delivery)}{r.storePays ? line($t(K + 'ml_quick', 'Quick delivery you pay'), r.storePays, true) : null}{line($t(K + 'ml_fee', 'LoopVib fee'), r.fee, true)}{line($t(K + 'ml_feetax', 'GST on the fee'), r.feeTax, true)}{line($t(K + 'ml_tcs', 'TCS (for the tax office)'), r.tcs, true)}{line($t(K + 'ml_tds', 'TDS (for the tax office)'), r.tds, true)}{line($t(K + 'ml_cash', 'You took cash at the door'), r.tookCash, true)}
         {r.ref ? <Text selectable style={[T.small, { marginTop: 4 }]}>{$t(K + 'ml_ref', 'Reference {x}').replace('{x}', r.ref)}</Text> : null}<View style={{ alignItems: 'flex-start', marginTop: S.sm }}><Chip label={$t(K + 'ml_order', 'Open the order')} onPress={() => go(r.partId)} /></View></View> : null}</Card>)}
-    {next ? <Chip label={$t(K + 'more', 'Show more')} onPress={() => keep.money(id, next).then(r => { setMore(x => [...x, ...r.items]); setNext(r.next); }).catch(() => {})} /> : null}</>;
+    {next ? <Chip label={$t(K + 'more', 'Show more')} onPress={() => keep.money(id, next).then(r => { setMore(x => [...x, ...r.items]); setNext(r.next); }).catch(() => {})} /> : null}{id ? <MoneySends path={`/shop/stores/${encodeURIComponent(id)}/money`} /> : null}</>;
 }
 
 const KINDS = ['cash_in', 'cash_out', 'owes_us', 'paid_us', 'we_owe', 'we_paid'];

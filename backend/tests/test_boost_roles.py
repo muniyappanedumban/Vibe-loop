@@ -168,6 +168,8 @@ def _doors(root):
 # The shop and our own apps (16 Dec), read by vibeloop9: a store isn't a business account. Every route with a store asks shop_base.store_of (its owner or the role the owner gave, the same 404
 # for everybody else), or shop_print.store_for / shop_base.store_open for a customer; a buyer's or a driver's own order, booking, parcel or job is found by their own id. Media files are opened by media_scope's rules.
 SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home/requests/{bid}/{word}", 
+    # money sent to a store (vl15, 27 Dec): shop_base.store_of with the "accounts" role first; one store's own payments and questions
+    "money_sending.py:store_sent /shop/stores/{sid}/money/sent", "money_sending.py:store_statement /shop/stores/{sid}/money/statement", "money_sending.py:store_ask /shop/stores/{sid}/money/ask",
     # home services (vibeloop8): _ours lets in only the two sides of that visit, the store side through store_of; the helper's own page asks store_of for "manager"
     "home_services.py:gate_pass /home/bookings/{bid}/pass", "home_services.py:move /home/bookings/{bid}/{step}", "home_services.py:one /home/bookings/{bid}", "home_services.py:page /home/stores/{sid}", "home_services.py:put_page /home/stores/{sid}", "home_services.py:receipt /home/bookings/{bid}/receipt",
     
@@ -219,6 +221,9 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     # read by LoopVib15, 27 Dec: ingredients and suppliers; _need and _store ask shop_base.store_of with the stock, accounts or manager role first, then the switch
     "shop_pantry.py:listed /shop/stores/{sid}/pantry", "shop_pantry.py:put_settings /shop/stores/{sid}/pantry/settings", "shop_pantry.py:new /shop/stores/{sid}/pantry", "shop_pantry.py:waste /shop/stores/{sid}/pantry/waste", "shop_pantry.py:dishes /shop/stores/{sid}/pantry/dishes", "shop_pantry.py:put_dish /shop/stores/{sid}/pantry/dishes/{pid}", "shop_pantry.py:one /shop/stores/{sid}/pantry/{iid}", "shop_pantry.py:patch /shop/stores/{sid}/pantry/{iid}", "shop_pantry.py:remove /shop/stores/{sid}/pantry/{iid}", "shop_pantry.py:move /shop/stores/{sid}/pantry/{iid}/moves", "shop_supply.py:set_one /shop/stores/{sid}/suppliers/one", "shop_supply.py:remove /shop/stores/{sid}/suppliers/{i}", "shop_supply.py:one /shop/stores/{sid}/suppliers/{i}", "shop_supply.py:suggest /shop/stores/{sid}/supply/suggest", "shop_supply.py:add_file /shop/stores/{sid}/supply/files", "shop_supply.py:bill /shop/stores/{sid}/supply/bills", "shop_supply.py:paid /shop/stores/{sid}/supply/paid", "shop_supply.py:fault /shop/stores/{sid}/supply/faults", "shop_supply.py:settle /shop/stores/{sid}/supply/papers/{i}/settle", "shop_supply.py:papers /shop/stores/{sid}/supply/papers", "shop_supply.py:papers_file /shop/stores/{sid}/supply/papers.csv", "shop_supply.py:paper_file /shop/stores/{sid}/supply/papers/{i}/file",
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
+    # read by vibeloop1, 27 Dec: each asks shop_base.store_of first (days: anyone of the store; pickups: "orders"; the ones that write: "manager", with the row locked)
+    "shop_days.py:days /shop/stores/{sid}/days", "shop_days.py:drop_day /shop/stores/{sid}/days/{rid}", "shop_days.py:put_day /shop/stores/{sid}/days",
+    "shop_pickup.py:pickups /shop/stores/{sid}/pickups", "shop_pickup.py:put_hours /shop/stores/{sid}/pickup-hours",
 ]
 
 def test_every_other_door_to_a_business_is_under_business():

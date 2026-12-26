@@ -16,8 +16,9 @@ from fastapi import HTTPException
 from .gst import split_inclusive
 
 EXTRA = ("night", "festival", "weather", "demand"); LIMITS = ("leastOrder", "mostOrder", "mostMetres", "perHour")
-BUYER, OPENING = ("buyer_fee", "packing", "delivery", "courier", *EXTRA), ("first", "checking", "opening", "plan", "self_delivery")
+BUYER, OPENING = ("buyer_fee", "packing", "delivery", "courier", "pickup", *EXTRA), ("first", "checking", "opening", "plan", "self_delivery")
 KINDS = (*BUYER, *OPENING, "sale_fee", "late_renewal", "post_fee", "first_place", "banner", "lift_person", "lift_driver", "lift_open", "driver_pay", "quick_cost", "extra_most", "limits")      # driver_pay: the one amount here that goes to somebody, see shop_pay.driver_pay
+HOME = ("packing", "pickup")      # what the store itself does: its own sale, on its own bill, paid to it
 LIFT = ("lift_person", "lift_driver", "lift_open")      # lift_money.py
 WEIGHT = {"person": 512, "store": 256, "product": 192, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "way": 1, "service": 1, "side": 0.5, "level": 96, "slot": 40, "size": 0.25, "media": 0.125, "unit": 0.0625, "area": 4}
 SERVICES = ("standard", "quick", "courier", "collect", "bike", "auto", "car", "way", "parcel")      # the last five: Lift
@@ -215,7 +216,7 @@ def quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: li
             items.append({"id": i["id"], "name": i.get("name", ""), "qty": q, "price": price, "full": mrp * q, "gross": price * q, "bps": whole(i.get("gstBps") or 0, "GST", 0, 4_000) if gst else 0, "hsn": i.get("hsn") or "", "noReturn": bool(i.get("noReturn"))})
         goods = sum(i["gross"] for i in items); whole(goods, "Products"); on = {"base": goods, "metres": whole(p.get("metres") or 0, "Distance"), "grams": whole(p.get("grams") or 0, "Weight")}
         carry = None if p["service"] == "collect" else "courier" if p["service"] == "courier" else "delivery"
-        extra = {k: l for k in ("packing", carry) if k and (l := line(rules, k, w, at, gst or not (k == "packing" or own), **on))}; missing |= {k for k, l in extra.items() if l.get("notSet")}
+        extra = {k: l for k in ("packing", carry, "pickup" if p["service"] == "collect" and p.get("pickup") else None) if k and (l := line(rules, k, w, at, gst or not (k in HOME or own), **on))}; missing |= {k for k, l in extra.items() if l.get("notSet")}
         carried = extra[carry]["gross"] if carry in extra else 0; ours_pays: list[dict] = []
         if carry == "delivery" and not own:
             more, ours_pays = _times(rules, w, at, on); extra |= {l["kind"]: l for l in more}
@@ -279,7 +280,7 @@ def settle(part: dict, *, self_delivery: bool | None = None, cash_with: str = "g
     ours = bool(part["offer"] and part["offer"]["by"] == "loopvib"); lines = [l for r in refunds for l in r["lines"]]; gone = [x for r in refunds for x in r["extra"]]
     goods = sum(i["pay"] for i in part["items"]) - sum(l["gross"] for l in lines); gift = (part["off"] - sum(l["off"] for l in lines)) if ours else 0; sold = goods + gift
     tax = sum(i["tax"] for i in part["items"]) - sum(l["tax"] for l in lines)
-    ex = {l["kind"]: l["gross"] - sum(g["gross"] for g in gone if g["kind"] == l["kind"]) for l in part["extra"]}; packing = ex.pop("packing", 0); carry = sum(ex.values())
+    ex = {l["kind"]: l["gross"] - sum(g["gross"] for g in gone if g["kind"] == l["kind"]) for l in part["extra"]}; packing = ex.pop("packing", 0) + ex.pop("pickup", 0); carry = sum(ex.values())
     f, base = part["saleFee"], part["goods"] - (0 if ours else part["off"]); fee_, fee_tax = (half_up(f["gross"] * sold, base), half_up(f["tax"] * sold, base)) if f and base else (0, 0)
     pays = sum(l["gross"] for l in part.get("storePays") or [])      # the delivery of a Quick order that the buyer did not pay
     free = part["freeDelivery"]      # the store's own free delivery is its cost when we carry; ours is paid to a store that carries itself
