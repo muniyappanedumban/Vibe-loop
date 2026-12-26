@@ -37,6 +37,9 @@ def test_the_feed_only_gets_tighter_limits(client, riya, admin, on):
     put(client, admin, "feed-topic-mixer"); put(client, admin, "feed-fair-share-cap", num=10)
     with SessionLocal() as db:
         c = L.feed(db, db.get(M.User, RIYA), cfg); assert (c["maxSameCategoryRun"], c["maxPerAuthorPerPage"], c["pageSize"]) == (1, 2, 20) and cfg["maxPerAuthorPerPage"] == 6
+    from app.ranking import diversify
+    q = [M.Post(id=f"p{i}", author_id=f"a{i}", interest=t) for i, t in enumerate(["Food", "Cricket", "Cricket", "Food"])]; two = {**cfg, "pageSize": 2, "maxSameCategoryRun": 1}      # pages of two
+    assert [p.interest for p in diversify(q, two)] == ["Food", "Cricket", "Cricket", "Food"] and [p.interest for p in diversify(q, {**two, "runOverPages": c["runOverPages"]})] == ["Food", "Cricket", "Food", "Cricket"]
     put(client, admin, "feed-fair-share-cap", num=60)
     with SessionLocal() as db: assert L.feed(db, db.get(M.User, RIYA), cfg)["maxPerAuthorPerPage"] == 6      # never looser than the ranking's own
     assert client.get("/feed/v2?mode=foryou", headers=riya).status_code in (200, 404)
@@ -131,13 +134,18 @@ def test_a_burst_rings_once_and_a_quiet_kind_never(client, riya, admin, on, expo
         with SessionLocal() as db: x = db.get(M.User, "u1"); assert L.hush(db, x, "reaction", {}) is True and L.hush(db, x, "comment", {}) is False and L.hush(db, x, "reaction", {"params": {"urgent": True}}) is False
     finally: client.request("DELETE", "/push/token", headers=a1, json={"token": "ExponentPushToken[handy1]"})
 
-def test_ads_a_mistake_and_a_glance_cost_nothing(client, admin, on):
+def test_ads_a_mistake_and_a_glance_cost_nothing(client, admin, on, monkeypatch):
     with SessionLocal() as db:
         assert not L.slip(db, "click", 100, 100, True) and not L.glance(db, "impression", 0)      # off
     put(client, admin, "ads-slip-of-the-finger"); put(client, admin, "ads-paid-by-attention", num=2)
     with SessionLocal() as db:
         assert L.slip(db, "click", 300, 1000, False) and L.slip(db, "click", 300, None, True) and not L.slip(db, "click", 300, None, False) and not L.slip(db, "click", 4000, 1000, True) and not L.slip(db, "click", None, 10, True) and not L.slip(db, "view", 1, 1, True)
         assert L.glance(db, "impression", 1999) and not L.glance(db, "impression", 2000) and not L.glance(db, "impression", None) and not L.glance(db, "click", 0)
+    from app import ads_auction as AU, campaign_reports as CR
+    monkeypatch.setattr(AU, "unseal", lambda *a: {"p": 1}); monkeypatch.setattr(CR, "record_invalid", lambda *a: None)
+    tell = lambda **b: client.post("/ads/campaigns/none/event", headers=admin, json={"token": "x", **b}).json()      # noqa: E731  this campaign is not running: what gets past the two rules ends there
+    say = [tell(type="impression", seenMs=300).get("reason"), tell(type="impression", seenMs=300, tap=True, stayMs=900).get("reason"), tell(type="click", seenMs=300, stayMs=900).get("reason")]; assert say == ["only scrolled past", "a tap by mistake", "a tap by mistake"]      # the phone reads these words (mobile/src/lib/adSlip.ts)
+    assert tell(type="impression", seenMs=300, tap=True).get("reason") not in say      # tapped and stayed there: meant
     put(client, admin, "ads-slip-of-the-finger", states=["TN"])
     with SessionLocal() as db: assert L.slip(db, "click", 300, 1000, False)      # a rule of the place: the rules about people do not apply
     assert client.get("/admin/handy", headers=admin).json()["rules"]["ads-slip-of-the-finger"]["own"] is False

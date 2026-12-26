@@ -877,7 +877,7 @@ class EventIn(BaseModel):
     type: Literal["impression", "click", "view", "complete", "skip", "close"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
     session: str = Field(default="", max_length=40)
     after: str = Field(default="", max_length=40)      # the video right before a full-screen ad: income.count_ad checks it
-    seenMs: int | None = Field(default=None, ge=0, le=86_400_000); stayMs: int | None = Field(default=None, ge=0, le=86_400_000); edge: bool = False      # how long it was on the screen, how soon the person came back, a tap at the edge: only ever a reason NOT to charge (handy_live, OFF)
+    seenMs: int | None = Field(default=None, ge=0, le=86_400_000); stayMs: int | None = Field(default=None, ge=0, le=86_400_000); edge: bool = False; tap: bool = False      # how long it was on the screen, how soon the person came back, a tap at the edge, a showing told together with the tap on it: only ever a reason NOT to charge (handy_live, OFF)
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
 @router.post("/ads/campaigns/{cid}/event")
@@ -891,8 +891,9 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     tok = AU.unseal(b.token, cid, u.id, cfg["tokenTtlSec"], now) if b.token else None
     if not tok: CR.record_invalid(db, cid, u.id, "token", now); return {"counted": False, "reason": "invalid or expired delivery token"}
     from . import handy_live as HL
-    if HL.glance(db, b.type, b.seenMs): CR.record_invalid(db, cid, u.id, "glance", now); return {"counted": False, "reason": "only scrolled past"}
-    if HL.slip(db, b.type, b.seenMs, b.stayMs, b.edge): CR.record_invalid(db, cid, u.id, "slip", now); return {"counted": False, "reason": "a tap by mistake"}
+    tapped = b.tap and b.type == "impression"      # tapped before the seconds were over: a slip costs nothing, a tap that was meant is attention
+    if not tapped and HL.glance(db, b.type, b.seenMs): CR.record_invalid(db, cid, u.id, "glance", now); return {"counted": False, "reason": "only scrolled past"}
+    if HL.slip(db, "click" if tapped else b.type, b.seenMs, b.stayMs, b.edge): CR.record_invalid(db, cid, u.id, "slip", now); return {"counted": False, "reason": "a tap by mistake"}
     c = db.get(A.Campaign, cid, with_for_update=True)  # audit #112-2: serialise spend per campaign (no lost update on spent)
     if not c or c.status != "active":
         if c: CR.record_invalid(db, cid, u.id, "inactive", now)

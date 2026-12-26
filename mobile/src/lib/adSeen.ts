@@ -24,6 +24,10 @@ export class AdSeen {
   leave(): AdEvent[] { if (!this.shown || this.ended || this.over || this.opened) return []; this.over = true; return ['skip']; }
   /** A tap proves it was on the screen, also before the next look: the server counts a click without an impression, or a second one, as invalid traffic. */
   clicked(): AdEvent[] { if (this.opened) return []; this.opened = true; if (this.shown) return ['click']; this.shown = true; return ['impression', 'click']; }
+  /** The server did not count the showing (the phone's seconds were older than the admin's, or the tap was a slip): it is reported again when the ad stays. */
+  notShown(): void { this.shown = false; this.viewed = false; this.since = null; }
+  /** The tap was a slip of the finger: the next one counts. */
+  notMeant(): void { this.opened = false; }
 }
 
 const kept = new WeakMap<object, AdSeen>();
