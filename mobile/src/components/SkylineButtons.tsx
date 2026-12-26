@@ -5,6 +5,7 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { useSkyline } from '../theme/skylineHooks';
+import { mainOf } from '../theme/skyline';
 
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 
@@ -17,8 +18,8 @@ export function SkylineButton({ sky, title, onPress, outline, disabled, flex = 1
         <Text style={{ color: c.ink, fontSize: vfs(15), fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
       </Pressable>
     : <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} style={box}>
-        <LinearGradient colors={c.gradient as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: c.onAccent, fontSize: vfs(15), fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
+        <LinearGradient colors={mainOf(c).grad as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: mainOf(c).ink, fontSize: vfs(15), fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
         </LinearGradient>
       </Pressable>;
 }

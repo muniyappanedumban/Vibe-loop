@@ -10,6 +10,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, TextInput, StyleSheet, KeyboardAvoidingView } from 'react-native';
 import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
+import { mainOf } from '../theme/skyline';
 import { Fx, useMotion } from '../lib/motion';
 import { t as $t } from '../lib/config';
 import type { useSkyline } from '../theme/skylineHooks';
@@ -77,8 +78,8 @@ export default function SkySignIn(p: P) {
           </>)}
           <Pressable onPress={p.step === 'id' ? p.send : p.verify} disabled={p.busy || (p.step === 'code' ? p.code.length !== 6 : !!p.wait)} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} {...hv('cta')}
             accessibilityRole="button" style={{ transform: [{ scale: press && down ? 0.97 : hover === 'cta' ? 1.02 : 1 }, { translateY: hover === 'cta' && !down ? -2 : 0 }], opacity: p.busy ? 0.7 : 1 }}>
-            <Fx on={shine} kind="shimmer" loop><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[st.cta, { borderRadius: radius.pill }, glass ? null : shadow.cta]}>
-              <Text style={[type.h3, { color: (c as any).onAccent ?? '#fff' }]}>{p.busy ? (p.step === 'id' ? $t('app.screens.NewSignIn.sending', 'Sending…') : $t('app.screens.NewSignIn.checking', 'Checking…')) : p.step === 'id' ? p.wait ?? $t('app.screens.SkySignIn.send', 'Send code') : $t('app.screens.SkySignIn.verify', 'Verify')}</Text>
+            <Fx on={shine} kind="shimmer" loop><LinearGradient colors={mainOf(c).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[st.cta, { borderRadius: radius.pill }, glass ? null : shadow.cta]}>
+              <Text style={[type.h3, { color: mainOf(c).ink }]}>{p.busy ? (p.step === 'id' ? $t('app.screens.NewSignIn.sending', 'Sending…') : $t('app.screens.NewSignIn.checking', 'Checking…')) : p.step === 'id' ? p.wait ?? $t('app.screens.SkySignIn.send', 'Send code') : $t('app.screens.SkySignIn.verify', 'Verify')}</Text>
             </LinearGradient></Fx>
           </Pressable>
           {p.step === 'code' ? <Pressable onPress={p.send} disabled={p.busy || !!p.wait} accessibilityRole="button" accessibilityState={{ disabled: p.busy || !!p.wait }} style={st.link}><Text style={[type.label, { color: p.wait ? c.inkSoft : c.accent }]}>{p.wait ?? $t('app.screens.NewSignIn.again', 'Send a new code')}</Text></Pressable> : null}

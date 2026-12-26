@@ -6,6 +6,7 @@ import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { useSkyline } from '../theme/skylineHooks';
+import { mainOf } from '../theme/skyline';
 
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 
@@ -13,10 +14,10 @@ export function SkylinePills({ sky, options, value, onChange, wrap }: { /** ever
   const c = sky.c;
   const pills = options.map(o => {
     const on = o.key === value;
-    const label = <Text style={{ fontSize: vfs(12), fontWeight: on ? '700' : '600', color: on ? c.onAccent : c.ink }}>{o.label}</Text>;
+    const label = <Text style={{ fontSize: vfs(12), fontWeight: on ? '700' : '600', color: on ? mainOf(c).ink : c.ink }}>{o.label}</Text>;
     return <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
       hitSlop={4} style={{ borderRadius: 99, overflow: 'hidden', flexShrink: 0, minHeight: 44, minWidth: 44, backgroundColor: c.surface2 }}>
-      <LinearGradient colors={(on ? c.gradient : [c.surface2, c.surface2]) as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingVertical: vsp(7), paddingHorizontal: vsp(13) }}>{label}</LinearGradient>
+      <LinearGradient colors={(on ? mainOf(c).grad : [c.surface2, c.surface2]) as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingVertical: vsp(7), paddingHorizontal: vsp(13) }}>{label}</LinearGradient>
     </Pressable>;
   });
   if (wrap) return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: vsp(12) }}>{pills}</View>;

@@ -379,7 +379,10 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
         for f in BEFORE_DROP: f(db, j, u)
         if yes and how is None: raise HTTPException(422, "Take a photo of the hand-over first")      # no code is asked here, so the photo is the proof
     if b.to == cash_at(j): j.cash_taken = j.cash_paise or None
+    from .risk_more import far
+    m = far(db, j, M.now_ms()) if b.to == "delivered" else None      # read before the place goes with the job
     _step(db, j, b.to, "driver", **({"proof": how or "code"} if b.to == "delivered" else {}))
+    if m is not None: j.steps = [*j.steps[:-1], {**j.steps[-1], "farM": m}]
     say = {"picked": ("On the way", f"{u.name.split(' ')[0]} has your order"), "at_door": ("At the door", "They say the delivery code to the driver") if j.work == "parcels" else ("At your door", "Have your delivery code ready"), "delivered": ("Delivered", j.from_name), "came_back": ("Back with you" if j.work == "parcels" else "Back at the store", j.from_name)}[b.to]
     _tell(db, j.buyer_id, *say, j.order_ref)
     if b.to == "came_back" and j.sender_id != j.buyer_id: _tell(db, j.sender_id, "An order came back", j.to_area, j.order_ref)

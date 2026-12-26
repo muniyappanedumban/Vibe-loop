@@ -21,6 +21,11 @@ RETRIES = 2
 RETRY_STATUS = {502, 503, 504}
 _sleep = time.sleep   # tests replace this
 _state: dict[str, dict] = {}
+ON_ANSWER: list = []      # f(url, ok) after every real call, never slow and never an error (integration_health counts there)
+def _said(url, ok: bool):
+    for f in ON_ANSWER:
+        try: f(str(url), ok)
+        except Exception: __import__("logging").getLogger("vibeloop.outside").exception("an outside answer was not counted")
 _lock = threading.Lock()
 
 
@@ -70,8 +75,8 @@ def _once(method: str, url, **kw):
     fn = {"GET": httpx.get, "POST": httpx.post, "PUT": httpx.put}.get(method)   # same functions callers (and tests) expect
     try: r = fn(url, **kw) if fn else httpx.request(method, url, **kw)
     except httpx.HTTPError as e:
-        _after(host, False, type(e).__name__); raise
-    _after(host, r.status_code < 500, f"HTTP {r.status_code}")
+        _after(host, False, type(e).__name__); _said(url, False); raise
+    _after(host, r.status_code < 500, f"HTTP {r.status_code}"); _said(url, r.status_code < 500 and r.status_code not in (401, 403))      # 401, 403: it answers, but our key is refused
     return r
 
 class _Http:

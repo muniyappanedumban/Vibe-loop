@@ -21,7 +21,7 @@ test('the place question waits for the Terms page', () => {
 
 test('the Glow/Hush switch and the floating Hush button take Skyline colours', () => {
   const m = src('components/ModuleSwitch.tsx');
-  assert.match(m, /skG \? skG\.c\.gradient : VIVID/); assert.match(m, /skH \? skH\.c\.gradient : AQUA/);
+  assert.match(m, /skG \? mainOf\(skG\.c\)\.grad : VIVID/); assert.match(m, /skH \? mainOf\(skH\.c\)\.grad : AQUA/);
   assert.match(m, /shadowColor: skH\.c\.accent/);
   assert.ok(!/noGreen\('#00806F'\)/.test(m));
 });
@@ -44,8 +44,8 @@ test('vibeloop7 sweep: Hush pages keep Hush colours, the title comes first, note
 test('vibeloop9 phone check: sign-up button off state, label colour, no olive card', () => {
   const p = src('screens/PhoneFirst.tsx');
   assert.match(p, /backgroundColor: c\.surface2, borderWidth: 1, borderColor: c\.line \}\]\}><Text style=\{\[st\.ctaT, \{ color: c\.inkSoft \}\]\}>/);
-  assert.ok(!p.includes("opacity: busy || !ready ? 0.55")); assert.match(p, /st\.ctaT, \{ color: \(c as any\)\.onAccent/);
-  assert.match(src('screens/SkySignIn.tsx'), /type\.h3, \{ color: \(c as any\)\.onAccent/);
+  assert.ok(!p.includes("opacity: busy || !ready ? 0.55")); assert.match(p, /st\.ctaT, \{ color: mainOf\(c as any\)\.ink/);
+  assert.match(src('screens/SkySignIn.tsx'), /type\.h3, \{ color: mainOf\(c\)\.ink/);
   assert.match(src('screens/Onboarding.tsx'), /hue=\{sky \? 215 : 40\}/);
 });
 
