@@ -69,3 +69,20 @@ def test_a_payment_company_that_is_late_is_noticed(client, admin, monkeypatch):
             RM.mark_paid(db, f"ord_late_{i}", "payu"); db.get(M.Order, f"ord_late_{i}").paid_at = now - days * 86_400_000; db.commit()
     assert look() == a + 30_000
     monkeypatch.setattr(money_limits, "get", lambda db, k: 0 if k == "settleDays_payu" else 2 if k.startswith("settleDays_") else real(db, k)); assert look() is None      # not guessed
+from app import journal as J, models as M, models_recon as R, routes_money as RM
+
+
+
+    with SessionLocal() as db: own = [(x.id, x.amount) for x in db.scalars(select(R.Refund).where(R.Refund.order_id == oid))]      # what was paid for is not there: the server asked for all of it back by itself
+    if own: (rid, part), = own; assert part == 10_000
+    else: r = client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "amount": (part := 4_000), "reason": "a part goes back"}); assert r.status_code == 200, r.text; rid = r.json()["id"]
+    assert client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "note": "sent by hand", "providerRef": "400000000001"}).status_code == 200
+    with SessionLocal() as db: assert (J.balances(db, include_test=True).get("bank", 0), J.balances(db, include_test=True).get("gateway_clearing", 0)) == (was[0] + 10_000 - part, was[1]) and J.trial_balance(db, include_test=True)["balanced"]
+
+
+
+
+
+
+
+
