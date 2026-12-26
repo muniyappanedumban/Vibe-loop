@@ -100,6 +100,16 @@ def people(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in _people(db, u)]}
 
 
+@router.get("/me/avatar-maker/moves")
+def moves(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """For the page of moving people (features.avatarMove): who and which movements the admin offers. What somebody makes with them never comes here."""
+    from .realtime import feature
+    from .user_app import AVATAR_MOVES, setting
+    if not feature(db, u, "avatarMove"): raise HTTPException(404, "Not available")
+    ids = _people(db, u); on = setting(db, "defaults.avatar.moves", u) or []
+    return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in ids], "moves": [m for m in AVATAR_MOVES if m in on]}
+
+
 @router.get("/avatar-people/{mark}/{pid}.webp")
 def person_picture(mark: str, pid: str):
     """The picture itself, see-through: like a font it says nothing about anybody, so it needs no sign-in."""

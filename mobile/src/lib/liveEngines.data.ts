@@ -2506,6 +2506,90 @@ export const LIVE = {
     "by": 10
    }
   ]
+ },
+ "avatarMove": {
+  "id": "move",
+  "own": [
+   {
+    "s": "movePlace",
+    "c": "bg",
+    "t": "enum",
+    "def": "Studio",
+    "options": [
+     "Studio",
+     "Sunset",
+     "Night",
+     "Garden",
+     "Party"
+    ]
+   },
+   {
+    "s": "moveNear",
+    "c": "nr",
+    "t": "enum",
+    "def": "Whole",
+    "options": [
+     "Whole",
+     "Half",
+     "Face"
+    ]
+   },
+   {
+    "s": "moveCamera",
+    "c": "cm",
+    "t": "enum",
+    "def": "Slow",
+    "options": [
+     "Slow",
+     "Still",
+     "Round"
+    ]
+   },
+   {
+    "s": "moveLight",
+    "c": "li",
+    "t": "enum",
+    "def": "Day",
+    "options": [
+     "Day",
+     "Studio",
+     "Evening"
+    ]
+   },
+   {
+    "s": "moveSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "moveBeat",
+    "c": "bt",
+    "t": "int",
+    "def": 112,
+    "min": 60,
+    "max": 180,
+    "by": 1
+   },
+   {
+    "s": "moveEach",
+    "c": "ea",
+    "t": "int",
+    "def": 4,
+    "min": 2,
+    "max": 10,
+    "by": 1
+   },
+   {
+    "s": "moveHair",
+    "c": "sw",
+    "t": "bool",
+    "def": true
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

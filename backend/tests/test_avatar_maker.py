@@ -112,11 +112,27 @@ def test_the_admin_chooses_who_is_offered_and_who_stands_first(client, riya, mon
     assert client.post("/me/avatar-maker/person", headers=riya, json={"person": "longHair"}).status_code == 400 and client.post("/me/avatar-maker/person", headers=riya, json={"person": "turban"}).status_code == 200
 
 
+def test_the_admin_chooses_which_movements_are_offered(client, riya, monkeypatch):
+    from app import user_app
+    ask = lambda: client.get("/me/avatar-maker/moves", headers=riya); assert BASE["features"]["avatarMove"] is False
+    _both(monkeypatch); assert ask().status_code == 404; monkeypatch.setitem(BASE["features"], "avatarMove", True); got = ask().json(); assert got["moves"] == user_app.AVATAR_MOVES and len(got["people"]) == 24
+    real = user_app.setting; monkeypatch.setattr(user_app, "setting", lambda db, path, u=None: ["Walk", "Nod", "Fly"] if path == "defaults.avatar.moves" else real(db, path, u)); assert ask().json()["moves"] == ["Nod", "Walk"]
+    monkeypatch.setitem(BASE["features"], "avatarPeople", False); assert ask().status_code == 404
+
+
+def test_every_offered_person_has_a_whole_dressed_body():
+    import gzip, json, pathlib, struct
+    d = pathlib.Path(__file__).parents[1] / "app/assets/live/p"; assert {f.stem for f in d.glob("*.bin")} == set(AVATAR_PEOPLE)
+    for f in d.glob("*.bin"):
+        raw = f.read_bytes(); b = gzip.decompress(raw); assert len(raw) < 340_000 and b[:4] == b"LVB1", f.stem
+        i = json.loads(b[8:8 + struct.unpack("<I", b[4:8])[0]]); kinds = " ".join(p["n"] for p in i["parts"]); assert i["id"] == f.stem and "legs" in kinds and "shoe" in kinds and any(k in kinds for k in ("tee", "kurta", "shirt", "hoodie")), f.stem
+
+
 def test_every_picture_has_its_source_and_licence():
     import json, pathlib
     app = pathlib.Path(__file__).parents[1] / "app/assets"
-    for d in ("people", "live/a"):
+    for d in ("people", "live/a", "live/p"):
         rows = {r["id"]: r for r in json.loads((app / d / "assets.json").read_text())["assets"]}; assert (app / d / "CREDITS.md").exists()
         for r in rows.values(): assert set(r) == {"id", "source", "licence", "commercial", "credit", "version", "retired"} and r["source"] and r["licence"] and r["commercial"] is True and isinstance(r["retired"], bool), r
-        here = {f.stem for f in (app / d).glob("*.webp")}; here = here if d == "people" else {x for x in here if x[:2] in ("p_", "n_", "d_", "l_")}
+        here = {f.stem for f in (app / d).glob("*.bin" if d == "live/p" else "*.webp")}; here = here if d != "live/a" else {x for x in here if x[:2] in ("p_", "n_", "d_", "l_")}
         assert here and here <= set(rows), here - set(rows); assert not any(rows[i]["retired"] for i in here)

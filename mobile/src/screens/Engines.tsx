@@ -18,7 +18,7 @@ import { MirrorLens } from '../components/engines/MirrorLens';
 import { PhotoBooth } from '../components/engines/PhotoBooth';
 import { VibeDeck } from '../components/engines/VibeDeck';
 import { WeekRecap } from '../components/engines/WeekRecap';
-import { cityPages } from '../components/engines/live27/city'; import { craftPages } from '../components/engines/live27/craft'; import { crowdPages } from '../components/engines/live27/crowd'; import { festPages } from '../components/engines/live27/fest'; import { homePages } from '../components/engines/live27/home'; import { roadPages } from '../components/engines/live27/road'; import { shopPages } from '../components/engines/live27/shop'; import type { EnginePage } from '../components/engines/live27/page';
+import { cityPages } from '../components/engines/live27/city'; import { craftPages } from '../components/engines/live27/craft'; import { crowdPages } from '../components/engines/live27/crowd'; import { festPages } from '../components/engines/live27/fest'; import { homePages } from '../components/engines/live27/home'; import { movePages } from '../components/engines/live27/move'; import { roadPages } from '../components/engines/live27/road'; import { shopPages } from '../components/engines/live27/shop'; import type { EnginePage } from '../components/engines/live27/page';
 const K = 'app.screens.Engines.';
 export type { EnginePage };
 const live = (key: LiveKey, title: string, sub: string, icon: any): EnginePage => ({ key, title, sub, icon, page: LivePhoto });
@@ -60,7 +60,7 @@ export const enginePages = (): EnginePage[] => [
   live('sceneWords', $t(K + 'live_sceneWords', 'A scene from one line'), $t(K + 'live_sceneWords_sub', 'Write one line and see the place'), 'text'),
   { key: 'weekAura', title: $t(K + 'live_weekAura', 'Your week as a glow'), sub: $t(K + 'live_weekAura_sub', 'Loud days burn, calm days breathe'), icon: 'spark', page: WeekAura },
   { key: 'livingTicket', title: $t(K + 'live_livingTicket', 'Shiny travel keepsake'), sub: $t(K + 'live_livingTicket_sub', 'A ticket you saved, to tilt and tear'), icon: 'bookmark', page: LivingTicket },
-  ...crowdPages(), ...shopPages(), ...roadPages(), ...craftPages(), ...festPages(), ...homePages(), ...cityPages(),
+  ...crowdPages(), ...shopPages(), ...roadPages(), ...craftPages(), ...festPages(), ...homePages(), ...cityPages(), ...movePages(),
 ];
 function Page({ e, ...p }: any) { const on = useSwitch(e.key); const Body = e.page; return <Screen scroll={!e.own}><Header title={e.title} />{on ? <Body {...p} engine={e.key} /> : <OffNote text={$t(K + 'off', 'It opens here when it is switched on.')} />}</Screen>; }
 function Line({ e, navigation }: { e: EnginePage; navigation: any }) { return useSwitch(e.key) ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }

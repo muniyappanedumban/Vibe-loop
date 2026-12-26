@@ -20,7 +20,7 @@ export function personSays(id: string): string {
     moustache: $t(K + 'moustache', 'Wavy dark hair combed to the side, a moustache and an open lilac shirt over a dark top'),
     sideBraid: $t(K + 'side_braid', 'A long braid over one shoulder, small gold earrings, and a mustard kurta with a rust collar'),
     bangs: $t(K + 'bangs', 'Straight chin-length hair with a full fringe and a sage green jumper'),
-    backCap: $t(K + 'back_cap', 'A cap worn backwards over dark curls and a loose cream T-shirt'),
+    backCap: $t(K + 'back_cap', 'A red cap with a visor over dark curls and a loose cream T-shirt'),
     ponytail: $t(K + 'ponytail', 'A high ponytail, silver hoops and a red sports top with a white band'),
     buzzCut: $t(K + 'buzz_cut', 'Very short hair, a warm smile and a sky blue kurta'),
     pixie: $t(K + 'pixie', 'Short swept hair, gold hoops and a black top under a denim jacket'),

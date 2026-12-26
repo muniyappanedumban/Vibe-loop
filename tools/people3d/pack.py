@@ -1,4 +1,4 @@
-"""Makes the finished files from the big renders: python3 pack.py engines RENDERS OUT REST | busts RENDERS OUT | listed FOLDER [VERSION] | sheet OUT.png COLUMNS files...
+"""Makes the finished files from the big renders: python3 pack.py engines RENDERS OUT REST | busts RENDERS OUT | bodies MADE OUT | listed FOLDER [VERSION] | sheet OUT.png COLUMNS files...
 Colours are shrunk with their see-through part taken into account, so no dark or light edge appears."""
 import json, os, sys
 import numpy as np
@@ -45,11 +45,54 @@ def busts(src, out):
     for i, who in BUSTS.items(): im = I.open(f"{src}/{who}.png").convert("RGBA"); put(small(im, (512, 512), box(im)), f"{out}/{i}.webp", 88, 39000)
 
 
+BONES = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"] + [b + "_" + q for q in "lr" for b in ["clavicle", "upperarm", "lowerarm", "hand", *[f"{f}_0{k}" for f in ("thumb", "index", "middle", "ring", "pinky") for k in (1, 2, 3)]]] + [b + "_" + q for q in "lr" for b in ("thigh", "calf", "foot", "ball")]      # the order of whole.py and body_fit.mjs
+
+
+def bodies(src, out):
+    """One small file for each whole person (whole.py): bytes LVB1, length of the list, the list, then plain number rows in the order of `rows`, then the picture of the skin. Packed with gzip.
+    A shape of the face keeps only the points it moves. assets/eye/body_fit.mjs reads it."""
+    import gzip, io, struct
+    os.makedirs(out, exist_ok=True)
+    for f in sorted(x for x in os.listdir(src) if x.endswith(".npz")):
+        z = np.load(f"{src}/{f}"); info = json.loads(str(z["info"])); off = np.cumsum([0] + [x["v"] for x in info["parts"]]); k = [(json.dumps({a: b for a, b in x.items() if a not in ("n", "from", "v", "t")}) + ("\n" + x["n"] if x["n"] in ("legs", "shoe") else ""), i) for i, x in enumerate(info["parts"])]; order = sorted(range(len(k)), key=lambda i: (min(j for a, j in k if a == k[i][0]), i)); tr = np.cumsum([0] + [x["t"] for x in info["parts"]])
+        mid = z["joint"][0] * [0, 0, 1]; info["eyes"] = [[e[0], e[1], round(e[2] - mid[2], 4), e[3]] for e in info["eyes"]]
+        perm = np.concatenate([np.arange(off[i], off[i + 1]) for i in order]); inv = np.zeros(len(perm), int); inv[perm] = range(len(perm)); P, F, W, ao, ex = z["p"][perm] - mid, [], z["w"][perm], z["ao"][perm], z["ex"][perm]; parts = []
+        for i in order:
+            x = info["parts"][i]; F.append(inv[z["f"][tr[i]:tr[i + 1]]]); m = json.loads(k[i][0].split("\n")[0])
+            if parts and parts[-1]["_"] == k[i][0]: parts[-1]["v"] += x["v"]; parts[-1]["t"] += x["t"]
+            else: parts.append({"n": x["n"], "v": x["v"], "t": x["t"], **m, "_": k[i][0]})
+        # sleeves follow the arm, not the fingers; the arm under a sleeve goes, so it can never come through the cloth when the elbow bends
+        J, B_ = z["joint"] - mid, dict((b, i) for i, b in enumerate(BONES)); far = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "whole.json")))[info["id"]]["sleeve"]; v0 = 0
+        for q, x in enumerate(parts):
+            s = slice(v0, v0 + x["v"]); v0 += x["v"]
+            if x["k"] not in ("skin", "face", "hair", "teeth", "lash"):
+                for e in "lr": ix = [i for b, i in B_.items() if b.endswith("_" + e) and b.startswith(("hand", "thumb", "index", "middle", "ring", "pinky"))]; W[s, B_["lowerarm_" + e]] += W[s][:, ix].sum(1); W[np.ix_(range(s.start, s.stop), ix)] = 0
+            if x["n"].startswith("tee") and any(o["n"].startswith("shirt") for o in parts):      # under an open shirt only what shows is kept
+                arm_ = W[s][:, [i for b, i in B_.items() if b[:-2] in ("upperarm", "lowerarm")]].sum(1); f = np.concatenate(F); mine = (f[:, 0] >= s.start) & (f[:, 0] < s.stop); hide = np.zeros(len(P), bool); hide[s] = (ao[s] < .12) | (arm_ > .25); drop = mine & hide[f].all(1); F = [f[~drop]]; x["t"] -= int(drop.sum())
+            if x["n"].startswith(("tee", "kurta", "shirt", "hoodie", "drape")): ix = [B_["thigh_l"], B_["thigh_r"]]; W[s, 0] += W[s][:, ix].sum(1) * .6; W[np.ix_(range(s.start, s.stop), ix)] *= .4      # a hem hangs from the hips, it is not pulled along by each leg
+            if x["n"].startswith("dot"): P[s] += [0, 0, .022]      # clear of the skin at this fineness
+            if x["k"] == "skin":
+                y = P[s]; k = np.zeros(len(y))
+                for e, sg in (("l", 1), ("r", -1)): S, E, H = (J[B_[b + e]] for b in ("upperarm_", "lowerarm_", "hand_")); a_, b_ = np.linalg.norm(E - S), np.linalg.norm(H - E); m = y[:, 0] * sg > 0; t_ = (y - S) @ (E - S) / a_ / a_; k = np.where(m, np.where(t_ < 1, t_, 1 + np.maximum((y - E) @ (H - E) / b_ / b_, 0)), k)
+                gone = k < far - (.16 if far > 1.7 else .03 if .65 < far < 1 else .13); f = np.concatenate(F); mine = (f[:, 0] >= s.start) & (f[:, 0] < s.stop); hide = np.zeros(len(P), bool); hide[s] = gone; drop = mine & hide[f].all(1); F = [f[~drop]]; x["t"] -= int(drop.sum())
+        F = np.concatenate(F)
+        for x in parts: del x["_"]
+        top = np.argsort(-W, 1)[:, :3]; ww = np.take_along_axis(W, top, 1); ww = ww / ww.sum(1, keepdims=True); w8 = np.round(ww * 255).astype(int); w8[:, 0] += 255 - w8.sum(1); head = next(x for x in parts if x["k"] == "face"); h0 = sum(x["v"] for x in parts[:parts.index(head)]); special = [x["k"] == "hair" or x.get("p") == "border" for x in parts for _ in range(x["v"])]; ex = np.clip(np.round(ex[np.array(special)] * 127), -127, 127)
+        S = []; blob = []
+        for n in [x[2:] for x in z.files if x.startswith("s_")]:
+            d = z["s_" + n][perm]; i = np.nonzero(np.abs(d).max(1) > .0035)[0]; m = float(np.abs(d).max()) or 1; S.append({"n": n, "c": len(i), "m": round(m, 5)}); blob += [i.astype("<u2"), np.round(d[i] / m * 127).astype("i1")]
+        im = io.BytesIO(); I.open(f"{src}/{info['id']}-skin.png").convert("RGB").save(im, "WEBP", quality=86, method=6)
+        rows = [np.round(P * 1800).astype("<i2"), top.astype("u1"), w8[:, :2].astype("u1"), np.clip(np.round(ao * 255), 0, 255).astype("u1"), F.astype("<u2"), np.round(z["uv"] * 65535).astype("<u2"), z["twin"].astype("<u2"), ex.astype("i1"), *blob]; assert np.abs(P).max() * 1800 < 32767
+        info |= {"v": 1, "n": len(P), "t": len(F), "parts": parts, "face": h0, "uvs": len(z["uv"]), "ex": len(ex), "shapes": S, "joint": (z["joint"] - mid).round(4).tolist(), "tail": (z["tail"] - mid).round(4).tolist(), "skin": len(im.getvalue())}; info["id"] = {w: i for i, w in BUSTS.items()}[info["id"]]; j = json.dumps(info, separators=(",", ":")).encode(); j += b" " * (-(8 + len(j)) % 4); out_ = io.BytesIO(); out_.write(b"LVB1" + struct.pack("<I", len(j)) + j)
+        for a in rows: b = a.tobytes(); out_.write(b + b"\0" * (-len(b) % 4))
+        out_.write(im.getvalue()); raw = out_.getvalue(); g = gzip.compress(raw, 9, mtime=0); open(f"{out}/{info['id']}.bin", "wb").write(g); print(info["id"], len(P), len(F), len(raw), len(g), len(parts))
+
+
 def listed(folder, version="1"):
     """assets.json beside CREDITS.md: one line for every picture of a person. A picture that goes away keeps its line, with retired: true."""
     f = os.path.join(folder, "assets.json"); old = {r["id"]: r for r in json.load(open(f))["assets"]} if os.path.exists(f) else {}; back = {a: b for a, b in BUSTS.items()}
-    here = [x[:-5] for x in sorted(os.listdir(folder)) if x.endswith(".webp") and (x[:-5] in BUSTS or x[:2] in ("p_", "n_", "d_", "l_"))]
-    for i in here: old[i] = {"id": i, "source": f"tools/people3d/people/{back.get(i) or i[2:].split('-')[0]}.json, drawn by us in Blender from the MakeHuman base mesh and shape files", "licence": "own work; base files CC0 1.0", "commercial": True, "credit": False, "version": version, "retired": False}
+    here = [x.rsplit(".", 1)[0] for x in sorted(os.listdir(folder)) if x.endswith(".webp") and (x[:-5] in BUSTS or x[:2] in ("p_", "n_", "d_", "l_")) or x.endswith(".bin")]; whole = any(x.endswith(".bin") for x in os.listdir(folder))
+    for i in here: old[i] = {"id": i, "source": f"tools/people3d/people/{back.get(i) or i[2:].split('-')[0]}.json{' and whole.json, made' if whole else ', drawn'} by us in Blender from the MakeHuman base mesh{', skeleton, weights' if whole else ''} and shape files", "licence": "own work; base files CC0 1.0", "commercial": True, "credit": False, "version": version, "retired": False}
     for i, r in old.items(): r["retired"] = i not in here
     open(f, "w").write('{"assets": [\n' + ",\n".join(" " + json.dumps(old[i]) for i in sorted(old)) + "\n]}\n")
 
@@ -60,4 +103,4 @@ def sheet(out, cols, *files):
     s.save(out)
 
 
-if __name__ == "__main__": {"engines": engines, "busts": busts, "listed": listed, "sheet": sheet}[sys.argv[1]](*sys.argv[2:])
+if __name__ == "__main__": {"engines": engines, "busts": busts, "bodies": bodies, "listed": listed, "sheet": sheet}[sys.argv[1]](*sys.argv[2:])
