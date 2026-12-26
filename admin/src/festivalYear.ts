@@ -1,12 +1,12 @@
 /* The year of festivals (backend app/festival_looks.py): what the page shows of it. Pure, so it can be tested. */
-export type Fest = { id: string; name: string; kind: string; cls: string; colors: string[]; pat: number[]; states: string[]; fixed: string; months: number[]; span: [number, number]; fall: string; icon: string; calm: boolean; districts: string[]; community: string; note: string;
+export type Fest = { id: string; name: string; kind: string; cls: string; colors: string[]; /** deep, middle, main, second, light: the five the whole theme is made of */ look: string[]; care: string; /** another name in one state */ local: Record<string, string>; /** another wording that was found, per language */ other: Record<string, string>; pat: number[]; states: string[]; fixed: string; months: number[]; span: [number, number]; fall: string; icon: string; calm: boolean; districts: string[]; community: string; note: string;
   greet: Record<string, string>; check: string[]; on: boolean; changed: boolean; days: { date: string; states: string[] }[]; use: Record<string, number>; problems: { what: string; fix: string; stop: boolean }[] };
-export type Ask = { id: string; date: string; src: string; states: string[] };
-export type Year = { year: number; stop: boolean; order: string[]; items: Fest[]; ask: Ask[]; dates: (Ask & { by: string; source: string })[]; sources: Record<string, { name: string; url: string; official?: boolean }>; read: string; falls: string[]; langs: Record<string, string[]>; names: Record<string, string>; icons: string[];
+export type Ask = { id: string; date: string; src: string; states: string[]; /** a second list that says the same */ also?: string[]; moon?: boolean; /** other days the lists name for the same place */ differ?: { date: string; src: string; states: string[] }[] };
+export type Year = { year: number; stop: boolean; hand: { id: string; by: string } | null; pics: string; order: string[]; items: Fest[]; ask: Ask[]; dates: (Ask & { by: string; source: string })[]; sources: Record<string, { name: string; url: string; official?: boolean }>; read: string; falls: string[]; langs: Record<string, string[]>; names: Record<string, string>; icons: string[];
   okay: Record<string, { by: string }>; texts: { who: string; lang: string; text: string; ok: boolean }[]; modes: Record<string, number>; past: { v: number; at: number; by: string; what: string }[] };
 export const KIND: Record<string, string> = { festival: 'Festival', national: 'National day', state: 'State day', remembrance: 'Remembrance', observance: 'Observance', day: 'Bank or office day' };
 export const CLASS: Record<string, string> = { public: 'Public holiday', optional: 'Optional holiday', bank: 'Bank holiday', cultural: 'Cultural', observance: 'Observance', education: 'Schools' };
-export const USED: Record<string, string> = { card: 'cards opened', words: 'words sent', icon: 'icons used', hidden: 'times hidden' };
+export const USED: Record<string, string> = { card: 'cards opened', words: 'words sent', icon: 'icons used', poster: 'posters made', sticker: 'stickers made', hidden: 'times hidden' };
 export const MODE: Record<string, string> = { region: 'their state', india: 'all India only', one: 'one festival', still: 'no falling shapes', original: 'always the original look' };
 export const LANG: Record<string, string> = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', or: 'Odia', as: 'Assamese', ur: 'Urdu', ne: 'Nepali', kok: 'Konkani', mai: 'Maithili', lus: 'Mizo', mni: 'Manipuri', ks: 'Kashmiri', bo: 'Tibetan', bho: 'Bhojpuri', doi: 'Dogri', sd: 'Sindhi' };
 /** The festivals one state sees: its own and those of all India. '' = every one. */
@@ -21,5 +21,9 @@ export function month(y: Year, m: number, st: string): Line[] {
 }
 /** The suggestions grouped by where they were read, the official lists first. */
 export function bySource(y: Year): { src: string; rows: Ask[] }[] { const g = new Map<string, Ask[]>(); for (const a of y.ask) g.set(a.src, [...(g.get(a.src) ?? []), a]); return [...g].map(([src, rows]) => ({ src, rows })).sort((a, b) => Number(!!y.sources[b.src]?.official) - Number(!!y.sources[a.src]?.official) || b.rows.length - a.rows.length); }
+/** Greetings of one language that nobody has approved yet: a speaker reads the list once, then all of them go in one step. */
+export const waiting = (y: Year, lang: string): Fest[] => y.items.filter(f => !f.calm && f.check.includes(lang) && f.greet[lang] && !y.okay[`${f.id}|${lang}`]);
+/** Days the lists agree on: only these can be confirmed in one go. */
+export const agreed = (rows: Ask[]) => rows.filter(a => !a.differ?.length);
 /** One step up in the order staff set; the list grows by the festivals they name only. */
 export const up = (order: string[], id: string) => { const i = order.indexOf(id); if (i < 0) return [...order, id]; if (!i) return order; const n = [...order]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; };

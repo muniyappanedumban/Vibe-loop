@@ -47,7 +47,8 @@ def _kv(db: Session, ns: str, key: str) -> dict:
 
 
 def _today() -> str:
-    return (dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)).date().isoformat()   # India date
+    from .festival_looks import today
+    return today().isoformat()   # India date
 
 
 @router.get("/me/season")

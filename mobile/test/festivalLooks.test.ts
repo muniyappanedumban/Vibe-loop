@@ -50,3 +50,8 @@ test('it is on the two homes, in the look page and never on a page about money o
   assert.ok(src('src/components/Gate.tsx').includes('<PlainPage name={key} />') && src('src/components/SideGate.tsx').includes('<PlainPage'));
   assert.match(src('src/lib/sectionSwitches.ts'), /FestivalDays: \['festivalLooks'\]/); assert.match(src('src/screens/extras/index.ts'), /ADDON_SCREENS, \{ FestivalDays \}/); assert.match(src('src/components/FestivalDay.tsx'), /f && !quiet\(\)/);
 });
+test('the still scene is behind pages and on the opening page, light enough to read over, never on plain pages', () => {
+  const d = src('src/components/FestivalDay.tsx'); assert.ok(d.includes("? 0.16 : 0.12") && d.includes("!PLAIN.has((page ?? '').split('-')[0])") && d.includes('lowEndNow(') && !/Animated\.loop/.test(d));      // the two numbers the server's test reads the colours with
+  assert.ok(src('src/components/UI.tsx').includes('<FestBack page={key} />') && src('src/chat/ui.tsx').includes('<FestBack side="hush" page={key} />') && src('src/components/LaunchSplash.tsx').includes('<FestOpen words />') && src('src/screens/Onboarding.tsx').includes('<FestOpen words />'));
+  assert.ok(existsSync(new URL('../../backend/app/assets/live/fest/diwali.webp', import.meta.url)));
+});

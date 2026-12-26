@@ -72,7 +72,7 @@ def mine(lang: str = Query("en", max_length=4), u: M.User = Depends(current_user
     s = settings(db); lang = lang if lang in LANGS else "en"
     lines = {p: _pick(v["lines"], lang) for p, v in s["places"].items() if v["on"]}
     from .festival_looks import current      # on a festival its greeting stands first while the app loads; nothing on a day of remembrance
-    if "loading" in lines and (f := current(db, u)) and not f["calm"]: lines["loading"] = [f.get("own") or f["greet"], *lines["loading"]]
+    if "loading" in lines and (f := current(db, u)): lines["loading"] = [f.get("own") or f["greet"], *lines["loading"]]
     return {"on": True, "rotate": s["rotate"], "lines": lines}
 
 class MeIn(BaseModel): off: bool

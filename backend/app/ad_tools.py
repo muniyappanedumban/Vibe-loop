@@ -53,7 +53,7 @@ def festivals(state: str = Query("", pattern="^([A-Za-z]{2})?$"), u: M.User = De
         d = dt.date.fromisoformat(x["date"])
         out.append({"id": _key(x["date"], x["name"]), "name": x["name"], "date": x["date"], "daysAway": (d - today).days, "allIndia": not c["states"], "checkedOn": c["at"], "steps": _plan(d, today)})
     from . import festival_looks as FL
-    if feature(db, u, FL.KEY) is True:      # the catalogue's sure days too, with ready words; never a day of remembrance, and a day already checked above once
+    if feature(db, u, "festivalLooks") is True:      # the catalogue's sure days too, with ready words; never a day of remembrance, and a day already checked above once
         v = FL.pack(db); have = {FL.find(x["name"], st) for x in out}
         for x in FL.ahead(v, [st], today, 400):
             if x["id"] in have or x["kind"] == "remembrance": continue

@@ -211,7 +211,7 @@ def current(db: Session, u) -> dict | None:
     """Today's look of this person, for the frame of a post, the Glow list, RAJI and the ready words. None while the switch is off for them."""
     from .realtime import feature
     from . import config_resolver as R
-    if not feature(db, u, KEY): return None
+    if not feature(db, u, "festivalLooks"): return None
     camps = (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
     return for_config(db, pack(db), u, R.active_campaign(camps, R.zone_for("IN", R.zones(db), u.state or "")))["now"]
 
@@ -232,7 +232,7 @@ def ahead(v: dict, places: list[str], d: dt.date, n: int = 366, hide=()) -> list
 # ---------------------------------------------------------------- the person
 def _need(db: Session, u: M.User):
     from .realtime import feature
-    if not feature(db, u, KEY): raise HTTPException(404, "Not available")
+    if not feature(db, u, "festivalLooks"): raise HTTPException(404, "Not available")
 
 class Mine(BaseModel):
     noFestivals: bool | None = None; mode: str | None = Field(None, pattern="^(" + "|".join(MODES) + ")$"); one: str | None = Field(None, max_length=40); home: str | None = Field(None, max_length=2)
@@ -446,7 +446,7 @@ def admin_see(day: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$"), state: str = Que
 ASK = re.compile(r"\b(which|what|when|next|coming)\b.*\bfestivals?\b|\bfestivals?\b.*\b(next|coming|near)\b", re.I); CARD = re.compile(r"\bfestival (card|scene|greeting)\b", re.I)
 def raji_ask(db: Session, u: M.User, text: str) -> dict | None:
     from .realtime import feature
-    if not (CARD.search(text) or ASK.search(text)) or not feature(db, u, KEY): return None
+    if not (CARD.search(text) or ASK.search(text)) or not feature(db, u, "festivalLooks"): return None
     now = current(db, u)
     if CARD.search(text): return {"say": f"Here is the festival card{' for ' + now['name'] if now else ''}. You choose what to do with it.", "open": "Engines", "params": {"kind": "festivalScene"}} if feature(db, u, "festivalScene") else None
     p = mine(db, u.id); rows = [x for x in ahead(pack(db), [(u.state or "").upper(), *([p["home"]] if p.get("home") else [])], today(), hide=set(p.get("hide") or ())) if not x["hidden"]]

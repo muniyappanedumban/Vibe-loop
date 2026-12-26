@@ -1,16 +1,19 @@
 // The festival of the day on the two homes (features.festivalLooks, OFF): one greeting line in the state's own language, and once a day a light fall of petals or stars that ends by itself.
 // Never over typing, a call, payments or safety pages. A day of mourning keeps the original look: nothing of this is there. FestMark is the small drawing of empty lists: petals and rings of this festival's own count.
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Image, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle, Ellipse } from 'react-native-svg';
 import { t as $t, useConfig } from '../lib/config';
 import { lowEndNow } from '../lib/deviceClass';
 import { goTo, quiet } from '../lib/guard';
 import { useStillFor } from '../lib/motion';
+import { PLAIN } from '../lib/quietRules';
 import type { ThemeKey } from '../lib/layers';
 import { CC } from '../chat/theme';
 import { fallKey, festivalOf, mayFall, type Festival } from '../theme/festivalLook';
+import { festPic, wornFestival } from '../theme/festivalWear';
+import { isDark } from '../theme/appearance';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { FALL_MS, Theme } from './Theme';
@@ -26,6 +29,22 @@ export function FestArt({ f, size = 44 }: { f: Pick<Festival, 'colors' | 'pat'>;
   return <View accessible={false} importantForAccessibility="no-hide-descendants"><Svg width={size} height={size} viewBox="0 0 100 100"><Circle cx={50} cy={50} r={49} fill={f.colors[2] ?? '#FFF6E8'} />
     {Array.from({ length: rows }, (_, r) => { const out = 42 - r * (34 / rows); return Array.from({ length: count }, (_x, i) => <Ellipse key={`${r}-${i}`} cx={50} cy={50 - out + 8} rx={Math.max(1.6, (out * 2.1) / count)} ry={9 - r} fill={f.colors[r % 2]} opacity={r ? 0.85 : 1} transform={`rotate(${(360 / count) * (i + (r % 2 ? 0.5 : 0)) + turn} 50 50)`} />); })}
     <Circle cx={50} cy={50} r={6} fill={f.colors[2] ?? f.colors[1]} stroke={f.colors[0]} strokeWidth={2} /></Svg></View>;
+}
+/** The scene of a festival as a still picture; while it is not here yet, or could not come: nothing. */
+export function FestPic({ pic, style }: { pic?: string; style?: any }) {
+  const [bad, setBad] = useState(''); return pic && bad !== pic ? <Image source={{ uri: festPic(pic) }} style={style} resizeMode="cover" fadeDuration={0} onError={() => setBad(pic)} accessible={false} accessibilityIgnoresInvertColors /> : null;
+}
+/** The scene, very light, behind a page: so light that every word stays readable (backend test: .16 at night, .12 by day). It drifts once when the page opens, then stands still. Not on weak phones, and not on pages about money or safety. */
+export function FestBack({ side, page }: { side: 'glow' | 'hush'; page?: string }) {
+  const f = useFestival(), worn = f && wornFestival(side)?.id === f.id && !PLAIN.has((page ?? '').split('-')[0]) && !!f.pic && !lowEndNow(useConfig.getState().cfg), still = useStillFor('both.festival_theme_fall') || !f?.fall, [go] = useState(() => new Animated.Value(0));
+  useEffect(() => { if (!worn || still) return; const a = Animated.timing(go, { toValue: 1, duration: 9000, useNativeDriver: true }); a.start(); return () => a.stop(); }, [worn, still, go]);
+  return worn ? <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[StyleSheet.absoluteFill, { overflow: 'hidden', opacity: isDark(side === 'hush' ? 'chat' : 'social') ? 0.16 : 0.12, transform: [{ scale: still ? 1 : go.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }] }]}><FestPic pic={f!.pic} style={{ width: '100%', height: '100%' }} /></Animated.View> : null;
+}
+/** The opening page and the first pages before sign-in: the scene of the festival kept on this phone, standing still, with a shade for the words over it. */
+export function FestOpen({ words }: { words?: boolean }) {
+  const f = wornFestival(); if (!f?.pic) return null;
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}><FestPic pic={f.pic} style={{ width: '100%', height: '100%' }} /><View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,20,0.5)' }]} />
+    {words ? <Text style={{ position: 'absolute', left: 24, right: 24, bottom: 72, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '700' }}>{f.own ?? f.greet}</Text> : null}</View>;
 }
 /** One soft fall, once a day, then gone. */
 function Fall({ f }: { f: Festival }) {

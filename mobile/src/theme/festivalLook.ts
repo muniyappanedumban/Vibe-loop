@@ -4,7 +4,9 @@ import { contrast } from '../lib/contrast';
 /** One festival's theme, made and mended by the server (festival_looks.tokens): the app only puts it on. */
 export type Tones = Record<'bg' | 'card' | 'card2' | 'text' | 'soft' | 'main' | 'second' | 'line' | 'onMain', string>;
 export type Festival = { id: string; name: string; kind: string; colors: string[]; look: string[]; theme: { dark: Tones; light: Tones }; fall: string; art: string; pat: number[]; scene: string; frame: string; icon: string;
-  greet: string; own?: string; lang?: string; part?: string; main?: boolean; also?: string[]; startAt: number; endAt: number; hand?: boolean };
+  greet: string; own?: string; lang?: string; part?: string; /** the scene as a still picture, on our own server */ pic?: string; why?: Why; main?: boolean; also?: string[]; startAt: number; endAt: number; hand?: boolean };
+/** Why the app looks like this today: the kind of day, where its date was checked, and whether the moon may still move it. */
+export type Why = { cls: string; states: string[]; source?: string; moon?: boolean };
 export type Festivals = { now: Festival | null; next: Festival | null };
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const NAMES = ['bg', 'card', 'card2', 'text', 'soft', 'main', 'second', 'line', 'onMain'] as const;

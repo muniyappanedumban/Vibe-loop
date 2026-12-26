@@ -67,9 +67,9 @@ def festival_now(db: Session, state: str, now: int | None = None, u: M.User | No
     from . import config_resolver as R
     camps = (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
     if (c := R.active_campaign(camps, R.zone_for("IN", R.zones(db), state), now)) or not u: return c
-    from .festival_looks import KEY, live, pack, payload, today; from .realtime import feature      # no theme made by hand: the catalogue's festival of that state
-    v = pack(db); f = payload(v, live(v, state, today()), state, today()) if feature(db, u, KEY) is True else None
-    return {"key": f["id"], "name": f["name"], "startAt": f["startAt"], "endAt": f["endAt"]} if f and not f["calm"] else None
+    from .festival_looks import pack, person, today; from .realtime import feature      # no theme made by hand: the catalogue's festival of that state
+    f = person(pack(db), {}, state, today()) if feature(db, u, "festivalLooks") is True else None
+    return {"key": f["id"], "name": f["name"], "startAt": f["startAt"], "endAt": f["endAt"]} if f else None
 
 def festival_tag(c: dict) -> str: return re.sub(r"[^a-z0-9]", "", str(c.get("key", "")).lower())
 
@@ -158,7 +158,7 @@ def regional_calendar(state: str | None = Query(None, max_length=4), u: M.User =
     _on(db, u, "regionalCalendar"); st = _state(db, u, state)
     items = upcoming_festivals(db, st) if st else []
     from . import festival_looks as FL; from .realtime import feature
-    if st and feature(db, u, FL.KEY) is True:      # the catalogue's sure days of that state; one already there by hand is not told twice
+    if st and feature(db, u, "festivalLooks") is True:      # the catalogue's sure days of that state; one already there by hand is not told twice
         have = {FL.find(x["name"], st) for x in items}; day = lambda x: FL.ms(FL.dt.date.fromisoformat(x["date"]))
         items = sorted([*items, *({"key": x["id"], "name": x["name"], "startAt": day(x), "endAt": day(x) + FL.DAY, "now": day(x) <= M.now_ms()} for x in FL.ahead(FL.pack(db), [st], FL.today(), 90) if x["id"] not in have)], key=lambda x: x["startAt"])[:20]
     return {"state": st, "items": items}

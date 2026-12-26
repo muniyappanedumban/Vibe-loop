@@ -2,8 +2,8 @@
 // original colour preset (Vibe Lens, #133) plus three text lines placed as canvas text stickers (same as Memeforge).
 // No celebrity, film, deity-image or other-platform artwork is bundled — only colour washes and your words.
 import { t as $t } from '../lib/config';
-import React, { useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Platform, View, Text, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/UI';
 import { Media } from '../components/Lens';
@@ -13,6 +13,8 @@ import { uploadMedia } from '../lib/uploads';
 import { call, online } from '../lib/api';
 import { postOnce } from '../lib/postOnce';
 import { useAltOn } from '../components/AltTexts';
+import { useFestival } from '../components/FestivalDay';
+import { festPic } from '../theme/festivalWear';
 import { ALT_MAX } from '../lib/imageAlt';
 
 type Tpl = { key: string; name: string; lens: string; color: string; title: string; detail: string; interest: string };
@@ -36,9 +38,14 @@ export function PosterMaker({ navigation, route }: any) {
   const got: { title?: string; detail?: string; from?: string } | undefined = route?.params?.lines;   // Make from a link: the words the page showed, to change freely
   const [tpl, setTpl] = useState<Tpl>(TPLS[0]);
   const [photo, setPhoto] = useState<{ uri: string; mime: string; name: string } | null>(null);
-  const [title, setTitle] = useState((got?.title ?? TPLS[0].title).slice(0, MAX)); const [detail, setDetail] = useState((got ? got.detail ?? '' : TPLS[0].detail).slice(0, MAX)); const [from, setFrom] = useState((got?.from ?? '').slice(0, MAX));
+  const [title, setTitle] = useState((got?.title || TPLS[0].title).slice(0, MAX)); const [detail, setDetail] = useState((got ? got.detail ?? '' : TPLS[0].detail).slice(0, MAX)); const [from, setFrom] = useState((got?.from ?? '').slice(0, MAX));
   const altOn = useAltOn(); const [alt, setAlt] = useState('');
   const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const [emo, setEmo] = useState<string[]>([]);
+  // the drawn scene of a festival instead of a photo (features.festivalLooks, OFF): no colour wash over it
+  const fest = useFestival(), [scene, setScene] = useState(false);
+  const drawn = async (pic: string, words?: { title: string; detail: string }) => { try { let uri = festPic(pic); if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); const r = await F.downloadAsync(uri, `${F.cacheDirectory}fest-${pic.split('/').pop()}`); if (r.status !== 200) throw new Error(); uri = r.uri; } setPhoto({ uri, mime: 'image/webp', name: 'festival.webp' }); setScene(true); if (words) { setTitle(words.title.slice(0, MAX)); setDetail(words.detail.slice(0, MAX)); } } catch { show($t('app.screens.PosterMaker.no_scene', 'The picture did not come. Try again.'), 'err'); } };
+  useEffect(() => { if (route?.params?.scene) void drawn(route.params.scene); }, []);
+  const lens = scene ? '' : tpl.lens;
   // switching template only replaces text you haven't changed yourself
   const choose = (t: Tpl) => { if (title === tpl.title) setTitle(t.title); if (detail === tpl.detail) setDetail(t.detail); setTpl(t); setEmo([]); };
   const stickers: CanvasSticker[] = [
@@ -47,12 +54,12 @@ export function PosterMaker({ navigation, route }: any) {
     ...(from.trim() ? [{ kind: 'text' as const, value: from.trim(), x: 0.5, y: 0.93, scale: 0.6, color: tpl.color }] : []),
     ...emo.map((e, i) => ({ kind: 'emoji' as const, value: e, x: SPOTS[i][0], y: SPOTS[i][1], scale: 1.6 })),
   ];
-  const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) setPhoto({ uri: m.uri, mime: m.mime, name: m.name }); } catch (e: any) { show(e.message, 'err'); } };
+  const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) { setPhoto({ uri: m.uri, mime: m.mime, name: m.name }); setScene(false); } } catch (e: any) { show(e.message, 'err'); } };
   const post = async () => {
     if (!photo) return; setBusy(true);
     try {
       const up = await uploadMedia(photo.uri, photo.mime, photo.name);
-      await postOnce({ kind: 'photo', text: [title, detail, from].filter(x => x.trim()).join(' · ').slice(0, 200), mediaUrl: up.url, ...(altOn && alt.trim() ? { media: [{ url: up.url, alt: alt.trim() }] } : {}), lens: tpl.lens, mood: 'Happy', interest: tpl.interest }, `poster ${tpl.key} ${photo.uri} ${title} ${detail} ${from}`, p => call('PUT', `/posts/${p.id}/canvas`, { stickers }));
+      await postOnce({ kind: 'photo', text: [title, detail, from].filter(x => x.trim()).join(' · ').slice(0, 200), mediaUrl: up.url, ...(altOn && alt.trim() ? { media: [{ url: up.url, alt: alt.trim() }] } : {}), ...(lens ? { lens } : {}), mood: 'Happy', interest: tpl.interest }, `poster ${tpl.key} ${photo.uri} ${title} ${detail} ${from}`, p => call('PUT', `/posts/${p.id}/canvas`, { stickers }));
       show('Poster posted'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
@@ -66,11 +73,12 @@ export function PosterMaker({ navigation, route }: any) {
         {(FEST[tpl.key] ?? []).map(e => <Chip key={e} label={e} active={emo.includes(e)} onPress={() => setEmo(x => (x.includes(e) ? x.filter(y => y !== e) : x.length < 6 ? [...x, e] : x))} />)}
       </ScrollView>
       <Card style={{ padding: 0, overflow: 'hidden' }} onPress={photo ? undefined : pick}>
-        <Media uri={photo?.uri} hue={30} lens={tpl.lens} h={420}>
+        <Media uri={photo?.uri} hue={30} lens={lens} h={420}>
           <CanvasText stickers={stickers} />
           {!photo ? <View style={{ position: 'absolute', left: 0, right: 0, top: '45%', alignItems: 'center' }}><Text style={[T.h3, { color: '#fff' }]}>{$t("app.screens.PosterMaker.tap_to_pick_your_photo", "Tap to pick your photo")}</Text></View> : null}
         </Media>
       </Card>
+      {fest?.pic && !scene ? <Btn small kind="ghost" icon="spark" title={$t('app.screens.PosterMaker.festival_scene', "Use today's festival picture")} style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => void drawn(fest.pic!, { title: fest.own ?? fest.greet, detail: fest.own ? fest.greet : fest.name })} /> : null}
       {photo ? <Btn small kind="ghost" title={$t("app.screens.PosterMaker.change_photo", "Change photo")} icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
       <Field label={`Headline (${title.length}/${MAX})`} value={title} onChangeText={v => setTitle(v.slice(0, MAX))} />
       <Field label={`Details — date, time or place (${detail.length}/${MAX})`} value={detail} onChangeText={v => setDetail(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.sat_12_nov_7_pm_our_home", "Sat 12 Nov · 7 pm · Our home")} />
