@@ -414,6 +414,26 @@ export const LIVE = {
     "by": 100
    }
   ]
+ },
+ "festivalScene": {
+  "id": "fest",
+  "own": [
+   {
+    "s": "festivalDrawSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "festivalNameOn",
+    "c": "nm",
+    "t": "bool",
+    "def": true
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

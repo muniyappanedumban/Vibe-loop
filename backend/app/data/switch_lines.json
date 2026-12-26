@@ -6260,5 +6260,7 @@
   "weekAura": {"name": "Your week as a glow", "line": "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."},
   "livingTicket": {"name": "Shiny travel keepsake", "line": "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."},
   "voiceSculpture": {"name": "Voice note as a shape", "line": "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."},
-  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."}
+  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."},
+  "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
+  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."}
 }

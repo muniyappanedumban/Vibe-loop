@@ -40,7 +40,15 @@ def text(out, s):
 
 # Alternate app icons keep their own colours (sampled from the earlier files); only the mark changes.
 ALT = {"night": ("#0E1838", "#0E1838"), "sunrise": ("#FF8B3D", "#FFC83D"), "pongal": ("#327E32", "#F5A725"), "holi": ("#D71B61", "#8F24A9"), "eid": ("#016A5D", "#25A599"),
-       "onam": ("#AF6A01", "#317D31"), "diwali": ("#6D1D97", "#FC8D03"), "christmas": ("#C52828", "#8F1B1B"), "monsoon": ("#0F5A5A", "#3AF3F3")}
+       "onam": ("#AF6A01", "#317D31"), "diwali": ("#6D1D97", "#FC8D03"), "christmas": ("#C52828", "#8F1B1B"), "monsoon": ("#0F5A5A", "#3AF3F3"),
+       # festivals of the states (26 Dec): the first two colours of each in backend/app/data/festivals.json
+       "baisakhi": ("#A14F00", "#5E6B12"), "bathukamma": ("#A3195B", "#A65A00"), "bihu": ("#A3271E", "#5E6B12"), "chapcharkut": ("#A3271E", "#1F6B3A"), "chhath": ("#A84500",
+       "#1E5AA8"), "durgapuja": ("#8E1B4B", "#C62828"), "easter": ("#7A4FB0", "#986800"), "ganeshchaturthi": ("#AD3E09", "#A3271E"), "gangaur": ("#B0243C", "#8F6500"),
+       "gudipadwa": ("#A14F00", "#A3195B"), "gurpurab": ("#975200", "#1E4E8C"), "harela": ("#1F6B3A", "#8F6500"), "hornbill": ("#8E1B1B", "#3F3A34"), "karthigai": ("#9C4A00",
+       "#6B2FB3"), "lohri": ("#A33B00", "#8F6500"), "losar": ("#A3271E", "#1E5AA8"), "lotus": ("#8A5A00", "#4F6D8F"), "navratri": ("#A3195B", "#B34A00"), "newyear": ("#5B3FD6",
+       "#986800"), "nuakhai": ("#7A5200", "#1F6B3A"), "poilaboishakh": ("#B3202C", "#D65A1E"), "puthandu": ("#8A5A00", "#A3271E"), "raja": ("#A3195B", "#1F6B3A"), "rajyotsava":
+       ("#A3271E", "#8F6500"), "rakhi": ("#B0243C", "#926D00"), "rathyatra": ("#A3271C", "#8A5A00"), "sankranti": ("#8F4A00", "#7A3E12"), "sarhul": ("#1F6B3A", "#A3271E"),
+       "teej": ("#1F6B3A", "#A3195B"), "tricolour": ("#A74900", "#138808"), "ugadi": ("#A3271E", "#557F26"), "vishu": ("#806000", "#A3271E"), "wangala": ("#A33B00", "#1F6B3A")}
 
 def main():
     text("brand/loopvib-mark.svg", gradient_mark()); text("brand/loopvib-icon.svg", tile()); text("brand/loopvib-mark-one-colour.svg", bare(0.95, "#0E1C44"))

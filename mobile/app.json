@@ -189,6 +189,270 @@
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
               "backgroundColor": "#2F6BFF"
             }
+          },
+          {
+            "name": "Baisakhi",
+            "ios": "./assets/icon-baisakhi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A14F00"
+            }
+          },
+          {
+            "name": "Bathukamma",
+            "ios": "./assets/icon-bathukamma.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3195B"
+            }
+          },
+          {
+            "name": "Bihu",
+            "ios": "./assets/icon-bihu.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3271E"
+            }
+          },
+          {
+            "name": "ChapcharKut",
+            "ios": "./assets/icon-chapcharkut.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3271E"
+            }
+          },
+          {
+            "name": "Chhath",
+            "ios": "./assets/icon-chhath.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A84500"
+            }
+          },
+          {
+            "name": "DurgaPuja",
+            "ios": "./assets/icon-durgapuja.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#8E1B4B"
+            }
+          },
+          {
+            "name": "Easter",
+            "ios": "./assets/icon-easter.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#7A4FB0"
+            }
+          },
+          {
+            "name": "GaneshChaturthi",
+            "ios": "./assets/icon-ganeshchaturthi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#AD3E09"
+            }
+          },
+          {
+            "name": "Gangaur",
+            "ios": "./assets/icon-gangaur.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#B0243C"
+            }
+          },
+          {
+            "name": "GudiPadwa",
+            "ios": "./assets/icon-gudipadwa.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A14F00"
+            }
+          },
+          {
+            "name": "Gurpurab",
+            "ios": "./assets/icon-gurpurab.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#975200"
+            }
+          },
+          {
+            "name": "Harela",
+            "ios": "./assets/icon-harela.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#1F6B3A"
+            }
+          },
+          {
+            "name": "Hornbill",
+            "ios": "./assets/icon-hornbill.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#8E1B1B"
+            }
+          },
+          {
+            "name": "Karthigai",
+            "ios": "./assets/icon-karthigai.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#9C4A00"
+            }
+          },
+          {
+            "name": "Lohri",
+            "ios": "./assets/icon-lohri.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A33B00"
+            }
+          },
+          {
+            "name": "Losar",
+            "ios": "./assets/icon-losar.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3271E"
+            }
+          },
+          {
+            "name": "Lotus",
+            "ios": "./assets/icon-lotus.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#8A5A00"
+            }
+          },
+          {
+            "name": "Navratri",
+            "ios": "./assets/icon-navratri.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3195B"
+            }
+          },
+          {
+            "name": "NewYear",
+            "ios": "./assets/icon-newyear.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#5B3FD6"
+            }
+          },
+          {
+            "name": "Nuakhai",
+            "ios": "./assets/icon-nuakhai.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#7A5200"
+            }
+          },
+          {
+            "name": "PoilaBoishakh",
+            "ios": "./assets/icon-poilaboishakh.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#B3202C"
+            }
+          },
+          {
+            "name": "Puthandu",
+            "ios": "./assets/icon-puthandu.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#8A5A00"
+            }
+          },
+          {
+            "name": "Raja",
+            "ios": "./assets/icon-raja.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3195B"
+            }
+          },
+          {
+            "name": "Rajyotsava",
+            "ios": "./assets/icon-rajyotsava.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3271E"
+            }
+          },
+          {
+            "name": "Rakhi",
+            "ios": "./assets/icon-rakhi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#B0243C"
+            }
+          },
+          {
+            "name": "RathYatra",
+            "ios": "./assets/icon-rathyatra.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3271C"
+            }
+          },
+          {
+            "name": "Sankranti",
+            "ios": "./assets/icon-sankranti.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#8F4A00"
+            }
+          },
+          {
+            "name": "Sarhul",
+            "ios": "./assets/icon-sarhul.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#1F6B3A"
+            }
+          },
+          {
+            "name": "Teej",
+            "ios": "./assets/icon-teej.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#1F6B3A"
+            }
+          },
+          {
+            "name": "Tricolour",
+            "ios": "./assets/icon-tricolour.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A74900"
+            }
+          },
+          {
+            "name": "Ugadi",
+            "ios": "./assets/icon-ugadi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A3271E"
+            }
+          },
+          {
+            "name": "Vishu",
+            "ios": "./assets/icon-vishu.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#806000"
+            }
+          },
+          {
+            "name": "Wangala",
+            "ios": "./assets/icon-wangala.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#A33B00"
+            }
           }
         ]
       ]

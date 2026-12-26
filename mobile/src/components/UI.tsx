@@ -405,6 +405,7 @@ export function useToast() {
 
 /** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */
 /** R166: a state's VibeMark, only when staff published art for it while VibeMarks is on; otherwise nothing at all (today's look). */
+const FestMark = ({ children, size }: { children: React.ReactNode; size?: number }) => { const { FestMark: M } = require('./FestivalDay'); return <M size={size}>{children}</M>; };
 const StateMark = ({ id }: { id: string }) => { const { MarkOr } = require('./Mark'); return <MarkOr id={id} size={40}>{null}</MarkOr>; };
 export function LoadState({ loading, err, onRetry, empty, offline, mark, action, onAction }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean;
   /** R166: the VL_STATE_* mark for this screen's empty state (e.g. VL_STATE_NO_MESSAGES) */ mark?: string;
@@ -416,7 +417,7 @@ export function LoadState({ loading, err, onRetry, empty, offline, mark, action,
   const emptyBody = empty ? (sky
     ? <View style={{ alignItems: 'center', paddingVertical: sky.space.xl, paddingHorizontal: sky.space.l }}>
         {mark ? <StateMark id={mark} /> : null}
-        <View style={{ width: 56, height: 56, borderRadius: sky.radius.tile, backgroundColor: sky.c.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: sky.space.m }}><Icon name="spark" size={24} color={sky.c.inkSoft} /></View>
+        <View style={{ width: 56, height: 56, borderRadius: sky.radius.tile, backgroundColor: sky.c.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: sky.space.m }}><FestMark size={44}><Icon name="spark" size={24} color={sky.c.inkSoft} /></FestMark></View>
         <Text style={[T.small, { textAlign: 'center' }]}>{empty}</Text>
         <Tagline place="empty" style={{ textAlign: 'center', marginTop: sky.space.s }} />
         {next}

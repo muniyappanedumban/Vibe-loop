@@ -396,6 +396,9 @@ Object.assign(ADDON_SCREENS, { Passkeys });
 import { AppPin } from '../AppPin';
 Object.assign(ADDON_SCREENS, { AppPin });
 import { LOCAL_ROUTE } from '../../lib/gameRoutes';
+// Festivals of the states: the coming days, cards, words and one's own choice (festivalLooks, OFF)
+import { FestivalDays } from '../FestivalDays';
+Object.assign(ADDON_SCREENS, { FestivalDays });
 import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
 for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);
 

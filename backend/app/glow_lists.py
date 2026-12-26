@@ -63,10 +63,13 @@ def _show(db: Session, u: M.User, ids: list[str], n: int = PAGE) -> list[dict]:
 
 def _tags(p: M.Post) -> set[str]: return {str(t).strip().lstrip("#").lower() for t in (p.tags or []) if isinstance(t, str)}
 
-def festival_now(db: Session, state: str, now: int | None = None) -> dict | None:
+def festival_now(db: Session, state: str, now: int | None = None, u: M.User | None = None) -> dict | None:
     from . import config_resolver as R
     camps = (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
-    return R.active_campaign(camps, R.zone_for("IN", R.zones(db), state), now)
+    if (c := R.active_campaign(camps, R.zone_for("IN", R.zones(db), state), now)) or not u: return c
+    from .festival_looks import KEY, live, pack, payload, today; from .realtime import feature      # no theme made by hand: the catalogue's festival of that state
+    v = pack(db); f = payload(v, live(v, state, today()), state, today()) if feature(db, u, KEY) is True else None
+    return {"key": f["id"], "name": f["name"], "startAt": f["startAt"], "endAt": f["endAt"]} if f and not f["calm"] else None
 
 def festival_tag(c: dict) -> str: return re.sub(r"[^a-z0-9]", "", str(c.get("key", "")).lower())
 
@@ -74,7 +77,7 @@ def festival_tag(c: dict) -> str: return re.sub(r"[^a-z0-9]", "", str(c.get("key
 def festival(state: str | None = Query(None, max_length=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "festivalFlow"); st = _state(db, u, state)
     if not st: return {"state": None, "festival": None, "items": [], "note": "Pick a state"}
-    c = festival_now(db, st)
+    c = festival_now(db, st, u=u)
     if not c: return {"state": st, "festival": None, "items": []}
     from .routes_search2 import tag_posts
     tag = festival_tag(c); local = top_posts(db, 72, st, 50)
@@ -153,7 +156,12 @@ def upcoming_festivals(db: Session, state: str, now: int | None = None, days: in
 @router.get("/glow/calendar")
 def regional_calendar(state: str | None = Query(None, max_length=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "regionalCalendar"); st = _state(db, u, state)
-    return {"state": st, "items": upcoming_festivals(db, st) if st else []}
+    items = upcoming_festivals(db, st) if st else []
+    from . import festival_looks as FL; from .realtime import feature
+    if st and feature(db, u, FL.KEY) is True:      # the catalogue's sure days of that state; one already there by hand is not told twice
+        have = {FL.find(x["name"], st) for x in items}; day = lambda x: FL.ms(FL.dt.date.fromisoformat(x["date"]))
+        items = sorted([*items, *({"key": x["id"], "name": x["name"], "startAt": day(x), "endAt": day(x) + FL.DAY, "now": day(x) <= M.now_ms()} for x in FL.ahead(FL.pack(db), [st], FL.today(), 90) if x["id"] not in have)], key=lambda x: x["startAt"])[:20]
+    return {"state": st, "items": items}
 
 
 

@@ -17,13 +17,13 @@ const day = (d: string) => date(new Date(d + 'T00:00:00+05:30'), { day: 'numeric
 
 /** Hush home: today's festival, the next ones, and the state's exam weeks. */
 export function SeasonCard() {
-  const f1 = useFeature('festivalCalendar'), f2 = useFeature('examMode'); const on = f1 || f2; const [s, setS] = useState<Season | null>(null);
+  const f1 = useFeature('festivalCalendar'), f2 = useFeature('examMode'), looks = useFeature('festivalLooks'); const on = f1 || f2; const [s, setS] = useState<Season | null>(null);
   useEffect(() => { if (on) call<Season>('GET', '/me/season').then(setS).catch(() => setS(null)); }, [on]);
   if (!on || !s || (!s.festivals?.length && !s.exam)) return null;
   const now = s.festivals?.find(f => f.today); const next = (s.festivals ?? []).filter(f => !f.today).slice(0, 2);
   const hide = (k: 'noFestivals' | 'noExam') => call<Season>('PUT', '/me/season', { [k]: true }).then(() => call<Season>('GET', '/me/season')).then(setS).catch((e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err'));
   return <CCard style={{ marginBottom: 12, gap: 6 }}>
-    {now ? <Text style={ct.h3}>{$t('app.chat.NextParts.happy', 'Happy {name}!').replace('{name}', now.name)}</Text> : null}
+    {now && !looks ? <Text style={ct.h3}>{$t('app.chat.NextParts.happy', 'Happy {name}!').replace('{name}', now.name)}</Text> : null}
     {next.length ? <Text style={ct.small}>{$t('app.chat.NextParts.coming', 'Coming up')}: {next.map(f => `${f.name} · ${day(f.date)}`).join('  ·  ')}</Text> : null}
     {s.exam ? <Text style={ct.small}>{$t('app.chat.NextParts.exam', 'Exam weeks in your state until {d}. Good luck!').replace('{d}', day(s.exam.until))}{s.exam.label ? ` (${s.exam.label})` : ''}</Text> : null}
     <View style={{ flexDirection: 'row', gap: 8 }}>

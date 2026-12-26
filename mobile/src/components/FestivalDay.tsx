@@ -1,0 +1,50 @@
+// The festival of the day on the two homes (features.festivalLooks, OFF): one greeting line in the state's own language, and once a day a light fall of petals or stars that ends by itself.
+// Never over typing, a call, payments or safety pages; a day of remembrance has the words alone. FestMark is the small drawing of empty lists: petals and rings of this festival's own count.
+import React, { useEffect, useState } from 'react';
+import { Keyboard, Platform, Pressable, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Svg, { Circle, Ellipse } from 'react-native-svg';
+import { t as $t, useConfig } from '../lib/config';
+import { lowEndNow } from '../lib/deviceClass';
+import { goTo, quiet } from '../lib/guard';
+import { useStillFor } from '../lib/motion';
+import type { ThemeKey } from '../lib/layers';
+import { CC } from '../chat/theme';
+import { fallKey, festivalOf, mayFall, type Festival } from '../theme/festivalLook';
+import { C, S, T } from '../theme/tokens';
+import { Icon } from './Icon';
+import { FALL_MS, Theme } from './Theme';
+const K = 'app.components.FestivalDay.', SEEN = 'vl.festival.seen';
+export const useFestival = (): Festival | null => useConfig(s => festivalOf(s.cfg));
+
+/** The festival's own small pattern. On pages about money, safety or sign-in, and on any other day: what was there before. */
+export function FestMark({ size = 44, children }: { size?: number; children: React.ReactNode }) {
+  const f = useFestival(); return f && !quiet() ? <FestArt f={f} size={size} /> : <>{children}</>;
+}
+export function FestArt({ f, size = 44 }: { f: Pick<Festival, 'colors' | 'pat'>; size?: number }) {
+  const [n = 8, rings = 2, turn = 0] = f.pat ?? [], count = Math.max(4, Math.min(24, n)), rows = Math.max(1, Math.min(4, rings));
+  return <View accessible={false} importantForAccessibility="no-hide-descendants"><Svg width={size} height={size} viewBox="0 0 100 100"><Circle cx={50} cy={50} r={49} fill={f.colors[2] ?? '#FFF6E8'} />
+    {Array.from({ length: rows }, (_, r) => { const out = 42 - r * (34 / rows); return Array.from({ length: count }, (_x, i) => <Ellipse key={`${r}-${i}`} cx={50} cy={50 - out + 8} rx={Math.max(1.6, (out * 2.1) / count)} ry={9 - r} fill={f.colors[r % 2]} opacity={r ? 0.85 : 1} transform={`rotate(${(360 / count) * (i + (r % 2 ? 0.5 : 0)) + turn} 50 50)`} />); })}
+    <Circle cx={50} cy={50} r={6} fill={f.colors[2] ?? f.colors[1]} stroke={f.colors[0]} strokeWidth={2} /></Svg></View>;
+}
+/** One soft fall, once a day, then gone. */
+function Fall({ f }: { f: Festival }) {
+  const still = useStillFor('both.festival_theme_fall'), [on, setOn] = useState(false);
+  useEffect(() => { let live = true, off: ReturnType<typeof setTimeout> | undefined; AsyncStorage.getItem(SEEN).then(seen => {
+    if (!live || !mayFall(f, { seen, still, low: false, weak: lowEndNow(useConfig.getState().cfg), quiet: quiet() || Keyboard.isVisible?.() === true })) return;
+    AsyncStorage.setItem(SEEN, fallKey(f)).catch(() => {}); setOn(true); off = setTimeout(() => setOn(false), FALL_MS);
+  }).catch(() => {}); return () => { live = false; if (off) clearTimeout(off); }; }, [f.id, still]);
+  return on && !still ? <View pointerEvents="none" style={{ position: 'absolute', top: -80, left: 0, right: 0, height: 380, zIndex: 5 }}><Theme theme={f.fall as ThemeKey} /></View> : null;
+}
+export function FestivalDay({ side }: { side: 'glow' | 'hush' }) {
+  const f = useFestival(); if (!f) return null;
+  const P = side === 'hush' ? CC : C, first = f.own ?? f.greet;
+  return <View style={{ marginBottom: S.sm, zIndex: 1 }}>
+    <Pressable onPress={() => goTo('FestivalDays')} accessibilityRole="button" accessibilityLabel={`${first}. ${f.name}`} accessibilityHint={$t(K + 'hint', 'Opens the coming festivals')} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingHorizontal: S.md, paddingVertical: 6, borderRadius: 14, backgroundColor: P.surface, borderWidth: Platform.OS === 'web' ? 1 : 0.5, borderColor: P.line }}>
+      <FestArt f={f} size={30} />
+      <View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { color: P.ink, fontWeight: '700' }]}>{first}</Text>{f.own || f.part || first !== f.name ? <Text style={[T.tiny, { color: P.inkSoft }]}>{f.part ? `${f.name} · ${f.part}` : f.name}</Text> : null}</View>
+      <Icon name="chevron" size={16} color={P.inkSoft} />
+    </Pressable>
+    <Fall f={f} />
+  </View>;
+}

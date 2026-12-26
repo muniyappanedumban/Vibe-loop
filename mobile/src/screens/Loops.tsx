@@ -78,12 +78,13 @@ export function LoopsScreen({ navigation }: any) {
   );
 }
 
+import { festivalOf } from '../theme/festivalLook';
 import { BASE_TEMPLATES, loopTemplates } from '../lib/loopSeasonal';
 export function NewLoop({ navigation, route }: any) {
   const create = useStore(s => s.createLoop);
   const [title, setTitle] = useState('');
-  const seasonOn = useConfig(s => (s.cfg.features as any)?.loopSeasonal === true); const fest = useConfig(s => (s.cfg as any).themeCampaign?.name as string | undefined);
-  const festEnd = useConfig(s => (s.cfg as any).themeCampaign?.endAt as number | undefined);
+  const seasonOn = useConfig(s => (s.cfg.features as any)?.loopSeasonal === true); const fest = useConfig(s => (s.cfg as any).themeCampaign?.name ?? festivalOf(s.cfg)?.name as string | undefined);
+  const festEnd = useConfig(s => (s.cfg as any).themeCampaign?.endAt ?? festivalOf(s.cfg)?.endAt as number | undefined);
   const TEMPLATES = React.useMemo(() => loopTemplates({ loopSeasonal: seasonOn }, fest ? { name: fest, endAt: festEnd } : null), [seasonOn, fest, festEnd]);   // L1610: a festival template while the admin's festival theme is live
   const [tpl, setTpl] = useState(() => (TEMPLATES.includes(route?.params?.template) ? route.params.template : BASE_TEMPLATES[0])   /* the festival one is offered first, never chosen for you */);  // PRD-084: Create → Style presets
   const [size, setSize] = useState(20);

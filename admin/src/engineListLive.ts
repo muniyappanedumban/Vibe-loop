@@ -30,4 +30,5 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "weekAura", "n": 0, "needs": ["weekRecap"], "own": []},
     {"k": "livingTicket", "n": 0, "needs": ["travel", "travelTickets"], "own": ["ticketLook"]},
     {"k": "voiceSculpture", "n": 0, "needs": ["voiceLooks"], "own": ["sculptTurn"]},
-    {"k": "photoTunnel", "n": 0, "needs": [], "own": ["tunnelDrift"]}]]];
+    {"k": "photoTunnel", "n": 0, "needs": [], "own": ["tunnelDrift"]},
+    {"k": "festivalScene", "n": 0, "needs": ["festivalLooks"], "own": ["festivalDrawSpeed", "festivalNameOn"]}]]];
