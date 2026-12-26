@@ -50,7 +50,7 @@ def friends(*ids):
 
 # ---------------------------------------------------------------- the list
 def test_21_all_off_and_registered():
-    assert [i[0] for i in I.IDEAS] == list(range(1, 22)) and len(set(I.NEW_KEYS)) == 33      # 21 + the 5 linked apps + sharing: shareApps and its 6 (vibeloop2, 26 Dec)
+    assert [i[0] for i in I.IDEAS] == list(range(1, 22)) and len(set(I.NEW_KEYS)) == 36      # 21 + the 5 linked apps + sharing: shareApps and its 9 (vibeloop2, 26 Dec)
     for k in I.NEW_KEYS:
         assert BASE["features"][k] is False, k
         assert META[k][1] == ("vibeloop2" if k.startswith("share") else "vibeloop4") and all(n in BASE["features"] or n in META for n in META[k][3]), k
