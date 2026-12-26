@@ -2,17 +2,61 @@
 // once; the wipe grid, the letters and the magic words follow their rules; the rain is capped; quotes are cut.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync as readText } from 'node:fs';      // named so: these tests read $t calls and moodSet as written (the strings sweep would wrap plain file reads in untr)
-import { askMagic, askRain, cellAt, chatQuake, clearedShare, excerpt, FRESH_MS, fxForget, fxFresh, fxWords, isOpened, LETTER_MAX, magicMatch, magicOnce, onMagic, onOpened, onQuake, onRain, onShake, openHushed, rainRoom, shakeMsg, steady, wipe } from '../src/lib/sendFxRule';
+import { askMagic, askRain, cellAt, chatQuake, clearedShare, excerpt, forgetOpened, fxClose, fxForget, fxShouldPlay, fxTrack, fxWords, isOpened, LETTER_MAX, loadOpened, magicMatch, magicOnce, onMagic, onOpened, onQuake, onRain, onReplay, onShake, OPENED_MAX, openedHere, openedIds, openHushed, rainRoom, replayFx, shakeMsg, steady, wipe } from '../src/lib/sendFxRule';
 import { EFFECTS, EFFECT_IDS, FX_GROUPS, FX_TEXT, HIDE_FX, ICONS, isHideFx, PHONE_RAIN_MAX, readToken } from '../src/lib/moodSet';
 
-test('an effect plays once, on a message that just arrived; never again on scroll or redraw', () => {
-  fxForget(); const now = 1_000_000;
-  assert.equal(fxFresh('m1', now - 1000, now), true);
-  assert.equal(fxFresh('m1', now - 1000, now), false);                   // drawn again: no replay
-  assert.equal(fxFresh('m2', now - FRESH_MS - 1, now), false);           // an old message (opening the chat later)
-  assert.equal(fxFresh('m2', now, now), false);                          // ...stays done for good
-  assert.equal(fxFresh('m3', now + 5000, now), true);                    // the server's clock a little ahead
-  assert.equal(fxFresh('', now, now), false);
+type M = { id: string; from: string; fx?: string };
+const would = (m: M) => !!m.fx;
+const L = (...ids: string[]): M[] => ids.map(x => { const [id, fx] = x.split(':'); return { id, from: id.startsWith('me') ? 'me' : 'them', fx }; });
+test('opening a chat: only the newest unread message with an effect plays; the others and the read ones stay still', () => {
+  fxForget();
+  const list = L('a1:pop', 'a2', 'u1:slam', 'u2:ember', 'me1:pop', 'u3', 'u4:ripple', 'u5');
+  fxTrack('c1', list, 'u1', would);
+  assert.deepEqual(list.map(m => fxShouldPlay(m.id)), [false, false, false, false, false, false, true, false]);
+  assert.equal(fxShouldPlay('u4'), false);                                          // drawn again: no replay
+  fxForget(); fxTrack('c1', L('a1:pop', 'u1:slam', 'me1:pop'), 'u1', would);        // my own newer message is not "unread"
+  assert.equal(fxShouldPlay('me1'), false); assert.equal(fxShouldPlay('u1'), true);
+  fxForget(); fxTrack('c1', L('a1:pop', 'a2:slam'), null, would);                   // nothing unread: nothing plays
+  assert.equal(fxShouldPlay('a1'), false); assert.equal(fxShouldPlay('a2'), false);
+});
+test('while the chat is open: what arrives or is sent plays once; a burst plays its newest; older pages, redraws and opening again never replay', () => {
+  fxForget();
+  const open = L('a1:pop', 'a2');
+  fxTrack('c1', open, null, would);
+  fxTrack('c1', [...open, ...L('n1:slam')], undefined, would);                        // arrived while open
+  assert.equal(fxShouldPlay('n1'), true); assert.equal(fxShouldPlay('n1'), false);
+  fxTrack('c1', [...open, ...L('n1:slam', 'me2:pop')], undefined, would);             // I sent one
+  assert.equal(fxShouldPlay('me2'), true);
+  fxTrack('c1', [...open, ...L('n1:slam', 'me2:pop', 'b1:pop', 'b2:ember', 'b3')], undefined, would);   // a burst after a reconnect
+  assert.deepEqual(['b1', 'b2', 'b3'].map(fxShouldPlay), [false, true, false]);
+  fxTrack('c1', [...L('o1:pop', 'o2:slam'), ...open, ...L('n1:slam', 'me2:pop', 'b1:pop', 'b2:ember', 'b3')], undefined, would);   // scrolled back: an older page
+  assert.equal(fxShouldPlay('o1'), false); assert.equal(fxShouldPlay('o2'), false);
+  const pend = [...open, ...L('me3:pop')]; fxTrack('c1', pend, undefined, would); fxShouldPlay('me3');
+  fxTrack('c1', [...open, ...L('n9:ripple', 'me3:pop')], undefined, would);           // arrives above my message still waiting to go
+  assert.equal(fxShouldPlay('n9'), true);
+  fxClose('c1'); fxTrack('c1', [...open, ...L('n1:slam', 'n9:ripple', 'z1:pop')], null, would);   // opened again: nothing replays
+  assert.equal(fxShouldPlay('z1'), false); assert.equal(fxShouldPlay('n1'), false);
+  assert.equal(fxShouldPlay('peek-pop-1'), true); assert.equal(fxShouldPlay('peek-pop-1'), false);   // a preview or the magic stage: once
+  assert.equal(fxShouldPlay(''), false);
+});
+test('magic words follow the same rule: the predicate decides what would play', () => {
+  fxForget(); const magic = (m: M) => !!m.fx || m.id === 'w2';
+  fxTrack('c2', L('w1', 'w2', 'w3'), 'w1', magic);
+  assert.deepEqual(['w1', 'w2', 'w3'].map(fxShouldPlay), [false, true, false]);
+});
+test('"Play the effect again" reaches the bubble that holds the message', () => {
+  const got: string[] = []; const off = onReplay(id => got.push(id)); replayFx('m7'); off(); replayFx('m8');
+  assert.deepEqual(got, ['m7']);
+});
+test('opened stays opened: the newest 500 ids, read back before anything opened since, gone for another account', () => {
+  forgetOpened(); openHushed('late');
+  loadOpened(['old1', 'old2', 42, '', 'late', 'x'.repeat(81)]);
+  assert.deepEqual(openedIds(), ['old1', 'old2', 'late']);
+  assert.equal(openedHere('late'), true); assert.equal(openedHere('old1'), false);      // read back: opened, but not just now (no magic word replays)
+  for (let k = 0; k < OPENED_MAX + 20; k++) openHushed(`h${k}`);
+  assert.equal(openedIds().length, OPENED_MAX); assert.equal(isOpened('old1'), false); assert.equal(isOpened(`h${OPENED_MAX + 19}`), true);
+  let n = 0; const off = onOpened(() => { n++; }); forgetOpened(); off();
+  assert.equal(n, 1); assert.deepEqual(openedIds(), []); assert.equal(isOpened('late'), false);
 });
 
 test('ONE list of 37 effects in three groups; renamed ids, names, pictures and timings', () => {

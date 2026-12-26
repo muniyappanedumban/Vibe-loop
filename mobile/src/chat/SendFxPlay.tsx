@@ -9,11 +9,12 @@ import React, { createContext, useContext } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import { vfs } from '../theme/tokens';
+import { t as $t } from '../lib/config';
 import { isBig, type EffectId } from '../lib/moodSet';
 import { useSendFxOn } from '../lib/moodGates';
 import { fxWords, steady, type FxUnit } from '../lib/sendFxRule';
 import { MoodEmoji } from '../components/MoodEmoji';
-import { HideVeil, useHushed } from './SendFxHide';
+import { HideVeil, useHideFx, useHushed } from './SendFxHide';
 
 export type Play = EffectId | 'jump';
 /** What the bubble around a text is playing now (SendFx provides it; FxText reads it). */
@@ -185,10 +186,11 @@ export function Letters({ p, v, lines, ink, size, line, w }: { p: Play; v: Anima
 
 /** A text message's words inside its bubble: hidden under a veil (hide group), played as letters or words while a letter effect plays, or as
  *  they always are. The real words stay underneath (kept for size, read out by screen readers) while the letters play over them. */
-export function FxText({ fx, id, text, ink, scale = 1, children }: { fx?: string | null; id: string; text: string; ink: string; scale?: number; children: React.ReactNode }) {
-  const on = useSendFxOn('hush'); const now = useContext(FxCtx); const hushed = useHushed(fx, id);
+export function FxText({ fx, id, text, ink, scale = 1, mine = false, children }: { fx?: string | null; id: string; text: string; ink: string; scale?: number; mine?: boolean; children: React.ReactNode }) {
+  const on = useSendFxOn('hush'); const now = useContext(FxCtx); const hide = useHideFx(fx); const hushed = useHushed(fx, id, mine);
   if (!on) return <>{children}</>;
   if (hushed) return <HideVeil fx={fx as EffectId} id={id} text={text} ink={ink}>{children}</HideVeil>;
+  if (hide && mine) return <View>{children}<Text style={{ color: ink, opacity: 0.8, fontSize: vfs(11), marginTop: 2 }}>{$t('app.chat.SendFx.hidden_mine', 'Hidden until they open it')}</Text></View>;      // my own: the words, no veil
   const p = now?.play;
   if (!now || !p || !isLetterFx(p) || isBig(text)) return <>{children}</>;
   const lines = fxWords(text, WORD_FX.has(p) ? 'word' : 'letter');

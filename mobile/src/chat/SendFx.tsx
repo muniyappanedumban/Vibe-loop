@@ -4,7 +4,8 @@
 // (features.chatMagicWords, OFF), the burst on a reaction, a quote that jumps to its message, and the web app's hover and effect styles.
 // Each effect is also OFF until the admin switches it on (config chatMoodSet.effectsOn). Off: every part draws exactly what was there before.
 // Phone: React Native Animated (native driver). Web app (same code in the browser): whole-bubble moves are one CSS class per effect, set only
-// on a message that just arrived or was just sent and taken off after the effect's time + 100 ms; hover styles; prefers-reduced-motion stops it.
+// only while one plays (sendFxRule: once per message, on what came while the chat is open or the newest unread one when it opens) and taken
+// off after the effect's time + 100 ms; hover styles; prefers-reduced-motion stops it.
 // Who may move, in the effects engine's order (lib/motion useMotion -> motionAllow.placeAllowed): the phone's Reduce Motion and plain mode first,
 // then the admin's motion master and areas, then "Less motion" (motionRules.motionLevel); hush.mood_send_fx, _fx_rain, _react_burst are heavy
 // motion places, so they stay still on a low-end or low-battery phone unless the admin lets heavy motion play there (motion.heavyLowEnd).
@@ -16,7 +17,8 @@ import { C, vfs, vsp } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
 import { EFFECTS, FX_GROUPS, fxPic, home, isEffect, isHideFx, moodPlain, MOODS, onEffects, onPatterns, onShades, PHONE_RAIN_MAX, QUICK_MOODS, rainSet, remix, type EffectId, type FxGroup } from '../lib/moodSet';
 import { useMagicOn, useMoodGates, useMoodSetOn, useSendFxOn } from '../lib/moodGates';
-import { askMagic, askRain, chatQuake, excerpt, fxFresh, magicMatch, magicOnce, onMagic, onQuake, onRain, onShake, QUAKE_MS, QUOTE_SHAKE_MS, rainRoom, shakeMsg, type RainAsk } from '../lib/sendFxRule';
+import { askMagic, askRain, chatQuake, excerpt, fxClose, fxShouldPlay, fxTrack, magicMatch, magicOnce, onMagic, onQuake, onRain, onReplay, onShake, openedHere, QUAKE_MS, QUOTE_SHAKE_MS, rainRoom, replayFx, shakeMsg, type RainAsk } from '../lib/sendFxRule';
+import { readOpened } from './fxOpenedStore';
 import { MoodEmoji } from '../components/MoodEmoji';
 import { MoodLine } from './MoodText';
 import { useChat } from './useChat';
@@ -150,32 +152,37 @@ export function EffectBar({ value, onChange, sealed = false, room, sample = '' }
 }
 
 // ---------------------------------------------------------------- a bubble's effect
-/** Wraps one bubble. The effect plays once, only on a message that just arrived or was just sent (sendFxRule.fxFresh); "Post" keeps its
+/** Wraps one bubble. The effect plays once per message (sendFxRule.fxShouldPlay: it came while the chat is open, or it is the newest unread one
+ *  when the chat opens; useFxOpen tells the rule the chat's list), and again from the long-press sheet's "Play the effect again"; "Post" keeps its
  *  notice border; jelly wobbles again when touched; a tapped quote shakes its message for 700 ms; heavy shakes every bubble on screen once.
  *  A message without an effect of its own may play a magic word full screen (on arrival, or when a hidden one is opened; once per message).
  *  The effect's name is read out with the message. `preview`: the chips' long press (no falling emoji, no shake of the chat, no magic words). */
-export function SendFx({ fx, id, at, text, children, accent = VIOLET, preview = false }: { fx?: string | null; id: string; at: number; text: string; children: React.ReactNode; accent?: string; preview?: boolean }) {
+export function SendFx({ fx, id, text, children, accent = VIOLET, preview = false }: { fx?: string | null; id: string; /** not used since the open-list rule */ at?: number; text: string; children: React.ReactNode; accent?: string; preview?: boolean }) {
   const on = useSendFxOn('hush'); const moodOn = useMoodSetOn('hush'); const magicOn = useMagicOn('hush'); const g = useMoodGates();
   const moFx = useMotion('hush.mood_send_fx'); const moJump = useMotion('hush.mood_quote_jump');
   const eff: EffectId | null = on && isEffect(fx) && g.effectsOn.includes(fx) ? fx : null;
-  const [play, setPlay] = useState<Play | null>(null); const [box, setBox] = useState({ w: 0, h: 0 });
+  const [play, setPlay] = useState<Play | null>(null); const [round, setRound] = useState(0); const [box, setBox] = useState({ w: 0, h: 0 });
   const v = useRef(new Animated.Value(0)).current; const q = useRef(new Animated.Value(0)).current;
   const hushed = useHushed(fx, id); const wasHushed = useRef(hushed);
   const ctx = useMemo(() => ({ play, v, w: box.w }), [play, box.w]);
   useMoodCss(on || moodOn);
   const magic = () => { if (preview || !magicOn || !moFx || !magicOnce(id)) return; const m = magicMatch(text, g.magic, g.effectsOn); if (m) askMagic({ id, fx: m.fx, phrase: m.phrase, lang: m.lang }); };
+  const start = (f: EffectId) => {      // the bubble's own effect, and its falling emoji
+    if (moFx && !isHideFx(f)) { setPlay(f); setRound(n => n + 1); }
+    const d = EFFECTS[f];
+    if (!d.rain || preview) return;
+    const r = rainSet(f, text, g); const go = () => askRain({ set: r.set, mix: r.mix, n: d.rain });
+    if (f !== 'drum_roll') { go(); return; }
+    const t = setTimeout(go, d.ms * 0.62); return () => clearTimeout(t);      // drum roll: they fall on the boom
+  };
   useEffect(() => {
     if (!on || (!WEB && AppState.currentState !== 'active')) return;
-    if (!eff) { if (magicOn && !isHideFx(fx) && fxFresh(id, at)) magic(); return; }
-    if (!fxFresh(id, at)) return;
-    if (moFx && !isHideFx(eff)) setPlay(eff);
-    const d = EFFECTS[eff];
-    if (!d.rain || preview) return;
-    const r = rainSet(eff, text, g); const go = () => askRain({ set: r.set, mix: r.mix, n: d.rain });
-    if (eff !== 'drum_roll') { go(); return; }
-    const t = setTimeout(go, d.ms * 0.62); return () => clearTimeout(t);      // drum roll: they fall on the boom
+    if (!eff) { if (magicOn && !isHideFx(fx) && fxShouldPlay(id)) magic(); return; }
+    if (!fxShouldPlay(id)) return;
+    return start(eff);
   }, [eff, id]);
-  useEffect(() => { if (wasHushed.current && !hushed) magic(); wasHushed.current = hushed; }, [hushed]);
+  useEffect(() => { if (!eff || preview || isHideFx(eff)) return; let stop: (() => void) | undefined; const off = onReplay(x => { if (x === id && moFx) { stop?.(); stop = start(eff); } }); return () => { off(); stop?.(); }; }, [eff, id, moFx, text]);
+  useEffect(() => { if (wasHushed.current && !hushed && openedHere(id)) magic(); wasHushed.current = hushed; }, [hushed]);      // opened just now, not read back from the phone
   useEffect(() => onShake(x => { if (x === id && moJump) setPlay('jump'); }), [id, moJump]);
   useEffect(() => { if (!on || !moFx || preview) return; return onQuake(() => { q.setValue(0); Animated.timing(q, { toValue: 1, duration: QUAKE_MS, easing: Easing.linear, useNativeDriver: ND }).start(); }); }, [on, moFx, preview]);
   useEffect(() => {
@@ -187,7 +194,7 @@ export function SendFx({ fx, id, at, text, children, accent = VIOLET, preview = 
     a.start(({ finished }) => { if (finished && !WEB) done(); });
     const t = WEB ? setTimeout(done, ms + 100) : undefined;      // the web class comes off after the effect's time + 100 ms
     return () => { a.stop(); if (t) clearTimeout(t); if (quake) clearTimeout(quake); };
-  }, [play]);
+  }, [play, round]);
   if (!on && !moodOn) return <>{children}</>;
   const poke = eff === 'jelly' && moFx ? () => setPlay(p => p ?? 'jelly') : undefined;
   const css = WEB && !!play && CSS_FX.has(play);
@@ -205,6 +212,32 @@ export function SendFx({ fx, id, at, text, children, accent = VIOLET, preview = 
     {play && box.w ? <FxOver p={play} v={v} w={box.w} h={box.h} accent={accent} /> : null}
     {eff && !preview ? <Text style={s.sr}>{`${$t('app.chat.SendFx.sent_with', 'Sent with the effect')} ${fxName(eff)}`}</Text> : null}
   </Animated.View>;
+}
+
+/** The open chat's list, told to the play rule (sendFxRule.fxTrack) as it is drawn. Call it in the chat's screen right after the unread line is
+ *  fixed and before anything returns early. `first`: the first unread id when the chat opened (null: none; undefined: not known yet). Also reads,
+ *  once, which hidden messages were opened on this phone (chat/fxOpenedStore). Off (chatSendFx): nothing. */
+type FxMsg = { id: string; from?: string; effect?: string | null; text?: string; deleted?: boolean };
+export function useFxOpen(cid: string, msgs: readonly FxMsg[], first: string | null | undefined) {
+  const on = useSendFxOn('hush'); const magicOn = useMagicOn('hush'); const g = useMoodGates();
+  const seen = useRef(''); const openedFor = useRef('');
+  useEffect(() => { if (on) readOpened(); }, [on]);
+  useEffect(() => () => fxClose(cid), [cid]);
+  if (!on || first === undefined || !msgs.length) return;
+  const key = `${cid}|${msgs.length}|${msgs[0].id}|${msgs[msgs.length - 1].id}`; if (seen.current === key) return; seen.current = key;
+  const opening = openedFor.current !== cid; openedFor.current = cid;
+  fxTrack(cid, msgs, opening ? first : undefined, m => !m.deleted && (isEffect(m.effect) && g.effectsOn.includes(m.effect) ? !isHideFx(m.effect) : !isHideFx(m.effect) && magicOn && !!m.text && !!magicMatch(m.text, g.magic, g.effectsOn)));
+}
+/** "Play the effect again" in a message's long-press sheet: for a message whose effect plays (not the hide group) or that holds a magic word, while
+ *  the switch is on and motion is allowed. Gives what the chip does, or null (no chip). */
+export function useFxAgain(): (m: FxMsg | null | undefined) => (() => void) | null {
+  const on = useSendFxOn('hush'); const magicOn = useMagicOn('hush'); const g = useMoodGates(); const moFx = useMotion('hush.mood_send_fx');
+  return m => {
+    if (!on || !moFx || !m || m.deleted || isHideFx(m.effect)) return null;
+    if (isEffect(m.effect) && g.effectsOn.includes(m.effect)) return () => replayFx(m.id);
+    const hit = magicOn && m.text ? magicMatch(m.text, g.magic, g.effectsOn) : null;
+    return hit ? () => askMagic({ id: `again-${m.id}-${Date.now()}`, fx: hit.fx, phrase: hit.phrase, lang: hit.lang }) : null;
+  };
 }
 
 /** Magic words, full screen: the matched phrase on a big bubble, played by the same player, over the open chat. Never touchable or read out. */
@@ -299,7 +332,7 @@ export function MoodQuickBar({ onPick, children }: { onPick: (tok: string) => vo
 export function MoodQuote({ q, cid, box, ink, words, onJump }: { q: { id?: string; text: string }; cid: string; box: StyleProp<ViewStyle>; ink: StyleProp<TextStyle>; words: (s: string) => string; onJump?: (id: string) => void }) {
   const on = useMoodSetOn('hush'); const mo = useMotion('hush.mood_press');
   const parent = useChat(st => (q.id ? (st.msgs as any)[cid]?.find((m: any) => m.id === q.id) : undefined));
-  const hushed = useHushed(parent?.effect, q.id ?? '');
+  const hushed = useHushed(parent?.effect, q.id ?? '', parent?.from === 'me');
   useMoodCss(on);
   if (!on) return <View style={box}><Text style={ink} numberOfLines={2}>{words(q.text)}</Text></View>;
   if (parent?.deleted) return <View style={box}><Text style={[ink, { fontStyle: 'italic' }]} numberOfLines={1}>{$t('app.chat.SendFx.removed', 'Message removed')}</Text></View>;

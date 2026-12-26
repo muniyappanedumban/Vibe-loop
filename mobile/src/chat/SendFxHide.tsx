@@ -1,7 +1,8 @@
 // LoopVib Chat send effects, the hide group (owner 26 Dec; features.chatSendFx, OFF, each effect OFF until the admin switches it on):
 // foggy (wipe the mist), scratch_ticket (rub off the silver), candle_read (drag a flame under the words), mirror_note (tap to turn it round),
 // ribbon_box (pull the bow) and two_thumbs (hold with two fingers). Every one also opens with a single tap or the screen reader's activate, and
-// with Reduce Motion or "Less motion" (motion place hush.mood_press) it is a plain "Hidden message" button. Opened stays opened on this phone.
+// with Reduce Motion or "Less motion" (motion place hush.mood_press) it is a plain "Hidden message" button. Opened stays opened on this phone
+// (chat/fxOpenedStore). The sender's own bubble has no veil: the words and one small line, "Hidden until they open it".
 // The words say hidden, never private: the message is stored like any other. two_thumbs: the chat's live channel only carries "typing" on or
 // off, not a press from the other person, so it opens while the reader holds it with two fingers (one person), not "both of you together".
 import React, { useEffect, useRef, useState } from 'react';
@@ -24,10 +25,15 @@ function useOpened(id: string): boolean {
   useEffect(() => { setO(isOpened(id)); return onOpened(() => setO(isOpened(id))); }, [id]);
   return o;
 }
-/** Whether a message of the hide group is still hidden here (the bubble is then not one button: the veil inside is). */
-export function useHushed(fx: unknown, id: string): boolean {
-  const on = useSendFxOn('hush'); const g = useMoodGates(); const o = useOpened(id);
-  return on && isHideFx(fx) && g.effectsOn.includes(fx as string) && !o;
+/** A message sent with a hide-group effect that is switched on (shown hidden to the reader; the sender sees the words and a small line). */
+export function useHideFx(fx: unknown): boolean {
+  const on = useSendFxOn('hush'); const g = useMoodGates();
+  return on && isHideFx(fx) && g.effectsOn.includes(fx as string);
+}
+/** Whether a message of the hide group is still hidden here (the bubble is then not one button: the veil inside is). Never my own: I see my words. */
+export function useHushed(fx: unknown, id: string, mine = false): boolean {
+  const hide = useHideFx(fx); const o = useOpened(id);
+  return hide && !mine && !o;
 }
 
 type VeilProps = { fx: EffectId; id: string; text: string; ink: string; children: React.ReactNode };

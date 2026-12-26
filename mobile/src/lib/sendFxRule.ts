@@ -1,26 +1,69 @@
 // Send effects (owner 26 Dec, features.chatSendFx, OFF): the rules that decide when one plays. Pure, no React, tested.
-// An effect plays once, on the message that just arrived or was just sent here. Scrolling back to it, opening the chat again or
-// drawing the list again never replays it (the prototype's old bug: every past effect replayed with each new message).
-
-/** How new a message must be to play its effect (a little slack for the phone's clock against the server's). */
-export const FRESH_MS = 8000;
-const played = new Set<string>();
-/** true once per message id, and only while it is fresh; the first look at an old message marks it as done for good. */
-export function fxFresh(id: string, at: number, now: number = Date.now()): boolean {
+// An effect plays once per message: (a) when the message arrives or is sent while the chat is open, decided by "it was not in the list when
+// the chat opened", never by the clock (a phone's clock can be off); or (b) when the chat opens, on the NEWEST unread message from someone else
+// that has one (the others stay still). Scrolling back, opening the chat again and drawing the list again never replay it (the prototype's old
+// bug: every past effect replayed with each new message). Magic words follow the same rule.
+const played = new Set<string>();       // played, or seen still: never again
+const decided = new Map<string, boolean>();      // message id -> may play (once); ids never told here (a preview, the magic stage) may play
+const lists = new Map<string, Set<string>>();     // open chat -> every id its list has held since it opened
+function cap<T>(c: Set<T> | Map<T, unknown>, max: number) { while (c.size > max) c.delete(c.keys().next().value as T); }
+const decide = (id: string, go: boolean) => { decided.delete(id); decided.set(id, go); cap(decided, 20000); };
+/** The open chat's list as drawn now, oldest first. `first` is given only when the chat opens (the first unread id, fixed then, or null):
+ *  then everything stays still except the newest unread message from someone else that `would` play. On later calls, what is new below a
+ *  message already in the list came while the chat was open: of one batch only the newest that `would` play plays (a burst after a
+ *  reconnect plays once); what is new above every known message is an older page and stays still. */
+export function fxTrack<M extends { id: string; from?: string }>(chat: string, msgs: readonly M[], first: string | null | undefined, would: (m: M) => boolean): void {
+  let known = lists.get(chat);
+  if (first !== undefined || !known) {
+    known = new Set(); lists.delete(chat); lists.set(chat, known); cap(lists, 12);
+    const at = first ? msgs.findIndex(m => m.id === first) : -1; let pick: string | null = null;
+    if (at >= 0) for (let k = msgs.length - 1; k >= at && !pick; k--) if (msgs[k].from !== 'me' && would(msgs[k])) pick = msgs[k].id;
+    for (const m of msgs) { known.add(m.id); decide(m.id, m.id === pick); }
+    return;
+  }
+  const lead = msgs.findIndex(m => known!.has(m.id)); let pick: string | null = null;
+  for (let k = msgs.length - 1; k >= 0 && !pick; k--) if (!known.has(msgs[k].id) && (lead < 0 || k > lead) && would(msgs[k])) pick = msgs[k].id;
+  for (const m of msgs) if (!known.has(m.id)) { known.add(m.id); decide(m.id, m.id === pick); }
+}
+/** The chat closed: its list is let go (what played or was seen still stays so). */
+export const fxClose = (chat: string) => { lists.delete(chat); };
+/** true once per message id, when the rule above lets it play; never again after the first look. */
+export function fxShouldPlay(id: string): boolean {
   if (!id || played.has(id)) return false;
-  played.add(id);
-  if (played.size > 4000) played.delete(played.values().next().value as string);
-  return Number.isFinite(at) && now - at < FRESH_MS && now - at > -60_000;
+  const go = decided.get(id) !== false; played.add(id); cap(played, 4000);
+  if (decided.has(id)) decide(id, false);      // still, also once it has left the played list
+  return go;
 }
 /** For tests only. */
-export const fxForget = () => played.clear();
+export const fxForget = () => { played.clear(); decided.clear(); lists.clear(); };
+
+// "Play the effect again", from the message's long-press sheet: the bubble that holds it plays it once more.
+const againSubs = new Set<(id: string) => void>();
+export function replayFx(id: string) { againSubs.forEach(f => f(id)); }
+export function onReplay(f: (id: string) => void): () => void { againSubs.add(f); return () => { againSubs.delete(f); }; }
 
 // The hide group (foggy, scratch_ticket, two_thumbs, mirror_note, candle_read, ribbon_box): the words stay hidden until this person opens them
 // on this phone, by the gesture, a single tap or the screen reader's activate. Not extra private: the message is stored like any other.
+// Opened stays opened on this phone: the newest 500 ids are kept for the account (chat/fxOpenedStore reads them when a chat first opens).
+export const OPENED_MAX = 500;
 const opened = new Set<string>(); const openSubs = new Set<() => void>();
+const told = () => openSubs.forEach(f => f());
+const openedNow = new Set<string>();      // opened by the person in this run (a magic word inside plays then, never when the kept list is read back)
 export const isOpened = (id: string): boolean => opened.has(id);
-export function openHushed(id: string) { if (opened.has(id)) return; opened.add(id); openSubs.forEach(f => f()); }
+export const openedHere = (id: string): boolean => openedNow.has(id);
+export function openHushed(id: string) { if (!id || opened.has(id)) return; opened.add(id); openedNow.add(id); cap(opened, OPENED_MAX); cap(openedNow, OPENED_MAX); told(); }
 export function onOpened(f: () => void): () => void { openSubs.add(f); return () => { openSubs.delete(f); }; }
+/** What the phone keeps: the newest 500, oldest first. */
+export const openedIds = (): string[] => [...opened];
+/** The ids read back from the phone go before anything opened since (those are newer). Anything that is not an id is left out. */
+export function loadOpened(ids: readonly unknown[]) {
+  const since = [...opened]; opened.clear();
+  for (const x of ids) if (typeof x === 'string' && x && x.length <= 80) opened.add(x);
+  for (const x of since) { opened.delete(x); opened.add(x); }
+  cap(opened, OPENED_MAX); told();
+}
+/** Another account on this phone: nothing of the last one's stays in memory. */
+export function forgetOpened() { openedNow.clear(); if (!opened.size) return; opened.clear(); told(); }
 
 // A quote was tapped: the original shakes for 700 ms where it is.
 export const QUOTE_SHAKE_MS = 700;
