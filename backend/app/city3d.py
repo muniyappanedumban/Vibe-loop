@@ -179,9 +179,12 @@ class FinishIn(BaseModel):
 
 def own_voice(db: Session, u: M.User, url: str) -> str:
     """Only a recording this person put here themselves."""
+    from .cutroom import _own_audio
     from .render import path_of
-    row = db.get(M.MediaFile, url.split("/")[-1])
-    path = path_of(url) if row is not None and row.owner_id == u.id else None
+    name = url.split("?")[0].split("/")[-1]      # the row is kept without the file's ending, and a signed link has more behind it
+    try: _own_audio(db, u, name)
+    except HTTPException: raise HTTPException(404, "That recording can't be used here")
+    path = path_of(name)
     if not path: raise HTTPException(404, "That recording can't be used here")
     return path
 

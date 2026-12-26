@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { C, R, S, T } from '../theme/tokens';
+import { FilmDoor } from './engines/live27/craft';
 import { Btn, Card, Chip, Field, Header, LoadState, Screen, useToast } from './UI';
 
 type Path = { words: string; postId: string }; type Drop = { id: string; text?: string | null; mediaKind?: string | null; kind?: string };
@@ -15,7 +16,7 @@ export function PathChoices({ post, dark }: { post: any; dark?: boolean }) {
   const go = (c: Path) => { if (counts && online() && post?.id) call('POST', `/posts/${encodeURIComponent(post.id)}/choices/pick`, { postId: c.postId }).catch(() => {}); nav.push('PostDetail', { id: c.postId }); };
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.sm }} accessibilityLabel={$t('app.paths.next', 'What happens next?')}>
     {l.map(c => <Pressable key={c.postId} accessibilityRole="button" onPress={() => go(c)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.md, borderRadius: R.lg, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.7)' : C.line, backgroundColor: dark ? 'rgba(0,0,0,0.5)' : C.violetSoft }}>
-      <Text style={{ fontWeight: '700', color: dark ? '#fff' : C.ink }}>{c.words}</Text></Pressable>)}</View>;
+      <Text style={{ fontWeight: '700', color: dark ? '#fff' : C.ink }}>{c.words}</Text></Pressable>)}<FilmDoor id={post?.id} /></View>;
 }
 /** The creator's page: words and a post for each choice. Route: PostChoices { id }. */
 export function PostChoices({ route, navigation }: any) {

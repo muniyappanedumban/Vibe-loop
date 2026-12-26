@@ -6,7 +6,7 @@ import hashlib, html, json, os
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, Response
 from .config import CORS_ORIGINS
-from .engines27 import BY_KEY
+from .engines27 import BY_KEY, FILE, PARTS
 
 router = APIRouter(tags=["live-engines"])
 _A = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "live")
@@ -15,7 +15,7 @@ def _read(name: str) -> bytes:
     with open(os.path.join(_A, *name.split("/")), "rb") as f: return f.read()
 
 SCRIPTS = ("core.js", "shaders.js", "mine.js", "photo.js", "album.js", "real.js", "host.js")
-FILES = {n: _read(n) for n in (*SCRIPTS, "fonts.css")} | {f"a/{n}": _read(f"a/{n}") for n in sorted(os.listdir(os.path.join(_A, "a"))) if n.endswith(".webp")}
+FILES = {n: _read(n) for n in (*SCRIPTS, *(f"g_{p}.js" for p in PARTS), "fonts.css")} | {f"a/{n}": _read(f"a/{n}") for n in sorted(os.listdir(os.path.join(_A, "a"))) if n.endswith(".webp")}
 MARK = hashlib.sha256(b"".join(n.encode() + hashlib.sha256(b).digest() for n, b in sorted(FILES.items()))).hexdigest()[:12]
 PAGE = _read("page.html").decode()
 def _url(name: str) -> str: return f"live-engine/{MARK}/{name}"      # beside the page itself, so it also works where the API stands under /api
@@ -29,7 +29,7 @@ def page(k: str):
     if not e: raise HTTPException(404, "Not available")
     said = json.dumps({"k": e["id"], "name": e["name"], "from": [o for o in CORS_ORIGINS if o != "*"]}, separators=(",", ":")).replace("<", "\\u003c")
     base = f'<script src="{_url("base.js")}"></script>'
-    out = PAGE.replace("__fonts.css__", _url("fonts.css")).replace("__SCRIPTS__", base + "".join(f'<script src="{_url(n)}"></script>' for n in SCRIPTS)).replace("__NAME__", html.escape(e["name"])).replace("__SET__", said)
+    out = PAGE.replace("__fonts.css__", _url("fonts.css")).replace("__SCRIPTS__", base + "".join(f'<script src="{_url(n)}"></script>' for n in (*SCRIPTS[:-1], *([FILE[k]] if k in FILE else []), SCRIPTS[-1]))).replace("__NAME__", html.escape(e["name"])).replace("__SET__", said)
     return HTMLResponse(out, headers={"content-security-policy": RULES, "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()", "x-robots-tag": "noindex", "cache-control": "no-cache"})
 
 

@@ -1,4 +1,5 @@
 import { sayWith } from '../../lib/sayWith';
+import { TownRadar } from '../../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { vfs, vsp } from '../../theme/tokens';
 import { HoodPermsCard, HoodPick, useHoodPerms, type HoodPerms } from '../GroupPerms';
 import { MoodByHand } from '../MoodByHand';
@@ -61,6 +62,7 @@ import { VibeMeterCard } from '../../components/OwnScores';
 import { TalkCardButton } from '../../components/VoiceBits';
 import { FriendCodeCard } from '../FriendCode';
 import { FriendRows } from '../../components/engines/FriendRows';
+import { LitWindows } from '../../components/engines/live27/roadChat';
 import { VibeLinkCard } from '../VibeLinkCard';
 import { vibeCircleOn } from '../../lib/vibeModules';
 import { TownBoardCard } from '../TownBoard';
@@ -91,7 +93,7 @@ function FriendsFull({ navigation }: any) {
         : ask ? <CBtn small title={$t('app.chat.screens.PeopleSimple.request', 'Request')} onPress={() => person(p.id)} />
         : <CBtn small title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => chat.friendRequest('@' + p.handle.replace(/^@/, '')).then(() => { show($t('app.chat.screens.People.sent', 'Friend request sent')); setSentN(n => n + 1); }).catch(e => show(e.message, true))} />}
         onPick={p => person(p.id)} /></Fx>
-      <FriendCodeCard show={show} /><FriendRows navigation={navigation} />
+      <FriendCodeCard show={show} /><FriendRows navigation={navigation} /><LitWindows navigation={navigation} />
       <VibeLinkCard show={show} navigation={navigation} />
       {circleOn ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t("app.screens.VibeCircle.title", "My Circle")} sub={$t("app.screens.VibeCircle.sub", "The friends you trust most")} onPress={() => navigation.navigate('VibeCircle')} /></CCard> : null}
       {besties.length ? (<><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.besties", "Besties")}</Text>
@@ -341,6 +343,7 @@ export function TownRoom({ route, navigation }: any) {
       {t.role ? <TownGroups tid={id} show={show} navigation={navigation} /> : null}
       <HoodEventsRow id={id} navigation={navigation} />
       {!admin ? <CBtn small kind="ghost" style={{ marginBottom: S.md }} title={simple ? $t("app.chat.screens.People.report_group", "Report this group") : $t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show(simple ? $t("app.chat.screens.People.group_reported", "Thanks. Our team will look at this group.") : $t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}{/* roadmap M83: report a community, through the one report queue */}
+      {t.role ? <TownRadar tid={id} navigation={navigation} /> : null}
       {t.role ? <TownPollsCard tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownMediaTab tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownFilesCard tid={id} role={t.role} show={show} /> : null}

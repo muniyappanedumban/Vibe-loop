@@ -77,3 +77,21 @@ def test_a_map_video_is_made_counted_and_not_kept(client, riya, admin, on, town,
 def test_left_over_pictures_go(town):
     d = os.path.join(C._media(), ".flight", "u1", "f" * 16); os.makedirs(d); assert C.sweep() == 0
     os.utime(d, (1, 1)); assert C.sweep() == 1 and not os.path.exists(d)
+
+
+def test_a_persons_own_recording_is_found_and_nobody_elses(client, riya, town):
+    from fastapi import HTTPException
+    from app.db import SessionLocal
+    from app import models as M
+    from app.render import media_dir
+    who = lambda i: type("U", (), {"id": i})()
+    with SessionLocal() as db:
+        for mid, kind, mime, scan in (("ownvoice1", "audio", "audio/mp4", "clean"), ("ownvoice2", "audio", "audio/mp4", "blocked"), ("ownphoto1", "image", "image/jpeg", "clean")):
+            if not db.get(M.MediaFile, mid): db.add(M.MediaFile(id=mid, owner_id="usr_riya", mime=mime, size=3, kind=kind, scan_status=scan))
+        db.commit(); f = os.path.join(media_dir(), "ownvoice1.m4a"); os.makedirs(media_dir(), exist_ok=True); open(f, "wb").write(b"abc")
+        try:
+            for url in ("/media/ownvoice1.m4a", "/media/ownvoice1.m4a?exp=9&sig=x"): assert C.own_voice(db, who("usr_riya"), url) == f
+            for w, url in (("usr_other", "/media/ownvoice1.m4a"), ("usr_riya", "/media/ownvoice2.m4a"), ("usr_riya", "/media/ownphoto1.jpg"), ("usr_riya", "/media/none.m4a")):
+                with pytest.raises(HTTPException) as e: C.own_voice(db, who(w), url)
+                assert e.value.status_code == 404
+        finally: os.remove(f)

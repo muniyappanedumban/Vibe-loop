@@ -16,6 +16,7 @@ import { rupees } from '../lib/tripRoute';
 import { End, GoInfo, Site, aboutTime, goUrl } from '../lib/tripGo';
 import { showIsoDate } from '../lib/whenField';
 import { num } from '../lib/locale';
+import { RaceDoor } from '../components/engines/live27/craft';
 
 const K = 'app.screens.WaysToGo.';
 export function WaysToGo({ route }: any) {
@@ -33,7 +34,7 @@ export function WaysToGo({ route }: any) {
     {pick($t(K + 'from', "From"), a, setA)}{pick($t(K + 'to', "To"), b, setB)}
     {a && b ? <View style={{ flexDirection: 'row', marginBottom: S.sm }}><Chip icon="undo" label={$t(K + 'swap', "Swap")} onPress={() => { setA(b); setB(a); }} /></View> : null}
     {a && b ? <LoadState loading={!info && !err} err={err} onRetry={() => setN(n + 1)} /> : null}
-    {info ? <>{info.ways.map(w => <Card key={w.by} style={{ marginBottom: S.sm }}>
+    {info ? <><RaceDoor info={info} from={a?.name ?? ''} to={b?.name ?? ''} side={side} />{info.ways.map(w => <Card key={w.by} style={{ marginBottom: S.sm }}>
       <Text style={T.h3}>{$t(`${K}by.${w.by}`, w.name)}</Text>
       <Text style={T.body}>{`${$t(K + 'about', "About")} ${aboutTime(w.minutes)} · ${num(w.km, 3)} km`}</Text>
       {stop($t(K + 'start', "Nearest at the start"), w.start)}{stop($t(K + 'end', "Nearest at the end"), w.end)}
