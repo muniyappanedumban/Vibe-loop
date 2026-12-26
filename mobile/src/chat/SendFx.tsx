@@ -350,7 +350,7 @@ const s = liveSheet(() => StyleSheet.create({
   barIn: { gap: 6, paddingVertical: 2, paddingHorizontal: 2 },
   chip: { minHeight: 44, paddingHorizontal: vsp(12), borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.violet, borderColor: C.violet },
-  chipT: { fontWeight: '700', color: C.ink, fontSize: vfs(13) },
+  chipT: { flexShrink: 1, fontWeight: '700', color: C.ink, fontSize: vfs(13) },
   chipTOn: { color: C.white },
   note: { color: C.inkSoft, fontSize: vfs(12), marginTop: 4, marginHorizontal: 4 },
   halo: { position: 'absolute', top: -8, left: -8, right: -8, bottom: -8, borderRadius: 26 },

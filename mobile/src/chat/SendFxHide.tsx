@@ -161,7 +161,7 @@ const s = liveSheet(() => StyleSheet.create({
   veil: { minHeight: 44, minWidth: 160, justifyContent: 'center', borderRadius: 12, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 12, overflow: 'hidden' },
   lbl: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  lblT: { fontWeight: '700', fontSize: vfs(13), textAlign: 'center' },
+  lblT: { flexShrink: 1, fontWeight: '700', fontSize: vfs(13), textAlign: 'center' },
   hint: { color: C.inkSoft, fontSize: vfs(11), marginTop: 2 },
   flame: { position: 'absolute', left: 0, bottom: -4 },
   box: { backgroundColor: '#ff7a8a', borderRadius: 12 },

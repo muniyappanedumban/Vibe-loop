@@ -21,7 +21,7 @@ export function BigMoods({ text, color }: { text: string; color: string }) {
   const on = useMotion('hush.mood_emoji_big');
   return <View accessible accessibilityRole="text" accessibilityLabel={moodPlain(text)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
     {splitMood(text).map((p, i) => 'tok' in p ? <MoodMoving key={i} tok={p.tok.raw} size={64} on={on} hidden />
-      : p.text.trim() ? <Text key={i} importantForAccessibility="no" style={{ fontSize: vfs(46), lineHeight: vfs(56), color }}>{p.text.trim()}</Text> : null)}
+      : p.text.trim() ? <Text key={i} importantForAccessibility="no" style={{ flexShrink: 1, fontSize: vfs(46), lineHeight: vfs(56), color }}>{p.text.trim()}</Text> : null)}
   </View>;
 }
 
