@@ -111,3 +111,19 @@ def test_a_call_left_over_from_a_closed_app_does_not_swallow_the_next_one(client
         with SessionLocal() as db: c = db.get(GroupCall, new); c.participants = [{**p, "joinedAt": p["joinedAt"] - GRACE_MS - 1000} for p in c.participants]; db.commit()
         r.send_json(start); assert recv_until(r, "call.group.exists")["callId"] == new      # somebody else is in it: it goes on
         for w in (w1, r): w.send_json({"type": "call.group.leave", "callId": new}); recv_until(w, "call.group.left")
+
+
+def test_where_people_stand_goes_only_to_the_call_and_only_with_the_switch(client, riya, monkeypatch):
+    """Hangout (features.hangout, OFF): a place on the floor is two numbers from 0 to 100; anything else is dropped."""
+    from app.config_resolver import BASE
+    assert BASE["features"]["hangout"] is False
+    with _ws(client, riya) as r, _ws(client, u(client, "u1")) as w1:
+        r.send_json({"type": "call.group.start", "convId": "cv_weekend", "media": "audio"}); cid = recv_until(r, "call.group.state")["callId"]
+        w1.send_json({"type": "call.group.join", "callId": cid}); recv_until(w1, "call.group.state")
+        def told(at):
+            r.send_json({"type": "call.group.status", "callId": cid, "state": {"muted": True, "at": at}}); return recv_until(w1, "call.group.status")["state"]
+        assert told([20, 60]) == {"muted": True}
+        monkeypatch.setitem(BASE["features"], "hangout", True)
+        assert told([20, 60.4]) == {"muted": True, "at": [20, 60]}
+        for bad in ([20], [20, "x"], "20,60", [True, 5], [20, 1e9], [-1, 5], [float("inf"), 5], {"x": 1}): assert told(bad) == {"muted": True}, bad
+        r.send_json({"type": "call.group.leave", "callId": cid}); w1.send_json({"type": "call.group.leave", "callId": cid}); recv_until(w1, "call.group.left")
