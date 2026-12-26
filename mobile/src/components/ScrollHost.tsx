@@ -1,5 +1,6 @@
 // Shared scroll behaviour for Screen (Glow) and CScreen (Hush): a section that opens scrolls itself into view, and a
 // floating "back to top" button appears after the user has scrolled down. One implementation for both looks.
+import { turn } from '../lib/rtl';
 import { t as $t } from '../lib/config';
 import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
 import { noteScroll, scrollAfterLook } from '../theme/liveSheet';
@@ -52,6 +53,6 @@ export function BackToTop({ show, onPress, tint, glow = false }: { show: boolean
   if (!show) return null;
   return <Fx on={mo} kind="rise" style={{ position: 'absolute', right: 16, bottom: ins.bottom + (['yours', 'atrium', 'monsoon'].includes(partOf('bar') ?? '') ? 118 : 84) }}><Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={$t("app.components.ScrollHost.back_to_top", "Back to top")}
     style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tint, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
-    <View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevron" size={20} color="#fff" /></View>
+    <View style={{ transform: [{ rotate: turn('-90deg') }] }}><Icon name="chevron" size={20} color="#fff" /></View>
   </Pressable></Fx>;
 }

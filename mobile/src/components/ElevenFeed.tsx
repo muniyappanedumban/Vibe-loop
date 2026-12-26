@@ -1,5 +1,6 @@
 // Glow's first page in the eleven designs (theme/eleven.ts). Each one lays the same Drops out in its own way; what they do is the same everywhere:
 // a tap opens the Drop, and liking, comments and saving work in place. A Drop with a poll, a shop, a song or a paid label keeps the full card.
+import { turn, along } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import React from 'react';
@@ -115,7 +116,7 @@ const Raga = ({ b, w, c, big, show }: One) => { const p = b.posts[0]; const pw =
 // 8 In the Loop: a deck. Swipe or press to turn it; the last one leads back to the first.
 const Loop = ({ b, w, c, big, show }: One) => { const [at, setAt] = React.useState(0); const n = b.posts.length; const i = at % n; const p = b.posts[i]; const turn = (by: number) => setAt(x => (x + by + n) % n); const go = React.useRef(turn); go.current = turn;
   React.useEffect(() => { show([p.id]); }, [p.id]);
-  const pan = React.useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6, onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 40) go.current(g.dx < 0 ? 1 : -1); } })).current; const h = w * 1.18;
+  const pan = React.useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6, onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 40) go.current(along(g.dx) < 0 ? 1 : -1); } })).current; const h = w * 1.18;
   const knob = (by: number, l: string) => <Pressable onPress={() => turn(by)} disabled={n < 2} accessibilityRole="button" accessibilityLabel={l} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center', opacity: n < 2 ? 0.4 : 1 }}><View style={{ transform: [{ scaleX: by }] }}><Icon name="chevron" size={22} color={inkOn(C.violet)} /></View></Pressable>;
   return <View style={{ marginBottom: 36 }} {...pan.panHandlers}>
     {[2, 1].map(k => (n > k ? <View key={k} pointerEvents="none" style={{ position: 'absolute', top: 0, left: k * 16, right: k * 16, height: h + 18, borderRadius: 44, transform: [{ translateY: k * 12 }], backgroundColor: k === 1 ? C.violet : C.pink, opacity: k === 1 ? 0.55 : 0.35 }} /> : null))}
@@ -134,7 +135,7 @@ const Board = ({ b, c }: One) => { const p = b.posts[0]; const [wide, setWide] =
   <Pressable onPress={() => setWide(!wide)} accessibilityRole="button" accessibilityState={{ expanded: wide }} accessibilityLabel={`${m.name}: ${p.text ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: vsp(8) }}>
     <Avatar name={m.name} hue={m.hue} size={34} /><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 8 }}><Text style={{ color: C.ink, fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.name}</Text><Text style={T.small}>{ago(p.at)}</Text>{(p as any).boosted ? <Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{(p as any).boostLabel ?? $t("app.components.ElevenFeed.boosted", "Boosted")}</Text> : null}</View><Text style={{ color: C.ink, fontSize: vfs(14) }} numberOfLines={wide ? 1 : 2}>{p.text}</Text>
       <Text style={[T.small, { fontSize: vfs(12) }]}>{reactionText(p, compact)} {$t("app.components.ElevenFeed.likes", "likes")}, {p.comments.length} {$t("app.components.ElevenFeed.comments_n", "comments")}</Text></View>
-    {!wide && hasPicture(p) ? <View style={{ width: 52 }}><Pic p={p} h={52} radius={4} /></View> : null}<View style={{ transform: [{ rotate: wide ? '90deg' : '0deg' }] }}><Icon name="chevron" size={16} color={C.inkSoft} /></View></Pressable>
+    {!wide && hasPicture(p) ? <View style={{ width: 52 }}><Pic p={p} h={52} radius={4} /></View> : null}<View style={{ transform: [{ rotate: turn(wide ? '90deg' : '0deg') }] }}><Icon name="chevron" size={16} color={C.inkSoft} /></View></Pressable>
   {wide ? c.full(p) : null}</View>; };
 // 11 Atrium: a soft card; the maker stands at the edge of the picture.
 const Atrium = ({ b, w, c }: One) => { const p = b.posts[0]; const m = who(p); return <View style={{ marginBottom: S.xl, borderRadius: 24, backgroundColor: C.surface, shadowColor: '#1D2F3D', shadowOpacity: 0.1, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 3 }}>

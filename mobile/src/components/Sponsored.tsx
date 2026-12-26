@@ -1,3 +1,4 @@
+import { tapBack } from '../lib/rtl';
 import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { aboutLine, AdWordsLine } from '../ads/adExtras';
@@ -273,7 +274,7 @@ function StoryPages({ pages, height, on, hold, onDone }: { pages: AdPage[]; heig
   return <View style={StyleSheet.absoluteFill}>
     {p.video ? <VideoClip key={i} uri={abs(p.url)!} h={height} sound ownSpeaker={false} active={on && !held && !hold} onEnd={() => next.current(false)} /> : <Image key={i} source={{ uri: abs(p.url)! }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors onLoad={() => setShown(i)} />}
     <View pointerEvents="none" style={st.scrim} />
-    <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; go(x < 120); }}
+    <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => go(tapBack((e.nativeEvent as any).locationX))}
       accessibilityRole="button" accessibilityLabel={`${word}. ${$t("app.components.Sponsored.next_page", "Next page")}`} accessibilityActions={[{ name: 'previous', label: $t("app.components.Sponsored.previous_page", "Previous page") }]} onAccessibilityAction={() => go(true)} />
     <View pointerEvents="none" style={{ position: 'absolute', top: topEdge(44), left: 16, right: 16, flexDirection: 'row', gap: 4, zIndex: 2 }}>{pages.map((_, k) => <View key={k} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: k <= i ? '#fff' : 'rgba(255,255,255,.4)' }} />)}</View>
     {p.video ? <KeptSpeaker style={{ position: 'absolute', right: 10, top: 106 }} /> : null}{/* over the touch area: under it a tap on the speaker went to the next page */}

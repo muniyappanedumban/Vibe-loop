@@ -1,3 +1,4 @@
+import { arrows } from '../lib/rtlRules';
 import { FirstLine } from './Glyph';
 import { linkInk } from '../lib/linkInk';
 import { topEdge } from '../lib/topEdge';
@@ -98,7 +99,7 @@ export function MaintenanceSoon({ navigate }: { navigate: (route: string) => voi
         <Text style={{ color: C.ink, fontWeight: '800' }}>{$t('app.components.SystemStates.planned_work', 'Planned work')} · {when}</Text>
         <Text style={{ color: C.ink, marginTop: 2 }} numberOfLines={3}>{n.title}{n.body ? ` — ${n.body}` : ''}</Text>
         <Text style={{ color: C.inkSoft, marginTop: 2, fontSize: vfs(12) }}>{$t('app.components.SystemStates.planned_pause', 'LoopVib may pause for a while then. Your data is safe.')}</Text>
-        <Pressable onPress={() => navigate('ServiceStatus')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: linkInk(), fontWeight: '800' }}>{$t('app.components.SystemStates.planned_details', 'Service status')} →</Text></Pressable>
+        <Pressable onPress={() => navigate('ServiceStatus')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: linkInk(), fontWeight: '800' }}>{arrows(`${$t('app.components.SystemStates.planned_details', 'Service status')} →`)}</Text></Pressable>
       </View>
       <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={$t('app.components.SystemStates.planned_close', 'Close this note')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
     </View>

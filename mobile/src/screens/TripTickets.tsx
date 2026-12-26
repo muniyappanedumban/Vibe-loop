@@ -1,5 +1,6 @@
 // My tickets (owner 19 Dec; travelTickets, OFF): every ticket and stay booked anywhere in one list, the next journey first, and refunds of
 // cancelled ones. The person types what the ticket says; nothing is booked here and no ID number is asked.
+import { arrows } from '../lib/rtlRules';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -32,7 +33,7 @@ export function TripTickets({ route }: any) {
   const refund = (x: Tix, r: Refund) => run(() => call<View_>('PUT', `/travel/tickets/${x.id}?side=${side}`, { ...x, refund: r }));
   const drop = (x: Tix) => run(() => call<View_>('DELETE', `/travel/tickets/${x.id}?side=${side}`));
   const line = (x: Tix) => <View key={x.id} style={{ marginBottom: S.sm }}>
-    <Row icon={ICON[x.mode]} title={[x.frm, x.to].filter(Boolean).join(' → ') || x.title || w('m_' + x.mode, x.mode)} sub={[day(x.start), x.ref, x.seat].filter(Boolean).join(' · ')} />
+    <Row icon={ICON[x.mode]} title={arrows([x.frm, x.to].filter(Boolean).join(' → ')) || x.title || w('m_' + x.mode, x.mode)} sub={[day(x.start), x.ref, x.seat].filter(Boolean).join(' · ')} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {pnrOn && x.mode === 'train' && pnrOf(x) ? <Btn small kind="ghost" icon="compass" title={w('live', 'Live status')} onPress={() => live(pnrOf(x)!)} /> : null}
       {x.refund === 'none' ? <Btn small kind="ghost" title={w('cancelled', 'Cancelled: track the refund')} onPress={() => refund(x, 'waiting')} /> : null}

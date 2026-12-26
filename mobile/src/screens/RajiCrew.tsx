@@ -1,5 +1,6 @@
 // RAJI skills, skill maker, crew and LoopVib research (owner 21 Dec; backend raji_crew.py). Four switches, all OFF; each needs features.rji.
 // Nothing here sends, pays or books: drafts go to the approval inbox and wait for the person's tap.
+import { arrows } from '../lib/rtlRules';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Screen, Header, Btn, Chip, Field, Row, useToast, LoadState } from '../components/UI';
@@ -40,7 +41,7 @@ export function RajiCrew({ route }: any = {}) {
   const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => show(e?.message ?? tr('fail', 'That did not work. Try again.'))).finally(() => setBusy(false)); };
   const act = (d: string) => lib?.actions?.[d] ?? d;
   const runSkill = (steps: Step[]) => run(call<{ steps: Ran[] }>('POST', '/raji/skills/run', { steps }).then(r => setRan(r.steps)));
-  const SkillRow = ({ s, mine }: { s: Skill; mine?: boolean }) => <Row title={s.name} sub={s.steps.map(x => act(x.do)).join(' → ')} onPress={() => runSkill(s.steps)}
+  const SkillRow = ({ s, mine }: { s: Skill; mine?: boolean }) => <Row title={s.name} sub={arrows(s.steps.map(x => act(x.do)).join(' → '))} onPress={() => runSkill(s.steps)}
     right={mine ? <Btn small kind="ghost" title={tr('remove', 'Remove')} onPress={() => run(call('DELETE', `/raji/skills/${s.id}`).then(load))} /> : undefined} />;
   return <Screen>
     <Header title={tr('title', 'Skills and crew')} sub={tr('sub', 'RAJI finds, writes and plans. You tap to send.')} />

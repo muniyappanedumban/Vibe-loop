@@ -1,6 +1,8 @@
 // Route trip story maker (owner 21 Dec "all ok", preview DKUGhKpFVNdGVSPUrGXU3t; features.routeStory OFF). A person's own trip posts with a
 // place become a moving loop map: the route draws itself, a marker in the chosen way of travelling runs along it, each stop shows its photo card,
 // and the end card gives km, stops and days. Server: map_notes.py (/me/route-story/preview, /me/route-story). RAJI: "make my trip video" opens this.
+import { arrows } from '../lib/rtlRules';
+import { turn } from '../lib/rtl';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -85,7 +87,7 @@ export function TripCards({ ts }: { ts: TripStoryData }) {
   const c = ts.cards ?? []; const look = LOOK[ts.mode] ?? LOOK.car; const box = { backgroundColor: '#11161d', borderRadius: 16, padding: 12, gap: 6 } as const; const w = { color: '#fff' } as const;
   const named = ts.stops.filter(s => s.place); const day0 = new Date(ts.stops[0]?.at ?? 0).setHours(0, 0, 0, 0);
   return <View style={{ gap: 10 }}>
-    {c.includes('ticket') && ts.cover ? <View style={[box, { borderStyle: 'dashed', borderWidth: 2, borderColor: look.c }]}><Text style={[w, { fontWeight: '800', fontSize: 18 }]}>{ts.cover}</Text><Text style={{ color: look.c }}>{named[0]?.place ?? ''} → {named[named.length - 1]?.place ?? ''}</Text></View> : null}
+    {c.includes('ticket') && ts.cover ? <View style={[box, { borderStyle: 'dashed', borderWidth: 2, borderColor: look.c }]}><Text style={[w, { fontWeight: '800', fontSize: 18 }]}>{ts.cover}</Text><Text style={{ color: look.c }}>{arrows(`${named[0]?.place ?? ''} → ${named[named.length - 1]?.place ?? ''}`)}</Text></View> : null}
     {c.includes('totals') ? <View style={[box, { flexDirection: 'row', justifyContent: 'space-around' }]}>{[[ts.km, 'km'], [ts.stops.length, $t('app.screens.TripStory.stops', 'stops')], [ts.days, $t('app.screens.TripStory.days', 'days')]].map(([n, l]) => <View key={String(l)} style={{ alignItems: 'center' }}><Text style={{ color: look.c, fontSize: 28, fontWeight: '800' }}>{n}</Text><Text style={w}>{l}</Text></View>)}</View> : null}
     {c.includes('board') ? <View style={box}>{ts.stops.map((s, i) => <View key={s.id} style={{ flexDirection: 'row', gap: 10 }}><Text style={{ color: look.c, fontVariant: ['tabular-nums'] }}>{hm(s.at)}</Text><Text style={[w, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{s.place ?? '—'}</Text>{c.includes('rain') && s.rain ? <Text style={{ color: '#3aa0ff' }}>{$t('app.screens.TripStory.rain_n', '{n} rain posts').replace('{n}', String(s.rain))}</Text> : null}</View>)}</View> : null}
     {c.includes('days') ? <View style={[box, { flexDirection: 'row', flexWrap: 'wrap' }]}>{Array.from({ length: ts.days }, (_, d) => { const n = ts.stops.filter(s => Math.floor((s.at - day0) / 86400000) === d); const night = n.filter(s => { const h = new Date(s.at).getHours(); return h < 6 || h >= 19; }).length;
@@ -127,7 +129,7 @@ export function TripStory({ navigation, route }: any) {
         {ts ? <><TripStoryCard ts={ts} /><TripCards ts={ts} /><TripFactCards facts={ts.facts} stops={ts.stops} /></> : no ? <LoadError msg={no} onRetry={() => load()} /> : <Text style={T.body}>{busy ? $t('app.screens.TripStory.making', 'Making your story…') : $t('app.screens.TripStory.none', 'Post at least two photos with a place on your trip, then come back.')}</Text>}
         {ts?.stops.map((s, i) => <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={[T.body, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{String(i + 1).padStart(2, '0')} · {s.place ?? `${s.lat}, ${s.lng}`}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.TripStory.earlier', 'Move earlier')} onPress={() => up(i)} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}><View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevron" size={20} /></View></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.TripStory.earlier', 'Move earlier')} onPress={() => up(i)} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}><View style={{ transform: [{ rotate: turn('-90deg') }] }}><Icon name="chevron" size={20} /></View></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.TripStory.hide', 'Leave this stop out')} onPress={() => drop(s.id)} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}><Icon name="close" size={20} /></Pressable>
         </View>)}
         {ts ? <Btn title={$t('app.screens.TripStory.post', 'Post trip story')} icon="send" disabled={busy} onPress={post} /> : null}

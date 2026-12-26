@@ -1,3 +1,4 @@
+import { arrows } from './rtlRules';
 import { rememberWords } from './buttons';
 import { lensWith } from './recipe';
 // Server-driven app config: nav bars, modules, screens, features, limits and UI language come from GET /app-config.
@@ -99,8 +100,8 @@ const said = (cfg: AppConfig, key: string, fallback: string): string => { const 
   const id = p === undefined || shownLang(cfg) === 'en' ? p ?? fallback : null; if (id === null) { const q = skyPacked(p!, cfg.languages.strings); if (cfg.buttons) rememberWords(q, fallback); return q; }
   let v = plainSaid.get(id); if (v === undefined) { v = skyCopy(id); if (plainSaid.size < 8000) plainSaid.set(id, v); } if (cfg.buttons) rememberWords(v, fallback); return v; };   // buttons on/off go by the English words
 const plainSaid = new Map<string, string>();      // the texts of the app are fixed, so each is worked out once
-export const t = (key: string, fallback: string) => said(useConfig.getState().cfg, key, fallback);
-export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => said(cfg, key, fallback); };
+export const t = (key: string, fallback: string) => arrows(said(useConfig.getState().cfg, key, fallback));
+export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => arrows(said(cfg, key, fallback)); };
 /** A text that came from the server (an error, a help article): the same plain names as the app's own texts. */
 export const plain = (s: string): string => (useConfig.getState().cfg.features?.skyline === true ? skyCopy(s) : s);
 /** Feature flag: ON only when the config says exactly true; a key it doesn't send reads OFF (admin audit, 5 Dec). Before the first

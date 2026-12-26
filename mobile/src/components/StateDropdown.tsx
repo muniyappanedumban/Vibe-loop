@@ -1,5 +1,6 @@
 // Owner 12 Dec (simulator screenshot): the state / union territory choice is a dropdown, not a wall of 36 chips.
 // One field shows the choice; tapping it opens a searchable list (states, then union territories). Pure UI, no network.
+import { turn } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -39,7 +40,7 @@ export function StateDropdown({ value, suggested, onChange, disabled, colors }: 
         {cur ? cur.name : $t('app.components.StateDropdown.choose', 'Choose your state')}
         {!value && cur ? <Text style={{ color: c.soft }}>{'  ·  ' + $t('app.components.StateDropdown.from_pin', 'from your PIN, tap to save')}</Text> : null}
       </Text>
-      <View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={18} color={c.soft} /></View>
+      <View style={{ transform: [{ rotate: turn('90deg') }] }}><Icon name="chevron" size={18} color={c.soft} /></View>
     </Pressable>
     <MoModal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(10,14,30,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel={$t('app.components.StateDropdown.close', 'Close')} />

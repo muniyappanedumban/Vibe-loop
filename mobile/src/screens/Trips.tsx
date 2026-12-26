@@ -1,3 +1,4 @@
+import { turn } from '../lib/rtl';
 import { WarmHeader } from '../components/WarmLook';
 // Trips (R154 step 2, off): days and stops, alone or with friends who said yes. The chat's Trip Planner (extras/B7) draws its trips with the same TripDays.
 // Places come from the list, costs and dates from people. Nothing reads the phone's location.
@@ -74,7 +75,7 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side
     </View>
     {sure && remove ? <View style={{ marginTop: S.md }}><Text style={T.body}>{$t("app.screens.Trips.delete_for_everybody", "Delete this trip? It is gone for everybody on it.")}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}><Btn small kind="danger" title={$t("app.screens.Trips.yes_delete_it", "Yes, delete it")} disabled={busy} onPress={remove} /><Btn small kind="ghost" title={$t("app.screens.Trips.keep_it", "Keep it")} onPress={() => setSure(false)} /></View></View> : null}</>;
 }
-const Arrow = ({ up, on }: { up?: boolean; on: () => void }) => <Pressable onPress={on} accessibilityRole="button" accessibilityLabel={up ? $t("app.screens.extras.B7.move_up", "Move up") : $t("app.screens.extras.B7.move_down", "Move down")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View style={{ transform: [{ rotate: up ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>;
+const Arrow = ({ up, on }: { up?: boolean; on: () => void }) => <Pressable onPress={on} accessibilityRole="button" accessibilityLabel={up ? $t("app.screens.extras.B7.move_up", "Move up") : $t("app.screens.extras.B7.move_down", "Move down")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View style={{ transform: [{ rotate: turn(up ? '-90deg' : '90deg') }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>;
 
 type Line = { id: string; title: string; starts: string | null; days: number; stops: number; mine: boolean; by: string | null };
 type List = { items: Line[]; asked: Line[]; open: boolean; maxDays: number };
