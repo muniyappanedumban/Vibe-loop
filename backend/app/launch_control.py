@@ -3,7 +3,8 @@ It extends the feature centre: the same features, names and switches, the same g
 
   GET  /admin/launch                 every feature: on | ready | needs | no, with the reason in words
   GET  /admin/launch/server          which server this is, and what is open or locked on it (words and yes/no only)
-  PUT  /admin/launch/{key}           {state, words, reason}: staff record a proof (ready) or what is missing (needs, no)
+  GET  /admin/launch/report.csv      the completion report as a file: every feature, its mark, its proof, by whom and when
+  PUT  /admin/launch/{key}           {state, words, reason, mark?}: staff record a proof (ready) or what is missing (needs, no)
   POST /admin/launch/on              {reason, dryRun, keys?}: turns on what is Ready, and only that
   POST /admin/launch/undo            {reason}: turns off what the last run turned on, where nobody changed it since
 
@@ -19,6 +20,8 @@ from .db import get_db
 from .perms import perm
 from .security import audit
 
+# The completion report (owner's list, 27 Dec): the mark stands on the same record as the proof. No proof = Pending, also when the feature is on.
+MARKS = {"verified": "Existing and verified", "modified": "Modified and tested", "new": "Newly developed and tested", "pending": "Pending"}
 STAFF = perm("config")      # the same right as the Feature Center
 
 router = APIRouter(tags=["admin"])
@@ -71,7 +74,8 @@ def rows(db: Session) -> list[dict]:
     def one(k, seen=()):
         if k in out: return out[k]
         a = FC.about(k); p = proof.get(k) if isinstance(proof.get(k), dict) else {}; why = alone(k, money=money)
-        r = {"id": k, "name": a["name"], "line": a["purpose"], "module": FC.side(k) or "core", "proof": p.get("words") if p.get("state") == "ready" else None, "by": p.get("by"), "at": p.get("at"), "alone": bool(why)}
+        r = {"id": k, "name": a["name"], "line": a["purpose"], "module": FC.side(k) or "core", "proof": p.get("words") if p.get("state") == "ready" else None, "by": p.get("by"), "at": p.get("at"), "alone": bool(why),
+             "mark": p["mark"] if p.get("state") == "ready" and p.get("mark") in MARKS else "pending"}
         if is_on(k): s, w = "on", "On"
         elif a.get("notReady"): s, w = "no", "Not built yet, or no screen uses it"
         elif k in holds: s, w = "no", "Held by staff"
@@ -90,11 +94,23 @@ def rows(db: Session) -> list[dict]:
 @router.get("/admin/launch")
 def page(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     items = rows(db); last = _kv(db, LAST)
-    return {"items": items, "counts": {s: sum(i["state"] == s for i in items) for s in ("on", "ready", "needs", "no")},
+    return {"items": items, "counts": {s: sum(i["state"] == s for i in items) for s in ("on", "ready", "needs", "no")}, "marks": {m: sum(i["mark"] == m for i in items) for m in MARKS},
             "last": {"at": last["at"], "by": last["by"], "reason": last["reason"], "n": len(last["keys"])} if last.get("keys") else None}
 
+@router.get("/admin/launch/report.csv")
+def report_file(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    import csv, io
+    from datetime import datetime
+    from fastapi import Response
+    from .connect import IST
+    f = io.StringIO(); w = csv.writer(f); w.writerow(["Feature", "Switch", "Part", "Mark", "Now", "Proof, or what is missing", "By", "Date"])
+    cell = lambda x: f"'{x}" if str(x)[:1] in ("=", "+", "-", "@", "\t") else x  # noqa: E731  a word is never read as a formula
+    for r in rows(db): w.writerow([cell(x) for x in (r["name"], r["id"], r["module"], MARKS[r["mark"]], r["state"], r["proof"] or r["why"], r["by"] or "", datetime.fromtimestamp(r["at"] / 1000, IST).strftime("%Y-%m-%d %H:%M") if r["at"] else "")])
+    audit(db, a.handle, "launch.report", "completion report as a file"); db.commit()
+    return Response("\ufeff" + f.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="completion-report.csv"', "Cache-Control": "no-store"})
+
 class ProofIn(FC.Strict):
-    state: Literal["ready", "needs", "no", "clear"]; words: str = Field(default="", max_length=300); reason: str = FC.REASON
+    state: Literal["ready", "needs", "no", "clear"]; words: str = Field(default="", max_length=300); reason: str = FC.REASON; mark: Literal["verified", "modified", "new"] | None = None
 
 @router.put("/admin/launch/{key}")
 def record(key: str, b: ProofIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -104,9 +120,10 @@ def record(key: str, b: ProofIn, a: M.User = Depends(STAFF), db: Session = Depen
     if b.state == "ready" and len(words) < 15: raise HTTPException(422, "Write what was tested, by whom and the result (15 characters or more)")
     if b.state == "ready" and FC.about(key).get("notReady"): raise HTTPException(409, "This part is not built yet, so it can't be ready")
     if b.state in ("needs", "no") and len(words) < 5: raise HTTPException(422, "Write what is missing")
+    if b.mark and b.state != "ready": raise HTTPException(422, "A mark needs a proof: write what was tested")
     v = _kv(db, PROOF); v.pop(key, None)
-    if b.state != "clear": v[key] = {"state": b.state, "words": words, "by": a.handle, "at": M.now_ms()}
-    db.merge(M.KV(ns="appcfg", key=PROOF, value=v)); audit(db, a.handle, "launch.record", f"{key} {b.state}: {words} · {b.reason}"[:300]); db.commit()
+    if b.state != "clear": v[key] = {"state": b.state, "words": words, "by": a.handle, "at": M.now_ms(), **({"mark": b.mark} if b.mark else {})}
+    db.merge(M.KV(ns="appcfg", key=PROOF, value=v)); audit(db, a.handle, "launch.record", f"{key} {b.state}{f' ({b.mark})' if b.mark else ''}: {words} · {b.reason}"[:300]); db.commit()
     return next(r for r in rows(db) if r["id"] == key)
 
 def _box(base: dict, key: str) -> tuple[dict, str]:
