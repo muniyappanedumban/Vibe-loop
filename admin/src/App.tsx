@@ -24,7 +24,7 @@ import { ContentApprovals } from './pages/ContentApprovals';
 import { Retention } from './pages/Retention';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
 import { HelperSkillsSeen, LiftQueuePlaces, TravelPhrases, TripFactsTables } from './pages/MoreParts';
-import { exactHref, type ExactItem } from './exact';
+import { deskHref, exactHref, type ExactItem } from './exact';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { Competitions } from './pages/Competitions';
 import { Internships } from './pages/Internships';
@@ -1685,6 +1685,7 @@ function GlobalSearch() {
     ['Posts', 'moderation', d.posts.map(p => ({ k: p.id, title: p.text.slice(0, 80), sub: p.id, href: '#/moderation' }))],
     ['Loops', 'features', d.loops.map(l => ({ k: l.id, title: l.title, sub: l.id, href: '#/dashboard' }))],
     ['Promos', 'promos', (d.promos ?? []).map(p => ({ k: p.id, title: p.title, sub: `${p.id} · ${p.placement.join(', ')}`, tag: p.active ? <Pill tone="mint">active</Pill> : <Pill tone="gray">paused</Pill>, href: '#/promos?edit=' + p.id }))],
+    ['Stores and products', 'shop', (d.shop ?? []).map(x => ({ k: 'sh' + x.id, title: x.title, sub: x.sub, tag: <Pill tone={x.state === 'open' || x.state === 'live' ? 'mint' : 'gray'}>{codeWord(x.state)}</Pill>, href: deskHref(x.desk, x.id) }))],
     ['Uploads', 'uploads', (d.uploads ?? []).map(m => ({ k: m.id, title: m.name ?? m.id, sub: `${m.kind} · ${m.mime} · ${bytes(m.size)}`, href: '#/uploads' }))],
     ['Audit entries', 'audit', d.audit.slice(0, 8).map(a => ({ k: 'a' + a.id, title: actionWords(a.action), sub: `#${a.id} · ${detailWords(a.detail)}`, href: '#/audit' }))],
     ['VibeMoji', 'emoji', VIBEMOJI.filter(e => has(e.name, e.category, '#' + e.id)).slice(0, 12).map(e => ({ k: 'e' + e.id, title: <span className="row"><Moji id={e.id} size={24} uid="sr" />{e.name}</span>, sub: `#${e.id} · ${e.category}`, href: '#/emoji?open=' + e.id }))],
@@ -1697,7 +1698,7 @@ function GlobalSearch() {
   const total = groups.reduce((a, g) => a + g[2].length, 0);
   return <>
     <Card><form className="bigsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(q); }}><Icon name="search" size={20} /><input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search users, content, pages, tickets, reviews, promos, plans, config, emoji…" /><button className="btn sm prism">Search</button></form>
-      <p className="note">{!t ? 'Users (name, email, @handle), posts, Loops, promos, uploads and audit entries are searched on the server; settings, screens, switches, zones, creator tiers, words in other languages, local groups, Backstage Pass plans, Stash products, Boosts, Plugs, CMS pages, reviews, Speak Up tickets and the masked OTP log come from their admin APIs; features and VibeMoji from the bundled catalog.' : r.loading ? 'Searching…' : `${total} result${total === 1 ? '' : 's'} for “${rq.trim()}” across ${groups.filter(g => g[2].length).length} groups.`}</p></Card>
+      <p className="note">{!t ? 'Users (name, email, @handle), posts, Loops, stores, products, promos, uploads and audit entries are searched on the server; settings, screens, switches, zones, creator tiers, words in other languages, local groups, Backstage Pass plans, Stash products, Boosts, Plugs, CMS pages, reviews, Speak Up tickets and the masked OTP log come from their admin APIs; features and VibeMoji from the bundled catalog.' : r.loading ? 'Searching…' : `${total} result${total === 1 ? '' : 's'} for “${rq.trim()}” across ${groups.filter(g => g[2].length).length} groups.`}</p></Card>
     {!t && (mine.recent.length || mine.saved.length) ? <Card title="Your searches" extra={<button className="btn sm ghost" onClick={() => { clearSearches(localStorage); setMine(searches(localStorage)); }}>Clear</button>}><div className="row wrap">{[...mine.saved.map(x => ['Saved', x]), ...mine.recent.map(x => ['Recent', x])].map(([k, x]) => <a key={k + x} className="pill" href={'#/search?q=' + encodeURIComponent(x)} title={k}>{k === 'Saved' ? <Icon name="star" size={12} filled /> : null}{x}</a>)}</div><p className="note">Kept only in this browser: the words, never the results.</p></Card> : null}
     {t ? <button className="btn sm ghost" onClick={() => { saveSearch(localStorage, rq); setMine(searches(localStorage)); }}><Icon name="star" size={14} /> Save this search</button> : null}
     {one.length > 1 ? <Card title="This order has more than one store"><div className="mlist">{one.map(x => <a key={x.id} href={exactHref(x)} className="sres"><Icon name="search" size={16} /><div className="grow"><b>{x.title}</b><small>{x.sub}</small></div></a>)}</div></Card> : null}
@@ -3305,6 +3306,7 @@ function useCfgSearch(t: string) {
   const rg = useApi<RegRow[]>(on ? '/admin/features/registry' : null); const mine = useContext(PermCtx)?.perms ?? [];
   const fc = useApi<{ items: About[] }>(on && mine.includes('config.read') ? '/admin/features/center' : null); const about = useMemo(() => Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i])), [fc.data]);
   const sreg = useApi<{ sections: { id: string; name: string }[]; rows: { id: string; section: string; name: string; default: unknown; rule?: { enabled?: boolean } }[] }>(on && mine.includes('config.read') ? '/admin/settings-registry' : null);
+  const sd = useApi<{ desks: { key: string; name: string; group: string }[] }>(on && PAGE_PERM.shop!.split('|').some(x => mine.includes(x)) ? '/admin/shop' : null);
   const ads = useApi<{ id: string; name: string; advertiser: string; status: string }[]>(on && mine.some(x => x.startsWith('adreview')) ? '/admin/ad-campaigns' : null);
   const hid = useHiddenPages(); const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   if (!on) return [];
@@ -3313,6 +3315,7 @@ function useCfgSearch(t: string) {
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
     ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && !hid.includes(k) && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => mine.includes(x))) && has(title, HELP[k] ?? '', sectionOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: [sectionOf(k), HELP[k]].filter(Boolean).join(' · '), href: '#/' + k }))],
+    ['Shop desks', 'shop', (sd.data?.desks ?? []).filter(x => has(x.name, x.group)).slice(0, 10).map(x => ({ k: 'sd' + x.key, title: x.name, sub: `Shop · ${x.group}`, href: deskHref(x.key) }))],
     ['Config layers', 'navigation', Object.keys(lr.data?.layers ?? {}).filter(k => has(k, Object.keys(lr.data!.layers[k]).join(' '))).map(k => ({ k, title: <code>{k}</code>, sub: Object.keys(lr.data!.layers[k]).join(', ') || 'empty', href: k.startsWith('lang:') ? '#/languages?lang=' + k.slice(5) : '#/navigation' + (k === 'base' ? '' : '?layer=' + k) }))],
     ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'appearance', title: 'Appearance', sub: 'Light, dark and glass, colours and wallpapers for Glow and Hush', href: '#/appearance' }] : []),
       ...Object.entries(tp.data ?? {}).flatMap(([m, ps]) => ps.filter(p => has(p.key, m + ' theme', p.primary)).map(p => ({ k: m + p.key, title: <span className="row"><span className="sw">{[p.primary, p.secondary, p.accent].map(x => <i key={x} style={{ background: x }} />)}</span>{cap(p.key)}</span>, sub: `${cap(m)} preset · ${p.navStyle} · ${p.primary}`, href: '#/themes' }))),

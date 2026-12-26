@@ -26,7 +26,7 @@ export interface ApiPayout { id: string; creator: string; creatorId?: string; am
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
 export interface PrivacyReq { id: string; user: string; kind: string; status: string; at: number; overdue?: boolean; undated?: boolean; deleteAt?: number | null; held?: boolean; moneySince?: number; heldSince?: number; first?: { action: string; by: string; until: number; reason?: string | null } | null }
 export interface ApiAnnouncement { id: string; title: string; body: string; audience: string; by: string; at: number }
-export interface SearchResult { users: ApiUser[]; posts: { id: string; text: string }[]; loops: { id: string; title: string }[]; audit: { id: number; action: string; detail: string }[];
+export interface SearchResult { users: ApiUser[]; shop?: { desk: string; id: string; title: string; sub: string; state: string }[]; posts: { id: string; text: string }[]; loops: { id: string; title: string }[]; audit: { id: number; action: string; detail: string }[];
   promos?: { id: string; title: string; active: boolean; placement: string[] }[]; uploads?: { id: string; name: string | null; kind: string; mime: string; size: number }[] }
 export type KV<T = Record<string, unknown>> = Record<string, T>;
 
