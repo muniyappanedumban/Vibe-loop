@@ -464,9 +464,13 @@ def need_help(b: HelpIn, u: M.User = Depends(write_limit("shop_driver")), db: Se
             if (n := b.note.strip()) and n != x.value.get("note"): x.value = {**x.value, "note": n}
             db.commit(); return {"id": x.key}
     key = f"{u.id}:{secrets.token_hex(6)}"; db.add(M.KV(ns="driverhelp", key=key, value={"kind": b.kind, "note": b.note.strip(), "job": j.id if j else None, "at": M.now_ms(), "done": None}))
-    for s in db.scalars(select(M.User).where(M.User.role.in_(("owner", "super_admin", "admin", "ops_admin", "support", "support_manager")), M.User.suspended.is_(False)).limit(50)):
-        db.add(M.Notice(user_id=s.id, kind="safety", title="A driver needs help", body="Accident" if b.kind == "accident" else "Something feels wrong", route="Notifications"))
-    audit(db, u.handle, f"shop.driver.help.{b.kind}", key); db.commit(); return {"id": key}
+    staff = list(db.scalars(select(M.User.id).where(M.User.role.in_(("owner", "super_admin", "admin", "ops_admin", "support", "support_manager")), M.User.suspended.is_(False)).limit(50)))
+    for i in staff:
+        db.add(M.Notice(user_id=i, kind="safety", title="A driver needs help", body="Accident" if b.kind == "accident" else "Something feels wrong", route="Notifications"))
+    audit(db, u.handle, f"shop.driver.help.{b.kind}", key); db.commit()
+    from .push import queue
+    for i in staff: queue(i, "addon", "A driver needs help", "Open Shop, Drivers, in the admin", {"route": "Notifications"}, force=True)
+    return {"id": key}
 
 
 # ---------------------------------------------------------------- the buyer

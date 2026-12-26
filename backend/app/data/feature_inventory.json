@@ -3584,6 +3584,12 @@
     "category": "core",
     "place": "Notifications"
   },
+  "pushMoreKinds": {
+    "name": "Push for meetings, jobs and RAJI",
+    "purpose": "Meeting invites, job applications and RAJI's reminders also reach the phone, without names or words. Off: they stay in the app only",
+    "category": "core",
+    "place": "Notifications"
+  },
   "qrTokens": {
     "name": "QR invites",
     "purpose": "QR codes that end and have one purpose",

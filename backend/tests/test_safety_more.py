@@ -8,7 +8,7 @@ def test_proof_sos_signals(client, riya, admin, monkeypatch):
     rid = client.post("/reports", headers=riya, json={"target": "usr_admin", "reason": "Spam"}).json()["id"]
     assert client.post(f"/reports/{rid}/shots", headers=riya, json={"media": ["m1"]}).status_code == 404
     assert client.post("/me/sos", headers=riya, json={}).status_code == 404
-    for k in ("proofKeeper", "safeWord", "fakeSignals"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("proofKeeper", "trustedContacts", "safeWord", "fakeSignals"): monkeypatch.setitem(BASE["features"], k, True)
     db = SessionLocal()
     db.merge(M.MediaFile(id="mf_proof1", owner_id="usr_riya", mime="image/jpeg", size=10, kind="image")); db.merge(M.MediaFile(id="mf_other", owner_id="usr_admin", mime="image/jpeg", size=10, kind="image"))
     db.merge(M.KV(ns="trusted", key="usr_riya", value={"ids": ["usr_admin"]})); db.query(M.KV).filter(M.KV.ns == "sos").delete(); db.commit(); db.close()

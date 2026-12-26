@@ -258,8 +258,8 @@ def _params(data) -> dict:
     return p if isinstance(p, dict) and p.get("arrivalId") else {}
 
 def _help(data) -> str | None:
-    """Which Silent Check's call for help a push is. What can't be read is none."""
-    p = data.get("params") if isinstance(data, dict) and data.get("route") == "SilentCheck" else None
+    """Which call for help a push is: of Silent Check, or of Help in danger. What can't be read is none."""
+    p = data.get("params") if isinstance(data, dict) and data.get("route") in ("SilentCheck", "HelpNow") else None
     return str(p["help"]) if isinstance(p, dict) and p.get("help") else None
 
 def still_true(db: Session, uid: str, data: dict) -> bool:
@@ -267,6 +267,9 @@ def still_true(db: Session, uid: str, data: dict) -> bool:
     p = _params(data)
     if not p:
         if h := _help(data):      # a call for help: not to somebody blocked since, not after the check is gone, not an hour late as if it were now
+            if data["route"] == "HelpNow":
+                from .help_now import still
+                return still(db, h, uid)
             from .addons.routes_addons_b17 import B17SilentCheck
             c = db.get(B17SilentCheck, str(h)); return c is not None and c.answer == "need_help" and (c.answered_at or 0) >= M.now_ms() - 3_600_000 and uid in (c.alerted or []) and not blocked_between(db, c.target_id, uid)
         return True

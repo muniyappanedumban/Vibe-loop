@@ -112,8 +112,10 @@ def tell(b: TellIn, u: M.User = Depends(write_limit("react")), db: Session = Dep
     told = [x for x in (v.get("told") or []) if x > now - DAY]
     if len(told) >= TELLS_A_DAY: raise HTTPException(429, f"At most {TELLS_A_DAY} times a day. Call them instead.")
     row.value = {**v, "told": [*told, now]}
-    db.add(M.Notice(user_id=t.id, kind="rji", title=f"{u.name or u.handle} may need you", body=f"{KINDS[b.kind]}. You can't read the message. Call them.", route="FamilyAlert", params={"id": u.id, "kind": b.kind, "at": str(now)}, module="chat"))
-    db.commit(); return {"told": t.name or t.handle}
+    db.add(M.Notice(user_id=t.id, kind="safety", title=f"{u.name or u.handle} may need you", body=f"{KINDS[b.kind]}. You can't read the message. Call them.", route="FamilyAlert", params={"id": u.id, "kind": b.kind, "at": str(now)}, module="chat"))
+    db.commit(); from .push import queue
+    queue(t.id, "addon", f"{(u.name or u.handle)[:60]} may need you", "They got a message that looks like a scam. Call them.", {"route": "FamilyAlert", "params": {"id": u.id}, "must": True}, force=True)      # they said yes to this
+    return {"told": t.name or t.handle}
 
 
 # ---------- admin ----------

@@ -16,6 +16,9 @@ from .security import current_user, current_sid, require, audit
 
 log = logging.getLogger("vibeloop")
 router = APIRouter()
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("pushMoreKinds", False); _META.setdefault("pushMoreKinds", ("core", "vibeloop4", "normal", ["push"]))
 from . import campaigns as _CMP  # noqa: E402  ADMIN-7
 router.include_router(_CMP.router)
 EXPO_URL = "https://exp.host/--/api/v2/push/send"
@@ -32,8 +35,10 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "copyright": "account", "approval": "account", "test": "account",
             "screenshot": "messages", "collection": "social",
             "reminder": "account", "digest": "social",
-            "biz_update": "social", "biz_reply": "social", "biz_order": "social", "onetap_request": "social", "store_order": "account", "driver_job": "account"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
+            "biz_update": "social", "biz_reply": "social", "biz_order": "social", "onetap_request": "social", "store_order": "account", "driver_job": "account",
+            "orders": "account", "meeting": "account", "hiring": "account", "rji": "account"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
+MORE = {"meeting", "hiring", "rji"}      # were in the app only: they go to the phone while the admin has features.pushMoreKinds on
 PUSH_KINDS = set(CATEGORY)
 CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting", "social"}  # no category of their own, but a pause holds them back; any other unlisted kind (security, account, safety) arrives
 ALWAYS = {"security"}  # sent whatever the person or a retry says: quiet hours, focus, category switch, digest
@@ -197,7 +202,7 @@ def is_alarm(data: dict | None, force: bool) -> bool:
     """Somebody didn't arrive, or asked for help. These two go past every switch (force; the one who writes them sees to blocks and to how often) and at once, also on a phone that sleeps. And that
     an alarm is over, to those who got it: it is taken back as loudly as it came. Nothing else does: not "started", not "arrived" without an alarm, not a reminder."""
     d = data if isinstance(data, dict) else {}; p = d.get("params"); p = p if isinstance(p, dict) else {}
-    return force and (d.get("route") == "SafeArrival" and p.get("as") in ("watcher", "owner", "answer", "correction") or d.get("route") == "SilentCheck" and bool(p.get("help")))
+    return force and (d.get("route") == "SafeArrival" and p.get("as") in ("watcher", "owner", "answer", "correction") or d.get("route") in ("SilentCheck", "HelpNow") and bool(p.get("help")))
 
 def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, force: bool = False):
     actor = _actor(uid)
@@ -327,7 +332,7 @@ _EMAIL = _re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
 _ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
 DATA_KEEP = {"ringId", "ringSecs", "kind", "route", "params", "sound", "vibration", "noticeId", "category"}
-PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent", "media", "ring"}   # media, ring: a group call rings first, and as the voice or video call it is
+PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent", "media", "ring", "meetingId", "open"}   # media, ring: a group call rings first, and as the voice or video call it is
 
 
 def _scrub(t: str) -> str:
@@ -341,7 +346,12 @@ GLOW_ONLY = {"reaction", "comment", "like", "blink", "post", "live", "collection
 HUSH_NAMED = {"message", "mention", "friend", "ping", "town", "status", "call", "call_invite", "group_call", "orbit"}
 GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New comment", "mention": "You were mentioned", "follow": "New follower",
               "follow_request": "New follow request", "follow_accepted": "Follow request accepted", "friend": "New friend request", "blink": "New Blink",
-              "post": "New post", "live": "A live has started", "store_order": "New order. Open LoopVib to answer.", "driver_job": "New delivery. Open LoopVib to answer."}
+              "post": "New post", "live": "A live has started", "store_order": "New order. Open LoopVib to answer.", "driver_job": "New delivery. Open LoopVib to answer.",
+              "orders": "News about an order, a ride or a booking", "meeting": "News about a meeting or a booking", "hiring": "News about a job", "rji": "RAJI has something for you"}
+# Titles of kind "orders" that our own code writes word for word (no name, place or amount in them): these may stand on a locked screen, because the person has to act on them now
+PLAIN_ORDERS = {"Order accepted", "Packed", "On the way", "Delivered", "The store can't take this order", "Order cancelled", "Your order went back to the store", "New order", "A buyer asks to cancel", "The store can't cancel it", "Sorry, your order is late", "Running late",
+                "Your order goes back to the store", "Your driver is at the door", "Leave it with a neighbour?", "The buyer said yes", "The buyer said no", "New delivery", "A delivery for you", "The order was cancelled", "An order came back", "New parcel on your way", "Your parcel was cancelled",
+                "Lift confirmed", "Your driver is here", "You have arrived", "Order done", "Lift cancelled", "Nobody could take it", "The way changed", "A stop was added", "New booking", "Your booking ended", "New request", "Your request ended", "Nobody is free yet"}
 
 
 def minimise(module: str | None, kind: str, title: str, body: str, data: dict | None, preview: bool = False) -> tuple[str, str, dict]:
@@ -356,7 +366,7 @@ def minimise(module: str | None, kind: str, title: str, body: str, data: dict | 
         return (_scrub(title)[:100] if kind in HUSH_NAMED else "LoopVib") or "Hush", ("You have a reminder" if kind == "reminder" else "Missed call" if kind == "call" else "Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
     if kind == "digest" and not preview: return _scrub(title)[:100], "Open LoopVib to see them", out      # the title is a count
     if kind in ALWAYS or preview: return _scrub(title)[:100], _scrub(body)[:180], out
-    return "LoopVib", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
+    return "LoopVib", title if kind == "orders" and title in PLAIN_ORDERS else GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
 
 
 def waiting_words(db, u: M.User, data: dict) -> str | None:
@@ -415,6 +425,7 @@ def _gate(db, u: M.User, uid: str, kind: str, title: str, body: str, data: dict,
         from .content_prefs import active, muted_author
         if muted_author(active(db, u), by, "notifications"): return "off", title, body
     if not feature(db, u, "push"): return "push_off", title, body
+    if kind in MORE and feature(db, u, "pushMoreKinds") is not True: return "type_off", title, body
     if module == "social" and prof(u)["focus_social_muted"]: return "focus", title, body  # Focus Switch
     from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
     vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
@@ -602,10 +613,11 @@ LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention
           "message": "Messages", "ping": "Pings", "town": "Hood activity", "status": "Moods", "call": "Calls", "group_call": "Group calls",
           "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
           "reminder": "Reminders", "campaign": "News from LoopVib",
-          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders", "onetap_request": "One Tap requests", "store_order": "New orders of my store", "driver_job": "New delivery jobs"}
+          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders", "onetap_request": "One Tap requests", "store_order": "New orders of my store", "driver_job": "New delivery jobs",
+          "orders": "Orders, deliveries, lifts and bookings", "meeting": "Meetings", "hiring": "Jobs and applicants", "rji": "RAJI: reminders and questions"}
 ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
 
-BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders", "onetap_request": "oneTap", "store_order": "shopRing", "driver_job": "shopRing"}
+BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders", "onetap_request": "oneTap", "store_order": "shopRing", "driver_job": "shopRing", **dict.fromkeys(MORE, "pushMoreKinds"), "orders": ("shop", "lift")}
 
 @router.get("/me/notification-types")
 def notification_types(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -616,7 +628,8 @@ def notification_types(u: M.User = Depends(current_user), db: Session = Depends(
     out = {}
     for kind, cat in CATEGORY.items():
         if kind in ("test", "copyright", "approval", "like", "call_invite", "business"): continue
-        if kind in BIZ_SWITCH and not feature(db, u, BIZ_SWITCH[kind]) is True: continue      # R169 s11: listed only while the admin switch is on
+        need = BIZ_SWITCH.get(kind)
+        if need and not any(feature(db, u, f) is True for f in ((need,) if isinstance(need, str) else need)): continue      # R169 s11: listed only while the admin switch is on
         if kind in CONSENT and is_minor(u): continue      # under-18s never get business marketing
         out.setdefault(cat, []).append({"kind": kind, "label": LABELS.get(kind, kind.replace("_", " ").title()), "on": act.get(kind) is True if kind in CONSENT else act.get(kind) is not False,
                                         "locked": kind in ESSENTIAL, "categoryOn": cats.get(cat) is not False})
