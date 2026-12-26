@@ -5,6 +5,10 @@ export const SENSITIVE: ReadonlySet<string> = new Set([
   'SignIn', 'Onboarding', 'AccountRecovery', 'GuardianConsent', 'Consents',                                              // sign-in and consent
   'TwoFactor', 'SecurityCenter', 'Devices', 'DeviceCode', 'DeviceApprovals', 'DeleteAccount', 'DeactivateAccount', 'ChangeEmail', 'ChangePassword', 'Passkeys', 'AppPin', 'ChangeHandle', 'AddPhone', 'PhoneAccounts', 'ChatSecurity', 'HushSecurity', 'HushVault', 'ChatBackup', 'SettingsBackup', 'AccountStanding',
   'Stash', 'ProductView', 'BackstagePass', 'Props', 'Payments', 'PaymentResult', 'JoinFee', 'BusinessBilling', 'BoostCreate', 'Payout', 'PayoutDetails', 'RefundRequests']);   // money
+/** Pages that keep LoopVib's own colours on a festival day too: money, safety and the account's locks. */
+export const PLAIN: ReadonlySet<string> = new Set([...[...SENSITIVE].filter(r => !['Call', 'GroupCall', 'LiveCamera', 'DualCamera', 'LiveRoom', 'WatchParty', 'SnapView', 'SignIn', 'Onboarding'].includes(r)),
+  'Wallet', 'MyWallet', 'BillSend', 'MyBills', 'MyReceipt', 'MyReceipts', 'Purchases', 'Payouts', 'Earnings', 'ShopCheckout', 'ShopBill', 'BusinessPlans', 'CreatorPlan', 'MyPlans', 'StorePlans', 'Safety', 'SafetyCentre', 'SafetyNumber', 'DriverSafety',
+  'Subscription', 'Memberships', 'RjiPlans', 'Emergency', 'EmergencyCard', 'HelpNow', 'Security', 'MoneySetup', 'MyMoney', 'MoneyBook', 'MoneyPeople']);
 /** Coming back from paying on one of these must show the payment's status at once. */
 export const PAYING: ReadonlySet<string> = new Set(['Stash', 'ProductView', 'BackstagePass', 'Props', 'Payments', 'PaymentResult', 'JoinFee', 'BusinessBilling']);
 /** Calls in progress, counted: a call still counts when another screen is opened over it. */

@@ -184,6 +184,12 @@ def _extra(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> d
     return frame(db, u, t, msg, c.id, [peer], True, msg.get("feel") if msg.get("feel") in FEELS else "friends")
 
 
+def _glass(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
+    """Lines on the shared window (city_live.py, callWindow OFF): passed on, never stored."""
+    from .city_live import glass
+    return glass(db, u, t, msg, c, peer)
+
+
 def _end(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
     from .realtime import publish
     if c.status == "ringing": missed(db, c)
@@ -221,7 +227,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         return err("bad_state", "Call is ended", t)
     settle(db, c)
     step = {"call.ice": _ice, "call.wake": _wake_again, "call.again": _wake_again, "call.answer": _answer, "call.reject": _reject,
-            "call.reoffer": _renegotiate, "call.reanswer": _renegotiate, "call.state": _renegotiate, "call.end": _end, "call.waiting": _second, "call.chat": _extra, "call.react": _extra, "call.feel": _extra}.get(t)
+            "call.reoffer": _renegotiate, "call.reanswer": _renegotiate, "call.state": _renegotiate, "call.end": _end, "call.waiting": _second, "call.chat": _extra, "call.react": _extra, "call.feel": _extra, "call.glass": _glass}.get(t)
     if step: return step(db, u, t, msg, c, peer)
     return err("unknown", f"Unknown frame type {t}", t)
 

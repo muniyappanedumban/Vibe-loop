@@ -15,8 +15,8 @@ import { changes, joined, moved, pickSome, type Mark } from '../lib/textMarks';
 const F = (x: any) => x.cfg.features as any;
 type Look = { accent: string; ink: string; soft: string };
 type Kit = { f: any; k: Look; busy: boolean; run: (p: Promise<unknown>) => void; show: (m: string) => void };
-type Step = { id: string; state: string; name: string; line: string; do: 'page' | 'write' | 'check' | 'post'; on: boolean; asks: boolean; open?: string };
-type Plan = { id: string; wish: string; topic: string; state: string; text: string | null; steps: Step[]; now: string | null; name: string; helper: string; finished: boolean; note?: string | null };
+type Step = { id: string; state: string; name: string; line: string; do: 'page' | 'write' | 'check' | 'time' | 'post'; on: boolean; asks: boolean; open?: string };
+type Plan = { id: string; wish: string; topic: string; state: string; text: string | null; steps: Step[]; now: string | null; name: string; helper: string; finished: boolean; note?: string | null; publishAt?: number | null; audience: 'public' | 'circle' | 'quiet'; whenWords: string; whoWords: string };
 type Plans = { items: Plan[]; topics: Record<string, string>; steps: Record<string, { name: string; line: string }>; runs: boolean };
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, marginVertical: 8 };
 const H = ({ k, t }: { k: Look; t: string }) => <Text accessibilityRole="header" style={[T.tiny, { color: k.soft }]}>{t}</Text>;
@@ -45,10 +45,11 @@ export function RajiPlans({ kit, start }: { kit: Kit; start?: { wish?: string; t
 const stateWord = (s: string) => s === 'done' ? $t('app.screens.RajiMind.s_done', 'Done') : s === 'skipped' ? $t('app.screens.RajiMind.s_skipped', 'Skipped') : s === 'waiting' ? $t('app.screens.RajiMind.s_waiting', 'Waits for you') : s === 'posting' ? $t('app.screens.RajiMind.s_posting', 'Posting') : s === 'unclear' ? $t('app.screens.RajiMind.s_unclear', 'Please check') : '';
 
 function OnePlan({ p, kit, all, runs, put, close, drop }: { p: Plan; kit: Kit; all: Plans['steps']; runs: boolean; put: (p: Plan) => void; close: () => void; drop: () => void }) {
-  const { k, busy, run } = kit; const [edit, setEdit] = useState(false); const [ids, setIds] = useState<string[]>([]); const [text, setText] = useState(p.text ?? '');
+  const { k, busy, run } = kit; const [edit, setEdit] = useState(false); const [ids, setIds] = useState<string[]>([]); const [text, setText] = useState(p.text ?? ''); const [when, setWhen] = useState(''); const [who, setWho] = useState(p.audience ?? 'public');
   useEffect(() => { setText(p.text ?? ''); }, [p.text]);
   const url = `/raji/plans/${p.id}`, now = p.steps.find(s => s.id === p.now) ?? null, done = (id: string) => p.steps.some(s => s.id === id && s.state === 'done');
   const next = (b: object = {}) => run(call<Plan>('POST', `${url}/next`, b, 60000).then(put));
+  const whoName = (a: string) => a === 'public' ? $t('app.screens.RajiMind.w_public', 'Everybody') : a === 'circle' ? $t('app.screens.RajiMind.w_circle', 'My circle') : $t('app.screens.RajiMind.w_quiet', 'Only me');
   const words = !!now && (now.do === 'check' || now.do === 'post') || !!p.text;
   return <Card>
     <Row title={p.wish} sub={`${p.name} · ${p.helper}`} onPress={close} />
@@ -62,12 +63,16 @@ function OnePlan({ p, kit, all, runs, put, close, drop }: { p: Plan; kit: Kit; a
         <Text style={[T.small, { color: s.id === p.now ? k.accent : k.ink, fontWeight: '700' }]}>{i + 1}. {s.name}{stateWord(s.state) ? ` · ${stateWord(s.state)}` : ''}</Text>
         <Text style={[T.tiny, { color: k.soft }]}>{s.on ? s.line : $t('app.screens.RajiMind.closed', 'Not open yet')}{s.asks ? ` · ${$t('app.screens.RajiMind.asks', 'RAJI asks you first')}` : ''}</Text></View>)}
         {words ? <Field label={$t('app.screens.RajiMind.words', 'The words')} value={text} onChangeText={setText} multiline maxLength={4000} /> : null}
+        {runs && now?.on && now.do === 'time' && !p.finished ? <><Field label={$t('app.screens.RajiMind.when', 'When? For example: tomorrow 6 pm. Empty means now')} value={when} onChangeText={setWhen} maxLength={60} />
+          <View style={wrap}>{(['public', 'circle', 'quiet'] as const).map(a => <Chip key={a} label={whoName(a)} active={who === a} color={k.accent} onPress={() => setWho(a)} />)}</View></> : null}
+        {runs && now && (now.do === 'post' || now.state === 'unclear') ? <Text style={[T.small, { color: k.ink, marginTop: S.sm }]}>{p.whenWords} · {p.whoWords}</Text> : null}
         {p.note ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: k.ink, marginTop: S.sm }]}>{p.note}</Text> : null}
         {p.finished ? <Text style={[T.small, { color: k.soft, marginTop: S.sm }]}>{$t('app.screens.RajiMind.all_done', 'Every step is done.')}</Text>
           : runs && now ? <View style={wrap}>
             {now.open ? <Btn small title={$t('app.screens.RajiMind.open', 'Open the page')} onPress={() => openRoute(now.open!)} /> : null}
             {!now.on ? null : now.do === 'page' ? <Btn small kind="ghost" title={$t('app.screens.RajiMind.did', 'Done')} disabled={busy} onPress={() => next({ done: true })} />
-              : now.do === 'post' || now.state === 'unclear' ? <Btn small title={$t('app.screens.RajiMind.yes_post', 'Yes, post these words')} disabled={busy || !text.trim()} onPress={() => next({ yes: true, text: text.trim() })} />
+              : now.do === 'time' ? <Btn small title={$t('app.screens.RajiMind.keep_time', 'Keep this time and these people')} disabled={busy} onPress={() => next({ when: when.trim() || 'now', audience: who })} />
+              : now.do === 'post' || now.state === 'unclear' ? <Btn small title={$t('app.screens.RajiMind.yes_post', 'Yes, post these words')} disabled={busy || !text.trim()} onPress={() => next({ yes: true, text: text.trim(), publishAt: p.publishAt ?? null, audience: p.audience })} />
                 : <Btn small title={now.do === 'write' ? $t('app.screens.RajiMind.draft', 'Write a draft') : $t('app.screens.RajiMind.check', 'Check the words')} disabled={busy} onPress={() => next(now.do === 'check' ? { text: text.trim() } : {})} />}
             <Btn small kind="ghost" title={$t('app.screens.RajiMind.skip', 'Skip')} disabled={busy} onPress={() => next({ skip: true })} />
             {p.state === 'running' ? <Btn small kind="ghost" title={$t('app.screens.RajiMind.stop', 'Stop here')} disabled={busy} onPress={() => run(call<Plan>('POST', `${url}/stop`).then(r => { put(r); close(); }))} /> : null}</View>
@@ -77,27 +82,41 @@ function OnePlan({ p, kit, all, runs, put, close, drop }: { p: Plan; kit: Kit; a
 }
 
 // ---------------------------------------------------------------- sentences given with a yes
-type Lines = { items: { text: string; topic: string; at: number }[]; most: number; topics: Record<string, string> };
+type Lines = { on: boolean; would?: string; items: { text: string; topic: string; at: number }[]; most: number; topics: Record<string, string> };
 export function RajiLines({ kit }: { kit: Kit }) {
-  const { k, busy, run, show } = kit; const { d, setD, err, load } = useGet<Lines>('/raji/topics/lines'); const [text, setText] = useState(''); const [topic, setTopic] = useState<string | null>(null);
+  const { k, busy, run, show } = kit; const { d, setD, err, load } = useGet<Lines>('/raji/topics/lines'); const [text, setText] = useState(''); const [topic, setTopic] = useState<string | null>(null); const [would, setWould] = useState<string | null>(null); const [back, setBack] = useState<string | null>(null);
+  const give = (shown?: string) => run(call<Lines>('POST', '/raji/topics/lines', { text: text.trim(), topic, ...(shown ? { yes: true, shown } : {}) }).then(r => { setD(r); if (r.would) { setWould(r.would); return; } setWould(null); setText(''); setTopic(null); show($t('app.screens.RajiMind.thanks', 'Thank you. Kept.')); }));
   return <Card><H k={k} t={$t('app.screens.RajiMind.lines_h', 'HELP RAJI UNDERSTAND YOU BETTER')} />
-    <Text style={[T.small, { color: k.ink, marginTop: 4 }]}>{$t('app.screens.RajiMind.lines_what', 'Write a sentence as you would say it and pick what it means. RAJI keeps only these sentences, without your name, to learn from. You can take them all back.')}</Text>
+    <Text style={[T.small, { color: k.ink, marginTop: 4 }]}>{$t('app.screens.RajiMind.lines_what', 'Write a sentence as you would say it and pick what it means. RAJI keeps only these sentences, without your name, to learn from. Leave out names, numbers, places and health. You can take them all back.')}</Text>
     {err || !d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
-      <Field label={$t('app.screens.RajiMind.line', 'Your sentence')} value={text} onChangeText={setText} maxLength={300} />
-      <View style={wrap}>{Object.entries(d.topics).map(([id, n]) => <Chip key={id} label={n} active={topic === id} color={k.accent} onPress={() => setTopic(id)} />)}</View>
-      <Btn title={$t('app.screens.RajiMind.give', 'Yes, RAJI may keep this sentence')} disabled={busy || !topic || text.trim().length < 3} onPress={() => run(call<Lines>('POST', '/raji/topics/lines', { text: text.trim(), topic, yes: true }).then(r => { setD(r); setText(''); setTopic(null); show($t('app.screens.RajiMind.thanks', 'Thank you. Kept.')); }))} />
+      {!d.on ? <Text style={[T.small, { color: k.soft, marginTop: S.sm }]}>{$t('app.screens.RajiMind.lines_off', 'This is switched off now. What you gave is not used. You can still take it back.')}</Text> : <>
+      <Field label={$t('app.screens.RajiMind.line', 'Your sentence')} value={text} onChangeText={v => { setText(v); setWould(null); }} maxLength={300} />
+      <View style={wrap}>{Object.entries(d.topics).map(([id, n]) => <Chip key={id} label={n} active={topic === id} color={k.accent} onPress={() => { setTopic(id); setWould(null); }} />)}</View>
+      {would ? <><Text accessibilityLiveRegion="polite" style={[T.small, { color: k.ink, marginTop: S.sm }]}>{$t('app.screens.RajiMind.exactly', 'RAJI would keep exactly this:')} “{would}”</Text><Btn title={$t('app.screens.RajiMind.give', 'Yes, RAJI may keep this sentence')} disabled={busy} onPress={() => give(would)} /></>
+        : <Btn title={$t('app.screens.RajiMind.see', 'Show what RAJI would keep')} disabled={busy || !topic || text.trim().length < 3} onPress={() => give()} />}</>}
       {d.items.length ? <><H k={k} t={$t('app.screens.RajiMind.given', 'WHAT YOU GAVE')} />{d.items.map(x => <Row key={x.at} title={x.text} sub={d.topics[x.topic] ?? x.topic} />)}
-        <Btn kind="ghost" title={$t('app.screens.RajiMind.back', 'Take them all back')} disabled={busy} onPress={() => run(call('DELETE', '/raji/topics/lines').then(() => { setD(x => x && { ...x, items: [] }); show($t('app.screens.RajiMind.taken', 'All taken back')); }))} /></> : null}</>}
+        <Btn kind="ghost" title={$t('app.screens.RajiMind.back', 'Take them all back')} disabled={busy} onPress={() => run(call<{ note: string | null }>('DELETE', '/raji/topics/lines').then(r => { setD(x => x && { ...x, items: [] }); setBack(r.note); show($t('app.screens.RajiMind.taken', 'All taken back')); }))} /></> : null}
+      {back ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: k.soft, marginTop: S.sm }]}>{back}</Text> : null}</>}
   </Card>;
 }
 
-/** Under an answer, after the person picked one of the three topics: one tap gives this sentence. */
+/** While the part is off: whoever gave sentences still sees them here and can take them back. Nothing is drawn for everybody else. */
+export function RajiLinesLeft({ k }: { k: Look }) {
+  const off = useConfig(x => F(x).rajiTopicLines !== true); const [has, setHas] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  useEffect(() => { if (off) call<Lines>('GET', '/raji/topics/lines').then(r => setHas(r.items.length > 0)).catch(() => {}); }, [off]);
+  const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => setMsg(e?.message ?? $t('app.screens.RajiMind.failed', 'That did not work. Try again.'))).finally(() => setBusy(false)); };
+  return off && has ? <><RajiLines kit={{ f: {}, k, busy, run, show: setMsg }} />{msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: k.soft }]}>{msg}</Text> : null}</> : null;
+}
+
+/** Under an answer, after the person picked one of the three topics: the first tap shows the exact words, the second gives them. */
 export function KeepLine({ text, topic, color }: { text: string; topic: string; color: string }) {
-  const on = useConfig(x => F(x).rji === true && F(x).rajiTopicLines === true); const [said, setSaid] = useState<string | null>(null); const busy = useRef(false);
+  const on = useConfig(x => F(x).rji === true && F(x).rajiTopicLines === true); const [said, setSaid] = useState<string | null>(null); const [would, setWould] = useState<string | null>(null); const busy = useRef(false);
   if (!on) return null;
   if (said) return <Text accessibilityLiveRegion="polite" style={[T.tiny, { color }]}>{said}</Text>;
-  return <Chip label={$t('app.screens.RajiMind.keep', 'RAJI may keep my sentence to learn')} onPress={() => { if (busy.current) return; busy.current = true;
-    call('POST', '/raji/topics/lines', { text: text.slice(0, 300), topic, yes: true }).then(() => setSaid($t('app.screens.RajiMind.thanks', 'Thank you. Kept.'))).catch(e => setSaid(e?.message ?? $t('app.screens.RajiMind.failed', 'That did not work. Try again.'))); }} />;
+  const go = () => { if (busy.current) return; busy.current = true;
+    call<{ would?: string }>('POST', '/raji/topics/lines', { text: text.slice(0, 300), topic, ...(would ? { yes: true, shown: would } : {}) }).then(r => (r.would ? setWould(r.would) : setSaid($t('app.screens.RajiMind.thanks', 'Thank you. Kept.')))).catch(e => setSaid(e?.message ?? $t('app.screens.RajiMind.failed', 'That did not work. Try again.'))).finally(() => { busy.current = false; }); };
+  return would ? <View><Text accessibilityLiveRegion="polite" style={[T.tiny, { color }]}>{$t('app.screens.RajiMind.exactly', 'RAJI would keep exactly this:')} “{would}”</Text><Chip label={$t('app.screens.RajiMind.give', 'Yes, RAJI may keep this sentence')} onPress={go} /></View>
+    : <Chip label={$t('app.screens.RajiMind.keep', 'RAJI may keep my sentence to learn')} onPress={go} />;
 }
 
 // ---------------------------------------------------------------- marks

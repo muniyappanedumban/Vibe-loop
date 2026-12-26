@@ -8,7 +8,9 @@ easy as giving it). Append-only history: every accept/withdraw is a new row.
   GET  /admin/privacy/consents/stats      privacy perm: accepted count per document/version
   PUT  /admin/legal/versions              privacy perm, audited: publish new versions (users are asked again)
 Documents: terms, privacy (required for the service), marketing (optional; campaigns can respect it), voice (optional;
-EM-09-048 — only listed while features.saathiVoice is on; see voice_consent.py)."""
+EM-09-048 — only listed while features.saathiVoice is on; see voice_consent.py), face (optional; owner 26 Dec: my own avatar from
+my own photo, my_avatar.py — listed for adults while features.myAvatar is on, and as long as it was given, so it can always be taken back;
+taking it back deletes the avatar that came from it, and the drawn pictures kept of it)."""
 import hashlib
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, Field
@@ -24,9 +26,9 @@ from .feature_registry import META
 router = APIRouter()
 BASE["features"].setdefault("consentHistory", False); META["consentHistory"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 13: every version I accepted, not only the latest
 PRIV = perm("privacy")
-DOCS = ("terms", "privacy", "marketing", "voice")
+DOCS = ("terms", "privacy", "marketing", "voice", "face")
 REQUIRED = ("terms", "privacy")
-DEFAULT_VERSIONS = {"terms": "2026-11-01", "privacy": "2026-11-01", "marketing": "2026-11-01", "voice": "2026-11-28"}
+DEFAULT_VERSIONS = {"terms": "2026-11-01", "privacy": "2026-11-01", "marketing": "2026-11-01", "voice": "2026-11-28", "face": "2026-12-26b"}      # b: the words now also name the drawn pictures kept after a second yes (avatar_use.py)
 
 
 class ConsentRecord(Base):
@@ -66,11 +68,17 @@ def history(db: Session, uid: str) -> list[dict]:
 @router.get("/legal/versions")
 def get_versions(db: Session = Depends(get_db)): return versions(db)
 
+def face_open(db: Session, u: M.User) -> bool:
+    from .adult import is_known_adult
+    from .realtime import feature
+    return feature(db, u, "myAvatar") and is_known_adult(u)
+
 @router.get("/me/consents")
 def my_consents(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     s = state(db, u.id)
     from .voice_consent import switch_on
     if not switch_on(db, u): s.pop("voice", None)
+    if not s["face"]["acceptedVersion"] and not face_open(db, u): s.pop("face")
     return {"documents": s, "needsConsent": [d for d, x in s.items() if x["needsConsent"]]}
 
 @router.get("/me/consents/history")
@@ -89,11 +97,19 @@ class ConsentIn(BaseModel):
 def give(b: ConsentIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     from .voice_consent import switch_on
     if b.document == "voice" and not switch_on(db, u): raise HTTPException(404, "Voice help isn't available")
-    if b.version != versions(db)[b.document]: raise HTTPException(409, "That isn't the current version — reload and read the latest")
+    if b.document == "face":
+        from .my_avatar import avatar_turn, withdrawn
+        avatar_turn(db, u.id)      # an avatar being kept right now waits, and then sees the answer
+    if b.document == "face" and b.accepted and not face_open(db, u): raise HTTPException(404, "Your own avatar isn't available")
+    if b.version != versions(db)[b.document] and not (b.document == "face" and not b.accepted): raise HTTPException(409, "That isn't the current version — reload and read the latest")
     from .ratelimit import client_ip
     ip = client_ip(req); iph = hashlib.sha256(f"consent:{ip}".encode()).hexdigest()[:16] if ip else ""
     db.add(ConsentRecord(user_id=u.id, document=b.document, version=b.version, accepted=b.accepted, ip_hash=iph, user_agent=(req.headers.get("user-agent") or "")[:120]))
+    gone = withdrawn(db, u.id) if b.document == "face" and not b.accepted else []
     audit(db, u.handle, "consent.accept" if b.accepted else "consent.withdraw", f"{b.document} {b.version}"); db.commit()
+    if gone:
+        from .avatar_use import _erase
+        _erase(db, gone)
     return my_consents(u, db)
 
 @router.get("/admin/privacy/consents")

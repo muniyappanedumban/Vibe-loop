@@ -23,6 +23,7 @@ import { Tagline } from '../components/Tagline';
 import { Vibe } from '../components/Vibe';
 import { Icon } from '../components/Icon';
 import { BrandMark } from '../components/BrandMark';
+import { FestOpen } from '../components/FestivalDay';
 import { Mo } from '../lib/motionKit';
 import { useSkyline } from '../theme/skylineHooks';
 import { skyName } from '../lib/lexicon';
@@ -38,6 +39,7 @@ export function Splash() {
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
+      <FestOpen words />
       <Animated.View style={{ alignItems: 'center', opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
         <Ev motionKey="both.splash_aura" kind="shimmer"><Ev motionKey="both.splash_loops_join" kind="fan"><Logo size={84} /></Ev></Ev>
         <Ev motionKey="both.splash_letters" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(38), letterSpacing: -1.4, marginTop: 18 }}>{$t("app.screens.Onboarding.vibeloop", "loopvib")}</Text></Ev>
@@ -102,6 +104,7 @@ function OnboardingInner({ navigation }: any) {
   return (
     <View style={{ flex: 1, overflow: 'hidden', backgroundColor: C.night }}>
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
+      <FestOpen />
       <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[1] ?? (i === 1 ? (sky ? sky.c.accent2 : noGreen('#0D795C')) : C.pink), top: 60, right: -60 }]} />
       <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[0] ?? C.violet, top: 240, left: -80 }]} />
       <View style={{ paddingTop: ins.top + 16, paddingHorizontal: vsp(22), flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -1,6 +1,7 @@
 // Simple version, duplicates row 13 (owner, 13 Dec): one People page for Hush and Glow. Friends (with the requests that wait for an answer
 // on top), followers and people you follow are its three sections; the search box adds people. Tap a friend to write; "⋯" holds everything else. Same server and same actions as the classic
 // Squad and Connections pages, which stay as they are while features.simpleMode is off.
+import { AlsoHere } from '../../components/AlsoHere';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Steps } from '../../components/Steps';
 import { Share, Text, View } from 'react-native';
@@ -101,6 +102,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
           {f?.nearby === true ? <CRow icon="pin" title={$t(K + 'nearby', 'People nearby')} onPress={go('Orbit')} /> : null}
           <CRow icon="shield" title={$t(K + 'blocked', 'Blocked people')} onPress={() => navigation.navigate('MutedAndBlocked', { module: 'hush' })} />
         </CCard>
+        <AlsoHere hush routes={['Connections']} navigation={navigation} />
         <FriendRows navigation={navigation} before={() => setMore(false)} /><LitWindows navigation={navigation} /><FriendCodeCard show={show} /><VibeLinkCard show={show} navigation={navigation} />
       </View> : null}
       <PeopleFinder navigation={navigation} known={false} right={add} onPick={p => (isFriend(p.id) ? write(p.id) : profile(p.id))} after={<>

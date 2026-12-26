@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/contrast';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import { PARTS, PART_NAMES, move, toggle, saveHome, useHomeLayout } from '../lib/homeArrange';
@@ -22,6 +23,8 @@ import { count } from '../lib/plural';
 import { Fx, useMotion } from '../lib/motion';
 import { followBackId } from '../lib/smallRules';
 import { Mo } from '../lib/motionKit';
+import { FestArt, useFestival } from '../components/FestivalDay';
+import type { Festival } from '../theme/festivalLook';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { FeedbackPrompt, TellUsRows } from '../components/FeedbackPrompt';
 import { catalogOn, itemId } from '../lib/catalog10k';
@@ -59,10 +62,12 @@ import { unreadNotices, visibleNotices } from '../lib/counts';
 import { addOlder, olderPath, groupsIn, inFilter, type NoticeGroup } from '../lib/noticeGroups';
 import { confirm } from '../lib/dialog';
 import { useVaultForCounts } from '../chat/vault';
+import { QuietHead } from '../engines/QuietLook';
+import { num } from '../lib/locale';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
 // A function, not a constant: C's colours change when the Dark appearance is applied after this module loads.
-const KIND_OF = (): Record<string, { icon: any; tint: string }> => ({ comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: noGreen('#14B88D') }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: noGreen('#14B88D') }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: noGreen('#14B88D') }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: noGreen('#0D795C') }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet }, attention: { icon: 'eye', tint: C.tangerine } });
+const KIND_OF = (): Record<string, { icon: any; tint: string }> => ({ comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: noGreen('#14B88D') }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: noGreen('#14B88D') }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: noGreen('#14B88D') }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: noGreen('#0D795C') }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet }, attention: { icon: 'eye', tint: C.tangerine }, festival: { icon: 'spark', tint: C.violet } });
 const KIND = new Proxy({} as Record<string, { icon: any; tint: string }>, { get: (_, k: string) => KIND_OF()[k] });
 /** R72 (vibeloop8 1df194dd3): the person's quiet hours, right on the Pings screen. The same setting as Hush → Notifications
  *  (GET/PATCH /me/hush-settings quietHours); only on/off here, times stay in Hush settings. Hidden offline or if it can't load. */
@@ -79,7 +84,11 @@ function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
     <Icon name="clock" color="#fff" /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(15) }}>{$t("app.screens.System.quiet_hours", "Quiet hours")}</Text><Text style={{ color: '#fff', fontSize: vfs(12) }}>{quietWords(q)}</Text></View>{sw}</View>;
   return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)} right={sw} /></Card>;
 }
+/** A festival's notice carries that festival's own small drawing, only while it is the app's festival of the day: not on a quiet day, not for who keeps the original look, not on an older notice. */
+export const festNotice = (f: Festival | null, n: { kind: string; at: number }): Festival | null => f && n.kind === 'festival' && n.at >= f.startAt && n.at < f.endAt ? f : null;
+const Beside = ({ art, children }: { art: Festival | null; children: React.ReactNode }) => art ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><FestArt f={art} size={40} /><View style={{ flex: 1, minWidth: 0 }}>{children}</View></View> : <>{children}</>;
 export function Notifications({ navigation }: any) {
+  const fest = useFestival(), festOf = (n: { kind: string; at: number }) => festNotice(fest, n);
   const compact = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs (lookCompact OFF = today)
   const tintOf = (k: string) => { const t = (KIND[k] ?? KIND.system).tint; return sky && t === C.tangerine ? sky.c.accent : t; };   // Skyline: the navy tangerine token vanished on dark/glass rows
   const sky = useSkyline('glow');      // R190 Skyline Activity: gradient filter pills and plain rows with a divider; null (switch OFF) = today's chips and cards
@@ -121,6 +130,7 @@ export function Notifications({ navigation }: any) {
       <SkyTop title={$t("app.screens.System.pings", "Pings")} sub={$t('app.screens.System.n_unread', '{n} unread').replace('{n}', String(unreadNotices(st.notices as any, vault)))} right={sky ? undefined : PINGS_ACTIONS} />
       <PromoSlot placement="notifications" />
       {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
+      {unreadNotices(st.notices as any, vault) ? <QuietHead who="pings" big={num(unreadNotices(st.notices as any, vault), 0)} line={$t("app.engines.QuietLook.waiting", "waiting for you")} /> : <QuietHead who="pings" line={$t("app.engines.QuietLook.all_seen", "Nothing is waiting for you")} />}
       <QuietHoursRow show={show} />
       <NoticeHelp list={all} navigation={navigation} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
@@ -139,7 +149,7 @@ export function Notifications({ navigation }: any) {
         </Pressable></Fx>
       ) : g.map(n => (
         <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={[{ marginBottom: 10, padding: vsp(6), paddingHorizontal: vsp(12), borderColor: n.read ? C.line : C.violet }, ...(sky ? [skyRow(!n.read)!] : [])]} onPress={lost(n) ? () => { st.readNotice(n.id); setGoneId(g => (g === n.id ? null : n.id)); } : n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (opens(n)) openNotice(navigation, n as any); }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={tintOf(n.kind)} title={n.title} sub={`${(n as any).module === 'chat' ? $t('app.screens.System.from_chat', 'Chat') + ' · ' : ''}${n.body ? n.body + ' · ' : ''}${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{(n as any).why && names.includes('RajiAsk') ? <Pressable onPress={() => navigation.navigate('RajiAsk', { why: (n as any).why })} hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t('app.screens.System.why_this', 'Why did I get this?')}><Text style={{ color: linkInk(), fontWeight: '700', fontSize: vfs(12) }}>{$t('app.screens.System.why', 'Why?')}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_notification", "Delete notification")} style={TAP44}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} />
+          <Beside art={festOf(n)}><Row icon={festOf(n) ? undefined : (KIND[n.kind] ?? KIND.system).icon} tint={tintOf(n.kind)} title={n.title} sub={`${(n as any).module === 'chat' ? $t('app.screens.System.from_chat', 'Chat') + ' · ' : ''}${n.body ? n.body + ' · ' : ''}${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}><Text style={{ color: inkOn(C.violet), fontWeight: '700', fontSize: vfs(12) }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{(n as any).why && names.includes('RajiAsk') ? <Pressable onPress={() => navigation.navigate('RajiAsk', { why: (n as any).why })} hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t('app.screens.System.why_this', 'Why did I get this?')}><Text style={{ color: linkInk(), fontWeight: '700', fontSize: vfs(12) }}>{$t('app.screens.System.why', 'Why?')}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_notification", "Delete notification")} style={TAP44}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} /></Beside>
           {goneId === n.id && lost(n) ? <StatusPanel status={404} /> : null}
         </Card></Fx>
       ))}</React.Fragment>)}

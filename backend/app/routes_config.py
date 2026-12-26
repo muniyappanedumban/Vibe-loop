@@ -159,6 +159,8 @@ def _shop_ready(db: Session, layer_key: str, before: dict | None, after: dict | 
     refuse(db, layer_key, before, after)
     from .rji_pictures import may_turn_on
     may_turn_on(db, before, after)
+    from .people3d import may_turn_on as workshop
+    workshop(db, before, after)
     from . import join_fee
     join_fee.may_turn_on(db, before, after); join_fee.turned_off(db, layer_key, before, after)
 

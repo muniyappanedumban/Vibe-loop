@@ -112,3 +112,24 @@ def test_hidden_rows_dont_use_up_the_page(client, admin, riya, sl):
     other = person("usr_sl_page")
     open_one = client.post("/live/scheduled", headers=person("usr_sl_host2"), json={"title": "Open later", "at": soon(60)}).json()
     assert [x["id"] for x in client.get("/live/scheduled?limit=1", headers=other).json()] == [open_one["id"]]
+
+
+def test_one_live_says_how_it_stands_and_hidden_ones_look_like_none(client, admin, riya, sl, monkeypatch):
+    """The curtain asks for one live only: no list of a hundred that a full evening pushes it out of."""
+    on(client, admin); a, b = person("usr_sl_one"), person("usr_sl_two"); new = lambda t, who=riya, **k: client.post("/live/scheduled", headers=who, json={"title": t, "at": soon(), **k}).json()["id"]      # noqa: E731
+    lid = new("Chai talk"); see = lambda who=a, i=lid: client.get(f"/live/scheduled/{i}", headers=who)      # noqa: E731
+    def put(i=lid, **k):
+        with SessionLocal() as db:
+            for x, y in k.items(): setattr(db.get(M.LiveEvent, i), x, y)
+            db.commit()
+    r = see().json(); assert r["state"] == "planned" and abs(r["now"] - now_ms()) < 60_000 and r["title"] == "Chai talk" and r["reminders"] == 0
+    for mins, state in ((14, "planned"), (16, "late"), (119, "late"), (121, "missed")): put(at=soon(-mins)); assert see().json()["state"] == state, mins
+    for status, state in (("live", "live"), ("ended", "over"), ("cancelled", "off")): put(status=status); assert see().json()["state"] == state
+    none = see(i="lv_none"); assert none.status_code == 404
+    same = lambda r: (r.status_code, r.json()) == (404, none.json())      # noqa: E731
+    f = new("Only followers", audience="followers"); assert same(see(i=f)) and see(riya, f).status_code == 200
+    put(status="scheduled", at=soon()); me = client.get("/me", headers=b).json()["id"]; assert see(b).status_code == 200; client.post(f"/edges/block/{me}", headers=riya); assert same(see(b))
+    with SessionLocal() as db: db.merge(M.KV(ns="live_mod", key=lid, value={"removed": [client.get("/me", headers=a).json()["id"]]})); db.commit()
+    assert same(see(a)); put(status="held"); assert same(see(riya))
+    assert client.get(f"/live/scheduled/{lid}").status_code == 401; monkeypatch.setitem(BASE["features"], "scheduledLive", False)
+    from app import config; monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); assert see(riya).status_code == 403

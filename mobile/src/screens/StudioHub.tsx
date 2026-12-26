@@ -1,5 +1,6 @@
 // Studio hub (STUDIO-029): one place for every creative tool, grouped like the owner's Studio map. Only tools that open
 // are shown (R151): one that is switched off or not built is left out, and so is a group with nothing in it.
+import { AlsoHere } from '../components/AlsoHere';
 import { HubTiles } from '../components/HubTiles';
 import { usePayShown } from '../lib/payShown';
 import { Ev } from '../lib/motionEvent';
@@ -81,6 +82,7 @@ export function StudioHub({ navigation }: any) {
             {g === 'Start something' ? <Ev motionKey="glow.create_menu" kind="fan"><Row icon={t.icon} title={t.title} sub={t.sub} /></Ev> : <Row icon={t.icon} title={t.title} sub={t.sub} />}
           </Card>)}
         </Section>))}
+      <AlsoHere routes={['AskOrShare', 'CreateHub']} navigation={navigation} />
       <HandyRow sec="make" ids={['best-group-photo', 'how-big-can-i-print-it', 'rhyme-finder', 'even-headline']} navigation={navigation} />
     </Screen>
   );

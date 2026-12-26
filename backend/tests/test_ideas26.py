@@ -299,6 +299,7 @@ def test_wa_button(client, people, on):
 
 
 # ---------------------------------------------------------------- 11, 12 other apps
+from app.cross_post import _mark  # noqa: E402
 class Net:
     """Answers in the place of the real services."""
     def __init__(self): self.calls, self.say = [], {}
@@ -332,7 +333,7 @@ def test_telegram_from_start_to_sent(client, people, admin, on, net, told):
     job = lambda: next(a for a in client.get(f"/posts/{p}/cross", headers=r).json()["apps"] if a["id"] == "telegram")["job"]  # noqa: E731
     for _ in range(2): assert client.post(f"/posts/{p}/cross", headers=r, json={"to": ["telegram"]}).status_code == 200
     assert job()["state"] == "waiting"; net.say = {"sendMessage": X.Refused("busy", again=True)}; _run(); assert job()["state"] == "waiting" and job()["why"] == "busy" and _run() == 0      # waits before it tries again
-    with SessionLocal() as db: j = db.get(M.KV, ("crossJob", f"{p}:telegram")); j.value = {**j.value, "next": 0}; db.commit()
+    with SessionLocal() as db: j = db.get(M.KV, ("crossJob", f"{p}:telegram:{_mark('telegram', '-100')}")); j.value = {**j.value, "next": 0}; db.commit()
     net.say = {"sendMessage": {"result": {"message_id": 5}}}; _run(); assert job()["state"] == "sent" and job()["url"] == "https://t.me/riyashop/5" and f"/p/{p}" in net.calls[-1][2]["json"]["text"]
     for i in ("w2", "w3"): _post(i)
     assert client.post("/posts/w2/cross", headers=r, json={"to": ["telegram"]}).status_code == 200 and client.post("/posts/w3/cross", headers=r, json={"to": ["telegram"]}).status_code == 429      # two a day
@@ -343,11 +344,11 @@ def test_post_that_is_not_public_any_more_never_goes(client, people, admin, on, 
     r = people["usr_riya"]; p = _post(); _keys(client, admin, "telegram"); _telegram(client, r, net); client.post(f"/posts/{p}/cross", headers=r, json={"to": ["telegram"]})
     with SessionLocal() as db: db.get(M.Post, p).audience = "circle"; db.commit()
     n = len(net.calls); _run(); assert len(net.calls) == n
-    with SessionLocal() as db: assert db.get(M.KV, ("crossJob", f"{p}:telegram")).value["state"] == "failed"
+    with SessionLocal() as db: assert db.get(M.KV, ("crossJob", f"{p}:telegram:{_mark('telegram', '-100')}")).value["state"] == "failed"
 
 def test_instagram_page_link_inbox_and_reply(client, people, admin, on, net, told, monkeypatch):
     r = people["usr_riya"]; _keys(client, admin, "instagram"); s = client.get("/me/cross/instagram/start", headers=r).json()["url"]; st = s.split("state=")[1].split("&")[0]
-    net.say = {"/oauth/access_token": {"access_token": "TOKEN-A", "expires_in": 5000000}, "/me/accounts": {"data": [{"id": "pg", "name": "Shop", "access_token": "TOKEN-P", "instagram_business_account": {"id": "ig1", "username": "riyashop"}}]}}
+    net.say = {"/oauth/access_token": {"access_token": "TOKEN-A", "expires_in": 5000000}, "/me/accounts": {"data": [{"id": "pg", "name": "Shop", "access_token": "TOKEN-P", "instagram_business_account": {"id": "ig1", "username": "riyashop"}}]}, "/me": {"id": "fb-7"}}
     assert client.get("/cross/facebook/back", params={"state": st, "code": "c1"}).status_code == 400; assert client.get("/cross/instagram/back", params={"state": st, "code": "c1"}).json()["ok"] and client.get("/cross/instagram/back", params={"state": st, "code": "c1"}).status_code == 400      # once
     with SessionLocal() as db: assert "TOKEN" not in json.dumps(db.get(M.KV, ("crossLink", "usr_riya:instagram")).value)
     p = _post(); assert client.post(f"/posts/{p}/cross", headers=r, json={"to": ["instagram"]}).status_code == 422      # words only

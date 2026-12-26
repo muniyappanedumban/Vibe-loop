@@ -58,7 +58,7 @@ CATS = {
     "script":      ("Script → timed captions, shots and music plan", "ai-made", "rji_editor plan-edit (this module)",       "rjiEditor",      "RAJI Studio › Plan an edit",   "free"),
     "avatar":      ("Avatar clip from your photo (zoom + our voice + subtitles)", "ai-made", "rji_studio avatar",           "rjiStudio",      "RAJI Studio",                  "free"),
     "slideshow":   ("Photos → video with voice-over",    "ai-assisted", "rji_studio avatar (one photo) · timeline broll for more", "rjiStudio", "RAJI Studio",               "free"),
-    "lipsync":     ("Realistic talking face (lip-sync)", "ai-made",     "no engine (Wav2Lip/SadTalker class; GPU; owner's yes)", "rjiStudio",   "RAJI Studio",                  "pro"),
+    "lipsync":     ("Realistic talking face (lip-sync)", "ai-made",     "no program whose licence allows business use (rji_avatar.LICENCES)", "rjiStudio",   "RAJI Studio",                  "pro"),
     "text2video":  ("Text → video scenes",               "ai-made",     "no engine (video diffusion; GPU; owner's yes)",       "rjiStudio",      "RAJI Studio",                  "pro"),
     "voiceclone":  ("Your own cloned voice",             "ai-made",     "no engine (XTTS/OpenVoice class; owner's yes)",       "rjiStudio",      "RAJI Studio › My voice",       "plus"),
 }

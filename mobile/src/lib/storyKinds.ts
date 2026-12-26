@@ -105,13 +105,17 @@ function backdrop(p: Place, x: number, y: number, w: number, h: number): Op[] {
   return [{ t: 'rect', x, y, w, h, fill: night ? '#1E2A5A' : '#CDE7FF' }, { t: 'circle', x: x + w / 2, y: y + h - 112, r: 15, fill: night ? '#F5F3D7' : '#FFC94D' }, ...(night ? [40, 120, 250, 330].map((d, i) => ({ t: 'circle' as const, x: x + d, y: y + 46 + (i % 2) * 22, r: 1.6, fill: '#FFFFFF' })) : []),
     hill(w * 0.28, night ? '#2F3C78' : '#B9B5E8'), { t: 'rect', x, y: y + h - 34, w, h: 34, fill: night ? '#3A3560' : '#EBCB93' }];
 }
-function comicPages(text: string, L: Look, from: string, place: Place): Op[][] {
+/** Chosen drawn people for the names of a comic: n is the first of three pictures of the sheet: calm, laughing, speaking. */
+export type Cast = Record<string, { n: number; ratio: number; /** their dress over all three */ over?: number; /** the small word under one's own avatar */ mark?: string }>;
+const mood = (words: string) => (/!\s*$/.test(words) ? 1 : /\?\s*$/.test(words) ? 2 : 0);
+function comicPages(text: string, L: Look, from: string, place: Place, cast: Cast = {}): Op[][] {
   const c = comicOf(text); const pages = chunk(c.panels, 2); const X = 16, PW = W - 32, PH = 226;
   return pages.map((ps, pi) => { const out: Op[] = page(L);
     ps.forEach((p, k) => { const y = 18 + k * (PH + 10); out.push(...backdrop(place, X, y, PW, PH)); let top = y + 8;
       if (p.told) { const ls = cardLines(p.told, p.says.length ? 46 : 38, p.says.length ? 2 : 5), sz = p.says.length ? 13 : 16; out.push({ t: 'rect', x: X, y, w: PW, h: ls.length * (sz + 4) + 12, fill: L.accent }); ls.forEach((l, i) => out.push({ t: 'text', x: X + 12, y: y + sz + 6 + i * (sz + 4), size: sz, weight: '700', fill: L.onAccent, text: l })); top = y + ls.length * (sz + 4) + 18; }
       const base = y + PH, head = base - 96; const solo = p.says.length === 1;
-      p.says.forEach((s, i) => { const n = c.people.indexOf(s.who), left = solo ? n % 2 === 0 : i === 0, cx = left ? X + 62 : X + PW - 62; out.push(...person(cx, base, n, s.words, left ? 1 : -1));
+      p.says.forEach((s, i) => { const n = c.people.indexOf(s.who), left = solo ? n % 2 === 0 : i === 0, cx = left ? X + 62 : X + PW - 62; const own = cast[s.who]; if (own) { const w = Math.min(112 * own.ratio, 116), h = w / own.ratio; out.push({ t: 'photo', x: cx - w / 2, y: base - h, w, h, n: own.n + mood(s.words), meet: true }); if (own.over !== undefined) out.push({ t: 'photo', x: cx - w / 2, y: base - h, w, h, n: own.over, meet: true });
+          if (own.mark) out.push({ t: 'rect', x: cx - 20, y: base - 13, w: 40, h: 11, r: 5.5, fill: '#10121C', opacity: 0.62 }, { t: 'text', x: cx, y: base - 5, size: 7.5, weight: '700', anchor: 'middle', fill: '#FFFFFF', text: own.mark }); } else out.push(...person(cx, base, n, s.words, left ? 1 : -1));
         const bw = solo ? 250 : 174, bx = left ? X + 6 : X + PW - 6 - bw; const room = Math.max(1, Math.floor((head - top - 14) / 15)); const ls = cardLines(s.words, solo ? 36 : 24, Math.min(room, 6)), bh = ls.length * 15 + 12;
         out.push({ t: 'path', d: `M ${cx - 7} ${top + bh - 2} L ${cx + 9} ${top + bh - 2} L ${cx + 3} ${top + bh + 11} Z`, fill: '#FFFFFF' }, { t: 'rect', x: bx, y: top, w: bw, h: bh, r: 12, fill: '#FFFFFF' });
         ls.forEach((l, j) => out.push({ t: 'text', x: bx + 10, y: top + 17 + j * 15, size: 12.5, weight: '700', fill: '#1B1B2A', text: l }));
@@ -120,9 +124,9 @@ function comicPages(text: string, L: Look, from: string, place: Place): Op[][] {
     return foot(out, pi, pages.length, L, from); });
 }
 
-export function storyPages(kind: StoryKind, text: string, L: Look, from: string, place: Place = 'outside'): Op[][] {
+export function storyPages(kind: StoryKind, text: string, L: Look, from: string, place: Place = 'outside', cast?: Cast): Op[][] {
   if (kind === 'map') return mapPages(text, L, from); if (kind === 'timeline') return timelinePages(text, L, from);
-  if (kind === 'quiz') return quizPages(text, L, from); if (kind === 'comic') return comicPages(text, L, from, place);
+  if (kind === 'quiz') return quizPages(text, L, from); if (kind === 'comic') return comicPages(text, L, from, place, cast);
   const s = slidesOf(text); return s.map((x, i) => slideOps(x, i, s.length, L, from));
 }
 /** Parts past what fits (ten sheets, eight questions): said to the person, never dropped in silence. */

@@ -141,6 +141,7 @@ BASE["features"].setdefault("vibeArchive", False)  # R167-10 (tab vibeloop7): co
 BASE["features"].setdefault("vibeFlow", False)  # R167-15 (tab vibeloop7): a discovery journey by interest (vibe_flow.py)
 BASE["features"].setdefault("vibeStage", False)  # R167-16 (vibeloop3): a staged live with scenes, votes and viewers' choices (vibe_stage.py)
 BASE["features"].setdefault("avatarMaker", False)  # R164 (tab vibeloop6): a drawn avatar made from parts, drawn on our server
+BASE["features"].setdefault("avatarPeople", False)  # LoopVib15: ready 3D people in the avatar maker; which ones: defaults.avatar.people
 BASE["features"].setdefault("tonePreview", False)  # R72 (tab vibeloop6): hear the tones the app ships, in Hush notifications; which ones: defaults.hush.tones
 BASE["features"].setdefault("chatMultiSelect", False)  # R72 (tab vibeloop6): pick several Hush chats and archive, mute or mark them read at once
 BASE["features"].setdefault("mentionJump", False)  # R72 (tab vibeloop6): a button that jumps to a message naming me in a Hush chat
@@ -226,6 +227,9 @@ from .handy_keys import NEW_KEYS as _HK   # Handy answers, owner's yes 26 Dec (v
 for _k in _HK: BASE["features"].setdefault(_k, False)
 from .engines27 import NEW_KEYS as _E27   # the live engines of 26 Dec (LoopVib15), all OFF
 for _k in _E27: BASE["features"].setdefault(_k, False)
+BASE["features"].setdefault("avatarWorkshop", False)     # LoopVib15: staff have invented 3D people drawn by a program the owner puts on the server (people3d.py)
+BASE["features"].setdefault("myAvatar", False)     # owner 26 Dec (LoopVib15): a person's own avatar from their own photo, worked out on the phone (my_avatar.py)
+BASE["features"].setdefault("avatarUse", False); BASE["features"].setdefault("studioVoice", False)     # what is made with it or with our drawn people, and words read aloud (avatar_use.py, studio_voice.py)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)
 BASE["features"].setdefault("inAppBrowser", False)  # owner 21 Dec (next phase): links open in a sheet inside the app (posts and Hush), after the link check (vibeloop3)
 BASE["features"]["placeBlinks"] = False  # L1327 (vibeloop4): "Blinks from <place>": live Blinks for everyone with that place name; never under-18s, never coordinates
@@ -839,7 +843,7 @@ def _followers(db: Session, uid: str) -> int:
     from .follower_counts import count; return count(db, uid)      # a big number is kept for a minute
 
 META_KEY = "cfg:meta"
-META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
+META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where", "fest", "careRead")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
 GEN_KEY = "cfg:gen"      # one shared counter (Redis INCR), raised after every committed config change: one clock for every host
 
 
@@ -858,6 +862,16 @@ def meta_cached(db: Session, ttl: float) -> dict:
     return json.loads(json.dumps(m))
 
 
+def _fest(db: Session) -> dict:
+    from .festival_looks import pack      # what staff set about festivals and the days they confirmed; empty until they do
+    return pack(db)
+
+
+def _care_read(db: Session) -> dict:
+    from .raji_care import all_read      # the care texts a native reader said yes to: the app compares the marks with its own list (lib/rajiCare)
+    return {k: v["mark"] for k, v in all_read(db).items()}
+
+
 def _meta(db: Session) -> dict:
     ver = version(db)      # FIRST: read last, a save between the two gave the OLD layers the NEW number, and resolve() kept that answer under it for the whole TTL (virtual testers, 16 Dec)
     return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": ver,
@@ -865,7 +879,7 @@ def _meta(db: Session) -> dict:
             "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
             "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {},
             "userToggles": kv(db, "appcfg", "featureUserToggle") or {},
-            "where": kv(db, "featureWhere", "all") or {}}      # R185 location rules and the emergency switch: read with the rest, so a warm resolve asks the database nothing
+            "fest": _fest(db), "careRead": _care_read(db), "where": kv(db, "featureWhere", "all") or {}}      # R185 location rules and the emergency switch: read with the rest, so a warm resolve asks the database nothing
 
 def invalidate(db: Session | None = None):
     """Drop the cached config inputs. Called by every config write (routes_config.bump). With a session, the session is marked
@@ -1024,8 +1038,9 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     if user and any(k.startswith("acct:") for k in ls):
         from .routes_account_mode import account_mode
         acct = account_mode(db, user)
-    cfg = cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}:{state}:{int(spec)}", ttl,
+    made = lambda camp: cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}:{state}:{int(spec)}", ttl,
                            lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct, state, spec))
+    cfg = made(camp)
     ul = user_layer(db, user.id) if user else None
     if ul: cfg = user_overlay(cfg, ul)
     off = own_off(ul)
@@ -1047,6 +1062,11 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     rolls = m.get("rollouts") or {}
     feats, _ = FR.apply(cfg["features"], rolls, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls, m.get("where")))
+    if feats.get("festivalLooks") is True:      # today's festival and tomorrow's, beside the theme: its hash stays, so no app starts again
+        from .festival_looks import for_config
+        cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp, lambda k: feats.get(k) is True)}
+        if camp and not ((cfg["festival"]["now"] or {}).get("hand")): cfg = {**{k: x for k, x in cfg.items() if k != "themeCampaign"}, "theme": made(None)["theme"]}      # a quiet day, or the person's own choice: the theme made by hand is not worn either
+    if m.get("careRead"): cfg = {**cfg, "careRead": m["careRead"]}
     cfg = _AP.for_person(overlay({**cfg, "features": feats}))     # R190: Skyline and its glass mode only for people who have it
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
     return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),

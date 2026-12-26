@@ -161,7 +161,7 @@ def look(sid: str, b: LookIn, u: M.User = Depends(write_limit("photo_sticker")),
         with Image.open(path) as i: img = ImageOps.exif_transpose(i).convert("RGB"); img.thumbnail((1600, 1600))
         if b.back != "own":
             img.save(own)
-            if not SM.cut_out(own_array(own), cut, 1400): raise HTTPException(422, "The product doesn't stand out in this photo. Take it on a plain table, or keep the photo as it is")
+            if not SM.cut_out(own_array(own), cut, 1400, file=SM.cut_file(db, u)): raise HTTPException(422, "The product doesn't stand out in this photo. Take it on a plain table, or keep the photo as it is")
             with Image.open(cut) as c: img = on_colour(c, BACK[b.back])
         if b.bright: img = ImageEnhance.Brightness(img).enhance(1.12)
         img.save(tmp, "JPEG", quality=90)

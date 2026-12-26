@@ -135,6 +135,7 @@
 /admin/features/rollouts/{key}/withdraw
 /admin/features/switch/{key}
 /admin/features/user-toggle/{key}
+/admin/festivals/back/{n}
 /admin/games/tuning/{gid}
 /admin/games/tuning/{gid}/reset
 /admin/gifs/{gid}/review
@@ -402,3 +403,10 @@
 /admin/engine-packs/{pack}
 /admin/places/{pid}/questions/{tid}
 /admin/rji/texts/{n}/live
+/admin/campaigns/{cid}/report.pdf
+/admin/places/{kind}
+/admin/places/{kind}/check
+/admin/look-checks/people/{pid}/picture
+/admin/people3d/jobs/{jid}
+/admin/people3d/jobs/{jid}/file/{name}
+/admin/rights/assets/{aid}/picture

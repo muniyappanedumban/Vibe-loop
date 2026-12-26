@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
+import { useSectionOn } from '../lib/useSection';
 import { same, scope } from '../lib/accountScope';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
 import { dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../lib/plans';
@@ -26,7 +27,17 @@ export function MyPlansRow({ navigation }: any) {
   return usePlansOn() ? <Card style={{ marginBottom: 12 }}><Row icon="calendar" title={$t("app.screens.MyPlans.title", "Notes & plans")} sub={$t("app.screens.MyPlans.row_sub", "Your notes, dates and to-dos")} onPress={() => navigation.navigate('MyPlans')} /></Card> : null;
 }
 
-export function MyPlans({ route }: any) {
+/** S20.7: the older pages keep what only they have (search, the calendar file, timers). Same notes, dates and to-dos on the server. */
+const OLDER: Record<Tab, [string, string, string]> = { notes: ['Notes', 'find_notes', 'Search your notes'], plans: ['Calendar', 'calendar', 'Calendar and calendar file'], tasks: ['Tasks', 'find_tasks', 'Search your to-dos'] };
+function MoreOf({ tab, navigation }: { tab: Tab; navigation: any }) {
+  const [to, key, words] = OLDER[tab]; const page = useSectionOn(to), timers = useSectionOn('Timers');
+  return page || timers ? <Card style={{ marginTop: S.md }}>
+    {page ? <Row icon={tab === 'plans' ? 'calendar' : 'search'} title={$t(`app.screens.MyPlans.${key}`, words)} onPress={() => navigation.navigate(to)} /> : null}
+    {timers ? <Row icon="clock" title={$t("app.screens.MyPlans.timers", "Timers")} onPress={() => navigation.navigate('Timers')} /> : null}
+  </Card> : null;
+}
+
+export function MyPlans({ route, navigation }: any) {
   const on = usePlansOn(); const me = useSession(s => s.activeId); const { toast, show } = useToast();
   const [tab, setTab] = useState<Tab>(tabOf(route?.params) ?? 'notes'); useEffect(() => { const t = tabOf(route?.params); if (t) setTab(t); }, [route?.params]); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<Note | 'new' | null>(null); const [sure, setSure] = useState<string | null>(null); const [busy, setBusy] = useState(false); const turn = useRef(0);
@@ -87,6 +98,7 @@ export function MyPlans({ route }: any) {
             {isMine(t, me) ? <ShareWith shared={t.shared ?? []} path={`/me/planner/tasks/${me}/${t.id}`} run={run} busy={busy} /> : null}{isMine(t, me) ? remove(t.id, () => run('DELETE', `/me/planner/tasks/${t.id}`)) : theirs(t, '/me/planner')}</View>
         </Card>) : null}
       </>}
+      {edit ? null : <MoreOf key={tab} tab={tab} navigation={navigation} />}
     </Screen>{toast}</View>
   );
 }

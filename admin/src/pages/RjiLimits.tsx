@@ -1,4 +1,5 @@
 /* RAJI prices for an area or one person, and limits for the month (backend rji_limits.py, switch rjiPricesLimits OFF). Amounts are typed in rupees and kept in paise. */
+import { PersonBox } from './PersonBox';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -27,7 +28,7 @@ export function RjiPrices() {
     <div className="row"><input aria-label="area" placeholder="State code (TN) or zone" list="rji-zones" value={area} onChange={e => setArea(e.target.value.toUpperCase())} /><datalist id="rji-zones">{r.data.zones.map(z => <option key={z} value={z} />)}</datalist>
       <input className="narrow" type="number" min={1} aria-label="plus monthly price for the new area" placeholder="Plus ₹" id="rji-new" /><button className="btn sm" disabled={busy || !area.trim()} onClick={() => { const v = paise((document.getElementById('rji-new') as HTMLInputElement).value); if (v) void put({ ...r.data!.areas, [area.trim()]: { plus: { month: v } } }); else setMsg('Type a Plus price first.'); }}>Add area</button></div>
     <h4>One person</h4>
-    <div className="row"><input aria-label="person id" placeholder="user id (usr_…)" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn sm" disabled={busy || !uid.trim()} onClick={() => go(async () => setOne({ uid: uid.trim(), prices: (await api<{ prices: Tiers }>(`/admin/rji/prices/person/${encodeURIComponent(uid.trim())}`)).prices }))}>Open</button></div>
+    <div className="row"><PersonBox aria-label="person id" placeholder="Name, @name or ID" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn sm" disabled={busy || !uid.trim()} onClick={() => go(async () => setOne({ uid: uid.trim(), prices: (await api<{ prices: Tiers }>(`/admin/rji/prices/person/${encodeURIComponent(uid.trim())}`)).prices }))}>Open</button></div>
     {one ? <table className="tbl">{head}<tbody><Row key={one.uid + JSON.stringify(one.prices)} name={one.uid} value={one.prices} busy={busy} save={x => go(async () => setOne({ uid: one.uid, prices: (await api<{ prices: Tiers }>(`/admin/rji/prices/person/${encodeURIComponent(one.uid)}`, { method: 'PUT', body: x })).prices }))} /></tbody></table> : null}
     {msg ? <p className="note" role="alert">{msg}</p> : null}</Card>;
 }

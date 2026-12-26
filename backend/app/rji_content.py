@@ -48,12 +48,12 @@ def _lang_for(db: Session, u: M.User, text: str, asked: str | None) -> str:
 
 def _lang_name(lang: str) -> str: return "Hindi written in Latin letters (Hinglish)" if lang == "hi-Latn" else "Tamil written in Latin letters (Thanglish)" if lang == "ta-Latn" else WRITE[wbase(lang)][0]
 
-def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str, n: int = 3) -> dict:
+def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str, n: int = 3, how: str = "") -> dict:
     """{text, source, model}: the model's draft, or rules. Never a claim, price or number the person did not give (the steer says so; rules use only the idea's words)."""
     from .rji_ai import settings_of
     try:
         from . import rji_models
-        steer = {"from": "system", "text": f"You are RAJI writing for a LoopVib creator or small business in India. Write {KINDS[kind].format(n=n)} in {_lang_name(lang)}. Use only what the idea says; "
+        steer = {"from": "system", "text": f"You are RAJI writing for a LoopVib creator or small business in India. Write {how or KINDS[kind].format(n=n)} in {_lang_name(lang)}. Use only what the idea says; "
                                            f"never invent prices, offers, places, numbers, dates or quotes. Rupees as ₹ with Indian grouping, lakh and crore. No links or phone numbers. Answer with the text only."}
         ans = rji_models.generate(db, u, tier, [steer, {"from": "user", "text": idea}], settings_of(db, u).get("model") or "auto")
         if ans and ans["text"].strip(): return {"text": ans["text"].strip()[:1500], "source": ans["source"], "model": ans["model"]}
@@ -86,6 +86,7 @@ def compose(b: ComposeIn, u: M.User = Depends(write_limit("assistant")), db: Ses
 
 # ---------------------------------------------------------------- posting as the person
 class PostDraftIn(BaseModel):
+    id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$")      # the same id a second time gives the same post, never a second one (main.create_post)
     text: str = Field(min_length=1, max_length=10000); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r"^/media/[\w.-]+$")
     kind: str = Field(default="thought", max_length=20); audience: str = Field(default="public", max_length=12); publishAt: int | None = Field(default=None, ge=0)
     tags: list[str] = Field(default_factory=list, max_length=20); aiMade: bool = True; confirm: bool = False
@@ -97,7 +98,7 @@ def post(b: PostDraftIn, u: M.User = Depends(write_limit("post")), db: Session =
     if g["approval"] != "auto" and not b.confirm:
         return {"status": "needsConfirm", "preview": b.model_dump(exclude={"confirm"}), "message": "Tap Post to publish this as you" + (" at the scheduled time." if b.publishAt else ".")}
     from .main import PostIn, create_post
-    body = PostIn(kind="photo" if b.mediaUrl and b.kind == "thought" else b.kind, text=b.text, mediaUrl=b.mediaUrl, audience=b.audience, publishAt=b.publishAt, tags=b.tags, aiMade=b.aiMade)
+    body = PostIn(id=b.id, kind="photo" if b.mediaUrl and b.kind == "thought" else b.kind, text=b.text, mediaUrl=b.mediaUrl, audience=b.audience, publishAt=b.publishAt, tags=b.tags, aiMade=b.aiMade)
     out = create_post(body, u, db)      # every rule of the person's own posting applies; a refusal is theirs to read
     audit(db, u.handle, "rji.post", f"{out.get('id')} {'scheduled' if b.publishAt else 'published'} by={'auto' if g['approval'] == 'auto' else 'confirm'}"); db.commit()
     return {"status": "scheduled" if b.publishAt else "published", "post": out}

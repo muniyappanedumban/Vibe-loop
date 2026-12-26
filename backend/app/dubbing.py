@@ -161,6 +161,8 @@ def process(db: Session, row: M.KV) -> str:
         mid = secrets.token_hex(12); out = os.path.join(R.media_dir(), f"{mid}.m4a"); made.append(out)   # removed with the rest unless it is kept below
         subprocess.run(mix_cmd(R.FFMPEG, src, clips, out), check=True, timeout=600, capture_output=True)
         db.add(M.MediaFile(id=mid, owner_id=v["by"], mime="audio/mp4", size=os.path.getsize(out), kind="audio", scan_status="clean", name=f"dub-{lang}.m4a"))
+        from .avatar_use import pass_on
+        pass_on(db, v["by"], mid, v.get("src"))
         from .routes_uploads import probe_duration
         dur = probe_duration(src) or 0
         made.remove(out)                                   # registered: it stays

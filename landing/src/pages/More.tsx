@@ -3,6 +3,7 @@
    No prices, dates, user numbers, ratings or other companies' names: plain facts about LoopVib only. */
 import { useEffect, useState } from 'react';
 import { Crumbs, CtaLink } from '../components/ui';
+import { SiteFestival } from '../components/SiteFestival';
 import { COMPANY, MISSION } from '../content/company';
 import { config } from '../config';
 import { useSiteLook } from '../lib/siteLook';
@@ -12,10 +13,11 @@ import { NotFound } from './Legal';
  *  they can't be had: before 26 Dec the status page said "We couldn't find that page" exactly while the service was down. */
 const on = (look: ReturnType<typeof useSiteLook>, key: string) => !look?.live || look.live[key] === true;
 
-function Page({ label, title, lead, children }: { label: string; title: string; lead: string; children: React.ReactNode }) {
+/** fest: the festival line may stand here. Never on the pages somebody opens for help (Status, Accessibility). */
+function Page({ label, title, lead, fest, children }: { label: string; title: string; lead: string; fest?: boolean; children: React.ReactNode }) {
   return <>
     <Crumbs trail={[{ label }]} />
-    <section className="container page-hero"><span className="eyebrow">{label}</span><h1>{title}</h1><p className="lead">{lead}</p></section>
+    <section className="container page-hero"><span className="eyebrow">{label}</span>{fest ? <SiteFestival /> : null}<h1>{title}</h1><p className="lead">{lead}</p></section>
     <section className="section"><div className="container prose">{children}</div></section>
   </>;
 }
@@ -32,7 +34,7 @@ const ROWS: [string, string][] = [
 export function Compare() {
   const look = useSiteLook();
   if (!on(look, 'landingCompare')) return <NotFound />;
-  return <Page label="Why LoopVib" title="What makes LoopVib different" lead="The ways LoopVib works differently from a typical social or chat app.">
+  return <Page fest label="Why LoopVib" title="What makes LoopVib different" lead="The ways LoopVib works differently from a typical social or chat app.">
     <table><thead><tr><th>LoopVib</th><th>What it means for you</th></tr></thead>
       <tbody>{ROWS.map(([a, b]) => <tr key={a}><td><b>{a}</b></td><td>{b}</td></tr>)}</tbody></table>
     <p><CtaLink to="/features" id="compare_features">See every feature</CtaLink></p>
@@ -42,7 +44,7 @@ export function Compare() {
 export function Press() {
   const look = useSiteLook();
   if (!on(look, 'landingPress')) return <NotFound />;
-  return <Page label="Press" title="Press kit" lead="Our logo, a short description and how to reach us.">
+  return <Page fest label="Press" title="Press kit" lead="Our logo, a short description and how to reach us.">
     <h2>About LoopVib</h2><p>{MISSION}</p>
     <p>LoopVib is made by a small team in {COMPANY.home}.</p>
     <h2>Logo</h2>
@@ -99,7 +101,7 @@ export function Accessibility() {
 export function Partners() {
   const look = useSiteLook();
   if (!on(look, 'landingPartners')) return <NotFound />;
-  return <Page label="Partners" title="Work with LoopVib" lead="Colleges, shops, creators' groups, NGOs and local businesses: tell us what you would like to do together.">
+  return <Page fest label="Partners" title="Work with LoopVib" lead="Colleges, shops, creators' groups, NGOs and local businesses: tell us what you would like to do together.">
     <ul><li>Colleges: clubs, events and notices for students.</li><li>Shops and services: a page, orders and offers inside LoopVib.</li><li>Groups and NGOs: safety talks, local drives and community pages.</li></ul>
     <p><CtaLink to="/contact?topic=partners" id="partners_contact">Send us a message</CtaLink></p>
   </Page>;
@@ -110,7 +112,7 @@ export function Stories() {
   const look = useSiteLook();
   const rows = (look?.texts?.stories || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(([n, t]) => n && t);
   if (!on(look, 'landingStories') || (look?.live && !rows.length)) return <NotFound />;
-  return <Page label="Stories" title="Creators on LoopVib" lead="In their own words.">
+  return <Page fest label="Stories" title="Creators on LoopVib" lead="In their own words.">
     {rows.map(([n, t], i) => <blockquote key={i}><p>{t}</p><footer>{n}</footer></blockquote>)}
     <p><CtaLink to="/creators" id="stories_creators">Tools for creators</CtaLink></p>
   </Page>;

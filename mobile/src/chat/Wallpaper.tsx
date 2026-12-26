@@ -63,7 +63,7 @@ function Swatch({ value, active, label, onPress }: { value: string; active: bool
     <Ev motionKey="both.wallpaper_pick" kind="pop" when={active} trigger={active}><Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Wallpaper ${label}`} accessibilityState={{ selected: active }}
       style={{ width: 48, height: 64, borderRadius: 12, overflow: 'hidden', borderWidth: active ? 3 : 1, borderColor: active ? CC.sun : CC.line, backgroundColor: CC.surface }}>
       <Wallpaper value={value} sample />
-      {value === 'none' || presetOf(value)?.kind === 'plain' ? <Text style={[ct.tiny, { textAlign: 'center', marginTop: 24 }]}>Plain</Text> : null}
+      {value === 'none' || presetOf(value)?.kind === 'plain' ? <Text style={[ct.tiny, { textAlign: 'center', marginTop: 24 }]}>{$t("app.chat.Wallpaper.plain", "Plain")}</Text> : null}
     </Pressable></Ev>);
 }
 
@@ -79,11 +79,11 @@ export function HomeWallpaperPicker() {
   const photo = async () => { try { const [f] = await pickMany('gallery', { allow: 'images', max: 1 }); if (f) set(`personal:${f.uri}`); } catch {} };
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>
-      <Swatch value="none" label="none" active={cur === 'none'} onPress={() => set('none')} />
+      <Swatch value="none" label={$t("app.chat.Wallpaper.none", "none")} active={cur === 'none'} onPress={() => set('none')} />
       {(w?.presets ?? []).filter(p => allow(p.kind)).map(p => <Swatch key={p.id} value={`preset:${p.id}`} label={p.name} active={cur === `preset:${p.id}`} onPress={() => set(`preset:${p.id}`)} />)}
       {allow('color') ? COLORS.map(col => <Swatch key={col} value={`color:${col}`} label={col} active={cur === `color:${col}`} onPress={() => set(`color:${col}`)} />) : null}
-      {allow('personal') ? <Pressable onPress={photo} accessibilityRole="button" accessibilityLabel="Use my own photo"
-        style={{ width: 48, height: 64, borderRadius: 12, borderWidth: cur.startsWith('personal:') ? 3 : 1, borderColor: cur.startsWith('personal:') ? CC.sun : CC.line, alignItems: 'center', justifyContent: 'center' }}><Text style={ct.tiny}>My photo</Text></Pressable> : null}
+      {allow('personal') ? <Pressable onPress={photo} accessibilityRole="button" accessibilityLabel={$t("app.chat.Wallpaper.use_my_own_photo", "Use my own photo")}
+        style={{ width: 48, height: 64, borderRadius: 12, borderWidth: cur.startsWith('personal:') ? 3 : 1, borderColor: cur.startsWith('personal:') ? CC.sun : CC.line, alignItems: 'center', justifyContent: 'center' }}><Text style={ct.tiny}>{$t("app.chat.Wallpaper.my_photo", "My photo")}</Text></Pressable> : null}
     </View>);
 }
 
@@ -110,15 +110,15 @@ export function WallpaperPicker({ c, patch, show }: { c: Conv; patch: (b: any, o
   };
   return (
     <View>
-      <Text style={[ct.tiny, { marginTop: 8 }]}>WALLPAPER (ONLY YOU SEE IT)</Text>
+      <Text style={[ct.tiny, { marginTop: 8 }]}>{$t("app.chat.Wallpaper.wallpaper_only_you_see_it", "WALLPAPER (ONLY YOU SEE IT)")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>
-        <Swatch value="none" label="none" active={cur === 'none'} onPress={() => set('none')} />
+        <Swatch value="none" label={$t("app.chat.Wallpaper.none", "none")} active={cur === 'none'} onPress={() => set('none')} />
         {(w?.presets ?? []).filter(p => allow(p.kind)).map(p => <Swatch key={p.id} value={`preset:${p.id}`} label={p.name} active={cur === `preset:${p.id}`} onPress={() => set(`preset:${p.id}`)} />)}
         {allow('color') ? COLORS.map(col => <Swatch key={col} value={`color:${col}`} label={col} active={cur === `color:${col}`} onPress={() => set(`color:${col}`)} />) : null}
         {allow('personal') ? (
-          <Pressable onPress={personal} accessibilityRole="button" accessibilityLabel="Use my own photo"
+          <Pressable onPress={personal} accessibilityRole="button" accessibilityLabel={$t("app.chat.Wallpaper.use_my_own_photo", "Use my own photo")}
             style={{ width: 48, height: 64, borderRadius: 12, borderWidth: cur.startsWith('personal:') ? 3 : 1, borderColor: cur.startsWith('personal:') ? CC.sun : CC.line, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={ct.tiny}>My photo</Text>
+            <Text style={ct.tiny}>{$t("app.chat.Wallpaper.my_photo", "My photo")}</Text>
           </Pressable>) : null}
         {film && allow('personal') ? <Pressable onPress={moving} accessibilityRole="button" accessibilityLabel={$t('app.chat.Wallpaper.use_video', 'Use a short video of mine')} style={{ width: 48, height: 64, borderRadius: 12, borderWidth: cur.startsWith('video:') ? 3 : 1, borderColor: cur.startsWith('video:') ? CC.sun : CC.line, alignItems: 'center', justifyContent: 'center' }}><Text style={[ct.tiny, { textAlign: 'center' }]}>{$t('app.chat.Wallpaper.my_video', 'My video')}</Text></Pressable> : null}
       </View>

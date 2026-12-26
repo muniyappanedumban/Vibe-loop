@@ -4,6 +4,8 @@ import { clearViews, isNarrow, plays, viewOf } from './mediaView';
 /** A photo sent a moment ago, by its address: shown from this phone. Most of these open only with a signed address, and the answer to an upload has none. */
 const sent = new Map<string, string>();
 export const keepSent = (url: string, uri: string): void => { if (!url.startsWith('/media/') || plays(url)) return; sent.set(url, uri); if (sent.size > 40) sent.delete(sent.keys().next().value!); };
+/** The files on this phone are deleted now: their pictures are shown from the server from here on. */
+export const dropSent = (uris: string[]): void => { for (const [url, uri] of sent) if (uris.includes(uri)) sent.delete(url); };
 /** 20 Dec: the CDN address for public media, from GET /media-cdn; empty = from the server as before. */
 let cdn = '';
 export const setMediaCdn = (base: string | null | undefined): void => { cdn = base && base.startsWith('https://') ? base.replace(/\/+$/, '') : ''; };

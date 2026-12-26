@@ -44,9 +44,10 @@ def refused_word(db: Session, line: str, given: str | None = None) -> str | None
     """What the ad check says against these words, or None. Asked with an ad that holds only this line, so there is one word check, not two.
     `given`: the person's sentence, for a line RAJI wrote: a claim they did not make themselves ("free", "limited time"), or shouting, is left out too."""
     from . import models_ads as A
+    from .ad_place_rules import AREA      # where it may be shown is not known yet; the ad itself is asked that when it is sent
     from .routes_ad_creatives import AdCreative, check
     flags = check(db, AdCreative(title=line, body="", url="", media=[], lead_form={}), A.Campaign(targeting={}))
-    return next((f["detail"] for f in flags if f["level"] == "block" or (given is not None and str(f["detail"]).lower() not in given.lower())), None)
+    return next((f["detail"] for f in flags if f["code"] not in AREA and (f["level"] == "block" or (given is not None and str(f["detail"]).lower() not in given.lower()))), None)
 
 def tidy(db: Session, text: str, about: str, kind: str) -> list[str]:
     """The model's answer as clean lines. What the person did not say, or the ad check would stop, is left out and never repaired."""

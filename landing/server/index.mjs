@@ -107,16 +107,19 @@ async function handleContact(req, res, cfg) {
 // CodeQL js/request-forgery: the outbound host is only ever the configured API origin (allow-list of one); http(s) only.
 // Every address the website's own pages ask for, by method (tests/server/proxy_paths.test.mjs reads them from src/): an address missing here answers 404, and
 // the page then quietly falls back to its built-in words, so a staff switch or text would never reach the live site (found live, 15 Dec 2026).
-const PROXY_GET = ['/app-config', '/_site/apps.json', '/plain-names', '/web-properties', '/legal/company', '/public/legal', '/public/promos/web', '/public/learn-route/categories', '/public/help/ask', '/public/help/ask/status', '/public/taglines', '/public/member-count', '/health/ready', '/status/public', '/ads/web/web_landing'];      // vl9: member-count (landingCounter) and health (landingStatus), both OFF. status/public: the parts on /status (statusPage, OFF).      // taglines: the headline line, only when the admin's switch is on (19 Dec)
+const PROXY_GET = ['/app-config', '/_site/apps.json', '/plain-names', '/web-properties', '/legal/company', '/public/legal', '/public/promos/web', '/public/learn-route/categories', '/public/help/ask', '/public/help/ask/status', '/public/taglines', '/public/member-count', '/public/festival', '/health/ready', '/status/public', '/ads/web/web_landing'];      // vl9: member-count (landingCounter) and health (landingStatus), both OFF. status/public: the parts on /status (statusPage, OFF).      // taglines: the headline line, only when the admin's switch is on (19 Dec)
 const PROXY_POST = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/help/ask/vote', '/public/site/visit', '/public/promos/count', '/client-errors', '/ads/web/event'];      // website faults reach the error desk (deep test 20 Dec: was 404 through this proxy)
 const POLICY = ['/pages/privacy', '/pages/terms'];      // the two policies staff publish; the pages keep their own words as the fallback
-export const proxied = (method, path) => (method === 'GET' ? [...PROXY_GET, ...POLICY] : method === 'POST' ? PROXY_POST : []).includes(path);
+// The small picture beside the festival line (/public/festival names it): one file of one folder, letters and digits only, nothing after it. {mark} is the fingerprint of the set, so it may be kept long.
+const FEST_PIC = /^\/live-engine\/([A-Za-z0-9]{4,64})\/fest\/([A-Za-z0-9_-]{1,64})\.webp$/;
+export const proxied = (method, path) => (method === 'GET' && FEST_PIC.test(path)) || (method === 'GET' ? [...PROXY_GET, ...POLICY] : method === 'POST' ? PROXY_POST : []).includes(path);
 const PROXY_PATHS = [...PROXY_GET, ...PROXY_POST, ...POLICY];
 export function proxyTarget(path, apiOrigin) {
   let base;
   try { base = new URL(apiOrigin); } catch { return null; }
   if (!['http:', 'https:'].includes(base.protocol)) return null;
   const s = String(path); const q = s.indexOf('?');
+  const pic = FEST_PIC.exec(s); if (pic) return new URL(`/live-engine/${pic[1]}/fest/${pic[2]}.webp`, base.origin);
   const fixed = PROXY_PATHS.find(p => p === (q < 0 ? s : s.slice(0, q)));   // the path is one of our own constants, never the caller's text
   if (!fixed) return null;
   const out = new URL(fixed, base.origin);
@@ -126,7 +129,7 @@ export function proxyTarget(path, apiOrigin) {
 
 // The answers every visitor gets alike, on every page. Asked once for all of them and kept 15 seconds, so a busy day asks our API a few times a minute and
 // not once per visitor. While the API restarts or fails, the last good answer (at most 10 minutes old) stays. A signed-in request is never answered from here.
-export const SHARED = ['/app-config', '/web-properties', '/plain-names', '/legal/company', '/public/legal', '/_site/apps.json', '/public/taglines?place=website', '/public/help/ask/status'];
+export const SHARED = ['/app-config', '/web-properties', '/plain-names', '/legal/company', '/public/legal', '/_site/apps.json', '/public/taglines?place=website', '/public/help/ask/status', '/public/festival'];
 const SHARED_MS = 15_000, LAST_GOOD_MS = 10 * 60_000, PAUSE_MS = 5_000;      // PAUSE: after a failure nobody waits for the next try
 const answers = new Map();      // address → { last, good, failed, asking }
 export const _resetShared = () => answers.clear();
@@ -168,7 +171,7 @@ async function proxyApi(req, res, cfg) {
   const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
   if (req.headers.authorization) headers.authorization = req.headers.authorization;
   const fwd = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { method: req.method, headers, timeout: 15_000 }, r => {
-    res.writeHead(r.statusCode || 502, { 'Content-Type': r.headers['content-type'] || 'application/json', 'Cache-Control': 'no-store' });
+    res.writeHead(r.statusCode || 502, { 'Content-Type': r.headers['content-type'] || 'application/json', 'Cache-Control': (FEST_PIC.test(path) && r.statusCode === 200 && r.headers['cache-control']) || 'no-store' });
     r.pipe(res);
   });
   fwd.on('timeout', () => fwd.destroy(new Error('timeout')));

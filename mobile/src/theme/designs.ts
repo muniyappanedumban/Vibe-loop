@@ -27,6 +27,8 @@ export function dressed<T extends Theme | null>(t: T): T {
   return look ? { ...t!, social: look.social, chat: look.chat } as T : t;
 }
 export const design = () => current;
+/** What the person chose themselves; null: nothing yet. */
+export const chosenDesign = () => choice;
 /** Which design draws one part of the screen. Staff can give a design another one's bar, feed, profile or chat list. */
 export const partOf = (k: Part): DesignName | null => (isEleven(current) && isEleven(parts[k]) ? parts[k] as Eleven : current);
 export async function loadDesign() { try { const v = await AsyncStorage.getItem(KEY); choice = v === 'current' || DESIGN_NAMES.includes(v as DesignName) ? v as DesignName | 'current' : null; } catch {} return choice; }

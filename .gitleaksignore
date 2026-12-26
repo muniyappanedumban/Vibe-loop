@@ -31,3 +31,9 @@ afc639c1b5697c1599f2d126fa888cd62b283a63:mobile/test/scanKind.test.ts:generic-ap
 e5cf9d14617ffa1d05d9dea704760b3c24a75961:backend/tests/test_pay_three_gateways.py:generic-api-key:12
 # Reviewed 16 Dec 2026 (vibeloop1): the made-up "same request again" key of the parcel test (a fake word of letters and 1 to 6), no credential. This one finding only.
 cb19f8d4e14563a7304be20fb936e491c917ac1e:backend/tests/test_shop_parcels.py:generic-api-key:12
+# Reviewed 27 Dec 2026 (vibeloop1): the made-up connection key of the lead-list test (the words "very-secret" and 1234 in it, not the shape of a real one). These five findings only.
+48c4f34f7977ac252981bcfa57b446e9b684d0b1:backend/tests/test_page99_biz.py:generic-api-key:185
+48c4f34f7977ac252981bcfa57b446e9b684d0b1:backend/tests/test_page99_biz.py:generic-api-key:186
+48c4f34f7977ac252981bcfa57b446e9b684d0b1:backend/tests/test_page99_biz.py:generic-api-key:201
+e9fd00eb6d2e9bc0b21a576e263d5515525355b5:backend/tests/test_page99_biz.py:generic-api-key:301
+e9fd00eb6d2e9bc0b21a576e263d5515525355b5:backend/tests/test_page99_biz.py:generic-api-key:332

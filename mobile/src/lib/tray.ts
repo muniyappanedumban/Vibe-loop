@@ -9,6 +9,8 @@ export type TrayDeps = { upload: (f: PickedMedia, onProgress: (p: number) => voi
 let seq = 0; const nid = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 export const sameMedia = (a: { id: string; file: unknown }, b: { id: string; file: unknown }) => a.id === b.id && a.file === b.file;
 
+/** A finished file of our own server handed to the composer ("In a post"); anything else is left alone. */
+export const handedOn = (url: unknown, uri: (u: string) => string | null): RemoteMedia | null => (typeof url === 'string' && /^\/media\/[^\s?#]+$/.test(url) && !url.includes('..') ? { url, uri: uri(url) ?? url, kind: /\.(mp4|mov|webm|m4v)$/i.test(url) ? 'video' : 'image' } : null);
 const done = (m: RemoteMedia) => ({ id: nid(), file: { uri: m.uri, name: m.url.split('/').pop() ?? 'media', mime: m.kind === 'video' ? 'video/mp4' : 'image/jpeg', size: 0, kind: m.kind, width: m.width, height: m.height } as PickedMedia, status: 'done' as const, progress: 1, url: m.url, edit: m.edit });
 
 export function makeTray(d: TrayDeps) {

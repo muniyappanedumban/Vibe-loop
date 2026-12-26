@@ -1547,13 +1547,6 @@
     "place": "Shop",
     "status": "development"
   },
-  "adworks.ringLook": {
-   "name": "New look of the Ads Manager website",
-   "purpose": "The Ads Manager and business pages on the web in the new colours and letters, in light, dark and glass. Off: they look as before.",
-   "category": "future",
-   "place": "Ads",
-   "status": "development"
-  },
   "adworks.simple": {
     "name": "Simpler Ads Manager",
     "purpose": "Short first form, a menu of five parts, the ad shown beside the form, and lists of your own items and posts instead of typed IDs",
@@ -5620,6 +5613,20 @@
   "place": "Glow",
   "status": "development"
  },
+ "quietPages": {
+  "name": "Quiet pages",
+  "purpose": "Pings, drafts, saved posts, help and your numbers open with a loop print and one clear line; drafts show their picture.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "areaScreens": {
+  "name": "Area screens",
+  "purpose": "My Day as rings, jobs one card at a time, a help button and phone numbers in the Safety centre, pets and local groups as picture cards.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
  "allPages": {
   "name": "All of LoopVib",
   "purpose": "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown.",
@@ -5704,53 +5711,32 @@
   "place": "Glow",
   "status": "development"
  },
- "shareApps": {
-  "name": "Choose the apps for sharing",
-  "purpose": "Share shows our own short list: a chat in Hush, copy, and only the apps switched on here. Off: the phone shows its own list of every app.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
- "shareWhatsapp": {
-  "name": "Share to WhatsApp",
-  "purpose": "WhatsApp is in the Share list. The person sees the message and sends it there.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
- "shareInstagram": {
-  "name": "Share to Instagram",
-  "purpose": "Instagram is in the Share list. The words are copied first, because that app takes none from outside.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
- "shareYoutube": {
-  "name": "Share to YouTube",
-  "purpose": "YouTube is in the Share list. The words are copied first, because that app takes none from outside.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
- "shareSms": {
-  "name": "Share to SMS",
-  "purpose": "SMS is in the Share list. The person sees the message and sends it there.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
- "shareMail": {
-  "name": "Share to e-mail",
-  "purpose": "E-mail is in the Share list. The person sees the message and sends it there.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
- "shareOther": {
-  "name": "Share to all other apps of the phone",
-  "purpose": "All other apps of the phone is in the Share list. The person sees the message and sends it there.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- }
+  "crossAccounts": {"name": "Several accounts in one other app", "purpose": "A person links more than one account of the same app, says which is for the business, and picks one for each post.", "category": "future", "place": "Glow", "status": "development"},
+  "crossNumbers": {"name": "Numbers of my other apps", "purpose": "The person's own numbers from the apps they linked, in one table and as those apps count them. No estimates.", "category": "future", "place": "Glow", "status": "development"},
+  "crossRivals": {"name": "Compare with other accounts", "purpose": "Followers and answers of up to ten public accounts beside your own, as those apps give them. Needs their review first.", "category": "future", "place": "Glow", "status": "development"},
+  "crossHide": {"name": "Hide comments in other apps", "purpose": "A comment under your own post in a linked app can be hidden or shown again. The person says yes each time.", "category": "future", "place": "Glow", "status": "development"},
+  "crossMentions": {"name": "Who named me in other apps", "purpose": "Posts and photos where a linked account was named or tagged, only read. Each app must allow it first.", "category": "future", "place": "Glow", "status": "development"},
+  "adsPictureArea": {"name": "Picture and area check of ads", "purpose": "Looks at size, light and words of an ad's pictures, and follows the staff's own rules on which ads may run in which states.", "category": "future", "place": "Ads", "status": "development"},
+  "adsReportPdf": {"name": "Ad report as a PDF", "purpose": "The report of a campaign on paper, with the same numbers as the CSV file.", "category": "future", "place": "Ads", "status": "development"},
+  "adsOutsideDraft": {"name": "Draft for ads in other apps", "purpose": "Shows how a campaign would look in other ad services, and what is missing. Only a draft: it can't send or pay.", "category": "future", "place": "Ads", "status": "development"},
+  "leadListLink": {"name": "New leads into my own list", "purpose": "A business links the customer list app it uses. Only the owner can, with a key. The form tells people, before they agree.", "category": "future", "place": "Ads", "status": "development"},
+  "papersTable": {"name": "Many papers to one table", "purpose": "Photos of bills or forms become rows. The person checks every row, then gets an Excel or CSV file.", "category": "future", "place": "LoopVib", "status": "development"},
+  "speechIndian": {"name": "Listening in more Indian languages", "purpose": "Captions and voice typing in languages like Odia and Maithili, from a program on a machine of our own.", "category": "future", "place": "LoopVib", "status": "development"},
+  "voiceIndian": {"name": "A voice in more Indian languages", "purpose": "Read aloud and RAJI speak languages that have no voice yet, from a program on a machine of our own.", "category": "future", "place": "LoopVib", "status": "development"},
+  "voiceOwnPlace": {"name": "My own voice, on our machine", "purpose": "RAJI Studio speaks with the person's own voice, only from their own sample and after their own yes.", "category": "future", "place": "LoopVib", "status": "development"},
+  "translateIndian": {"name": "Translation in all 22 languages", "purpose": "Translation for all 22 languages of India from a program on a machine of our own.", "category": "future", "place": "LoopVib", "status": "development"},
+  "adworks.ringLook": {"name": "New look of the Ads Manager website", "purpose": "The Ads Manager and business pages on the web in the new colours and letters, in light, dark and glass. Off: they look as before.", "category": "future", "place": "Ads", "status": "development"},
+  "loopLook": {"name": "New LoopVib colours", "purpose": "The new colours and rounder corners on every screen, in light, dark and glass. The app starts again once when this is switched.", "category": "future", "place": "LoopVib", "status": "development"},
+  "loopLetters": {"name": "New LoopVib letters", "purpose": "The Anek letters, made for nine Indian scripts and English. Each phone fetches only the file for its own language (0.1 to 0.7 MB).", "category": "future", "place": "LoopVib", "status": "development"},
+  "hangout": {"name": "Hangout: walk near to hear", "purpose": "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone.", "category": "future", "place": "Hush", "status": "development"},
+  "msgMarksLoop": {"name": "Status style: the loop", "purpose": "Half a ring when sent, the open ring of the logo when delivered; it closes round a small sun when seen.", "category": "future", "place": "Hush", "status": "development"},
+  "chainFilm": {"name": "Chain film", "purpose": "A story chain plays as one film: each friend is one piece of a ring, with pause, replay and a tap to a friend's part. Needs story chains.", "category": "future", "place": "Glow", "status": "development"},
+  "allPages": {"name": "All of LoopVib", "purpose": "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown.", "category": "future", "place": "LoopVib", "status": "development"},
+  "shareApps": {"name": "Choose the apps for sharing", "purpose": "Share shows our own short list: a chat in Hush, copy, and only the apps switched on here. Off: the phone shows its own list of every app.", "category": "future", "place": "Glow and Hush", "status": "development"},
+  "shareWhatsapp": {"name": "Share to WhatsApp", "purpose": "WhatsApp is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"},
+  "shareInstagram": {"name": "Share to Instagram", "purpose": "Instagram is in the Share list. The words are copied first, because that app takes none from outside.", "category": "future", "place": "Glow and Hush", "status": "development"},
+  "shareYoutube": {"name": "Share to YouTube", "purpose": "YouTube is in the Share list. The words are copied first, because that app takes none from outside.", "category": "future", "place": "Glow and Hush", "status": "development"},
+  "shareSms": {"name": "Share to SMS", "purpose": "SMS is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"},
+  "shareMail": {"name": "Share to e-mail", "purpose": "E-mail is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"},
+  "shareOther": {"name": "Share to all other apps of the phone", "purpose": "All other apps of the phone is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"}
 }

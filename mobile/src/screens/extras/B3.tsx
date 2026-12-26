@@ -1,3 +1,4 @@
+import { AlsoHere } from '../../components/AlsoHere';
 import { PageLink } from '../../ideas/Hooks';
 import { linkInk } from '../../lib/linkInk';
 import { plainState } from '../../lib/plainState';
@@ -127,6 +128,7 @@ export function SkillSwapBoard({ navigation }: any) {
       <CollapsibleSection screen="SkillSwapBoard" id="board" index={2} title={$t("app.screens.extras.B3.board", "Board")}><Field value={q} onChangeText={setQ} placeholder={$t("app.screens.extras.B3.search_skills", "Search skills")} />
         {!shown.length ? <Empty text="Nothing on the board yet." /> : shown.map(s => <SkillCard key={s.id} s={s} req />)}</CollapsibleSection>
     </>}
+    <AlsoHere routes={['MentorMatch', 'TongueSwap', 'OfficeHours']} navigation={navigation} />
   </Screen>{toast}</View>;
 }
 

@@ -68,6 +68,7 @@ def start_loops(stop):
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     from .watch import database_loop; jobs.start("dbwatch", database_loop, stop, leader=False)  # tells the webhook when the database doesn't answer
     from .ads_plus import daily_loop as ads_daily; jobs.start("adsdaily", ads_daily, stop)   # adDailyHush (OFF): yesterday's ads at 9 for those who chose it
+    from .festival_more import loop as festival_clock; jobs.start("festivals", festival_clock, stop)   # festivalNotice, festivalRemind (OFF): one greeting on the day; staff told of days nobody checked
     from .biz_growth import loop as biz_auto; jobs.start("bizauto", biz_auto, stop)   # bizAutomation (OFF): Hush messages of the business rules
     from .admin_exports import sweep_loop as exports_loop; jobs.start("exports", exports_loop, stop)   # UX 52: admin files made in the background go after an hour
     from .media_costs import loop as mediacost_loop; jobs.start("mediacost", mediacost_loop, stop)   # media traffic counted for the cost model (only while mediaCostModel is on)
@@ -96,17 +97,20 @@ def start_loops(stop):
     from .call_summary import loop as callsum_loop; jobs.start("callsummary", callsum_loop, stop)   # call summaries and their links go at their time
     from .call_plans import loop as callplan_loop; jobs.start("callplans", callplan_loop, stop)   # planned calls: reminders at their time (nothing is sent while callSchedule is OFF)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
+    from .walk_home import loop as walks_loop; jobs.start("walkhome", walks_loop, stop)   # Walk me home: silent phones and questions without an answer; on its own, so nothing slow holds it up
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
-    def _studio_loop(stop):
-        from .db import SessionLocal
-        from . import studio_jobs as SJ
-        while not stop.wait(5):
-            try:
-                with SessionLocal() as db: SJ.run_once(db)
-            except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+    def _studio_loop(lane):
+        def loop(stop):
+            from .db import SessionLocal
+            from . import studio_jobs as SJ
+            while not stop.wait(5):
+                try:
+                    with SessionLocal() as db: SJ.run_once(db, 4 if lane == "films" else 1, lane)
+                except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+        return loop
     from .studio_ffmpeg import install as _ffi; _ffi()     # R142: the FFmpeg engine when STUDIO_FFMPEG points at the binary
-    jobs.start("studiojobs", _studio_loop, stop, leader=False)
+    jobs.start("studiojobs", _studio_loop("films"), stop, leader=False); jobs.start("studiovoice", _studio_loop("voice"), stop, leader=False)      # words read aloud: a worker of their own
     def _adloc_loop(stop):
         from .db import SessionLocal
         from .ad_location import sweep
@@ -131,7 +135,8 @@ def start_loops(stop):
     from .shop_orders import loop as shop_loop; jobs.start("shop", shop_loop, stop)   # the shop's clock: holds, unanswered orders, orders that come every week
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
     from .creator_rewards import loop as rewards_loop; jobs.start("creatorrewards", rewards_loop, stop)   # REST_23 V: levels, milestones, seasons (all OFF)
-    from .rji_auto import loop as rji_loop; jobs.start("rji", rji_loop, stop)   # R192 RAJI tasks: reminders and summaries at their time (nothing runs while features.rji is OFF)
+    from .rji_auto import loop as rji_loop; jobs.start("rji", rji_loop, stop); from .people3d import loop as people3d_loop; jobs.start("people3d", people3d_loop, stop)      # the 3D workshop of staff (OFF, no program by default) and the rights records of what we ship
+    # R192 RAJI tasks: reminders and summaries at their time (nothing runs while features.rji is OFF)
 
 @asynccontextmanager
 async def lifespan(_app):
@@ -1671,7 +1676,7 @@ from . import media_rights; app.include_router(media_rights.router)  # §5 media
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import live_page; app.include_router(live_page.router)  # the live engines (owner 26 Dec): the page the app shows in a locked view, all OFF
-from . import effects_engine; app.include_router(effects_engine.router)  # effects engine (owner yes 26 Dec): effectsEngine, adEffects, all OFF
+from . import effects_engine; app.include_router(effects_engine.router); from . import playable_ad; app.include_router(playable_ad.router)  # effects engine (owner yes 26 Dec): effectsEngine, adEffects, all OFF
 from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
 from . import creator_team; app.include_router(creator_team.router); from . import creator_deals, creator_peers; app.include_router(creator_deals.router); app.include_router(creator_peers.router); from . import brand_cross; app.include_router(brand_cross.router); from . import creator_rewards; app.include_router(creator_rewards.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
 from . import biz_inbox; app.include_router(biz_inbox.router)  # 41 decisions #31: shared business inbox (features.bizInbox, OFF)
@@ -1701,6 +1706,7 @@ from . import hush_touch; app.include_router(hush_touch.router)  # a Mood made b
 from . import chat_markup; app.include_router(chat_markup.router)  # L1706 draw on a photo before sending it in a chat (features.chatMarkup, OFF)
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
+from . import city_live; app.include_router(city_live.router)  # street stage, fan river, one window (all OFF)
 from . import routes_live; app.include_router(routes_live.router)  # #97 Glow Live on the self-hosted SFU (screens.Live)
 from . import group_call_rooms; app.include_router(group_call_rooms.router)  # #298 group-call lobby, host controls, screen share, SFU above 6
 from . import all_business as _all_business; app.include_router(_all_business.router)  # all kinds of business in one list (businessList OFF)
@@ -1800,7 +1806,7 @@ from . import notice_words; app.include_router(notice_words.router)  # C/77: sta
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
 from . import call_extras; app.include_router(call_extras.router)  # messages and emoji during a call: switches (OFF), the admin's emoji
 from . import call_summary; app.include_router(call_summary.router)  # the summary of a call: chat, PDF, Word, picture, link (OFF)
-from . import clear_sound; app.include_router(clear_sound.router)  # Clear sound and picture: switches (OFF), the admin's range
+from . import clear_sound, media_checks as _media_checks; app.include_router(clear_sound.router); app.include_router(_media_checks.router)  # Clear sound and picture: switches (OFF), the admin's range
 from . import media_player; app.include_router(media_player.router)  # the media player everywhere: switches (OFF), the admin's limits
 from . import party_plus; app.include_router(party_plus.router)  # Party: join by code, invites, waiting room, admin limits (all OFF)
 from . import simple_places; app.include_router(simple_places.router)  # Simple LoopVib: each tool on Home, under Tools, or not listed
@@ -1823,6 +1829,7 @@ from . import business_notices; app.include_router(business_notices.router)  # R
 from . import more_chat, more_glow; app.include_router(more_chat.router); app.include_router(more_glow.router)  # ten more parts people know from other apps (vibeloop5, OFF)
 from . import trial_videos; app.include_router(trial_videos.router)  # a video shown to people who don't follow its author first (features.trialVideo OFF)
 from . import shared_board; app.include_router(shared_board.router)  # people of a chat, call or class draw together, sealed (features.sharedBoard OFF)
+from . import walk_home; app.include_router(walk_home.router)  # Walk me home (features.walkHome OFF; stands on live location)
 from . import live_location; app.include_router(live_location.router)  # live location in a chat (features.liveLocation OFF; the place gate too)
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)
@@ -1886,6 +1893,7 @@ app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.inc
 from . import raji_hush; app.include_router(raji_hush.router)
 from . import look_compact  # noqa: F401  the 19 Dec compact look, features.lookCompact OFF
 from . import track_links, shop_dispatch; app.include_router(track_links.router); app.include_router(shop_dispatch.router)
+from . import live_home; app.include_router(live_home.router)  # lantern sky, colour storm, family frame (live engines)
 from . import engine_friends; app.include_router(engine_friends.router)  # friend orbit, daily moment, week recap, vibe deck (social engines page)
 from . import engine_chat; app.include_router(engine_chat.router)  # voice bubble, vanishing chat, flame freeze (social engines page)
 from . import secret_chat; app.include_router(secret_chat.router)
@@ -2042,6 +2050,9 @@ from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router) 
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
 from . import state_season as _state_season; app.include_router(_state_season.router)  # festivals, state language, exam weeks per state (vibeloop6, next phase, OFF)
+from . import state_holidays as _state_holidays; app.include_router(_state_holidays.router)  # the days banks and state offices are closed, from the states' own lists (behind festivalLooks)
+from . import festival_more as _festival_more; app.include_router(_festival_more.router)  # what stands on them: greeting on the phone, staff reminder, planned looks, district days, RAJI, website (LoopVib15, all OFF); before the next, whose /admin/festivals/... it shares
+from . import festival_looks as _festival_looks; app.include_router(_festival_looks.router)  # festivals of every state dress the app by themselves (LoopVib15, OFF)
 from . import family_circle as _family_circle; app.include_router(_family_circle.router)  # family check-ins in a Hush group (vibeloop6, next phase, OFF)
 from . import walk_unlock as _walk_unlock; app.include_router(_walk_unlock.router)  # next phase #24: shop offers that open on arrival (vibeloop3, OFF)
 from . import post_extras as _post_extras; app.include_router(_post_extras.router)  # owner 21 Dec ideas: captions in more languages, before/after, festival frame (all OFF)
@@ -2066,10 +2077,14 @@ from . import deck_share as _deck_share, photo_sums as _photo_sums, live_sky as 
 for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _step_down, _what_if, _if_then,
            _deck_share, _photo_sums, _live_sky, _photo_colours, _spin_view, _doodle, _edited_signs, _picture_words): app.include_router(_m.router)
 from . import engine_packs as _engine_packs, eye_page as _eye_page; app.include_router(_engine_packs.router); app.include_router(_eye_page.router)      # the camera page and its files (engines26, batch 4)
+from . import my_avatar as _my_avatar; app.include_router(_my_avatar.router)      # my own avatar (owner 26 Dec), OFF
+from . import avatar_use as _avatar_use; app.include_router(_avatar_use.router)      # films, clips, stickers and pictures with it or with our drawn people, OFF
+from . import look_checks as _look_checks, people3d as _people3d; app.include_router(_look_checks.router); app.include_router(_people3d.router)      # checks with what to do; the 3D workshop of staff, OFF
 from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)
 from . import cross_post as _cross_post; app.include_router(_cross_post.router)  # vibeloop4 26 Dec: post once everywhere; one inbox (OFF)
+from . import cross_more as _cross_more, ad_place_rules as _ad_place, lead_list as _lead_list, own_places as _own_places; [app.include_router(x.router) for x in (_cross_more, _ad_place, _lead_list, _own_places)]  # page 99, business part: more of the linked apps, picture and area rules, customer list, places for our own machines (all OFF)
 from . import credit_repost as _credit_repost; app.include_router(_credit_repost.router)  # vibeloop4 26 Dec: repost with credit (OFF)
 from . import work_meta as _work_meta; app.include_router(_work_meta.router)  # vibeloop8 26 Dec (UX 49, 59): priority, owner, due date and triage state on staff work queues
 from . import admin_exports as _admin_exports; app.include_router(_admin_exports.router)  # vibeloop8 26 Dec (UX 52): admin files made in the background, kept an hour

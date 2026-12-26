@@ -1,5 +1,6 @@
 /* Ops desk (owner 20 Dec; backend/app/ops_desk.py, switch opsDesk OFF): our staff's shifts and who is on duty now, the time limits for shop
    orders, stores and rides, and the ones running late. Saving needs a reason; nothing here changes an order or a ride. */
+import { PersonBox } from './PersonBox';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -36,7 +37,7 @@ export function OpsDesk() {
     <Card title="Shifts">
       {!shifts.length ? <p className="muted small">No shifts yet. Add one per person and day; a shift that ends before it starts runs past midnight.</p> : null}
       {shifts.map((x, i) => <div key={i} className="row">
-        <input aria-label="Staff account ID" placeholder="Staff account ID" value={x.staff} onChange={e => set(i, 'staff', e.target.value)} />
+        <PersonBox aria-label="Staff account ID" placeholder="Staff name or ID" value={x.staff} onChange={e => set(i, 'staff', e.target.value)} />
         <input aria-label="Day" type="date" value={x.day} onChange={e => set(i, 'day', e.target.value)} />
         <input aria-label="Start" type="time" value={x.start} onChange={e => set(i, 'start', e.target.value)} />
         <input aria-label="End" type="time" value={x.end} onChange={e => set(i, 'end', e.target.value)} />

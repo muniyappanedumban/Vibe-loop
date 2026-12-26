@@ -10,6 +10,7 @@ import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
 import { RajiCrewMore, moreTabs } from './RajiCrewMore';
+import { RajiLinesLeft } from './RajiMind';
 
 type Step = { do: 'research' | 'shop' | 'draft' | 'remind' | 'plan'; arg: string };
 type Skill = { id: string; name: string; steps: Step[]; by?: string };
@@ -38,7 +39,7 @@ export function RajiCrew({ route }: any = {}) {
   const load = useCallback(() => { setErr(null); if (f.rajiSkills === true) call<Lib>('GET', '/raji/skills').then(setLib).catch(e => setErr(e?.message ?? tr('no_load', 'Could not load'))); }, [f.rajiSkills]);
   useEffect(load, [load]);
   const asked = route?.params?.tab; useEffect(() => { if (tabs.some(t => t[0] === asked)) setTab(asked); }, [asked, route?.params?.wish]);      // opened again from the chat with another plan
-  if (!tabs.length) return <Screen><Header title={tr('title', 'Skills and crew')} /><Text style={T.small}>{tr('off', 'This is not available right now.')}</Text></Screen>;
+  if (!tabs.length) return <Screen><Header title={tr('title', 'Skills and crew')} /><Text style={T.small}>{tr('off', 'This is not available right now.')}</Text><RajiLinesLeft k={k} /></Screen>;
   const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => show(e?.message ?? tr('fail', 'That did not work. Try again.'))).finally(() => setBusy(false)); };
   const act = (d: string) => lib?.actions?.[d] ?? d;
   const runSkill = (steps: Step[]) => run(call<{ steps: Ran[] }>('POST', '/raji/skills/run', { steps }).then(r => setRan(r.steps)));
@@ -83,6 +84,7 @@ export function RajiCrew({ route }: any = {}) {
         {found.items.map((x, i) => <Row key={x.storeId} title={`${i + 1} · ${x.name}`} sub={`${x.town}${x.stars ? ` · ${x.stars} ${tr('stars', 'stars')}` : ''} · ${x.sold} ${tr('sold', 'sold')}`} />)}</> : null}
     </Card> : null}
     <RajiCrewMore key={`${tab}|${route?.params?.wish ?? ''}`} tab={tab} start={route?.params} kit={{ f, k, busy, run, show, mine: lib?.mine ?? [], reload: load }} />
+    <RajiLinesLeft k={k} />
     {toast}
   </Screen>;
 }

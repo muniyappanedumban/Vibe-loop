@@ -1,4 +1,5 @@
 /** RAJI in a panel beside the page on a computer. The same RAJI screen as everywhere; only its place is new. Phones never see it. */
+import { inkOn } from '../lib/contrast';
 import React, { useEffect, useMemo, useState } from 'react';
 import { linkInk } from '../lib/linkInk';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
@@ -43,6 +44,6 @@ export function RajiDot({ navRef }: { navRef: any }) {
       {row($t('app.components.RajiSide.assistant', 'RAJI, your personal agent'), 'RjiAi')}
       {talk ? row($t('app.components.RajiSide.talk', 'Talk to RAJI'), 'RajiTalk') : null}
     </View> : null}
-    <Pressable accessibilityRole="button" accessibilityLabel={$t('app.nav.raji', 'RAJI')} onPress={() => setMenu(m => !m)} hitSlop={8} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="spark" size={20} color="#fff" /></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={$t('app.nav.raji', 'RAJI')} onPress={() => setMenu(m => !m)} hitSlop={8} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="spark" size={20} color={inkOn(C.violet)} /></Pressable>
   </View>;
 }

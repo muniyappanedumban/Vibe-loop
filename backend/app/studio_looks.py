@@ -18,7 +18,7 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["studio"])
 NS = "videolook"; LOOKS_MAX, STEPS_MAX, CUBE_MAX = 5, 25, 4_000_000
-SWITCH = {"colour": "videoColour", "gif": "fileChange", "shrink": "fileChange", "photo_change": "fileChange", "photos_pdf": "fileChange", "project": "studioProjects"}      # a tool of these types needs its own switch too
+SWITCH = {"colour": "videoColour", "gif": "fileChange", "shrink": "fileChange", "photo_change": "fileChange", "photos_pdf": "fileChange", "project": "studioProjects", "tts": "studioVoice"}      # a tool of these types needs its own switch too
 SIZES = {"big": (4096, 90), "medium": (2048, 82), "small": (1280, 74)}      # longest side, quality
 
 

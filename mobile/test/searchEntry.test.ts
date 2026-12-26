@@ -11,6 +11,7 @@ test('each place opens search from where it is', () => {
   assert.match(src('screens/Discover.tsx'), /<SearchEntry navigation=\{navigation\} from="explore"/);
   assert.match(src('screens/Hub.tsx'), /<SearchEntry navigation=\{navigation\} from="profile" who=\{\{ id: srv\?\.user\?\.id \?\? id, name: shown\.name \}\}/);
 });
-test('the existing search buttons are untouched', () => {
-  assert.match(src('screens/Discover.tsx'), /navigation\.navigate\('Search'\)/);
+test('the existing search bar opens the older page while unifiedSearch is off, the one search while it is on (S20.7)', () => {
+  assert.match(src('screens/Discover.tsx'), /navigation\.navigate\(find\)/); assert.match(src('screens/Discover.tsx'), /find = useSearchRoute\(\)/);
+  assert.match(src('lib/searchPage.ts'), /unifiedSearch === true \? 'SearchAll' : 'Search'\)/);
 });

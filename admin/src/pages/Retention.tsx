@@ -1,5 +1,6 @@
 /* ADMIN-9 Data retention + staff DSAR export (privacy perm; every action audited server-side).
    GET/PUT /admin/retention/policy, POST /admin/retention/run, GET /admin/privacy/users/{uid}/export */
+import { PersonBox } from './PersonBox';
 import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -42,7 +43,7 @@ export function Retention() {
           <button className="btn sm ghost" onClick={() => run(true)}>Dry run</button><button className="btn sm ghost" onClick={() => run(false)}>Purge now</button></div>
       </Card>
       <Card title="Export a user's data (DSAR)">
-        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download the file</button></div>
+        <div className="row"><PersonBox placeholder="Name, @name or ID" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download the file</button></div>
       </Card>
       <PrivacyDue />
     </div>

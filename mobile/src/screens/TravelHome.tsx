@@ -1,5 +1,6 @@
 // Travel home (owner 14 Dec 2026; off). Big buttons for what the admin opened, a search by city, town, village or PIN code,
 // and All India > state > district > town. It never asks for the person's place: every way in works without location.
+import { AlsoHere } from '../components/AlsoHere';
 import { TourSpot } from '../components/Tour';
 import { vsp } from '../theme/tokens';
 import { WarmHeader, useWarm } from '../components/WarmLook';
@@ -73,6 +74,7 @@ export function TravelHome({ route, navigation }: any) {
         {list?.level === 'towns' ? <Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t(K + 'source', "Towns and villages come from India Post's open list. Small hamlets may be missing.")}</Text> : null}
       </View> : null}
     </> : null}
+    <AlsoHere routes={['HiddenGems', 'WanderLists', 'Nearby', 'VibeSphere']} navigation={navigation} />
     <HandyRow sec="trip" ids={['shady-seat', 'last-bus-alarm', 'comfort-stops', 'rain-plan']} navigation={navigation} />
   </Screen>{toast}</View>;
 }

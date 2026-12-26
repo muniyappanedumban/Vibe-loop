@@ -22,7 +22,7 @@ DAY = 86_400_000
 DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "dsarDueDays": 30,  # ENT-12: daily run + request due dates
             # India-only admin spec §08 (owner defaults): one place for professional-data retention. Each module reads its
             # window with days(db, key) instead of a constant; until that module ships, the admin page says so.
-            "leadFormsDays": 90, "tempGroupsDays": 0, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365,
+            "leadFormsDays": 90, "tempGroupsDays": 0, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365, "workshopFilesDays": 90,
             "securityLogsDays": 0,      # sign-in records with a shortened IP address; the law asks for at least a year (a lawyer confirms)
             "safetyAlertsDays": 0}      # no confirmed period: a lawyer gives it, before features.safetyRules or safetyWords goes ON
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
@@ -30,6 +30,7 @@ MODULE_KEYS = {  # key → (label, module, a route that exists once the module i
     "tempGroupsDays": ("Messages of wrapped-up groups (older apps tell people they stay readable)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
     "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Jobs", "POST /jobs"),
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
+    "workshopFilesDays": ("Files of the 3D workshop", "3D workshop", "GET /admin/people3d"),
 }
 LIMITS, BATCH = (0, 3650), 5000
 

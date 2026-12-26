@@ -12,6 +12,7 @@ import { WebPromo } from '../components/WebPromo';
 import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features';
 import { homeParts, On, ringOn, say, useSiteLook, withText } from '../lib/siteLook';
 import { MADE_IN } from '../content/company';
+import { SiteFestival } from '../components/SiteFestival';
 import { SiteTagline } from '../components/SiteTagline';
 import { WatchStrip } from '../components/WatchStrip';
 import { SiteAd } from '../components/SiteAd';
@@ -305,6 +306,7 @@ export default function Home() {
         <div className="container hero__inner">
           <div>
             <span className="pill"><span className="pill__dot" aria-hidden="true" /> {MADE_IN}</span>
+            <SiteFestival />
             <SiteTagline />
             <h1 id="hero-title">{look?.texts?.["home.heroTitle"] || <><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></>}</h1>
             <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Short videos, stories and local groups fill in the rest \u2014 built India-first.")}</p>

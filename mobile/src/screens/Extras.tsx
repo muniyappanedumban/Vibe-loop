@@ -27,6 +27,7 @@ import { block, restrict } from '../lib/blocked';   // R114 port: wanted state, 
 import { TabEditor } from '../components/TabEditor';
 import { HomeLayoutCard } from '../components/HomeLayoutCard';
 import { visibleSections } from '../lib/creatorGrowth';
+import { recallDoor } from '../lib/oneDoor';
 import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -294,7 +295,7 @@ function AppearanceCard() {
     : k === 'black' ? $t("app.screens.Extras.black", "Black") : k === 'glass' ? $t("app.screens.Extras.mode_glass", "Glass") : `${$t("app.screens.Extras.mode_night", "Night")} ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}`;
   // One choice for both: exactly the modes the admin allows in both modules (owner 11 Dec: light, dark and glass; the server lists glass only while Skyline is on).
   const opts = (mod?: 'social' | 'chat') => [...(mod ? allowed(mod).filter(k => ['light', 'dark', 'system', 'schedule', 'glass'].includes(k)) : ['light', 'dark', 'glass', 'system', 'schedule'].filter(k => allowed('social').includes(k) && allowed('chat').includes(k))), ...(blackOn ? ['black'] : [])].map(k => ({ key: k, label: LBL(k) }));
-  const splitOn = a?.split === true;
+  const splitOn = a?.split === true; const festOn = useSwitch('festivalLooks');
   const [both, setBoth] = useState(appearanceModes()); const [kb, setKb] = useState(keyboardChoice()); const [draft, setDraft] = useState<any>(null);
   const shown = draft ?? both; const pick = (mod: 'social' | 'chat', v: string) => setDraft({ ...shown, [mod]: v });
   const fix = (v: string) => (blackOn || v !== 'black' ? v : 'dark');
@@ -326,6 +327,7 @@ function AppearanceCard() {
         <Ev motionKey="both.keyboard_look" kind="pop" trigger={kb}><Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} /></Ev>
       </> : null}
       <TypingThemePick />
+      {festOn ? <Row icon="spark" title={$t("app.screens.FestivalDays.title", "Festivals")} sub={$t("app.screens.FestivalDays.row", "The coming days, and whether they may dress the app")} onPress={() => goTo('FestivalDays')} /> : null}
       {a?.wallpapers?.enabled === true && a.wallpapers.home === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
       {/* R190 (owner 12 Dec): the 11 designs and Theme Studio are retired with Skyline ON; stored picks stay readable */}
       {splitOn || a?.keyboard?.enabled === true || (a?.wallpapers?.enabled === true && a.wallpapers.home === true) || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}
@@ -383,6 +385,7 @@ function SettingsHubFull({ navigation }: any) {
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow').length > 0);   // R62 (OFF)
   const vibePulseOn = useConfig(c => (c.cfg.features as any)?.vibePulse === true);   // R167-12, OFF
   const gamesHubOn = useConfig(x => x.cfg.features.chatGames === true);   // R51 (OFF)
+  const plansOn = useConfig(c => (c.cfg.features as any).myPlans === true);   // S20.7: Notes & plans leads to these four
   const archOn = useConfig(x => vibeArchiveOn(x.cfg.features));   // OFF: the two archive rows as before; ON: one Archive that opens both
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
   const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by LoopVib → the person's own settings come back   // OFF by default
@@ -448,11 +451,11 @@ function SettingsHubFull({ navigation }: any) {
         {keep('Wellbeing') ? <Row icon="clock" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.wellbeing", "Wellbeing")} sub={$t("app.screens.Extras.daily_limit_break_reminders_bedtime_quie", "Daily limit, break reminders, bedtime, quiet mode")} onPress={() => navigation.navigate('Wellbeing')} /> : null}
         {vibePulseOn ? <Row icon="chart" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.vibe_pulse", "VibePulse")} sub={$t("app.screens.Extras.vibe_pulse_sub", "Your week: what you made, replies, time, focus")} onPress={() => navigation.navigate('VibePulse')} /> : null}
         <FriendRowsGlow navigation={navigation} />
-        {keep('FocusModes') ? <Row icon="bell" tint={C.violet} title="Focus modes" sub="Work, study, sleep — hold back notifications" onPress={() => navigation.navigate('FocusModes')} /> : null}
-        {keep('Tasks') ? <Row icon="check" tint={noGreen("#14B88D")} title="Tasks" sub="To-dos, shared lists, reminders" onPress={() => navigation.navigate('Tasks')} /> : null}
-        {keep('Calendar') ? <Row icon="clock" tint={C.violet} title="Calendar" sub="Plans, birthdays, countdowns, invites" onPress={() => navigation.navigate('Calendar')} /> : null}
-        {keep('Timers') ? <Row icon="clock" tint={C.pink} title="Timers" sub="Focus and study sessions, weekly summary" onPress={() => navigation.navigate('Timers')} /> : null}
-        {keep('Notes') ? <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} /> : null}
+        {keep('FocusModes') ? <Row icon="bell" tint={C.violet} title={$t("app.screens.Extras.focus_modes", "Focus modes")} sub={$t("app.screens.Extras.work_study_sleep_hold_back_notifications", "Work, study, sleep — hold back notifications")} onPress={() => navigation.navigate('FocusModes')} /> : null}
+        {!plansOn && keep('Tasks') ? <Row icon="check" tint={noGreen("#14B88D")} title={$t("app.screens.Extras.tasks", "Tasks")} sub={$t("app.screens.Extras.to_dos_shared_lists_reminders", "To-dos, shared lists, reminders")} onPress={() => navigation.navigate('Tasks')} /> : null}
+        {!plansOn && keep('Calendar') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.calendar", "Calendar")} sub={$t("app.screens.Extras.plans_birthdays_countdowns_invites", "Plans, birthdays, countdowns, invites")} onPress={() => navigation.navigate('Calendar')} /> : null}
+        {!plansOn && keep('Timers') ? <Row icon="clock" tint={C.pink} title={$t("app.screens.Extras.timers", "Timers")} sub={$t("app.screens.Extras.focus_and_study_sessions_weekly_summary", "Focus and study sessions, weekly summary")} onPress={() => navigation.navigate('Timers')} /> : null}
+        {!plansOn && keep('Notes') ? <Row icon="text" tint={C.tangerine} title={$t("app.screens.Extras.notes", "Notes")} sub={$t("app.screens.Extras.quick_notes_saved_links_private_notes", "Quick notes, saved links, private notes")} onPress={() => navigation.navigate('Notes')} /> : null}
         {(feats as any)?.flashcards === true ? <Row icon="book" tint={C.violet} title={$t("app.screens.StudyCards.title", "Study cards")} sub={$t("app.screens.StudyCards.sub", "Only you see them")} onPress={() => navigation.navigate('StudyCards')} /> : null}
         {(feats as any)?.deckShare === true && (feats as any)?.flashcards === true ? <Row icon="book" tint={C.pink} title={$t("app.screens.Extras.shared_cards", "Shared study cards")} sub={$t("app.screens.Extras.shared_cards_sub", "Learn with cards that others made")} onPress={() => navigation.navigate('StudyDecks')} /> : null}
         {(feats as any)?.mathSteps === true ? <Row icon="graph" tint={C.violet} title={$t("app.screens.Extras.maths_steps", "Maths in steps")} sub={$t("app.screens.Extras.maths_steps_sub", "A sum, and why each step is right")} onPress={() => navigation.navigate('MathSteps')} /> : null}
@@ -478,7 +481,7 @@ function SettingsHubFull({ navigation }: any) {
         <WhatsNewRow navigation={navigation} /><NewPartsRow navigation={navigation} /><DeletedRow navigation={navigation} /><LinksRow navigation={navigation} />
         {!archOn && keep('PostArchive') ? <Row icon="eye" tint={C.violet} title={$t('app.screens.PostArchive.archived_drops', 'Archived drops')} sub={$t("app.screens.Extras.drops_only_you_can_see", "Drops only you can see")} onPress={() => navigation.navigate('PostArchive')} /> : null}
         {keep('PrivacyCheckup') ? <Row icon="shield" tint={C.violet} title={$t("app.screens.Extras.privacy_safety_checkup", "Privacy & safety checkup")} sub={$t("app.screens.Extras.quick_checks_for_glow_and_hush_one_tap_t", "Quick checks for Glow and Hush, one tap to fix")} onPress={() => navigation.navigate('PrivacyCheckup')} /> : null}
-        {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}
+        {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate(...recallDoor(feats))} /> : null}
         <AssessmentsRow on={feats.assessments === true} navigation={navigation} />
         {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title={$t("app.screens.Extras.collab_requests", "Collab requests")} sub={$t("app.screens.Extras.drops_you_were_tagged_on_as_a_collaborat", "Drops you were tagged on as a collaborator")} onPress={() => navigation.navigate('CollabRequests')} /> : null}
         {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About LoopVib")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}

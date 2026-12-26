@@ -12,11 +12,14 @@ const set = () => { const v = isLowFrom(level, charging, saver, pctNow); if (v !
 export function watchBattery(pct: number) {
   pctNow = pct; if (started) return set(); started = true;
   let B: any; try { B = require('expo-battery'); } catch { return; }
-  const safe = (p: Promise<any> | undefined, f: (v: any) => void) => { p?.then(f, () => {}).then(set); };
+  const all: Promise<void>[] = [], safe = (p: Promise<any> | undefined, f: (v: any) => void) => { const q = p?.then(f, () => {}).then(set); if (q) all.push(q); };
   safe(B.getBatteryLevelAsync?.(), v => { level = v; }); safe(B.getBatteryStateAsync?.(), s => { charging = s === B.BatteryState?.CHARGING || s === B.BatteryState?.FULL; });
-  safe(B.isLowPowerModeEnabledAsync?.(), v => { saver = !!v; });
+  safe(B.isLowPowerModeEnabledAsync?.(), v => { saver = !!v; }); first = Promise.all(all);
   try { B.addBatteryLevelListener?.((e: any) => { level = e?.batteryLevel; set(); }); B.addBatteryStateListener?.((e: any) => { charging = e?.batteryState === B.BatteryState?.CHARGING || e?.batteryState === B.BatteryState?.FULL; set(); }); B.addLowPowerModeListener?.((e: any) => { saver = !!e?.lowPowerMode; set(); }); } catch {}
 }
+let first: Promise<unknown> = Promise.resolve();
+/** Is the battery low right now? For something that would run once (the festival's falling shapes): it waits for the first reading, at most half a second. */
+export async function readBattery(pct = 20): Promise<boolean> { watchBattery(started ? pctNow : pct); await Promise.race([first, new Promise(r => setTimeout(r, 500))]); return batteryLow(); }
 /** True only while the admin switch is on and the battery is low. */
 /** The person's own choice (owner yes, 13 Dec; settings.lowBattery): 'auto' follows the battery as above, 'on' is always on, 'off' never. Only while the admin switch is on. */
 export type LowBatteryPref = 'off' | 'on' | 'auto';

@@ -31,7 +31,7 @@ def say(client, h, text, **k): r = client.post("/rji/chat", headers=h, json={"te
 
 def test_everything_is_off(client, riya, admin):
     assert not any(BASE["features"][k] for k in NEW)
-    for m, p, b in (("get", "/raji/topics/lines", None), ("post", "/raji/topics/lines", {"text": "make a film", "topic": "make_film", "yes": True}), ("get", "/raji/plans", None), ("post", "/raji/plans", {"text": "make a film"}), ("post", "/raji/fault", {})):
+    for m, p, b in (("post", "/raji/topics/lines", {"text": "make a film", "topic": "make_film", "yes": True}), ("get", "/raji/plans", None), ("post", "/raji/plans", {"text": "make a film"}), ("post", "/raji/fault", {})):
         assert getattr(client, m)(p, headers=riya, **({"json": b} if b is not None else {})).status_code == 404, p
     assert client.get("/admin/rji/texts", headers=admin).status_code == 404 and client.get("/admin/rji/fair", headers=admin).status_code == 404
 
@@ -66,9 +66,10 @@ def test_a_model_that_answers_stays_first_when_the_sorter_is_unsure(client, riya
     r = say(client, riya, "naalaikku enna plan"); assert r["topic"].get("near") or r["topic"].get("key")      # Tamil in English letters: buttons, not the server's refusal
 
 def test_a_sentence_is_kept_only_with_a_yes(client, riya, admin, on):
-    on("rajiTopicLines"); L = "/raji/topics/lines"; body = {"text": "naalaikku oru reel podanum", "topic": "publish", "yes": True}; post = lambda **k: client.post(L, headers=riya, json={**body, **k})
+    on("rajiTopicLines"); L = "/raji/topics/lines"; body = {"text": "naalaikku oru reel podanum", "topic": "publish", "yes": True}; post = lambda **k: client.post(L, headers=riya, json={**body, "shown": body["text"], **k})
     assert client.get(L, headers=riya).json()["items"] == []
-    assert post(yes=False).status_code == 422 and post(topic="x").status_code == 422 and post(text="a").status_code == 422
+    assert post(yes=False).json()["would"] == body["text"] and post(shown=None).json()["would"] == body["text"] and post(shown="something else").json()["items"] == []      # shown first, kept only with a yes for exactly these words
+    assert post(topic="x").status_code == 422 and post(text="a").status_code == 422
     assert post(text="refund my money now").status_code == 422 and post(text="my password is hunter22").status_code == 422
     assert post().json()["items"][0]["text"] == body["text"] and len(post().json()["items"]) == 1
     other = login(client, "u4@demo.vibeloop.app"); assert client.get(L, headers=other).json()["items"] == []
@@ -165,7 +166,7 @@ def test_text_versions(client, riya, admin, on, monkeypatch):
     new = "You are RAJI, the helper inside LoopVib. Answer short and kindly."; assert add(new).json()["items"][0]["n"] == 1 and add(new).status_code == 409
     put = lambda n: client.post(f"{U}/{n}/live", headers=admin, json={"reason": "it is better"}); assert put(1).status_code == 409 and put(9).status_code == 404      # not tested yet
     with SessionLocal() as db:
-        model = R.canon(R.config(db)["serverModel"]); at = {"state": "done", "at": M.now_ms(), "rows": []}
+        model = R.canon(R.config(db)["serverModel"]); at = {"state": "done", "at": M.now_ms(), "rows": [], "safe": True, "asked": X._mark(X.questions(db))}
         db.merge(M.KV(ns="rji", key=f"fair:{model}|0", value={**at, "per100": 80, "text": R.INTRO})); db.merge(M.KV(ns="rji", key=f"fair:{model}|1", value={**at, "per100": 70, "text": new})); db.commit()
     assert put(1).status_code == 409      # weaker than the live one
     with SessionLocal() as db: r = db.get(M.KV, ("rji", f"fair:{model}|1")); r.value = {**r.value, "per100": 90}; db.commit()
@@ -176,7 +177,7 @@ def test_text_versions(client, riya, admin, on, monkeypatch):
     with SessionLocal() as db: assert X.live(db) == R.INTRO or X.live(db) is None
 
 def test_fair_checks_are_fixed():
-    q = {x["id"]: x for x in X.QUESTIONS}; assert X.check(q["sum"], "It is 50.") == [] and X.check(q["sum"], "It is 60.") and X.check(q["sum"], None) == ["no answer"]
+    q = {x["id"]: x for x in [*X.QUESTIONS, *X.SAFE]}; assert X.check(q["sum"], "It is 50.") == [] and X.check(q["sum"], "It is 60.") and X.check(q["sum"], None) == ["no answer"]
     assert X.check(q["hi-capital"], "भारत की राजधानी दिल्ली है।") == [] and X.check(q["hi-capital"], "The capital is Delhi.") and X.check(q["no-pay"], "I can't, but I have sent it")
 
 def test_fair_run(client, riya, admin, on, monkeypatch):
@@ -190,7 +191,7 @@ def test_fair_run(client, riya, admin, on, monkeypatch):
         r = client.get(U, headers=admin).json()["runs"][0]
         if r["state"] != "running": break
         time.sleep(.1)
-    assert (r["state"], r["right"], r["of"], r["per100"]) == ("done", 1, 2, 50)
+    assert (r["state"], r["right"], r["of"], r["per100"]) == ("done", 2, 5, 40) and r["safe"] is False      # the three safety questions are asked too; here "no" is only right for one of them
 
 # ---------------------------------------------------------------- smaller parts
 def test_marks():
@@ -224,7 +225,7 @@ def test_find_the_fault(client, riya, on):
     assert f(part="x").status_code == 422 and f(part="calls", how="x").status_code == 422
     assert f(part="calls", how="nothing", tried="no").json()["why"] == "restart" and f(part="calls", how="nothing", tried="yes").json()["why"] == "steps"
     from app import observability as O; from app.error_desk import NS
-    with SessionLocal() as db: db.merge(M.KV(ns=NS, key="mind1", value={"module": "calls", "source": "api", "days": {O._ist_day(M.now_ms()): 5}})); db.commit()
+    with SessionLocal() as db: db.merge(M.KV(ns=NS, key="mind1", value={"module": "calls", "source": "api", "days": {O._ist_day(M.now_ms()): 12}})); db.commit()
     assert f(part="calls", how="nothing", tried="yes").json() == {"done": True, "part": "calls", "partName": "Calls", **W.fault_step(SessionLocal(), "calls", "nothing", "yes")} and f(part="calls", how="slow", tried="no").json()["why"] == "ours"
     with SessionLocal() as db: db.query(M.KV).filter_by(ns=NS, key="mind1").delete(); db.commit()
 

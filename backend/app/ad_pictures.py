@@ -117,21 +117,13 @@ def cut(b: CutIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session
         if not path: raise HTTPException(404, "This photo isn't here any more")
         img = ME.load(path)[:, :, :3]; k = BIG / max(img.shape[:2]); img = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else img; alpha = np.zeros(img.shape[:2], np.uint8)
         if b.whole: alpha[:] = 255
-        elif SM.cut_out(img, whole, BIG):      # the cut comes back cropped: find where it was
-            c = cv2.imread(whole, cv2.IMREAD_UNCHANGED); ch, cw = c.shape[:2]
-            if (ch, cw) == img.shape[:2]: y = x = 0
-            else:
-                seen = (c[:, :, 3] > 200).astype(np.uint8)
-                y, x = cv2.minMaxLoc(cv2.matchTemplate(img, c[:, :, :3], cv2.TM_SQDIFF, mask=cv2.merge([seen] * 3)))[2][::-1]
-            alpha[y:y + ch, x:x + cw] = c[:, :, 3]
+        elif (got := SM.alpha_of(img, whole, BIG, SM.cut_file(db, u))) is not None: alpha = got
         elif not b.keep: raise HTTPException(422, "Nothing stands out in this photo. Paint over what to keep, or use the whole photo")
         out = touched(img, alpha, b.keep, b.drop)
         if out is None: raise HTTPException(422, "Nothing is left of the picture. Undo the last touch-up")
         out = looked(out, b.look)
         if not cv2.imwrite(tmp, out): raise HTTPException(503, "The picture couldn't be saved just now")
-    finally:
-        SM._cutting.release(); render.release(path)
-        if os.path.isfile(whole): os.unlink(whole)
+    finally: SM._cutting.release(); render.release(path)
     new, url = render._new_media(db, u.id, tmp, "image", "image/png", "png", mf); new.public = False; new.name = "cutout.png"; db.commit()
     name = url.split("/")[-1]; storage.commit(os.path.join(render.media_dir(), name), name, "image/png")
     return {"url": url, "show": signed_attachment({"url": url})["url"], "width": int(out.shape[1]), "height": int(out.shape[0])}
@@ -152,7 +144,9 @@ def drafts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_media import signed_attachment
     r = db.scalars(select(M.KV).where(M.KV.ns == "ad_picture_drafts", M.KV.key == u.id)).first(); items = list((r.value or {}).get("items", [])) if r else []
     ids = {p: p.split("/")[-1].split(".")[0] for d in items for p in d.get("photos", [])}; mine = set(db.scalars(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids.values()), M.MediaFile.owner_id == u.id))) if ids else set()
-    return {"items": [{**d, "photos": [{"url": p, "show": signed_attachment({"url": p})["url"]} for p in d.get("photos", []) if ids[p] in mine]} for d in items], "most": DRAFTS}
+    from .avatar_keys import NS_PICTURE
+    drawn = {k for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS_PICTURE, M.KV.key.in_(mine))) if "Avatar" in ((v or {}).get("what") or ["Avatar"])} if mine else set()      # opened again, the phone has to know which one has the own avatar in it
+    return {"items": [{**d, "photos": [{"url": p, "show": signed_attachment({"url": p})["url"], **({"avatar": True} if ids[p] in drawn else {})} for p in d.get("photos", []) if ids[p] in mine]} for d in items], "most": DRAFTS}
 
 @router.put("/ads/pictures/drafts/{did}")
 def keep_draft(b: DraftIn, did: str = Path(pattern=r"^[A-Za-z0-9-]{8,40}$"), u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):

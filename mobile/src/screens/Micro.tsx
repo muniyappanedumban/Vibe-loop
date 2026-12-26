@@ -7,6 +7,7 @@ import { shown } from '../lib/gone';
 import { toBox, fromBox, plainText } from '../lib/mojiText'; import { moodPlain } from '../lib/moodSet';
 import { useSkyline } from '../theme/skylineHooks';
 import { usePulled } from '../lib/usePulled';
+import { QuietHead, QuietThumb } from '../engines/QuietLook';
 import { sendReport, reportWords, type ReportState } from '../lib/report';
 import { kindly } from '../lib/kindNudge';
 import { mentionQuery, applyMention } from '../lib/mentions';
@@ -234,10 +235,11 @@ export function SaveStack({ navigation, route, topSlot }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Micro.save_stack", "Save Stack")} sub={add ? 'Pick a stack for this post' : 'Your collections'} />
       {topSlot}
+      {add ? null : <QuietHead who="saved" line={$t("app.engines.QuietLook.kept", "Everything you kept")} small={$t("app.engines.QuietLook.kept_small", "Only you see it, until you share it.")} />}
       <FieldRow><View style={{ flex: 1, minWidth: 0 }}><Field placeholder={$t("app.screens.Micro.new_stack_name_e_g_food_spots", "New stack name (e.g. Food spots)")} value={name} onChangeText={setName} maxLength={40} /></View><Btn small title={$t("app.screens.Micro.create", "Create")} disabled={!name.trim()} onPress={() => name.trim() && call('POST', '/collections', { name: name.trim() }).then(() => { setName(''); load(); }).catch(e => show(e.message, 'err'))} /></FieldRow>
       {cols.map(c => (
         <Card holds key={c.id} style={{ marginBottom: 10 }} onPress={add ? () => call('POST', `/collections/${c.id}/items`, { postId: add }).then(() => { show(`Saved to ${c.name}`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')) : undefined}>
-          <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved${c.mine === false ? ` · shared by ${c.owner?.name ?? 'a friend'}` : c.shared ? ` · with ${c.members.map((m: any) => m.name.split(' ')[0]).join(', ')}` : ''}`} right={add ? <Tag label={$t("app.screens.Micro.add_here", "ADD HERE")} /> : undefined} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><QuietThumb who={c.name} size={48} /><View style={{ flex: 1, minWidth: 0 }}><Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved${c.mine === false ? ` · shared by ${c.owner?.name ?? 'a friend'}` : c.shared ? ` · with ${c.members.map((m: any) => m.name.split(' ')[0]).join(', ')}` : ''}`} right={add ? <Tag label={$t("app.screens.Micro.add_here", "ADD HERE")} /> : undefined} /></View></View>
           {tools ? <StackTools c={c} i={cols.indexOf(c)} n={cols.length} cols={cols} moveCol={moveCol} reload={load} show={show} navigation={navigation} /> : null}
           {!add && c.mine !== false && !(tools && c.private) ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
           {!add && c.mine === false ? <Btn small kind="ghost" title={$t("app.screens.Micro.leave", "Leave")} onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}

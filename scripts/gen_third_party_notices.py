@@ -4,6 +4,8 @@
   python3 scripts/gen_third_party_notices.py [folder whose mobile, web, landing and admin hold node_modules; default: this repository]
       landing/public/licences.txt           what reaches people's phones and browsers. Shown on the website (/licences) and linked in the app
       landing/src/content/licences.json     the short numbers of that page
+  python3 scripts/gen_third_party_notices.py --android <mobile/android/app/build/outputs/sdk-dependencies/release/sdkDependencies.txt>      after an app build, on the same computer:
+      mobile/android-parts.json             the Android parts inside the app, as the build itself wrote them down; the first command puts them at the end of the list
   python3 scripts/gen_third_party_notices.py --server <pip-licenses json>      THIRD_PARTY_NOTICES: what only runs on our server
       python3.12 -m venv /tmp/lic && /tmp/lic/bin/pip install --require-hashes -r backend/requirements.lock pip-licenses
       /tmp/lic/bin/pip-licenses --from=mixed --with-urls --with-license-file --no-license-path --format=json --ignore-packages pip-licenses prettytable wcwidth > /tmp/py.json
@@ -24,7 +26,9 @@ IMAGES = [  # (component, version/tag, license, where, note)
     ("Caddy", "caddy:2-alpine", "Apache-2.0", "deploy/staging/Dockerfile.admin", ""),
     ("Node.js", "node:22-alpine / node:24-alpine (build only)", "MIT (Node.js); Alpine packages: various OSS", "landing/Dockerfile, deploy/staging/Dockerfile.admin", "Build stage only."),
     ("Alpine Linux base", "3.x", "Various OSS (musl MIT, BusyBox GPL-2.0)", "all *-alpine images", "Unmodified OS packages."),
-    ("MediaPipe Tasks Vision", "1.5.0 and its hand sign and body position models (Google)", "Apache-2.0", "backend/app/engine_packs.py", "Fetched by the server from pinned addresses only when staff ask for it; runs in the camera page on the phone."),
+    ("MediaPipe Tasks Vision", "1.5.0 and its hand sign, body position and face shape models (Google)", "Apache-2.0", "backend/app/engine_packs.py", "Fetched by the server from pinned addresses only when staff ask for it; runs in the camera page on the phone."),
+    ("MediaPipe canonical face model", "the neutral head of 468 points (Google)", "Apache-2.0", "backend/app/assets/eye/head.json", "Turned into our own number list; the start of every 3D head in My avatar. No person was measured for it here."),
+    ("Blender", "4.5 (not part of any image)", "GPL-3.0-or-later", "deploy/rji-engines/people3d_cli.py", "Only used when the owner puts it on the server for the 3D workshop: a separate program, started by itself; not linked, not handed out. Source: blender.org."),
 ]
 FILE = re.compile(r"^(licen[cs]e|copying|notice|unlicense)([-._ ].*)?$", re.I); CODE = (".js", ".cjs", ".mjs", ".ts", ".json", ".html")
 RIGHT = re.compile(r"^\W*(?:portions |parts )?(?:copyright\b|\(c\)|©).*", re.I)      # a line that says whose it is, not one of the terms ("copyright notice", "copyright holders", "copyright license")
@@ -89,6 +93,44 @@ def public(rows: dict) -> tuple[str, dict]:
     return "\n".join(out).rstrip() + "\n", {"parts": len(rows), "kinds": sorted(([k, n] for k, n in names.items()), key=lambda x: (x[0] == "Others", -x[1]))}
 
 
+def one(name: str) -> str:
+    """One short name for the many ways a licence is written in the Android parts. Google's own terms are free to use, but no free software: said as it is."""
+    n = name.lower()
+    for word, short in (("lgpl", "LGPL-2.1-or-later"), ("ml kit", "Google ML Kit terms (free to use, not free software)"), ("software development kit", "Android SDK licence (free to use, not free software)"), ("apache", "Apache-2.0"), ("mit", "MIT"), ("bsd-3", "BSD-3-Clause"), ("bsd", "BSD")):
+        if word in n: return short
+    return name
+
+
+def android(path: str, cache: Path = Path.home() / ".gradle/caches/modules-2/files-2.1") -> list:
+    """[name, version, licence, whose it is, address of the licence] from the build's own list and the papers (pom) that came with each part. The parts of npm packages stand in the list already."""
+    import xml.etree.ElementTree as ET
+    def look(g, a, v, deep=0):
+        f = next(iter((cache / g / a / v).glob("*/*.pom")), None)
+        if not f: return [], ""
+        r = ET.fromstring(re.sub(r'\sxmlns="[^"]+"', "", f.read_text(errors="replace"), count=1)); word = lambda x, k: (x.findtext(k) or "").strip()
+        lic = [(word(x, "name"), word(x, "url")) for x in r.findall("licenses/license")]; who = word(r, "organization/name") or ", ".join(dict.fromkeys(w for w in (word(x, "name") for x in r.findall("developers/developer")[:4]) if w))
+        up = [word(r, "parent/" + k) for k in ("groupId", "artifactId", "version")]
+        if (not lic or not who) and all(up) and deep < 4: more = look(*up, deep + 1); lic = lic or more[0]; who = who or more[1]
+        return lic, who
+    out = []
+    for g, a, v in sorted(set(re.findall(r'groupId: "([^"]+)"\s+artifactId: "([^"]+)"\s+(?:classifier: "[^"]*"\s+)?version: "([^"]+)"', Path(path).read_text()))):
+        if g.startswith("expo.modules.") or g in ("host.exp.exponent", "app.notifee"): continue      # npm packages: expo-* and @notifee/react-native
+        lic, who = look(g, a, v)
+        if not lic: sys.exit(f"{g}:{a} {v} names no licence. Look it up before it is published")
+        out.append([f"{g}:{a}", v, " or ".join(dict.fromkeys(one(n) for n, _ in lic)), who, lic[0][1]])
+    return out
+
+
+def phone(rows: list) -> str:
+    """The Android parts at the end of the public list, one group for each licence."""
+    groups = defaultdict(list)
+    for r in rows: groups[r[2]].append(r)
+    out = ["", "=" * 70, f"Parts of the Android app: {len(rows)}", "", "They come from Google's and other makers' libraries and are inside the app for Android phones. The words of Apache-2.0, MIT and BSD-3-Clause are printed above; every group names the address of its licence.", ""]
+    for lic, g in sorted(groups.items(), key=lambda x: (-len(x[1]), x[0])):
+        out += ["-" * 70, f"{lic}: {len(g)} part{'s' if len(g) > 1 else ''}", *sorted({r[4] for r in g if r[4]}), ""] + [f"{n} {v}" + (f"\n    by {who}" if who else "") for n, v, _, who, _ in g] + [""]
+    return "\n".join(out).rstrip() + "\n"
+
+
 def server(py_path: str) -> str:
     out = ["VibeLoop — Third-party notices", "=" * 30, "", "What runs on our server only. Each part remains under its own licence.",
            "What reaches people's phones and browsers, with its licence texts: landing/public/licences.txt.", "Both are made by scripts/gen_third_party_notices.py. Review: docs/audit/DEPENDENCY_AND_LICENSE_AUDIT.md.", "", "", "## Container images and system programs", ""]
@@ -104,9 +146,15 @@ def self_test():
     text, n = public({("a", "1"): ("MIT", ["Copyright A"], "MIT License\n\nDo it"), ("b", "2"): ("MIT", ["Copyright B"], "do it"), ("c", "3"): ("MIT", ["by C"], ""), ("d", "4"): ("ISC", [], "")})
     assert text.lower().count("do it") == 1 and "MIT: 3 parts" in text and "c 3\n    by C\n    (only names its licence)" in text and "d 4\n    (only names its licence)\n\nThe part brings no licence text" in text and n == {"parts": 4, "kinds": [["Others", 4]]}
 
+    assert one("The Apache Software License, Version 2.0") == one("APACHE-2") == "Apache-2.0" and "not free software" in one("ML Kit Terms of Service") and one("Simplified BSD License") == "BSD"
+    p = phone([["a:b", "1", "MIT", "A", "https://x"], ["a:c", "2", "MIT", "", "https://x"]]); assert "MIT: 2 parts\nhttps://x\n\na:b 1\n    by A\na:c 2" in p
+
 
 if __name__ == "__main__":
     self_test()
     if len(sys.argv) == 3 and sys.argv[1] == "--server": (ROOT / "THIRD_PARTY_NOTICES").write_text(server(sys.argv[2])); sys.exit()
-    text, n = public(parts(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT))
+    known = ROOT / "mobile/android-parts.json"
+    if len(sys.argv) == 3 and sys.argv[1] == "--android":
+        rows = android(sys.argv[2]); known.write_text("[\n" + ",\n".join(" " + json.dumps(r, ensure_ascii=False) for r in rows) + "\n]\n"); print(f"{len(rows)} Android parts"); sys.exit()
+    text, n = public(parts(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT)); rows = json.loads(known.read_text()); text += phone(rows); n["android"] = len(rows)
     (ROOT / "landing/public/licences.txt").write_text(text); (ROOT / "landing/src/content/licences.json").write_text(json.dumps(n, indent=1, ensure_ascii=False) + "\n"); print(f"{n['parts']} parts, {len(text) // 1000} kB")

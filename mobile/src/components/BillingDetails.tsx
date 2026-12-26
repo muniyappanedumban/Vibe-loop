@@ -20,7 +20,7 @@ export function BillingDetails() {
   return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t('app.components.BillingDetails.title', 'GST details for my receipts')}</Text>
     <Text style={[T.small, { marginVertical: 6 }]}>{has && !open ? `${f.name} · ${f.gstin}` : $t('app.components.BillingDetails.help', 'For a business with a GST number. They are used for payments from now on; older receipts stay as they are.')}</Text>
     {bad !== null ? <LoadState err={bad || $t('app.ux6.load_failed', "Couldn't load this. Try again.")} onRetry={load} /> : open ? <><Field label={$t('app.components.BillingDetails.name', 'Business name')} value={f.name} onChangeText={(x: string) => setF({ ...f, name: x })} maxLength={120} />
-      <Field label="GSTIN" value={f.gstin} autoCapitalize="characters" onChangeText={(x: string) => setF({ ...f, gstin: x })} maxLength={20} />
+      <Field label={$t("app.components.BillingDetails.gstin", "GSTIN")} value={f.gstin} autoCapitalize="characters" onChangeText={(x: string) => setF({ ...f, gstin: x })} maxLength={20} />
       <Field label={$t('app.components.BillingDetails.address', 'Address')} value={f.address} onChangeText={(x: string) => setF({ ...f, address: x })} maxLength={300} />
       <Btn title={$t('app.components.BillingDetails.save', 'Save')} disabled={busy || !ready} onPress={() => void run(() => call('PUT', '/me/billing-details', { ...f, gstin: g }), $t('app.components.BillingDetails.saved', 'Saved'))} /></>
       : <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small kind="ghost" title={has ? $t('app.components.BillingDetails.change', 'Change') : $t('app.components.BillingDetails.add', 'Add')} onPress={() => setOpen(true)} />

@@ -1,6 +1,7 @@
 /* Places and travel (R154). One click per switch: everyone, Glow, Hush. The same switches as the feature registry and the config layers
    (state, city, plan, language, share of people), so nothing is kept twice. GET /admin/travel · PUT /admin/travel/switch, /account ·
    POST /admin/travel/places, /starter · DELETE /admin/travel/places */
+import { PersonBox } from './PersonBox';
 import { City3dCard } from './City3d';
 import { useState } from 'react';
 import { sure as areYouSure } from '../Ask';
@@ -74,7 +75,7 @@ export function TravelPage() {
       <div className="grid g2">
         <Card title="One account">
           <p className="note">Close Places and travel for one account, or open it again. It cannot open what is off for everybody.</p>
-          <input className="mono" aria-label="Account ID" placeholder="Account ID" value={who} onChange={e => setWho(e.target.value.trim())} />
+          <PersonBox className="mono" aria-label="Account ID" placeholder="Name, @name or ID" value={who} onChange={e => setWho(e.target.value)} />
           <div className="row mt">
             {[true, false].map(closed => <button key={String(closed)} className={'btn sm ' + (closed ? 'danger' : 'ghost')} disabled={busy || who.length < 2}
               onClick={() => run(() => api('/admin/travel/account', { method: 'PUT', body: { userId: who, closed } }), closed ? 'Closed for this account' : 'Open again for this account')}>{closed ? 'Close' : 'Open again'}</button>)}

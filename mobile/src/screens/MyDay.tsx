@@ -1,5 +1,6 @@
 // My Day (features.myDay, OFF): one page in Tools. Today's numbers, then the parts this person may use, six first and the rest behind More.
 // Also the activity view (day, week, month). The numbers come from this phone's own store and are never sent.
+import { DayRings } from '../engines/AreaLook';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
@@ -59,13 +60,14 @@ const n = (x: number) => num(x, 3);
 export function MyDay({ navigation }: any) {
   const on = useSwitch('myDay'); const g = useGet<MyDayInfo>(on ? '/me/myday' : null); const today = dayOf(), d = useMyDay(today); const { toast, show } = useToast(); const [all, setAll] = useState(false); const [ask, setAsk] = useState(false);
   const names = reachableRoutes(navigation), parts = PARTS.filter(([id, to]) => { const p = g.d?.parts[id]; return !!p?.on && (p.allowed || p.why === 'plan' || p.why === 'uses') && (!names.length || names.includes(to)); });
-  const may = (id: string) => parts.some(p => p[0] === id), t = totals([d.value]);
+  const may = (id: string) => parts.some(p => p[0] === id), t = totals([d.value]), rings = useSwitch('areaScreens') && !d.failed;
+  const open = ([['steps', 'move'], ['minutes', 'activityView'], ['water', 'food'], ['meals', 'food']] as const).filter(([, id]) => may(id)).map(([k]) => k);
   const nums = [may('move') && [n(t.steps), $t(K + 'steps', 'steps')], (may('move') || may('workouts') || may('yoga') || may('activities')) && [n(t.minutes), $t(K + 'minutes', 'minutes moved')], may('food') && [n(t.water), $t(K + 'glasses', 'glasses of water')]].filter(Boolean) as [string, string][];
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'My Day')} sub={$t(K + 'sub', 'Your health notes stay on this phone')} />
     <LiveSkyCard where="myday" title={dayWords()} />
     {!on ? <LoadState empty={$t(K + 'off', 'This isn’t available right now.')} /> : g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !parts.length ? <><LoadState empty={$t(K + 'none', 'No part of My Day is open for you yet.')} />{Object.values(g.d.parts).some(p => p.on && p.why === 'age') ? <BirthDateCard show={show} saved={g.load} /> : null}</> : <>
-      {nums.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'today', 'Today')}</Text>{d.failed ? <NotRead /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md, marginTop: S.sm }}>{nums.map(([v, l]) => <Num key={l} v={v} l={l} />)}</View>}</Card> : null}
+      {rings && open.length ? <DayRings totals={t} open={open} onOpen={r => navigation.navigate(r)} /> : nums.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'today', 'Today')}</Text>{d.failed ? <NotRead /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md, marginTop: S.sm }}>{nums.map(([v, l]) => <Num key={l} v={v} l={l} />)}</View>}</Card> : null}
       <Card style={[gap, { paddingVertical: vsp(4) }]}>{(all ? parts : parts.slice(0, 6)).map(([id, to, icon, title, sub]) => <Row key={id} icon={icon} title={title()} sub={sub()} onPress={() => navigation.navigate(to)} />)}</Card>
       {parts.length > 6 ? <Btn kind="ghost" style={gap} title={all ? $t(K + 'fewer', 'Show fewer') : $t(K + 'more', 'More')} onPress={() => setAll(!all)} /> : null}
       <Card style={gap}><Text style={T.body}>{$t(K + 'kept', 'We never see your steps, food, sleep or mood.')}</Text>

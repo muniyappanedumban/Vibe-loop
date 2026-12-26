@@ -7,7 +7,8 @@ import { payTitle } from '../lib/payShown';
 import { openPaymentResult } from '../lib/payResult';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { holdPlain } from '../theme/festivalWear';
 import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { Fx, MoModal, useMotion } from '../lib/motion';
 import QRCode from 'react-native-qrcode-svg';
@@ -18,7 +19,10 @@ import { inr } from '../lib/locale';
 
 export type PayOrder = { payUrl?: string; orderId?: string; testMode?: boolean; amount?: number };
 
-export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | null; title: string; amount?: number; onClose: () => void }) {
+export function PaySheet({ order, title, amount, onClose: shut }: { order: PayOrder | null; title: string; amount?: number; onClose: () => void }) {
+  // A festival never dresses a payment: LoopVib's own colours from before the sheet is drawn until it closes, on whatever page it opened.
+  const held = useRef<(() => void) | null>(null), free = () => { held.current?.(); held.current = null; }; if (order?.payUrl) held.current ??= holdPlain(); else free();
+  useEffect(() => free, []); const onClose = () => { free(); shut(); };
   const moOpen = useMotion('both.checkout_open'); const moUpi = useMotion('glow.pay_with_upi');   // R124, both default OFF
   if (!order?.payUrl) return null;
   const paise = amount ?? order.amount; const toResult = () => { onClose(); if (order.orderId) openPaymentResult(order.orderId); };      // every payment ends on the same page, whoever asked for it

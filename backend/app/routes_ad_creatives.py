@@ -22,6 +22,7 @@ creative that fits the slot's placement; legacy campaigns (no creatives) keep se
 
 Leads are encrypted at rest, kept 90 days, visible only to the advertiser and finance/moderation staff, and a person
 can submit a given form once. Teens never see lead forms."""
+import hashlib
 import json
 from typing import Literal
 from urllib.parse import urlparse
@@ -147,7 +148,8 @@ def check(db: Session, cr: AdCreative, c: A.Campaign) -> list[dict]:
     for m in cr.media or []:
         mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
         if mf and mf.scan_status != "clean": flags.append({"level": "block" if mf.scan_status == "blocked" else "review", "code": "media_not_clean", "detail": mf.id})
-    return flags
+    from . import ad_place_rules as PLACE
+    return flags + PLACE.flags(db, cr, c, text, s)      # the picture and the area (adsPictureArea, OFF: nothing)
 
 
 # ---------------- validation ----------------
@@ -345,7 +347,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
         mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
         if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "view": __import__("app.media_links", fromlist=["link"]).link(db, media_url(mf), mf.owner_id), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
     d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
-         "leadForm": {**{k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")}, "keptDays": lead_days(db)} if cr.format == "lead_form" else None,
+         "leadForm": {**{k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")}, "keptDays": lead_days(db), **({"toList": True} if __import__("app.lead_list", fromlist=["told"]).told(db, cr.advertiser_id) else {})} if cr.format == "lead_form" else None,
          "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None,
          "event": (cr.lead_form or {}).get("event") if cr.format == "event" else None, "group": _group_card(db, cr) if cr.format == "group_invite" else None, "job": _job_card(db, cr) if cr.format == "job_ad" else None, "shop": _shop_card(db, cr) if cr.format in ("product_ad", "collection_ad") else None, "service": _service_card(db, cr) if cr.format == "service_ad" else None}
     if cr.cta == "Call now": d["phone"] = (cr.lead_form or {}).get("phone")
@@ -453,6 +455,8 @@ def edit_creative(crid: str, b: CreativeIn, u: M.User = Depends(current_user), d
 @router.post("/business/creatives/{crid}/submit")
 def submit_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c, cr = _own_creative(db, u, crid)
+    from .ad_place_rules import look
+    if cr.status in ("draft", "rejected") and (pics := look(db, cr.media)): a, c, cr = _own_creative(db, u, crid); cr.safety = {**(cr.safety or {}), "pictures": pics}
     send(db, u, a, c, cr, lambda: db.commit()); db.commit()
     return cr_json(db, cr)
 
@@ -461,7 +465,7 @@ def send(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, cr: AdCreative,
     if cr.status not in ("draft", "rejected"): raise HTTPException(409, f"Can't submit a {cr.status} creative")
     from . import safety_words
     words = " . ".join(str(x) for x in (getattr(cr, "title", None), getattr(cr, "body", None), getattr(cr, "cta", None), WORDS.text((cr.lead_form or {}).get("words"))) if x)
-    cr.safety = {"flags": check(db, cr, c) + safety_words.ad_flags(db, words), "checkedAt": M.now_ms()}
+    pics = (cr.safety or {}).get("pictures"); cr.safety = {"flags": check(db, cr, c) + safety_words.ad_flags(db, words), "checkedAt": M.now_ms(), **({"pictures": pics} if pics else {})}
     blocks = [f for f in cr.safety["flags"] if f["level"] == "block"]
     if blocks:
         keep(); raise HTTPException(400, "Fix before submitting: " + "; ".join(f"{f['code'].replace('_', ' ')} ({f['detail']})" for f in blocks))
@@ -476,6 +480,7 @@ def send(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, cr: AdCreative,
 def delete_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _, _, cr = _own_creative(db, u, crid)
     if db.scalar(select(AdLead.id).where(AdLead.creative_id == crid).limit(1)): raise HTTPException(409, "This creative has leads — keep it (pause the campaign instead)")
+    from .playable_ad import gone; gone(db, crid)
     db.delete(cr); audit(db, u.handle, "creative.delete", crid); db.commit()
     return {"deleted": True}
 
@@ -530,7 +535,7 @@ def _shown(db: Session, cr: AdCreative, u: M.User) -> bool:
     return db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cr.campaign_id, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression").limit(1)) is not None
 
 class LeadIn(BaseModel):
-    fields: dict = Field(default_factory=dict); consent: bool
+    fields: dict = Field(default_factory=dict); consent: bool; listSeen: bool = False      # the form told them about the business's own list (leadForm.toList)
 
 @router.post("/ads/creatives/{crid}/lead")
 def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -551,6 +556,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     try:
         with db.begin_nested(): db.add(lead); db.flush()
         from .biz_webhooks import enqueue      # L277 (bizWebhooks OFF): ids only, never the answers
+        from .lead_list import enqueue as to_list; to_list(db, cr.advertiser_id, lead.id, b.listSeen)      # the business's own customer list (leadListLink, OFF)
         enqueue(db, cr.advertiser_id, "lead.created", {"leadId": lead.id, "campaignId": cr.campaign_id, "creativeId": crid, "at": int(__import__("time").time())})
     except IntegrityError:
         return {"submitted": True, "duplicate": True}
@@ -581,26 +587,38 @@ def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = De
 
 
 # ---------------- staff review ----------------
+def version(db: Session, cr) -> str:
+    """A short mark of all that staff say yes to: words, link, pictures, form and game. Only the dates are left out: they change when it is shown, never what."""
+    from .playable_ad import of as game_of
+    x = [cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media, {k: v for k, v in (cr.lead_form or {}).items() if k != "dates"}, game_of(db, cr.id)]
+    return hashlib.sha256(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()[:32]
+
+def _row(db: Session, x, sent: int | None = None) -> dict:
+    from .playable_ad import of as game_of
+    adv = db.get(A.Advertiser, x.advertiser_id); c = db.get(A.Campaign, x.campaign_id)
+    return {**cr_json(db, x), "version": version(db, x), "sentAt": sent, "words": (x.lead_form or {}).get("words"),      # all of them, also while their switch is off: the yes covers every word that could be shown later
+            "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}, **({"game": g} if (g := game_of(db, x.id)) else {})}
+
 @router.get("/admin/ads/creatives")
 def review_queue(status: str = Query("pending", pattern="^(draft|pending|approved|rejected)$"), a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     from .ad_review import sent_at
     rows = db.scalars(select(AdCreative).where(AdCreative.status == status).order_by(AdCreative.at).limit(200)).all()
-    out = []; sent = sent_at(db, "creative.submit", [x.id for x in rows] if status == "pending" else [])
-    for x in rows:
-        adv = db.get(A.Advertiser, x.advertiser_id); c = db.get(A.Campaign, x.campaign_id)
-        out.append({**cr_json(db, x), "sentAt": sent.get(x.id), "words": (x.lead_form or {}).get("words"),      # all of them, also while their switch is off: the yes covers every word that could be shown later
-                    "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}})
-    return {"creatives": out}
+    sent = sent_at(db, "creative.submit", [x.id for x in rows] if status == "pending" else [])
+    return {"creatives": [_row(db, x, sent.get(x.id)) for x in rows]}
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject"]; note: str = Field(default="", max_length=300)
+    version: str | None = Field(default=None, max_length=64)      # what staff looked at (the row's own mark); an ad with a game is never approved without it
     seen: list[str] = Field(default_factory=list, max_length=10)      # a story of several pages: the files staff looked at and said yes to, in order
 
 @router.post("/admin/ads/creatives/{crid}/review")
 def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
-    cr = db.get(AdCreative, crid)
+    cr = db.get(AdCreative, crid, with_for_update=True, populate_existing=True)
     if not cr: raise HTTPException(404, "Creative not found")
     if cr.status != "pending": raise HTTPException(409, f"Creative is {cr.status}")
+    from .playable_ad import of as game_of
+    if (b.version is not None or b.action == "approve" and game_of(db, crid)) and b.version != version(db, cr):
+        raise HTTPException(409, {"code": "ad_changed", "message": "This ad was changed after you opened it. Look at it again, then decide", "row": _row(db, cr)})
     c = db.get(A.Campaign, cr.campaign_id)
     if b.action == "approve":
         if cr.format == "blink" and len(cr.media or []) > 1 and b.seen != [m.get("mediaId") for m in cr.media]: raise HTTPException(409, "Look at every page of this story first")
@@ -612,6 +630,7 @@ def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Ses
             publish_for_review(db, mf, mf.owner_id if mf else "", f"File {n} of this ad")
     elif not b.note.strip(): raise HTTPException(400, "Tell the advertiser why it was rejected")
     cr.status = "approved" if b.action == "approve" else "rejected"; cr.review_note, cr.reviewed_by = b.note, a.handle
+    from .playable_ad import reviewed; reviewed(db, crid, b.action == "approve")
     adv = db.get(A.Advertiser, cr.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Ad creative {cr.status}", body=b.note or (c.name if c else ""), route="Business"))
     audit(db, a.handle, f"creative.{b.action}", f"{crid} {b.note}"); db.commit()

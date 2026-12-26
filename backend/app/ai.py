@@ -148,7 +148,7 @@ def train_candidate(db: Session, name: str, mode: str, by: str = "system") -> M.
     cur = active(db, name, mode)
     v = (db.scalar(select(func.max(M.AiModel.version)).where(M.AiModel.name == name)) or 0) + 1
     m = M.AiModel(name=name, version=v, mode=mode, status="candidate", blob=blob, sha256=hashlib.sha256(blob).hexdigest(),
-                  metrics={"score": round(sc, 4), "p95ms": ms, "n": len(rows), "held": len(held), "floor": spec.floor}, trained_by=by,
+                  metrics={**({"liveVersion": cur.version, "liveScore": round(float(spec.score(cur.blob, held)), 4)} if cur and held else {}), "score": round(sc, 4), "p95ms": ms, "n": len(rows), "held": len(held), "floor": spec.floor}, trained_by=by,
                   parent_version=cur.version if cur else None)
     db.add(m); audit(db, by, "ai.train", f"{name}/{mode} v{v} score {sc:.3f} p95 {ms} ms"); db.commit()
     return m
@@ -171,7 +171,10 @@ def gate(db: Session, m: M.AiModel) -> str | None:
     sc, ms = float(m.metrics.get("score", 0)), float(m.metrics.get("p95ms", 999))
     if sc < spec.floor: return f"Score {sc:.3f} is under the floor {spec.floor}"
     cur = active(db, m.name, m.mode)
-    if cur and cur.id != m.id and sc < float(cur.metrics.get("score", 0)): return f"Score {sc:.3f} is under the live version's {cur.metrics.get('score')}"
+    if cur and cur.id != m.id and m.metrics.get("liveVersion") == cur.version and "liveScore" in m.metrics:      # both were asked the same held-out lines
+        if sc < float(m.metrics["liveScore"]): return f"Score {sc:.3f} is under the live version's {m.metrics['liveScore']} on the same sentences"
+    elif cur and cur.id != m.id and cur.metrics.get("elsewhere") and not m.metrics.get("elsewhere"): return "The live version was not measured here on the same sentences. Train again, then both are compared"
+    elif cur and cur.id != m.id and sc < float(cur.metrics.get("score", 0)): return f"Score {sc:.3f} is under the live version's {cur.metrics.get('score')}"
     if ms >= 10: return f"Too slow: p95 {ms} ms (limit 10 ms)"
     if len(m.blob) > MAX_BYTES: return "Too big (limit 5 MB)"
     return None

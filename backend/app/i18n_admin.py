@@ -306,3 +306,38 @@ def approve(lang: str, b: ApproveIn, a: M.User = Depends(CFG), db: Session = Dep
     s = strings_of(db, lang); s[b.key] = b.text.strip(); _touch(db, lang, {b.key: "reviewed"})
     v = _save(db, a, lang, s, "i18n.review", f"approved {b.key}")
     return {"lang": lang, "key": b.key, "status": "reviewed", "left": len(drafts_left(db, lang)), "configVersion": v}
+
+
+# Care texts (26 Dec): what RAJI says to somebody in danger, in 13 languages, each beside the English. A yes needs the NAME of a native reader and belongs to exactly those words
+# (raji_care.mark): changed words ask again. Until then people see the number, the translation and the English line together (raji_care.told).
+#   GET /admin/care-texts        every text
+#   PUT /admin/care-texts        {key, lang, ok, mark, reader?, native?}: say yes, or take it back; audited, the apps learn it with their config
+CARE_WORDS = {"urgent": "Emergency: 112", "care": "Somebody to talk to: 14416", "safe": "Threats and private pictures: 1930", "sos": "Call for help: 112"}
+class CareIn(BaseModel): key: str = Field(max_length=10); lang: str = Field(max_length=10); ok: bool; mark: str = Field(max_length=20); reader: str = Field("", max_length=80); native: bool = False
+
+def _care_rows(db: Session) -> dict:
+    from .raji_care import FIRST, all_read, mark
+    from .raji_said import SAY
+    r = db.get(M.KV, ("i18n", "careRead")); had = (r.value if r else None) or {}; ok = all_read(db); rows = []
+    for key in FIRST:
+        for lang in SAY:
+            if lang == "en": continue
+            i = f"{lang}|{key}"; y = ok.get(i); rows.append({"key": key, "lang": lang, "english": SAY["en"][key], "text": SAY[lang][key], "mark": mark(key, lang), "reader": y and y["reader"], "by": y and y["by"], "at": y and y["at"], "changed": i in had and not y})
+    return {"names": CARE_WORDS, "rows": rows, "waiting": sum(not x["reader"] for x in rows)}
+
+@router.get("/admin/care-texts")
+def care_texts(db: Session = Depends(get_db), a: M.User = Depends(CFG)): return _care_rows(db)
+
+@router.put("/admin/care-texts")
+def put_care_text(b: CareIn, db: Session = Depends(get_db), a: M.User = Depends(CFG)):
+    from .kvutil import kv_lock
+    from .raji_care import FIRST, mark
+    from .raji_said import SAY
+    from .routes_config import bump
+    if b.key not in FIRST or b.lang not in SAY or b.lang == "en": raise HTTPException(404, "No such care text")
+    name = " ".join(b.reader.split())
+    if b.ok and (sum(c.isalpha() for c in name) < 2 or not b.native): raise HTTPException(422, "Write the name of the native reader who read this text")
+    if b.ok and b.mark != mark(b.key, b.lang): raise HTTPException(409, "The text has changed. Load the page again and let it be read once more")
+    row = kv_lock(db, "i18n", "careRead", {}); v = {k: x for k, x in (row.value or {}).items() if k != f"{b.lang}|{b.key}"}
+    if b.ok: v[f"{b.lang}|{b.key}"] = {"reader": name, "by": a.handle, "at": M.now_ms(), "mark": b.mark}
+    row.value = v; bump(db); audit(db, a.handle, "i18n.care_text", f"{b.lang} {b.key} {'read by ' + name if b.ok else 'taken back'} {b.mark}"[:200]); db.commit(); return _care_rows(db)

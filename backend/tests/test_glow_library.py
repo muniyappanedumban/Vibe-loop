@@ -75,3 +75,12 @@ def test_resume_long_videos(client, admin, riya):
     assert client.put("/me/library/resume/nope", headers=u5, json={"at": 50, "dur": 600}).status_code == 404
     client.put("/me/library/resume/p9", headers=u5, json={"at": 134, "dur": 600}); client.delete("/me/library/history", headers=u5)
     assert client.get("/me/library/resume/p9", headers=u5).json()["at"] is None
+
+
+def test_a_list_cleared_in_recall_is_not_back_under_watched(client, admin, riya):
+    """S20.7: Recall and Watched are one list."""
+    _cfg(client, admin, library=True); u5 = login(client, "u5@demo.vibeloop.app"); ids = lambda p, k=None: [x["id"] for x in (client.get(p, headers=u5).json()[k] if k else client.get(p, headers=u5).json())]
+    see = lambda: client.post("/me/views", headers=u5, json={"items": [{"postId": "p9", "watchMs": 4000, "completed": False, "source": "feed"}]})
+    see(); assert "p9" in ids("/me/library/history", "items") and "p9" in ids("/me/recently-viewed")
+    assert client.delete("/me/recently-viewed", headers=u5).json()["cleared"] is True
+    assert ids("/me/library/history", "items") == [] and ids("/me/recently-viewed") == []

@@ -1,10 +1,11 @@
 /* C/30: ready-made festival colours for the theme schedule, plus its date rules. Pure, so it can be tested. Dates are never guessed: the
-   admin sets them each year. Colours are checked again for readable text by the server when saved. */
+   admin sets them each year. Colours are checked again for readable text by the server when saved.
+   Never the three colours of the flag: the two national days have dark blue and gold. */
 export type FestTheme = { key: string; name: string; startAt: number; endAt: number; zones?: string[]; enabled?: boolean; theme: Record<string, unknown> };
 export const FESTIVALS: readonly [key: string, name: string, accent: string, second: string][] = [
-  ['pongal', 'Pongal', '#2E7D32', '#F9A825'], ['republic-day', 'Republic Day', '#FF9933', '#138808'], ['holi', 'Holi', '#D81B60', '#8E24AA'],
+  ['pongal', 'Pongal', '#2E7D32', '#F9A825'], ['republic-day', 'Republic Day', '#1F2F6B', '#C9962B'], ['holi', 'Holi', '#D81B60', '#8E24AA'],
   ['ugadi', 'Ugadi', '#558B2F', '#FBC02D'], ['baisakhi', 'Baisakhi', '#EF6C00', '#FDD835'], ['bihu', 'Bihu', '#C62828', '#F9A825'],
-  ['eid', 'Eid', '#00695C', '#C9A227'], ['independence-day', 'Independence Day', '#FF9933', '#138808'], ['onam', 'Onam', '#B26A00', '#2E7D32'],
+  ['eid', 'Eid', '#00695C', '#C9A227'], ['independence-day', 'Independence Day', '#1B4B8F', '#C9962B'], ['onam', 'Onam', '#B26A00', '#2E7D32'],
   ['ganesh-chaturthi', 'Ganesh Chaturthi', '#E65100', '#C62828'], ['navratri', 'Navratri', '#AD1457', '#EF6C00'], ['durga-puja', 'Durga Puja', '#B71C1C', '#F9A825'],
   ['diwali', 'Diwali', '#FF9933', '#FFD700'], ['christmas', 'Christmas', '#C62828', '#2E7D32'],
 ];

@@ -1,3 +1,4 @@
+import { PrintCard } from '../../engines/AreaLook';
 import { sayWith } from '../../lib/sayWith';
 import { TownRadar } from '../../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { vfs, vsp } from '../../theme/tokens';
@@ -15,7 +16,7 @@ import { colourName } from '../../lib/colourName';
 import { TownJoin } from '../TownJoin';
 import { HoodIdentity } from '../HoodIdentity';
 import { CampusBuzz } from '../CampusBuzz';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
 import { useConfig } from '../../lib/config';
@@ -260,7 +261,7 @@ export function Towns({ navigation }: any) {
   const st = useChatParts('towns'); const known = usePart('towns'); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
   const hoodsNetOn = useOutbox(s => s.online); const [rulesFor, setRulesFor] = useState<string | null>(null);      // every hook before the first return
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
-  const moHoods = useMotion('hush.hoods_groups'); const moJoin = useMotion('hush.join_group'); const [joinN, setJoinN] = useState(0);
+  const moHoods = useMotion('hush.hoods_groups'); const moJoin = useMotion('hush.join_group'); const [joinN, setJoinN] = useState(0); const area = useSwitch('areaScreens');
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role);
   return (
@@ -270,7 +271,7 @@ export function Towns({ navigation }: any) {
       <CampusBuzz navigation={navigation} show={show} />
       {pubOn ? <CRow icon="chats" title={$t("app.chat.screens.People.public_group_chats", "Public group chats")} sub={`Group chats anyone can find · a local group is a ${LABEL_HOOD.split(' ')[1].replace(/[()]/g, '')}`} onPress={() => navigation.navigate('PublicGroups')} /> : null}
       <Fx on={moJoin} kind="pop" changesOnly trigger={joinN}><Text style={[ct.tiny, { marginBottom: S.sm }]}>{isSimple() ? $t("app.chat.screens.People.your_groups", "Your groups ·") : $t("app.chat.screens.People.your_hoods", "Your Hoods ·")} {known.got || mine.length ? mine.length : '–'}</Text></Fx>
-      <Fx on={moHoods} kind="rise" changesOnly trigger={mine.length}>{mine.map(t => (
+      <Fx on={moHoods} kind="rise" changesOnly trigger={mine.length}>{area ? mine.map(t => <PrintCard key={t.id} who={t.name} title={t.name} line={`${people(t.members)} · ${t.role}`} onPress={() => navigation.navigate('TownRoom', { id: t.id })} />) : mine.map(t => (
         <CCard key={t.id} onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
           <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name="towns" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
           <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{isSimple() ? (t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")) : t.open ? 'Open local group' : 'Secret local group'} · {people(t.members)} · {t.role}</Text></View>

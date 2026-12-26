@@ -140,7 +140,7 @@ export function PartyTalk({ convId, me, muted, says }: { convId: string; me: str
 /** RAJI here: two quick answers made on this phone, then the full RAJI page (type or speak) and help from a person. */
 export function PartyRaji({ state, since, people, says, me, talk, go }: { state: any; since: { current: number }; people: PartyPerson[]; says: Say[]; me: string | null; talk: boolean; go: (route: string) => void }) {
   const [say, setSay] = useState('');
-  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>RAJI</Text><Text style={T.small}>{$t(K + 'raji_sub', 'Your personal agent, 24/7')}</Text>
+  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t("app.screens.PartyParts.raji", "RAJI")}</Text><Text style={T.small}>{$t(K + 'raji_sub', 'Your personal agent, 24/7')}</Text>
     {say ? <Text accessibilityLiveRegion="polite" style={[T.body, { marginTop: S.sm }]}>{say}</Text> : null}
     <View style={[wrap, { marginTop: S.sm }]}>
       {state?.postId ? <Btn small kind="ghost" title={$t(K + 'about', 'What are we watching?')} onPress={() => setSay(aboutVideo(state, partyPos({ pos: state.pos ?? 0, playing: !!state.playing, at: since.current }, Date.now()), people.length))} /> : null}

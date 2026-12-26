@@ -1,0 +1,113 @@
+{
+ "id": "tara",
+ "age": 22,
+ "says": "Long brown waves, white headphones and a violet jumper",
+ "body": "female",
+ "mix": [
+  0.15,
+  0.5,
+  0.35
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.6,
+  "nose/nose-scale-horiz": -0.35,
+  "nose/nose-point": 0.6,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-lowerlip-volume": 0.1,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.1,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": 0.15,
+  "chin/chin-height": -0.45,
+  "cheek/*-cheek-bones": -0.15,
+  "head/head-scale-horiz": -0.3,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "head/head-round": 0.65,
+  "eyes/*-eye-epicanthus": -0.25,
+  "head/head-fat": 0.2,
+  "mouth/mouth-scale-horiz": -0.35
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.28,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.46,
+ "headSize": 1.1,
+ "turn": [
+  5,
+  3,
+  3
+ ],
+ "skin": {
+  "tone": "#D6A077",
+  "flush": 0.5,
+  "lips": 0.75,
+  "lipTone": "#A64B48"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.34,
+  "arch": 0.25,
+  "thick": 0.25,
+  "angle": 0.04,
+  "colour": "#3E281D",
+  "long": 0.8
+ },
+ "hair": {
+  "colour": "#2A1610",
+  "comb": "part",
+  "part": -0.05,
+  "long": [
+   2.9,
+   2.8,
+   3.0
+  ],
+  "volume": 0.08,
+  "lift": 0.14,
+  "fall": 3.0,
+  "curl": 0.085,
+  "wave": 1.15,
+  "fringe": {
+   "long": 1.45,
+   "width": 24,
+   "deep": 0.17,
+   "lift": 0.18,
+   "dir": [
+    1,
+    -0.15,
+    0.05
+   ]
+  },
+  "line": -0.06,
+  "curlFrom": 0.8,
+  "clump": 0.75
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#7C6BD6",
+   "kind": "knit",
+   "loose": 0.16
+  },
+  {
+   "piece": "headphones",
+   "colour": "#EDEAE4",
+   "accent": "#F0A43A",
+   "out": 0.13
+  }
+ ],
+ "seed": 9
+}

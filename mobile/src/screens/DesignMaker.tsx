@@ -8,6 +8,8 @@ import { Platform, View, Text, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, LoadState, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { madeFrom } from '../lib/mineMark';
+import { PersonPick } from '../components/PersonPick';
 import { pickMedia } from '../lib/media';
 import { savePng, saveFile } from '../lib/savePng';
 import { RajiDraft } from '../components/RajiDraft';
@@ -42,7 +44,7 @@ export function DesignMaker({ route, navigation }: any) {
   const [size, setSize] = useState<SizeKey | ''>(route?.params?.size ?? '');
   const share = async () => { if (busy || !ok || !size) return; setBusy(true);      // one editor for every size: straight into Create as a Post, Story or Blink
     try { const px = SIZES[size]; const png = (await sheet.current!.png(px.width, px.height)).replace(/\s/g, '').replace(/^data:image\/png;base64,/, ''); let uri = `data:image/png;base64,${png}`;
-      if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const f = new File(Paths.cache, `design-${Date.now()}.png`); await f.write(png, { encoding: 'base64' }); uri = f.uri; }
+      if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const f = new File(Paths.cache, `design-${Date.now()}.png`); await f.write(png, { encoding: 'base64' }); uri = f.uri; } madeFrom(uri, photo);
       navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri, mime: 'image/png', kind: 'image', name: 'design.png', ...px }], ...(size === 'story' ? { mode: 'story' } : {}) } }, { pop: true });
     } catch (e: any) { show(e?.message ?? 'Not ready. Please try again.', 'err'); } finally { setBusy(false); } };
   const save = async (as: 'png' | 'pdf', payPaise?: number) => {
@@ -73,7 +75,7 @@ export function DesignMaker({ route, navigation }: any) {
     {k.fields.map(f => <Field key={`${part}.${f.key}`} label={$t(`${K}f_${part}_${f.key}`, f.label)} placeholder={f.hint ? $t(`${K}h_${part}_${f.key}`, f.hint) : undefined} value={v[f.key] ?? ''} maxLength={f.max}
       multiline={!!f.lines} numberOfLines={f.lines} onChangeText={(t: string) => setV(o => ({ ...o, [f.key]: t }))} />)}
     {!tpl && kind === 'resume' && st?.raji?.design ? <RajiDraft tool="design" hint={$t(K + 'raji_hint', 'Your work and what you are good at, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as “About you”')} use={t => setV(o => ({ ...o, about: t.slice(0, 300) }))} /> : null}
-    {k.photo ? <Btn small kind="ghost" icon="image" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={photo ? $t(K + 'change_photo', 'Change photo') : $t(K + 'add_photo', 'Add your photo')} onPress={pick} /> : null}
+    {k.photo ? <Btn small kind="ghost" icon="image" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={photo ? $t(K + 'change_photo', 'Change photo') : $t(K + 'add_photo', 'Add your photo')} onPress={pick} /> : null}{k.photo ? <PersonPick place="pictures" then={pick} /> : null}
     <Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'colour', 'Colour')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{LOOKS.map(l => <Ev key={l.key} motionKey="glow.r132_studio_graphics_theme" kind="slide" when={look === l.key} trigger={look === l.key}><Chip label={$t(`${K}look_${l.key}`, l.name)} color={l.accent} active={look === l.key} onPress={() => setLook(l.key)} /></Ev>)}</View>
     {sizesOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{SIZE_NAMES.map(([k2, l]) => <Chip key={k2 || 'own'} label={$t(K + 'size_' + (k2 || 'own'), l)} active={size === k2} onPress={() => setSize(k2)} />)}</View> : null}

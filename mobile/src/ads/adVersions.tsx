@@ -12,6 +12,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import type { Part } from '../lib/adEnquiry';
 import { datesProblem, formatName, istText, readIst } from './adWords';
 import { SayTag } from './adExtras';
+import { AdGamePick } from './adGame';
 
 const call = moduleCall('ads'); const K = 'app.ads.versions.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 export const MOST_VERSIONS = 10;      // the server's own limit for one campaign
@@ -37,11 +38,11 @@ function Dates({ p, c, done }: { p: Part; c: Camp; done: () => void }) {
 
 /** `dates`: this account may choose them (GET /ads/allowed). `gap`: when no version could be shown. `fix`: the form that changes one, null when the page shows it already. */
 export function AdVersions({ c, parts, gap, dates, fix, onDone }: { c: Camp; parts: Part[]; gap?: { from: number; until: number } | null; dates: boolean; fix: (p: Part, close: () => void) => React.ReactNode; onDone: () => void }) {
-  const same = useSwitch('adsSamePages'); const [at, setAt] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const same = useSwitch('adsSamePages'), game = useSwitch('playableAd'); const [at, setAt] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const over = ['cancelled', 'completed', 'archived'].includes(c.status), mayDate = dates && !over, mayChange = same && !over;
-  if (!parts.length || !(mayDate || mayChange || parts.some(p => p.showFrom || p.showUntil))) return null;
+  if (!parts.length || !(mayDate || mayChange || (game && !over) || parts.some(p => p.showFrom || p.showUntil))) return null;
   const close = () => { setAt(''); onDone(); };
-  const copy = async (p: Part) => { if (busy) return; setBusy(true); setErr(null); try { await call('POST', `/business/creatives/${encodeURIComponent(p.id)}/copy`, { campaignId: c.id }); onDone(); } catch (e) { setErr(no(e)); } finally { setBusy(false); } };
+  const copy = async (p: Part) => { if (busy) return; setBusy(true); setErr(null); try { const r = await call<{ gameLeftOut?: boolean }>('POST', `/business/creatives/${encodeURIComponent(p.id)}/copy`, { campaignId: c.id }); if (r?.gameLeftOut) setErr($t(K + 'no_game', 'The small game could not come along. The ad is copied without it.')); onDone(); } catch (e) { setErr(no(e)); } finally { setBusy(false); } };
   return <Card style={{ marginTop: S.md }}>
     <Text style={T.h3}>{$t(K + 'title', 'Versions of this ad')}</Text>
     {mayDate ? <Text style={[T.small, { marginTop: 2 }]}>{$t(K + 'sub', 'For a festival, show one picture from Friday to Sunday and the usual one before and after. The ad goes on.')}</Text> : null}
@@ -50,6 +51,7 @@ export function AdVersions({ c, parts, gap, dates, fix, onDone }: { c: Camp; par
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.body, { flex: 1 }]} numberOfLines={2}>{p.title || formatName(p.format)}</Text><SayTag c={p} /></View>
       <Text style={[T.small, { marginTop: 2 }]}>{`${formatName(p.format)}. ${shown(p)}`}</Text>
       {at === `${p.id}:dates` && mayDate ? <Dates p={p} c={c} done={close} /> : form}
+      {game && !over ? <AdGamePick id={p.id} status={p.status} done={onDone} /> : null}
       {mayDate || mayChange ? <View style={wrap}>
         {mayDate ? <Btn small kind="ghost" icon="calendar" title={at === `${p.id}:dates` ? $t(K + 'close', 'Close') : $t(K + 'choose', 'Choose the days')} onPress={() => setAt(at === `${p.id}:dates` ? '' : `${p.id}:dates`)} /> : null}
         {mayChange && fix(p, close) ? <Btn small kind="ghost" icon="text" title={form ? $t(K + 'close', 'Close') : $t(K + 'change', 'Change')} onPress={() => setAt(form ? '' : `${p.id}:change`)} /> : null}

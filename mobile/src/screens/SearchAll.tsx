@@ -1,6 +1,7 @@
 // R165 / R169 s10: one search over every category (GET /search/all). Switch features.unifiedSearch (OFF): the screen isn't offered without it.
 // Each category is a section; a result can be reported (POST /speakup with the target the server names). "Private" keeps no history.
 // Marks: the server names a VL_* id per category (vibemarks.json, tab vibeloop6); they are drawn once the shared mark component is in this copy.
+import { AlsoHere } from '../components/AlsoHere';
 import { SkyTop } from '../lift/look';
 import { PromoSlot } from '../components/PromoSlot';
 import { glowShown } from '../lib/sides';
@@ -159,6 +160,7 @@ export function SearchAll({ navigation, route }: any) {
         {paging && (extra[c]?.page ?? 0) < LAST_PAGE && (extra[c] ? extra[c].more : d!.more?.[c]) ? <Chip label={busy === c ? $t(K + 'loading', 'Loading…') : $t(K + 'more', 'Show more')} onPress={() => showMore(c)} /> : null}
       </Card>)}
       {d?.failed?.length ? <Text style={T.small}>{$t(K + 'failed', 'Some kinds of results could not be searched just now.')}</Text> : null}
+      <AlsoHere routes={['Search']} navigation={navigation} />
     </Screen>{toast}</View>
   );
 }

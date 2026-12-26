@@ -11,12 +11,13 @@ export const NEW_PARTS: [string, string[]][] = [
   ['Creators and ads', ['commentLink', 'commentLinkAds']],
   ['Payments (test mode only)', ['savedPay', 'autoRenew']],
   ['New engines (26 Dec)', ['privateGuard', 'touchMessages', 'stickerBounce', 'kolamMaker', 'beatMaker', 'gameMaker', 'pathStats', 'fairDraw', 'streetIssues', 'townWall', 'fairQueue', 'stockForecast', 'stepDown', 'whatIf', 'ifThen',
-    'liveSky', 'exploreFog', 'starMap', 'photoColours', 'doodleSnap', 'spinView', 'calmSounds', 'swaraTutor', 'mathSteps', 'deckShare', 'pictureWords', 'editedSigns', 'soundAlert', 'lowSignal', 'spaceSaver', 'handSigns', 'poseCoach', 'knowIt', 'handWrite', 'nearbyMesh', 'liveWallpaper', 'dayArc', 'loopPrint', 'loopLook', 'loopLetters', 'hangout', 'chainFilm', 'allPages', 'fiveFeels', 'moodWheel', 'friendRings', 'buttonTips']],
+    'liveSky', 'exploreFog', 'starMap', 'photoColours', 'doodleSnap', 'spinView', 'calmSounds', 'swaraTutor', 'mathSteps', 'deckShare', 'pictureWords', 'editedSigns', 'soundAlert', 'lowSignal', 'spaceSaver', 'handSigns', 'poseCoach', 'knowIt', 'handWrite', 'nearbyMesh', 'liveWallpaper', 'dayArc', 'loopPrint', 'loopLook', 'loopLetters', 'hangout', 'chainFilm', 'allPages', 'areaScreens', 'quietPages', 'fiveFeels', 'moodWheel', 'friendRings', 'buttonTips']],
   ['Handy answers (26 Dec): the page Handy answers has each one', ['handy']],
   ['My town (26 Dec)', ['askTown', 'nearNow', 'cartHere', 'areaCuts', 'bloodHelp']],
   ['Family, friends and voice (26 Dec)', ['elderCare', 'storyBook', 'capsulePair', 'skillPairs', 'chatPlan', 'shieldMore', 'voiceMode']],
   ['Posts and shops (26 Dec)', ['dubTracks', 'videoBuy', 'captionCheck', 'bestTime', 'shopWords', 'creditRepost', 'waTaps']],
-  ['Posting to other apps (26 Dec)', ['crossPost', 'crossTelegram', 'crossInstagram', 'crossFacebook', 'crossThreads', 'crossYoutube', 'crossInbox']],
+  ['Posting to other apps (26 Dec)', ['crossPost', 'crossTelegram', 'crossInstagram', 'crossFacebook', 'crossThreads', 'crossYoutube', 'crossInbox', 'crossAccounts', 'crossNumbers', 'crossRivals', 'crossHide', 'crossMentions']],
+  ['Papers, voices and languages (26 Dec)', ['papersTable', 'speechIndian', 'voiceIndian', 'voiceOwnPlace', 'translateIndian']],
   ['Sharing to other apps (26 Dec)', ['shareApps', 'shareWhatsapp', 'shareInstagram', 'shareYoutube', 'shareSms', 'shareMail', 'shareOther']]];
 /** What else must be on before a switch does anything. */
 export const NEEDS: Record<string, string> = { autoRenew: 'savedPay', storyFinder: 'storyViewers', listenTogether: 'sounds', quizPolls: 'polls',
@@ -24,6 +25,7 @@ export const NEEDS: Record<string, string> = { autoRenew: 'savedPay', storyFinde
   videoColour: 'studioJobs', proCamera: 'makeCamera', moodSplit: 'studioJobs', fileChange: 'studioJobs', birthdayNumber: 'photoMaker', sideBySide: 'designMaker', readsPage: 'reads', boardParts: 'saveStack', commentLinkAds: 'commentLink',
   chatPlan: 'rji', shieldMore: 'rjiShield', voiceMode: 'voiceSearch', dubTracks: 'autoDub', elderCare: 'elderMode', skillPairs: 'skillSwap', capsulePair: 'vibeCapsule', captionCheck: 'captionLangs', shopWords: 'commentLink', creditRepost: 'reposts', waTaps: 'shortLinks', gameMaker: 'chatGames', pathStats: 'loopPaths', fairQueue: 'shopFlash', stockForecast: 'shop', spinView: 'shop', deckShare: 'flashcards',
   crossInbox: 'crossPost', crossTelegram: 'crossPost', crossInstagram: 'crossPost', crossFacebook: 'crossPost', crossThreads: 'crossPost', crossYoutube: 'crossPost',
+  crossAccounts: 'crossPost', crossNumbers: 'crossPost', crossRivals: 'crossPost', crossHide: 'crossInbox', crossMentions: 'crossInbox', papersTable: 'rajiPaper', voiceOwnPlace: 'rjiStudio', translateIndian: 'translation',
   shareWhatsapp: 'shareApps', shareInstagram: 'shareApps', shareYoutube: 'shareApps', shareSms: 'shareApps', shareMail: 'shareApps', shareOther: 'shareApps' };
 export const allKeys = NEW_PARTS.flatMap(g => g[1]);
 export type Row = { id: string; switchOn: boolean; name?: string; purpose?: string; rule?: Rule; controls?: string[] };

@@ -129,9 +129,12 @@ class UploadIn(BaseModel):
     sha256: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$"); durationSec: float | None = Field(default=None, ge=0)
     videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None      # asked before any byte comes: on, and not too long by the declared length
     mode: Literal["hush", "glow"] | None = None      # R96: which section it is for; an admin may give each its own maximum (config mode layer)
+    usedIds: list[str] | None = Field(default=None, max_length=100)      # the kept files a picture was put together from on the phone; older apps send none
 @router.post("/uploads")
 def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from . import transfer_limits as TL
+    from .avatar_use import used_in
+    made = used_in(db, u.id, b.usedIds)      # before the lock; the ids themselves are not kept and the answer is the same either way
     db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update())   # serialise this user's reservations (quota can't be overshot in parallel)
     TL.check(db, u, b.size, PART_DIR, b.mode)
     open_n = db.scalar(select(func.count()).select_from(M.UploadSession).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False))  # noqa: E712
@@ -151,7 +154,7 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     name = os.path.basename(b.filename.replace("\\", "/"))[:200]
     s = M.UploadSession(owner_id=u.id, filename=name, ext=ext, mime=mime, kind=kind, size=b.size, sha256=(b.sha256 or "").lower() or None, duration_sec=b.durationSec)
     db.add(s)
-    if b.mode: db.flush(); db.add(M.KV(ns="upload_mode", key=s.id, value={"mode": b.mode}))   # the same section's maximum is asked again at completion
+    if b.mode or made: db.flush(); db.add(M.KV(ns="upload_mode", key=s.id, value={"mode": b.mode, **({"made": True} if made else {})}))   # the same section's maximum is asked again at completion
     db.commit(); new_part(s.id)
     return {"uploadId": s.id, "chunkSize": CHUNK, "received": 0}
 
@@ -231,7 +234,7 @@ def _complete(db: Session, sid: str, u: M.User):
     if not s: raise HTTPException(404, "Upload not found")
     if s.done and s.media_id: return media_out(db.get(M.MediaFile, s.media_id), s.ext)
     from . import transfer_limits as TL
-    _m = (db.get(M.KV, ("upload_mode", s.id)) or M.KV(value={})).value.get("mode")
+    _v = (db.get(M.KV, ("upload_mode", s.id)) or M.KV(value={})).value; _m, made = _v.get("mode"), _v.get("made")
     if s.size > TL.upload_cap(db, u, _m):   # R96: an admin lowering the maximum applies to uploads not finished yet
         audit(db, u.handle, "upload.over_limit", f"{s.id} {s.size}B"); drop(db, s)
         raise HTTPException(413, "This file is now over the upload limit set by the admins")
@@ -287,6 +290,9 @@ def _complete(db: Session, sid: str, u: M.User):
         raise HTTPException(404, "Upload not found")
     mf = M.MediaFile(id=mid, owner_id=u.id, mime=s.mime, size=size, kind=s.kind, name=s.filename, duration_sec=dur)
     db.add(mf); ES.keep(db, mf, says); on_new_media(db, mf, final, u, sha)
+    if made:
+        from . import avatar_use as U
+        U.mark(db, u.id, mid, U.MADE)      # put together on the phone from something a machine made: the post says so (ai_label.py)
     s.done, s.media_id = True, mid
     ext, mime = s.ext, s.mime
     audit(db, u.handle, "upload.complete", f"{mid} {mime} {s.size}B"); db.commit()
