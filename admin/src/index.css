@@ -870,3 +870,8 @@ html[data-compact="1"] .grid { gap: 12px; }
 @media (max-width: 900px) { .tabs { border-radius: 26px; } }      /* a tab row on two or more lines: the full round corners cut into the first and the last tab */
 /* a heading over nothing (tableCards.ts sees it) */
 table.norows::after { content: 'Nothing here yet.'; display: block; padding: 14px 2px; color: var(--inkSoft); font-size: 14px; }
+/* U14: a column's name sorts the rows shown; on a phone, where tables are cards without heads, a list does it */
+.thsort { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; background: none; border: 0; padding: 4px 0; margin: -4px 0; cursor: pointer; text-align: inherit; }
+.thsort::after { content: '↕'; opacity: .35; margin-left: 4px; } .thsort:hover::after, .thsort:focus-visible::after { opacity: 1; }
+th[aria-sort=ascending] > .thsort::after { content: '↑'; opacity: 1; } th[aria-sort=descending] > .thsort::after { content: '↓'; opacity: 1; }
+.sortby { display: none; } @media (max-width: 640px) { .content label.sortby { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; font-size: 12px; } }

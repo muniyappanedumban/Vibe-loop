@@ -37,7 +37,7 @@ test('left alone: few columns, no rows, rows of a component, days as heads, a ch
 test('a card shows the same nodes when there is nothing to choose, and finds a table inside boxes, not inside components', () => {
   const none = [h('p', { key: 1 }, 'x'), h('div', { key: 2 }, table(tr('a'), [h('th', null, 'One')]))]; assert.equal(withColumns(none, () => 'wrapped'), none);
   const Part = ({ children }: { children?: ReactNode }) => h('section', null, children); const found: string[] = [];
-  const see = (n: ReactNode) => withColumns(n, (t, heads, key) => { found.push(`${key}:${heads.length}`); return h('i', { key }, 'chooser'); });
+  const see = (n: ReactNode) => withColumns(n, (t, heads, key) => { found.push(`${key}:${heads!.length}`); return h('i', { key }, 'chooser'); });
   assert.equal(renderToStaticMarkup(h('div', null, see([h('p', { key: 'p' }, 'x'), h('div', { key: 'd' }, 'before', table(ROWS)), false]))), '<div><p>x</p><div>before<i>chooser</i></div></div>');
   assert.deepEqual(found, ['cols0.1.1:6']); see(h(Part, null, table(ROWS))); assert.equal(found.length, 1);
 });
