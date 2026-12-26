@@ -26626,5 +26626,7 @@
   "app.chat.HangFloor.you": "You",
   "app.chat.HangFloor.place": "Another place",
   "app.chat.HangFloor.private": "Far away means quiet, not private: everyone on the call still gets your voice.",
-  "app.chat.screens.GroupCall.hangout": "Hang out: walk near to hear"
+  "app.chat.screens.GroupCall.hangout": "Hang out: walk near to hear",
+  "app.screens.SignIn.no_code_no_account": "No code? We only send one if this number, email or @ID has a LoopVib account. Check it, or create an account.",
+  "app.screens.SignIn.create_account_instead": "Create an account"
 }
