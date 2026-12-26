@@ -82,3 +82,24 @@ def test_the_same_payment_sent_twice_to_our_upi_id(client, admin, riya):
     assert moved() == {"bank": 10_000, "to_give_back": -10_000} and client.get(f"/me/orders/{new}", headers=riya).json()["phase"] == "owed"
     rid = client.post("/admin/money/refunds", headers=admin, json={"orderId": new, "reason": "paid twice"}).json()["id"]
     assert client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "providerRef": "712345678999"}).status_code == 200 and moved() == {}
+
+
+def test_money_that_was_never_a_sale_leaves_the_sales_figures_alone(client, admin, riya, monkeypatch):
+    """It goes back to its payer, but it was never counted as sold: taken off the sales it would make the day too small and raise false alarms."""
+    import datetime as dt
+    from app import finance_close as FC
+    from app.cache import cache
+    from app.config_resolver import BASE
+    [monkeypatch.setitem(BASE["features"], k, True) for k in ("money", "transactions", "personBilling")]; cache.clear(); oid = "ord_never_sold"; client.put("/admin/approvals/settings", headers=admin, json={"enabled": False})
+    day = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d")
+    def look():
+        with SessionLocal() as db: f = FC.figures(db, day)
+        return {"day": f, "person": client.get("/admin/users/usr_riya/billing", headers=admin).json().get("totals"), "own": client.get(f"/me/transactions?month={day[:7]}", headers=riya).json()["totals"],
+                "alarms": {x["name"]: x["count"] for x in client.get("/admin/money/collected", headers=admin).json().get("checks", [])}}
+    was = look(); assert was["person"] is not None and len(was["alarms"]) == 3, was
+    with SessionLocal() as db:
+        db.merge(M.Order(id=oid, user_id="usr_riya", kind="tip", ref_id="u2", creator_id="u2", amount=10_000, currency="INR", status="voided", provider="upi_direct", provider_ref=None, test_mode=False, at=M.now_ms(), note="")); db.flush()
+        assert RM.owe_back(db, db.get(M.Order, oid), 12_000, "too much came"); db.commit()
+    rid = client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "reason": "never sold"}).json()["id"]
+    assert client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "providerRef": "612345678901"}).status_code == 200
+    now = look(); assert now == was, (was, now)

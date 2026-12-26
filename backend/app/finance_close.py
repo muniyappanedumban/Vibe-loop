@@ -41,7 +41,7 @@ def figures(db: Session, day: str, book: bool = True) -> dict:
     s, e = _span(day); O = M.Order; real = (O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))
     paid = {k: {"orders": int(n), "amount": int(a or 0), "fees": int(f or 0)} for k, n, a, f in db.execute(
         select(O.kind, func.count(), func.sum(O.amount), func.sum(O.fee)).where(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= s, O.paid_at < e, *real).group_by(O.kind))}
-    back = int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).join(O, O.id == R.Refund.order_id).where(R.Refund.status == "processed", R.Refund.processed_at >= s, R.Refund.processed_at < e, *real)) or 0)
+    back = int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).join(O, O.id == R.Refund.order_id).where(R.Refund.status == "processed", R.Refund.processed_at >= s, R.Refund.processed_at < e, O.status != "voided", *real)) or 0)      # voided: money that was never a sale goes back to its payer (routes_money.owe_back)
     from .payouts import PayoutTransfer as T
     out = int(db.scalar(select(func.coalesce(func.sum(M.Payout.amount_paise), 0)).join(T, T.payout_id == M.Payout.id).where(T.status == "paid", T.settled_at >= s, T.settled_at < e)) or 0)      # payouts are in rupees
     from . import journal, payout_tax as PT
