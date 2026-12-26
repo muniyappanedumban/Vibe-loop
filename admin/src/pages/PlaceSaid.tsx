@@ -16,7 +16,7 @@ export function PlaceSaid() {
   const run = async (path: string, method: string, done: string) => { setBusy(true); setMsg(''); try { await api(path, { method }); setMsg(done); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const at = (p: Row) => `/admin/places/${encodeURIComponent(p.id)}`;
   return <Card title="What people wrote about places">
-    <form className="row" onSubmit={e => { e.preventDefault(); setAsk(q.trim()); }}><input aria-label="Name of a place" placeholder="Name of a place" value={q} maxLength={60} onChange={e => setQ(e.target.value)} /><button className="btn sm">Search</button>
+    <form className="row" onSubmit={e => { e.preventDefault(); setMsg(''); setAsk(q.trim()); }}><input aria-label="Name of a place" placeholder="Name of a place" value={q} maxLength={60} onChange={e => setQ(e.target.value)} /><button className="btn sm">Search</button>
       {ask ? <button type="button" className="btn sm ghost" onClick={() => { setQ(''); setAsk(''); }}>Newest words</button> : null}</form>
     <p className="note">Without a name: the places with the newest tips and questions. Search a place to mark it as visited by staff.</p>
     <Gate rs={[r]}>{() => <>{PARTS.filter(([k]) => !r.data!.on[k]).map(([k, n]) => <TurnOn key={k} k={k} title={n} then={r.reload} />)}
