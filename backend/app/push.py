@@ -213,7 +213,7 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
 def _addon(actor: str, uid: str, *a):
     from .v2common import blocked_between
     db = SessionLocal()
-    try: blocked = blocked_between(db, actor, uid) or not (len(a) > 4 and a[4]) and _muted(db, uid, a[3])
+    try: blocked = not (a[3] or {}).get("staff") and blocked_between(db, actor, uid) or not (len(a) > 4 and a[4]) and _muted(db, uid, a[3])
     finally: db.close()
     if not blocked: _send(uid, *a, by=actor)
 

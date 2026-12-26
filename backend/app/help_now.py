@@ -63,6 +63,11 @@ def _alarm(db: Session, u: M.User, key: str, who: list[str], title: str, body: s
 def still(db: Session, key: str, uid: str) -> bool:
     """Asked before each later try: it runs, this person was told, and nobody blocked the other since."""
     r = db.get(M.KV, (CALL, key), populate_existing=True); return bool(r and _live(r.value) and uid in r.value["told"] and not _apart(db, uid, key.split(":")[0]))
+def tell_staff(ids, title: str, body: str, loud: bool) -> None:
+    """Staff at work: a private block between them and the one who asks hides no call for help. The words name nobody."""
+    from .push import queue
+    for i in ids: queue(i, "addon", title, body, {"route": "Notifications", "params": {}, "must": True, "staff": True}, force=loud)
+
 def _push(uid: str, title: str, body: str, loud: bool = False, route: str = "HelpNow") -> None:
     from .push import queue
     queue(uid, "addon", title, body, {"route": route, "params": {}, "must": True}, force=loud)
@@ -139,7 +144,7 @@ def start(b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(g
     db.flush(); out = view(db, u); db.commit()
     from . import deadletter, push
     push._submit(deadletter.now, letters)
-    for i in staff: _push(i, "Somebody asked for help", "Open Shop, Help in danger, in the admin", len(before) < LOUD_PER_HOUR, "Notifications")
+    tell_staff(staff, "Somebody asked for help", "Open Shop, Help in danger, in the admin", len(before) < LOUD_PER_HOUR)
     return out
 def _end(r: M.KV) -> None: r.value = {k: r.value[k] for k in ("kind", "from", "until", "told", "coming", "team")} | {"end": M.now_ms()}
 

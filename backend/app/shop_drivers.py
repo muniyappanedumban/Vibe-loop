@@ -459,7 +459,8 @@ def need_help(b: HelpIn, u: M.User = Depends(write_limit("shop_driver")), db: Se
     """Also with a paused account or an ended plan, and with the switch closed since: whoever is a driver can always ask."""
     if not _mine(db, u, True): raise HTTPException(404, "Not found")      # locked: two taps come one after the other
     j = db.get(ShopJob, b.jobId) if b.jobId else None; j = j if j and j.driver_id == u.id else None
-    for x in db.scalars(select(M.KV).where(M.KV.ns == "driverhelp", M.KV.key.startswith(f"{u.id}:", autoescape=True))):      # the same call for help again: one row, one notice to each
+    calls = db.scalars(select(M.KV).where(M.KV.ns == "driverhelp", M.KV.key.startswith(f"{u.id}:", autoescape=True))).all(); hour = sum(M.now_ms() - x.value["at"] < 3_600_000 for x in calls)
+    for x in calls:      # the same call for help again: one row, one notice to each
         if not x.value.get("done") and x.value["kind"] == b.kind and x.value.get("job") == (j.id if j else None) and M.now_ms() - x.value["at"] < 120_000:
             if (n := b.note.strip()) and n != x.value.get("note"): x.value = {**x.value, "note": n}
             db.commit(); return {"id": x.key}
@@ -469,8 +470,8 @@ def need_help(b: HelpIn, u: M.User = Depends(write_limit("shop_driver")), db: Se
     for i in staff:
         db.add(M.Notice(user_id=i, kind="safety", title="A driver needs help", body="Accident" if b.kind == "accident" else "Something feels wrong", route="Notifications"))
     audit(db, u.handle, f"shop.driver.help.{b.kind}", key); db.commit()
-    from .push import queue
-    for i in staff: queue(i, "addon", "A driver needs help", "Open Shop, Drivers, in the admin", {"route": "Notifications"}, force=True)
+    from .help_now import LOUD_PER_HOUR, tell_staff
+    tell_staff(staff, "A driver needs help", "Open Shop, Drivers, in the admin", hour < LOUD_PER_HOUR)      # the sixth in an hour is an ordinary push; the notice always comes
     return {"id": key}
 
 

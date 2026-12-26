@@ -55,6 +55,20 @@ def test_the_sixth_call_in_an_hour_is_an_ordinary_one(client, riya, u1, sent, mo
     for _ in range(6): assert client.post("/me/help-now/start", headers=riya, json={}).status_code == 200; client.post("/me/help-now/stop", headers=riya)
     assert sum(m["title"].endswith("needs help") for m in to(sent, "u1")) == H.LOUD_PER_HOUR == sum(m["title"].endswith("is fine now") for m in to(sent, "u1"))      # quiet hours hold the ordinary ones back
 
+def test_a_drivers_sixth_call_is_ordinary_and_a_private_block_hides_none(client, riya, u1, sent, monkeypatch):  # noqa: F811
+    from app import perms, shop_drivers as D
+    monkeypatch.setattr(perms, "staff_with", lambda db, *r: [db.get(M.User, "u1")]); monkeypatch.setattr(D, "_mine", lambda *a: True)
+    mine = lambda db: db.query(M.KV).filter(M.KV.ns == "driverhelp", M.KV.key.startswith("usr_riya:"))      # noqa: E731
+    notes = lambda db: db.query(M.Notice).filter_by(user_id="u1", title="A driver needs help")      # noqa: E731
+    with SessionLocal() as db: mine(db).delete(); notes(db).delete(); db.add(M.Edge(user_id="usr_riya", kind="block", target="u1")); db.commit()
+    for _ in range(6):
+        assert client.post("/me/driver/help", headers=riya, json={"kind": "accident"}).status_code == 200
+        with SessionLocal() as db:
+            for x in mine(db): x.value = {**x.value, "at": x.value["at"] - 130_000}      # later than two minutes: a new call
+            db.commit()
+    with SessionLocal() as db: assert notes(db).count() == 6 and mine(db).count() == 6; mine(db).delete(); notes(db).delete(); db.commit()
+    assert [m["title"] for m in to(sent, "u1")] == ["A driver needs help"] * H.LOUD_PER_HOUR      # quiet hours hold the sixth back
+
 def test_who_is_told_follows_the_right_and_not_the_name_of_the_role(client):
     """The shop's own role is told of a driver in need; a role that can't open the page is not."""
     from app.perms import staff_with
