@@ -342,7 +342,7 @@ def _topup_back(db: Session, o: M.Order, rid: str, want: int, unused_only: bool 
 
 def topup_refund(db: Session, o: M.Order | None, r, live: bool, ask: bool = False) -> None:
     """Asked for: the money leaves the ad wallet at once, so it can't be spent while it goes back. Failed: it returns."""
-    if o and o.kind == "ad_topup": _topup_back(db, o, r.id, r.amount if live else 0, unused_only=ask)
+    if o and o.kind == "ad_topup" and o.status != "voided": _topup_back(db, o, r.id, r.amount if live else 0, unused_only=ask)
 
 def topup_gone(db: Session, o: M.Order, rid: str = "") -> int:
     """Paise of this top-up that went back already, by refunds and lost disputes other than `rid`."""

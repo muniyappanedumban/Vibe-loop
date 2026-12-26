@@ -16,6 +16,7 @@ Chart of accounts (normal balance in brackets):
   deferred_revenue         [liability] subscription revenue paid for but not yet earned (LS-5; released daily)
   tax_payable              [liability] GST collected on platform supplies, owed to the government (LS-3; only when GST is on)
   tds_payable              [liability] income tax held back from creators' payouts, owed to the government (payout_tax.py; only with a rule)
+  to_give_back             [liability] money that came for a payment that was already cancelled, until it is given back (routes_money.late)
   gateway_fees             [expense]   payment gateway charges (MDR) deducted from settlements (LS-6)
   gst_input_credit         [asset]     GST charged on gateway fees, claimable as input tax credit (LS-6)
   shop_wallet              [liability] what stores and delivery people keep for LoopVib's plans and fees (party = the person)
@@ -33,7 +34,7 @@ from . import models as M
 
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense", "creator_rewards": "expense",
-            "tax_payable": "liability", "tds_payable": "liability", "deferred_revenue": "liability",
+            "tax_payable": "liability", "tds_payable": "liability", "to_give_back": "liability", "deferred_revenue": "liability",
             "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "shop_payable": "liability", "shop_delivery_cost": "expense"}      # receivable: debit notes not paid yet
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet", "shop_wallet", "shop_payable"}      # shop_wallet: the person; shop_payable: the store
 
