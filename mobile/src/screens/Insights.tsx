@@ -5,6 +5,7 @@ import { vfs, vsp } from '../theme/tokens';
 import { plainKind } from '../lib/plainState';
 import { useSwitch, useConfig } from '../lib/config';
 import { goTo } from '../lib/guard';
+import { useSectionOn } from '../lib/useSection';
 import { liveSheet } from '../theme/liveSheet';
 import { sectionOn } from '../lib/sectionSwitches';
 import { MoModal } from '../lib/motion';
@@ -192,13 +193,14 @@ export function Highlights({ navigation, route }: any) {
 const WINDOWS = [7, 30, 90];
 export function CreatorInsights() {
   const [days, setDays] = useState(30); const a = useLoad<any>(`/me/creator/analytics?days=${days}`, [days]);
-  const reachOn = useSwitch('insightsReachBars');   // R72 slice 3 (OFF = as before)
+  const year = useSectionOn('Growth'); const reachOn = useSwitch('insightsReachBars');   // R72 slice 3 (OFF = as before)
   const d = a.data;
   const stat = (label: string, v: string | number) => <View style={st2.stat}><Text style={T.h3}>{v}</Text><Text style={T.tiny} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label.toUpperCase()}</Text></View>;
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.creator_insights", "Creator insights")} sub={$t("app.screens.Insights.how_your_glow_posts_are_doing", "How your Glow posts are doing")} />
       <TrialsRow />
+      {year ? <Row icon="chart" title={$t("app.screens.Insights.year_places", "Your year, best times and places")} onPress={() => goTo('Growth')} /> : null}
       <View style={st2.chips}>{WINDOWS.map(w => <Chip key={w} label={`${w} days`} active={days === w} onPress={() => setDays(w)} />)}</View>
       {a.err ? <LoadError msg={a.err} onRetry={a.reload} style={{ marginTop: 24 }} /> : !d ? <LoadState loading /> : (<>
         <Card style={{ marginTop: S.md }}>
