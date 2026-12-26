@@ -6,6 +6,8 @@ from . import models as M
 
 
 class Viewer:
+    hidden = None      # private or leaving authors, once picks() has looked a list up together
+
     def __init__(self, db: Session, me: M.User):
         from .leaving import Blocked
         from .content_prefs import active
@@ -25,12 +27,20 @@ class Viewer:
     def post(self, p: M.Post | None) -> bool:
         """May I open it? (a link, a trail step, an answer)"""
         from .routes_feed import can_see
-        return bool(p) and not p.hidden and self.person(p.author_id) and can_see(self.db, p, self.me)
+        known = {"hidden": self.hidden} if p and self.hidden is not None and p.author_id in self.hidden.known else {}
+        return bool(p) and not p.hidden and self.person(p.author_id) and can_see(self.db, p, self.me, **known)
 
     def suggest(self, p: M.Post | None) -> bool:
         """May it be put in front of me? Also respects what I hid, muted or marked not interested."""
         from .content_prefs import post_blocked
         return self.post(p) and not (p.author_id != self.me.id and post_blocked(self.prefs, p))
+
+    def picks(self, posts) -> list:
+        """suggest() for a whole list: the same answers, with everybody in it looked up together (400 posts asked 2,000 questions one by one, vibeloop2 26 Dec)."""
+        from .routes_v6 import HiddenAuthors
+        if self.hidden is None: self.hidden = HiddenAuthors(self.db, self.me)
+        posts = [p for p in posts if p]; ids = {p.author_id for p in posts}
+        self.warm(ids); self.hidden.load(ids - {self.me.id}); return [p for p in posts if self.suggest(p)]
 
     def authors(self, col):
         """SQL condition for a list's LIMIT, so blocked or suspended authors don't use it up."""

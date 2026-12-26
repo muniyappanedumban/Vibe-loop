@@ -4,7 +4,7 @@ Out of 100: account age up to 40 (a full year), verification up to 30 (phone 15,
 (10 off for each removal by moderation in the last year: staff take-downs, kept even if the author deletes the post later, or posts
 hidden by moderation, whichever is more; 0 while suspended or restricted)."""
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -17,16 +17,26 @@ router = APIRouter()
 YEAR = 365 * 86_400_000
 
 
-def score(db: Session, u: M.User) -> dict:
-    now = M.now_ms()
+def score(db: Session, u: M.User) -> dict: return scores(db, [u])[u.id]
+
+
+def scores(db: Session, people: list[M.User]) -> dict[str, dict]:
+    """score() for many people in three questions, however many they are (one by one, a first feed asked 2,400: vibeloop2, 26 Dec)."""
+    from .db import among
+    from .removed_content import items_of
+    now, ids = M.now_ms(), [u.id for u in people]
+    gone = exists().where(M.KV.ns == "post_deleted", M.KV.key == M.Post.id)
+    hid = {a: (n, d) for a, n, d in db.execute(select(M.Post.author_id, func.count(), func.count().filter(gone)).where(
+        among(M.Post.author_id, ids), M.Post.hidden.is_(True), M.Post.at >= now - YEAR).group_by(M.Post.author_id))}
+    down = items_of(db, ids)
+    return {u.id: _score(u, now, *hid.get(u.id, (0, 0)), down.get(u.id, [])) for u in people}
+
+
+def _score(u: M.User, now: int, removed: int, owner_deleted: int, taken_down: list[dict]) -> dict:
     age = min(40, int(40 * max(0, now - (u.created_at or now)) / YEAR))
     ver = (15 if u.phone_verified else 0) + (15 if u.email_verified else 0)
-    removed = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.hidden.is_(True), M.Post.at >= now - YEAR)) or 0
-    owner_deleted = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "post_deleted", M.KV.key.in_(
-        select(M.Post.id).where(M.Post.author_id == u.id, M.Post.hidden.is_(True), M.Post.at >= now - YEAR)))) or 0
     restricted = ((u.settings or {}).get("restrictedUntil") or 0) > now
-    from .removed_content import items as taken_down
-    staff = sum(1 for x in taken_down(db, u.id) if x.get("at", 0) >= now - YEAR)      # what staff took down stays counted, also if its author deletes it later (vibeloop2)
+    staff = sum(1 for x in taken_down if x.get("at", 0) >= now - YEAR)      # what staff took down stays counted, also if its author deletes it later (vibeloop2)
     strikes = max(staff, removed - owner_deleted)
     standing = 0 if (u.suspended or restricted) else max(0, 30 - 10 * strikes)
     return {"score": age + ver + standing, "parts": {"age": age, "verified": ver, "standing": standing}, "max": {"age": 40, "verified": 30, "standing": 30}}
