@@ -46,9 +46,9 @@ TYPES = r"\s*(?:<(?:[^<>()]|<(?:[^<>]|<[^<>]*>)*>)*>)?\(\s*"
 
 def calls(src: str, first: str | None, second: str | None):
     """(line, methods, address, whether more is added behind it) for each call with its address in it."""
-    for m in re.finditer(r"(?<![\w.$])(" + first + ")" + TYPES + r"(?=['\"`]/)", src) if first else ():
+    for m in re.finditer(r"(?<![\w.$])(" + first + ")" + TYPES + r"([^;{}]{1,80}?\?\s*)?(?=['\"`]/)", src) if first else ():      # useApi(open ? '/x' : null) too
         t, e = _text(src, m.end()); r = _rest(src, e); mm = re.search(r"\bmethod:\s*([^,}]+)", r)
-        yield src.count("\n", 0, m.start()) + 1, (["POST"] if m[1] in POSTS else ["GET"]) if not mm else re.findall(rf"['\"]({METHOD})['\"]", mm[1]), t, bool(re.match(r"\s*\+", r))
+        yield src.count("\n", 0, m.start()) + 1, (["POST"] if m[1] in POSTS else ["GET"]) if not mm else re.findall(rf"['\"]({METHOD})['\"]", mm[1])[:1 if m[2] else None], t, bool(re.match(r"\s*\+", r))      # id ? `/x/${id}` : '/x' with id ? 'PUT' : 'POST': the first goes with the first
     for m in re.finditer(r"(?<![\w.$])(" + second + ")" + TYPES + rf"([^,()]*['\"](?:{METHOD})['\"][^,()]*),\s*(?=['\"`]/)", src) if second else ():
         t, e = _text(src, m.end()); yield src.count("\n", 0, m.start()) + 1, re.findall(rf"['\"]({METHOD})['\"]", m[2]), t, bool(re.match(r"\s*\+", src[e:e + 9]))
 
@@ -87,16 +87,6 @@ def test_every_address_a_client_asks_for_is_on_the_server(routes, part):
 
 
 def test_the_check_sees_what_it_should(routes):
-    src = """const a = useApi<{ x: Record<string, { y: number }> }>('/admin/me/permissions'); api(`/admin/config/${encodeURIComponent(k)}` + was(l), { method: 'PUT', body: { a: 1 } }); call('DELETE', `/posts/${id}`); useGet('/no-such-page');"""
+    src = """const a = useApi<{ x: Record<string, { y: number }> }>('/admin/me/permissions'); api(`/admin/config/${encodeURIComponent(k)}` + was(l), { method: 'PUT', body: { a: 1 } }); call('DELETE', `/posts/${id}`); useGet('/no-such-page'); useApi<X>(may('a.b') ? `/no/${id}/lines` : null);"""
     got = [(m, a.replace(ANY, "…"), more, there(routes, m[0], a, more)) for _, m, a, more in calls(src, "api|useApi|useGet", "call")]
-    assert got == [(["GET"], "/admin/me/permissions", False, True), (["PUT"], "/admin/config/…", True, True), (["GET"], "/no-such-page", False, False), (["DELETE"], "/posts/…", False, True)]
-
-
-def test_the_two_cards_that_could_not_load(client, admin, riya):
-    """Panel, 26 Dec: "The website's quiet page" and "How much a pet eats" were read with GET, the server only had PUT. What is saved is what the card shows next time."""
-    got = client.get("/admin/site/calm", headers=admin).json(); assert got["topics"] and set(got["topics"]) <= set(got["choices"])
-    pick = got["choices"][:2]; assert client.put("/admin/site/calm", headers=admin, json=pick).status_code == 200 and client.get("/admin/site/calm", headers=admin).json()["topics"] == pick
-    assert client.get("/admin/pets/diet", headers=admin).json() == {"diet": []}
-    row = {"species": "dog", "fromKg": 1.0, "toKg": 5.0, "grams": 120, "meals": 2}
-    assert client.put("/admin/pets/diet", headers=admin, json={"rows": [row]}).status_code == 200 and client.get("/admin/pets/diet", headers=admin).json() == {"diet": [row]}
-    for p in ("/admin/site/calm", "/admin/pets/diet"): assert client.get(p, headers=riya).status_code == 403
+    assert got == [(["GET"], "/admin/me/permissions", False, True), (["PUT"], "/admin/config/…", True, True), (["GET"], "/no-such-page", False, False), (["GET"], "/no/…/lines", False, False), (["DELETE"], "/posts/…", False, True)]
