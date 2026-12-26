@@ -34,6 +34,7 @@ NOBODY = {"rajiTopicLines", "rajiTextVersions", "rajiFairTests", "trainTwoPeople
               # leadPriceRules: finance sets lead prices for the platform; one server-wide price list, no person (vibeloop5)
               # taglines: the public website lines (vibeloop7)
          
+          "bookingDesk",      # staff: every booking in one list (bookings_all.py)
           "dispatchPlus",      # staff: the dispatch desk is on or off as a whole; each driver's own switch is asked by name (shop_dispatch.py)      # staff: what RAJI sees coming, from totals (raji_ahead.py)
           "joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
           "rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)
@@ -115,7 +116,7 @@ NOBODY = {"rajiTopicLines", "rajiTextVersions", "rajiFairTests", "trainTwoPeople
           "makeSend",      # staff's own form and the clock that sends (make_send.py)
           "adsSetAside",      # a money rule of the business account, asked when a campaign is sent (campaign_budget.aside_on)
           "adsVersions", "commentVideoAnswer", "financeStatements", "mediaCostModel",      # release 23: asked while an ad or a post is put together, or by staff pages
-          "entSso", "staffGoogleSignIn", "siteVisits", "callStats", "entSlabs", "membersTable", "campaignMirror", "entRequestForm", "forgotPassword", "supportAgeRules", "adsMoreBids", "learnRoute", "learnRouteLanding", "bootstrapBundle", "phoneFirstSignup", "landingSkyline", "legalRules", "placeLanguages", "placePayouts", "skyline",   # vibeloop8 fold: asked by the server with no person (landing, legal pages, place rules, Skyline boot)
+          "entSso", "staffGoogleSignIn", "siteVisits", "callStats", "entSlabs", "membersTable", "campaignMirror", "entRequestForm", "forgotPassword", "supportAgeRules", "supportKinds", "adsMoreBids", "learnRoute", "learnRouteLanding", "bootstrapBundle", "phoneFirstSignup", "landingSkyline", "legalRules", "placeLanguages", "placePayouts", "skyline",   # vibeloop8 fold: asked by the server with no person (landing, legal pages, place rules, Skyline boot)
           "adworks.qrConnect", "experimentLog", "sectionAge", "signupId", "teenSignup", "adworks.ctaByGoal", "adsPrepayFull", "invoicePdf", "proformaInvoice", "payNotDone", "payMail", "planPause", "debitNotes", "creditsLow", "invoiceRegister", "invoiceNotice", "taxRules",   # vibeloop8 at the fold: R193 middlewares ask before a person is known
                # tab vibeloop4: QR scans and the staff experiment log ask with no person
           

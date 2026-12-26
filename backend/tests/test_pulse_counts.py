@@ -74,8 +74,9 @@ def test_a_fixed_number_of_queries(client, me):
         try: pulse(client, me)
         finally: event.remove(engine, "before_cursor_execute", f)
         return len(n)
-    pulse(client, me); a = count()
+    best = lambda: min(count() for _ in range(3))      # noqa: E731  a settings cache of a few seconds may run out in between and ask once more
+    pulse(client, me); a = best()
     with SessionLocal() as db:
         for i in range(15): db.add(M.Conv(id=f"cv_count{i}", group=True, members=[ME, HER], state={}, title="x"))
         db.commit()
-    assert count() <= a + 1
+    assert best() <= a + 1

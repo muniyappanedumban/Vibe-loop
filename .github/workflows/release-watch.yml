@@ -1,0 +1,60 @@
+# Two checks the others don't make (owner, 27 Dec). Free tools; nothing is pushed, joined or deployed from here.
+# 1. Test honesty: a change may not quietly switch tests off.
+# 2. Release watch, every hour: finished work may not lie in Krishna35250 for more than three hours without reaching main, and main's own checks must be green.
+name: Release watch
+
+on:
+  push:
+    branches: [Krishna35250]
+    paths-ignore: ["**/*.md", "VIBELOOP-DOCUMENTATION/**", ".coord/**", "docs/**"]
+  pull_request:
+  schedule: [{ cron: "47 * * * *" }]
+  workflow_dispatch:
+
+concurrency:
+  group: release-watch-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  tests:
+    name: No test is quietly switched off
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Look at the test lines this change adds
+        env: { BEFORE: "${{ github.event.pull_request.base.sha || github.event.before }}" }
+        run: |
+          git cat-file -e "${BEFORE:-none}^{commit}" 2>/dev/null || BEFORE=$(git rev-parse HEAD^)
+          python3 .github/quality/silent_tests.py "$(git merge-base "$BEFORE" HEAD)"
+
+  watch:
+    name: The work reaches main, and main is green
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, ref: main }
+      - name: Nothing waits longer than three hours
+        run: |
+          git fetch -q origin Krishna35250
+          wait=$(git rev-list --no-merges --count --before="3 hours ago" origin/main..FETCH_HEAD)
+          echo "$(git rev-list --no-merges --count origin/main..FETCH_HEAD) change(s) on the way to main, $wait of them older than three hours"
+          [ "$wait" = 0 ] || { echo "::error::$wait finished change(s) wait in Krishna35250 for more than three hours"; exit 1; }
+      - name: The last finished checks of main passed
+        if: ${{ !cancelled() }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          bad=0
+          for w in ci.yml quality.yml code-health.yml codeql.yml deploy-check.yml; do
+            r=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$w" --branch main --event push --limit 15 --json conclusion --jq '[.[].conclusion | select(. == "success" or . == "failure" or . == "timed_out")][0] // "none"')
+            echo "$w: $r"; case "$r" in failure|timed_out) echo "::error::$w failed on main"; bad=1;; esac
+          done
+          exit $bad

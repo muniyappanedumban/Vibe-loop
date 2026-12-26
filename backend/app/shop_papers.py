@@ -7,10 +7,10 @@
 import datetime as dt
 from fastapi import HTTPException
 from . import csv_safe
-from .shop_money import by_state
+from .shop_money import HOME, by_state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders"}
+NAMES = {"packing": "Packing", "pickup": "Collecting at the store", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders"}
 FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "quick_cost": "Quick delivery, paid by the store", "extra_most": "Most for night, festival, weather and demand together", "limits": "Order limits", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once", "driver_pay": "What a delivery person gets for one delivery"}
 
 def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
@@ -52,7 +52,7 @@ def bills(q: dict, order: str, at: int, sellers: dict[str, dict], buyer: dict, n
         rows = [{"id": i["id"], "name": i["name"], "hsn": i["hsn"], "qty": i["qty"], "full": i["full"], "off": i["full"] - i["pay"], "gross": i["pay"], "tax": i["tax"], "bps": i["bps"]} for i in p["items"]]
         for l in p["extra"]:
             if not l["gross"] and not l.get("full"): continue
-            if l["kind"] == "packing" or p["selfDelivery"]: rows.append(_row(l))
+            if l["kind"] in HOME or p["selfDelivery"]: rows.append(_row(l))
             else: ours.append({**_row(l), "id": f"{l['kind']}:{p['store']}"})
         add(p["store"], rows, n)
     if q["buyerFee"] and q["buyerFee"]["gross"]: ours.append(_row(q["buyerFee"]))
@@ -110,6 +110,7 @@ REPORTS: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
     "opening": ("Opening amounts", [_W, ("who", "Who", "text"), ("what", "What", "text"), ("amount", "Paid", "money"), ("tax", "GST inside", "money"), ("back", "Given back", "money")]),
     "plans": ("Plans", [_W, ("who", "Who", "text"), ("plan", "Plan", "text"), ("until", "Until", "time"), ("amount", "Paid", "money"), ("tax", "GST inside", "money")]),
     "delivery": ("Delivery", [("city", "City", "text"), ("service", "How", "text"), ("jobs", "Jobs", "count"), ("amount", "Paid by buyers", "money"), ("stores", "Paid by stores", "money"), ("toDriver", "To drivers", "money"), ("left", "Left for us", "money")]),
+    "pickups": ("Collected at the store", [("day", "Day", "text"), _S, ("orders", "Orders to collect", "count"), ("collected", "Collected", "count"), ("missed", "Ready, never collected", "count"), ("waited", "Minutes they waited after ready, about", "text"), ("amount", "Paid for collecting", "money")]),
     "courier": ("Parcels", [_W, _O, ("courier", "Courier", "text"), ("amount", "Paid by buyers", "money"), ("cost", "To the courier", "money"), ("left", "Left for us", "money")]),
     "printing": ("Xerox and printing", [_S, ("pages", "Pages", "count"), ("sold", "Sold", "money"), _F, _T]),
     "lift_driver": ("My lifts", [_W, ("number", "Lift", "text"), ("km", "Km", "count"), ("fare", "Fare, to you", "money"), ("driverFee", "LoopVib fee", "money"), ("driverGst", "GST inside the fee", "money"), ("tip", "Thank-you, to you", "money")]),

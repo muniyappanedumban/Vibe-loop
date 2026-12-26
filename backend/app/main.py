@@ -1588,6 +1588,7 @@ from . import travel; app.include_router(travel.router)  # R154 places and trave
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import trip_route, trip_local, trip_extras, photo_maker, my_style; [app.include_router(x.router) for x in (trip_route, trip_local, trip_extras, photo_maker, my_style)]  # directions by vehicle and trip cost (owner 14 Dec), OFF
 from . import travel_search; app.include_router(travel_search.router)  # VibeMap places by name, for you, in plain words, OFF
+from . import vibemap; app.include_router(vibemap.router)  # VibeMap control centre + Google Maps as a second source, OFF
 from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
 from . import moments; app.include_router(moments.router)  # Moments/Sparks: names, show time, replays, shorter Moods (vlq #335)
@@ -1987,13 +1988,15 @@ from . import enterprise_sso as _ent_sso; app.include_router(_ent_sso.router)  #
 from . import enterprise_help as _ent_help; app.include_router(_ent_help.router)  # Enterprise help pages (features.entHelp OFF)
 from . import routes_people_desk as _people_desk; app.include_router(_people_desk.router)  # People and money desk: counts about accounts for the admin (features.peopleDesk OFF)
 from . import routes_site_visits as _site_visits; app.include_router(_site_visits.router)  # Website visits: plain page-open counters for the admin (features.siteVisits OFF)
-from . import models_shop as _models_shop, models_shop_drivers as _models_shop_drivers  # noqa: F401  The shop's tables (every shop switch OFF)
+from . import models_shop as _models_shop, models_shop_drivers as _models_shop_drivers, models_food as _models_food  # noqa: F401  The shop's tables (every shop switch OFF)
 from . import shop_money as _shop_money, routes_shop as _shop, routes_shop_store as _shop_store, shop_keys as _shop_keys, shop_more as _shop_more; app.include_router(_shop_more.router); from . import shop_flash as _shop_flash; app.include_router(_shop_flash.router); app.include_router(_shop.router); app.include_router(_shop_store.router); app.include_router(_shop_keys.router); from . import shop_store_tools as _shop_tools; app.include_router(_shop_tools.router); from . import shop_help as _shop_help, shop_reading as _shop_reading; app.include_router(_shop_help.router); app.include_router(_shop_reading.router); from . import rji_make as _rji_make; app.include_router(_rji_make.router)  # noqa: F401  The shop: buyer, store, other companies' keys (features.shop and its parts OFF)
 from . import make_pictures as _make_pictures; app.include_router(_make_pictures.router)  # owner 16 Dec: pictures and films for "Make and send" (makeSend, OFF)
 from . import shop_hoods as _shop_hoods; app.include_router(_shop_hoods.router)  # owner 16 Dec: products and paid posts on a Hood's board (shopHoods, OFF)
 from . import shop_many_pictures as _shop_many_pictures; app.include_router(_shop_many_pictures.router)  # owner 16 Dec: ad pictures of many products at once (shopManyPictures, OFF)
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
+from . import shop_days as _shop_days; app.include_router(_shop_days.router)  # special days of stores and staff (shopDays, OFF)
+from . import shop_pickup as _shop_pickup; app.include_router(_shop_pickup.router)  # collecting at the store, planned (shopPickupPlan, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person
@@ -2046,6 +2049,7 @@ from . import teacher_check as _teacher_check; app.include_router(_teacher_check
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)
 from . import profile_notes as _profile_notes; app.include_router(_profile_notes.router)  # a 24 h line on the profile (profileNotes, OFF)
 from . import route_index as _route_index; _route_index.install(app.router)  # last: each request asks only the routers that can answer its address
+from . import bookings_all as _bookings_all; app.include_router(_bookings_all.router)  # owner 27 Dec: all bookings in one list, first page numbers (bookingDesk OFF, staff)
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff

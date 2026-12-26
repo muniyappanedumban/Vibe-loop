@@ -64,8 +64,8 @@ def check(db: Session) -> list[dict]:
         out.append(_row("key:rooms", "warning", "calls", "Large group calls are on but the media server is not set up", "Group calls keep their small limit.", "Plugs"))
     if on("calls") and not get_config(db, "turn"):
         out.append(_row("key:turn", "warning", "calls", "Calls are on without a relay server (TURN)", "Calls fail on some mobile and office networks.", "Plugs"))
-    if on("places") and not get_config(db, "maps"):
-        out.append(_row("key:maps", "warning", "places", "Places is on without a maps key", "Search uses places people already posted; there are no map pictures.", "Plugs"))
+    if on("mapGoogle") and not get_config(db, "maps"):      # our own map needs no key
+        out.append(_row("key:maps", "warning", "places", "Google Maps is on without a key", "It is not asked; VibeMap answers alone.", "Plugs"))
     # 5. half-finished keys and missing server secrets, as All Keys already finds them
     for x in all_keys(None, db)["items"]:
         if x["id"] == "msg91" and not sms_on: continue                           # said above

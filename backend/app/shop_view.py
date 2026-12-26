@@ -41,6 +41,8 @@ class Look:
     def places(self, stores) -> None:
         want = {"IN", *(x for s in stores for x in (s.state_code, s.district, f"store:{s.id}"))} - self._asked
         if want: self._rules |= SA._rules(self.db, [w for w in want if w]); self._asked |= want
+        from .shop_days import load
+        load(self.db, stores)
     def load(self, rows) -> "Look":
         ids = [p.id for _, p, _ in rows]
         if not ids: return self
@@ -129,10 +131,13 @@ class Look:
         """service -> why it can't be chosen now, None = it can."""
         if s.id in self._ways: return self._ways[s.id]
         out = {}; o = B.open_now(s, self.when or self.now); hours = o["open"]; shut = None if hours else "The store is closed now" if o["opensAt"] is None else f"The store is closed. It opens {self.clock(o['opensAt'])}"
+        from .shop_days import by_way
         from .shop_zones import why_not
+        by = by_way(self.db, s)
         for w in s.services or []:
             if not self.on(B.PART_OF[w], s): continue      # an OFF part is not drawn
             why = shut      # a closed store can be seen, not ordered from
+            if by: why = None if (y := B.open_now(s, self.when or self.now, w))["open"] else shut if shut and not hours else f"{B.NAMES[w]} is closed now" if y["opensAt"] is None else f"{B.NAMES[w]} opens {self.clock(y['opensAt'])}"      # special days and pickup hours count for each way (OFF)
             if w == "quick" and not why:
                 why = why_not(self.db, s, self.at, self.when or self.now) or (None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
             out[w] = why
