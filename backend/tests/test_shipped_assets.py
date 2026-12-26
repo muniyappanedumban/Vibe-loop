@@ -58,12 +58,22 @@ def test_every_file_of_this_version_has_an_owner_here_and_kinds_fit_the_registry
 
 # ---------- records by themselves ----------
 def test_filed_once_as_pending_and_any_reviewer_may_approve(client, admin, monkeypatch, tmp_path):
-    put(monkeypatch, tmp_path, line(), line("live-things", "image", licence="unknown", holder="Not written down yet", source="licensed")); r = client.post("/admin/rights/backfill", headers=admin).json()["filed"]; assert r["new"] == 2
+    put(monkeypatch, tmp_path, line(), line("own-guides", "image"), line("sharp", "image", checks=[{"key": "size", "ok": False, "says": "Too small", "todo": "Draw it bigger"}]), line("live-things", "image", licence="unknown", holder="Not written down yet", source="licensed")); r = client.post("/admin/rights/backfill", headers=admin).json()["filed"]; assert r["new"] == 4
     assert "new" not in client.post("/admin/rights/backfill", headers=admin).json()["filed"]
     x = rec(client, admin); assert x["status"] == "PENDING_REVIEW" and x["createdBy"] == "system" and x["version"]["n"] == 1 and x["problems"] == [] and x["pictures"] == 1 and x["checks"][1]["todo"]
-    ids = [x["id"], rec(client, admin, "live-things")["id"], "nothing"]; r = client.post("/admin/rights/approve-many", headers=admin, json={"ids": ids}).json()      # the one who pressed the button did not file them
+    ids = [rec(client, admin, q)["id"] for q in ("own-guides", "longHair", "sharp", "live-things")] + ["nothing"]; r = client.post("/admin/rights/approve-many", headers=admin, json={"ids": ids}).json()      # the one who pressed the button did not file them
     assert r["approved"] == 1 and {y["id"] for y in r["left"]} == set(ids[1:]) and all(y["why"] for y in r["left"])
+    why = {y["id"]: y["why"] for y in r["left"]}; assert "look first" in why[ids[1]] and "look first" in why[ids[2]]      # a person, and a finding: never in bulk
+    li = {a["refId"]: (a["findings"], a["oneByOne"]) for a in client.get(A, headers=admin).json()["assets"]}; assert li == {"own-guides": (0, False), "longHair": (1, True), "sharp": (1, True), "live-things": (0, False)}
+    assert client.post(f"{A}/{x['id']}/approve", headers=admin).status_code == 200
     with SessionLocal() as db: assert R.usable_ids(db, "avatar") == {"longHair"}
+
+def test_a_second_record_filed_by_hand_hides_nothing(client, admin, monkeypatch, tmp_path):
+    put(monkeypatch, tmp_path, line()); file_(); i = rec(client, admin)["id"]; client.post(f"{A}/{i}/approve", headers=admin); at = lambda: client.get(f"{A}/{i}", headers=admin).json()["status"]      # noqa: E731
+    assert client.post(A, headers=admin, json={"type": "avatar", "refId": "longHair", "title": "x", "rightsHolder": "x", "source": "own", "licenseName": "own"}).status_code == 200
+    put(monkeypatch, tmp_path, line(sha256="9" * 64)); assert file_()["changed"] == 1 and at() == "PENDING_REVIEW"; client.post(f"{A}/{i}/approve", headers=admin)
+    put(monkeypatch, tmp_path, line("other")); assert file_()["retired"] == 1 and at() == "RETIRED"
+    with SessionLocal() as db: assert R.usable_ids(db, "avatar") == set()
 
 def test_a_changed_picture_is_a_new_version_and_a_new_review(client, admin, monkeypatch, tmp_path):
     put(monkeypatch, tmp_path, line()); file_(); i = rec(client, admin)["id"]; assert client.post(f"{A}/{i}/approve", headers=admin).status_code == 200

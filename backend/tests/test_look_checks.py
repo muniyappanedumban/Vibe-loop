@@ -31,8 +31,13 @@ def test_people_show_rights_and_the_checks_of_their_drawing(client, admin, monke
     put(monkeypatch, tmp_path, line()); get = lambda: client.get("/admin/look-checks", headers=admin).json()["people"][0]      # noqa: E731
     x = get(); c = {r["key"]: r for r in x["rows"]}; assert x["person"] == "meera" and x["status"] is None and c["rights"]["ok"] is False and c["rights"]["todo"] and c["eyesShut"]["todo"] == "Lower eyeWide" and c["spoken"]["ok"]
     client.post("/admin/rights/backfill", headers=admin); x = get(); assert x["status"] == "PENDING_REVIEW" and x["version"] == 1; client.post(f"/admin/rights/assets/{x['record']}/approve", headers=admin); assert {r["key"]: r["ok"] for r in get()["rows"]}["rights"] is True
-    job = {"id": "sj_w1", "owner": "u1", "type": "people3d", "status": "done", "at": M.now_ms(), "doneAt": M.now_ms(), "look": "checking", "recipe": "a" * 64, "params": {"do": "make", "person": "meera"}, "checks": [{"key": "eyesShut", "ok": True, "says": "The eyes can shut"}]}
+    job = {"id": "sj_w1", "owner": "u1", "type": "people3d", "status": "done", "at": M.now_ms(), "doneAt": M.now_ms(), "look": "checking", "tries": 0, "recipe": "a" * 64, "params": {"do": "make", "person": "meera"}, "checks": [{"key": "eyesShut", "ok": True, "says": "The eyes can shut"}]}
     with SessionLocal() as db: db.add(M.KV(ns=SJ.NS, key="sj_w1", value=job)); db.commit()
+    assert get()["fromWorkshop"] is False      # nobody has looked at it yet
+    with SessionLocal() as db: db.get(M.KV, (SJ.NS, "sj_w1")).value = {**job, "look": "ok", "checks": [{"key": "source", "ok": True, "says": "x"}]}; db.commit()
+    x = get(); c = {r["key"]: r["ok"] for r in x["rows"]}; assert x["fromWorkshop"] and c["source"] and c["eyesShut"] is False and c["even"]      # what it says nothing about keeps its finding
+    job["look"] = "ok"
+    with SessionLocal() as db: db.get(M.KV, (SJ.NS, "sj_w1")).value = job; db.commit()
     x = get(); assert x["fromWorkshop"] is True and {r["key"]: r["ok"] for r in x["rows"]}["eyesShut"] is True
     with SessionLocal() as db: db.get(M.KV, (SJ.NS, "sj_w1")).value = {**job, "recipe": "b" * 64}; db.commit()      # another recipe than the shipped one says nothing about it
     assert get()["fromWorkshop"] is False
@@ -50,9 +55,11 @@ def fest(monkeypatch):
     return F
 
 def test_a_named_person_looks_at_a_festival_and_a_change_asks_again(client, admin, riya, fest):
-    p = lambda **b: client.post("/admin/look-checks/seen", headers=admin, json={"kind": "festival", "id": "diwali", "ok": True, **b})      # noqa: E731
+    look = lambda: next(m for m in client.get("/admin/look-checks", headers=admin).json()["festivals"]["toMend"] if m["id"] == "diwali")["look"]      # noqa: E731
+    one = look(); p = lambda **b: client.post("/admin/look-checks/seen", headers=admin, json={"kind": "festival", "id": "diwali", "look": one, "ok": True, **b})      # noqa: E731
     get = lambda: {r["key"]: r for r in next(m for m in client.get("/admin/look-checks", headers=admin).json()["festivals"]["toMend"] if m["id"] == "diwali")["rows"]}      # noqa: E731
-    assert "Nobody" in get()["person"]["says"] and client.post("/admin/look-checks/seen", headers=riya, json={"kind": "festival", "id": "diwali", "ok": True}).status_code == 403 and p(id="nothing").status_code == 404 and p(ok=False).status_code == 400
+    assert "Nobody" in get()["person"]["says"] and client.post("/admin/look-checks/seen", headers=riya, json={"kind": "festival", "id": "diwali", "look": one, "ok": True}).status_code == 403 and p(id="nothing").status_code == 404 and p(ok=False).status_code == 400
+    assert p(look={**one, "fall": "rain"}).status_code == 409 and "Nobody" in get()["person"]["says"]      # changed since it was on the screen
     r = p(); rows = {x["key"]: x for x in r.json()["rows"]}; assert r.status_code == 200 and rows["person"]["ok"] and rows["weight"]["ok"] and all(x["ok"] or x["todo"] for x in rows.values())
     assert p(ok=False, note="Too dark").status_code == 200 and "Too dark" in get()["person"]["says"]
     if hasattr(fest, "kept"): p(); fest.kept["fall"] = "petals"; assert "Nobody" in get()["person"]["says"] and {"day", "look2"} <= set(get())

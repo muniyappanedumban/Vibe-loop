@@ -160,7 +160,7 @@ def counts(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_d
     for v, w in db.execute(select(M.KV.value["made"].as_string(), M.KV.value["quality"]["word"].as_string()).where(M.KV.ns == K.NS)):
         total += 1; by[v if v in by else "hand"] += 1
         if v == "photo" and w in words: words[w] += 1
-    return {"total": total, "fromPhotos": by["photo"], "byHand": by["hand"], "words": words if sum(words.values()) >= 10 else None, "files": all(EP.wanted(db, p) and EP.here(p) for p in ("eye", "face"))}
+    return {"total": total, "fromPhotos": by["photo"], "byHand": by["hand"], "words": words if sum(words.values()) >= 10 and not any(0 < n < 3 for n in words.values()) else None, "files": all(EP.wanted(db, p) and EP.here(p) for p in ("eye", "face"))}
 
 
 _last = 0.0

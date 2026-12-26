@@ -9,7 +9,7 @@ The work is done by an ENGINE. FFmpeg, Whisper and TTS binaries are downloads th
 Only the owner's own media can be a source (MediaFile.owner_id); an import is a new upload that the person says they own or have rights to.
 Admin (screen 72): BASE["studioTools"][tool] = {"on", "glow", "hush", "maxQuality", "perDay"}. Screen 73: GET /admin/studio/health.
 Ads (screen 74): a finished export marked forAds shows in the advertiser's creative library (GET /business/studio-creatives, adworks.studioCreatives OFF)."""
-import re, secrets
+import re, secrets, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -297,6 +297,7 @@ def run_once(db: Session, limit: int = 4) -> int:
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
     for j in todo:
+        began = time.monotonic()      # the jobs of a batch are made one after the other: startedAt is the same for all
         try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size"), **{k: res[k] for k in ("checks", "madeAt", "note", "cover") if k in res}, "progress": None}
         except EngineWaiting: upd = {"status": "queued", "reason": "engine_waiting"}      # nothing to run it with yet: it waits, never fails
         except Cancelled: upd = {"status": "cancelled", "doneAt": M.now_ms()}
@@ -310,6 +311,7 @@ def run_once(db: Session, limit: int = 4) -> int:
             import logging; logging.getLogger("vibeloop.studio").warning("studio job %s failed (%s)", j["id"], type(e).__name__)
         r = db.get(M.KV, (NS, j["id"]), with_for_update=True)
         if r and r.value.get("status") == "running" and r.value.get("startedAt") == j["startedAt"]: r.value = {**r.value, **upd}; n += upd["status"] == "done"      # taken up again meanwhile: the newer run counts
+        if r and upd.get("reason") != "engine_waiting": r.value = {**r.value, "workSec": round(float(r.value.get("workSec") or 0) + time.monotonic() - began, 1)}      # what it really took, however it ended (studio_desk.took)
         if r:
             from .access_uses import settle; settle(db, r)
         if r and j.get("type") == "project" and r.value.get("status") in ("done", "failed", "cancelled"):

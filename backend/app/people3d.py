@@ -54,11 +54,11 @@ def can(cfg: dict) -> dict | None:
     return {"kinds": [k for k in AS if k in word("kinds")], "poses": word("poses"), "moves": word("moves"), "people": {p["id"]: p.get("sha256") for p in v["people"] if isinstance(p, dict) and re.match(ID, str(p.get("id")))}}
 
 def ready(cfg: dict, device: str) -> bool:
-    t = _place(cfg).get("test") or {}; return can(cfg) is not None and t.get("ok") is True and t.get("device") == device
+    t = _place(cfg).get("test") or {}; return can(cfg) is not None and t.get("ok") is True and t.get("looked") is True and t.get("device") == device
 
 def _why_not(cfg: dict, device: str) -> str | None:
     if can(cfg) is None: return "the program is not installed on this server"
-    return None if ready(cfg, device) else "make the test picture first and look at it"
+    return None if ready(cfg, device) else "make the test picture first, look at it and press Good"
 
 def may_turn_on(db: Session, before: dict | None, after: dict | None) -> None:
     """Asked by every settings change (routes_config). OFF always goes."""
@@ -80,13 +80,18 @@ def shipped_people() -> dict:
 def _rows(db: Session, *w): return select(M.KV).where(M.KV.ns == SJ.NS, M.KV.value["type"].as_string() == TYPE, *w)
 def _is(*s): return M.KV.value["status"].as_string().in_(s)
 def _today(db: Session) -> int:
-    n = dt.datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0); return sum(1 for r in db.scalars(_rows(db, kv_ms("at") >= int(n.timestamp() * 1000)).limit(1000)) if (r.value.get("params") or {}).get("do") == "make")
+    """Ordered today in India, also what was thrown away since."""
+    r = db.get(M.KV, SD.KEY); v = ((r.value if r else None) or {}).get("people3dDay") or {}; return int(v.get("n") or 0) if v.get("day") == str(dt.datetime.now(IST).date()) else 0
+
+def one_more(db: Session, p: dict) -> None:
+    """After allow(), under the same lock."""
+    if p["do"] == "make": SD._put(db, {"people3dDay": {"day": str(dt.datetime.now(IST).date()), "n": _today(db) + 1}})
 
 def newest(db: Session) -> dict:
-    """person -> their newest finished drawing, for the list of checks."""
+    """person -> their newest drawing a person called good, for the list of checks."""
     out: dict = {}
     for r in db.scalars(_rows(db, _is("done")).order_by(kv_ms("at")).limit(1000)):
-        if r.value["params"]["do"] == "make" and r.value.get("look") != "mend": out[r.value["params"]["person"]] = r.value
+        if r.value["params"]["do"] == "make" and r.value.get("look") == "ok": out[r.value["params"]["person"]] = r.value
     return out
 
 def allow(db: Session, p: dict) -> None:
@@ -98,7 +103,7 @@ def allow(db: Session, p: dict) -> None:
     if [x for x in p["poses"] if x not in k["poses"]] or (p["move"] and p["move"] not in k["moves"]): raise HTTPException(400, "The program doesn't know this pose or movement")
     if p["do"] == "test": return
     if not on(db): raise HTTPException(409, "The 3D workshop is switched off")
-    if not ready(c, r["people3dDevice"]): raise HTTPException(409, "Make the test picture first and look at it")
+    if not ready(c, r["people3dDevice"]): raise HTTPException(409, "Make the test picture first, look at it and press Good")
     if _today(db) >= r["people3dPerDay"]: raise HTTPException(429, f"Up to {r['people3dPerDay']} a day")
 
 def _out(j: dict) -> dict:
@@ -111,7 +116,10 @@ def why_waiting(db: Session, test: bool = False) -> str | None:
     r = SD.rules(db)
     if stopped(db) or r["stopped"]: return "stopped"
     if not test and not on(db): return "off"
-    if can(_cfg(db)) is None: return "missing"
+    c = _cfg(db)
+    if can(c) is None: return "missing"
+    if not test and not ready(c, r["people3dDevice"]): return "test"      # another program or another processor since it was ordered
+    if _weigh(folder()) + r["people3dMostMb"] * 1024 ** 2 > r["people3dTotalGb"] * 1024 ** 3: return "full"
     if SD.free_gb() < r["diskLeftGb"]: return "space"
     if (m := free_ram_mb()) is not None and m < r["people3dMemoryGb"] * 1024: return "memory"      # None: not known on this machine
     return "night" if not test and r["people3dNight"] and not 1 <= dt.datetime.now(IST).hour < 5 else None
@@ -126,7 +134,7 @@ def board(a: M.User = Depends(READ), db: Session = Depends(get_db)):
             try: size += os.path.getsize(os.path.join(d, f)); n += 1
             except OSError: pass
     return {"on": on(db), "installed": k is not None, "registered": bool(_place(c)), "ready": ready(c, r["people3dDevice"]), "test": _place(c).get("test"), "rules": {x: v for x, v in r.items() if x.startswith(TYPE)}, "limits": {x: v for x, v in SD.LIMITS.items() if x.startswith(TYPE)}, "diskLeftGb": r["diskLeftGb"],
-            "memoryGb": None if m is None else round(m / 1024, 1), "room": {"bytes": size, "files": n, "freeGb": SD.free_gb()}, "today": _today(db), "waits": why_waiting(db), "kinds": k["kinds"] if k else [], "poses": k["poses"] if k else [], "moves": k["moves"] if k else [],
+            "memoryGb": None if m is None else round(m / 1024, 1), "room": {"bytes": size, "files": n, "freeGb": SD.free_gb()}, "today": _today(db), "waits": why_waiting(db), "testWaits": why_waiting(db, True), "kinds": k["kinds"] if k else [], "poses": k["poses"] if k else [], "moves": k["moves"] if k else [],
             "people": [{"id": i, "says": x["says"], "here": bool(k) and i in k["people"]} for i, x in sorted(shipped_people().items())], "jobs": [_out(x.value) for x in db.scalars(_rows(db).order_by(kv_ms("at").desc()).limit(30))], "took": SD.took(db, M.now_ms() - 30 * 86_400_000, M.now_ms())}
 
 
@@ -139,7 +147,7 @@ class JobIn(BaseModel):
 def add(b: JobIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     kv_lock(db, *SD.KEY); k = can(_cfg(db)); p = {"do": b.do, "person": b.person, "as": list(dict.fromkeys(b.as_)), "poses": list(dict.fromkeys(b.poses)), "move": b.move}
     if b.do == "test": p = {"do": "test", "person": next((i for i in sorted(shipped_people()) if k and i in k["people"]), ""), "as": ["png"], "poses": ["plain"], "move": ""}
-    allow(db, p); jid = "sj_" + secrets.token_hex(8); j = {"id": jid, "owner": a.id, "by": a.handle, "type": TYPE, "side": "glow", "status": "queued", "at": M.now_ms(), "tries": 0, "params": p}
+    allow(db, p); one_more(db, p); jid = "sj_" + secrets.token_hex(8); j = {"id": jid, "owner": a.id, "by": a.handle, "type": TYPE, "side": "glow", "status": "queued", "at": M.now_ms(), "tries": 0, "params": p}
     db.add(M.KV(ns=SJ.NS, key=jid, value=j)); audit(db, a.handle, "people3d.job", f"{jid} {b.do} {p['person']} {','.join(p['as'])}"); db.commit(); return _out(j)
 
 def _get(db: Session, jid: str, lock: bool = False):
@@ -163,7 +171,9 @@ def say(jid: str, b: SayIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     if b.do != "drop" and v["status"] != "done": raise HTTPException(409, "There is nothing to look at")
     if b.do == "mend" and len(b.why.strip()) < 3: raise HTTPException(400, "Say what should be mended")
     if b.do == "drop": db.delete(r)
-    else: r.value = {**v, "look": b.do, "why": b.why.strip()}
+    else:
+        r.value = {**v, "look": b.do, "why": b.why.strip()}
+        if v["params"]["do"] == "test": _test(db, lambda e: {**e["test"], "looked": b.do == "ok"} if (e.get("test") or {}).get("job") == v["id"] else None)
     audit(db, a.handle, f"people3d.{b.do}", f"{jid} {b.why.strip()}"[:200]); db.commit()
     if b.do == "drop": shutil.rmtree(folder(v["id"]), ignore_errors=True)
     return {"ok": True}
@@ -187,7 +197,13 @@ def _progress(d: str) -> float:
     try: v = json.loads(open(os.path.join(d, "progress.json"), encoding="utf-8").read(1000)); return max(0.0, float(v["n"]) / max(1.0, float(v["of"])))
     except (OSError, ValueError, KeyError, TypeError): return 0.0
 
-def _weigh(d: str) -> int: return sum(os.path.getsize(p) for r, _, fs in os.walk(d) for f in fs if os.path.isfile(p := os.path.join(r, f)))
+def _weigh(d: str) -> int:
+    n = 0
+    for r, _, fs in os.walk(d):
+        for f in fs:
+            try: n += os.path.getsize(os.path.join(r, f))
+            except OSError: pass      # gone meanwhile: the program writes while this looks
+    return n
 
 def _end(p: subprocess.Popen) -> None:
     """The program and everything it started."""
@@ -276,7 +292,8 @@ def lost(db: Session) -> None:
 
 def turn(db: Session, stop=None) -> str | None:
     """One round: the next job that may start now, tests first. Returns its id when one ran."""
-    lost(db); start = None; waits: dict = {}
+    lost(db); start = None; waits: dict = {}; kv_lock(db, *SD.KEY)      # until the commit below: two servers can't both find nothing running
+    if db.scalar(_rows(db, _is("running")).limit(1)): db.rollback(); return None      # also when this server became the leader while another one still draws
     for r in sorted(db.scalars(_rows(db, _is("queued")).order_by(kv_ms("at")).limit(200)), key=lambda r: r.value["params"]["do"] != "test"):
         test = r.value["params"]["do"] == "test"
         if test not in waits: waits[test] = why_waiting(db, test)
@@ -284,7 +301,7 @@ def turn(db: Session, stop=None) -> str | None:
     if not start: db.rollback(); return None
     r = db.get(M.KV, (SJ.NS, start), with_for_update=True, populate_existing=True)
     if not r or r.value.get("status") != "queued": db.rollback(); return None
-    r.value = {**r.value, "status": "running", "startedAt": M.now_ms(), "seen": M.now_ms(), "error": None}; j = dict(r.value); cfg, rules = _cfg(db), SD.rules(db); db.commit()
+    r.value = {**r.value, "status": "running", "startedAt": M.now_ms(), "seen": M.now_ms(), "error": None}; j = dict(r.value); cfg, rules = _cfg(db), SD.rules(db); db.commit(); began = time.monotonic()
     try: upd = {"status": "done", "look": "checking", **make(j, cfg, rules, stop)}
     except (SJ.EngineWaiting, SwitchedOff): upd = {"status": "queued", "startedAt": None}
     except SJ.Cancelled: upd = {"status": "cancelled"}
@@ -296,16 +313,21 @@ def turn(db: Session, stop=None) -> str | None:
     if not r: shutil.rmtree(folder(j["id"]), ignore_errors=True)      # the account is gone, and its work with it
     elif r.value.get("status") == "running" and r.value.get("startedAt") == j["startedAt"]:
         r.value = {**r.value, **upd, "progress": None}
-        if j["params"]["do"] == "test" and upd["status"] in ("done", "failed"): _tested(db, cfg, rules, upd)
+        if j["params"]["do"] == "test" and upd["status"] in ("done", "failed"): _tested(db, cfg, rules, upd, j["id"])
         if upd["status"] == "done":
             from .look_checks import count
             count(db, "workshop", upd["checks"])
+    if r: r.value = {**r.value, "workSec": round(float(r.value.get("workSec") or 0) + time.monotonic() - began, 1)}
     db.commit(); return j["id"]
 
-def _tested(db: Session, cfg: dict, rules: dict, upd: dict) -> None:
-    """The test belongs to one program and one kind of processor. Another place registered meanwhile: it says nothing about that one."""
-    row = kv_lock(db, "rji", "studio", {}); v = dict(row.value or {}); e = dict((v.get("engines") or {}).get(TYPE) or {}); was = _place(cfg)
-    if (e.get("bin"), e.get("model")) == (was.get("bin"), was.get("model")): e["test"] = {"ok": upd["status"] == "done", "at": M.now_ms(), "sec": upd.get("sec"), "device": rules["people3dDevice"], "why": upd.get("error")}; row.value = {**v, "engines": {**v["engines"], TYPE: e}}
+def _test(db: Session, change) -> None:
+    """The kept test of the registered program; None from change: leave it."""
+    row = kv_lock(db, "rji", "studio", {}); v = dict(row.value or {}); e = dict((v.get("engines") or {}).get(TYPE) or {}); t = change(e)
+    if t is not None: row.value = {**v, "engines": {**v["engines"], TYPE: {**e, "test": t}}}
+
+def _tested(db: Session, cfg: dict, rules: dict, upd: dict, jid: str) -> None:
+    """The test belongs to one program and one kind of processor. Another place registered meanwhile: it says nothing about that one. It counts once a person looked at the picture (say)."""
+    was = _place(cfg); _test(db, lambda e: {"ok": upd["status"] == "done", "looked": None, "job": jid, "at": M.now_ms(), "sec": upd.get("sec"), "device": rules["people3dDevice"], "why": upd.get("error")} if (e.get("bin"), e.get("model")) == (was.get("bin"), was.get("model")) else None)
 
 def sweep(db: Session) -> int:
     """Finished work older than the days on the Retention page goes, and folders nobody has a job for (an erased account)."""

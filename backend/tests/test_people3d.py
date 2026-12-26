@@ -41,7 +41,7 @@ def job(jid):
 def change(jid, **v):
     with SessionLocal() as db: r = db.get(M.KV, (SJ.NS, jid)); r.value = {**r.value, **v}; db.commit()
 def turned(client, admin, shop):
-    assert shop.register().status_code == 200; r = client.post(J, headers=admin, json={"do": "test"}); assert r.status_code == 200, r.text; assert go() == r.json()["id"]
+    assert shop.register().status_code == 200; r = client.post(J, headers=admin, json={"do": "test"}); assert r.status_code == 200, r.text; assert go() == r.json()["id"]; assert client.post(f"{J}/{r.json()['id']}", headers=admin, json={"do": "ok"}).status_code == 200
     r = client.put("/admin/config/base", headers=admin, json={"features": {"avatarWorkshop": True}}); assert r.status_code == 200, r.text
 def order(client, admin, **b): return client.post(J, headers=admin, json={"do": "make", "person": "meera", "as": ["png", "blend"], "poses": ["plain", "blink"], **b})
 
@@ -141,3 +141,55 @@ def test_old_work_and_the_work_of_an_erased_account_go(client, admin, shop):
 
 def test_staff_who_may_only_read(client, admin, shop):
     turned(client, admin, shop); c = staff(client, "u6", "auditor"); assert client.get("/admin/people3d", headers=c).status_code == 200 and client.post(J, headers=c, json={"do": "test"}).status_code == 403
+
+
+# ---------- 26 Dec, an independent review ----------
+def test_a_waiting_test_picture_says_its_own_reason(client, admin, shop, monkeypatch):
+    from app import rji_gateway as G
+    shop.register(); monkeypatch.setattr(G, "free_ram_mb", lambda: 1500); assert client.post(J, headers=admin, json={"do": "test"}).json()["status"] == "queued" and go() is None
+    d = client.get("/admin/people3d", headers=admin).json(); assert d["waits"] == "off" and d["testWaits"] == "memory"
+
+def test_only_a_persons_good_on_the_test_picture_opens_the_switch(client, admin, shop):
+    turn = lambda: client.put("/admin/config/base", headers=admin, json={"features": {"avatarWorkshop": True}}).status_code      # noqa: E731
+    shop.register(); a = client.post(J, headers=admin, json={"do": "test"}).json()["id"]; go(); say = lambda i, **b: client.post(f"{J}/{i}", headers=admin, json=b)      # noqa: E731
+    assert turn() == 409 and say(a, do="mend", why="all black").status_code == 200 and turn() == 409
+    b = client.post(J, headers=admin, json={"do": "test"}).json()["id"]; go(); say(a, do="ok"); assert turn() == 409      # an older picture says nothing about the newest test
+    say(b, do="ok"); assert turn() == 200
+
+def test_ordered_work_does_not_run_with_a_program_nobody_tested(client, admin, shop):
+    turned(client, admin, shop); jid = order(client, admin).json()["id"]; shop.register(); assert go() is None and job(jid)["status"] == "queued" and client.get("/admin/people3d", headers=admin).json()["waits"] == "test"
+
+def test_a_day_counts_what_was_thrown_away_and_tried_again(client, admin, shop):
+    turned(client, admin, shop); client.put("/admin/studio/desk", headers=admin, json={"people3dPerDay": 1}); jid = order(client, admin).json()["id"]; go(); assert job(jid)["status"] == "done"
+    client.post(f"{J}/{jid}", headers=admin, json={"do": "drop"}); assert order(client, admin).status_code == 429
+    client.put("/admin/studio/desk", headers=admin, json={"people3dPerDay": 3}); shop.how("error"); jid = order(client, admin).json()["id"]; k = 0
+    for _ in range(4): go(); k += client.post(f"/admin/studio/work/{jid}/again", headers=admin).status_code == 200
+    assert k == 1 and client.get("/admin/people3d", headers=admin).json()["today"] == 3
+
+def test_a_new_leader_never_starts_a_second_drawing(client, admin, shop):
+    turned(client, admin, shop); a, b = (order(client, admin).json()["id"] for _ in "ab"); change(a, status="running", startedAt=M.now_ms(), seen=M.now_ms()); assert go() is None and job(b)["status"] == "queued"
+    change(a, status="done"); assert go() == b
+
+def test_two_servers_at_the_same_moment_start_one(client, admin, shop):
+    import threading
+    turned(client, admin, shop); shop.how("slow"); ids = [order(client, admin).json()["id"] for _ in "ab"]; stop = threading.Event(); ts = [threading.Thread(target=go, args=(stop,)) for _ in "ab"]; [t.start() for t in ts]
+    try:
+        for _ in range(60):
+            if (shop.data / "child").exists(): break
+            time.sleep(.2)
+        time.sleep(1); assert sorted(job(i)["status"] for i in ids) == ["queued", "running"]
+    finally: stop.set(); [t.join() for t in ts]
+
+def test_waiting_drawings_are_no_alarm(client, admin, shop):
+    from app import watch
+    turned(client, admin, shop); jid = order(client, admin).json()["id"]; change(jid, at=M.now_ms() - 3 * 3600_000)
+    with SessionLocal() as db:
+        assert "studio jobs" not in str(watch._waiting(db)); db.add(M.KV(ns=SJ.NS, key="sj_f", value={"id": "sj_f", "type": "export", "status": "queued", "at": M.now_ms() - 3 * 3600_000})); db.commit(); assert "1 studio jobs" in str(watch._waiting(db))
+
+def test_all_drawings_together_have_a_limit(client, admin, shop):
+    turned(client, admin, shop); jid = order(client, admin).json()["id"]; client.put("/admin/studio/desk", headers=admin, json={"people3dTotalGb": 3, "people3dMostMb": 2000}); d = P.folder("sj_old"); os.makedirs(d)
+    with open(os.path.join(d, "x.blend"), "wb") as f: f.truncate(1200 * 1024 ** 2)      # an empty stretch: takes no room on this disk
+    assert go() is None and client.get("/admin/people3d", headers=admin).json()["waits"] == "full"; os.remove(os.path.join(d, "x.blend")); assert go() == jid
+
+def test_a_file_that_goes_while_it_is_weighed(tmp_path, monkeypatch):
+    (tmp_path / "a").write_bytes(b"12345"); monkeypatch.setattr(P.os, "walk", lambda d: [(str(tmp_path), [], ["gone", "a"])]); assert P._weigh(str(tmp_path)) == 5

@@ -105,8 +105,11 @@ def usable(db: Session, type_: str, ref_id: str) -> bool:
 def _event(db: Session, a: MediaAsset, action: str, by: str, detail: dict | None = None):
     db.add(AssetRightsEvent(asset_id=a.id, action=action, by=by, detail=detail or {})); audit(db, by, f"rights.{action}", f"{a.id} {a.type}:{a.ref_id or '-'} {a.title}"[:300])
 
+def _findings(a: MediaAsset) -> list[dict]: return [c for c in (shipped_of(a) or {}).get("checks") or [] if c["ok"] is not True]
+def _one_by_one(a: MediaAsset) -> bool: return a.type == "avatar" or bool(_findings(a))      # a person has to be looked at, and so has whatever a check found
+
 def aj(a: MediaAsset, db: Session | None = None, full: bool = False) -> dict:
-    d = {"id": a.id, "type": a.type, "refId": a.ref_id, "title": a.title, "rightsHolder": a.rights_holder, "source": a.source,
+    d = {"id": a.id, "findings": len(_findings(a)), "oneByOne": _one_by_one(a), "type": a.type, "refId": a.ref_id, "title": a.title, "rightsHolder": a.rights_holder, "source": a.source,
          "license": {"name": a.license_name, "version": a.license_version, "url": a.license_url}, "evidenceRef": a.evidence_ref,
          "ownershipDeclaration": a.ownership_declaration,
          "permissions": {"commercial": a.perm_commercial, "edit": a.perm_edit, "inApp": a.perm_in_app, "redistribute": a.perm_redistribute},
@@ -190,9 +193,10 @@ class ManyIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=100); r
 
 @router.post("/admin/rights/approve-many")
 def approve_many(b: ManyIn, a: M.User = Depends(RIGHTS), db: Session = Depends(get_db)):
-    """Each one goes through approve(): its rules and the second person count for every record. One that can't be approved stops nobody else."""
+    """Each one goes through approve(): its rules and the second person count for every record. One that can't be approved stops nobody else. People and records with a finding are never approved in bulk."""
     n, left = 0, []
     for i in dict.fromkeys(b.ids):
+        if (x := db.get(MediaAsset, i)) and _one_by_one(x): left.append({"id": i, "why": "open it and look first"}); continue
         try: approve(i, ReasonIn(reason=b.reason), a, db); n += 1
         except HTTPException as e: db.rollback(); d = e.detail; left.append({"id": i, "why": ", ".join(d["problems"]) if isinstance(d, dict) else str(d)})
     return {"approved": n, "left": left}
@@ -265,7 +269,7 @@ def file_shipped(db: Session) -> dict:
     from .kvutil import kv_lock
     kv_lock(db, "rights", "shipped")      # the worker and the button at the same moment: one after the other
     ours = {e.asset_id for e in db.scalars(select(AssetRightsEvent).where(AssetRightsEvent.action == "create", AssetRightsEvent.by == SYS)) if (e.detail or {}).get("shipped")}
-    have = {(a.type, a.ref_id): a for a in db.scalars(select(MediaAsset).where(MediaAsset.ref_id.is_not(None)).order_by(MediaAsset.at).execution_options(populate_existing=True))}
+    have = {(a.type, a.ref_id): a for a in sorted(db.scalars(select(MediaAsset).where(MediaAsset.ref_id.is_not(None)).order_by(MediaAsset.at).execution_options(populate_existing=True)), key=lambda a: a.id in ours)}      # our own record wins over one filed by hand for the same id
     def review(a): a.status, a.reviewer, a.reviewed_at, a.reason, a.updated_at = "PENDING_REVIEW", None, None, "", M.now_ms()
     now = set()
     for x in s["assets"]:

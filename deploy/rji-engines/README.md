@@ -48,7 +48,7 @@ You need: Blender 4.5 (GPL, blender.org), the free body files the scripts name (
 python3 deploy/rji-engines/people3d_cli.py --setup --data /srv/rji-engines/people3d --bin /srv/rji-engines/bin/rji-people3d \
   --scripts tools/people3d --files /srv/rji-engines/people3d-files --blender /srv/rji-engines/blender/blender
 ```
-It prints two paths. Save them on the card, make the test picture, look at it, then switch it on. The switch is refused before that. Run the helper again after every release that
+It prints two paths. Save them on the card, make the test picture, look at it and press Good, then switch it on. The switch is refused before that. Run the helper again after every release that
 changes `tools/people3d`; otherwise the check "source" says that the recipe is older than ours.
 
 - Containers: both the api and the worker have to see `/srv/rji-engines` (read-only is enough) and share the media folder. The base image also needs the system libraries that Blender asks for (`ldd blender`).

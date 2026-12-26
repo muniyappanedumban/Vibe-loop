@@ -12,7 +12,7 @@ import { StaffPicture } from './StaffPicture';
 import { Checks } from './AvatarDesk';
 import { KINDS, type Check } from '../avatarDesk';
 
-type Asset = { id: string; type: string; refId: string | null; title: string; rightsHolder: string; source: string; license: { name: string; version: string; url: string };
+type Asset = { id: string; findings: number; oneByOne: boolean; type: string; refId: string | null; title: string; rightsHolder: string; source: string; license: { name: string; version: string; url: string };
   permissions: Record<string, boolean>; status: string; reviewer: string | null; reason: string; createdBy: string; at: number };
 type Full = Asset & { evidenceRef: string; ownershipDeclaration: string; attribution: string; territory: string; startsAt: number | null; expiresAt: number | null; restrictions: string; composition: unknown; recording: unknown;
   version: { n: number; at: number; files: { file: string; bytes: number }[] } | null; pictures: number; checks: Check[]; problems: string[]; history: { action: string; by: string; at: number; detail: Record<string, unknown> }[] };
@@ -41,10 +41,10 @@ export function RightsRegistry() {
       <FilmSongs />
       <Card title="Rights records" extra={<div className="row">{['PENDING_REVIEW', 'APPROVED', 'SUSPENDED', 'REJECTED', 'RETIRED'].map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} aria-pressed={status === s} onClick={() => show(s)}>{codeWord(s.toLowerCase())} {list.data?.counts[s] ?? 0}</button>)}</div>}>
         {!list.data ? <p className="muted">{list.error ?? 'Loading…'}</p> : !list.data.assets.length ? <p className="muted">Nothing here.</p> : (
-          <>{status === 'PENDING_REVIEW' ? <div className="row wrap"><button className="btn sm ghost" onClick={() => setPicked(picked.length ? [] : list.data!.assets.slice(0, 100).map(a => a.id))}>{picked.length ? 'Choose none' : 'Choose all'}</button><button className="btn sm prism" disabled={!picked.length} onClick={() => void many()}>Approve the chosen ones ({picked.length})</button></div> : null}
+          <>{status === 'PENDING_REVIEW' ? <div className="row wrap"><button className="btn sm ghost" onClick={() => setPicked(picked.length ? [] : list.data!.assets.filter(a => !a.oneByOne).slice(0, 100).map(a => a.id))}>{picked.length ? 'Choose none' : 'Choose all'}</button><button className="btn sm prism" disabled={!picked.length} onClick={() => void many()}>Approve the chosen ones ({picked.length})</button><span className="muted small">People, and records where a check found something, are opened and decided one by one.</span></div> : null}
           <table><thead><tr>{status === 'PENDING_REVIEW' ? <th>Choose</th> : null}<th>Asset</th><th>Holder</th><th>Licence</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.assets.map(a => (
-              <tr key={a.id}>{status === 'PENDING_REVIEW' ? <td><input type="checkbox" aria-label={`Choose ${a.title}`} checked={picked.includes(a.id)} onChange={e => setPicked(e.target.checked ? [...picked, a.id].slice(0, 100) : picked.filter(x => x !== a.id))} /></td> : null}<td><b>{a.title}</b><div className="small muted">{kindOf(a.type)}{a.refId ? ` · ${a.refId}` : ''} · {a.source}</div></td><td>{a.rightsHolder}</td>
+              <tr key={a.id}>{status === 'PENDING_REVIEW' ? <td><input type="checkbox" aria-label={`Choose ${a.title}`} disabled={a.oneByOne} checked={picked.includes(a.id)} onChange={e => setPicked(e.target.checked ? [...picked, a.id].slice(0, 100) : picked.filter(x => x !== a.id))} /></td> : null}<td><b>{a.title}</b><div className="small muted">{kindOf(a.type)}{a.findings ? <b className="small"> · {a.findings} to look at</b> : null}{a.refId ? ` · ${a.refId}` : ''} · {a.source}</div></td><td>{a.rightsHolder}</td>
                 <td className="small">{a.license.name} {a.license.version}</td><td><Pill tone={tone(a.status)}>{a.status.toLowerCase()}</Pill>{a.reason ? <div className="small muted">{a.reason}</div> : null}</td>
                 <td><button className="btn sm ghost" onClick={() => openOne(a.id)}>Open</button></td></tr>))}</tbody></table></>)}
       </Card>

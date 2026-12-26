@@ -12,7 +12,7 @@ Zero-cost and honest. What is built:
   worked by rji_auto.loop every tick (run_studio). Limits: catalogue avatarVideo (clips per month by tier: 2 on Free), maxSec admin.
   POST /rji/studio/avatar · GET /rji/studio/jobs · DELETE /rji/studio/jobs/{jid} · POST /rji/studio/voice-sample · DELETE /rji/studio/voice-sample
   GET /rji/studio/capabilities · admin GET/PUT /admin/rji/studio {maxSec, lipSync (off until an engine), voiceClone (off), perDayAll}"""
-import logging, os, secrets, subprocess
+import logging, os, secrets, subprocess, time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -174,6 +174,15 @@ def _gone(db: Session, key: str, out: str) -> bool:
     return True
 
 def _work(db: Session, r: M.KV) -> None:
+    """One try, and how long it really took, however it ended (studio_desk.took)."""
+    key, tries, began = r.key, int(r.value.get("tries") or 0), time.monotonic()
+    try: _try(db, r)
+    finally:
+        db.rollback(); x = db.get(M.KV, (NS, key), with_for_update=True, populate_existing=True)
+        if x and int(x.value.get("tries") or 0) > tries: x.value = {**x.value, "workSec": round(float(x.value.get("workSec") or 0) + time.monotonic() - began, 1)}
+        db.commit()
+
+def _try(db: Session, r: M.KV) -> None:
     from . import rji_avatar
     from .render import media_dir, path_of
     from .rji_voice import _piper

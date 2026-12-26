@@ -69,6 +69,15 @@ def test_what_the_admin_offers(client, admin, riya, on):
     assert client.put("/admin/config/base", headers=admin, json=layers).status_code >= 400, "a finer head needs a graphics server: it can't be switched on"
 
 
+def test_the_split_is_shown_only_when_no_number_is_about_one_or_two(client, admin):
+    from app.avatar_keys import NS
+    def with_(good, fair, weak):
+        with SessionLocal() as db:
+            db.query(M.KV).filter(M.KV.ns == NS).delete(); db.add_all([M.KV(ns=NS, key=f"u{w}{i}", value={"made": "photo", "quality": {"word": w}}) for w, n in (("good", good), ("fair", fair), ("weak", weak)) for i in range(n)]); db.commit()
+        return client.get("/admin/my-avatar", headers=admin).json()["words"]
+    assert with_(9, 0, 0) is None and with_(9, 3, 1) is None and with_(9, 2, 0) is None and with_(9, 3, 0) == {"good": 9, "fair": 3, "weak": 0}
+
+
 def test_nobody_else_and_gone_at_once(client, admin, riya, on):
     agree(client, riya); client.put("/me/avatar", headers=riya, json=PHOTO)
     got = client.get("/me/avatar/export", headers=riya); assert got.json()["recipe"]["hair"] == "Curls" and "attachment" in got.headers["content-disposition"] and "no-store" in got.headers["cache-control"]

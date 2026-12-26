@@ -46,11 +46,11 @@ def _redis(db: Session) -> dict:
 def _waiting(db: Session) -> dict:
     """Work that should be done within minutes: its oldest item, not its length, says whether it is stuck."""
     from .deadletter import DeadLetter as D
-    from .studio_jobs import _where
+    from .studio_jobs import _others, _where
     now = M.now_ms(); late = []
     n = db.scalar(select(func.count()).select_from(D).where(D.status == "open", D.next_at < now - HOUR)) or 0
     if n: late.append(f"{n} failed pushes to try again")
-    for label, cond in (("videos", (M.KV.ns == "render", M.KV.value["status"].as_string() == "queued")), ("studio jobs", _where("status", "queued"))):
+    for label, cond in (("videos", (M.KV.ns == "render", M.KV.value["status"].as_string() == "queued")), ("studio jobs", (*_where("status", "queued"), _others()))):      # 3D work of staff waits for the night or its switch, and says so on its own card
         ats = [int((v or {}).get("at") or now) for v in db.scalars(select(M.KV.value).where(*cond).order_by(kv_ms("at")).limit(1000)) if (v or {}).get("reason") != "engine_waiting"]      # that one waits for a switch, not for a worker
         if ats and min(ats) < now - HOUR: late.append(f"{len(ats)}{'+' if len(ats) == 1000 else ''} {label}, the oldest for {(now - min(ats)) // HOUR} h")
     return _a("work_stuck", late, "medium", "Work is waiting for more than an hour", ", ".join(late) or "nothing is late")

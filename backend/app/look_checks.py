@@ -75,7 +75,7 @@ def festivals(db: Session) -> dict | None:
     v = F._by_id(F.pack(db)); d = F.today(); seen = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == SEEN, M.KV.key.startswith("festival:")))}; all_ = [f["id"] for f in F.book()["festivals"]]; mend = []
     for i in all_:
         x = F.row(v, i); bad = [r for r in festival(v, x, d, seen.get(f"festival:{i}")) if not r["ok"]]
-        if bad: mend.append({"id": i, "name": x["name"], "rows": bad})
+        if bad: mend.append({"id": i, "name": x["name"], "look": _look(x), "rows": bad})
     return {"all": len(all_), "looked": len(all_) - sum(any(r["key"] == "person" for r in m["rows"]) for m in mend), "toMend": sorted(mend, key=lambda m: (-len(m["rows"]), m["name"]))}
 
 
@@ -86,14 +86,14 @@ STATE = {"APPROVED": "Its rights are approved", "PENDING_REVIEW": "Its rights wa
 
 
 def people(db: Session) -> list[dict]:
-    """Every person in the written list: the checks made when they were drawn, or those of a newer drawing in the workshop."""
+    """Every person in the written list: the checks made when they were drawn; what a newer drawing of the workshop says replaces them line by line, once a person called that drawing good."""
     from . import people3d as P
     rec = {a.ref_id: a for a in db.scalars(select(R.MediaAsset).where(R.MediaAsset.type == "avatar", R.MediaAsset.created_by == R.SYS))}; usable = R.usable_ids(db, "avatar"); newest = P.newest(db); out = []
     for x in R.shipped()["assets"]:
         if x["type"] != "avatar": continue
         a = rec.get(x["id"]); j = newest.get(recipe_of(x)); st = a.status if a else "PENDING_REVIEW"; later = j and day(j["doneAt"]) >= str(x.get("checked") or "") and j.get("recipe") == x["recipe"]["sha256"]
         rows = [row("rights", x["id"] in usable, STATE[st] if a else "No rights record yet", "Someone with the rights role opens Rights records and decides." if a else "Press “File records for library items that have none” on Rights records."),
-                row("spoken", bool(x["says"]), "It is described in words for people who don't see it", "Write what can be seen into its recipe."), *(j["checks"] if later else x["checks"])]
+                row("spoken", bool(x["says"]), "It is described in words for people who don't see it", "Write what can be seen into its recipe."), *{c["key"]: c for c in [*x["checks"], *(j["checks"] if later else [])]}.values()]
         v = R.version_of(db, a) if a else None; out.append({"id": x["id"], "person": recipe_of(x), "age": x["age"], "says": x["says"], "status": st if a else None, "version": (v or {}).get("n"), "record": a.id if a else None, "pictures": len(R.pictures_of(x)), "checked": x.get("checked"), "fromWorkshop": bool(later), "rows": rows})
     return out
 
@@ -107,7 +107,8 @@ def board(days: int = Query(30, ge=1, le=KEEP_DAYS), a: M.User = Depends(READ), 
             "records": [{k: x[k] for k in ("id", "type", "title", "licence", "note")} | {"files": len(x["files"])} for x in R.shipped()["assets"] if x["type"] != "avatar"], "enforced": R.settings(db)["enforce"], "parts": listed()}
 
 
-class SeenIn(BaseModel): kind: Literal["festival"]; id: str = Field(max_length=40); ok: bool; note: str = Field("", max_length=200)
+class LookIn(BaseModel): look: list[str] = Field(max_length=12); fall: str = Field(max_length=40); icon: str = Field(max_length=60)      # as it was on the screen
+class SeenIn(BaseModel): kind: Literal["festival"]; id: str = Field(max_length=40); look: LookIn; ok: bool; note: str = Field("", max_length=200)
 
 @router.post("/admin/look-checks/seen")
 def seen(b: SeenIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -116,7 +117,9 @@ def seen(b: SeenIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     except ImportError: raise HTTPException(404, "The festival looks are not in this version")
     if b.id not in F.book()["by"]: raise HTTPException(404, "No such festival")
     if not b.ok and len(b.note.strip()) < 3: raise HTTPException(400, "Say what should be mended")
-    v = F._by_id(F.pack(db)); x = F.row(v, b.id); r = kv_lock(db, SEEN, f"festival:{b.id}", {}); r.value = {"by": a.handle, "at": M.now_ms(), "ok": b.ok, "note": b.note.strip(), **_look(x)}
+    v = F._by_id(F.pack(db)); x = F.row(v, b.id)
+    if b.look.model_dump() != _look(x): raise HTTPException(409, "It was changed meanwhile. Look at it again")
+    r = kv_lock(db, SEEN, f"festival:{b.id}", {}); r.value = {"by": a.handle, "at": M.now_ms(), "ok": b.ok, "note": b.note.strip(), **_look(x)}
     audit(db, a.handle, "look.seen", f"festival {b.id}: {'fine' if b.ok else b.note.strip()}"[:200]); db.commit(); return {"rows": festival(v, x, F.today(), r.value)}
 
 

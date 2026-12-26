@@ -20,8 +20,8 @@ from .security import audit
 router = APIRouter(tags=["studio"])
 KEY = ("appcfg", "studiodesk")
 RULES = {"stopped": False, "atOnce": 2, "cpuMost": 0, "diskLeftGb": 5,
-         "people3dNight": True, "people3dPerDay": 10, "people3dMaxMin": 20, "people3dMemoryGb": 6, "people3dDevice": "cpu", "people3dSamples": 96, "people3dSide": 900, "people3dMostMb": 200}      # the 3D workshop (people3d.py), staff only
-LIMITS = {"people3dPerDay": (1, 100), "people3dMaxMin": (1, 60), "people3dMemoryGb": (2, 64), "people3dSamples": (16, 256), "people3dSide": (256, 2048), "people3dMostMb": (10, 2000)}
+         "people3dNight": True, "people3dPerDay": 10, "people3dMaxMin": 20, "people3dMemoryGb": 6, "people3dDevice": "cpu", "people3dSamples": 96, "people3dSide": 900, "people3dMostMb": 200, "people3dTotalGb": 10}      # the 3D workshop (people3d.py), staff only
+LIMITS = {"people3dPerDay": (1, 100), "people3dMaxMin": (1, 60), "people3dMemoryGb": (2, 64), "people3dSamples": (16, 256), "people3dSide": (256, 2048), "people3dMostMb": (10, 2000), "people3dTotalGb": (3, 500)}
 def _n(k: str): return Field(default=None, ge=LIMITS[k][0], le=LIMITS[k][1], strict=True)
 WHAT = {"project": "A film", "project_look": "Looking through a video", "export": "Download video", "convert_audio": "Video to audio", "tts": "Text to audio", "cut_video": "Video cutter", "cut_audio": "Audio cutter", "import": "Own video", "photos": "Video to photos",
         "colour": "Video colour", "shrink": "Smaller video", "gif": "Moving picture", "photo_change": "Change photos", "photos_pdf": "Photos to PDF", "people3d": "3D person"}
@@ -77,9 +77,9 @@ def took(db: Session, a: int, b: int) -> list[dict]:
     """What the server worked on from a to b: how many of each kind, for how many minutes, how many did not work. Finished films, RAJI clips and 3D people; nothing about whom."""
     out: dict = {}
     def add(what, v):
-        s, e = int(v.get("startedAt") or 0), int(v.get("doneAt") or 0)
-        x = out.setdefault(what, {"what": what, "n": 0, "min": 0.0, "failed": 0}); x["n"] += 1; x["failed"] += v.get("status") == "failed"; x["min"] += max(0, e - s) / 60000 if s and e else 0
-    ended = M.KV.value["status"].as_string().in_(("done", "failed"))
+        s, e = int(v.get("startedAt") or 0), int(v.get("doneAt") or 0); ms = float(v["workSec"]) * 1000 if v.get("workSec") is not None else max(0, e - s) if s and e else 0      # work from before 26 Dec has only its start and end
+        x = out.setdefault(what, {"what": what, "n": 0, "min": 0.0, "failed": 0}); x["n"] += 1; x["failed"] += v.get("status") == "failed"; x["min"] += ms / 60000
+    ended = or_(M.KV.value["status"].as_string().in_(("done", "failed")), (M.KV.value["status"].as_string() == "cancelled") & M.KV.value["workSec"].as_string().is_not(None))      # stopped half way: that was work too
     for (v,) in db.execute(select(M.KV.value).where(M.KV.ns == SJ.NS, ended, kv_ms("at") >= a, kv_ms("at") < b)): add(WHAT.get(str(v.get("type")), "Magic Edit" if str(v.get("type")).startswith("magic_") else "Studio work"), v)
     for (v,) in db.execute(select(M.KV.value).where(M.KV.ns == "rji", M.KV.key.like("studio:%"), ended, kv_ms("at") >= a, kv_ms("at") < b)): add("RAJI pictures" if v.get("kind") == "picture" else "RAJI clips", v)
     return sorted(({**x, "min": round(x["min"], 1)} for x in out.values()), key=lambda x: (-x["min"], x["what"]))
@@ -98,7 +98,7 @@ def desk(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
 class RulesIn(BaseModel):
     stopped: bool | None = None; atOnce: int | None = Field(default=None, ge=1, le=16); cpuMost: int | None = Field(default=None, ge=0, le=400); diskLeftGb: int | None = Field(default=None, ge=2, le=2000)
     people3dNight: bool | None = None; people3dPerDay: int | None = _n("people3dPerDay"); people3dMaxMin: int | None = _n("people3dMaxMin"); people3dMemoryGb: int | None = _n("people3dMemoryGb"); people3dDevice: Literal["cpu", "gpu"] | None = None
-    people3dSamples: int | None = _n("people3dSamples"); people3dSide: int | None = _n("people3dSide"); people3dMostMb: int | None = _n("people3dMostMb")
+    people3dSamples: int | None = _n("people3dSamples"); people3dSide: int | None = _n("people3dSide"); people3dMostMb: int | None = _n("people3dMostMb"); people3dTotalGb: int | None = _n("people3dTotalGb")
 
 
 def _put(db: Session, v: dict) -> None:
@@ -139,7 +139,7 @@ def work(jid: str, do: Literal["stop", "again"], a: M.User = Depends(perm("confi
         if v.get("type") == SJ.WORKSHOP:      # the same questions as for a new one, and it counts for today
             from . import people3d
             from .kvutil import kv_lock
-            kv_lock(db, *KEY); people3d.allow(db, v["params"]); v = {**v, "at": M.now_ms()}
+            kv_lock(db, *KEY); people3d.allow(db, v["params"]); people3d.one_more(db, v["params"]); v = {**v, "at": M.now_ms()}
         r.value = {**v, "status": "queued", "tries": 0, "error": None}
     audit(db, a.handle, f"studio.work.{do}", v["id"]); db.commit(); return desk(a, db)
 
