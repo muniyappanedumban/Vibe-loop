@@ -4,6 +4,8 @@
 //   Companies (EM-11-017 directory) · CompanyPage (EM-15-005) · CompanyEnquiry (EM-17-107) · OrgEnquiries (inbox)
 //   LocalJobs (EM-11-012) · ProServices (EM-21-013 offerings) · BookService (EM-17-105 booking; the meetings list is MyMeetings in Jobs.tsx)
 // Every number and list comes from the API — no sample data. Adults only (the server enforces it; screens explain it).
+import { sayWith } from '../../lib/sayWith';
+import { plainState } from '../../lib/plainState';
 import { many } from '../../lib/plural';
 import { PromoSlot } from '../../components/PromoSlot';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -158,7 +160,7 @@ export function EmployerJobs({ navigation }: any) {
     {data ? <Text style={[T.small, { marginBottom: 8 }]}>{data.openJobs} open · {Object.entries(data.totals ?? {}).map(([k, v]) => `${k} ${v}`).join(' · ')}{data.medianFirstResponseHours != null ? ` · first reply in ~${data.medianFirstResponseHours} h` : ''}</Text> : err ? <LoadError msg={err} onRetry={load} /> : null}
     {jobs.err ? <LoadError msg={jobs.err} onRetry={jobs.load} /> : !jobs.data ? <SkeletonCard media={false} /> : !jobs.data.items.length ? <Text style={T.small}>No jobs yet. Jobs are reviewed before they go live.</Text> :
       jobs.data.items.map((j: any) => <Card key={j.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Applicants', { id: j.id })}>
-        <Text style={T.h3}>{j.title}</Text><Fx on={moLive && j.status === 'open'} kind="stamp" trigger={j.status}><Text style={T.small}>{j.status.replace('_', ' ')} · closes {when(j.deadlineAt)}</Text></Fx></Card>)}
+        <Text style={T.h3}>{j.title}</Text><Fx on={moLive && j.status === 'open'} kind="stamp" trigger={j.status}><Text style={T.small}>{plainState(j.status, $t)} · {sayWith($t('app.screens.pro.Pro.closes', 'closes {x}'), when(j.deadlineAt))}</Text></Fx></Card>)}
   </Screen>;
 }
 
@@ -200,7 +202,7 @@ export function Applicants({ route, navigation }: any) {
     {err ? <LoadError msg={err} onRetry={load} /> : !data ? <SkeletonCard media={false} /> : !data.items.length ? <Text style={T.small}>No applications yet.</Text> :
       data.items.map((a: any) => <Card key={a.id} style={{ marginBottom: 8 }}>
         <Text style={T.h3}>{a.applicant?.name} <Text style={T.small}>{a.applicant?.handle}</Text></Text>
-        <Text style={T.small}>{a.applicant?.profile?.headline ?? ''} · {a.status}</Text>
+        <Text style={T.small}>{a.applicant?.profile?.headline ?? ''} · {plainState(a.status, $t)}</Text>
         {a.coverNote ? <Text style={[T.body, { marginTop: 4 }]}>{a.coverNote}</Text> : null}
         {a.tests?.length ? <Text style={[T.small, { marginTop: 4 }]}>{`${$t("app.screens.Meetings.tests", "Automatic tests, not a verification:")} ${a.tests.map((x: any) => `${testName(x)} ${x.score}%`).join(' · ')}`}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(NEXT[a.status] ?? []).map(s => <Btn key={s} small kind={s === 'rejected' ? 'ghost' : 'prism'} title={s} onPress={() => move(a.id, s)} />)}
