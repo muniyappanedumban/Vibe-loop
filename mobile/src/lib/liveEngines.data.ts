@@ -862,6 +862,130 @@ export const LIVE = {
    }
   ]
  },
+ "ghostRun": {
+  "id": "ghost",
+  "own": [
+   {
+    "s": "ghostSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "shadowPose": {
+  "id": "pose",
+  "own": [
+   {
+    "s": "poseSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "poseLight",
+    "c": "c",
+    "t": "enum",
+    "def": "Amber",
+    "options": [
+     "Amber",
+     "Violet",
+     "Ice"
+    ]
+   }
+  ]
+ },
+ "voiceFlyer": {
+  "id": "flyer",
+  "own": [
+   {
+    "s": "flyerSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "flyerOver",
+    "c": "v",
+    "t": "enum",
+    "def": "Coast",
+    "options": [
+     "Coast",
+     "Peaks",
+     "Night town"
+    ]
+   }
+  ]
+ },
+ "secretDoor": {
+  "id": "door",
+  "own": [
+   {
+    "s": "doorMetal",
+    "c": "m",
+    "t": "enum",
+    "def": "Bronze",
+    "options": [
+     "Bronze",
+     "Steel",
+     "Rose"
+    ]
+   }
+  ]
+ },
+ "lightHockey": {
+  "id": "hockey",
+  "own": [
+   {
+    "s": "hockeySpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 70,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "towerOfUs": {
+  "id": "tower",
+  "own": [
+   {
+    "s": "towerSwing",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 180,
+    "by": 100
+   }
+  ]
+ },
+ "laserLine": {
+  "id": "laser",
+  "own": [
+   {
+    "s": "laserLight",
+    "c": "c",
+    "t": "enum",
+    "def": "Red",
+    "options": [
+     "Red",
+     "Green",
+     "Blue"
+    ]
+   }
+  ]
+ },
  "doorClock": {
   "id": "race",
   "own": [

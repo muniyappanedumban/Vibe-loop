@@ -6379,5 +6379,12 @@
   "rajiTechHelp": {"name": "RAJI technical help", "line": "For “the camera is not working”, RAJI gives the steps and says when the fault is on our side."},
   "rajiFairTests": {"name": "Fair questions for RAJI", "line": "Staff ask every installed free writer the same questions and compare the right answers and the time."},
   "rajiTextVersions": {"name": "Versions of RAJI's first lines", "line": "Staff change how RAJI introduces itself. Each version is tested before it goes live and can go back in one tap."},
-  "trainTwoPeople": {"name": "Second person for training", "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."}
+  "trainTwoPeople": {"name": "Second person for training", "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."},
+  "ghostRun": {"name": "Ghost run game", "line": "A run through 24 gates of light, against one's own last run or one a friend showed in a chat. Nothing to win."},
+  "shadowPose": {"name": "Shadow pose game", "line": "A wall of light with a shape cut in it: move the hands and feet of a drawn figure to fit through."},
+  "voiceFlyer": {"name": "Voice flyer game", "line": "A bird flown by voice or finger. Only how loud it is counts, on the phone. No sound is recorded or sent."},
+  "secretDoor": {"name": "Secret door game", "line": "In a chat: two to four people each turn their own rings of one heavy door. It opens when all four are set."},
+  "lightHockey": {"name": "Light hockey game", "line": "Two phones of one chat become one table for a puck of light. Also alone against the phone. No stakes."},
+  "towerOfUs": {"name": "Tower of us game", "line": "A tower of photo blocks: this week's photos of a chat, or one's own. The photos stay on the phone."},
+  "laserLine": {"name": "Laser line puzzle", "line": "One small puzzle a day: turn mirrors until the light arrives. It can be sent to a chat."}
 }
