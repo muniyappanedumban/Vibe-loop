@@ -15,7 +15,7 @@ let mine: LookKey | null = null; const subs = new Set<() => void>();
 AsyncStorage.getItem(KEY).then(v => { if (v && /^[ABCD]$/.test(v)) { mine = v as LookKey; subs.forEach(f => f()); } }).catch(() => {});
 export function pickLook(k: LookKey) { mine = k; AsyncStorage.setItem(KEY, k).catch(() => {}); subs.forEach(f => f()); }
 
-export type LookStyle = { key: LookKey; rail: ViewStyle; btn: ViewStyle; icon: number; count: TextStyle; follow: ViewStyle; followText: TextStyle; info: ViewStyle; handle: TextStyle };
+export type LookStyle = { key: LookKey; rail: ViewStyle; btn: ViewStyle; icon: number; count: TextStyle; follow: ViewStyle; followText: TextStyle; info: ViewStyle; handle: TextStyle; text?: TextStyle; ground?: string };
 const glass: ViewStyle = { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' };
 export function lookStyle(k: LookKey): LookStyle {
   const base: LookStyle = { key: k, rail: { gap: 16, right: 8 }, btn: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.14)' }, icon: 24,
@@ -26,6 +26,12 @@ export function lookStyle(k: LookKey): LookStyle {
   if (k === 'D') return { ...base, info: { left: 12, right: 84, gap: 8, padding: 16, borderRadius: 20, backgroundColor: 'rgba(10,14,30,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' }, follow: { ...base.follow, borderWidth: 0, backgroundColor: '#FF6A4D' } };
   return base;
 }
+
+/** The LoopVib look of the Videos page (features.loopLook, OFF; owner 26 Dec, package step 69): dark round buttons that read on a bright video too, the name and the words larger.
+ *  Worn only while no look A-D is on. Colours, sizes and places only: every button of the page stays. */
+export const LOOP_VIDEO: LookStyle = { ...lookStyle('A'), rail: { gap: 14, right: 8 }, btn: { backgroundColor: 'rgba(6,10,36,0.5)' }, icon: 26,
+  follow: { minHeight: 36, borderRadius: 40, borderWidth: 1.5, borderColor: '#FFFFFF', paddingHorizontal: 14, justifyContent: 'center' }, followText: { color: '#FFFFFF', fontWeight: '600', fontSize: 14 },
+  info: { left: 16, right: 84, gap: 8 }, handle: { fontSize: 17, fontWeight: '600' }, text: { fontSize: 20, lineHeight: 28 }, ground: '#04071A' };
 
 /** The look in use, or null when the switch is off (today's page). */
 export function useVideoLook(): LookStyle | null {
