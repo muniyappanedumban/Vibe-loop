@@ -13,6 +13,8 @@ export function siteBase(): string {
   const s = (useConfig.getState().cfg as any).links?.site as string | undefined;
   return (s || `${useSession.getState().apiUrl.replace(/\/+$/, '')}/_site`).replace(/\/+$/, '');
 }
+/** A page of the website itself. null while the server has no website address set (then siteBase is the server's own small pages). */
+export const websitePage = (path: string) => (siteBase().endsWith('/_site') ? null : siteBase() + path);
 export const postLink = (id: string) => `${siteBase()}/p/${encodeURIComponent(id)}`;
 export const profileLink = (handle: string) => `${siteBase()}/@${encodeURIComponent(handle.replace(/^@/, ''))}`;
 

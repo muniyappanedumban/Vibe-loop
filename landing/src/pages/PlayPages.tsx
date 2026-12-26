@@ -4,6 +4,7 @@ import { useBusinessName } from '../lib/businessName';
 // They say what the app and the server do today. Waiting times and what is kept: backend/app/routes_trust.py. DRAFT until the owner has approved the words.
 import { Link } from 'react-router-dom';
 import { Crumbs } from '../components/ui';
+import licences from '../content/licences.json';
 
 function Shell({ title, crumb, intro, children }: { title: string; crumb: string; intro: string; children: React.ReactNode }) {
   return (
@@ -76,6 +77,20 @@ export function ChildSafety() {
       <p>LoopVib is for adults: you must be 18 or older to create an account. If you think a child has an account, please report it. See our <Link to="/terms">terms</Link> and <Link to="/privacy">privacy policy</Link>.</p>
       <h2>Child safety contact</h2>
       <p>{COMPANY_LEGAL}, email <SupportMail subject="Child safety" />, subject "Child safety".</p>
+    </Shell>
+  );
+}
+
+/** The free software LoopVib is made with. The list is a text file (scripts/gen_third_party_notices.py), so the page stays small. */
+export function Licences() {
+  return (
+    <Shell title="Free software in LoopVib" crumb="Free software" intro="LoopVib is made with free software that people all over the world wrote and shared. Thank you.">
+      <p>The list names all {licences.parts} parts that the phone app, the web app and this website are made with: the version, who wrote it and the full words of its licence. Each part stays under its own licence.</p>
+      <p><a className="btn" href="/licences.txt">Read the whole list</a></p>
+      <h2>Which licences</h2>
+      <ul>{licences.kinds.map(([kind, parts]) => <li key={kind}>{kind}: {parts}</li>)}</ul>
+      <h2>Is a name missing or wrong?</h2>
+      <p>Write to <SupportMail subject="Free software" /> and we put it right.</p>
     </Shell>
   );
 }

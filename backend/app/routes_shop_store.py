@@ -198,6 +198,9 @@ def _jsons(db: Session, rows) -> list[dict]:
     for v in db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id.in_(ids)).order_by(S.ShopVariant.pos)) if ids else (): vs.setdefault(v.product_id, []).append(v)
     return [product_json(db, i, p, stock, vs.get(p.id, [])) for i, p in rows]
 
+def find_words(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product) -> str:
+    k = db.get(S.ShopKind, i.kind_id) if i.kind_id else None; return " ".join(x for x in (p.title, i.brand, k.name if k else "", i.sku, i.barcode, s.name) if x).lower()[:600]
+
 def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b: ProductIn, new: bool) -> bool:
     """Writes the fields; True when staff have to look at it (again): name, pictures, kind or link. Price, stock and the rest are the store's own."""
     d = b.model_dump(exclude_unset=True, by_alias=True); look = new; old = p.price
@@ -231,7 +234,7 @@ def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b
     if any(x.age18 for x in db.scalars(select(I).where(I.product_id.in_([c["productId"] for c in i.combo or []])))): i.age18 = True      # one thing for adults inside makes the whole set for adults
     if i.was is not None and p.price and i.was < p.price: raise HTTPException(422, "The price is above the printed price (MRP)")
     if (new or p.price != old) and p.price: db.add(S.ShopPrice(product_id=p.id, variant_id="", price=p.price))
-    k = db.get(S.ShopKind, i.kind_id) if i.kind_id else None; i.find = " ".join(x for x in (p.title, i.brand, k.name if k else "", i.sku, i.barcode, s.name) if x).lower()[:600]; i.updated_at = M.now_ms(); return look
+    i.find = find_words(db, s, i, p); i.updated_at = M.now_ms(); return look
 
 GONE = "The store's page is gone"      # vibeloop3's daily look writes it and takes it away
 def _state(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product, want: str | None, look: bool) -> None:

@@ -213,7 +213,9 @@ def check(oid: str, b: CheckIn, a: M.User = Depends(perm("finance")), db: Sessio
         from . import utr_statement as US
         if US.on(db, "utrStatementOnly") and not US.seen(db, v["utr"], v.get("amount")): raise HTTPException(409, {"code": "no_statement", "message": "The bank statement doesn't show this UTR and amount yet. Import the statement first"})
         o = mark_paid(db, oid, PROVIDER, v.get("amount"))
-        if o and o.status == "voided": raise HTTPException(409, {"code": "cancelled", "message": "This payment was cancelled, so it can't be completed any more. If the money is in the bank, send it back to the payer"})
+        if o and o.status == "voided":      # saved before the answer: the money is in the books as owed to the payer (routes_money.late), and this UTR can't pay anything else
+            v.update(state="paid", by=a.handle, note=f"came after the cancel: {b.note}"[:300], done=M.now_ms()); r.value = v; audit(db, a.handle, "pay.utr_check", f"{oid} came after the cancel: {b.note}"[:300]); db.commit()
+            raise HTTPException(409, {"code": "cancelled", "message": "This payment was cancelled, so it can't be completed any more. The money is written down as owed to the payer: give it back on the Refunds page"})
         if not o or o.status != "paid": raise HTTPException(409, {"code": "not_paid", "message": "The order could not be marked paid"})
     else:
         db.add(M.Notice(user_id=v["uid"], kind="payment", title="We couldn't find your payment", body="Check the UTR in your UPI app and send it again on the payment page.", route="PaymentResult", params={"orderId": oid}))

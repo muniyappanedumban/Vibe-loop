@@ -18,7 +18,7 @@ import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
 import { date, dateTime } from '../../lib/locale';
-import { count } from '../../lib/plural';
+import { count, many } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -93,7 +93,7 @@ type Entry = { id: string; text: string; mediaUrl: string | null; at: number; us
 type Chal = { id: string; title: string; rules: string; endsAt: number; ended: boolean; entries: number; list?: Entry[]; mine?: Entry | null; winners?: Entry[] };
 export function MicroChallenges({ navigation }: any) {
   const [d, err, reload] = useLoad<{ live: Chal[]; past: Chal[] }>('/addons/b2/challenges');
-  const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + date(new Date(c.endsAt), { day: 'numeric', month: 'short', year: 'numeric' })}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
+  const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${many(c.entries, $t('app.screens.extras.B2.n_entries_1', '{n} entry'), $t('app.screens.extras.B2.n_entries', '{n} entries'))} · ${c.ended ? $t('app.screens.extras.B2.ended', 'ended') : $t('app.screens.extras.B2.ends_on', 'ends {d}').replace('{d}', date(new Date(c.endsAt), { day: 'numeric', month: 'short', year: 'numeric' }))}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
   return <Screen><Header title={$t("app.screens.extras.B2.micro_challenges", "Micro Challenges")} sub={$t("app.screens.extras.B2.a_new_challenge_from_the_vibeloop_team_e", "A new challenge from the LoopVib team every week")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="MicroChallenges" id="live-now" index={0} title={$t("app.screens.extras.B2.live_now", "Live now")}><Card>{d.live.map(item)}{!d.live.length ? <Empty text="No live challenge right now — check back soon." /> : null}</Card></CollapsibleSection>

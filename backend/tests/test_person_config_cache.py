@@ -24,6 +24,19 @@ def test_any_write_moves_the_generation(client):
     with SessionLocal() as db: db.get(M.User, "u1").bio = "x"; db.commit()
     assert cache.peek(R.WRITE_GEN) != before
 
+def test_being_here_does_not_move_it(client):
+    """Written once a minute for everybody in the app: if it counted, no kept answer would ever be found again with many people (load run, 26 Dec)."""
+    from app.activity import touch
+    from app.cache import cache
+    with SessionLocal() as db:
+        ses = M.AuthSession(user_id="u1"); db.add(ses); db.commit(); before = cache.peek(R.WRITE_GEN)
+        db.get(M.User, "u1").last_seen_at = M.now_ms() + 1; ses.last_seen = M.now_ms() + 1; db.commit(); touch(db, "u1")
+        assert cache.peek(R.WRITE_GEN) == before
+        db.get(M.User, "u1").last_seen_at = M.now_ms() + 2; db.get(M.User, "u1").state = "Kerala"; db.commit()      # with anything else it counts
+        assert (after := cache.peek(R.WRITE_GEN)) != before
+        ses.last_seen = M.now_ms() + 3; db.get(M.User, "u1").last_seen_at = M.now_ms() + 3; db.add(M.KV(ns="t_here", key="a", value={})); db.commit()
+        assert cache.peek(R.WRITE_GEN) != after
+
 def test_off_when_config_cache_is_off(client, monkeypatch):
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); R._PERSON.clear()
     feats("usr_riya"); assert not R._PERSON

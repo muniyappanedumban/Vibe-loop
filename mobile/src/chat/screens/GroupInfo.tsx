@@ -1,6 +1,7 @@
 // Group info (HGV2-08, #266): settings, members with roles, add / remove / leave, admins, hand-over, linked Hoods community.
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
+import { many } from '../../lib/plural';
 import { useUnsavedGuard } from '../../lib/unsaved';
 import { vfs, vsp } from '../../theme/tokens';
 import { HistoryCard } from '../PaperAndMore';
@@ -305,7 +306,7 @@ export function GroupWelcome({ id, pinned, onOpenInfo }: { id: string; pinned: n
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.GroupInfo.welcome_to", "Welcome to")} {g.title}</Text>
       {g.purpose ? <Text style={[ct.small, { marginTop: 4 }]}>{g.purpose}</Text> : null}
       {g.rules ? <><Text style={[ct.small, { fontWeight: '700', marginTop: 8 }]}>{$t("app.chat.screens.GroupInfo.house_rules", "House rules")}</Text><Text style={ct.small}>{g.rules}</Text></> : null}
-      {pinned ? <Text style={[ct.small, { marginTop: 8 }]}>{pinned} {$t("app.chat.screens.GroupInfo.pinned_message", "pinned message")}{pinned === 1 ? '' : 's'} — tap the pin in the chat to read them.</Text> : null}
+      {pinned ? <Text style={[ct.small, { marginTop: 8 }]}>{many(pinned, $t('app.chat.screens.GroupInfo.n_pinned_1', '{n} pinned message. Tap the pin in the chat to read it.'), $t('app.chat.screens.GroupInfo.n_pinned', '{n} pinned messages. Tap the pin in the chat to read them.'))}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><CBtn small title={$t("app.chat.screens.GroupInfo.got_it", "Got it")} onPress={done} /><CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.group_info", "Group info")} onPress={onOpenInfo} /></View>
     </CCard>
   );

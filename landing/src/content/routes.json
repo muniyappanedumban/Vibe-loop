@@ -264,6 +264,12 @@
     "index": true
   },
   {
+    "path": "/licences",
+    "title": "Free software in LoopVib",
+    "description": "The free software the LoopVib app and website are made with: every part, who wrote it and its licence.",
+    "index": true
+  },
+  {
     "path": "/about",
     "title": "About LoopVib",
     "description": "LoopVib is crafted in Dharmapuri, Tamil Nadu. Our mission, our story and our other apps.",

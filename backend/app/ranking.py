@@ -404,9 +404,10 @@ def diversify(ranked: list[M.Post], cfg: dict, upto: int | None = None) -> list[
         page = out[page_start:]
         per_author: dict[str, int] = {}
         for p in page: per_author[p.author_id] = per_author.get(p.author_id, 0) + 1
-        run_cat = page[-1].interest if page else None
+        tail = out if cfg.get("runOverPages") else page      # "Topic mixer" (OFF): the last post of a page and the first of the next are neighbours too
+        run_cat = tail[-1].interest if tail else None
         run = 0
-        for p in reversed(page):
+        for p in reversed(tail):
             if p.interest == run_cat: run += 1
             else: break
         pick = None

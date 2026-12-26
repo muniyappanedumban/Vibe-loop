@@ -32,7 +32,7 @@ def feed(db: Session, u: M.User, cfg: dict) -> dict:
     h = H.having(db, u, "feed-topic-mixer", "feed-fair-share-cap")
     if not h: return cfg
     cap = max(1, int(cfg["pageSize"]) * h.get("feed-fair-share-cap", 100) // 100)
-    return {**cfg, "maxSameCategoryRun": 1 if "feed-topic-mixer" in h else cfg["maxSameCategoryRun"], "maxPerAuthorPerPage": min(cap, cfg["maxPerAuthorPerPage"])}
+    return {**cfg, "maxSameCategoryRun": 1 if "feed-topic-mixer" in h else cfg["maxSameCategoryRun"], "maxPerAuthorPerPage": min(cap, cfg["maxPerAuthorPerPage"]), **({"runOverPages": True} if "feed-topic-mixer" in h else {})}
 
 def voice(db: Session, u: M.User, author: str, page: list, sort: str) -> tuple[list, str | None]:
     """(the page, the comment with its turn). Fresh, kind, more than a word, and from somebody with fewer than four comments in all. What the author pinned stays above it."""

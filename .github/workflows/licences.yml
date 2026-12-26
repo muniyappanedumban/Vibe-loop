@@ -4,7 +4,7 @@ name: Licences
 
 on:
   pull_request:
-    paths: ["**/package-lock.json", "backend/requirements.lock", "mobile/modules/*/android/build.gradle", ".github/quality/licences.py", ".github/workflows/licences.yml"]
+    paths: ["**/package-lock.json", "backend/requirements.lock", "mobile/modules/*/android/build.gradle", "landing/public/licences.txt", THIRD_PARTY_NOTICES, scripts/gen_third_party_notices.py, ".github/quality/licences.py", ".github/workflows/licences.yml"]
   workflow_dispatch:
 
 concurrency:

@@ -3,7 +3,7 @@
 dead_letter(db, source, ref, payload, error) stores one failed item. A handler per source retries it with backoff
 (1, 5, 30, 120, 720 minutes); after the last attempt it is marked dropped and stays visible to staff. Staff can list,
 retry now or drop (Admin, ops permission, audited). Wired today: push notifications that Expo refused or could not be
-reached for (not 'DeviceNotRegistered', which is permanent). Other sources register a handler in HANDLERS.
+reached for (not 'DeviceNotRegistered', which is permanent), and safety alerts by e-mail (security_push). Other sources register a handler in HANDLERS.
 The retry loop runs in the worker (`run_once` every minute through jobs.start, leader-locked)."""
 import time
 from typing import Callable, Literal
@@ -60,7 +60,11 @@ def _retry_push(p: dict) -> bool:
         with SessionLocal() as db: came_through(db, p["uid"], p.get("data") or {})
     return ok
 
-HANDLERS: dict[str, Callable[[dict], bool]] = {"push": _retry_push}
+def _retry_mail(p: dict):
+    from .security_push import retry_mail
+    return retry_mail(p)
+
+HANDLERS: dict[str, Callable[[dict], bool]] = {"push": _retry_push, "mail": _retry_mail}
 
 def _given_up(d: DeadLetter) -> None:
     """After the last try: a Safe Arrival alarm that reached nobody is never just silence. Its own session: this one holds the letters' rows."""

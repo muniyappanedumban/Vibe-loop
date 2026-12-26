@@ -25,12 +25,14 @@ def _posts(uid, texts):
         db.commit()
 
 # ---------------- memory
-def test_where_a_memory_came_from(client, riya, on):
+def test_where_a_memory_came_from(client, riya, on, monkeypatch):
     on("rji", "rjiChat"); say = lambda t: client.post("/rji/chat", headers=riya, json={"text": t}).json()["reply"]; mem = lambda: client.get("/rji/memory", headers=riya).json()
     say("remember my shop opens at 6 am"); client.post("/rji/memory", headers=riya, json={"text": "I sell coffee", "kind": "business"}); client.post("/rji/memory", headers=riya, json={"text": "Call me Riya", "by": "talk"})
     d = mem(); assert [x["by"] for x in d["items"]] == ["chat", "form", "talk"] and "guesses" not in d and "from" not in d
     assert client.post("/rji/memory", headers=riya, json={"text": "x", "by": "guess"}).status_code == 422      # nobody can write that RAJI guessed it
     i = d["items"][0]["id"]; r = client.patch(f"/rji/memory/{i}", headers=riya, json={"text": "My shop opens at 7 am"}).json()["items"][0]; assert r["editedAt"] >= r["at"] and r["by"] == "chat"
+    r = client.patch(f"/rji/memory/{i}", headers=riya, json={"text": "My shop opens at 7 am"}).json()["items"][0]; assert "used" not in r and "usedAt" not in r      # the fading memory is off: a correction, as before
+    monkeypatch.setattr("app.handy.shown", lambda db, u, x: x == "raji-memory-that-fades")
     k = client.patch(f"/rji/memory/{i}", headers=riya, json={"text": "My shop opens at 7 am"}).json()["items"][0]; assert k["used"] == 1 and k["usedAt"] >= k["at"] and k["editedAt"] == r["editedAt"]      # the same words again: "keep it", not a correction
 
 def test_a_guess_is_only_a_guess(client, riya, on):

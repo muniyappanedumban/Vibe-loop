@@ -33,6 +33,10 @@ def test_another_file_never_stays(monkeypatch, tmp_path, answer, why): fake(monk
 def test_a_host_that_lost_its_files_gets_them_again(monkeypatch, tmp_path):
     fake(monkeypatch, tmp_path, outside); monkeypatch.setattr(EP, "wanted", lambda db, p: p == "eye"); EP.sweep(None); assert EP.here("eye") and not EP.here("hands"); p = EP._path("eye", "vision.wasm"); assert gzip.open(f"{p}.gz").read() == BIG
 
+def test_the_page_may_talk_to_nobody_else():
+    # the free vision files try to send usage numbers to their maker: these rules stop it (seen in a browser, 26 Dec 2026)
+    assert "connect-src 'self' blob:;" in EYE.RULES and "script-src 'self' 'wasm-unsafe-eval';" in EYE.RULES and "default-src 'none'" in EYE.RULES
+
 def test_the_real_list_is_pinned():
     for name, _, files in EP.PACKS.values():
         for url, size, mark in files.values(): assert url.startswith("https://") and size > 1000 and re.fullmatch(r"[0-9a-f]{64}", mark) and "latest" not in url
