@@ -116,6 +116,6 @@ test('the phone vibrates only for the person who taps, and only if their own set
 });
 test('every word of the engines can be translated, and RAJI is never called AI', () => {
   const list = JSON.parse(src('../backend/app/i18n_packs/_app_strings.json')), said: Record<string, string> = {}; let n = 0;      // the list itself is filled before each push
-  for (const f of FILES) { const s = src(`src/engines/${f}`), k = s.match(/^const K = '([^']+)'/m)?.[1]; assert.doesNotMatch(s, f === 'Street.tsx' ? /RAJI AI/ : /RAJI AI|expo-location/, f); for (const m of s.matchAll(/(?<![\w$])\$t\(K \+ '(\w+)', '((?:[^'\\]|\\.)*)'/g)) { n++; const key = k + m[1], text = m[2].replace(/\\(.)/g, '$1'); assert.ok(k, f); assert.equal(said[key] ?? text, text, `${key}: two texts`); assert.equal(list[key] ?? text, text, `${key}: another text in the list`); said[key] = text; } assert.doesNotMatch(s, /<Text[^>]*>[A-Za-z][a-z]+ /, f); }
+  for (const f of FILES) { const s = src(`src/engines/${f}`), k = s.match(/^const K = '([^']+)'/m)?.[1]; assert.doesNotMatch(s, ['Street.tsx', 'Mist.tsx', 'Stars.tsx'].includes(f) ? /RAJI AI/ : /RAJI AI|expo-location/, f); for (const m of s.matchAll(/(?<![\w$])\$t\(K \+ '(\w+)', '((?:[^'\\]|\\.)*)'/g)) { n++; const key = k + m[1], text = m[2].replace(/\\(.)/g, '$1'); assert.ok(k, f); assert.equal(said[key] ?? text, text, `${key}: two texts`); assert.equal(list[key] ?? text, text, `${key}: another text in the list`); said[key] = text; } assert.doesNotMatch(s, /<Text[^>]*>[A-Za-z][a-z]+ /, f); }
   assert.ok(n > 90, String(n));
 });

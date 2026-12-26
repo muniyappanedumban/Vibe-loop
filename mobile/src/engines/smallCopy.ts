@@ -2,18 +2,8 @@
 import { Platform } from 'react-native';
 import { mostPoints } from './photoReader';
 import { middle } from './spinRules';
+import { turnOf } from './photoBytes';
 
-/** How far a JPEG must be turned to stand upright, in degrees: a camera often only writes it down (the note is in the first bytes). Pure (test/engines26f.test.ts). */
-export function turnOf(b: Uint8Array): 0 | 90 | 180 | 270 {
-  if (b.length < 14 || b[0] !== 0xff || b[1] !== 0xd8) return 0;
-  for (let p = 2; p + 10 < b.length && b[p] === 0xff && b[p + 1] !== 0xda; p += 2 + ((b[p + 2] << 8) | b[p + 3])) {
-    if (b[p + 1] !== 0xe1 || String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]) !== 'Exif') continue;
-    const t = p + 10, small = b[t] === 0x49, two = (o: number) => (small ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]), dir = t + (small ? two(t + 4) : two(t + 6)), n = two(dir);
-    for (let i = 0; i < n && dir + 14 + i * 12 <= b.length; i++) if (two(dir + 2 + i * 12) === 0x0112) return ({ 3: 180, 4: 180, 5: 90, 6: 90, 7: 270, 8: 270 } as Record<number, 90 | 180 | 270>)[two(dir + 10 + i * 12)] ?? 0;
-    return 0;
-  }
-  return 0;
-}
 const head = (uri: string): Uint8Array => { try { const { File, FileMode } = require('expo-file-system'), h = new File(uri).open(FileMode.ReadOnly); try { return h.readBytes(65536); } finally { h.close(); } } catch { return new Uint8Array(0); } };
 export const forget = (uri: string) => { if (Platform.OS === 'web') { try { URL.revokeObjectURL(uri); } catch { /* gone */ } return; } try { const { File } = require('expo-file-system'), f = new File(uri); if (f.exists) f.delete(); } catch { /* the phone clears its cache itself */ } };
 

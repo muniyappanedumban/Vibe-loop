@@ -5434,5 +5434,110 @@
   "category": "future",
   "place": "Admin",
   "status": "development"
+ },
+ "doodleSnap": {
+  "name": "Clean shapes and doodle stickers",
+  "purpose": "A circle or square drawn by hand becomes a clean one when the pen comes down again, and a doodle becomes a sticker for photos and chats. Worked out on the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "photoColours": {
+  "name": "Colours from a photo",
+  "purpose": "Pick a photo and its colours become your look: the app, chats, bubbles, profile, own page or ad. The words always stay readable. The photo never leaves the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "spinView": {
+  "name": "Turn it round",
+  "purpose": "A store takes 8 to 36 photos around a product, and the buyer turns it with a finger or by moving the phone. You decide which stores may and look at the photos first.",
+  "category": "future",
+  "place": "Shop",
+  "status": "development"
+ },
+ "liveSky": {
+  "name": "The sky as it is now",
+  "purpose": "The sun, moon, stars and rain of this hour and this place behind Home, My Day, trips and chats. Reckoned on the phone, and heat, rain or bad air come from your sky desk.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "exploreFog": {
+  "name": "My map in the mist",
+  "purpose": "The city map lies in mist and clears where the person has walked, with badges for streets and towns. The path stays on the phone and nobody else sees it.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "starMap": {
+  "name": "Star map",
+  "purpose": "Hold the phone up and see the names of the stars, planets and star pictures there, with their Indian names. Works without internet. The place stays on the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "spaceSaver": {
+  "name": "Make space on the phone",
+  "purpose": "Finds the same photo twice, blurred and dark photos, old screenshots and big videos, and the person chooses what goes. Nothing is deleted by itself and nothing is sent.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "calmSounds": {
+  "name": "Calm sounds",
+  "purpose": "Rain, sea, night, tanpura and more, mixed by the person and made on the phone, with a timer that fades out. No sound files and no internet.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "mathSteps": {
+  "name": "Maths in steps",
+  "purpose": "Type a sum or take a photo of it, and see every step with the reason. The person can try each step first. The answer is reckoned, never guessed.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "swaraTutor": {
+  "name": "Swara tutor",
+  "purpose": "Sing Sa Re Ga Ma and see on the phone whether each note is right, with lessons in eight ragas. The voice is not kept and not sent.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "deckShare": {
+  "name": "Shared study cards",
+  "purpose": "A set of study cards goes to a friend or, after your staff looked at it, to everybody. You choose whether only checked teachers may share with everybody.",
+  "category": "future",
+  "place": "Extras → Study",
+  "status": "development"
+ },
+ "soundAlert": {
+  "name": "Sound alerts for people who do not hear well",
+  "purpose": "While its page is open, the phone listens for a smoke alarm, a crying baby, a door bell or a horn and shows and shakes it. Nothing is recorded or sent. It is no safety device.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "lowSignal": {
+  "name": "Light mode on a weak signal",
+  "purpose": "On a weak network pictures come small, videos wait for a tap and uploads go in small pieces. It goes back by itself, and the person can always have it or never.",
+  "category": "future",
+  "place": "Extras",
+  "status": "development"
+ },
+ "pictureWords": {
+  "name": "Pictures in words",
+  "purpose": "A picture without a description says what is on it, in the person's language, for people who use a screen reader. People can say it is wrong, and the author can write their own.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "editedSigns": {
+  "name": "May be edited",
+  "purpose": "A picture that carries signs of an editing or picture-making tool gets a quiet note under the post. It is a hint, not a proof; the author can ask your staff to look.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
  }
 }

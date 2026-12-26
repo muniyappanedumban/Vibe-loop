@@ -6139,5 +6139,20 @@
   "whatIf": {"name": "What would this switch do?", "line": "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads."},
   "ifThen": {"name": "Rules in plain words", "line": "A rule without code: when something happens too often, tell staff or hold payouts. It is tested on the last 30 days first."},
   "refundSend": {"name": "Refunds from the admin panel", "line": "A button on the Refunds page sends a refund back through the payment company, after a second question. Off: staff send it by hand."},
-  "playBilling": {"name": "Google Play payment", "line": "People who have the app from the Play Store can pay for a plan with Google Play. Your own UPI stays first everywhere else."}
+  "playBilling": {"name": "Google Play payment", "line": "People who have the app from the Play Store can pay for a plan with Google Play. Your own UPI stays first everywhere else."},
+  "doodleSnap": {"name": "Clean shapes and doodle stickers", "line": "A circle or square drawn by hand becomes a clean one, and a doodle becomes a sticker. Worked out on the phone."},
+  "photoColours": {"name": "Colours from a photo", "line": "The colours of a photo become a person's look in the app, chats, profile or ad. The photo stays on the phone."},
+  "spinView": {"name": "Turn it round", "line": "A store takes 8 to 36 photos around a product and the buyer turns it. You choose the stores and check the photos first."},
+  "liveSky": {"name": "The sky as it is now", "line": "Sun, moon, stars and rain of this hour behind Home, My Day, trips and chats. Warnings come from your sky desk."},
+  "exploreFog": {"name": "My map in the mist", "line": "The city map lies in mist and clears where the person has walked. The path stays on the phone, nobody else sees it."},
+  "starMap": {"name": "Star map", "line": "Hold the phone up and see the names of stars and planets, also the Indian ones. Works without internet."},
+  "spaceSaver": {"name": "Make space on the phone", "line": "Finds double, blurred and dark photos, old screenshots and big videos. The person chooses what goes; nothing is sent."},
+  "calmSounds": {"name": "Calm sounds", "line": "Rain, sea, night, tanpura and more, mixed by the person, with a timer that fades out. Works without internet."},
+  "mathSteps": {"name": "Maths in steps", "line": "Type a sum or take a photo of it and see every step with the reason. The answer is reckoned, never guessed."},
+  "swaraTutor": {"name": "Swara tutor", "line": "Sing Sa Re Ga Ma and see whether each note is right, with lessons in eight ragas. The voice is not kept or sent."},
+  "deckShare": {"name": "Shared study cards", "line": "Study cards go to a friend or, after your staff looked, to everybody. You choose whether only checked teachers may."},
+  "soundAlert": {"name": "Sound alerts for people hard of hearing", "line": "While its page is open, the phone shows a smoke alarm, a crying baby or a door bell. Nothing is recorded. No safety device."},
+  "lowSignal": {"name": "Light mode on a weak signal", "line": "On a weak network pictures come small and videos wait for a tap. The person can always have it, or never."},
+  "pictureWords": {"name": "Pictures in words", "line": "Says what is on a picture for people who use a screen reader. People can say it is wrong, the author can write their own."},
+  "editedSigns": {"name": "May be edited", "line": "A picture with signs of an editing tool gets a quiet note. It is a hint, not a proof; the author can ask your staff."}
 }

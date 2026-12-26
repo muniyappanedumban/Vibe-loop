@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { add, areaOf, badges, BADGES, CELL, cellOf, clear, cornerOf, farthest, kept, km, readSeen, sumsOf, visit, type Seen } from '../src/engines/fog.ts';
 import { alike, apart, bytesOf, find, isBlurred, isDark, isShot, KINDS, marksOf, size, type Marks, type Shot } from '../src/engines/spaceRules.ts';
-import { choiceOf, levelOf, lightNow, Meter, pieceOf, widthOf } from '../src/engines/signal.ts';
+import { choiceOf, levelOf, lightNow, Meter, pieceOf, widthOf } from '../src/engines/signalRules.ts';
 import { degrees, eased, fault, frameAt, glide, mostOf, order, shown } from '../src/engines/spinRules.ts';
 const seeded = (s: number) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 const D = Date.UTC(2026, 11, 26), at = (lat: number, lon: number, min = 0, off = 20) => ({ lat, lon, ms: D + min * 60_000, off });

@@ -48,7 +48,7 @@ import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { KindNudge } from './src/components/KindNudge';
 import { LowBatteryHost } from './src/components/LowBattery';
 import { LightSignalHost } from './src/components/LightSignal';
-import { PictureWordsHost } from './src/engines/PictureWords';
+import { PictureWordsHost, PictureWords } from './src/engines/PictureWords';
 import { BlockedPost } from './src/components/BlockedPost';
 import { useConfig, loadConfig, navItems, limit, feature, t as $t } from './src/lib/config';
 import { pickTab, restoredTab, rememberTab, startRecovery, bootOk, READY_MS } from './src/lib/recovery';
@@ -202,6 +202,17 @@ import { FairDraw } from './src/engines/Draw';
 import { GameMaker } from './src/engines/Games';
 import { StreetIssues } from './src/engines/Street';
 import { TownWall } from './src/engines/Wall';
+import { CalmSounds } from './src/engines/Calm';
+import { MathSteps } from './src/engines/Maths';
+import { SwaraTutor } from './src/engines/Swara';
+import { SoundAlert } from './src/engines/SoundAlert';
+import { StudyDecks } from './src/engines/Decks';
+import { StarMap } from './src/engines/Stars';
+import { MakeSpace } from './src/engines/Space';
+import { PhotoColours } from './src/engines/Colours';
+import { SpinMake } from './src/engines/Spin';
+import { MistMap } from './src/engines/Mist';
+import { EditedSigns } from './src/engines/EditedSigns';
 import { CrossPost, CrossInbox, CreditAsks, ShopWords, WaButton, PostTimes } from './src/ideas/Post';
 import { GroupPlan } from './src/ideas/GroupPlan';
 import { VoiceMode } from './src/ideas/VoiceMode';
@@ -262,7 +273,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   LearnRouteHome, LearnRouteList, LearnRouteDetail,      // R186 Learn Route (learnRoute + learnRouteMobile, OFF; the server decides)
   AdsMore: adsScreens.AdsMore, AdsCreatives: adsScreens.AdsCreatives, AdsReports: adsScreens.AdsReports, AdsLibrary: adsScreens.AdsLibrary, AdsAi: adsScreens.AdsAi, AdsLearn: adsScreens.AdsLearn, AdsNotifications: adsScreens.AdsNotifications,
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
-  KolamMaker: needs('kolamMaker', KolamMaker), BeatMaker: needs('beatMaker', BeatMaker), FairDraw: needs('fairDraw', FairDraw), GameMaker: needs('gameMaker', GameMaker), StreetIssues: needs('streetIssues', StreetIssues), TownWall: needs('townWall', TownWall), TownAsk: needs('askTown', TownAsk), NearNow: needs('nearNow', NearNow), CartHere: needs('cartHere', CartHere), AreaCuts: needs('areaCuts', AreaCuts), BloodHelp: needs('bloodHelp', BloodHelp), GroupPlan: needs('chatPlan', GroupPlan), ElderCare: needs('elderCare', ElderCare), StoryBook: needs('storyBook', StoryBook), SkillPairs: needs('skillPairs', SkillPairs), CapsulePair: needs('capsulePair', CapsulePair), CrossPost: needs('crossPost', CrossPost), CrossInbox: needs('crossInbox', CrossInbox), CreditAsks: needs('creditRepost', CreditAsks), ShopWords: needs('shopWords', ShopWords), WaButton: needs('waTaps', WaButton), PostTimes: needs('bestTime', PostTimes), VoiceMode: needs('voiceMode', VoiceMode),   // owner 26 Dec: 21 new features (each OFF)
+  KolamMaker: needs('kolamMaker', KolamMaker), BeatMaker: needs('beatMaker', BeatMaker), FairDraw: needs('fairDraw', FairDraw), GameMaker: needs('gameMaker', GameMaker), StreetIssues: needs('streetIssues', StreetIssues), TownWall: needs('townWall', TownWall), CalmSounds: needs('calmSounds', CalmSounds), MathSteps: needs('mathSteps', MathSteps), SwaraTutor: needs('swaraTutor', SwaraTutor), SoundAlert: needs('soundAlert', SoundAlert), StudyDecks: needs('deckShare', StudyDecks), StarMap: needs('starMap', StarMap), MakeSpace: needs('spaceSaver', MakeSpace), PhotoColours: needs('photoColours', PhotoColours), SpinMake: needs('spinView', SpinMake), MistMap: needs('exploreFog', MistMap), EditedSigns: needs('editedSigns', EditedSigns), PictureWords: needs('pictureWords', PictureWords), TownAsk: needs('askTown', TownAsk), NearNow: needs('nearNow', NearNow), CartHere: needs('cartHere', CartHere), AreaCuts: needs('areaCuts', AreaCuts), BloodHelp: needs('bloodHelp', BloodHelp), GroupPlan: needs('chatPlan', GroupPlan), ElderCare: needs('elderCare', ElderCare), StoryBook: needs('storyBook', StoryBook), SkillPairs: needs('skillPairs', SkillPairs), CapsulePair: needs('capsulePair', CapsulePair), CrossPost: needs('crossPost', CrossPost), CrossInbox: needs('crossInbox', CrossInbox), CreditAsks: needs('creditRepost', CreditAsks), ShopWords: needs('shopWords', ShopWords), WaButton: needs('waTaps', WaButton), PostTimes: needs('bestTime', PostTimes), VoiceMode: needs('voiceMode', VoiceMode),   // owner 26 Dec: 21 new features (each OFF)
   ProfessionDocs: needs('professionPlans', ProfessionDocs),   // audit #37 (professionPlans + trust, OFF)
   PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
   PastAnnouncements: needs('pastAnnouncements', PastAnnouncements), SendFeedback: needs('feedbackAnytime', SendFeedback),   // 26 Dec UX gaps 10 and 12 (both OFF)
