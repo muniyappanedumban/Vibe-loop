@@ -156,12 +156,12 @@ export function Devices({ navigation }: any) {
   };
   const out = async (s: Ses) => {
     setBusy(true);
-    try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); return; } show(`Signed out ${s.device}`); reload(); }
+    try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); return; } show($t('app.screens.Security.signed_out_one', 'Signed out {device}').replace('{device}', () => s.device)); reload(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const trust = async (s: Ses) => { setBusy(true); try { await call('PUT', `/me/sessions/${s.id}/trust`, { trusted: !s.trusted }); show(s.trusted ? $t("app.screens.Security.not_trusted_now", "No longer trusted") : $t("app.screens.Security.trusted_now", "Trusted: it stays signed in when you sign out the others")); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const strangers = async () => { setBusy(true); try { const r = await call<{ revoked: number }>('POST', '/me/sessions/revoke-untrusted'); show($t("app.screens.Security.strangers_out", "Signed out: {n}").replace('{n}', String(r.revoked))); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show(r.revoked === 1 ? 'Signed out 1 other device' : `Signed out ${r.revoked} other devices`); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show($t("app.screens.Security.strangers_out", "Signed out: {n}").replace('{n}', String(r.revoked))); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
@@ -169,7 +169,7 @@ export function Devices({ navigation }: any) {
         {handoffOn ? <Btn kind="ghost" icon="send" title={$t("app.screens.Security.send_to_my_devices", "Send text or a file to my devices")} onPress={() => navigation.navigate('SendToDevices')} /> : null}
         {!d ? <Loading err={err} retry={reload} /> : (<>
           <Card>
-            {d.items.map(s => <Leaving key={s.id} going={going.has(s.id)}><Row icon={s.current ? 'check' : 'layers'} tint={s.current ? noGreen('#0D795C') : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
+            {d.items.map(s => <Leaving key={s.id} going={going.has(s.id)}><Row icon={s.current ? 'check' : 'layers'} tint={s.current ? noGreen('#0D795C') : C.violet} title={s.device} sub={[s.current ? $t("app.screens.Security.this_one", "this device") : '', $t('app.screens.Security.last_active', 'active {when}').replace('{when}', ago(s.lastSeen)), $t('app.screens.Security.since', 'signed in {when}').replace('{when}', ago(s.createdAt)), s.ip ?? ''].filter(Boolean).join(' · ')}
               right={<View style={{ flexDirection: skylineOn() && namesOn ? 'column' : 'row', gap: 6 }}>{namesOn ? <Btn small kind="ghost" title={$t("app.screens.Security.rename_device", "Name")} disabled={busy} onPress={() => setNaming({ id: s.id, name: s.device })} /> : null}<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => { if (going.has(s.id)) return; if (s.current) out(s); else leave(s.id, () => out(s)); }} /></View>} /></Leaving>)}
             {!d.items.length ? <><EmptyArt k="both.r132_screen_login_security_empty_art" icon="lock" /><Text style={T.small}>{$t("app.screens.Security.no_active_devices", "No active devices.")}</Text></> : null}
           </Card>
