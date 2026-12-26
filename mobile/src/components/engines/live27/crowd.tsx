@@ -29,9 +29,9 @@ function Door({ k, title, children }: { k: LiveKey; title: string; children: () 
 }
 /** Pictures as text for the page. A picture that can't be opened is left out, with its place in the list. */
 function usePictures(urls: string[], side: number): { got: { i: number; s: string }[] | null; again: () => void } {
-  const [got, setGot] = useState<{ i: number; s: string }[] | null>(null), [n, setN] = useState(0); const key = urls.join('\n');
-  useEffect(() => { let on = true; setGot(null); (async () => { const all: { i: number; s: string }[] = []; for (let i = 0; i < urls.length && on; i += 4) (await Promise.allSettled(urls.slice(i, i + 4).map(u => small(u, side)))).forEach((q, k) => { if (q.status === 'fulfilled') all.push({ i: i + k, s: q.value }); }); if (on) setGot(all); })(); return () => { on = false; }; }, [key, side, n]);
-  return { got, again: () => setN(x => x + 1) };
+  const [got, setGot] = useState<{ key: string; list: { i: number; s: string }[] } | null>(null), [n, setN] = useState(0); const key = urls.join('\n');
+  useEffect(() => { let on = true; setGot(null); (async () => { const all: { i: number; s: string }[] = []; for (let i = 0; i < urls.length && on; i += 4) (await Promise.allSettled(urls.slice(i, i + 4).map(u => small(u, side)))).forEach((q, k) => { if (q.status === 'fulfilled') all.push({ i: i + k, s: q.value }); }); if (on) setGot({ key, list: all }); })(); return () => { on = false; }; }, [key, side, n]);
+  return { got: got && got.key === key ? got.list : null, again: () => setN(x => x + 1) };      // never the pictures of another list: the names would not fit them
 }
 
 // ---------------- pages ----------------
@@ -58,18 +58,22 @@ export function TownRadar({ tid, navigation }: { tid: string; navigation: any })
 }
 /** Trends of the person's own state, as weather. */
 function TrendStorm({ navigation }: any) {
-  const { d, err, again } = useOnce<{ tags?: { key: string; viewers?: number | null }[] }>('/trends/regional?hours=48'); if (err) return <Failed text={err} again={again} />; if (!d) return <ListLoading />;
+  const { d, err, again } = useOnce<{ state?: string | null; tags?: { key: string; viewers?: number | null }[] }>('/trends/regional?hours=48'); if (err) return <Failed text={err} again={again} />; if (!d) return <ListLoading />;
   const tags = stormsOf(d.tags ?? []), open = (t: unknown) => navigation.navigate('Search', { q: String(t) });
-  if (!tags.length) return <View style={{ gap: S.sm }}><Text style={T.small}>{$t(K + 'no_trends', 'Nothing is big enough near you yet. Posts with a # can become the first storm.')}</Text><Btn title={$t(K + 'new_post', 'New post')} icon="plus" onPress={() => navigation.navigate('NewPost')} /></View>;
-  return <View style={{ gap: S.md }}><LivePhoto engine="trendStorm" navigation={navigation} real={{ data: { tags }, look: true }} onAct={(a, v) => { if (a === 'open') open(v); }} /><Note s={$t(K + 'trend_note', 'The size is how many people near you saw posts with it in the last two days.')} />{tags.map(t => <Row key={t.name} icon="hash" title={t.name} sub={t.n === null ? undefined : $t(K + 'saw', '{n} people saw posts about it').replace('{n}', String(t.n))} onPress={() => open(t.name)} />)}</View>;
+  if (!tags.length) return <View style={{ gap: S.sm }}><Text style={T.small}>{d.state ? $t(K + 'no_trends', 'Nothing is big enough near you yet. Posts with a # can become the first storm.') : $t(K + 'no_trends_all', 'Nothing is big enough yet. Posts with a # can become the first storm.')}</Text><Btn title={$t(K + 'new_post', 'New post')} icon="plus" onPress={() => navigation.navigate('NewPost')} /></View>;
+  return <View style={{ gap: S.md }}><LivePhoto engine="trendStorm" navigation={navigation} real={{ data: { tags }, look: true }} onAct={(a, v) => { if (a === 'open') open(v); }} /><Note s={d.state ? $t(K + 'trend_note', 'The size is how many people near you saw posts with it in the last two days.') : $t(K + 'trend_all', 'This is from all of LoopVib. Set your state in your profile to see what is big near you.')} />{tags.map(t => <Row key={t.name} icon="hash" title={t.name} sub={t.n === null ? undefined : $t(K + 'saw', '{n} people saw posts about it').replace('{n}', String(t.n))} onPress={() => open(t.name)} />)}</View>;
 }
 /** The day as moving words: unread messages as the badges count them, reminders of the day brief, trends. A part that is switched off is left out. */
 function DayInSixty({ navigation }: any) {
-  const glow = useInboxUnread('glow'), hush = useInboxUnread('hush'); const [f, setF] = useState<{ due: number; overdue: number; tags: string[] } | null>(null);
-  useEffect(() => { let on = true; Promise.allSettled([call<any>('GET', '/rji/brief'), call<any>('GET', '/trends/regional?hours=24')]).then(([a, b]) => { if (!on) return; const x = a.status === 'fulfilled' ? a.value : null, late = Number(x?.tasksOverdue) || 0; setF({ overdue: late, due: Math.max(0, (Number(x?.tasksDueToday) || 0) - late), tags: b.status === 'fulfilled' ? stormsOf(b.value?.tags ?? []).map(t => t.name) : [] }); }); return () => { on = false; }; }, []);
+  const glow = useInboxUnread('glow'), hush = useInboxUnread('hush'); const [f, setF] = useState<{ due: number; overdue: number; tags: string[]; near: boolean } | null>(null), [bad, setBad] = useState(''), [turn, setTurn] = useState(0);
+  useEffect(() => { let on = true; Promise.allSettled([call<any>('GET', '/rji/brief'), call<any>('GET', '/trends/regional?hours=24')]).then(([a, b]) => { if (!on) return;
+    // 403 and 404: that part is switched off. Anything else: it is not known, so nothing is said about the day
+    const no = [a, b].find(q => q.status === 'rejected' && ![403, 404].includes((q as PromiseRejectedResult).reason?.status)) as PromiseRejectedResult | undefined; if (no) { setBad(no.reason?.message || $t(K + 'no_read', 'Your day could not be read. Check your connection.')); return; }
+    const x = a.status === 'fulfilled' ? a.value : null, late = Number(x?.tasksOverdue) || 0; setF({ overdue: late, due: Math.max(0, (Number(x?.tasksDueToday) || 0) - late), tags: b.status === 'fulfilled' ? stormsOf(b.value?.tags ?? []).map(t => t.name) : [], near: b.status === 'fulfilled' && !!b.value?.state }); }); return () => { on = false; }; }, [turn]);
+  if (bad) return <Failed text={bad} again={() => { setBad(''); setTurn(n => n + 1); }} />;
   if (!f) return <ListLoading />;
-  const beats = beatsOf({ day: date(Date.now()), unread: glow + hush, ...f }, { today: $t(K + 'b_today', 'TODAY'), unread: $t(K + 'b_unread', '{n} messages you have not read'), due: $t(K + 'b_due', '{n} reminders still to come today'), overdue: $t(K + 'b_late', '{n} reminders are late'), near: $t(K + 'b_near', 'What people near you look at'), bye: $t(K + 'b_bye', 'THAT IS ALL') });
-  return beats ? <LivePhoto engine="dayInSixty" navigation={navigation} real={{ data: { beats }, look: true }} /> : <View style={{ gap: S.sm }}><Text style={T.small}>{$t(K + 'no_day', 'Nothing waits for you today, and nothing is big near you. Enjoy the quiet.')}</Text><Btn title={$t(K + 'explore', 'Look around')} icon="search" onPress={() => navigation.navigate('Search')} /></View>;
+  const beats = beatsOf({ day: date(Date.now()), unread: glow + hush, ...f }, { today: $t(K + 'b_today', 'TODAY'), unread: $t(K + 'b_unread', '{n} messages you have not read'), due: $t(K + 'b_due', '{n} reminders still to come today'), overdue: $t(K + 'b_late', '{n} reminders are late'), near: f.near ? $t(K + 'b_near', 'What people near you look at') : $t(K + 'b_all', 'What people look at now'), bye: $t(K + 'b_bye', 'THAT IS ALL') });
+  return beats ? <LivePhoto engine="dayInSixty" navigation={navigation} real={{ data: { beats }, look: true }} /> : <View style={{ gap: S.sm }}><Text style={T.small}>{f.near ? $t(K + 'no_day', 'Nothing waits for you today, and nothing is big near you. Enjoy the quiet.') : $t(K + 'no_day_all', 'Nothing waits for you today. Enjoy the quiet.')}</Text><Btn title={$t(K + 'explore', 'Look around')} icon="search" onPress={() => navigation.navigate('Search')} /></View>;
 }
 const words = (engine: LiveKey) => ({ navigation }: any) => <LivePhoto engine={engine} navigation={navigation} />;
 const CrowdLights = words('crowdLights'), ThirdUmpire = words('thirdUmpire'), NextBall = words('nextBall');
@@ -113,8 +117,8 @@ export function BlindDoor({ queue, vote }: { queue: Seen[]; vote: (id: string) =
   return <Door k="blindPick" title={$t(K + 'door_blind', 'Pick without looking')}>{() => <LivePhoto engine="blindPick" navigation={null} real={{ data: { items }, look: true }} onAct={(a, v) => { if (a === 'vote') vote(String(v)); }} />}</Door>;
 }
 export function FloorDoor({ duel }: { duel: Parameters<typeof floorOf>[0] }) { return <Door k="mindFloor" title={$t(K + 'door_floor', 'See it on the floor')}>{() => <LivePhoto engine="mindFloor" navigation={null} real={{ data: floorOf(duel), look: true }} />}</Door>; }
-export function GalaxyDoor({ items, author }: { items: Parameters<typeof starsOf>[0]; author?: string }) {
-  return items.length < 2 ? null : <Door k="replyGalaxy" title={$t(K + 'door_galaxy', 'See the comments as a galaxy')}>{() => <LivePhoto engine="replyGalaxy" navigation={null} real={{ data: { by: author ?? '', replies: starsOf(items, $t(K + 'someone', 'Someone')) }, look: true }} />}</Door>;
+export function GalaxyDoor({ items, author, words }: { items: Parameters<typeof starsOf>[0]; author?: string; /** what the list itself shows of a comment: a folded one stays folded */ words: (c: any) => string }) {
+  return items.length < 2 ? null : <Door k="replyGalaxy" title={$t(K + 'door_galaxy', 'See the comments as a galaxy')}>{() => <LivePhoto engine="replyGalaxy" navigation={null} real={{ data: { by: author ?? '', replies: starsOf(items.map(c => ({ ...c, text: words(c) })), $t(K + 'someone', 'Someone')) }, look: true }} />}</Door>;
 }
 
 type P = any;
@@ -131,10 +135,13 @@ function WithPicture({ p, side = 540, children }: { p: P; side?: number; childre
 }
 /** On the page of one post, under its poll: the lens, the two captions, the tanks. */
 export function PostDoors({ p, author, vote }: { p: P; author?: string; vote: (i: number) => void }) {
-  const clash = useSwitch('captionClash'), q = p.poll, open = !!q && (q.myVote === null || q.myVote === undefined) && !p.scheduled, two = !!q && q.options?.length === 2 && !!pictureOf(p), d = q ? pollOf(q.q, q.options, q.myVote, open, true) : null, facts = factsOf(p);
+  const clash = useSwitch('captionClash'), liquid = useSwitch('liquidVote'), lens = useSwitch('contextLens'), q = p.poll;
+  const seen = !!q && !(q.quiz && q.right === undefined) && !(p.audience === 'chosen' && !p.mine);      // a quiz before my answer, and a post for chosen people: the server keeps the counts back
+  const open = !!q && (q.myVote === null || q.myVote === undefined) && !p.scheduled, two = !!q && q.options?.length === 2 && !!pictureOf(p), d = q ? pollOf(q.q, q.options, q.myVote, open, seen) : null, facts = factsOf(p);
+  if (!((two && clash && d) || (liquid && d) || (lens && facts.length > 1))) return null;      // all OFF: not even a gap
   return <View style={{ marginHorizontal: S.md, marginTop: S.sm }}>
     {two && clash && d ? <Door k="captionClash" title={$t(K + 'door_clash', 'Throw light at one of the two')}>{() => <WithPicture p={p}>{album => <LivePhoto engine="captionClash" navigation={null} real={{ data: d, album, look: true }} onAct={(a, v) => { if (a === 'vote' && open) vote(Number(v)); }} />}</WithPicture>}</Door> : null}
-    {q ? <LiquidDoor q={q.q} options={q.options} mine={q.myVote} open={open} shown vote={vote} /> : null}
+    {q ? <LiquidDoor q={q.q} options={q.options} mine={q.myVote} open={open} shown={seen} vote={vote} /> : null}
     {facts.length > 1 ? <Door k="contextLens" title={$t(K + 'door_lens', 'Look closer at this post')}>{() => <View style={{ gap: S.sm }}><WithPicture p={p}>{album => <LivePhoto engine="contextLens" navigation={null} real={{ data: { by: author ?? '', cap: String(p.text ?? '').slice(0, 200), facts }, album, look: true }} />}</WithPicture>{facts.map(f => <Text key={f.k} style={T.small}>{f.k}: {f.v}</Text>)}</View>}</Door> : null}
   </View>;
 }
@@ -142,8 +149,10 @@ export function PostDoors({ p, author, vote }: { p: P; author?: string; vote: (i
 type Person = { id: string; name: string; avatar?: string | null };
 /** A group's own page: the city of its messages on this phone, and the one picture made of its members' profile pictures. */
 export function GroupDoors({ cid, members }: { cid: string; members: Person[] }) {
-  const sky = useSwitch('groupSkyline');
-  return <>{sky ? <Skyline cid={cid} members={members} /> : null}<Door k="groupMosaic" title={$t(K + 'door_mosaic', 'The group as one picture')}>{() => <Mosaic members={members} />}</Door></>;
+  const sky = useSwitch('groupSkyline'), me = useSession(s => s.accounts.find(a => a.id === s.activeId)), pr = useChat(s => s.profile);
+  // the server lists the others only: the person who looks belongs to the group too
+  const all = useMemo(() => (me && !members.some(m => m.id === me.id) ? [{ id: me.id, name: pr?.name || me.name, avatar: pr?.avatar_chat || pr?.avatar_social || null }, ...members] : members), [members, me, pr]);
+  return <>{sky ? <Skyline cid={cid} members={all} /> : null}<Door k="groupMosaic" title={$t(K + 'door_mosaic', 'The group as one picture')}>{() => <Mosaic members={all} />}</Door></>;
 }
 function Skyline({ cid, members }: { cid: string; members: Person[] }) {
   const msgs = useChat(s => s.msgs[cid]), me = useSession(s => s.activeId); const people = useMemo(() => towersOf(members, (msgs ?? []) as any, me, Date.now()), [members, msgs, me]);
