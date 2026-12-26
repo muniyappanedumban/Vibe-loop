@@ -30,7 +30,7 @@ def _the_shop(client, admin, monkeypatch):
     from app import legal_settings as LS, models as M, models_shop as S, shop_pay as SP
     from app.cache import cache; from app.config_resolver import BASE
     from app.models_shop_drivers import ShopJob
-    for k in ("shop", "shopWallet", "shopDrivers", "shopSettle"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("shop", "shopWallet", "shopDrivers", "shopSettle", "cancelRules", "lift", "rideFares"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear(); monkeypatch.setattr(LS, "business_name", lambda db: "Gate Calls Pvt Ltd")
     r = client.put("/admin/company/account", headers=admin, json={"holder": "Gate Calls Pvt Ltd", "bank": "Sample Bank", "number": "998877665544", "again": "998877665544", "ifsc": "ABCD0123456", "reason": "gate calls"}); assert r.status_code == 202, r.text      # always a second person
     with SessionLocal() as db:
@@ -40,7 +40,7 @@ def _the_shop(client, admin, monkeypatch):
         line = SP.wallet(db, "u3", "driver")[-1]["key"]
     try:
         for desk, rid, action, v in (("fees", "new", "add", {"kind": "checking", "amount": 5000}), ("banner-prices", "new", "add", {"unit": "day", "amount": 10000}), ("wallets", "driver:u3", "back", {"line": line, "amount": 100}), ("wallets", "driver:usr_gatewallet", "sent", {"ref": "UTR-GATE"}), ("to-stores", sid, "sent", {"ref": "UTR-GATE"}), ("to-stores", sid, "back", {"ref": "UTR-GATE"}), ("to-stores", sid, "fix", {"way": "more", "amount": 100}), ("to-drivers", "u3", "sent", {"ref": "UTR-GATE"}), ("to-drivers", "u3", "cash", {"ref": "SLIP-GATE", "amount": 100}),
-                                     ("cash-back", pid, "paid", {"which": "gate", "amount": 50, "by": "loopvib", "how": "cash", "day": SP.PA.dt.datetime.now(SP.PA.IST).date().isoformat()}), ("lift-prices", "bike|TN", "price", {"start": 1000, "least": 100, "most": 900}), ("lift-prices", "bike|TN", "same", {})):
+                                     ("cash-back", pid, "paid", {"which": "gate", "amount": 50, "by": "loopvib", "how": "cash", "day": SP.PA.dt.datetime.now(SP.PA.IST).date().isoformat()}), ("lift-prices", "bike|TN", "price", {"start": 1000, "least": 100, "most": 900}), ("lift-prices", "bike|TN", "same", {}), ("ride-fares", "bike|TN", "price", {"floor": 5000}), ("ride-fares", "bike|TN", "same", {}), ("cancel-rules", "new", "add", {"kind": "food", "place": "IN", "backBps": 5000}), ("cancel-rules", "food~IN", "end", {})):
             r = client.post(f"/admin/shop/desks/{desk}/{rid}", headers=admin, json={"action": action, "reason": "gate calls", "values": v}); assert r.status_code in (200, 202), (desk, r.text)
     finally:
         with SessionLocal() as db:

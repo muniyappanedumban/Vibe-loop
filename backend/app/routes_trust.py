@@ -152,7 +152,7 @@ PURGE_KEEP = {
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
 DETACH = {("travel_requests", "user_id"): None,      # mobility.erase empties the words; the business keeps its day
-          ("store_waits", "user_id"): None, ("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
+          ("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
           ("lift_orders", "person_id"): None, ("lift_orders", "driver_id"): None, ("lift_fees", "who_id"): None, ("lift_tips", "person_id"): None, ("lift_tips", "driver_id"): None, ("lift_stars", "by_id"): None,      # money records and the other side's history stay without the person
           ("shop_jobs", "sender_id"): None, ("shop_jobs", "buyer_id"): None, ("shop_jobs", "driver_id"): None,
           ("special_days", "by_id"): None, ("pantry_moves", "by_id"): None, ("supplier_papers", "by_id"): None,      # the store's days, stock and supplier papers are the store's: only who typed them goes

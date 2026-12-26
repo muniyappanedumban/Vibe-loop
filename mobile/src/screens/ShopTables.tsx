@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { onceKey } from '../lib/shopPrintRules';
@@ -40,7 +41,7 @@ function Plan({ tables, picked, word, onPick, onPlace }: { tables: Drawn[]; pick
   return <Pressable accessible={false} onLayout={e => setW(e.nativeEvent.layout.width)} onPress={e => { if (onPlace && w) onPlace((e.nativeEvent.locationX / w) * 100, (e.nativeEvent.locationY / w) * 100); }} style={{ width: '100%', maxWidth: 560, aspectRatio: 1, borderRadius: R.lg, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, marginBottom: S.md, overflow: 'hidden' }}>
     {tables.map((t, i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${fill($t(K + 'table_n', 'Table {n}'), { n: t.no })}, ${word(i)}`} accessibilityState={{ selected: i === picked }} onPress={() => onPick(i)}
       style={{ position: 'absolute', left: `${t.x}%`, top: `${t.y}%`, width: `${t.w}%`, height: `${t.h}%`, borderRadius: R.md, borderWidth: i === picked ? 3 : 1, borderColor: i === picked ? C.violet : C.line, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={[T.small, { fontWeight: '700' }]} numberOfLines={1}>{t.no}</Text><Text style={T.small} numberOfLines={1}>{word(i)}</Text></Pressable>)}
+      <Text style={[T.small, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit>{t.no}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit>{word(i)}</Text></Pressable>)}
   </Pressable>;
 }
 function Floors({ all, floor, onFloor }: { all: string[]; floor: string; onFloor: (f: string) => void }) { return all.length > 1 ? <Wrap>{all.map(f => <Chip key={f} label={floorWord(f)} active={f === floor} onPress={() => onFloor(f)} />)}</Wrap> : null; }
@@ -82,7 +83,7 @@ function Draw({ sid }: { sid: string }) {
   const save = () => run(async () => { const r = await call<Drawing>('PUT', url, { was: mark, tables: ts.map(x => ({ ...x, no: x.no.trim(), joins: x.joins.map(j => j.trim()) })) }); take(r); show(r.noTable ? fill($t(K + 'saved_n', 'Saved. {n} bookings have no table yet'), { n: r.noTable }) : $t(K + 'saved', 'Saved')); });
   const step = (name: string, v: Partial<Drawn>) => <Btn small kind="ghost" title={name} onPress={() => put(v)} />;
   return <><Floors all={floors} floor={floor} onFloor={f => { setFloor(f); setAt(null); }} />
-    {may ? <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field label={$t(K + 'new_floor', 'Another floor or hall')} value={more} maxLength={40} onChangeText={setMore} /></View><Btn small kind="ghost" title={$t(K + 'add_floor', 'Open')} disabled={!more.trim()} onPress={() => { setFloor(more.trim()); setMore(''); setAt(null); }} style={{ marginBottom: S.md }} /></View> : null}
+    {may ? <FieldRow style={{ gap: S.sm }}><Field label={$t(K + 'new_floor', 'Another floor or hall')} value={more} maxLength={40} onChangeText={setMore} /><Btn small kind="ghost" title={$t(K + 'add_floor', 'Open')} disabled={!more.trim()} onPress={() => { setFloor(more.trim()); setMore(''); setAt(null); }} /></FieldRow> : null}
     {may ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'how', 'Tap a table to change it. Then tap an empty place to put it there.')}</Text> : null}
     <Plan tables={here} picked={at === null ? null : idx.indexOf(at)} word={i => peopleWord(here[i].seats)} onPick={i => setAt(idx[i])} onPlace={may && t ? (x, y) => put({ x: x - t.w / 2, y: y - t.h / 2 }) : undefined} />
     {may && ts.length < 300 ? <Btn small icon="plus" kind="ghost" title={$t(K + 'add', 'Add a table')} style={{ alignSelf: 'flex-start', marginBottom: S.md }} onPress={() => { setTs([...ts, fresh(ts, floor)]); setAt(ts.length); }} /> : null}
