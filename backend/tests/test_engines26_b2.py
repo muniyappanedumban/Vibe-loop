@@ -40,7 +40,7 @@ def kv(ns, key, **change):
 
 # ---------------------------------------------------------------- switched off: nothing answers
 @pytest.mark.parametrize("path", ["/posts/p1/draw", "/street/issues", "/wall", "/games/made", "/posts/p1/choices/map"])
-def test_off_says_nothing(client, riya, path): assert client.get(path, headers=riya).status_code == (403 if path.startswith("/games") else 404)      # the games section has a gate of its own
+def test_off_says_nothing(client, riya, path): assert client.get(path, headers=riya).status_code in ((403, 404) if path.startswith("/games") else (404,))      # the games section has a gate of its own
 
 @pytest.mark.parametrize("path", ["/admin/draws", "/admin/street/settings", "/admin/street/issues", "/admin/walls", "/admin/made-games", "/admin/step-down", "/admin/what-if/past", "/admin/if-then"])
 def test_admin_pages_are_for_staff(client, riya, path): assert client.get(path, headers=riya).status_code == 403

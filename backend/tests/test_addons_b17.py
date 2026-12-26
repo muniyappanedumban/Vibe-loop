@@ -40,7 +40,7 @@ def test_silent_check(client, riya, admin):
     assert client.post("/addons/b17/silent", headers=riya, json={"to": "u3"}).status_code == 429
     s = client.get("/admin/addons/b17/silent/stats", headers=admin).json(); assert s["asked"] == 1 and s["need_help"] == 1
     assert client.get("/admin/addons/b17/silent/stats", headers=riya).status_code == 403
-    off(client, admin, "silentCheck"); assert client.get("/addons/b17/silent", headers=riya).status_code == 403
+    off(client, admin, "silentCheck"); assert client.get("/addons/b17/silent", headers=outsider).status_code == 403 and client.get("/addons/b17/silent", headers=riya).status_code == 200      # whoever was called for help today still finds the call
     gone = client.delete(f"/addons/b17/silent/{c['id']}", headers=riya); assert gone.status_code == 403
     assert client.put("/addons/b17/silent/helpers", headers=o, json={"ids": []}).status_code == 403
 
