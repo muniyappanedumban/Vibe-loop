@@ -1,5 +1,6 @@
 // R169 §4/5.2/7 Glow Business (server: backend/app/glow_business.py): the business's own 20 Glow settings, its community, and the plan tiers.
 // Glow only: the Hush Business settings are separate and never change with these.
+import { PrintBand } from '../components/MoneyTop';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -31,7 +32,7 @@ export function GlowBusiness() {
         {noTowns || !towns ? <LoadState loading={!noTowns} err={noTowns} onRetry={load} /> : towns.length ? towns.map(t => <Row key={t.id} icon="users" title={t.name} right={community === t.id ? <Tag label={$t('app.screens.GlowBusiness.shown', 'Shown')} /> : undefined} onPress={() => pick(community === t.id ? null : t.id)} />)
           : <Text style={T.small}>{$t('app.screens.GlowBusiness.no_towns', 'You don’t run a Town yet.')}</Text>}</Card></Section>
     </>}
-    {tiers && tiers.length ? <Section title={$t('app.screens.GlowBusiness.plans', 'Business plans')}>{tiers.map(t => <Card key={t.tier} style={{ marginBottom: S.sm }}>
+    {tiers && tiers.length ? <Section title={$t('app.screens.GlowBusiness.plans', 'Business plans')}>{tiers.map(t => <Card key={t.tier} style={{ marginBottom: S.sm }}><PrintBand who={t.name} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={T.h3}>{t.name}</Text><Tag label={t.plan ? (t.plan.price ? rupees(t.plan.price.amount) : $t('app.screens.GlowBusiness.free', 'Free')) : $t('app.screens.GlowBusiness.not_offered', 'Not offered yet')} /></View>
       <Text style={T.small}>{t.includes}</Text></Card>)}</Section> : null}
   </Screen>{toast}</View>;

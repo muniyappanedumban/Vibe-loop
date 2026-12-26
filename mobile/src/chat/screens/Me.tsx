@@ -16,6 +16,7 @@ import { date } from '../../lib/locale';
 import { R, S } from '../../theme/tokens';
 import { Fx, useMotion } from '../../lib/motion';
 import { useFeature } from '../../lib/config';
+import { LangTiles } from '../../components/LangTiles';
 import { stateForPin, stateName } from '../../lib/india';
 import { StateDropdown } from '../../components/StateDropdown';
 import { lexName, shownName } from '../../lib/lexicon';
@@ -186,7 +187,8 @@ export function LanguageRegion() {
       <MomentArt motionKey="both.moment_adsloc_67" size={28} />
       <CCard>
         <Text style={ct.tiny}>{sky ? $t("app.chat.screens.Me.app_language_sky", "App language") : $t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{langsFirst(offeredLangs(cfg), placeLangs).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
+        <LangTiles items={langsFirst(offeredLangs(cfg), placeLangs).map(l => ({ key: l, label: `${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`, active: shownLang(cfg) === l, pick: () => { if (!busy) apply({ lang: l }, 'Language updated'); } }))}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{langsFirst(offeredLangs(cfg), placeLangs).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View></LangTiles>
         {langPacksOn(cfg.features as any) ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text> : <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.english_only_for_now", "English only for now. More languages arrive once a native speaker has checked each one.")}</Text>}
         <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. LoopVib is for India only, so there is nothing to choose here.")}</Text>
       </CCard>

@@ -1,5 +1,6 @@
 // vl5 money next phase (owner yes 21 Dec): the person's own money tools. Every part shows only while its switch is on
 // (admin + per person + per state through the Feature Center). Nothing here pays, holds or moves money.
+import { MoneyTop } from '../components/MoneyTop';
 import React, { useEffect, useState } from 'react';
 import { plainState, plainKind } from '../lib/plainState';
 import { RajiHelpRow } from '../components/RajiHelpRow';
@@ -161,7 +162,7 @@ function Credits() {
   const on = useSwitch('myServiceCredits'); const [d, e, load] = useGet<ServiceCredits>(on, '/me/service-credits');
   if (!on) return null;
   return <Part title={$t('app.svcCredits.title', 'My service credits')} err={e} retry={load} loading={!d}>{d ? <>
-    <Row icon="star" title={$t('app.svcCredits.to_spend', 'To spend')} right={<Text style={T.h3}>{money(d.available)}</Text>} />
+    <MoneyTop who="service credits" label={$t('app.svcCredits.to_spend', 'To spend')} amount={money(d.available)}><Row icon="star" title={$t('app.svcCredits.to_spend', 'To spend')} right={<Text style={T.h3}>{money(d.available)}</Text>} /></MoneyTop>
     {d.reserved ? <Row icon="clock" title={$t('app.svcCredits.reserve', 'Held for a service')} right={<Text style={T.h3}>{money(d.reserved)}</Text>} /> : null}
     <Text style={[T.small, { color: C.inkSoft }]}>{d.frozen ? $t('app.svcCredits.frozen', "They can't be spent now. Write to our team if you think this is a mistake.") : $t('app.svcCredits.note', "Paid in advance for small services. They can't be sent to anybody or paid out.")}</Text>
     {d.entries.length ? d.entries.slice(0, 10).map(x => <Row key={x.id} title={creditWord(x.kind, $t)} sub={date(x.at)} right={<Text style={T.small}>{creditAmount(x, money)}</Text>} />) : <EmptyNote text={$t('app.svcCredits.none', 'You have not had any yet.')} />}
@@ -172,7 +173,7 @@ function Seller() {
   const on = useSwitch('sellerStatement'); const m = month(); const [d, e, load] = useGet<{ sales: number; refunds: number; paidOut: number }>(on, `/me/wallet/statement/seller?month=${m}`);
   if (!on) return null;
   return <Part title={$t('app.wallet.seller', 'My sales this month')} err={e} retry={load} loading={!d}>{d ? <>
-    <Row icon="star" title={$t('app.wallet.sales', 'Sales')} right={<Text style={T.h3}>{money(d.sales)}</Text>} />
+    <MoneyTop who="my sales" label={$t('app.wallet.sales', 'Sales')} amount={money(d.sales)}><Row icon="star" title={$t('app.wallet.sales', 'Sales')} right={<Text style={T.h3}>{money(d.sales)}</Text>} /></MoneyTop>
     <Row icon="clock" title={$t('app.wallet.refunds', 'Refunded')} right={<Text style={T.h3}>{money(d.refunds)}</Text>} />
     <Row icon="download" title={$t('app.wallet.paid_out', 'Paid out to me')} right={<Text style={T.h3}>{money(d.paidOut)}</Text>} />
   </> : null}</Part>;
