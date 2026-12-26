@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { StaffSignIns } from './StaffSignIns';
 import { EMPTY, byArea, roleChangeLines, scopeBody, type CanDo, type Scope, type Tri } from '../staffScope';
 import { STAFF } from '../api';
 import { istToMs, msToIst } from '../schedules';
@@ -52,6 +53,7 @@ export function StaffAccess() {
         <button className="btn sm" disabled={busy} onClick={save}>Save</button></div>
     </Card> : null}
     {who ? <CanDoCard key={who.id} id={who.id} /> : null}
+    <StaffSignIns />
     <ReencryptCard />
     <BreakGlassCard />
   </div>;
