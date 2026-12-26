@@ -198,7 +198,7 @@ function SeoCard() {
   const toggle = (v: boolean) => keep(() => call<any>('PUT', '/me/seo', { indexProfile: v }));
   return (
     <Card style={{ marginBottom: 12 }}>
-      <Row icon="globe" title={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
+      <Row icon="globe" title={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} sub={d.canIndex ? (d.indexProfile ? 'Search engines can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
         right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} />} />
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{no}</Text> : null}
       <VideosLookRow />

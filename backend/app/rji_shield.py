@@ -237,7 +237,7 @@ def check_file(b: FileIn, u: M.User = Depends(current_user), db: Session = Depen
     gate(db, u, "shield", count=False)
     if not kind_on(db, "file"): return {"level": "none", "score": 0, "categories": [], "why": []}
     v = file_risk(b.name, b.mime, b.size); lang = base(settings_of(db, u).get("lang"))
-    return {**v, "advice": ("Only install apps from the Play Store. An app sent in a chat can read your messages and OTPs." if v["level"] in ("warning", "danger") else advice(v["level"], lang)) if v["level"] != "none" else ""}
+    return {**v, "advice": ("Only install apps from your phone's app store. An app sent in a chat can read your messages and OTPs." if v["level"] in ("warning", "danger") else advice(v["level"], lang)) if v["level"] != "none" else ""}
 
 @router.get("/rji/shield/sender/{uid}")
 def sender(uid: str, kind: Literal["chat", "video"] = "chat", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

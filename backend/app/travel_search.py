@@ -15,7 +15,7 @@ from .security import current_user
 from .travel import Side, TravelPlace
 
 router = APIRouter(tags=["travel"])
-CREDIT = "© OpenStreetMap contributors · India Post open data"
+from .map_shapes import CREDIT      # noqa: E402  the makers are named on our licence page
 WORDS = {"street": "Street", "area": "Area", "restaurant": "Food", "cafe": "Tea and coffee", "fast_food": "Quick food", "hotel": "Hotel", "guest_house": "Guest house", "hostel": "Hostel", "attraction": "Sight", "museum": "Museum", "gallery": "Gallery",
          "viewpoint": "Viewpoint", "peak": "Hill", "hospital": "Hospital", "clinic": "Clinic", "pharmacy": "Medical shop", "police": "Police", "fuel": "Fuel", "charging_station": "EV charging", "atm": "ATM", "bank": "Bank", "toilets": "Toilet",
          "drinking_water": "Drinking water", "library": "Library", "community_centre": "Community hall", "bus_station": "Bus stand", "station": "Railway station", "metro": "Metro station", "ferry_terminal": "Boat jetty", "aerodrome": "Airport",

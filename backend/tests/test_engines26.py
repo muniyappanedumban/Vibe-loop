@@ -3,7 +3,7 @@ import json
 import pytest
 from app import engines26 as E, rji_chat as C, rji_learn as L
 from app.cache import cache
-from app.config_resolver import BASE
+from app.config_resolver import BASE, LOOK_ON
 from app.feature_registry import META
 from app.routes_chat import CARD_SAYS, CARD_SWITCH, notice_words
 from tests.conftest import login
@@ -36,7 +36,7 @@ def test_every_engine_is_off_registered_and_explained():
     from app.feature_center import USER_OFF, switch_lines
     lines = switch_lines(); assert len(set(E.NEW_KEYS)) == len(E.ENGINES) >= 5
     for k in E.NEW_KEYS:
-        assert BASE["features"][k] is False, k
+        assert BASE["features"][k] is (k in LOOK_ON), k      # the parts of the new look are ON for everybody (owner 27 Dec)
         assert META[k][1] == "vibeloop9" and all(n in BASE["features"] for n in META[k][3]), k
         assert k in USER_OFF and lines[k] == E.LINES[k], k
         assert not any(w in " ".join(lines[k].values()).lower() for w in ("engine", " ai ", "model", "algorithm")), k      # plain words for the admin and the person

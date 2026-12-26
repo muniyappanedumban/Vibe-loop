@@ -25,7 +25,7 @@ def names(c, h, q): return [x["name"] for x in ok(c.get(f"/business-list?{q}", h
 
 
 def test_by_district_pin_and_distance(world):
-    c, h = world; r = ok(c.get("/business-list?pin=699901", headers=h)); p = [x for x in r["items"] if x["type"] == "place"]; assert [x["name"] for x in p] == ["Anbu Mess", "Selvi Stores"] and p[0]["claimed"] is None and "OpenStreetMap" in p[0]["source"] and p[0]["sourceAt"] and "98400" not in str(r)
+    c, h = world; r = ok(c.get("/business-list?pin=699901", headers=h)); p = [x for x in r["items"] if x["type"] == "place"]; assert [x["name"] for x in p] == ["Anbu Mess", "Selvi Stores"] and p[0]["claimed"] is None and "loopvib.com/licences" in p[0]["source"] and p[0]["sourceAt"] and "98400" not in str(r)
     assert names(c, h, "district=TN:testpur") == ["Anbu Mess", "Selvi Stores"] and names(c, h, "lat=9.01&lng=78.01&km=25") == ["Anbu Mess", "Selvi Stores", "Far Hotel"] and names(c, h, "pin=699901&kind=food") == ["Anbu Mess"] and names(c, h, "pin=699901&q=selvi") == ["Selvi Stores"]
     ok(c.get("/business-list", headers=h), 422); ok(c.get("/business-list?pin=699902", headers=h), 404)
 

@@ -27,7 +27,7 @@ export function leftToday(left: number | null | undefined): string {
 }
 /** A store button is shown only for a card that has that link and has not been released. */
 export const storeLinks = (c: RajiCard): { label: string; url: string }[] => c.comingSoon ? [] :
-  [c.googlePlay ? { label: 'Google Play', url: c.googlePlay } : null, c.appStore ? { label: 'App Store', url: c.appStore } : null].filter(Boolean) as { label: string; url: string }[];
+  [c.googlePlay ? { label: 'Android app', url: c.googlePlay } : null, c.appStore ? { label: 'iPhone app', url: c.appStore } : null].filter(Boolean) as { label: string; url: string }[];
 export const STARTERS = ['What is 18% GST on ₹500?', 'How does my post reach more people?', 'How do I run an ad for my shop?', 'Who made LoopVib?'];
 /** "1.2 km" / "300 m" for a place card. */
 export const kmText = (km?: number) => km == null ? '' : km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1)} km`;

@@ -194,7 +194,7 @@ export const buttonsFor = (more: string[], look: string | null): string[] => loo
 
 // ---- G6: links. Every ad may have one, none needs one. What a link opens and whether it is allowed is the server's word
 // (POST /business/ads/link-check); the names of other apps come only from the server (linkNames).
-const LINK_WORDS: Record<string, string> = { inside: 'A page inside LoopVib', website: 'Website', play: 'Google Play', appstore: 'App Store', other: 'Another app or map' };
+const LINK_WORDS: Record<string, string> = { inside: 'A page inside LoopVib', website: 'Website', play: 'Android app', appstore: 'iPhone app', other: 'Another app or map' };
 export const linkName = (kind: string, names?: Record<string, string> | null) => names?.[kind] ?? LINK_WORDS[kind] ?? kind;
 const OURS = ['loopvib.app', 'vibeloop.app'];
 const SHORT = ['bit.ly', 'tinyurl.com', 'goo.gl', 't.co', 'ow.ly', 'is.gd', 'buff.ly', 'cutt.ly', 'rb.gy', 'shorturl.at', 'tiny.cc', 'rebrand.ly', 's.id', 't.ly'];

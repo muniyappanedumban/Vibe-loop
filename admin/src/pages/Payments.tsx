@@ -92,7 +92,7 @@ function UpiForm({ start, save, cancel, busy, word }: { start: Form; save: (f: F
   };
   return <form className="upi-set" onSubmit={e => { e.preventDefault(); if (good) save({ upiId: f.upiId.trim(), payee: f.payee.trim(), label: f.label.trim() }); }}>
     <div>
-      <div className="row wrap"><label className="btn sm">Upload my QR<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy || reading} onChange={e => { void read(e.target.files?.[0]); e.target.value = ''; }} /></label><span className="small muted">From Google Pay, PhonePe, Paytm or your bank. It fills in the rest.</span></div>
+      <div className="row wrap"><label className="btn sm">Upload my QR<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy || reading} onChange={e => { void read(e.target.files?.[0]); e.target.value = ''; }} /></label><span className="small muted">From your UPI app or your bank. It fills in the rest.</span></div>
       {said ? <p className="small" role="status">{said}</p> : null}
       <label className="upi-field">UPI ID<input value={f.upiId} placeholder="name@bank" autoComplete="off" spellCheck={false} aria-invalid={!!fault} onChange={e => { setF({ ...f, upiId: e.target.value.replace(/\s/g, '') }); setSaid(''); }} /></label>{fault ? <p className="small neg" role="alert">{fault}</p> : null}
       <label className="upi-field">Name people see<input value={f.payee} maxLength={50} onChange={e => setF({ ...f, payee: e.target.value })} /></label>

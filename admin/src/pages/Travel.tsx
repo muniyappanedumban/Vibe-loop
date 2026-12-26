@@ -51,7 +51,7 @@ export function TravelPage() {
             <td>{r.data!.audience?.[s.key] ? <select aria-label={`Who can use ${s.title}`} value={r.data!.audience[s.key]} disabled={busy}
               onChange={e => reach(s, e.target.value)}><option value="everyone">Everyone</option><option value="paid">Paid plan only</option></select> : null}</td></tr>)}
         </tbody></table>
-        <p className="note">The map parts (City view, metro, buses, airports, send a place, saved city maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. The plain “Open in Google Maps” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
+        <p className="note">The map parts (City view, metro, buses, airports, send a place, saved city maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. The plain “Open in another map” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
         <p className="note">For one state, city, plan or language, or a share of people: <a className="link" href="#/switches">All switches</a>. Partner keys: <a className="link" href="#/plugs">Plugs</a>. The circle around a place in ads: <a className="link" href="#/adsdesk">Ads Desk</a>.</p>
       </Card>
       {r.data!.offline ? <Card title="Saved city maps (offline)">
@@ -93,7 +93,7 @@ export function TravelPage() {
             <button className="btn sm prism" disabled={busy} onClick={() => run(() => api('/admin/travel/starter', { method: 'POST' }), `${r.data!.starter} loaded`)}>Load {r.data!.starter}</button>
             <label className="btn sm ghost">Load a file<input type="file" accept=".json" hidden onChange={e => { void file(e.target.files?.[0]); e.target.value = ''; }} /></label>
           </div>
-          <details><summary className="small">About the map data</summary><p className="note">Map data © OpenStreetMap contributors (the free licence asks for this line)</p></details>
+          <details><summary className="small">About the map data</summary><p className="note">The makers of the map data are named on loopvib.com/licences (the free licence asks for it)</p></details>
         </Card>
       </div>
       <Notes areas={r.data!.areas.map(a => a.area)} />

@@ -195,11 +195,11 @@ def _wa(db: Session, uid: str) -> dict | None:
 
 @router.get("/me/wa-button")
 def my_wa(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    N.need(db, u, "waTaps"); return {"button": _wa(db, u.id), "note": "Only taps are counted. Who tapped and what is written in WhatsApp is not known here."}
+    N.need(db, u, "waTaps"); return {"button": _wa(db, u.id), "note": "Only taps are counted. Who tapped and what is written in the chat is not known here."}
 
 @router.put("/me/wa-button")
 def put_wa(b: WaIn, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
-    N.need(db, u, "waTaps"); N.adult(u, "A WhatsApp button"); n = re.sub(r"\D", "", b.phone); n = f"91{n}" if len(n) == 10 else n
+    N.need(db, u, "waTaps"); N.adult(u, "A chat button"); n = re.sub(r"\D", "", b.phone); n = f"91{n}" if len(n) == 10 else n
     if not 11 <= len(n) <= 15: raise HTTPException(422, "Write the number with its country code")
     from .links_more import UrlIn, drop_short, make_short
     old = N.get(db, WA, u.id); new = make_short(UrlIn(url=f"https://wa.me/{n}" + (f"?text={quote(b.text.strip())}" if b.text.strip() else "")), u, db)

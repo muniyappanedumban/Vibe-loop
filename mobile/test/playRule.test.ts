@@ -17,6 +17,6 @@ test('how it stands', () => { assert.deepEqual([['pending', false], ['hold', tru
 test('My plan: nothing here pays, stops or takes back a plan that Google renews', () => {
   const s = { id: 's', planId: 'p1', planName: 'Backstage', period: 'month', status: 'active', renewsAt: Date.UTC(2027, 0, 25), cancelAtPeriodEnd: false, graceUntil: null, pendingPlan: null, via: 'play', renewsItself: true } as unknown as Sub;
   assert.equal(canCancel(s), false); assert.equal(canResume({ ...s, cancelAtPeriodEnd: true }), false); assert.equal(offer(s, true, Date.now()), null);
-  assert.match(says(s).line, /Google Play renews it/); assert.doesNotMatch(says(s).line, /Nothing is taken by itself/); assert.match(says({ ...s, cancelAtPeriodEnd: true }).line, /ends/);
+  assert.match(says(s).line, /It renews it|app store/); assert.doesNotMatch(says(s).line, /Nothing is taken by itself/); assert.match(says({ ...s, cancelAtPeriodEnd: true }).line, /ends/);
 });
 test('only the build for the Play Store asks for Google’s part', () => { const t = readFileSync(new URL('../src/lib/playBilling.ts', import.meta.url), 'utf8'); assert.match(t, /EXPO_PUBLIC_STORE === 'play' \? requireOptionalNativeModule/); });

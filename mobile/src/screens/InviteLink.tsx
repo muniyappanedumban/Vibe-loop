@@ -60,7 +60,7 @@ export function InviteLink() {
   useEffect(load, []);
   const run = (f: () => Promise<any>) => { if (busy) return; setBusy(true); f().catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const PLAY = 'https://play.google.com/store/apps/details?id=app.vibeloop.mobile';      // owner 21 Dec: share LoopVib's Play page with every invite
-  const words = m ? $t('app.screens.InviteLink.message_play', 'Join me on LoopVib: {link} My invite code is {code}. Get the app on Google Play: {play}').replace('{link}', m.link).replace('{code}', m.code).replace('{play}', PLAY) : '';
+  const words = m ? $t('app.screens.InviteLink.message_play', 'Join me on LoopVib: {link} My invite code is {code}. Get the app: {play}').replace('{link}', m.link).replace('{code}', m.code).replace('{play}', PLAY) : '';
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.InviteLink.title', 'Invite friends')} sub={$t('app.screens.InviteLink.sub', 'Your own link and code')} />
     {err ? <LoadError msg={err} onRetry={load} /> : !m ? <SkeletonCard media={false} /> : <>

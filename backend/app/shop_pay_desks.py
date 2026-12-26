@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
-from . import makerchecker as MC, models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_money as MO, shop_papers as PA, shop_pay as SP
+from . import makerchecker as MC, money_sending as MS, models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_money as MO, shop_papers as PA, shop_pay as SP
 from .db import get_db
 from .kvutil import kv_lock
 from .perms import perm
@@ -231,6 +231,8 @@ def _wrote(n: int, asked: int) -> dict:
     return {"said": f"₹{PA.rupees(n)} written down"}
 def _se_busy(db) -> bool: return db.scalar(select(SE.id).where(SE.state != "paid").limit(1)) is not None
 
+def _bank(ok: bool) -> list: return ["Bank account or UPI ID", "", "Checked"] if ok else ["Bank account or UPI ID", "Money can't be written down as sent before", "Not checked yet"]
+
 @SA.desk("to-stores", "Money to stores", area="shop_money", group="Money", busy=_se_busy)
 def _to_stores(db, a, q):
     sm = lambda st: func.coalesce(func.sum(SE.amount).filter(SE.state.in_(st)), 0)  # noqa: E731
@@ -250,11 +252,11 @@ def _to_stores(db, a, q):
 def _to_store(db, a, rid):
     s = db.get(ST, rid)
     if not s: return None
-    rows = list(db.execute(select(SE, S.ShopOrder.number).join(S.ShopOrderPart, S.ShopOrderPart.id == SE.part_id).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(SE.store_id == rid).order_by(SE.at.desc()).limit(200))); rs = SP.ready_rows(db, rid); n = sum(x.amount for x in rs); ok = {x.id for x in rs}; waits = int(db.scalar(select(func.coalesce(func.sum(SE.amount), 0)).where(SE.store_id == rid, SE.state == "ready")) or 0) - n; small = SP.too_small(db, n) if s.state == "open" else None
+    rows = list(db.execute(select(SE, S.ShopOrder.number).join(S.ShopOrderPart, S.ShopOrderPart.id == SE.part_id).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(SE.store_id == rid).order_by(SE.at.desc()).limit(200))); rs = SP.ready_rows(db, rid); n = sum(x.amount for x in rs); ok = {x.id for x in rs}; fs = MS.fixes(db, "store", rid); n += sum(f.value["n"] for f in fs); waits = int(db.scalar(select(func.coalesce(func.sum(SE.amount), 0)).where(SE.store_id == rid, SE.state == "ready")) or 0) - sum(x.amount for x in rs); small = SP.too_small(db, n) if s.state == "open" else None; bank = SP.bank_ok(db, s.owner_id)
     open_ = [[x.id, f"{o}, ₹{PA.rupees(x.amount)}"] for x, o in rows if x.state in ("waiting", "ready")]; held = [[x.id, o] for x, o in rows if x.state == "held"]
-    acts = ([{"key": "sent", "name": f"₹{PA.rupees(n)} went out", "note": "The payment company releases it, or you send it. Write down the reference", "fields": SENT(n)}] if n > 0 and not small else []) \
-        + ([{"key": "hold", "name": "Hold one order's money", "fields": [{"key": "id", "name": "Order", "kind": "choice", "choices": open_, "value": None}]}] if open_ else []) + ([{"key": "free", "name": "Stop holding", "fields": [{"key": "id", "name": "Order", "kind": "choice", "choices": held, "value": None}]}] if held else [])
-    return {"title": s.name, "tags": [s.town] if s.town else [], "place": {"state": s.state_code, "district": s.district}, "facts": [["Ready to send", "", money(n)], *([["Waits for a complaint", "", money(waits)]] if waits else []), *([["Not yet", "", small]] if small else [])], "actions": acts,
+    acts = ([{"key": "sent", "name": f"₹{PA.rupees(n)} went out", "note": "The payment company releases it, or you send it. Write down the reference", "fields": SENT(n)}] if n > 0 and not small and bank and not MS.held(db, "store", rid) else []) \
+        + ([{"key": "hold", "name": "Hold one order's money", "fields": [{"key": "id", "name": "Order", "kind": "choice", "choices": open_, "value": None}]}] if open_ else []) + ([{"key": "free", "name": "Stop holding", "fields": [{"key": "id", "name": "Order", "kind": "choice", "choices": held, "value": None}]}] if held else []) + MS.acts(db, "store", rid)
+    return {"title": s.name, "tags": [s.town] if s.town else [], "place": {"state": s.state_code, "district": s.district}, "facts": [["Ready to send", "", money(n)], *([["Waits for a complaint", "", money(waits)]] if waits else []), *([["Not yet", "", small]] if small else []), _bank(bank), *MS.facts(db, "store", rid)], "actions": acts,
             "table": {"head": ["Order", "Sold", "Our fee", "To the store", "Left", "State", "Reference"], "rows": [[o, money(x.sums.get("sold")), money(x.sums.get("fee")), money(x.sums.get("toStore")), money(x.amount), {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state] if x.state != "ready" or x.id in ok else "Waits for a complaint", x.ref] for x, o in rows]}}
 
 @SA.act("to-stores")
@@ -263,9 +265,10 @@ def _to_store_act(db, a, rid, action, reason, v):
         x = db.get(SE, str(v.get("id") or ""), with_for_update=True)
         if not x or x.store_id != rid or (x.state == "held") != (action == "free") or x.state == "paid": raise HTTPException(409, "This can't be done now")
         x.state = "held" if action == "hold" else "waiting"; return {"said": "Held" if action == "hold" else "Not held any more"}
+    if (r := MS.act(db, a, "store", rid, action, reason, v)) is not None: return r
     ref = str(v.get("ref") or "").strip()[:80]
     if len(ref) < 4: raise HTTPException(422, "Write the bank's reference")
-    n = sum(x.amount for x in SP.ready_rows(db, rid)); _same(v, n)
+    n = sum(x.amount for x in SP.ready_rows(db, rid)) + sum(f.value["n"] for f in MS.fixes(db, "store", rid)); _same(v, n)
     if (g := MC.gate(db, a, "payout_paid", "shop.sent", {"rid": rid, "ref": ref, "amount": n, "reason": reason}, n, f"₹{PA.rupees(n)} sent to a store, reference {ref}. {reason}")): return g
     return _wrote(SP.send(db, rid, ref, a.handle), n)
 
@@ -288,16 +291,17 @@ def _to_drivers(db, a, q):
 
 @SA.one("to-drivers")
 def _to_driver(db, a, rid):
-    rs = SP.driver_rows(db, rid, 0, M.now_ms() + 1); n = sum(x["earned"] or 0 for x in rs if x["state"] == "Ready"); cash = SP.cash_with(db, rid).get(rid, 0)
+    rs = SP.driver_rows(db, rid, 0, M.now_ms() + 1); n = sum(x["earned"] or 0 for x in rs if x["state"] == "Ready") + sum(f.value["n"] for f in MS.fixes(db, "driver", rid)); cash = SP.cash_with(db, rid).get(rid, 0); bank = SP.bank_ok(db, rid)
     if not rs and not cash: return None
-    return {"title": _names(db, [rid]).get(rid, "Left LoopVib"), "tags": [], "place": {}, "facts": [["Ready to send", "", money(n)], ["Cash with them", "", money(cash)]],
-            "actions": ([{"key": "sent", "name": f"₹{PA.rupees(n)} went out", "note": "Write down the reference", "fields": SENT(n)}] if n else [])
-            + ([{"key": "cash", "name": "Cash came in", "note": "What they handed over from cash orders. It is not taken off what they earned", "fields": [{"key": "amount", "name": "How much came in", "kind": "paise", "value": cash}, {"key": "ref", "name": "Bank slip or receipt number", "kind": "text", "value": None}]}] if cash > 0 else []),
+    return {"title": _names(db, [rid]).get(rid, "Left LoopVib"), "tags": [], "place": {}, "facts": [["Ready to send", "", money(n)], ["Cash with them", "", money(cash)], _bank(bank), *MS.facts(db, "driver", rid)],
+            "actions": ([{"key": "sent", "name": f"₹{PA.rupees(n)} went out", "note": "Write down the reference", "fields": SENT(n)}] if n > 0 and bank and not MS.held(db, "driver", rid) else [])
+            + ([{"key": "cash", "name": "Cash came in", "note": "What they handed over from cash orders. It is not taken off what they earned", "fields": [{"key": "amount", "name": "How much came in", "kind": "paise", "value": cash}, {"key": "ref", "name": "Bank slip or receipt number", "kind": "text", "value": None}]}] if cash > 0 else []) + MS.acts(db, "driver", rid),
             "table": {"head": ["When", "Job", "Earned", "Comes on", "State", "Reference"], "rows": [[{"at": x["at"]}, x["job"], money(x["earned"]), {"at": x["comes"]}, x["state"], x["reference"]] for x in reversed(rs[-200:])]}}
 
 @SA.act("to-drivers")
 def _to_driver_act(db, a, rid, action, reason, v):
-    ref = str(v.get("ref") or "").strip()[:80]; n = sum(x["earned"] or 0 for x in SP.driver_rows(db, rid, 0, M.now_ms() + 1) if x["state"] == "Ready")
+    if (r := MS.act(db, a, "driver", rid, action, reason, v)) is not None: return r
+    ref = str(v.get("ref") or "").strip()[:80]; n = sum(x["earned"] or 0 for x in SP.driver_rows(db, rid, 0, M.now_ms() + 1) if x["state"] == "Ready") + sum(f.value["n"] for f in MS.fixes(db, "driver", rid))
     if len(ref) < 4: raise HTTPException(422, "Write the reference")
     if action == "cash":
         c = _int(v.get("amount"), "How much came in") or 0; SP.may_come_in(db, rid, c, ref)

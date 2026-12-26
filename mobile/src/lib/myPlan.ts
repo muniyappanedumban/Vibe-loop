@@ -17,7 +17,7 @@ export const isTrial = (history: { kind: string }[]): boolean => history.some(h 
 /** Paid through Google Play (play_billing.py): paying, changing and stopping happen there, never here. */
 export const byPlay = (s: Sub): boolean => (s as { via?: string }).via === 'play';
 export function says(s: Sub, trial = false): { title: string; line: string } {
-  if (byPlay(s)) return s.cancelAtPeriodEnd ? { title: 'Ends soon', line: `You stopped it in Google Play. Your plan goes on until ${day(s.renewsAt)} and then ends.` } : { title: 'Active', line: `Paid through Google Play. Google Play renews it on ${day(s.renewsAt)}; you can stop it there.` };
+  if (byPlay(s)) return s.cancelAtPeriodEnd ? { title: 'Ends soon', line: `You stopped it in the app store. Your plan goes on until ${day(s.renewsAt)} and then ends.` } : { title: 'Active', line: `Paid through the app store. It renews it on ${day(s.renewsAt)}; you can stop it there.` };
   if (s.status === 'past_due') return { title: 'Payment needed', line: `The time you paid for is over. Your plan goes on until ${day(s.graceUntil)}; without a payment it ends then.` };
   if (s.cancelAtPeriodEnd) return { title: 'Ends soon', line: `You cancelled. Your plan goes on until ${day(s.renewsAt)} and then ends. Nothing more is charged.` };
   if (s.period === 'once') return { title: 'Active', line: 'You paid once. It doesn’t end and is never charged again.' };

@@ -24,7 +24,7 @@ export function GroupPlanRow({ cid, navigation }: { cid: string; navigation: any
 /** The shop's own WhatsApp button on a profile. Only its taps are counted. */
 export function WaOnProfile({ id }: { id: string }) {
   const on = useSwitch('waTaps'); const { d } = useRead<{ button: { path: string } | null }>(on && id ? `/users/${encodeURIComponent(id)}/wa-button` : null); const base = useSession(s => s.apiUrl); if (!on || !d?.button) return null; const path = d.button.path;
-  return <Btn small kind="ghost" icon="chat" style={{ marginTop: S.sm }} title={$t(K + 'wa', 'Chat on WhatsApp')} onPress={() => { Linking.openURL(base + path).catch(() => {}); }} />;
+  return <Btn small kind="ghost" icon="chat" style={{ marginTop: S.sm }} title={$t(K + 'wa', 'Chat with me')} onPress={() => { Linking.openURL(base + path).catch(() => {}); }} />;
 }
 
 // ---------------------------------------------------------------- on a post: voices and the shop

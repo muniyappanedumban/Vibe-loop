@@ -19,7 +19,7 @@ from .security import current_user
 KEY, NAME = "adsLinkKinds", "links"
 BASE["features"].setdefault(KEY, False); META[KEY] = ("glow", "vibeloop4", "normal", ["adsManager"])
 router = APIRouter(tags=["ads-links"]); READ, WRITE = perm("adreview"), perm("config")
-NAMES = {"inside": "A page inside LoopVib", "website": "Website", "play": "Google Play", "appstore": "App Store", "whatsapp": "WhatsApp", "instagram": "Instagram", "facebook": "Facebook", "youtube": "YouTube", "other": "Another app or map"}
+NAMES = {"inside": "A page inside LoopVib", "website": "Website", "play": "Android app", "appstore": "iPhone app", "whatsapp": "Chat app", "instagram": "Photo app", "facebook": "Social app", "youtube": "Video site", "other": "Another app or map"}
 KINDS = tuple(NAMES); Kind = Literal[KINDS]      # type: ignore[valid-type]
 HOSTS = {"play": ("play.google.com", "market.android.com"), "appstore": ("apps.apple.com", "itunes.apple.com"), "whatsapp": ("wa.me", "whatsapp.com"), "instagram": ("instagram.com", "instagr.am", "ig.me"),
          "facebook": ("facebook.com", "fb.com", "fb.me", "m.me"), "youtube": ("youtube.com", "youtu.be"),

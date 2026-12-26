@@ -1,6 +1,6 @@
 """Google Play payment for the plans sold in the Play Store app (owner's yes, 26 Dec 2026). Switch playBilling (OFF).
 
-  GET  /me/play/plans                what can be bought through Google Play now, or why not, and the plan this person already has there
+  GET  /me/play/plans                what can be bought through the app store now, or why not, and the plan this person already has there
   POST /me/play/start {item}         asked right before Google's own payment page opens: may this person buy it now
   POST /me/play/verify {token}       the phone says something was bought. The server asks Google; the phone's word alone opens nothing
   POST /webhooks/play                Google's own message (Pub/Sub, signed by Google). Only a reason to ask Google again
@@ -9,9 +9,9 @@
 It is not a second payment system: every period Google was paid for becomes an ordinary order (provider "play", Google's own order number, Google's amount) and goes through
 routes_money.mark_paid, so plans, books, receipts and money reports are the ones that exist already. The company's own UPI and the gateways stay as they are and come first.
 
-  - A real purchase is taken only while the owner's live-payments lock is open. Otherwise it isn't confirmed to Google, and Google gives the money back by itself within three days.
+  - A real purchase is taken only while the owner's live-payments lock is open. Otherwise it isn't confirmed to Google, and The store gives the money back by itself within three days.
   - A purchase belongs to one LoopVib account for good. The same Google order number is never booked twice.
-  - The end date is always Google's. Google renews, so LoopVib never asks such a person to pay, and stopping happens in Google Play.
+  - The end date is always Google's. Google renews, so LoopVib never asks such a person to pay, and stopping happens in the app store.
   - Money that went back at Google (refund or chargeback) ends what it paid for here, through the same refund path as every other order.
   - With the switch OFF nothing new is sold; plans that are running there are still looked after.
   - Whoever deletes their account isn't charged any more: we ask Google to stop the renewal, and the account isn't erased before that is done.
@@ -41,8 +41,8 @@ BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("money", "vibeloop6"
 router = APIRouter(tags=["google-play"]); FIN = perm("finance"); log = logging.getLogger("vibeloop.play")
 MIN, DAY = 60_000, 86_400_000; OPEN = ("active", "grace", "cancelled")
 ITEM = re.compile(r"^(plan:[\w\-]{1,40}|rji:(plus|pro|business):(month|year))$"); ID = re.compile(r"^[a-z0-9][a-z0-9_.\-]{0,139}$"); PKG = re.compile(r"^[A-Za-z]\w*(\.[A-Za-z]\w*)+$")
-OTHERS = "This Google Play purchase belongs to another LoopVib account. Sign in with that account."
-BACK = " Google gives the money back by itself within three days."
+OTHERS = "This app store purchase belongs to another LoopVib account. Sign in with that account."
+BACK = " The store gives the money back by itself within three days."
 
 
 class Refuse(HTTPException):
@@ -100,10 +100,10 @@ def live_ok(db: Session) -> bool:
     return pay_live.allowed(db) and not no_payments() and not connect.global_state(db).get("emergencyOff")
 
 def closed(db: Session, u: M.User, kind: str) -> str | None:
-    """Why this person can't buy this kind through Google Play now, in plain words."""
+    """Why this person can't buy this kind through the app store now, in plain words."""
     from . import connect, money_pauses as MP
     from .first_release import no_payments
-    if not feature(db, u, "playBilling") or missing(db): return "Google Play payment isn't open yet."
+    if not feature(db, u, "playBilling") or missing(db): return "Payment through the app store isn't open yet."
     if no_payments() or connect.global_state(db).get("emergencyOff") or "purchases" in MP.paused(db) or f"buy.{kind}" in MP.paused(db): return "Payments are paused right now. Please try again later."
     if not (feature(db, u, "money") and feature(db, u, "subscriptions") and MP._f(db, u, MP.MAIN) and MP._f(db, u, f"pay_{kind}")): return MP.OFF      # not MP.shown: Google Play stays open when no other way to pay is left
     if not conf(db)["testers"] and not live_ok(db): return "Payments aren't open yet."
@@ -126,7 +126,7 @@ def link(db: Session, v: dict) -> str:
     return f"https://play.google.com/store/account/subscriptions?sku={urllib.parse.quote(str(v.get('product') or ''))}&package={urllib.parse.quote(conf(db)['package'])}"
 
 def row(db: Session, s: M.Subscription | None) -> dict | None:
-    """What Google last said about this LoopVib plan. None: it isn't paid through Google Play."""
+    """What Google last said about this LoopVib plan. None: it isn't paid through the app store."""
     k = db.get(M.KV, (SUB, s.id)) if s else None; r = db.get(M.KV, (NS, k.value["token"])) if k else None
     return r.value if r and r.value.get("sub") == s.id and r.value.get("state") in (*OPEN, "hold", "paused") else None
 
@@ -135,7 +135,7 @@ def view(db: Session, s: M.Subscription | None) -> dict:
 
 def guard(db: Session, s: M.Subscription | None) -> None:
     """Stopping, changing and paying are Google's here. Doing it only on our side would leave Google charging."""
-    if row(db, s): raise HTTPException(409, "This plan is paid through Google Play. Change or stop it in Google Play, under Payments and subscriptions.")
+    if row(db, s): raise HTTPException(409, "This plan is paid through the app store. Change or stop it in the app store, under Payments and subscriptions.")
 
 def tick(db: Session, s: M.Subscription, v: dict, now: int) -> M.Subscription:
     """routes_subs.advance for such a plan: no reminders to pay. Google's word ends it (settle); only when nothing was heard for a day after the end does the plan end here."""
@@ -155,7 +155,7 @@ def running(db: Session, uid: str, kind: str) -> dict | None:
 
 def stop_double(db: Session, uid: str, kind: str) -> None:
     """Asked before an ordinary payment for a plan: nobody pays twice for the same time."""
-    if (v := running(db, uid, kind)): raise HTTPException(409, f"You already have {name_of(db, v['item'])} through Google Play. Stop it there first, then you can pay here when it ends.")
+    if (v := running(db, uid, kind)): raise HTTPException(409, f"You already have {name_of(db, v['item'])} through the app store. Stop it there first, then you can pay here when it ends.")
 
 def renewing(db: Session, uid: str) -> list[str]:
     """Purchases of theirs that Google goes on charging for, as long as we have a way to stop it. money_settled.unsettled asks: they hold an erasure."""
@@ -203,14 +203,14 @@ def _next(v: dict, now: int, pushed: bool) -> int:
 def settle(db: Session, uid: str, tok: str, by: str) -> dict:
     """Ask Google about one purchase, then write it down. Nothing of ours is held while Google is asked. Commits."""
     c, k, h = conf(db), key(db), _hash(tok)
-    if not k or not c["package"]: raise HTTPException(503, "Google Play payment isn't set up")
+    if not k or not c["package"]: raise HTTPException(503, "Payment through the app store isn't set up")
     r = db.get(M.KV, (NS, h)); known = bool(r and r.value.get("user"))
     if known and r.value["user"] != uid: raise Refuse(OTHERS)
     db.commit()
     got = GP.read(k, c["package"], tok)
     refs = _unbooked(db, got["order"], known) if got and got["state"] in OPEN else []; db.commit()
     bills = [(x, GP.order(k, c["package"], x)) for x in refs]
-    if got is None and not known: raise Refuse("Google Play doesn't know this purchase.", 404)
+    if got is None and not known: raise Refuse("The app store doesn't know this purchase.", 404)
     if got is None and (r := db.get(M.KV, (NS, h))) and (r.value.get("until") or 0) > M.now_ms() - DAY: raise ProviderError("a plan that is still running is unknown to Google Play: look at the package name")
     v = _write(db, uid, tok, h, got, bills, c, by); db.commit()
     if got and got["state"] in OPEN and not got["acked"] and v["state"] in OPEN and v.get("order"):
@@ -222,7 +222,7 @@ def settle(db: Session, uid: str, tok: str, by: str) -> dict:
     return v
 
 def _stop(db: Session, uid: str, tok: str, h: str, k: dict, c: dict) -> dict:
-    """The account is being deleted. What is paid stays open to its end; should the person come back, they can turn the plan on again in Google Play."""
+    """The account is being deleted. What is paid stays open to its end; should the person come back, they can turn the plan on again in the app store."""
     from .notice_words import say
     db.commit(); GP.stop(k, c["package"], tok)      # when Google doesn't answer: look() comes again
     r = kv_lock(db, NS, h); old = dict(r.value); now = M.now_ms()
@@ -240,8 +240,8 @@ def _write(db: Session, uid: str, tok: str, h: str, got: dict | None, bills: lis
     u = db.get(M.User, uid)
     if first:
         if got["account"] and got["account"] not in _accounts(uid) and db.get(M.KV, (ACCT, got["account"])): raise Refuse(OTHERS)      # an account that was erased has no such row: its plan can be taken along
-        if not item: raise Refuse("This Google Play purchase isn't for a LoopVib plan we know." + BACK)
-        if got["state"] not in (*OPEN, "pending"): raise Refuse("This Google Play purchase has ended.", 410)
+        if not item: raise Refuse("This app store purchase isn't for a LoopVib plan we know." + BACK)
+        if got["state"] not in (*OPEN, "pending"): raise Refuse("This app store purchase has ended.", 410)
         if got["test"] and not c["testers"]: raise Refuse("Test purchases are switched off.", 403)
         if not got["test"] and not live_ok(db): raise Refuse("Payments aren't open yet." + BACK)
         if not u or u.suspended: raise Refuse("This account can't buy a plan now." + BACK, 403)
@@ -369,7 +369,7 @@ def plans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     mine = _mine(db, u)
     if not feature(db, u, "playBilling") and not mine: raise HTTPException(404, "Not found")
     items = [{"item": i, "name": name_of(db, i), "product": p["product"], "base": p["base"]} for i, p in conf(db)["products"].items() if not closed(db, u, split(i)[0]) and _sold(db, u, i)]
-    return {"items": items, "why": None if items else closed(db, u, "subscription") or "No plan is sold through Google Play now.", "mine": mine}
+    return {"items": items, "why": None if items else closed(db, u, "subscription") or "No plan is sold through the app store now.", "mine": mine}
 
 class StartIn(BaseModel): item: str = Field(max_length=60)
 
@@ -388,7 +388,7 @@ def start(b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(g
         from .plan_pause import paused
         if paused(db, u.id): raise HTTPException(409, "Your plan is paused. Start it again in My plan first")
         if (why := covered(db, u, ref)): raise HTTPException(409, why)
-    if (v := running(db, u.id, kind)): raise HTTPException(409, f"You already have {name_of(db, v['item'])} through Google Play.")
+    if (v := running(db, u.id, kind)): raise HTTPException(409, f"You already have {name_of(db, v['item'])} through the app store.")
     if _has_other(db, u.id, kind): raise HTTPException(409, "You already have a plan that is paid. You can start this one when it ends.")
     a = account(u.id); kv_put(db, ACCT, a, {"user": u.id}); db.commit()
     return {**p, "account": a}
@@ -403,9 +403,9 @@ def verify(b: TokenIn, req: Request, u: M.User = Depends(current_user), db: Sess
     try: v = settle(db, u.id, b.token, u.handle)
     except ProviderError as e:
         db.rollback(); log.warning("Google Play didn't answer: %s", e)
-        raise HTTPException(503, "Google Play didn't answer. Your purchase is safe: we ask again when you open this page.")
+        raise HTTPException(503, "The app store didn't answer. Your purchase is safe: we ask again when you open this page.")
     return {"state": v["state"], "open": v["state"] in OPEN, "name": name_of(db, v["item"]), "until": v["until"], "renewsItself": v["auto"],
-            "message": "Your plan is open." if v["state"] in OPEN else "Google Play is still waiting for the payment. Your plan opens by itself when it is paid."}
+            "message": "Your plan is open." if v["state"] in OPEN else "The app store is still waiting for the payment. Your plan opens by itself when it is paid."}
 
 
 # ---------------------------------------------------------------- Google's messages

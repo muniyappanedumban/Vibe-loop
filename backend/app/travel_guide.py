@@ -60,7 +60,7 @@ def area(area: str = Query(min_length=2, max_length=60), part: str = Query("", m
     rows = list(db.scalars(select(P).where(*cond).order_by(dy * dy + dx * dx, P.id).offset(after).limit(PAGE + 1)))
     a = db.scalar(select(P).where(P.area == area, P.kind == "area").limit(1))
     return {"area": area, "about": {"text": a.about, "url": a.about_url} if a and a.about and T.may(db, u, "travelAbout", side) else None, "parts": parts,
-            "items": [T._json(p, T.km(*mid, p.lat, p.lng)) for p in rows[:PAGE]], "next": after + PAGE if len(rows) > PAGE else None, "notes": notes_for(db, u, side, area), "source": "OpenStreetMap contributors"}
+            "items": [T._json(p, T.km(*mid, p.lat, p.lng)) for p in rows[:PAGE]], "next": after + PAGE if len(rows) > PAGE else None, "notes": notes_for(db, u, side, area), "source": __import__("app.map_shapes", fromlist=["x"]).CREDIT}
 
 
 # ---------- a day plan ----------
