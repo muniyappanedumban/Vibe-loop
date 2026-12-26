@@ -99,6 +99,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopCombos": ("Combos", "Several products at one price.", "Ways to buy"),
     "shopBulk": ("Large orders", "A lower price for many pieces.", "Ways to buy"),
     "shopVoice": ("Order by voice", "Say what you need.", "Ways to buy"),
+    "shopPicks": ("Chosen by our team", "Products our team chose, in their own row on the first page of the shop. Nobody pays for it.", "Ways to buy"),
     "shopCompare": ("Compare", "Two or three products side by side.", "Ways to buy"),
     "shopNear": ("Shops near me", "Shops near the person, on a list and on the map.", "Ways to buy"),
     "shopVideos": ("Products in videos and posts", "People choose whether they see products in videos and posts.", "Ways to buy"),

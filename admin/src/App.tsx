@@ -2280,7 +2280,7 @@ type CountryPricing = Record<string, { currency: string; symbol: string }>;
 type AdRow = { id?: string; title: string; body: string; cta: string; url: string; sponsor: string; places: string[]; active: boolean; demo?: boolean; impressions?: number };
 type AdSlabs = Record<string, { enabled: boolean; places: string[]; frequency: number }>;
 type Price = { amount: number; currency: string; display: string };
-type ProductRow = { id: string; creatorId: string; creatorHandle?: string; title: string; desc: string; price: Price; kind: string; stock: number | null; active: boolean; demo: boolean };
+type ProductRow = { id: string; creatorId: string; creatorHandle?: string; title: string; desc: string; price: Price; kind: string; stock: number | null; active: boolean; demo: boolean; inShop?: boolean };
 type OrderRow = { id: string; kind: string; amount: number; currency: string; provider: string; status: string; fee: number; testMode: boolean; at: number };
 type Income = { currency: string; paidOrders: number; pending: number; activeSubscriptions: number; adImpressions: number; note: string;
   totals: { fees: number; subs: number; own?: number; store: number; tips: number; ads: number; platform: number }; byDay: { day: string; fees: number; subs: number; own?: number; store: number; tips: number; orders: number }[] };
@@ -2468,7 +2468,7 @@ function StashPage() {
         {r.data!.products.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}><td><b>{p.title}</b> {p.demo && <Demo />}<br /><small className="muted">{p.desc}</small></td>
           <td className="mono">{p.creatorHandle}</td><td>{p.price.amount ? p.price.display : 'Free'}</td><td>{codeWord(p.kind)}</td><td>{p.stock ?? '∞'}</td>
           <td>{p.active ? <Pill tone="mint">listed</Pill> : <Pill tone="red">hidden</Pill>}</td>
-          <td className="r"><button disabled={busy} className={'btn sm ' + (p.active ? 'danger' : 'ghost')} onClick={() => run(() => api(`/admin/store/products/${p.id}`, { method: 'PATCH', body: { active: !p.active } }), `${p.title} ${p.active ? 'hidden' : 'listed'}`, r.reload)}>{p.active ? 'Hide' : 'Relist'}</button></td></tr>)}
+          <td className="r">{p.inShop ? <a className="btn sm ghost" href="#/shop">Open Shop</a> : <button disabled={busy} className={'btn sm ' + (p.active ? 'danger' : 'ghost')} onClick={() => run(() => api(`/admin/store/products/${p.id}`, { method: 'PATCH', body: { active: !p.active } }), `${p.title} ${p.active ? 'hidden' : 'listed'}`, r.reload)}>{p.active ? 'Hide' : 'Relist'}</button>}</td></tr>)}
         {!r.data!.products.length && <tr><td colSpan={7} className="empty">No products yet.</td></tr>}
       </tbody></table></Card>
     <Card title={`Stash orders · ${r.data!.orders.length}`}>

@@ -328,7 +328,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
         elif ty == "message":
             m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
             from .taken_back import take_back; take_back(db, m.conv_id, [m.attachment])
-        elif ty == "product": db.get(M.Product, tid).active = False
+        elif ty == "product": RD.product_off(db, db.get(M.Product, tid))
         elif ty == "hood": db.get(M.Town, tid).suspended = True
         elif ty in REPORT_TARGETS and REPORT_TARGETS[ty]["remove"]:
             from . import removed_content as B
