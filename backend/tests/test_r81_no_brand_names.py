@@ -36,6 +36,7 @@ ONLY = {                                        # file -> (the one word it may u
     "backend/app/i18n_packs/_app_strings.json": IMPORT, "backend/app/data/switch_lines.json": IMPORT, "backend/app/data/app_buttons.json": IMPORT,
     "backend/app/studio_smart.py": ("youtube", "a word people type to ask for a wide film (matched, never shown)"),
     "backend/app/raji_why.py": ("reels", "a word people type to say what doesn't work (matched, never shown)"),
+    **{f: ("instagram", "RAJI's care list: a word people type ('died to my insta page'), so that a joke isn't taken for danger (matched, never shown)") for f in ("backend/app/data/raji_care.json", "mobile/src/lib/rajiCareList.ts")},
     "backend/app/share_page.py": ("twitter", "twitter:* meta tags (web standard)"),
 }
 # Owner's yes, 26 Dec: a person connects their OWN account in these apps, or shows a button to their own chat there. The app has to be named, or nobody knows which account it is.
