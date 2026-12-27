@@ -54,6 +54,7 @@ import { signOutEverywhere } from '../../lib/sync';
 import { feature, useFeature, useConfig, useSwitch } from '../../lib/config';
 import { CALL_PARTS, wants, type CallPart } from '../../lib/callParts';
 import { useChatPrefs } from '../smart';
+import { useSendFxOn } from '../../lib/moodGates';
 import { SCRIPTS, SCRIPT_NAMES } from '../../lib/indicTyping';
 import { visibleSections } from '../../lib/creatorGrowth';
 import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
@@ -336,7 +337,7 @@ export function HushChats({ navigation }: any) {
   const scriptAdmin = useConfig(x => (x.cfg.features as any).indicTyping === true); const script = useChatPrefs(x => x.typingScript);   // R162 (OFF): typing help for more scripts
   const featsHere = useConfig(x => x.cfg.features as any); const marksOk = allowedMarks(featsHere);   // owner 15 Dec: round status marks (msgMarks, OFF)
   const tapAdmin = useConfig(x => (x.cfg.features as any).chatDoubleTap === true); const pullAdmin = useConfig(x => (x.cfg.features as any).chatPullReply === true);   // owner, 15 Dec
-  const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest);   // curated 089
+  const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest); const fxAdmin = useSendFxOn('hush'); const fxUser = useChatPrefs(x => x.fxPlay);   // curated 089
   // how much this phone keeps for offline reading, before you clear it
   const [cacheKB, setCacheKB] = useState<number | null>(null);
   useEffect(() => { AsyncStorage.getItem(`vibeloop-chat-cache-${useSession.getState().activeId}`).then(v => setCacheKB(v ? Math.max(1, Math.round(v.length / 1024)) : 0)).catch(() => setCacheKB(null)); }, []);
@@ -371,6 +372,7 @@ export function HushChats({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CChip label={$t("app.chat.screens.HushSettings.typing_help_off", "Off")} active={!script} onPress={() => useChatPrefs.getState().setTypingScript(null)} />
             {SCRIPTS.map(k => <CChip key={k} label={SCRIPT_NAMES[k]} active={script === k} onPress={() => useChatPrefs.getState().setTypingScript(k)} />)}</View></View> : null}
         {suggestAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} sub={$t("app.chat.screens.HushSettings.suggested_replies_sub", "Made on this phone. A tap fills the message box; you send it.")} right={<CToggle value={suggestUser !== false} onChange={v => useChatPrefs.getState().setSuggest(v)} label={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} />} /> : null}
+        {fxAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.fx_play", "Play effects sent to me")} sub={$t("app.chat.screens.HushSettings.fx_play_sub", "Off: a message with an effect arrives as plain text on this phone. You can still send effects.")} right={<CToggle value={fxUser !== false} onChange={v => useChatPrefs.getState().setFxPlay(v)} label={$t("app.chat.screens.HushSettings.fx_play", "Play effects sent to me")} />} /> : null}
         {marksOk.length ? <View style={{ paddingVertical: vsp(10) }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{$t("app.chat.screens.HushSettings.marks", "Message status marks")}</Text>
           <Text style={[ct.small, { marginTop: 2, marginBottom: 8 }]}>{$t("app.chat.screens.HushSettings.marks_sub", "How you see sent, delivered and seen on your messages.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(['ticks', ...marksOk] as const).map(k => <CChip key={k} label={MARK_NAME[k]} active={markStyle(featsHere, s.marks) === k} onPress={() => patch({ marks: k } as any)} />)}</View></View> : null}
