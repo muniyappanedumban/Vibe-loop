@@ -1,7 +1,7 @@
 /** Owner 15 Dec "OK all": LoopVib on a computer looks like a desktop chat app (features.webDesk, OFF).
  *  Wide browser only: a rail of sections on the left, the chat list beside the open chat. Phones never change. */
 import { vfs, vsp } from '../theme/tokens';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useConfig, t as $t } from '../lib/config';
 import { RajiRailItem } from '../components/RajiRailItem';
@@ -18,8 +18,9 @@ export function useDesk() {
   return isDesk(Platform.OS, width, on);
 }
 
-export function DeskChats({ navigation, List, Room, New, first }: { /** a chat opened straight from a link or a notification */ first?: any; navigation: any; List: React.ComponentType<any>; Room: React.ComponentType<any>; New?: React.ComponentType<any> }) {
+export function DeskChats({ navigation, List, Room, New, first, onPane }: { /** what stands on the right now: the list opens it as a page when the window gets narrow */ onPane?: (p: Pane) => void; /** a chat opened straight from a link or a notification */ first?: any; navigation: any; List: React.ComponentType<any>; Room: React.ComponentType<any>; New?: React.ComponentType<any> }) {
   const [pane, setPane] = useState<Pane>(first?.id ? { name: 'ChatRoom', params: first } as Pane : null);
+  useEffect(() => { onPane?.(pane); }, [pane]);
   const nav = useMemo(() => deskNav(navigation, x => (x || !first ? setPane(x) : navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))), [navigation]);
   const sky = useSkyline('hush'); const glass = sky?.glass ? sky : null;   // the empty side has Hush's ground, like the list beside it
   const Here = pane?.name === 'NewChat' ? New : pane ? Room : null;
