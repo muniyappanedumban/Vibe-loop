@@ -80,3 +80,14 @@ def test_an_order_names_only_the_extras_open_in_its_place(lift):      # noqa: F8
     o = want(lift); assert "liftPets" not in see(lift, o)["parts"]
     with SessionLocal() as db: kv_put(db, "lift", "area", {"TN": {p: True for p in (*F.PARTS, "liftPets")}}); db.commit()
     assert "liftPets" in see(lift, o)["parts"] and set(see(lift, o)["parts"]) <= set(MP.ASKED)
+
+def test_nobody_chooses_a_rule_away(lift):      # noqa: F811
+    """A driver can't switch off the fake-place check, the daily rest or the busy-hours note for themselves, not even with an old saved choice."""
+    from app import lift as F
+    assert F.RULES == {"mapGuard", "liftRest", "liftSurge", "liftPriority"} and F.RULES <= set(F.PARTS)
+    assert not F.RULES & {c["key"] for c in ok(lift.c.get("/lift", headers=lift.d))["choices"]}
+    for k in F.RULES: assert lift.c.put("/lift/me", headers=lift.d, json={"off": [k]}).status_code == 422, k
+    with SessionLocal() as db:
+        u = db.get(M.User, lift.did); was = dict(u.settings or {}); u.settings = {**was, "lift": {"off": sorted(F.RULES)}}; db.commit()
+        try: assert all(F.on(db, u, k) for k in F.RULES)
+        finally: u.settings = was; db.commit()
