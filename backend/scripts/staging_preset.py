@@ -60,6 +60,14 @@ def plan(db) -> tuple[list, dict]:
     return on, kept
 
 
+def stops_on(db) -> list[str]:
+    """Emergency stops that are on (13 Dec: AI stood still on staging and nobody saw why). Only told: taking one off is never automatic."""
+    from sqlalchemy import select
+    from app import models as M
+    from app.v2common import stopped
+    return sorted(r.key for r in db.scalars(select(M.KV).where(M.KV.ns == "kill")) if stopped(r.value))
+
+
 def main(argv) -> int:
     if not allowed_env(): print("refused: ENV must be dev or staging"); return 2
     sys.path.insert(0, HERE)
@@ -73,6 +81,7 @@ def main(argv) -> int:
             if not saved: print("nothing to undo"); return 1
             db.merge(M.KV(ns="config", key="base", value=saved.value)); v = bump(db)
             audit(db, "system:staging_preset", "config.layer_put", f"staging preset undone v{v}"); db.commit(); print(f"undone, config v{v}"); return 0
+        for k in stops_on(db): print(f"::warning::the emergency stop '{k}' is ON here, so its part answers \"paused\". The preset never takes a stop off: the owner or two people do that in admin, Emergency stops")
         on, kept = plan(db)
         print(f"turn ON: {len(on)}  stay OFF: {len(kept)}")
         for k, why in sorted(kept.items()): print(f"  off  {k}  ({why})")
