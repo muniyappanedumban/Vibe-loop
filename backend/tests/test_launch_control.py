@@ -57,3 +57,12 @@ def test_this_server_says_which_one_it_is(client, admin, riya):
     x = client.get("/admin/launch/server", headers=admin).json(); assert x["environment"] == "test" and client.get("/health").json()["environment"] == "test"
     assert {"lock", "payments", "sandbox", "otp", "raji", "database"} == {i["key"] for i in x["lines"]} and all(i["says"] for i in x["lines"])
     assert client.get("/admin/launch/server", headers=riya).status_code == 403
+
+
+def test_the_completion_report_marks_only_what_has_a_proof(client, admin, riya):
+    d = client.get("/admin/launch", headers=admin).json(); assert d["marks"]["pending"] == len(d["items"])      # also what is on
+    assert put(client, admin, "voiceOnce", state="needs", mark="new").status_code == 422 and put(client, admin, "voiceOnce", mark="done").status_code == 422
+    assert put(client, admin, "voiceOnce", mark="modified").json()["mark"] == "modified" and put(client, admin, "storyAddYours").json()["mark"] == "pending"
+    assert client.get("/admin/launch/report.csv", headers=riya).status_code == 403
+    r = client.get("/admin/launch/report.csv", headers=admin); line = [x for x in r.text.splitlines() if ",voiceOnce," in x][0]; assert "Modified and tested" in line and PROOF["words"] in line
+    assert put(client, admin, "voiceOnce", state="needs").json()["mark"] == "pending"

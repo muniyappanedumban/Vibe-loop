@@ -65,6 +65,7 @@ def locked_refund(db: Session, rid: str) -> tuple[R.Refund | None, M.Order | Non
     r = db.get(R.Refund, rid)
     if not r: return None, None
     o = locked(db, r.order_id)
+    if o and o.kind == "part": locked(db, o.ref_id)      # its refund is written on the whole order too (pay_parts.on_back)
     from .locks import took
     took(db, "refund", rid); return db.get(R.Refund, rid, with_for_update=True, populate_existing=True), o
 
@@ -121,12 +122,16 @@ def order_media_lines(oid: str, a: M.User = Depends(FIN), db: Session = Depends(
 @router.post("/admin/money/refunds")
 def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
     from .pay_orders import locked
+    from . import pay_parts
+    if b.orderId.startswith("ordp_"): pay_parts.lock_all(db, b.orderId)      # lock order: its parts first
     o = locked(db, b.orderId)   # two requests at once: the second counts the first one's amount
     if not o: raise HTTPException(404, "Order not found")
     if not may_go_back(db, o): raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")
     if o.provider == "play": raise HTTPException(409, "Google Play took this payment. Refund it in Play Console: it is written down here by itself within an hour.")
     case = _RR.case_for(db, o, b.ticket) if b.ticket else None   # under the order's lock: one request is answered once
-    whole = came(db, o); remaining = whole - refunded_sum(db, o.id, LIVE)
+    if o.kind == "part" and (m := db.get(M.Order, o.ref_id)) and m.status == "created": raise HTTPException(409, "This is a part of an order that isn't complete. End that order: then all its parts go back")
+    in_parts = o.provider == pay_parts.PROVIDER
+    whole = came(db, o); remaining = whole - (pay_parts.back_of(db, o.id) if in_parts else refunded_sum(db, o.id, LIVE))
     amount = b.amount or remaining
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
     if amount > remaining: raise HTTPException(400, f"Only {rupees(remaining)} of this payment can still go back")
@@ -140,8 +145,8 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     from . import service_credits as SC
     from . import makerchecker as MC  # threshold is on the order's total refunded incl. this one, so splitting a refund doesn't dodge it
     if (g := MC.gate(db, a, "refund", "refund.create", {**b.model_dump(), "amount": amount}, whole - remaining + amount, f"refund {amount} on order {o.id} — {b.reason}")): return g
-    r = R.Refund(order_id=o.id, amount=amount, reason=b.reason.strip(), requested_by=a.handle)
-    db.add(r); db.flush()
+    if in_parts: r = pay_parts.split_refund(db, o, amount, b.reason.strip(), a.handle)[0]
+    else: r = R.Refund(order_id=o.id, amount=amount, reason=b.reason.strip(), requested_by=a.handle); db.add(r); db.flush()
     if was and was.amount == amount: db.add(M.KV(ns=AGAIN, key=r.id, value={"of": was.id}))      # another amount is a part, or something else: then the sums decide (over)
     packs = [x["line"] for x in PB.pack_lines(db, o)] if o.status == "paid" else []
     if packs and (not b.line or b.line in packs): SC.take_back(db, o.user_id, o.id, r.id, PB.credits_in(db, o, amount, b.line, remaining))      # a refused one leaves no refund either
@@ -185,8 +190,9 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
         from .shop_pay import wallet_refund; wallet_refund(db, o, r, False)
     if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
-        db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
-        from .pay_notices import tell; tell(db, o, "refund", r.amount, f"{r.id}:refund")
+        if by != "parts":      # on an order paid in parts the person was told with the part
+            db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
+            from .pay_notices import tell; tell(db, o, "refund", r.amount, f"{r.id}:refund")
         if o.status == "chargeback":
             from .pay_orders import alert
             alert(db, o, "a refund completed on an order that was already charged back; the money may have gone back twice")
@@ -214,6 +220,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             from .marketplace import on_money_back as _brief_back; _brief_back(db, o)
         if o.kind == "rji" and o.status == "refunded":
             from .rji_plans import on_money_back; on_money_back(db, o)      # the RAJI plan this order bought ends with a full refund
+        if o.kind == "part":
+            from .pay_parts import on_back; on_back(db, o, r, by)
         if o.kind == "service":
             from . import price_book as PB; PB.on_refunded(db, o, r, o.status == "refunded")
         from .routes_earn import on_membership_back; on_membership_back(db, o)
@@ -390,7 +398,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     O = M.Order; back = select(R.Refund.order_id, func.sum(R.Refund.amount).label("n")).where(R.Refund.status == "processed").group_by(R.Refund.order_id).subquery()
     rf = func.coalesce(back.c.n, 0); done = O.status.in_(("paid", "refunded")); no_sub = and_(O.kind == "subscription", ~exists().where(M.Subscription.order_id == O.id))
     in_wallet = and_(O.kind == "ad_topup", O.status != "voided", or_(rf > 0, O.status == "chargeback"), ~exists().where(W.order_id == O.id, W.kind == "topup_back"))
-    stale = and_(O.status == "created", O.at < now - STALE_MS); serious = or_(
+    stale = and_(O.status == "created", O.at < now - STALE_MS, O.provider != "parts"); serious = or_(
         and_(O.status.in_(("creating", "unknown")), O.at < now - 3_600_000), and_(done, or_(O.paid_at.is_(None), O.fee < 0, O.fee > O.amount, no_sub)), in_wallet,
         and_(rf > O.amount, O.status != "voided"), and_(O.status == "refunded", rf < O.amount), and_(O.status == "paid", O.amount > 0, rf >= O.amount))
     look = select(O, rf, no_sub, in_wallet).outerjoin(back, back.c.order_id == O.id).where(~O.note.startswith("demo"))
@@ -399,7 +407,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     for o, ref, lost, kept in rows:
         if o.status in ("creating", "unknown") and o.at < now - 3_600_000:
             issues.append(_issue("payment_unknown", "error", o.id, "The gateway never gave a clear answer: check it and use Recheck. The customer may have paid"))
-        if o.status == "created" and o.at < now - STALE_MS:
+        if o.status == "created" and o.at < now - STALE_MS and o.provider != "parts":
             issues.append(_issue("stale_unpaid", "info", o.id, "Created over 24h ago and never confirmed paid — expire or check the provider"))
         if o.status in ("paid", "refunded"):
             if not o.paid_at: issues.append(_issue("paid_without_time", "warn", o.id, "Paid order has no paid_at"))
@@ -414,10 +422,11 @@ def ledger_check(db: Session) -> tuple[dict, list]:
         issues.append(_issue("refund_unclear", "error", r.order_id, f"Refund {r.id}: no clear answer from the gateway. It may have been paid out. Check its dashboard"))
     from . import journal
     issues += journal.integrity_issues(db)  # double-entry book: unbalanced entries, creator_payable vs sub-ledger
+    from . import money_sending; issues += money_sending.book_issues(db)      # what stores and delivery people are to get
     tb = journal.trial_balance(db, include_test=True)
     count = db.scalar(select(func.count()).select_from(O).where(~O.note.startswith("demo"))) or 0
     real, gross, fees, refunds = (int(x or 0) for x in db.execute(select(func.count(), func.sum(O.amount), func.sum(O.fee), func.sum(rf)).select_from(O).outerjoin(back, back.c.order_id == O.id)
-                                                                  .where(~O.note.startswith("demo"), done, O.test_mode.is_(False), O.provider != "credits")).one())
+                                                                  .where(~O.note.startswith("demo"), done, O.test_mode.is_(False), O.provider.not_in(("credits", "parts")))).one())
     summary = {"orders": count, "paidOrders": real, "gross": gross, "fees": fees, "refunded": refunds, "more": len(rows) >= MOST,
                "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).join(O, O.id == R.Refund.order_id).where(R.Refund.status == "requested", O.test_mode.is_(False))) or 0,
                "issues": len(issues), "errors": sum(1 for i in issues if i["severity"] == "error"), "currency": "INR",
@@ -533,6 +542,10 @@ def recon_loop(stop: threading.Event, every_sec: int = 600):
             from . import settlements
             if _settle_due(db): settlements.sync(db); db.commit()  # LS-7: gateway settlements, once a day
         except Exception: log.exception("gateway settlements failed"); db.rollback()
+        try:
+            from . import money_match
+            money_match.daily(db)      # payMatch: each payment and refund against the payment company
+        except Exception: log.exception("comparing with the payment companies failed"); db.rollback()
         try: scheduled_run(db)
         except Exception: log.exception("scheduled reconciliation failed"); db.rollback()
         finally: db.close()

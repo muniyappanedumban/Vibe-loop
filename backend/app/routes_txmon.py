@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, literal, or_
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -18,8 +18,11 @@ FIN = perm("finance")
 STUCK_MS = 3_600_000  # created and unpaid for over an hour
 
 
-def _q(status, provider, kind, q, frm, to, test, way=None, plan=None):
+def _q(status, provider, kind, q, frm, to, test, way=None, plan=None, standing=None):
     s = select(M.Order)
+    if standing:
+        from .pay_standing import expr
+        s = s.where(expr() == standing)
     if status: s = s.where(M.Order.status == status)
     if provider: s = s.where(M.Order.provider == provider)
     if kind: s = s.where(M.Order.kind == kind)
@@ -51,25 +54,27 @@ def stages(db: Session, rows: list[M.Order]) -> dict[str, str]:
     return {o.id: "disputed" if o.id in disputed else "partly_refunded" if o.status == "paid" and o.id in back else o.status for o in rows}
 
 Filters = dict(status=Query(None, max_length=12), provider=Query(None, max_length=12), kind=Query(None, max_length=12), q=Query(None, max_length=80),
-               frm=Query(None, alias="from", ge=0), to=Query(None, ge=0), testMode=Query(None), way=Query(None, max_length=40), plan=Query(None, max_length=80))
+               frm=Query(None, alias="from", ge=0), to=Query(None, ge=0), testMode=Query(None), way=Query(None, max_length=40), plan=Query(None, max_length=80), standing=Query(None, max_length=16))
 
 @router.get("/admin/money/orders")
 def orders(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],
-           frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"],
+           frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"], standing: str | None = Filters["standing"],
            limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0, le=100_000), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    s = _q(status, provider, kind, q, frm, to, testMode, way, plan)
+    s = _q(status, provider, kind, q, frm, to, testMode, way, plan, standing)
     total = db.scalar(select(func.count()).select_from(s.subquery()))
     rows = db.scalars(s.order_by(M.Order.at.desc()).limit(limit).offset(offset)).all()
     st = stages(db, rows)
     how = hows(db, [o.id for o in rows])
-    return {"total": total, "orders": [{**row(o), "stage": st[o.id], **how.get(o.id, {})} for o in rows]}
+    from . import pay_standing as PS
+    say = PS.of(db, [o.id for o in rows]) if PS.on(db) else {}
+    return {"total": total, "orders": [{**row(o), "stage": st[o.id], **how.get(o.id, {}), **({"standing": say[o.id], "standingName": PS.NAMES[say[o.id]], **({"payUrl": o.pay_url} if say[o.id] == "pending" and (o.pay_url or "").startswith("https://") else {})} if o.id in say else {})} for o in rows], **({"standings": PS.NAMES} if PS.on(db) else {})}
 
 @router.get("/admin/money/orders-by")
 def orders_by(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],
-              frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"],
+              frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"], standing: str | None = Filters["standing"],
               a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """The orders of the list, counted by gateway, by way to pay, by what was bought, by plan and by day (India time): how many were started, how many were paid, and the money of the paid ones."""
-    o = _q(status, provider, kind, q, frm, to, testMode, way, plan).subquery(); paid = o.c.paid_at.is_not(None)      # later given back: it was still paid
+    o = _q(status, provider, kind, q, frm, to, testMode, way, plan, standing).subquery(); paid = o.c.paid_at.is_not(None)      # later given back: it was still paid
     from sqlalchemy import desc
     def by(key, src=o, n=200, newest=False):
         k = key.label("k"); c = func.count()
@@ -84,13 +89,14 @@ def orders_by(status: str | None = Filters["status"], provider: str | None = Fil
 
 @router.get("/admin/money/orders.csv")
 def orders_csv(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],
-               frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"],
+               frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"], standing: str | None = Filters["standing"],
                a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     buf = io.StringIO(); w = csv.writer(buf); cols = ["id", "userId", "creatorId", "kind", "amount", "currency", "provider", "providerRef", "status", "fee", "testMode", "at", "paidAt"]
     from .csv_safe import row as safe
-    w.writerow(cols)
-    for o in db.scalars(_q(status, provider, kind, q, frm, to, testMode, way, plan).order_by(M.Order.at.desc()).limit(50_000)):
-        r = row(o); w.writerow(safe(r[c] for c in cols))
+    from . import pay_standing as PS
+    more = PS.on(db); w.writerow([*cols, "standing"] if more else cols)
+    for o, now in db.execute(_q(status, provider, kind, q, frm, to, testMode, way, plan, standing).add_columns(PS.expr() if more else literal("")).order_by(M.Order.at.desc()).limit(50_000)):
+        r = row(o); w.writerow(safe([r[c] for c in cols] + ([PS.NAMES[now]] if more else [])))
     audit(db, a.handle, "money.orders.export", f"status={status} provider={provider} q={q}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="orders.csv"'})
 

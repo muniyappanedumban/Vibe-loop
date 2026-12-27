@@ -27,6 +27,7 @@ WORDS = {
     "plan.unpaid": ("A renewal wasn't paid", "Renewal payment needed", "Pay by {date} to keep your plan."),
     "plan.ended": ("A plan ended because it wasn't paid", "Your subscription has ended", "Renewal wasn't paid in time."),
     "plan.renewed": ("A plan was renewed", "Subscription renewed", "Next renewal {date}."),
+    "plan.price": ("A plan you have will cost something else", "The price of {plan} changes", "From {date} it is {price}. Until then you pay what you pay now. You can stop the plan any time."),
     "plan.trial": ("A free trial ended", "Your free trial has ended", "Nothing was charged. Pick a plan any time to continue."),
     "plan.closed": ("A cancelled plan reached its end", "Your subscription has ended", ""),
     "play.grace": ("The app store couldn't take a plan's payment yet", "Your plan's payment didn't go through", "The app store tries again. Check your way to pay in the app store so your plan goes on."),

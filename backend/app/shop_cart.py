@@ -2,7 +2,7 @@
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_days as SD, shop_money as MO, shop_view as V
+from . import models as M, models_shop as S, shop_base as B, shop_cook as CK, shop_days as SD, shop_group as SG, shop_money as MO, shop_view as V
 from . import cancel_rules as CR, fee_more as FM, shop_more as MR
 from . import shop_admin as _SA
 from .config_resolver import BASE as _BASE
@@ -25,7 +25,7 @@ def cart_of(db: Session, u: M.User, lock: bool = False) -> S.ShopCart:
     q = select(S.ShopCart).where(S.ShopCart.user_id == u.id); return db.scalar(q.with_for_update().execution_options(populate_existing=True) if lock else q)
 def lines_of(db: Session, u: M.User) -> list[dict]:
     ways = db.scalar(select(S.ShopCart.ways).where(S.ShopCart.user_id == u.id))
-    return [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id, "qty": l.qty, "seen": l.price_seen, "picks": MR.of_cart(ways, l.product_id, l.variant_id), "cake": MR.cake_of(ways, l.product_id, l.variant_id)} for l in db.scalars(select(S.ShopCartLine).where(S.ShopCartLine.user_id == u.id).order_by(S.ShopCartLine.at, S.ShopCartLine.id))]
+    return [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id, "qty": l.qty, "seen": l.price_seen, "picks": MR.of_cart(ways, l.product_id, l.variant_id), "cake": MR.cake_of(ways, l.product_id, l.variant_id)} for l in db.scalars(select(S.ShopCartLine).where(S.ShopCartLine.user_id == u.id).order_by(S.ShopCartLine.at, S.ShopCartLine.id))] + SG.in_cart(ways)
 
 def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAddress | None, code: str | None, order_way: str = "loopvib", when: int | None = None, pay: str | None = None) -> tuple[dict, dict | None, dict]:
     """(what the buyer sees, the full quote or None while something is wrong, what is needed to make the order: store id -> {store, lines})."""
@@ -33,21 +33,23 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
     lines = route(db, u, lines, addr)      # shopHubs: the nearest hub with the stock, else the main store
     L = V.Look(db, u, point(addr), when); got = V.many(db, u, list({x["productId"] for x in lines})); L.load(got); found = {r[0].product_id: r for r in got}; parts: dict[str, dict] = {}; bad = False
     gone = {p.id: p for p in db.scalars(select(M.Product).where(M.Product.id.in_([x["productId"] for x in lines if x["productId"] not in found])))} if len(found) < len({x["productId"] for x in lines}) else {}
+    same: dict = {}      # a list of a chat can hold one product twice, with other wishes: stock, the most per order and the price for many look at all of them
+    for x in lines: same[x["productId"], x["variantId"]] = same.get((x["productId"], x["variantId"]), 0) + x["qty"]
     for x in lines:
-        words = ""; r = found.get(x["productId"]); v = next((v for v in L.sizes(x["productId"]) if v.id == x["variantId"]), None) if r and x["variantId"] else None
+        n = same[x["productId"], x["variantId"]]; words = ""; r = found.get(x["productId"]); v = next((v for v in L.sizes(x["productId"]) if v.id == x["variantId"]), None) if r and x["variantId"] else None
         if not r:
             i, p, s = None, gone.get(x["productId"]), None
             if not p: continue
             st = db.scalar(select(S.ShopStore).join(S.ShopItem, S.ShopItem.store_id == S.ShopStore.id).where(S.ShopItem.product_id == p.id)); price, left, why = None, None, "This isn't sold any more"; sid, sname = (st.id, st.name) if st and not B.seller_gone(db, u, st) else ("", "Not available")
         else:
-            i, p, s = r; price, left = L.price(i, p, v, x["qty"]), L.left(i, x["variantId"], x["qty"]); words, more, there = MR.picked(L, i, s, x.get("picks") or []); words = ", ".join(w for w in (words, MR.cake_words(x.get("cake"))) if w); price = None if price is None else price + more; sid, sname = s.id, s.name
-            why = ("Choose a size" if L.sizes(p.id) and not v else "The store hasn't set a price" if price is None else "Sold out" if left == 0 else f"Only {left} left" if left is not None and left < x["qty"]
-                   else f"At most {i.most_per_order} in one order" if i.most_per_order and x["qty"] > i.most_per_order else "This store doesn't take orders here" if order_way not in L.order_ways(i, s)
+            i, p, s = r; price, left = L.price(i, p, v, n), L.left(i, x["variantId"], x["qty"]); words, more, there = MR.picked(L, i, s, x.get("picks") or []); words = ", ".join(w for w in (words, MR.cake_words(x.get("cake"))) if w); price = None if price is None else price + more; sid, sname = s.id, s.name
+            why = ("Choose a size" if L.sizes(p.id) and not v else "The store hasn't set a price" if price is None else "Sold out" if left == 0 else f"Only {left} left" if left is not None and left < n
+                   else f"At most {i.most_per_order} in one order" if i.most_per_order and n > i.most_per_order else "This store doesn't take orders here" if order_way not in L.order_ways(i, s)
                    else "The store has switched combos off" if i.combo and not L.on("shopCombos", s) else "A choice isn't offered any more. Choose again" if not there else L.wait(i, s))
         most = min([n for n in (left, i.most_per_order if i else None) if n is not None], default=None); bad |= bool(why)
         pt = parts.setdefault(sid, {"store": s, "json": {"store": {"id": sid, "name": sname}, "lines": [], "ways": [], "way": None, "noReturn": []}, "lines": []})
         pt["json"]["lines"].append({"id": x.get("id") or "", "productId": x["productId"], "variantId": x["variantId"] or None, "name": MR.named(p.title, words), "variant": v.name if v else None, "picture": (v.picture if v and v.picture else (i.pictures or [None])[0] if i else None), "qty": x["qty"],
-                                    "price": price or 0, "was": (w + more if (w := L.was(i, p, v, None if price is None else price - more)) else None) if i else None, "problem": why, "max": most, "priceWas": x.get("seen") if x.get("seen") is not None and x.get("seen") != price else None})
+                                    "price": price or 0, "was": (w + more if (w := L.was(i, p, v, None if price is None else price - more)) else None) if i else None, "problem": why, "max": most, "priceWas": x.get("seen") if x.get("seen") is not None and x.get("seen") != price else None, **({"group": True} if x.get("group") else {})})
         if i: pt["store"] = s; pt["lines"].append({"item": i, "product": p, "variant": v, "name": MR.named(p.title, words), "qty": x["qty"], "price": price, "key": x.get("id") or f"{p.id}:{x['variantId']}"}); pt["json"]["noReturn"] += [p.title] if i.no_return else []
     from .code_desk import not_for
     from .shop_pay import may_sell, sold, zone_at
@@ -66,6 +68,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
             w["fee"] = (fee or {}).get("gross", 0) if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
         if order_way == "loopvib" and may_sell(db, s): ws = [{**w, "open": False, "why": "The store can't take new orders now"} for w in ws]      # its plan ended, or it owes LoopVib. The reason is told to the store only
         pt["json"] |= {"ways": ws, "way": chosen, "cancelAfterYes": bool((s.settings or {}).get("cancelAfterYes"))}; pt["way"] = chosen      # the store's own rule, said before paying
+        CK.for_cart(L, s, pt)
         w = {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": chosen, "own": s.self_delivery, "busy": busy(db, s, rules)}; base = sum((l["price"] or 0) * l["qty"] for l in pt["lines"]); one["busy"] = w["busy"]
         if order_way == "loopvib" and chosen:
             pt["limits"] = MO.limits(rules, w, L.now); pt["json"]["limit"] = MO.outside(pt["limits"], base, one["metres"], chosen == "collect")
@@ -104,7 +107,7 @@ def busy(db: Session, s: S.ShopStore, rules: list[dict]) -> int:
 
 def view(db: Session, u: M.User, c: S.ShopCart | None = None, order_way: str = "loopvib", when: int | None = None, pay: str | None = None) -> tuple[dict, dict | None, dict, S.ShopAddress | None]:
     c = c or cart_of(db, u); a = address_of(db, u, c.address_id); js, q, parts = build(db, u, lines_of(db, u), c.ways or {}, a, c.offer, order_way, when, pay)
-    return {**js, "callOnArrival": c.call_on_arrival}, q, parts, a
+    return {**js, "callOnArrival": c.call_on_arrival, **({"group": g} if (g := SG.group_of(c.ways)) else {})}, q, parts, a
 
 def adults_only(db: Session, i: S.ShopItem) -> bool:
     """Also a set with one thing for adults inside, whenever that mark was set."""

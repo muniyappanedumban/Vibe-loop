@@ -19,6 +19,22 @@ export function stateZone(zs: Zones, state: string): { key: string; listed: bool
 const tail = (d: string) => d.toLowerCase().split(':').pop()!;
 const some = (xs: string[]) => xs.slice(0, 8).join(', ') + (xs.length > 8 ? ` and ${xs.length - 8} more` : '');
 
+/** Many places at once into one zone: state codes, districts as TN:salem, PIN codes, with a comma, a space or a new line between. They leave every other zone.
+ *  Nothing is saved here. `bad`: what could not be read, as it was written. */
+export function movePlaces(zs: Zones, text: string, to: string): { zs: Zones; n: number; bad: string[] } {
+  const st = new Set<string>(), ds = new Map<string, string>(), ps = new Set<string>(), bad: string[] = [];
+  for (const w of text.split(/[,;\s]+/).filter(Boolean)) {
+    const d = /^([A-Za-z]{2}):([A-Za-z0-9-]{1,80})$/.exec(w);
+    if (/^[1-9]\d{5}$/.test(w)) ps.add(w); else if (d) ds.set(`${code(d[1])}:${d[2].toLowerCase()}`, `${d[1].toUpperCase()}:${d[2].toLowerCase()}`); else if (PLACE[code(w)]) st.add(code(w)); else bad.push(w);
+  }
+  const full = (x: string) => (x.includes(':') ? `${code(x.split(':')[0])}:${tail(x)}` : ''); const add = (old: string[] | undefined, more: string[]) => (more.length || old ? { v: [...(old ?? []), ...more] } : null);
+  const next: Zones = zs.map(([k, z]) => { const out = { ...z };
+    if (z.states) out.states = z.states.filter(s => !st.has(code(s))); if (z.districts) out.districts = z.districts.filter(x => !ds.has(full(x))); if (z.pins) out.pins = z.pins.filter(p => !ps.has(String(p)));
+    if (k === to) { const a = add(out.states, [...st]), b = add(out.districts, [...ds.values()]), c = add(out.pins, [...ps]); if (a) out.states = a.v; if (b) out.districts = b.v; if (c) out.pins = c.v; }
+    return [k, out]; });
+  return { zs: next, n: st.size + ds.size + ps.size, bad };
+}
+
 /** What two zones both claim, and zones that reach nobody. The higher zone in the list wins. */
 export function zoneWarnings(zs: Zones, names: Record<string, string> = {}): string[] {
   const out: string[] = [];

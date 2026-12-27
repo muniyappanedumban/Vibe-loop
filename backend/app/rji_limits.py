@@ -31,7 +31,7 @@ def priced(db: Session, u: M.User, plans: dict) -> dict:
     """The plans with the prices this person pays: the same numbers on the list and at checkout. A rule for a place (place_prices) counts on top; a price set for one person stays."""
     from .place_prices import price_at
     own = _kv(db, f"price:{u.id}") if on(db, u) else {}
-    return {t: v if t == "free" or v["custom"] else {**v, **{k: price_at(db, u, f"rji:{t}:{k}", v.get(k)) for k in ("month", "year") if not (own.get(t) or {}).get(k)}} for t, v in _set(db, u, plans).items()}
+    return {t: v if t == "free" or v["custom"] else {**v, **{k: price_at(db, u, f"rji:{t}:{k}", v.get(k)) for k in ("month", "quarter", "year") if not (own.get(t) or {}).get(k)}} for t, v in _set(db, u, plans).items()}
 
 def _set(db: Session, u: M.User, plans: dict) -> dict:
     if not on(db, u): return plans
@@ -42,12 +42,12 @@ def _set(db: Session, u: M.User, plans: dict) -> dict:
     out = {t: dict(v) for t, v in plans.items()}
     for layer in layers:
         for t, x in layer.items():
-            if t in out and not out[t]["custom"]: out[t].update({k: v for k, v in x.items() if k in ("month", "year") and v})
+            if t in out and not out[t]["custom"]: out[t].update({k: v for k, v in x.items() if k in ("month", "quarter", "year") and v})
     return out
 
 class Price(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    month: int | None = Field(default=None, ge=100, le=100_000_000); year: int | None = Field(default=None, ge=100, le=1_000_000_000)
+    month: int | None = Field(default=None, ge=100, le=100_000_000); quarter: int | None = Field(default=None, ge=100, le=300_000_000); year: int | None = Field(default=None, ge=100, le=1_000_000_000)
 Paid = Literal["plus", "pro", "business"]
 class PricesIn(BaseModel): areas: dict[Annotated[str, Field(min_length=2, max_length=40)], dict[Paid, Price]] = Field(max_length=200)
 

@@ -170,7 +170,7 @@ def desk(db: Session, a: M.User, q: SA.Ask) -> dict:
     r = rules(db); tab = q.tab or "sent"; rows = []
     for k in db.scalars(select(M.KV).where(M.KV.ns == CK, M.KV.value["status"].as_string() == tab).order_by(M.KV.key.desc()).limit(400)):
         s = db.get(S.ShopStore, k.value["store"])
-        if not s or not q.where.covers(s.state_code, s.district) or (q.state and s.state_code != q.state) or (q.q and q.q.lower() not in s.name.lower()): continue
+        if not s or not q.where.covers(s.state_code, s.district) or not q.where.takes(s) or (q.state and s.state_code != q.state) or (q.q and q.q.lower() not in s.name.lower()): continue
         flags = ", ".join(sorted({f["why"] for f in k.value["raji"]})) or "Nothing RAJI can see"
         rows.append({"id": k.key, "cells": [s.name, f"{s.state_code} / {s.town}", "Random" if k.value["how"] == "random" else "Fixed day", flags]})
         if len(rows) >= q.limit: break

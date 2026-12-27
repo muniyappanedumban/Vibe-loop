@@ -6,13 +6,14 @@ import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Card, Header, LoadState, Screen, useToast } from './UI';
 import { BirthDateCard } from './BirthDateCard';
+import { MyDayPlan, type DayPlan } from './PlanLong';
 import { call, useSession } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { useGet } from '../lib/useGet';
 import { dayOf, daysUpTo, MY_DAY_KEPT, onMyDay, readMyDay, type MyDayEntry } from '../lib/myDayStore';
 
 const K = 'app.components.MyDayPart.';
-export type MyDayInfo = { parts: Record<string, { on: boolean; allowed: boolean; why: string | null; usesLeft: number | null }>; notDoctor: string; adult: boolean; tradition?: 'thirukanitha' | 'vakya' };
+export type MyDayInfo = { parts: Record<string, { on: boolean; allowed: boolean; why: string | null; usesLeft: number | null; price?: number }>; notDoctor: string; adult: boolean; plan?: DayPlan; tradition?: 'thirukanitha' | 'vakya' };
 /** `free`: taking away or switching off one's own things is never counted and never refused, also when the free uses or the plan are over. */
 export type Act = (run: () => Promise<unknown>, done?: string, free?: boolean) => Promise<boolean>;
 const WHY: Record<string, () => string> = {
@@ -31,7 +32,7 @@ export function MyDayPart({ part, title, children }: { part: string; title: stri
     <Header title={title} sub={$t(K + 'private', 'Your notes stay on this phone')} />
     {g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !p?.on || (!p.allowed && !shut) ? <><LoadState empty={(WHY[p?.on ? p.why ?? '' : ''] ?? (() => $t(K + 'off', 'This isn’t available right now.')))()} />{p?.on && p.why === 'age' ? <BirthDateCard show={show} saved={g.load} /> : null}</> : <>
       {MY_DAY_KEPT ? null : <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'web', 'In a browser your notes are gone when you close the page. Use the app to keep them.')}</Text></Card>}
-      {shut ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{shut}</Text></Card> : null}
+      {shut ? <><Card style={{ marginBottom: S.md }}><Text style={T.body}>{shut}</Text></Card><MyDayPlan plan={g.d.plan} adult={g.d.adult} part={part} price={p.why === 'uses' ? p.price : 0} saved={g.load} show={show} /></> : null}
       {children(act, busy, g.d)}<Text style={[T.small, { marginTop: S.md }]}>{g.d.notDoctor}</Text>
       {p.usesLeft != null ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'counted', 'This part has a limit, so LoopVib counts how often you use it each day. It never sees what you write or tap.')}</Text> : null}</>}
   </Screen>{toast}</View>;

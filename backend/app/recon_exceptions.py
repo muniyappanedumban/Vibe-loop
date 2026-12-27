@@ -21,7 +21,7 @@ FIN = perm("finance")
 NS = "reconex"
 
 
-def key_of(i: dict) -> str: return f"{i.get('kind')}:{i.get('orderId') or '-'}"[:80]
+def key_of(i: dict) -> str: return f"{i.get('kind')}:{i.get('orderId') or i.get('ref') or '-'}"[:80]      # ref: the store, person or bank line, where there is no order
 
 
 def _latest(db: Session, kinds: tuple[str, ...]):
@@ -30,13 +30,16 @@ def _latest(db: Session, kinds: tuple[str, ...]):
 
 def current(db: Session) -> list[dict]:
     out, seen = [], set()
-    for run in (_latest(db, ("ledger", "scheduled")), _latest(db, ("settlement",))):
-        for i in (run.issues if run else []) or []:
+    from . import money_match
+    first = _latest(db, ("ledger", "scheduled")); runs = [(first, first.issues or [])] if first else []
+    runs += money_match.runs_that_count(db) if money_match.on(db) else [(r, r.issues or []) for r in (_latest(db, ("settlement",)),) if r]
+    for run, issues in runs:
+        for i in issues:
             k = key_of(i)
             if k in seen: continue
             seen.add(k); st = db.get(M.KV, (NS, k))
             out.append({"key": k, **i, "runId": run.id, "seenAt": run.at,
-                        **({"status": "open", "assignee": None, "notes": []} | (st.value if st else {}))})
+                        **({"status": "open", "assignee": None, "notes": [], "history": []} | (st.value if st else {}))})
     return out
 
 
@@ -59,6 +62,7 @@ def update(key: str, b: ExIn, a: M.User = Depends(FIN), db: Session = Depends(ge
     if key not in {r["key"] for r in current(db)}: raise HTTPException(404, "Not in the latest reconciliation")
     if b.status == "resolved" and not b.note.strip(): raise HTTPException(400, "Say how it was resolved")
     r = db.get(M.KV, (NS, key)); v = dict(r.value) if r else {"status": "open", "assignee": None, "notes": []}
+    if b.status and b.status != v["status"]: v["history"] = [*(v.get("history") or []), {"by": a.handle, "at": M.now_ms(), "from": v["status"], "to": b.status}][-50:]
     if b.status: v["status"] = b.status
     if b.assignee is not None: v["assignee"] = b.assignee or None
     if b.note.strip(): v["notes"] = [*v.get("notes", []), {"by": a.handle, "at": M.now_ms(), "text": b.note.strip()}][-50:]

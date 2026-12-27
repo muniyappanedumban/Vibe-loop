@@ -1,12 +1,13 @@
 export type BankRow = { date: string; amount: number; text: string };
-/** A bank's file pasted as it is: one line per payment in, with a date, an amount in rupees and the text. Commas, tabs or semicolons; quotes are understood. Lines without both are left out and counted. */
-export function bankRows(raw: string): { rows: BankRow[]; left: number } {
+/** both: money out counts too, below zero: "-500", "(500.00)", or a cell of its own that says Dr, Debit or Withdrawal. Without it such lines are left out.
+    A bank's file pasted as it is: one line per payment in, with a date, an amount in rupees and the text. Commas, tabs or semicolons; quotes are understood. Lines without both are left out and counted. */
+export function bankRows(raw: string, both = false): { rows: BankRow[]; left: number } {
   const rows: BankRow[] = []; let left = 0;
   for (const line of raw.split(/\r?\n/)) { if (!line.trim()) continue;
-    const c = (line.match(/"(?:[^"]|"")*"|[^,;\t]+/g) ?? []).map(x => x.trim().replace(/^"|"$/g, '').replace(/""/g, '"')); let date = '', amount = 0; const text: string[] = [];
-    for (const x of c) { const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x) ?? (m => m && [m[0], m[3]!.length === 2 ? `20${m[3]}` : m[3]!, m[2]!.padStart(2, '0'), m[1]!.padStart(2, '0')])(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/.exec(x)); const n = /^(?:₹|Rs\.? ?)?([\d,]+)(?:\.(\d{1,2}))?$/.exec(x);
+    const c = (line.match(/"(?:[^"]|"")*"|[^,;\t]+/g) ?? []).map(x => x.trim().replace(/^"|"$/g, '').replace(/""/g, '"')); let date = '', amount = 0, out = false; const text: string[] = [];
+    for (const y of c) { const minus = /^\((.+)\)$/.exec(y)?.[1] ?? /^[-−]\s*(.+)$/.exec(y)?.[1]; const x = both && minus && /^(?:₹|Rs\.?)?\s*[\d,.]+$/.test(minus) ? minus : y; if (both && (x !== y || /^(?:dr|debit|withdrawal)\.?$/i.test(y))) out = true; if (both && x === y && /^(?:dr|cr|debit|credit|withdrawal|deposit)\.?$/i.test(y)) continue; const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x) ?? (m => m && [m[0], m[3]!.length === 2 ? `20${m[3]}` : m[3]!, m[2]!.padStart(2, '0'), m[1]!.padStart(2, '0')])(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/.exec(x)); const n = /^(?:₹|Rs\.? ?)?([\d,]+)(?:\.(\d{1,2}))?$/.exec(x);
       if (!date && d) date = `${d[1]}-${d[2]}-${d[3]}`; else if (!amount && n && /[.,]|^\d{1,9}$/.test(x)) amount = Number(n[1]!.replace(/,/g, '')) * 100 + Number((n[2] ?? '').padEnd(2, '0')); else text.push(x); }
-    if (date && amount > 0) rows.push({ date, amount, text: text.join(' ').slice(0, 300) }); else left++; }
+    if (date && amount > 0) rows.push({ date, amount: out ? -amount : amount, text: text.join(' ').slice(0, 300) }); else left++; }
   return { rows, left };
 }
 /** A payment company's settlement file, pasted as it is: the number of the order, then the amount in rupees; more columns after them do no harm. A line that can't be read

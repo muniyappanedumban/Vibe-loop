@@ -14,13 +14,13 @@ APP_ROUTES = {
     "Handy", "VoiceMode", "TownAsk", "NearNow", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "PostTimes",      # the 21 new features of 26 Dec (App.tsx STACK); RAJI's lessons open them
     "AllBusiness",      # Growth 05 (businessList OFF)
     "LiftMine", "MeetingView", "MyDay", "SpecialAccounts",      # order_open.py: a payment opens the thing it was for (extras/index.ts)
-    "ShopCase", "ShopCases",
+    "ShopCase", "ShopCases", "ShopAgreement", "ShopAgreements",
     "Transactions",      # transactions.py: the bill is ready (MyReceipts.tsx)
     "LunchWeek", "RjiAds", "ShopHome", "RjiSites",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopHygiene",      # shop_hygiene.py: a kitchen check opened or decided (ShopHygiene.tsx, extras/index.ts)
     "ShopCart",      # shop_cart_remind.py: the waiting cart (screens/shop/Buy.tsx, extras/index.ts)
-    "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
+    "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "ShopRatings", "ShopPoints", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack", "ShopParcel", "HelpNow", "LiftWork", "LiftVehicles",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
     "ShopTrial",      # shop_trial.py: a store may be tested, a test order moved (StoreTrial.tsx, extras/index.ts)

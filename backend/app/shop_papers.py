@@ -136,8 +136,9 @@ def gst_rows(papers: list[dict]) -> list[dict]:
 
 def table(name: str, rows: list[dict]) -> dict:
     """{title, header, rows, total}: text ready for a file. An amount that isn't known stays empty, it is never shown as 0."""
-    if name not in REPORTS: raise HTTPException(404, "No such report")
-    title, cols = REPORTS[name]
+    from .shop_reports_more import MORE      # the reports of 27 Dec, behind their own switch
+    if name not in REPORTS and name not in MORE: raise HTTPException(404, "No such report")
+    title, cols = REPORTS.get(name) or MORE[name]
     def show(kind, v):
         if v is None: return ""
         if kind == "money": return rupees(v)

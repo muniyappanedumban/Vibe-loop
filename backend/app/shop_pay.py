@@ -513,7 +513,7 @@ def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
     """The journal's lines of one delivered part. They add up to nothing, with and without money back."""
     ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] not in MO.HOME) * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME) or 1) if carry else 0
     paid = q["total"] - gone; gift = x["gift"] + (q["freeDelivery"] if ours else 0)
-    lines = {"adjustments_expense": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
+    lines = {"offer_funding": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
     return lines
 
@@ -732,13 +732,21 @@ def send_driver(db: Session, uid: str, ref: str, by: str) -> int:
     from .models_shop_drivers import ShopJob as J
     tests = test_jobs(db, [x["id"] for x in rows]); turn = money_sending.turns(db, uid)
     held = set(db.scalars(select(J.id).join(P, P.id == J.order_ref).join(O, O.id == P.order_id).join(M.Order, M.Order.id == O.pay_order_id).where(J.id.in_([x["id"] for x in rows]), O.pay_way.not_in(("cash", "seller_upi")), M.Order.provider != "upi_direct")))      # the payment company has this money; everything else goes out of our bank
-    kept = []
+    kept, due = [], booked_jobs(db, [x["id"] for x in rows])
     for x in rows:
-        k = turn.get(x["id"], 0); till = "gateway_clearing" if x["id"] in held else "bank"; kept.append([x["id"], x["earned"], till, k])
-        post(db, "shop_job_pay", [(CARRY, None, x["earned"]), (till, None, -x["earned"])], f"shopjob:{x['id']}" + (f":{k}" if k else ""), uid, ref, x["id"] in tests, by)
+        k = turn.get(x["id"], 0); till = "gateway_clearing" if x["id"] in held else "bank"; own = ("driver_payable", uid) if x["id"] in due else (CARRY, None); kept.append([x["id"], x["earned"], till, k, own[0]])      # a job delivered before earned() was there has its cost booked only now
+        post(db, "shop_job_pay", [(*own, x["earned"]), (till, None, -x["earned"])], f"shopjob:{x['id']}" + (f":{k}" if k else ""), uid, ref, x["id"] in tests, by)
     if more: post(db, "shop_fix_pay", [("driver_payable", uid, more), ("bank", None, -more)], f"shopfixpay:{uid}:{ref}"[:120], uid, ref, False, by)
     money_sending.keep(db, "driver", uid, ref, by, kept, fs, 0, bool(rows) and len(tests) == len(rows))
     db.add(M.Notice(user_id=uid, kind="payment", title="Your money was sent", body=f"₹{PA.rupees(n)}, reference {ref}", route="ShopDriverMoney")); db.flush(); return n
+
+def earned(db: Session, j, old: str) -> None:
+    """shop_drivers.ON_STEP. The moment a job is delivered its pay is LoopVib's cost and owed to the person, not first on the day it is sent. Once for each job."""
+    if j.state == "delivered" and j.driver_id and j.pay_paise: db.flush(); post(db, "shop_job_earned", [(CARRY, None, j.pay_paise), ("driver_payable", j.driver_id, -j.pay_paise)], f"shopearn:{j.id}", j.driver_id, j.id[-8:].upper(), j.id in test_jobs(db, [j.id]))
+
+def booked_jobs(db: Session, ids: list[str]) -> set[str]:
+    from .journal import JournalEntry as E
+    return {i.split(":")[1] for i in db.scalars(select(E.idem).where(E.idem.in_([f"shopearn:{i}" for i in ids] or [""])))}
 
 def test_jobs(db: Session, ids: list[str]) -> set[str]:
     """Which of these jobs were for a test payment."""
@@ -938,6 +946,7 @@ def ready() -> None:
         from . import shop_drivers as D
         if may_work not in D.MAY_WORK: D.MAY_WORK.append(may_work)
         if on_job not in D.ON_STEP: D.ON_STEP.append(on_job)
+        if earned not in D.ON_STEP: D.ON_STEP.append(earned)
         if on_driver not in D.ON_DRIVER: D.ON_DRIVER.append(on_driver)
     except ImportError: pass
 

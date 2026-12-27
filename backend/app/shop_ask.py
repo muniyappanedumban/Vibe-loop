@@ -20,8 +20,10 @@ def _order(db: Session, p: S.ShopOrderPart, o: S.ShopOrder, s: S.ShopStore) -> b
     return _ask(db, o.buyer_id, s, "ShopOrder", o.id)
 def _visit(db: Session, r: S.ShopBooking, s: S.ShopStore) -> bool:
     """A visit is reviewed on the business's own page: none, or reviews are off there, then there is nothing to ask."""
-    if not s.advertiser_id or not r.user_id: return False
+    if not r.user_id: return False
     u = db.get(M.User, r.user_id)
+    if u and not (r.data or {}).get("home") and B.on(db, u, "storeReviews", s): return db.scalar(select(M.Review.id).where(M.Review.type == "visit", M.Review.author_id == u.id, M.Review.target_id == s.id).limit(1)) is None and _ask(db, u.id, s, "ShopBookings", r.id)
+    if not s.advertiser_id: return False
     if not u or not feature(db, u, "bizReviews") or db.scalar(select(M.Review.id).where(M.Review.type == "business", M.Review.author_id == u.id, M.Review.target_id == s.advertiser_id).limit(1)): return False
     from . import business_page as BP, models_ads as A
     if BP.visible(db, db.get(A.Advertiser, s.advertiser_id), u) is None: return False

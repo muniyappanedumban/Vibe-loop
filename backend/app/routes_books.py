@@ -151,7 +151,7 @@ def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Lit
     if toMs <= fromMs: raise HTTPException(400, "toMs must be after fromMs")
     if toMs - fromMs > 370 * 86_400_000: raise HTTPException(400, "At most about a year per report")
     q = select(M.Order).where(M.Order.status.in_(("paid", "refunded")), M.Order.paid_at >= fromMs, M.Order.paid_at < toMs, M.Order.test_mode == False,  # noqa: E712
-                              M.Order.provider != "credits", ~M.Order.note.startswith("demo")).order_by(M.Order.paid_at)
+                              M.Order.provider != "credits", M.Order.kind != "part", ~M.Order.note.startswith("demo")).order_by(M.Order.paid_at)
     if provider: q = q.where(M.Order.provider == provider)
     orders = db.scalars(q).all(); ids = [o.id for o in orders] or [""]
     led: dict[str, dict] = {}

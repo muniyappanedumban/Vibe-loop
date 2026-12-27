@@ -70,3 +70,18 @@ def test_a_tip_note_is_no_use(client, riya, shop):
     made("SAVE50", percent=50)
     with SessionLocal() as db: db.add(M.Order(user_id="usr_riya", kind="tip", ref_id="x", amount=100, currency="INR", provider="razorpay", note="coupon:SAVE50", status="paid")); db.commit()
     assert client.post("/money/coupon", headers=riya, json={"code": "SAVE50", "planId": shop[0]}).status_code == 200
+
+def test_a_real_code_says_why_and_a_wrong_one_does_not(client, admin, riya, shop, monkeypatch):
+    made("GONE1", percent=10, endAt=M.now_ms() - 5, startAt=M.now_ms() - DAY); made("SOON1", percent=10, startAt=M.now_ms() + DAY); made("OTHER2", percent=10, plans=["another"]); made("THEIRS", percent=10, people=["somebody_else"], endAt=M.now_ms() - 5, startAt=1)
+    ask = lambda c: client.post("/money/coupon", headers=riya, json={"code": c, "planId": shop[0]}).text  # noqa: E731
+    assert all(C.NO in ask(c) for c in ("GONE1", "SOON1", "OTHER2", "THEIRS", "NOSUCH"))      # couponWhy off: as before
+    monkeypatch.setitem(R.BASE["features"], "couponWhy", True); cache.clear()
+    assert "has ended" in ask("GONE1") and "works from" in ask("SOON1") and "another plan" in ask("OTHER2")
+    assert C.NO in ask("THEIRS") and C.NO in ask("NOSUCH")      # a code for other people looks like no code
+
+def test_what_it_is_for_and_the_file(client, admin, riya, shop):
+    made("WORDS1", percent=10, text="For Pongal week"); q = client.post("/money/coupon", headers=riya, json={"code": "words1", "planId": shop[0]}).json(); assert q["about"] == "For Pongal week"
+    a = client.post("/money/subscribe", headers=riya, json={"planId": shop[0], "coupon": "WORDS1"}).json()["orderId"]
+    with SessionLocal() as db: o = db.get(M.Order, a); o.status = "paid"; o.paid_at = M.now_ms(); db.commit(); n = o.amount
+    now = M.now_ms(); r = client.get(f"/admin/money/files/coupons?from={now - DAY}&to={now + DAY}", headers=admin); assert r.status_code == 200, r.text
+    row = next(x for x in r.text.splitlines() if x.startswith("WORDS1")); assert "For Pongal week" in row and row.rstrip().endswith(f",1,{n / 100:.2f}")

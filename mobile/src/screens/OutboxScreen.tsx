@@ -6,10 +6,11 @@ import { Fx, useMotion } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Screen, Header, Card, Bar, Btn, Tag, useToast } from '../components/UI';
+import { Screen, Header, Card, Bar, Btn, Tag, ToggleRow, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { RoundPart } from '../components/MoneyTop';
 import { C, T, INK_ON_LIGHT } from '../theme/tokens';
-import { useOutbox, retry, discard, flush, pause, resume } from '../lib/outbox';
+import { useOutbox, retry, discard, flush, heldForWifi, pause, resume, setWifiBig } from '../lib/outbox';
 import { bannerOf } from '../lib/backPost';
 import { sendHelp } from '../lib/sendError';
 import { useSession, call, online as netOnline } from '../lib/api';
@@ -53,21 +54,24 @@ function StuckList({ on, st }: { on: boolean; st: ReturnType<typeof useStuck> })
 }
 
 export function OutboxScreen() {
-  const didntOn = useSwitch('postDidntGo'); const nav = useNavigation<any>(); const stuck = useStuck(didntOn);
+  const looped = useSwitch('loopLook'); const didntOn = useSwitch('postDidntGo'); const nav = useNavigation<any>(); const stuck = useStuck(didntOn);
   const items = useOutbox(s => s.items); const online = useOutbox(s => s.online); const me = useSession(s => s.activeId);
+  const wifiOn = useSwitch('bigOnWifi'), wifiBig = useOutbox(s => s.wifiBig === true); useOutbox(s => s.net);      // drawn again when the net changes
   const mine = items.filter(i => i.account === me); const [again, setAgain] = React.useState<Record<string, number>>({});
   const had = React.useRef(false); if (mine.length) had.current = true;   // "all sent" moves only when something was waiting here
   return (
     <Screen>
       <Header title={$t("app.screens.OutboxScreen.outbox", "Outbox")} sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? noGreen('#0D795C') : C.tangerine} bg={online ? C.mintSoft : skyTint('#FFF1E6')} />} />
+      {wifiOn ? <Card style={{ marginBottom: 12 }}><ToggleRow label={$t('app.screens.OutboxScreen.wifi_big', 'Big posts only on Wi-Fi')} value={wifiBig} onChange={setWifiBig} /><Text style={T.small}>{$t('app.screens.OutboxScreen.wifi_big_sub', 'Posts here with a file over 5 MB wait for Wi-Fi. Messages and small things go at once.')}</Text></Card> : null}
       <StuckList on={didntOn} st={stuck} />
       {mine.map(i => (
         <Card key={i.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Ev motionKey="both.r72_shared_outbox_retry_spin" kind="pop" trigger={again[i.id] ?? 0}><Icon name={i.kind === 'msg' ? (i.file ? 'download' : 'chat') : i.kind === 'spark' ? 'clock' : 'image'} color={C.violet} /></Ev>
-            <View style={{ flex: 1 }}>{didntOn && i.status === 'failed' && isPostItem(i) ? <Text style={[T.small, { color: C.danger, fontWeight: '800' }]}>{$t('app.screens.OutboxScreen.didnt_go', 'Didn\'t go out')}</Text> : null}<Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'paused' ? `Paused${i.progress ? ` at ${Math.round(i.progress * 100)}%` : ''}` : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
+            {looped && i.file && i.progress != null && i.status !== 'failed' ? <View accessible accessibilityRole="progressbar" accessibilityLabel={i.label} accessibilityValue={{ min: 0, max: 100, now: Math.round(i.progress * 100) }} style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}><RoundPart part={i.progress} size={64} /><Text style={[T.small, { position: 'absolute', color: C.ink, fontWeight: '800' }]}>{Math.round(i.progress * 100)}</Text></View>
+              : <Ev motionKey="both.r72_shared_outbox_retry_spin" kind="pop" trigger={again[i.id] ?? 0}><Icon name={i.kind === 'msg' ? (i.file ? 'download' : 'chat') : i.kind === 'spark' ? 'clock' : 'image'} color={C.violet} /></Ev>}
+            <View style={{ flex: 1 }}>{didntOn && i.status === 'failed' && isPostItem(i) ? <Text style={[T.small, { color: C.danger, fontWeight: '800' }]}>{$t('app.screens.OutboxScreen.didnt_go', 'Didn\'t go out')}</Text> : null}<Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'paused' ? `Paused${i.progress ? ` at ${Math.round(i.progress * 100)}%` : ''}` : i.status === 'sending' ? 'Sending…' : heldForWifi(i) ? $t('app.screens.OutboxScreen.waits_wifi', 'Waits for Wi-Fi') : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
           </View>
-          {i.file && i.progress != null && i.status !== 'failed' ? <View style={{ marginTop: 10 }}><Bar pct={i.progress * 100} /><Text style={[T.small, { marginTop: 4 }]}>{Math.round(i.progress * 100)}% uploaded · resumes where it stopped</Text></View> : null}
+          {i.file && i.progress != null && i.status !== 'failed' ? <View style={{ marginTop: 10 }}>{looped ? null : <Bar pct={i.progress * 100} />}<Text style={[T.small, { marginTop: 4 }]}>{Math.round(i.progress * 100)}% uploaded · resumes where it stopped</Text></View> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {i.status === 'failed' ? <Btn small title={didntOn && isPostItem(i) ? $t('app.screens.OutboxScreen.try_again', 'Try again') : $t("app.screens.OutboxScreen.retry", "Retry")} icon="undo" onPress={() => { setAgain(o => ({ ...o, [i.id]: (o[i.id] ?? 0) + 1 })); retry(i.id); }} style={{ flex: 1 }} /> : null}
             {didntOn && i.status === 'failed' && canOpenQueued(i) ? <Btn small kind="ghost" title={$t('app.screens.OutboxScreen.open_draft', 'Open draft')} onPress={() => nav.navigate('NewPost', { queued: i.id })} style={{ flex: 1 }} /> : null}

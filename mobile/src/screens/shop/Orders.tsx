@@ -7,6 +7,7 @@ import { DuelDoor, OrderDoors } from '../../components/engines/live27/shop';
 import { call } from '../../lib/api';
 import { vfs, vsp } from '../../theme/tokens';
 import { OrderNumber, OrderTimes } from '../../components/OrderTimes';
+import { PartRing } from '../../shop/ShopLook';
 import { timeNames } from '../../shop/timeNames';
 import { TipDoor } from '../Lift';
 import React, { useEffect, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ import { Btn, Card, Chip, Choices, Field, LoadState, Row, useToast } from '../..
 import { Icon } from '../../components/Icon';
 import { confirm } from '../../lib/dialog';
 import { PaperFiles, billOf } from '../../shop/PaperFiles';
-import { date, dateTime, inr } from '../../lib/locale';
+import { clockTime, date, dateTime, inr } from '../../lib/locale';
 import { openLinkSafely } from '../../lib/linkSafety';
 import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onetapRules';
 import { pickMedia } from '../../lib/media';
@@ -54,7 +55,7 @@ export function ShopOrders({ route, navigation }: any) {
     {src !== 'all' && src !== 'loopvib' ? null : err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length && !theirs.length ? <LoadState empty={$t('app.shop.no_orders', 'No orders here.')} {...(show === 'all' && !q.trim() ? nextStep({ route: 'ShopHome', title: $t('app.next.shop', 'Look in the shop') }) : { action: $t('app.next.all', 'Show all'), onAction: () => { setD(null); setQ(''); setShow('all'); } })} /> : null}
     {(src === 'all' || src === 'loopvib' ? d?.items : [])?.map(o => <Card key={o.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopOrder', { id: o.id })}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={T.small}>{o.number}, {date(o.at)}</Text><Text style={bold()}>{inr(o.total)}</Text></View>
-      {o.parts.map(p => <View key={p.id} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', marginTop: S.sm }}><Pic uri={p.lines[0]?.picture ?? null} size={48} /><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={bold()}>{p.lines.map(l => l.name).join(', ')}</Text><Text style={T.small}>{p.store.name}</Text></View><Text style={{ color: LEFT.includes(p.state) ? C.inkSoft : C.violet, fontWeight: '700', fontSize: vfs(13), maxWidth: 110, textAlign: 'right' }}>{o.way === 'outside' ? $t('app.shop.their_page', 'Their page') : stateWord(p.state, $t, !!p.collect)}</Text></View>)}
+      {o.parts.map(p => <View key={p.id} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', marginTop: S.sm }}><PartRing done={LEFT.includes(p.state) ? 0 : stepsOf(p).filter(x => x.at !== null).length} of={o.way === 'outside' ? 0 : stepsOf(p).length}><Pic uri={p.lines[0]?.picture ?? null} size={48} /></PartRing><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={bold()}>{p.lines.map(l => l.name).join(', ')}</Text><Text style={T.small}>{p.store.name}</Text></View><Text style={{ color: LEFT.includes(p.state) ? C.inkSoft : C.violet, fontWeight: '700', fontSize: vfs(13), maxWidth: 110, textAlign: 'right' }}>{o.way === 'outside' ? $t('app.shop.their_page', 'Their page') : stateWord(p.state, $t, !!p.collect)}</Text></View>)}
     </Card>)}
     {busy && d ? <Text style={T.small}>{$t("app.screens.shop.Orders.loading", "Loading…")}</Text> : null}
   </ShopPage>;
@@ -64,7 +65,7 @@ function Steps({ p }: { p: OrderPart }) {
   const loop = useSwitch('loopLook'), all = stepsOf(p), now = all.reduce((k, s, i) => (s.at ? i : k), -1), d = loop ? 38 : 22;      // LoopVib look: bigger rounds, the step it stands at in yellow
   return <View style={gap}>{all.map((s, i) => <View key={`${s.state}${i}`} accessible accessibilityLabel={`${stepWord(s, $t, !!p.collect)}${s.at ? `, ${dateTime(s.at)}` : `, ${$t('app.shop.not_yet', 'not yet')}`}`} style={{ flexDirection: 'row', gap: S.md }}>
     <View style={{ alignItems: 'center' }}><View style={{ width: d, height: d, borderRadius: d / 2, borderWidth: loop ? 0 : 2, borderColor: C.violet, backgroundColor: loop && i === now && i < all.length - 1 && !LEFT.includes(s.state) ? '#FFB21E' : s.at ? C.violet : loop ? C.line : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{loop && !LEFT.includes(s.state) && (!s.at || i === now && i < all.length - 1) ? <Text style={{ color: s.at ? '#1C1200' : C.ink, fontWeight: '800' }}>{i + 1}</Text> : s.at ? <Icon name={LEFT.includes(s.state) ? 'close' : 'check'} size={loop ? 18 : 12} color={C.bg} /> : null}</View>{i < all.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 16, backgroundColor: all[i + 1].at ? C.violet : C.line }} /> : null}</View>
-    <View style={{ paddingBottom: S.md, flex: 1 }}><Text style={{ color: s.at ? C.ink : C.inkSoft, fontWeight: s.at ? '700' : '500' }}>{stepWord(s, $t, !!p.collect)}</Text>{s.at ? <Text style={T.small}>{dateTime(s.at)}{s.why ? `. ${s.why}` : ''}</Text> : null}</View></View>)}</View>;
+    <View style={{ paddingBottom: S.md, flex: 1 }}><Text style={{ color: s.at ? C.ink : C.inkSoft, fontWeight: s.at ? '700' : '500' }}>{stepWord(s, $t, !!p.collect)}</Text>{s.at ? <Text style={T.small}>{dateTime(s.at)}{s.why ? `. ${s.why}` : ''}</Text> : null}{s.state === 'accepted' && p.making ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: C.ink }]}>{(p.making.ready ? $t('app.shop.made_ready', 'The kitchen is ready, {t}') : $t('app.shop.being_made', 'Being made since {t}')).replace('{t}', clockTime(new Date(p.making.ready ?? p.making.from)))}</Text> : null}</View></View>)}</View>;
 }
 /** shopRefundSteps (OFF): each money back of a part, step by step, from the server's own refund state. */
 function RefundSteps({ rs }: { rs: RefundStep[] }) {
@@ -78,7 +79,7 @@ function RefundSteps({ rs }: { rs: RefundStep[] }) {
 const payNote = (s: string): string | null => (({ waiting: $t('app.shop.pay_waiting', 'Waiting for your payment. The shop sees the order when it is paid.'), back_all: $t('app.shop.pay_back_all', 'All of your money goes back to you.'), back_part: $t('app.shop.pay_back_part', 'Part of your money goes back to you.') } as Record<string, string>)[s] ?? null);
 export function ShopOrder({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { d, load, put, state } = useLoad(() => shop.order(id), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const games = usePart('games'), gamesAre = useConfig(x => gamesOn(x.cfg.features)); const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'), split = useSwitch('orderSplit'), giftOn = useSwitch('shopGiftWrap'), refundSteps = useSwitch('shopRefundSteps'), cancelAsk = useSwitch('shopCancelAsk'); const [gift, setGift] = useState<{ wrap: boolean; note: string; hidePrice: boolean } | null>(null); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
+  const games = usePart('games'), gamesAre = useConfig(x => gamesOn(x.cfg.features)); const rateStore = useSwitch('storeReviews'); const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'), split = useSwitch('orderSplit'), giftOn = useSwitch('shopGiftWrap'), refundSteps = useSwitch('shopRefundSteps'), cancelAsk = useSwitch('shopCancelAsk'); const [gift, setGift] = useState<{ wrap: boolean; note: string; hidePrice: boolean } | null>(null); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
   useEffect(() => { if (!live) return; const t = setInterval(load, 30_000); return () => clearInterval(t); }, [live, load]);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
   const shareOn = useFeature('trackLinks'), ml = useMoneyLook();
@@ -122,6 +123,8 @@ export function ShopOrder({ route, navigation }: any) {
         {p.canReport ? <Chip icon="flag" label={$t("app.screens.shop.Orders.something_wrong", "Something wrong?")} onPress={() => navigation.navigate('ShopProblem', { id, part: p.id, name: p.lines.map(l => l.name).join(', '), lines: p.lines.map(l => ({ id: l.id, name: l.name })) })} /> : null}
         {p.hasBill ? <Chip icon="copy" label={$t("app.screens.shop.Orders.bill", "Bill")} onPress={() => navigation.navigate('ShopBill', { id })} /> : null}
         {rated && p.lines.find(l => l.canReview) ? <Chip icon="star" label={$t("app.screens.shop.Orders.write_a_review", "Write a review")} onPress={() => navigation.navigate('ShopReviews', { id: p.lines.find(l => l.canReview)!.productId, name: p.lines.find(l => l.canReview)!.name, write: true })} /> : null}
+        {rateStore && p.state === 'delivered' && d.way !== 'outside' ? <Chip icon="shop" label={$t('app.shop.rate.do_store', 'Rate the store')} onPress={() => navigation.navigate('ShopRatings', { about: 'store', ref: p.id })} /> : null}
+        {rateStore && p.state === 'delivered' && d.way !== 'outside' && p.service !== 'collect' ? <Chip icon="send" label={$t('app.shop.rate.do_delivery', 'Rate the delivery')} onPress={() => navigation.navigate('ShopRatings', { about: 'delivery', ref: p.id })} /> : null}
         {d.way === 'loopvib' && (p.state === 'delivered' || LEFT.includes(p.state)) ? <Chip icon="redo" label={$t("app.screens.shop.Orders.order_again", "Order again")} onPress={() => again(p)} /> : null}
         {canRepeat && d.way === 'loopvib' && !LEFT.includes(p.state) ? <Chip icon="clock" label={$t('app.shop.repeat', 'Every day or week')} onPress={() => navigation.navigate('ShopRepeats', { service: p.service, lines: p.lines.map(l => ({ productId: l.productId, variantId: l.variantId ?? null, name: l.name, qty: l.qty })) })} /> : null}
         <Chip icon="chat" label={$t("app.screens.shop.Orders.ask_the_shop", "Ask the shop")} onPress={() => run(async () => { if (d.convId) navigation.navigate('ChatRoom', { id: d.convId }); else await askShop(navigation, p.store.id, p.id); })} />

@@ -27,7 +27,9 @@ def changed(db: Session, r: M.Review) -> None:
     if r.type == "product": recount(db, r.target_id)
 def gone(db: Session, r: M.Review) -> None:
     """Before a person's own review goes: its photos and the store's answer go too, and the order can be reviewed again."""
-    if r.type != "product": return
+    from . import shop_store_reviews as SSR
+    if r.type not in ("product", *SSR.TYPES): return
+    SSR.forget(db, [r.id])      # what it said before goes with it
     if r.status == "hidden":
         if x := db.get(X, r.id): x.media, x.answer = [], None
     else: db.execute(update(LN).where(LN.review_id == r.id).values(review_id=None), execution_options={"synchronize_session": False})
@@ -48,7 +50,7 @@ def _json(r: M.Review, x: S.ShopReviewMore | None, name: str, me: str) -> dict:
 
 def _list(db: Session, me: str, w: list, off: int) -> list:
     return db.execute(select(R, X, M.User.name).join(M.User, M.User.id == R.author_id).outerjoin(X, X.review_id == R.id).where(*w).order_by(R.at.desc(), R.id).offset(off).limit(PAGE + 1)).all()
-def _open(me: str) -> tuple: return (R.type == "product", R.status == "visible", M.User.suspended.is_(False), M.User.settings["deletedAt"].as_string().is_(None), away_sql(R.author_id, me))
+def _open(me: str, *types: str) -> tuple: return (R.type.in_(types or ("product",)), R.status == "visible", M.User.suspended.is_(False), M.User.settings["deletedAt"].as_string().is_(None), away_sql(R.author_id, me))
 
 @router.get("/shop/products/{pid}/reviews")
 def reviews(pid: str, cursor: str = Query("", max_length=6), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -90,13 +92,14 @@ class AnswerIn(BaseModel): text: str = Field("", max_length=500)
 @router.put("/shop/stores/{sid}/reviews/{rid}/answer")
 def answer(sid: str, rid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """One answer per review; an empty text takes it back."""
+    from . import shop_store_reviews as SSR
     from .routes_reviews import may_write
-    B.need(db, u, "shopReviews"); s = B.store_of(db, u, sid, ("help", "orders")); may_write(db, u); r = db.execute(select(R, M.User).join(M.User, M.User.id == R.author_id).where(R.id == rid, *_open(u.id), R.target_id.in_(select(I.product_id).where(I.store_id == s.id)))).first()
+    B.need(db, u, "shopReviews"); s = B.store_of(db, u, sid, ("help", "orders")); may_write(db, u); r = db.execute(select(R, M.User).join(M.User, M.User.id == R.author_id).where(R.id == rid, *_open(u.id, "product", *SSR.TYPES), or_((R.type == "product") & R.target_id.in_(select(I.product_id).where(I.store_id == s.id)), SSR.at_store(s.id)))).first()
     if not r: raise HTTPException(404, "Review not found")
     r, text = r[0], b.text.strip(); x = db.get(X, rid, with_for_update=True, populate_existing=True)
     if x is None: x = X(review_id=rid); db.add(x)
     first = not x.answer; x.answer = {"text": text, "at": M.now_ms(), "by": u.id} if text else None
-    if text and first: B.tell(db, r.author_id, "The store answered your review", s.name, "ShopReviews", r.target_id)
+    if text and first: B.tell(db, r.author_id, "The store answered your review", s.name, *(("ShopReviews", r.target_id) if r.type == "product" else ("ShopRatings", s.id)))
     audit(db, u.handle, "shop.review.answer", rid); db.commit(); return {"answer": {"text": text, "at": x.answer["at"]} if text else None}
 
 

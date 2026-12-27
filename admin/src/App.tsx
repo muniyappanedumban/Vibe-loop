@@ -61,6 +61,7 @@ import { ColumnPicker } from './pages/ColumnPicker';
 import { Columns, tablesWithColumns } from './pages/AnyTable';
 import { roleChangeLines, type CanDo } from './staffScope';
 import { Campaigns } from './pages/Campaigns';
+import { PushReport } from './pages/PushReport';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { ButtonSwitches } from './pages/ButtonSwitches';
 import { ReconDaily } from './pages/ReconDaily';
@@ -71,7 +72,7 @@ import { Translations } from './pages/Translations';
 import { IncomeDesk } from './pages/IncomeDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceRepeating, FinanceStatements, MoneyPages } from './pages/FinanceHome';
-import { BankCheck, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
+import { BankCheck, CompareState, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
 import type { ReactNode } from 'react';
 import { settlementRows } from './bankRows';
 import { dayOf } from './workMeta';
@@ -110,7 +111,7 @@ import { AdminPages, useHiddenPages } from './pages/AdminPages';
 import { SHOW_IN_MENU } from './wayfinder'; import { FindHelper } from './pages/FindHelper';
 import { AdminTour, startTour } from './pages/AdminTour';
 import { PayoutAmount } from './pages/PayoutTax';
-import type { ApiUser, Overview, MoneyNow, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
+import type { ApiUser, Overview, MoneyNow, Report, ApiPayout, AuditMoreT, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { WorkLine, useUrgentFirst } from './pages/WorkMeta';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 // Admin speed (vl9, 21 Dec): pages used only by the page switch load when opened, not with the panel.
@@ -488,6 +489,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 /** Permission each admin page needs (read). Pages not listed are open to every staff role. Mirrors the server's perm() checks. */
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfamily: 'marketing.read',
+  shopdispatch: 'shop_drivers.read',
+  effects: 'config.read',
   users: 'users.read',
   catalog10k: 'config.read',
   websites: 'config.read',
@@ -1087,8 +1090,8 @@ function Flags() {
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
-  const rules = useApi<{ enabled?: boolean; feeSwitches?: boolean }>('/admin/approvals/settings');   // not in the Gate: staff without finance.read still see the stops
-  const asked = useApi<{ target?: string; payload?: unknown }[]>('/admin/approvals/requests?status=pending');
+  const rules = useApi<{ enabled?: boolean; feeSwitches?: boolean }>(may('finance.read') ? '/admin/approvals/settings' : null);   // not in the Gate: staff without finance.read still see the stops
+  const asked = useApi<{ target?: string; payload?: unknown }[]>(may('finance.read') ? '/admin/approvals/requests?status=pending' : null);
   const [sent, setSent] = useState<string[]>([]);
   return <Gate rs={[kill]}>{() => {
     const waits = [...waitingStops(asked.data), ...sent];
@@ -1109,16 +1112,23 @@ function Flags() {
   }}</Gate>;
 }
 
+/** auditFields: who by role, which record, what it was and became, the second person's request, the request it came from. */
+function AuditMore({ m }: { m: AuditMoreT }) {
+  const s = (v: unknown) => v === null || v === undefined ? 'nothing' : typeof v === 'object' ? JSON.stringify(v) : String(v); const keys = Object.keys({ ...m.before, ...m.after });
+  return <details className="small muted"><summary>{[m.role, m.ref].filter(Boolean).join(', ') || 'More'}{keys.length ? `, ${keys.length} changed` : ''}</summary>
+    {keys.map(k => <div key={k}><span className="mono">{k}</span>: {s(m.before?.[k])} → <b>{s(m.after?.[k])}</b></div>)}
+    {m.approval ? <div>Second person’s request <span className="mono">{m.approval}</span></div> : null}{m.request ? <div className="mono">{m.request}</div> : null}</details>;
+}
 function AuditTable({ rows, exact }: { rows: AuditRow[]; exact?: boolean }) {      // exact: the code of the action under its words, for whoever searches the history
   return <Columns><table><thead><tr><th>#</th><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead><tbody>
-    {rows.map(a => <tr key={a.id}><td className="mono muted">{a.id}</td><td className="muted">{when(a.at)}</td><td>{a.actor}</td><td><span title={a.action} className={a.action.startsWith('kill') ? 'redc' : ''}>{actionWords(a.action)}</span>{exact ? <div className="small muted mono">{a.action}</div> : null}</td><td className="small" title={a.detail}>{detailWords(a.detail)}</td></tr>)}
+    {rows.map(a => <tr key={a.id}><td className="mono muted">{a.id}</td><td className="muted">{when(a.at)}</td><td>{a.actor}</td><td><span title={a.action} className={a.action.startsWith('kill') ? 'redc' : ''}>{actionWords(a.action)}</span>{exact ? <div className="small muted mono">{a.action}</div> : null}</td><td className="small" title={a.detail}>{detailWords(a.detail)}{a.more ? <AuditMore m={a.more} /> : null}</td></tr>)}
     {!rows.length && <tr><td colSpan={5} className="empty">No entries.</td></tr>}
   </tbody></table></Columns>;
 }
 function Audit() {
-  const [q, setQ] = useState('');
-  const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
-  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={setQ} ph="Search action, detail, actor" /><PageActions><button className="btn sm ghost" onClick={() => exportLater('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'loopvib-audit.csv').catch(e => tell(e.message))}>Export CSV</button></PageActions></div>}>
+  const [q, setQ] = useState(''); const [role, setRole] = useState(''); const ask = new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(role ? { role } : {}) }).toString();
+  const r = useApi<AuditRow[]>('/admin/audit' + (ask ? '?' + ask : ''));
+  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={setQ} ph="Search action, detail, actor" />{role || r.data?.some(x => x.more) ? <input aria-label="Role" placeholder="Role, like finance" maxLength={40} value={role} onChange={e => setRole(e.target.value.trim().toLowerCase())} /> : null}<PageActions><button className="btn sm ghost" onClick={() => exportLater('/admin/audit.csv' + (ask ? '?' + ask : ''), 'loopvib-audit.csv').catch(e => tell(e.message))}>Export CSV</button></PageActions></div>}>
     <p className="note">Search of the saved history of admin actions (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <AuditTable rows={r.data} exact />}</Card>;
 }
@@ -1287,9 +1297,10 @@ function ScheduledPostsCard() {
 }
 
 function Extras() {
+  const may = useMay();
   const r = useApi<{ glow: Record<string, AddonStat>; hush: Record<string, AddonStat> }>('/admin/addons');
   const q = useApi<{ day: string; question: string; custom: boolean; answers: number }[]>('/admin/addons/spark'); const { run, busy } = useAct();
-  const [edit, setEdit] = useState<Record<string, string>>({}); const fc = useApi<{ items: { id: string; purpose?: string; switchOn: boolean }[] }>('/admin/features/center');
+  const [edit, setEdit] = useState<Record<string, string>>({}); const fc = useApi<{ items: { id: string; purpose?: string; switchOn: boolean }[] }>(may('config.read') ? '/admin/features/center' : null);
   const about = useMemo(() => Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i])), [fc.data]);
   const flip = (k: string, name: string, was: boolean) => { const on = about[k]?.switchOn ?? was;
     return <Toggle label={name} on={on} disabled={busy || !about[k]} onClick={() => run(async () => api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on: !on, reason: await noted(`${on ? 'Turn OFF' : 'Turn ON'}: ${name}`) } }), `${name} is ${on ? 'off' : 'on'} now`, fc.reload)} />; };
@@ -3053,7 +3064,7 @@ function FinancePage() {
       <FinanceStatements />
       <BrandFigures />
       <MoneyFiles />
-      <ExpectedPayouts /><BankCheck />
+      <ExpectedPayouts /><CompareState /><BankCheck />
       <Card title="Income by stream · last 6 months (from the books)" extra={<Fresh r={inc} />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
         : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
         : <table><thead><tr><th>Stream</th><th className="r">Income</th></tr></thead><tbody>{inc.data.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{paise(x.total)}</td></tr>)}
@@ -3141,6 +3152,7 @@ function PushPage() {
             {!(d.recent ?? []).length && <tr><td colSpan={5} className="empty">No pushes sent yet. Members register Expo tokens from the app; then sends show here.</td></tr>}
           </tbody></table></Card>
       </>; }}</Gate>
+    <PushReport />
     <Card title="Send a test push">
       <p className="note">Sends “Test from LoopVib” to every phone of one member. It can take a minute.</p>
       <form className="row" onSubmit={e => { e.preventDefault(); run(() => api<{ queued: boolean; tokens: number; message: string }>('/admin/push/test', { method: 'POST', body: { userId: uid.trim() } }), undefined, x => { setRes(x); r.reload(); }); }}>
@@ -3281,7 +3293,7 @@ function SideNav({ pages, slug, badge, v2 = false, n20 = false, n14 = false }: {
 
 /** Learn Route: gives the page the same names, places and permissions as the menu this person sees. */
 function WayfinderPage() {
-  const say = useContext(ToastCtx); const mine = useContext(PermCtx); const hid = useHiddenPages(); const f = useApi<LayersRes>('/admin/config/layers').data?.layers.base?.features;
+  const say = useContext(ToastCtx); const mine = useContext(PermCtx); const hid = useHiddenPages(); const f = useApi<LayersRes>(mine?.perms.includes('config.read') ? '/admin/config/layers' : null).data?.layers.base?.features;
   const M = f?.adminMenu14 === true ? MENU14 : MENU20; const flat = f?.adminMenu14 !== true && f?.adminNav20 === false; const v2 = f?.adminLayoutV2 === true;      // the same order of choice as SideNav
   const place = (k: string) => flat ? (v2 ? v2GroupOf(k) : groupOf(k)) : M.of(k);
   const pages = PAGES.filter(([k]) => k !== 'wayfinder' && !HIDDEN_PAGES.includes(k) && !hid.includes(k)).map(([k, name]) => ({ key: k, name, help: HELP[k] ?? '', section: place(k), sub: !flat && hasFolders(M, M.of(k)) ? M.sub(k) : '',
@@ -3611,7 +3623,7 @@ function Console() {
   useEffect(() => { typed.current = false; setHeld(false); forgetLost(); }, [slug]);
   useEffect(() => { const f = (e: Event) => { if (typed.current) { e.preventDefault(); setHeld(true); } else openAgain(); }; addEventListener('vl-read-again', f); return () => removeEventListener('vl-read-again', f); }, [openAgain]);
   useEffect(() => { const f = () => setAfresh(x => x + 1); addEventListener('vl-turned-on', f); return () => removeEventListener('vl-turned-on', f); }, []); useEffect(() => { const f = (e: Event) => setToast((e as CustomEvent<string>).detail); addEventListener('vl-said', f); return () => removeEventListener('vl-said', f); }, []);      // a part was turned on: the page loads again with it
-  const hid = useHiddenPages(); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
+  const hid = useHiddenPages(PAGES); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); (document.querySelector('.topsearch input') as HTMLInputElement | null)?.focus(); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);   // Cmd/Ctrl+K: the search box on every page
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off
@@ -3846,7 +3858,7 @@ function ReviewsPage() {
   const [type, setType] = useState<'' | 'vouch' | 'product' | 'partner'>((hp('type') as 'vouch') ?? '');
   const [status, setStatus] = useState(hp('status') ?? '');
   const r = useApi<ReviewRow[]>(`/admin/reviews?${type ? 'type=' + type + '&' : ''}${status ? 'status=' + status : ''}`);
-  const money = useApi<MoneySettings>('/admin/money/settings');
+  const may = useMay(); const money = useApi<MoneySettings>(may('finance.read') ? '/admin/money/settings' : null);
   const f = useFeatureSwitches();
   const { run, busy } = useAct();
   const storeOn = !!(money.data?.money && money.data?.store);

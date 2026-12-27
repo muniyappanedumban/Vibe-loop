@@ -38,6 +38,8 @@ export const shop = {
   addresses: () => call<Address[]>('GET', '/shop/addresses'),
   addAddress: (b: Omit<Address, 'id'>) => call<Address>('POST', '/shop/addresses', b),
   reach: () => call<{ items: AddressReach[] }>('GET', '/shop/addresses/reach'),      // shopAddressReach (OFF)
+  quick: () => call<{ ready: boolean; payWay: string | null }>('GET', '/shop/quick'),
+  groupOut: () => call<Cart>('DELETE', '/shop/cart/group'),
   dropAddress: (id: string) => call('DELETE', `/shop/addresses/${e(id)}`),
   orders: (show: string, q: string, cursor?: string | null) => call<{ items: Order[]; next: string | null }>('GET', `/shop/orders?show=${e(show)}${q.trim() ? `&q=${e(q.trim())}` : ''}${cursor ? `&cursor=${e(cursor)}` : ''}`),
   order: (id: string) => call<Order>('GET', `/shop/orders/${e(id)}`),
@@ -71,7 +73,7 @@ export const shop = {
 };
 
 /** What this person chose, the number on the cart and the products picked to compare: shared by the shop's pages, gone when the app closes. */
-export const useShop = create<{ mine: Mine | null; cart: number; compare: string[] }>()(() => ({ mine: null, cart: 0, compare: [] }));
+export const useShop = create<{ mine: Mine | null; cart: number; compare: string[]; /** shopGroupCart (OFF): the list of a chat that is being filled in its store */ group: { chat: string; store: string } | null }>()(() => ({ mine: null, cart: 0, compare: [], group: null }));
 export const loadMine = () => shop.me().then(mine => useShop.setState({ mine })).catch(() => {});
 export const SWITCH: Record<Part, string> = { cartRemind: 'shopCartRemind', near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack', ask: 'shopReviewAsk', games: 'shopGames' };
 /** A part is drawn only when admin has it on and the person didn't turn it off. */

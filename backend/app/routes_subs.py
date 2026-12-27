@@ -97,6 +97,10 @@ is_trial = lambda s: str(s.order_id or "").startswith("trial")   # plan_extras t
 def fmt(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%d %b %Y")
 
 
+def plan_grace(db: Session, s: M.Subscription, usual: int) -> int:
+    from .plan_terms import grace
+    return grace(db, s, usual)
+
 def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscription:
     """Apply time-based transitions. Idempotent; safe to call on every read."""
     now = now or M.now_ms(); cfg = sub_settings(db); lc = life(db, s)
@@ -110,7 +114,7 @@ def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscri
             if lc.cancel_at_period_end:
                 s.status = "expired"; event(db, s, "expired", "cancelled at period end"); notify(db, s, "plan.closed")
             else:
-                s.status = "past_due"; lc.grace_until = s.renews_at + cfg["graceDays"] * DAY; lc.failed_renewals += 1
+                s.status = "past_due"; lc.grace_until = s.renews_at + plan_grace(db, s, cfg["graceDays"]) * DAY; lc.failed_renewals += 1
                 event(db, s, "past_due", f"renewal not paid; grace until {fmt(lc.grace_until)}")
                 notify(db, s, "plan.unpaid", date=fmt(lc.grace_until))
         elif not lc.cancel_at_period_end and now >= s.renews_at - cfg["renewalNoticeDays"] * DAY and not lc.notified_at:
@@ -160,6 +164,9 @@ def subs_loop(stop: threading.Event, every_sec: int | None = None):
             from .pay_saved import run as _auto; _auto(db)      # autoRenew (OFF, test mode only): before advance(), so a plan paid in time never falls due
             advance_all(db)
             from .plan_pause import end_due; end_due(db)
+            from .plan_terms import tell; tell(db)
+            from .rule_changes import tick; tick(db)
+            from .pay_parts import tick as _parts; _parts(db)
             from .notice_words import remind
             if remind(db): db.commit()
         except Exception: log.exception("subscription advance failed"); db.rollback()
@@ -176,6 +183,7 @@ def on_renewal_paid(db: Session, o: M.Order) -> bool:
     s.renews_at = (play.until(db, s) if o.provider == play.PROVIDER else None) or (paid if s.status in ("expired", "cancelled") else s.renews_at) + period_ms(db, o.ref_id)
     s.plan_id = o.ref_id; s.status = "active"; s.order_id = o.id
     lc.grace_until = None; lc.renewal_order_id = None; lc.notified_at = None; lc.pending_plan_id = None
+    from .plan_terms import keep; keep(db, s)
     event(db, s, "renewed", f"order {o.id}, next renewal {fmt(s.renews_at)}")
     notify(db, s, "plan.renewed", date=fmt(s.renews_at))
     return True
@@ -232,6 +240,7 @@ def renewal(db: Session, s: M.Subscription, u: M.User) -> dict | None:
         from .plan_extras import area_price   # the same price renew() charges (R54 area / offer)
         try: pr = area_price(db, u, p.id, price_for(db, p.prices or {}, country_of(u)), renewal=(p.id == s.plan_id))
         except HTTPException: return None
+        from .plan_terms import renewal_price; pr = renewal_price(db, s, p, pr)
     if not pr: return None
     opens = None if s.status == "past_due" else s.renews_at - sub_settings(db)["renewalNoticeDays"] * DAY
     return {"planName": p.name, "period": p.period, "amount": pr["amount"], "currency": pr["currency"], "display": inr(pr["amount"], pr["currency"])["display"], "opensAt": opens}
@@ -241,18 +250,21 @@ def my_subscription(u: M.User = Depends(current_user), db: Session = Depends(get
     settle_time(db, u.id)
     s = current_sub(db, u.id); out = sub_json(db, s)
     if out: out["renewal"] = renewal(db, s, u)
+    from .plan_give import since
     db.commit()
     return {"subscription": out, "history": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in db.scalars(
-        select(SubEvent).where(SubEvent.sub_id == s.id).order_by(SubEvent.at.desc()).limit(30))] if s else []}
+        select(SubEvent).where(SubEvent.sub_id == s.id, SubEvent.at >= since(db, s.id)).order_by(SubEvent.at.desc()).limit(30))] if s else []}
 
 @router.get("/me/subscriptions/history")
 def my_history(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """R44 item 1: every subscription this person has had (newest first), each with its own events. Staff names stay staff-side ("by" is
     left out); amounts are in the orders, not repeated here. Read-only: nothing is advanced or charged by looking."""
     subs = db.scalars(select(M.Subscription).where(M.Subscription.user_id == u.id).order_by(M.Subscription.at.desc()).limit(50)).all()
-    ev: dict[str, list] = {}
+    ev: dict[str, list] = {}; shut: set[str] = set()
     if subs:
         for e in db.scalars(select(SubEvent).where(SubEvent.sub_id.in_([x.id for x in subs])).order_by(SubEvent.at.desc())):
+            if e.sub_id in shut: continue      # before it was handed over (plan_give): the other person's
+            if e.kind == "given": shut.add(e.sub_id)
             if len(ev.setdefault(e.sub_id, [])) < 100: ev[e.sub_id].append({"kind": e.kind, "detail": e.detail, "at": e.at})
     plans = {p.id: p for p in db.scalars(select(M.Plan).where(M.Plan.id.in_({x.plan_id for x in subs} or {""})))}
     return [{"id": x.id, "planId": x.plan_id, "planName": plans[x.plan_id].name if x.plan_id in plans else x.plan_id, "status": x.status,
@@ -299,7 +311,8 @@ def change_plan(b: ChangeIn, u: M.User = Depends(current_user), db: Session = De
     """Switch plans from the next renewal (upgrade or downgrade); the current period keeps its plan."""
     if not sub_settings(db)["allowPlanChange"]: raise HTTPException(403, "Plan changes are turned off")
     s = _mine(db, u); p = db.get(M.Plan, b.planId)
-    if not p or not p.active: raise HTTPException(404, "Plan not found")
+    from .plan_terms import may_buy
+    if not p or not p.active or not may_buy(db, p.id): raise HTTPException(404, "Plan not found")
     if p.id == s.plan_id: raise HTTPException(409, "That's already your plan")
     from .plan_extras import offered
     if not offered(db, u, p.id): raise HTTPException(409, "This plan isn't offered in your area")   # R54: only the plan you have is grandfathered
@@ -335,6 +348,7 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr, renewal=(p.id == s.plan_id))   # R54: someone who has THIS plan keeps it (base price) even if their area isn't offered now
+    from .plan_terms import renewal_price; pr = renewal_price(db, s, p, pr)      # planAgreed (OFF): never more than was agreed
     agreed(pr["amount"])
     def link(o):  # same transaction as the order, so a lost gateway answer can't detach the renewal
         life(db, s).renewal_order_id = o.id; event(db, s, "renewal_link", o.id, u.handle)
@@ -437,7 +451,11 @@ FEATURE_KEYS = ("auto_edits", "hd_download", "watermark_free", "uhd_download", "
                 "ads_manager",      # Ads Manager in the app and on the website (ads_plan), needed only while features.adsManagerPlan is ON
                 "watch_party")      # Party: needed only while features.partyPlan is ON (admin chooses free or by plan)
 
+# What a plan may give beside these: a RAJI plan (rji_plans.bundled) and the My Day plan (my_day.bundled). Ticked on a plan, so a new plan with RAJI in it is made in admin like any other.
+GIVES = (*FEATURE_KEYS, "rji:plus", "rji:pro", "rji:business", "myday")
+
 def plan_features(db: Session, plan_id: str) -> list[str]:
+    plan_id = (plan_id or "").split("--")[0]      # a length of a plan (plan_terms) gives what its plan gives
     if plan_id == "std_all": return list(FEATURE_KEYS)      # Complete plan (plan_slots): everything, also keys added later
     r = db.get(M.KV, ("plan_features", plan_id)); return list((r.value or {}).get("keys", [])) if r else []
 

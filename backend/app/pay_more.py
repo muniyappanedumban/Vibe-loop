@@ -3,7 +3,7 @@
   GET  /admin/money/files/{what}?format=      refunds, disputes, journal, trial-balance, credits, service-credits, ad-wallet for a time
   GET  /admin/money/close-month/{YYYY-MM}      the month's figures, its open days, and what changed since it was closed
   POST /admin/money/close-month/{YYYY-MM}      closes it (features.financeClose): every day first, or a written note; POST …/reopen {reason}
-  POST /admin/money/bank-check {rows}          the bank's statement against the settlements in the books; nothing is kept but the count in the action log
+  POST /admin/money/bank-check {rows}          the bank's statement against the settlements in the books; nothing is kept but the count in the action log (payMatch: also what nobody can explain)
   GET  /admin/money/expected                   money paid by people and not due from each gateway yet, by the bank day it should come (days set by the admin)
 The books never take an entry with an old date (journal.post stamps now), so a closed month's entries can't change; a correction is a new entry today."""
 import csv, datetime as dt, io, logging, threading, time
@@ -179,7 +179,19 @@ def _settlements(db, s, e):
     yield ["paid out", "company", "its number", "utr", "amount", "fees", "gst on fees", "to our bank", "written down", "by", "taken back"]
     for x in reversed(rows(db, s, e, most=ROWS + 1)): yield [_when(x["paidAt"]), x["company"], x["reference"], x["utr"], _rs(x["amount"]), _rs(x["fees"]), _rs(x["feeTax"]), _rs(x["toBank"]), _when(x["at"]), x["by"], "yes" if x["takenBack"] else ""]
 
-FILES = {"settlements": _settlements, "refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payout-tax": _payout_tax, "payouts": _payouts, "utr-checks": _utr}
+def _coupons(db, s, e):
+    """Every code and offer that ran in this time, with what it gave away until now. Plan codes: what was paid with them, from the orders."""
+    from .code_desk import STATE, _rows as codes
+    from .coupons import NS, note
+    ks = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS))]; O = M.Order
+    paid = {n: (c, int(t or 0)) for n, c, t in db.execute(select(O.note, func.count(), func.sum(O.amount)).where(O.note.in_([note(k) for k in ks]), O.paid_at.is_not(None), O.paid_at >= s, O.paid_at < e, O.provider != "parts").group_by(O.note))} if ks else {}
+    yield ["code or offer", "for", "what it is for", "gives", "made", "used", "most uses", "given away", "budget", "state", "paid with it in this time", "sum of those payments"]
+    for r in codes(db):
+        if r["at"] >= e: continue
+        n, t = paid.get(note(r["code"]), (0, 0)) if r["id"].startswith("plan-") else ("", None)
+        yield [r["code"] or r["name"], r["for"], r["text"], r["gives"], _when(r["at"]), r["used"], r["most"] or "no limit", "" if r["given"] is None else _rs(r["given"]), _rs(r["budget"]) if r["budget"] else "no limit", STATE[r["state"]], n, "" if t is None else _rs(t)]
+
+FILES = {"coupons": _coupons, "settlements": _settlements, "refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payout-tax": _payout_tax, "payouts": _payouts, "utr-checks": _utr}
 
 @router.get("/admin/money/files/{what}")
 def file(what: str, frm: int = Query(alias="from", ge=0), to: int = Query(ge=0), format: str = Query(default="csv", pattern="^(csv|xlsx)$"), a: M.User = Depends(READ), db: Session = Depends(get_db)):
@@ -233,13 +245,16 @@ def reopen_month(month: str, b: ReopenIn, a: M.User = Depends(FIN), db: Session 
 
 
 # ---------- the bank's statement ----------
-class BankRow(BaseModel): date: dt.date = Field(ge=dt.date(2000, 1, 1), le=dt.date(2199, 12, 31)); amount: int = Field(ge=1, le=100_000_000_000); text: str = Field(default="", max_length=300)      # money in, paise
+class BankRow(BaseModel): date: dt.date = Field(ge=dt.date(2000, 1, 1), le=dt.date(2199, 12, 31)); amount: int = Field(ge=-100_000_000_000, le=100_000_000_000); text: str = Field(default="", max_length=300)      # paise; below zero: money out (payMatch)
 class BankIn(BaseModel): rows: list[BankRow] = Field(min_length=1, max_length=5000)
 
 @router.post("/admin/money/bank-check")
 def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Each settlement booked to the bank, against what the bank shows: the same amount with its reference in the text, else the same amount within four days."""
     from .journal import JournalEntry as E, JournalLine as L
+    from . import money_match as MM
+    both = MM.on(db)
+    if any(r.amount == 0 or (r.amount < 0 and not both) for r in b.rows): raise HTTPException(422, "Write an amount above zero on every line")
     P = aliased(E); day = lambda ms: dt.datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).date()  # noqa: E731, P: a corrected entry and its correction were never at the bank
     lo, hi = min(r.date for r in b.rows), max(r.date for r in b.rows)
     if (hi - lo).days > 366: raise HTTPException(400, "At most one year at once")
@@ -247,6 +262,7 @@ def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db
     books = [{"ref": x.ref, "amount": int(n), "day": day(x.at), "memo": x.memo} for x, n in db.execute(select(E, func.sum(L.amount)).join(L, L.entry_id == E.id).where(L.account == "bank", L.amount > 0, E.test_mode.is_(False), E.at >= s, E.at < e, E.reverses_id.is_(None), E.id.not_in(select(P.reverses_id).where(P.reverses_id.is_not(None)))).group_by(E.id).order_by(E.at, E.id))]
     own = {k.key: (k.value or {}).get("utr") for k in db.scalars(select(M.KV).where(M.KV.ns == "utr_check", M.KV.key.in_([x["ref"] for x in books])))}; said = {k.key.partition(":")[2]: (k.value or {}).get("utr") for k in db.scalars(select(M.KV).where(M.KV.ns == "settlement"))}
     for x in books: x["ref"] = own.get(x["ref"]) or said.get(x["ref"]) or x["ref"]      # the bank's text shows the UTR: of a payment to our own UPI ID, or of a payment company's payout
+    if both: books += [{**x, "day": day(x["at"])} for x in MM.went_out(db, s, e)]
     left = list(b.rows); wait, same = [], 0
     for want in (True, False):      # first those that name the reference
         rest = []
@@ -255,14 +271,16 @@ def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db
             if hit: left.remove(hit); same += 1
             else: rest.append(x)
         books = rest
-    wait = [{**x, "day": x["day"].isoformat()} for x in books]
+    if both: books = [x for x in books if x["day"] >= lo]      # the four days before are read only to explain a line; they stay in the list from their own file
+    wait = [{k: v for k, v in x.items() if k not in ("at", "who")} | {"day": x["day"].isoformat()} for x in books]
     from .pay_direct import sent
     utr = []      # company UPI payments finance can still complete (pay_direct), also one not found before: a bank line with the same amount and a UTR of the payer's in its text. Only shown; finance still marks each one
     for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check", M.KV.value["state"].as_string().in_(("waiting", "refused")))):
         v = r.value or {}; hit = next((n for n in sent(v) if any(x.amount == v.get("amount") and n in x.text for x in b.rows)), None)
         if hit: utr.append({"orderId": r.key, "utr": hit, "amount": v["amount"], "state": v["state"]})
+    kept = MM.keep_bank(db, a.handle, lo.isoformat(), hi.isoformat(), same, wait, [{"day": r.date.isoformat(), "amount": r.amount, "text": r.text} for r in left]) if both else None
     audit(db, a.handle, "money.bank_check", f"{lo} to {hi}: {same} agree, {len(wait)} not at the bank, {len(left)} not in the books"); db.commit()
-    return {"agree": same, "notAtBank": wait[:500], "notInBooks": [{"day": r.date.isoformat(), "amount": r.amount, "text": r.text} for r in left][:500], "from": lo.isoformat(), "to": hi.isoformat(), "utrSeen": utr[:500]}
+    return {"agree": same, "notAtBank": wait[:500], "notInBooks": [{"day": r.date.isoformat(), "amount": r.amount, "text": r.text} for r in left][:500], "from": lo.isoformat(), "to": hi.isoformat(), "utrSeen": utr[:500], **({"kept": kept} if both else {})}
 
 
 # ---------- the day a gateway should pay out ----------

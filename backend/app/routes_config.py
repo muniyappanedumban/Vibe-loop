@@ -234,6 +234,8 @@ def design_looks(a: M.User = Depends(STAFF)):
 router.include_router(CA.router)
 from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
 router.include_router(_FS.router)
+from . import planned_work as _PW  # noqa: E402  planned maintenance with a start and an end (plannedWork, OFF)
+router.include_router(_PW.router)
 
 @router.get("/admin/theme/campaigns")
 def get_theme_campaigns(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -281,8 +283,8 @@ def zone_reach(zone: str, a: M.User = Depends(STAFF), db: Session = Depends(get_
     rows = db.execute(select(GeoPin.lat, GeoPin.lng).where(GeoPin.lat.between(min(lats), max(lats))).limit(200000)).all()
     n = sum(1 for la, ln in rows if ln is not None and any(_MS.contains(s_, la, ln) for s_ in shapes))
     return {"zone": zone, "pins": n, "located": located, "on": _MS.is_on(R.layers(db))}
-@router.put("/admin/zones")
-def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def check_zones(z: dict) -> None:
+    """The rules of a list of zones; 400 with the zone's name. Also asked before a try (zone_moves)."""
     import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
@@ -303,6 +305,9 @@ def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(S
         cur, seen = k, set()
         while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
         if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
+@router.put("/admin/zones")
+def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    check_zones(z)
     from .kvutil import kv_lock
     kv_lock(db, "appcfg", "zones", {})
     if was and was != zones_tag(R.zones(db)): db.rollback(); raise HTTPException(409, "Somebody changed the zones since. Load them again")
@@ -318,7 +323,8 @@ def keep_zones(db: Session, a: M.User, z: dict) -> None:
 @router.get("/admin/zones/history")
 def zones_history(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """The last 10 lists that were replaced, newest first. Put one back by saving it. `tag` names today's list: PUT /admin/zones?was=<tag> refuses when it was changed since."""
-    return {"tag": zones_tag(R.zones(db)), "items": (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []}
+    from .zone_moves import moves_on
+    return {"tag": zones_tag(R.zones(db)), "items": (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or [], "moves": moves_on(db)}
 
 @router.get("/admin/slabs")
 def get_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.slabs(db)
@@ -374,6 +380,7 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     c = {"platform": plat or None, "version": cver or None}; client = c if plat or cver else None
     ul = R.user_layer(db, u.id)
     ls = {**ls, **({f"user:{u.id}": ul} if ul else {})}
+    ls = R.with_parents(ls, m["zones"], zone)
     spec = (R._expand(ls.get("base") or {}).get("features") or {}).get("rulePrecedence", R.BASE["features"].get("rulePrecedence")) is True
     keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], plat, cver,
                                   state=(getattr(u, "state", "") or "").strip().lower().replace(" ", "-")[:40], spec=spec), f"user:{u.id}"]

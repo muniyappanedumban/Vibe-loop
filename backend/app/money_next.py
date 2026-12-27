@@ -75,7 +75,7 @@ def _spent(db: Session, uid: str, s: int, e: int | None = None, test: bool = Fal
     """What this person paid in a time, for each kind, less what came back (a part refund too). What was paid with service credits was paid with their pack and isn't counted again. test: a test payment counts as well (a limit must be possible to try out)."""
     from .models_recon import Refund as RF
     O = M.Order; back = select(func.coalesce(func.sum(RF.amount), 0)).where(RF.order_id == O.id, RF.status == "processed").correlate(O).scalar_subquery()
-    q = select(O.kind, func.sum(O.amount - back)).where(O.user_id == uid, O.status == "paid", O.provider != "credits", O.at >= s, *(() if e is None else (O.at < e,)), *(() if test else (O.test_mode.is_(False),))).group_by(O.kind)
+    q = select(O.kind, func.sum(O.amount - back)).where(O.user_id == uid, O.status == "paid", O.provider.not_in(("credits", "parts")), O.at >= s, *(() if e is None else (O.at < e,)), *(() if test else (O.test_mode.is_(False),))).group_by(O.kind)
     return {k: int(n) for k, n in db.execute(q)}
 
 
@@ -365,7 +365,7 @@ def approve_vendor_bill(bid: str, b: dict = Body(default={}), a: M.User = Depend
 def _by_gateway(db: Session, s: int, e: int) -> dict:
     from .journal import JournalEntry as JE, JournalLine as JL
     out: dict[str, dict] = {}
-    for p, n in db.execute(select(M.Order.provider, func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.provider != "credits", M.Order.paid_at >= s, M.Order.paid_at < e).group_by(M.Order.provider)):      # live money only, as the payouts it is held against
+    for p, n in db.execute(select(M.Order.provider, func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.provider.not_in(("credits", "parts")), M.Order.paid_at >= s, M.Order.paid_at < e).group_by(M.Order.provider)):      # live money only, as the payouts it is held against
         out.setdefault(p, {"taken": 0, "settled": 0, "fees": 0})["taken"] = int(n)
     for je in db.scalars(select(JE).where(JE.kind == "settlement", JE.at >= s, JE.at < e, JE.test_mode.is_(False))):
         p = (je.memo or "").split(" ")[0]; x = out.setdefault(p, {"taken": 0, "settled": 0, "fees": 0})
@@ -506,7 +506,7 @@ def statement(month: str, fmt: str = Query("json", pattern="^(json|csv|xlsx|pdf)
     """What this person paid in a month and what of it came back, a part refund too. A test payment and one paid with service credits are shown and not counted. The day is the day it was paid, as on Transactions."""
     from .models_recon import Refund as RF
     _on(db, u, "moneyStatement"); s, e = _month(month)
-    day = func.coalesce(M.Order.paid_at, M.Order.at); os = list(db.scalars(select(M.Order).where(M.Order.user_id == u.id, M.Order.status.in_(("paid", "refunded")), day >= s, day < e).order_by(day, M.Order.id)))
+    day = func.coalesce(M.Order.paid_at, M.Order.at); os = list(db.scalars(select(M.Order).where(M.Order.user_id == u.id, M.Order.status.in_(("paid", "refunded")), M.Order.provider != "parts", day >= s, day < e).order_by(day, M.Order.id)))
     done = {i: int(n) for i, n in db.execute(select(RF.order_id, func.sum(RF.amount)).where(RF.order_id.in_([o.id for o in os] or [""]), RF.status == "processed").group_by(RF.order_id))}
     back = {o.id: o.amount if o.status == "refunded" else min(o.amount, done.get(o.id, 0)) for o in os}
     paid, gone = (sum(f(o) for o in os if not o.test_mode and o.provider != "credits") for f in (lambda o: o.amount, lambda o: back[o.id]))

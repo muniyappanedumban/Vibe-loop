@@ -14,6 +14,7 @@ def test_only_words_for_many_and_never_money(client, admin, riya, stores, monkey
     monkeypatch.setattr(SA.DESKS["sellers"], "one", lambda db, a, rid: {"title": rid, "place": {"state": "TN"}, "actions": [{"key": "yes", "name": "Yes"}, {"key": "off", "name": "Off"}, {"key": "remove", "name": "Remove", "seen": "x"}]})
     assert [x["key"] for x in ask().json()["items"][0]["actions"]] == ["off"]
     assert ask(ids=()).status_code == 422 and ask(ids=[str(i) for i in range(101)]).status_code == 422 and ask("history").status_code == 404 and ask(h=riya).status_code == 403
+    assert ask(h=as_role(client, "auditor")).status_code == 403      # staff who may only look
     monkeypatch.setattr(SA.DESKS["sellers"], "area", "shop_money"); assert ask().status_code == 404
 
 def test_no_money_desk_and_no_yes_or_no_among_many():

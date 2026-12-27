@@ -23,12 +23,13 @@ import { call, online } from '../lib/api';
 import { MoreRows } from '../components/ShowMore';
 import { AccountAccess } from '../components/AccountAccess';
 import { CancelPay, DirectPay, PayProblem, type Direct } from '../components/DirectPay';
+import { PartsCard } from '../components/PayParts';
 import { useFiles } from '../components/useFiles';
 import { downloadFile } from '../lib/downloadPdf';
 import { payShort, paySay, payTitle, phaseOf, startsAgain, stillOpen, wasPaid, wentWrong, type Phase } from '../lib/paySay';
 import { dateTime, rupees } from '../lib/locale';
 
-type Order = { direct?: Direct; canCancel?: boolean; id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
+type Order = { parts?: unknown; direct?: Direct; canCancel?: boolean; id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
   testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; restartParams?: { id: string } | null; providerRef?: string | null; note?: string;
   /** what became of it (pay_words.py), and what went back or is on its way back */ phase?: Phase; word?: string; title?: string; say?: string; back?: { done: number; coming: number }; credits?: boolean; statusNote?: string | null; receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string; /** the page of the same order, and who still has to say yes */ open?: { route: string; params: Record<string, string>; waits: 'store' | 'driver' | 'helper' | 'creator' | null } | null };
 
@@ -130,6 +131,7 @@ export function PaymentResult({ route, navigation }: any) {
         {o.back?.coming ? <Text accessibilityLiveRegion="polite" style={[T.body, { textAlign: 'center' }]}>{$t('app.screens.Payments.coming', '{amount} is on its way back to you. A bank can take 5 to 7 working days to show it.').replace('{amount}', inr(o.back.coming))}</Text> : null}
       </Card>}
       {o.direct && (toPay || ph === 'utr_refused') ? <View style={toPay ? undefined : { marginTop: 12 }}><DirectPay orderId={id} d={o.direct} said={!toPay} onDone={load} show={show} /></View> : null}
+      {o.parts ? <PartsCard parts={o.parts} show={show} onDone={load} /> : null}
       {o.status === 'paid' && o.kind === 'subscription' ? <PlanOpened navigation={navigation} /> : null}
       <View style={{ gap: 8, marginTop: 4 }}>
         {upiOn && o.status === 'pending' && o.canRetry ? <Btn kind="prism" title={$t('app.screens.Payments.open_upi', 'Open my UPI app')} disabled={busy} onPress={openUpi} /> : null}

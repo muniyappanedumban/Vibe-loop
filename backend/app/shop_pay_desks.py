@@ -376,20 +376,38 @@ def _collected(db, a, q):
     return {"head": ["When", "Order", "Store", "Products", "Delivery", "LoopVib fee", "Paid", "Paid by", "State"], "rows": [{"id": r["order"], "cells": [{"at": r["at"]}, r["order"], r["store"], money(r["goods"]), money(r["delivery"]), money(r["buyerFee"]), money(r["total"]), r["paidBy"], r["state"]]} for r in rs[:q.limit]], "next": None, "note": "The last 31 days. Use Reports for another time"}
 
 @SA.desk("reports", "Reports", area="shop_money", group="Money", busy=_se_busy)
-def _reports(db, a, q): return {"head": ["Report", ""], "rows": [{"id": k, "cells": [t, ", ".join(c[1] for c in cols)]} for k, (t, cols) in PA.REPORTS.items() if k not in ("cash_book", "lift_driver")], "next": None, "files": "/admin/shop/reports/{id}?kind={day|week|month|year|gstyear|dates}&day=2026-12-16&to=&format={json|pdf|xlsx|csv}"}
+def _reports(db, a, q):
+    from . import shop_reports_more as RM
+    more = RM.on(db); all_ = {**PA.REPORTS, **(RM.MORE if more else {})}; hide = {"cash_book", "lift_driver"} | (set() if q.where.all else {*INDIA, *RM.ALL_INDIA})
+    return {"head": ["Report", ""], "rows": [{"id": k, "cells": [t, ", ".join(c[1] for c in cols)]} for k, (t, cols) in all_.items() if k not in hide and (not q.q or q.q.lower() in t.lower())], "next": None, "files": "/admin/shop/reports/{id}?kind={day|week|month|year|gstyear|dates}&day=2026-12-16&to=&format={json|pdf|xlsx|csv}",
+            "reports": {"takeOut": _takes_out(db, a), "place": [k for k in all_ if k not in RM.NO_PLACE] if more else [], "services": {k: [[x, RM.SERVICES[x]] for x in v] for k, v in RM.SERVICE_OF.items()} if more else {}}}
+
+INDIA = ("plans", "opening", "services", "driver_earnings", "driver_deductions", "to_drivers", "lifts", "lift_driver")      # reports without a place: staff of all India
+
+def _takes_out(db, a) -> bool:
+    """May this person take a report out as a file: the right to export money pages, and no staff limit against it."""
+    from .perms import user_perms
+    from .staff_security import scope, scopes_on
+    if a.role == "owner": return True
+    if a.role != "auditor" and "shop_money.export" not in user_perms(db, a): return False
+    return not (scopes_on(db) and scope(db, a.id)["export"] is False)
 
 router = APIRouter(tags=["shop-money"])
 
 @router.get("/admin/shop/reports/{name}")
-def report(name: str, day: str = Query(..., max_length=10), kind: str = Query("month", max_length=10), to: str | None = Query(None, max_length=10), format: Literal["json", "csv", "xlsx", "pdf"] = "json", a: M.User = Depends(perm("shop_money.read")), db: Session = Depends(get_db)):
-    """The same numbers for the screen, PDF, Excel and CSV. Staff of some places see the stores there; reports without a place are for staff of all India."""
+def report(name: str, day: str = Query(..., max_length=10), kind: str = Query("month", max_length=10), to: str | None = Query(None, max_length=10), format: Literal["json", "csv", "xlsx", "pdf"] = "json", state: str = Query("", max_length=4), district: str = Query("", max_length=90), service: str = Query("", max_length=10), a: M.User = Depends(perm("shop_money.read")), db: Session = Depends(get_db)):
+    """The same numbers for the screen, PDF, Excel and CSV. Staff of some places see the stores there; reports without a place are for staff of all India. A file asks for the right to export."""
+    from . import shop_reports_more as RM
     from .shop_reports import rows
-    if name not in PA.REPORTS or name == "cash_book": raise HTTPException(404, "No such report")
-    w = SA.where_of(db, a)
-    if not w.all and name in ("plans", "opening", "services", "driver_earnings", "driver_deductions", "to_drivers", "lifts", "lift_driver"): raise HTTPException(403, "This report is about all of India, and your access covers some places only")
-    x, y = PA.period(kind, day, to); rs = rows(db, name, x, y, near=w.sql(ST.state_code, ST.district))
-    if format != "json": audit(db, a.handle, "shop.reports.download", f"{name} {kind} {day} {format}"); db.commit()
-    return SP.file(name, rs, format, f"shop-{name}-{day}")
+    w = SA.where_of(db, a); pick = RM.Pick(w, state, district, service); new = name in RM.MORE
+    if (name not in PA.REPORTS and not new) or name == "cash_book" or ((new or pick.any) and not RM.on(db)): raise HTTPException(404, "No such report")
+    if format != "json" and not _takes_out(db, a): raise HTTPException(403, "Your role doesn't include taking reports out as a file")
+    if not w.all and name in INDIA: raise HTTPException(403, "This report is about all of India, and your access covers some places only")
+    RM.check(db, name, pick); x, y = PA.period(kind, day, to); rs = RM.rows(db, name, x, y, pick) if new else rows(db, name, x, y, near=RM.near_of(name, pick))
+    if name == "lifts" and pick.any: rs = RM.lifts_near(rs, pick)
+    t = {**PA.table(name, rs), **({"above": above} if (above := RM.said(db, pick)) else {})}
+    if format != "json": audit(db, a.handle, "shop.reports.download", f"{name} {kind} {day} {format} {state} {district} {service}".strip()); db.commit()
+    return SP.file_of(t, format, "-".join(z for z in ("shop", name, day, (district or state).replace(":", "-"), service) if z))
 
 
 # ---------------------------------------------------------------- offers

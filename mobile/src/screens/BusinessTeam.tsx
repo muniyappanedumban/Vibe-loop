@@ -1,10 +1,10 @@
 // R169 §9 / owner directive §8: the business team on the phone (server: backend/app/routes_org.py /org, /org/members). Owner and admins only.
 // Same roles as the web team page; an invite goes to the person, who accepts it in Workspace invitations.
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Btn, Chip, Field, Header, LoadState, Row, Screen, Section, Tag, useToast } from '../components/UI';
+import { Avatar, Btn, Chip, Field, Header, LoadState, Row, Screen, Section, Tag, useToast } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
@@ -15,7 +15,7 @@ const ROLES = ['admin', 'campaign_manager', 'creative_editor', 'analyst', 'lead_
 const said = (r: string) => r.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 
 export function BusinessTeam() {
-  const { toast, show } = useToast(); const [o, setO] = useState<Org | null>(null); const [no, setNo] = useState<string | null>(null);
+  const looped = useSwitch('loopLook'); const { toast, show } = useToast(); const [o, setO] = useState<Org | null>(null); const [no, setNo] = useState<string | null>(null);
   const [handle, setHandle] = useState(''); const [role, setRole] = useState('read_only'); const [busy, setBusy] = useState(false);
   const load = () => { setNo(null); return call<Org>('GET', '/org').then(setO).catch(e => setNo(e?.message ?? $t('app.common.not_available', 'Not available'))); };
   useEffect(() => { load(); }, []);
@@ -27,8 +27,8 @@ export function BusinessTeam() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.BusinessTeam.title', 'Team')} sub={o ? `${o.seatsUsed} / ${o.seats} ${$t('app.screens.BusinessTeam.seats', 'seats used')}` : undefined} />
     {!o ? <LoadState loading={!no} err={no} onRetry={load} /> : <>
-      <Section title={$t('app.screens.BusinessTeam.members', 'Members')}><Card>{o.members.map(m => <Row key={m.userId} icon="user" title={m.name ?? m.handle ?? m.userId} sub={said(m.role)}
-        right={boss && m.role !== 'owner' ? <Btn small kind="ghost" title={$t('app.screens.BusinessTeam.remove', 'Remove')} onPress={() => remove(m)} /> : undefined} />)}</Card></Section>
+      <Section title={$t('app.screens.BusinessTeam.members', 'Members')}><Card>{o.members.map(m => <View key={m.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>{looped ? <Avatar name={m.name ?? m.handle ?? m.userId} size={48} /> : null}<View style={{ flex: 1 }}><Row icon={looped ? undefined : 'user'} title={m.name ?? m.handle ?? m.userId} sub={said(m.role)}
+        right={boss && m.role !== 'owner' ? <Btn small kind="ghost" title={$t('app.screens.BusinessTeam.remove', 'Remove')} onPress={() => remove(m)} /> : undefined} /></View></View>)}</Card></Section>
       {o.invites.length ? <Section title={$t('app.screens.BusinessTeam.waiting', 'Invited, not accepted yet')}><Card>{o.invites.map(i => <Row key={i.userId} icon="send" title={i.handle} right={<Tag label={said(i.role)} />} />)}</Card></Section> : null}
       {boss ? <Section title={$t('app.screens.BusinessTeam.invite', 'Invite someone')}><Card>
         <Field label={$t('app.screens.BusinessTeam.handle', 'Their @ID')} value={handle} maxLength={60} autoCapitalize="none" onChangeText={setHandle} />

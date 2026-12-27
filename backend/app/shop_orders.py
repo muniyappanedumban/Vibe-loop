@@ -9,7 +9,7 @@ from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_stock as K
 from .crypto_store import decrypt, encrypt
-from . import cancel_rules as CR, shop_admin as _SA, shop_slots as _SL
+from . import cancel_rules as CR, shop_admin as _SA, shop_cook as _CK, shop_slots as _SL
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 
@@ -82,9 +82,9 @@ MISS_RULE = {"similar": "missSimilar", "call": "missCall", "remove": "missRemove
 def miss_ok(db: Session, u: M.User, s: S.ShopStore, k: str) -> bool:
     return B.on(db, u, "shopIfMissing", s) and B.rule(db, MISS_RULE[k], s) == 1
 
-def slots(db: Session, s: S.ShopStore, days: int | None = None, way: str = "") -> list[dict]:
+def slots(db: Session, s: S.ShopStore, days: int | None = None, way: str = "", lead: int = 0) -> list[dict]:
     """The next slots of a store, from one hour from now, for the buyer to choose."""
-    if _SL.on(db, s): return _SL.free(db, s, way, days)
+    if _SL.on(db, s): return _SL.free(db, s, way, days, lead)
     from datetime import datetime, timedelta
     n, f, l = (B.rule(db, k, s) for k in ("slotMin", "slotFirst", "slotLast"))
     if None in (n, f, l): return []
@@ -93,7 +93,7 @@ def slots(db: Session, s: S.ShopStore, days: int | None = None, way: str = "") -
     for d in range(days + 1):
         for m in range(f, l + 1, n):
             a = int((d0 + timedelta(days=d, minutes=m)).timestamp() * 1000)
-            if a >= now + B.HOUR: out.append({"from": a, "to": a + n * 60_000})
+            if a >= now + max(B.HOUR, lead * B.MIN): out.append({"from": a, "to": a + n * 60_000})
     return out
 
 def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None, if_missing: str | None = None) -> O:
@@ -107,7 +107,9 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise _reply("sold_out" if any((l["problem"] or "").startswith(("Sold out", "Only ")) for p in js["parts"] for l in p["lines"]) else "closed", "Something in your cart changed. Please look again", js)
     if any(p["json"].get("limit") for p in parts.values()): raise _reply("limit", "This order is outside the limits of the shop. Please look again", js)
-    for sid in sorted(parts): _room(db, parts[sid], js)
+    for sid in sorted(parts):
+        _room(db, parts[sid], js)
+        if order_way == "loopvib" and not repeat_id: _CK.check(db, parts[sid], later_at, js)      # an order that comes every week is known to the store
     if mark is not None and mark != q["seen"]: raise _reply("changed", "A price changed. Please look again", js)
     if not no_return_ok and any(p["noReturn"] for p in js["parts"]): raise _reply("no_return", "Confirm that you know which products have no return", js)
     stores = [p["store"] for p in parts.values()]; deliver = [p for p in parts.values() if p["way"] != "collect"]
@@ -122,7 +124,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         if len(plan) < len(parts) and not M.now_ms() + B.HOUR <= later_at <= M.now_ms() + 30 * B.DAY: raise HTTPException(422, "Choose a time between one hour and 30 days from now")
         for p in parts.values():          # owner 19 Dec, grocery: only a slot start the admin set, where shopSlots is open for that store
             if B.on(db, u, "shopSlots", p["store"]): slot_ok(db, p["store"], later_at)
-        for sid in sorted(plan): _SL.take(db, parts[sid]["store"], parts[sid]["way"], later_at, js)
+        for sid in sorted(plan): _SL.take(db, parts[sid]["store"], parts[sid]["way"], later_at, js, parts[sid].get("lead", 0))
         if not all(l["item"].offered_later for p in parts.values() for l in p["lines"]): raise HTTPException(409, "Not everything in the cart can be ordered for later")
     if order_way == "store": pay_way = "store"      # agreed with the store itself
     elif not (w := next((w for w in pay_ways(db, u, stores, q["total"]) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
@@ -135,7 +137,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     for sid, pt in parts.items():
         s, qp = pt["store"], quotes[sid]; way = pt["way"]
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
-              collect_code=encrypt(_code(6)) if (rl := rules_for(db, u, s, way))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
+              collect_code=encrypt(_code(6)) if (rl := _CK.rules(rules_for(db, u, s, way), pt, s))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
         ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, **({"cancel": cr} if (cr := pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
@@ -301,7 +303,7 @@ class Around:
         want = {s.owner_id for s in self.stores.values()} | {j.driver_id for j in self.jobs.values() if j.driver_id}
         self.people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(want)))}      # held here, so db.get() finds them without asking
         from . import shop_order_times as OT
-        self.times = {i for i, s in self.stores.items() if B.on(db, me, "shopTimesShown", s)}; self.cook = OT.cooks(db, [p.id for p in ps if p.store_id in self.times and p.state == "accepted"])
+        self.times = {i for i, s in self.stores.items() if B.on(db, me, "shopTimesShown", s)}; self.steps = {i for i, s in self.stores.items() if B.on(db, me, _CK.STEPS, s)}; self.cook = OT.cooks(db, [p.id for p in ps if p.store_id in self.times | self.steps and p.state == "accepted"])
         self.vehicles = dict(db.execute(select(ShopDriver.user_id, ShopDriver.vehicle).where(ShopDriver.user_id.in_([j.driver_id for j in self.jobs.values() if j.driver_id]))).all()) if self.times else {}
         self.away = {i: B.seller_gone(db, me, s) for i, s in self.stores.items()}
         self.refunds = B.on(db, me, "shopRefundSteps")      # vibeloop8 UX: money back step by step (shop_pay.refund_steps)
@@ -324,6 +326,7 @@ def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
             "driver": {"name": d.name.split(" ")[0], "minutes": max(1, round((there - M.now_ms()) / B.MIN)) if there and p.state == "picked_up" else None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
             "missing": dict((p.quote or {}).get("missing") or {}),      # gap part 9 quickStore: lines the store could not find, and a swap to answer
             "canCancel": may_cancel(o, p, s), **({"cancel": CR.preview(db, o, p)} if may_cancel(o, p, s) else {}), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no), "times": tm, "needs": {**needs(p), "handover": False},
+            **({"making": {"from": k["from"], "ready": k.get("ready")}} if p.state == "accepted" and s.id in getattr(a, "steps", ()) and (k := a.cook.get(p.id) or {}).get("from") else {}),      # shopCookSteps: the kitchen has started
             "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at, **told(db, pr)} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])],
             **({"refunds": refund_steps(db, p.id)} if getattr(a, "refunds", False) and o.way == "loopvib" else {}),
             **({"cancelAsk": ask_json(a.asks.get(p.id)), "canAskCancel": o.way != "outside" and p.state == "accepted" and p.id not in a.asks and not may_cancel(o, p, s) and B.on(db, me, "shopCancelAsk", s)} if getattr(a, "asks", None) is not None else {})}
@@ -416,6 +419,7 @@ def sweep(db: Session) -> dict:
     each(list(db.scalars(select(S.ShopRepeat.id).where(S.ShopRepeat.state == "on", S.ShopRepeat.next_at <= now).limit(200))), rep, "repeats")
     return n
 
+SWEEPS.append(_CK.sweep)
 def loop(stop) -> None:
     from .db import SessionLocal
     from .shop_needs import sweep as papers

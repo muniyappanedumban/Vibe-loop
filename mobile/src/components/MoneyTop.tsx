@@ -48,3 +48,6 @@ export function PrintBand({ who }: { who: string }) {
   const on = useMoneyTop(); if (!on) return null;
   return <View style={{ height: 52, borderRadius: 16, overflow: 'hidden', marginBottom: S.sm }}><LoopPrint who={who} cols={10} rows={2} /></View>;
 }
+/** A part of a whole as an open ring, for a number to stand in (a budget, a file on its way). The caller says it in words. */
+export const RoundPart = ({ part, size = 64 }: { part: number; size?: number }) => { const f = Math.max(0, Math.min(1, part || 0)), long = 2 * Math.PI * 42; return <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Circle cx={50} cy={50} r={42} fill="none" stroke={C.line} strokeWidth={12} />
+  {f > 0 ? <Circle cx={50} cy={50} r={42} fill="none" stroke={C.violet} strokeWidth={12} strokeLinecap={f < 1 ? 'round' : 'butt'} strokeDasharray={`${f * long} ${long}`} transform="rotate(-90 50 50)" /> : null}</Svg>; };

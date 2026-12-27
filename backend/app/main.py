@@ -1177,12 +1177,12 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     may = user_perms(db, a); money = "finance.read" in may      # sums of money only for staff who may see finance
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     mine = seen_by(db, a); O = M.Order
-    sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))).one() if money else (0, 0)
+    sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", O.kind != "part", ~O.note.startswith("demo"))).one() if money else (0, 0)
     t = A.today()
     now = M.now_ms()
     def span(days: int, back: int = 0) -> dict:      # today, the last 7 and the last 30 India days, today counted; test payments left out. back: the same length just before, up to the same time of day
         first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000); when = lambda col: (col >= lo, col < hi)      # noqa: E731
-        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits")).one()
+        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", O.kind != "part")).one()
         return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at), *mine), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
     return {"money": MN.now(db) if money else None, "offered": MN.offered(db, may), "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status.in_(("open", "escalated")), *mine), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
@@ -1322,12 +1322,13 @@ def admin_approval(b: ApprovalIn, a: M.User = Depends(perm("finance.write")), db
     signed, tok = issue_approval(db, a, b.action, b.payload); audit(db, a.handle, "token.issue", f"{b.action} · {tok.jti}"); db.commit()
     return {"token": signed, "id": tok.jti, "expiresAt": tok.expires_at}
 @app.get("/admin/audit")
-def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), before: int | None = None, a: M.User = Depends(perm("audit.read")), db: Session = Depends(get_db)):
+def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), before: int | None = None, ref: str = Query("", max_length=80), role: str = Query("", max_length=40), a: M.User = Depends(perm("audit.read")), db: Session = Depends(get_db)):
     """Newest first, ≤100 per page (larger limits are clamped); page back with before=<smallest id seen>."""
     s = select(M.Audit).order_by(M.Audit.id.desc()).limit(page(limit))
     if before is not None: s = s.where(M.Audit.id < before)
-    if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%")))
-    return [{"id": x.id, "at": x.at, "actor": x.actor, "action": x.action, "detail": x.detail} for x in db.scalars(s)]
+    if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%"), M.Audit.more["ref"].as_string() == q))
+    from . import audit_fields as AF
+    return [{"id": x.id, "at": x.at, "actor": x.actor, "action": x.action, "detail": x.detail, **({"more": m} if (m := AF.shown(x)) else {})} for x in db.scalars(s.where(*AF.where(ref, role)))]
 @app.get("/admin/kv/{ns}")
 def kv_get(ns: str, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     if ns == "integrations": raise HTTPException(400, "Use /admin/integrations")  # never hand out (even encrypted) provider secrets
@@ -1458,13 +1459,14 @@ from . import demo_seed; app.include_router(demo_seed.router)  # staging demo da
 from . import pay_pages as _pay_pages; app.include_router(_pay_pages.router)  # PhonePe, Paytm, PayU: page, return and signed events
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
 from .pay_orders import request_key as _pay_request_key, PayError as _PayError, pay_error_response as _pay_error_response
+from . import pay_parts as _parts; app.include_router(_parts.router); from .pay_parts import wanted as _in_parts      # payParts (OFF)
 app.add_exception_handler(_PayError, _pay_error_response)
 from . import boot_bundle as _bb; _bb.install(app)  # bootstrapBundle (OFF): first-paint reads ride along with /bootstrap
 from . import config_version_header as _cvh; _cvh.install(app)  # platform audit: open apps reload the config after an admin change
 class _SandboxBase:
     def __init__(self, app): self.app = app
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http": r = Request(scope); _sandbox.remember_base(r); _pay_request_key.set(r.headers.get("idempotency-key", ""))
+        if scope["type"] == "http": r = Request(scope); _sandbox.remember_base(r); _pay_request_key.set(r.headers.get("idempotency-key", "")); _in_parts.set(r.headers.get("x-pay-parts") == "1")
         await self.app(scope, receive, send)
 app.add_middleware(_SandboxBase)
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
@@ -1472,6 +1474,8 @@ from . import makerchecker; app.include_router(makerchecker.router)  # maker-che
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
 from . import place_prices as _places; app.include_router(_places.router)  # prices by place
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
+from . import shop_reports_more as _shop_reports_more  # noqa: F401  owner 27 Dec: more shop reports, its switch must be known from the start (bookingReports OFF, staff)
+from . import sales_split as _sales_split; app.include_router(_sales_split.router)  # owner 27 Dec: sales by month, zone, place, step and plan; renewals ahead (salesSplit OFF, staff)
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import settings_centre as _setc; app.include_router(_setc.router)  # the 24 kinds of settings, each with its one place (settingsCentre, OFF)
 from . import risk_more  # noqa: F401,E402  more fraud warnings (bookings, drivers, invites, new accounts, staff; each OFF on the fraud page)
@@ -1730,6 +1734,8 @@ from . import shop_shipping as _shop_ship; app.include_router(_shop_ship.router)
 from . import shop_proof as _shop_proof; app.include_router(_shop_proof.router)  # owner 16 Dec: packing photos and the buyer's answer (orderProof, OFF)
 from . import shop_print as _shop_print; app.include_router(_shop_print.router)  # owner 16 Dec: printing and Xerox at a store (shop + shopPrint, OFF)
 from . import plan_pause as _plan_pause, buyer_gst as _buyer_gst, debit_notes as _debit_notes; app.include_router(_plan_pause.router); app.include_router(_buyer_gst.router); app.include_router(_debit_notes.router)  # OFF
+from . import audit_fields as _audit_fields, pay_standing as _pay_standing; assert _audit_fields and _pay_standing      # auditFields (OFF): the action log with fields of its own
+from . import money_match as _money_match; app.include_router(_money_match.router)  # payMatch (OFF)
 from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # events, files, month close (PAYMENTS_GAPS_16DEC)
 from . import company_account as _company_account; app.include_router(_company_account.router)  # owner 16 Dec: all income goes to the company's own account
 from . import own_bills as _own_bills; app.include_router(_own_bills.router)  # one list of bills: our apps and the shop (ownBills OFF)
@@ -1742,6 +1748,7 @@ from . import lead_invites as _lead_invites; app.include_router(_lead_invites.ro
 from . import routes_sealed; app.include_router(routes_sealed.router)  # #54 Sealed E2EE key directory (features.sealed)
 from . import e2ee_devices; app.include_router(e2ee_devices.router)  # R164 linked devices: a new one reads E2EE chats once a trusted one confirmed it (features.e2eeDeviceCheck OFF)
 from . import routes_blueprint; app.include_router(routes_blueprint.router)  # EM-03 Blueprint server-driven screens (features.blueprint)
+from . import push_report; app.include_router(push_report.router)  # delivery report of notices on phones
 from . import deadletter; app.include_router(deadletter.router)  # EM-21-031 dead-letter queue (admin list / retry / drop)
 from . import ai_label; app.include_router(ai_label.router)  # ONE LIST 1507 AI-made label (features.aiLabels)
 from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
@@ -1834,6 +1841,7 @@ from . import more_chat, more_glow; app.include_router(more_chat.router); app.in
 from . import trial_videos; app.include_router(trial_videos.router)  # a video shown to people who don't follow its author first (features.trialVideo OFF)
 from . import shared_board; app.include_router(shared_board.router)  # people of a chat, call or class draw together, sealed (features.sharedBoard OFF)
 from . import walk_home; app.include_router(walk_home.router)  # Walk me home (features.walkHome OFF; stands on live location)
+from . import my_places; app.include_router(my_places.router)  # Home, Work and others, one person's own list (features.myPlaces OFF)
 from . import live_location; app.include_router(live_location.router)  # live location in a chat (features.liveLocation OFF; the place gate too)
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)
@@ -1901,7 +1909,7 @@ from . import live_home; app.include_router(live_home.router)  # lantern sky, co
 from . import engine_friends; app.include_router(engine_friends.router)  # friend orbit, daily moment, week recap, vibe deck (social engines page)
 from . import engine_chat; app.include_router(engine_chat.router)  # voice bubble, vanishing chat, flame freeze (social engines page)
 from . import secret_chat; app.include_router(secret_chat.router)
-from . import shop_loyalty; app.include_router(shop_loyalty.router)  # loyalty points (owner 19 Dec), features.shopLoyalty OFF  # Secret chat (owner 19 Dec), features.secretChat OFF
+from . import shop_loyalty; app.include_router(shop_loyalty.router); from . import shop_rewards; app.include_router(shop_rewards.router)  # loyalty points (owner 19 Dec), features.shopLoyalty OFF  # Secret chat (owner 19 Dec), features.secretChat OFF
 from . import rji_limits as _rji_limits; app.include_router(_rji_limits.router); from . import raji_yes as _raji_yes; app.include_router(_raji_yes.router); from . import raji_tasks as _raji_tasks; app.include_router(_raji_tasks.router); from . import raji_why as _raji_why, raji_bills as _raji_bills; assert _raji_bills; app.include_router(_raji_why.router)  # prices by area and person, monthly limits (OFF)
 from . import play_billing as _play; app.include_router(_play.router)  # Google Play payment for plans in the Play Store app (playBilling, OFF)
 from . import raji_ads as _raji_ads; app.include_router(_raji_ads.router)  # ideas for taglines and headlines (adsTaglineIdeas, OFF)
@@ -2001,7 +2009,10 @@ from . import shop_many_pictures as _shop_many_pictures; app.include_router(_sho
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
 from . import shop_days as _shop_days; app.include_router(_shop_days.router)  # special days of stores and staff (shopDays, OFF)
-from . import shop_checks as _shop_checks, shop_trial as _shop_trial; app.include_router(_shop_checks.router); app.include_router(_shop_trial.router)  # who we may call, no new stores, price jumps, test stores (shopContact, storeJoinStop, priceJump, storeTrial, OFF)
+from . import shop_problems as _shop_problems  # noqa: F401  problems of all services in one staff list (vibeloop10, problemDesk, OFF)
+from . import shop_price_many as _shop_price_many; app.include_router(_shop_price_many.router)  # all prices of a store at once, lowest price of 30 days (vibeloop10, shopPriceMany, OFF)
+from . import shop_agreements as _shop_agreements; app.include_router(_shop_agreements.router)  # agreements with stores, delivery people and partners (vibeloop10, shopAgreements, OFF)
+from . import shop_checks as _shop_checks, shop_trial as _shop_trial; app.include_router(_shop_checks.router); app.include_router(_shop_trial.router); from . import shop_place as _shop_place; app.include_router(_shop_place.router)  # who we may call, no new stores, price jumps, test stores (shopContact, storeJoinStop, priceJump, storeTrial, OFF)
 from . import shop_pickup as _shop_pickup; app.include_router(_shop_pickup.router)  # collecting at the store, planned (shopPickupPlan, OFF)
 from . import shop_finding as _shop_finding; app.include_router(_shop_finding.router)  # finding food: cuisines, veg, open now, collect near me (shopFoodFind, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
@@ -2024,11 +2035,13 @@ from . import driver_day as _driver_day, help_now as _help_now; app.include_rout
 from . import shop_drivers_desk as _shop_drivers_desk  # noqa: F401  Desks: drivers, drivers who need help
 from . import models_lift as _models_lift, lift as _lift, lift_drive as _lift_drive; app.include_router(_lift.router); app.include_router(_lift_drive.router)  # noqa: F401  Lift: go or send with people on the way (features.lift and its parts, all OFF)
 from . import business_cases as _biz_cases; app.include_router(_biz_cases.router)  # a complaint about a business without an order (bizCases, OFF)
+from . import shop_store_reviews as _ssr; app.include_router(_ssr.router)  # stars for a store, a visit and a delivery, and the rules of reviews (storeReviews, reviewRules, OFF)
 from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an order or a visit (shopReviewAsk, OFF); runs with the shop's clock
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
 from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # split fare, driver targets, rest (vibeloop6, OFF)
 from . import map_guard as _map_guard; app.include_router(_map_guard.router)  # service areas, fake and old places (vibeloop6, gap 6, OFF)
 from . import sms_track as _sms_track; app.include_router(_sms_track.router)  # SMS status, delivery reports, OTP desk rates (vibeloop6, 20 Dec, OFF)
+from . import zone_moves as _zone_moves; app.include_router(_zone_moves.router)  # zones: what a change would do, settings of the zones above (zoneMoves, zoneParents, OFF)
 from . import zone_heat as _zone_heat; app.include_router(_zone_heat.router)  # zone heat, order zones, balancing suggestions (vibeloop6, 20 Dec, OFF)
 from . import city_jobs as _city_jobs; app.include_router(_city_jobs.router)  # giving deliveries: by itself, rounds, first, early, "I have it" (vibeloop15, OFF)
 from . import city_rides as _city_rides; app.include_router(_city_rides.router)  # planned rides: new time, rounds, weekly hours, limits (vibeloop15, OFF)
@@ -2055,6 +2068,7 @@ from . import pay_config as _pc; app.include_router(_pc.router)  # vl5: business
 from . import biz_money as _biz_money; app.include_router(_biz_money.router)  # vl5: business morning card, GST month, khata reminder, closing (OFF)
 from . import money_next as _money_next; app.include_router(_money_next.router)  # vl5 next phase: 31 money switches, all OFF
 from . import pay_accounts; app.include_router(pay_accounts.router)  # the company's UPI IDs, one the default (payDirectUpi, OFF)
+from . import plan_terms; app.include_router(plan_terms.router); from . import plan_give; app.include_router(plan_give.router); from . import rule_changes; app.include_router(rule_changes.router)  # lengths, agreed prices, days to pay late
 from . import plan_slots; app.include_router(plan_slots.router)  # the eight plans on the Payments page
 from . import pay_direct as _pay_direct; app.include_router(_pay_direct.router)  # pay way per kind; company UPI ID + UTR check (payDirectUpi, OFF)
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
@@ -2062,6 +2076,7 @@ from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_pat
 from . import profile_notes as _profile_notes; app.include_router(_profile_notes.router)  # a 24 h line on the profile (profileNotes, OFF)
 from . import route_index as _route_index; _route_index.install(app.router)  # last: each request asks only the routers that can answer its address
 from . import bookings_all as _bookings_all; app.include_router(_bookings_all.router)  # owner 27 Dec: all bookings in one list, first page numbers (bookingDesk OFF, staff)
+from . import my_bookings as _my_bookings; app.include_router(_my_bookings.router)  # booking list C8: all my bookings (myBookings OFF)
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
@@ -2104,3 +2119,4 @@ from . import cross_more as _cross_more, ad_place_rules as _ad_place, lead_list 
 from . import credit_repost as _credit_repost; app.include_router(_credit_repost.router)  # vibeloop4 26 Dec: repost with credit (OFF)
 from . import work_meta as _work_meta; app.include_router(_work_meta.router)  # vibeloop8 26 Dec (UX 49, 59): priority, owner, due date and triage state on staff work queues
 from . import admin_exports as _admin_exports; app.include_router(_admin_exports.router)  # vibeloop8 26 Dec (UX 52): admin files made in the background, kept an hour
+from . import staff_fields as _staff_fields; app.include_router(_staff_fields.router)  # vibeloop6 27 Dec (G5): questions staff add to the store and driver forms (OFF)

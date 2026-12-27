@@ -91,11 +91,11 @@ def _rows(db: Session) -> list[dict]:
     now = M.now_ms(); offers = list(db.scalars(select(S.ShopOffer).order_by(S.ShopOffer.at.desc()).limit(500))); off = given(db, [o.id for o in offers]); names = dict(db.execute(select(S.ShopStore.id, S.ShopStore.name).where(S.ShopStore.id.in_({o.store_id for o in offers if o.store_id}))).all()); out = []
     for o in offers:
         lift = (o.rule or {}).get("for") == "lift"; used = o.used + (len(_lift_rows(db, [o.id])) if lift else 0)
-        out.append({"id": f"offer-{o.id}", "code": o.code or "", "name": o.name, "for": "Lift fee" if lift else f"Booking fee, {names.get(o.store_id, '')}" if (o.rule or {}).get("for") == "table" else names.get(o.store_id, "Shop"), "gives": (_words(o.rule) or "") + (" free delivery" if o.rule.get("freeDelivery") else ""), "used": used, "most": o.most_uses, "given": off.get(o.id, 0), "budget": o.rule.get("budget"), "state": "ended" if o.until_at and o.until_at <= now else o.state, "at": o.at})
+        out.append({"id": f"offer-{o.id}", "code": o.code or "", "name": o.name, "for": "Lift fee" if lift else f"Booking fee, {names.get(o.store_id, '')}" if (o.rule or {}).get("for") == "table" else names.get(o.store_id, "Shop"), "gives": (_words(o.rule) or "") + (" free delivery" if o.rule.get("freeDelivery") else ""), "used": used, "most": o.most_uses, "given": off.get(o.id, 0), "budget": o.rule.get("budget"), "state": "ended" if o.until_at and o.until_at <= now else o.state, "at": o.at, "text": o.text or ""})
     for ns, what in ((CP.NS, "Plans"), (CP.ADNS, "Ad credit")):
         for r in db.scalars(select(M.KV).where(M.KV.ns == ns)):
             v = r.value; st = "ended" if v.get("endedAt") or v["endAt"] <= now else "paused" if v.get("pausedAt") else "live"
-            out.append({"id": f"{'plan' if ns == CP.NS else 'ads'}-{r.key}", "code": r.key, "name": r.key, "for": what, "gives": f"{v['percent']}%" if v.get("percent") else money(v["amount"])["paise"] and f"₹{v['amount'] / 100:g}", "used": v.get("paid", v.get("used", 0)), "most": v.get("max") or None, "given": v.get("given"), "budget": v.get("budget"), "state": st, "at": v["at"]})
+            out.append({"id": f"{'plan' if ns == CP.NS else 'ads'}-{r.key}", "code": r.key, "name": r.key, "for": what, "gives": f"{v['percent']}%" if v.get("percent") else money(v["amount"])["paise"] and f"₹{v['amount'] / 100:g}", "used": v.get("paid", v.get("used", 0)), "most": v.get("max") or None, "given": v.get("given"), "budget": v.get("budget"), "state": st, "at": v["at"], "text": v.get("text") or ""})
     return sorted(out, key=lambda x: -x["at"])
 
 @SA.desk("codes", "All codes", area="shop_money", group="Offers", part="shopOffers", by_place=False)
@@ -109,7 +109,7 @@ def _code(db, a, rid):
     r = next((x for x in _rows(db) if x["id"] == rid), None)
     if not r: return None
     acts = [{"key": "pause", "name": "Pause"}] if r["state"] == "live" else [{"key": "go", "name": "Go on"}] if r["state"] == "paused" else []
-    return {"title": r["code"] or r["name"], "tags": [STATE[r["state"]], r["for"]], "place": {}, "facts": [["Gives", "", r["gives"]], ["Used", "", r["used"]], ["At most", "", r["most"] or "No limit"], ["Given away", "", {"paise": r["given"] or 0}], ["Budget", "", {"paise": r["budget"]} if r["budget"] else "No limit"], ["To end it", "", "Offers" if r["id"].startswith("offer-") else "Finance, Coupons"]], "actions": acts}
+    return {"title": r["code"] or r["name"], "tags": [STATE[r["state"]], r["for"]], "place": {}, "facts": [["Gives", "", r["gives"]], *([["What it is for", "", r["text"]]] if r["text"] else []), ["Used", "", r["used"]], ["At most", "", r["most"] or "No limit"], ["Given away", "", {"paise": r["given"] or 0}], ["Budget", "", {"paise": r["budget"]} if r["budget"] else "No limit"], ["To end it", "", "Offers" if r["id"].startswith("offer-") else "Finance, Coupons"]], "actions": acts}
 
 @SA.act("codes")
 def _code_act(db, a, rid, action, reason, v):
