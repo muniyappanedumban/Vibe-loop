@@ -77,7 +77,10 @@ def _rows():
 
 def test_two_servers_are_one_for_people(place, client, riya, admin):
     from tests.conftest import login
-    u1 = login(client, "u1@demo.vibeloop.app"); a = place(1).up()
+    u1 = login(client, "u1@demo.vibeloop.app")
+    raised = {"limits": {"rate": {"message": {"perUser": 600, "perIp": 6000}}}}      # one person sends ~50 messages a minute here; with two servers each takes half of the 60 (ratelimit.share). PUT base replaces the layer: every PUT below carries it
+    r = client.put("/admin/config/base", headers=admin, json=raised); assert r.status_code == 200, r.text
+    a = place(1).up()
     say = lambda s, h, words: s.http.post("/conv/cv_u1/messages", headers=h, json={"text": words}).raise_for_status()
 
     # one server alone: its own word every 20 seconds, nothing for an event
@@ -114,7 +117,7 @@ def test_two_servers_are_one_for_people(place, client, riya, admin):
 
     # a setting that staff change at one server holds at the other, though both keep it for five minutes
     see = lambda s: s.http.get("/app-config", headers=riya).json()["features"].get("chatGames")
-    was = see(b); assert see(a) == was; r = a.http.put("/admin/config/base", headers=admin, json={"features": {"chatGames": not was}}); assert r.status_code == 200, r.text
+    was = see(b); assert see(a) == was; r = a.http.put("/admin/config/base", headers=admin, json={**raised, "features": {"chatGames": not was}}); assert r.status_code == 200, r.text
     _until(lambda: see(b) is (not was), 3)
 
     # the connection that listens is cut: it comes back by itself, and what was sent meanwhile arrives
