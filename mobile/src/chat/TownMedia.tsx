@@ -26,7 +26,7 @@ export function TownCover({ tid, role, show }: { tid: string; role: string | nul
   return (
     <View style={{ marginBottom: S.md }}>
       {url ? <SmallPic uri={showUrl(url)!} side={140} style={{ width: '100%', height: 140, borderRadius: 16 }} accessibilityLabel={$t('app.chat.TownMedia.cover', 'Hood cover picture')} /> : null}
-      {admin ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>
+      {admin ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>
         <CBtn small kind="ghost" disabled={busy} title={url ? $t('app.chat.TownMedia.change_cover', 'Change cover') : $t('app.chat.TownMedia.add_cover', 'Add a cover picture')} onPress={pick} />
         {url ? <CBtn small kind="ghost" title={$t('app.chat.TownMedia.remove_cover', 'Remove cover')} onPress={() => call('DELETE', `/towns/${tid}/cover`).then(() => setUrl(null)).catch(e => show(e.message, true))} /> : null}
       </View> : null}

@@ -42,7 +42,7 @@ export function LineCard({ show }: { show: Say }) {
     <Field label={$t(K + 'line', "Today's line")} value={cur} onChangeText={setText} maxLength={80} placeholder={$t(K + 'line_eg', 'Chai or coffee?')} />
     <Text style={T.small}>{now ? $t(K + 'line_left', 'Ends by itself in {n} hours.').replace('{n}', String(left)) : $t(K + 'line_day', 'Ends by itself after 24 hours.')}</Text>
     <Pick title={$t(K + 'line_who', 'Who sees it')} opts={whoWords()} value={v.line} onPick={line => put({ line })} />
-    <View style={{ flexDirection: 'row', gap: S.sm }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       <Btn small title={$t(K + 'line_save', 'Show this line')} disabled={busy || !cur.trim() || cur.trim() === now} onPress={() => run(() => call('PUT', '/me/mood', { moji: v.now?.moji ?? 118, text: cur.trim() }), $t(K + 'line_saved', 'Your line is shown for 24 hours'))} />
       {v.now ? <Btn small kind="ghost" title={$t(K + 'line_off', 'Take it away')} disabled={busy} onPress={() => run(() => call('DELETE', '/me/mood'), $t(K + 'line_gone', 'Your line is gone'))} /> : null}
     </View></Card>;

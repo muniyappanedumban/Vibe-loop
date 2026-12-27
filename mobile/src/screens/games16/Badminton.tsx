@@ -72,7 +72,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
   if (notice) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} />{matchId && s.winner != null ? <Text style={T.h2}>{`${s.score[0]} : ${s.score[1]}`}</Text> : null}<Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={four ? $t("app.screens.games16.Badminton.somebody", "Somebody") : other} navigation={navigation} route={route} /></Screen>;
   return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><View testID="game-badminton" onLayout={fit.top}>
     {matchId || !navigation ? null : s.pair ? <FindPlayer game="badminton4" key="4" navigation={navigation} /> : <FindPlayer game="badminton" key="2" navigation={navigation} />}
-    {!matchId ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
+    {!matchId ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={s.pair ? 'ghost' : 'prism'} title={$t("app.screens.games16.Badminton.singles", "Singles")} onPress={() => { if (s.pair) fresh(false); }} />
       <Btn small kind={s.pair ? 'prism' : 'ghost'} title={$t("app.screens.games16.Badminton.doubles", "Doubles")} onPress={() => { if (!s.pair) fresh(true); }} />
     </View> : null}

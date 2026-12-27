@@ -29741,5 +29741,7 @@
   "app.shop.bids.begun": "The bidding runs",
   "app.shop.bids.door": "Say what you would pay",
   "app.wallet.sees_mine": "Sees my spending total",
-  "app.wallet.stop_share": "Stop"
+  "app.wallet.stop_share": "Stop",
+  "app.ppm.sending": "Sending…",
+  "app.ppm.pick_hello": "Choose a hello video"
 }

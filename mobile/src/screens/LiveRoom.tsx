@@ -155,7 +155,7 @@ export function LiveRoom({ navigation, route }: any) {
         {mine && !ended ? <Btn kind="ghost" title={$t("app.screens.LiveRoom.end_live", "End live")} style={{ marginTop: S.md }} onPress={end} /> : null}
         {mine && ended ? <Ev motionKey="glow.end_of_live_summary" kind="rise"><Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.LiveRoom.post_a_replay", "Post a replay?")}</Text>
           <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.screens.LiveRoom.vibeloop_doesn_t_record_lives_if_you_sav", "LoopVib doesn't record lives. If you saved your own recording, you can post it as a Flick.")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={rp ?? $t('app.screens.LiveRoom.pick_recording', 'Pick recording')} disabled={!!rp} onPress={replay} /><Btn small kind="ghost" title={$t("app.screens.LiveRoom.done", "Done")} onPress={() => navigation.goBack()} /></View></Card></Ev> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={rp ?? $t('app.screens.LiveRoom.pick_recording', 'Pick recording')} disabled={!!rp} onPress={replay} /><Btn small kind="ghost" title={$t("app.screens.LiveRoom.done", "Done")} onPress={() => navigation.goBack()} /></View></Card></Ev> : null}
       </>}
     </Screen>{toast}</View>
   );
@@ -198,7 +198,7 @@ function LiveExtras({ id, host, show, fresh, onTotals }: { id: string; host: boo
       {host ? <View style={{ marginTop: 8 }}>
         <Field value={vq} onChangeText={setVq} placeholder={$t("app.screens.LiveRoom.ask_your_viewers", "Ask your viewers…")} maxLength={120} />
         {opts.map((o, i) => <Field key={i} value={o} onChangeText={t => setOpts(x => x.map((y, j) => (j === i ? t : y)))} placeholder={$t('app.screens.LiveRoom.option_n', 'Option {n}').replace('{n}', String(i + 1))} maxLength={60} />)}
-        <View style={{ flexDirection: 'row', gap: 8 }}>{opts.length < 4 ? <Btn small kind="ghost" title={$t("app.screens.LiveRoom.add_option", "Add option")} onPress={() => setOpts(x => [...x, ''])} /> : null}<Btn small title={vote ? $t('app.screens.LiveRoom.replace_vote', 'Replace vote') : $t('app.screens.LiveRoom.start_vote', 'Start vote')} onPress={startVote} /></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{opts.length < 4 ? <Btn small kind="ghost" title={$t("app.screens.LiveRoom.add_option", "Add option")} onPress={() => setOpts(x => [...x, ''])} /> : null}<Btn small title={vote ? $t('app.screens.LiveRoom.replace_vote', 'Replace vote') : $t('app.screens.LiveRoom.start_vote', 'Start vote')} onPress={startVote} /></View>
       </View> : null}
     </Card> : null}
     {qs ? <Card style={{ marginBottom: 8 }}>

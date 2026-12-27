@@ -51,7 +51,7 @@ export function PrivacyCheckup({ navigation }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{i.status === 'ok' ? <ChatIcon name="check" size={12} color={CC.teal} /> : null}<Text style={[ct.tiny, { color: i.status === 'ok' ? CC.teal : CC.coral }]}>{i.status === 'ok' ? 'LOOKS GOOD' : i.status === 'warn' ? 'WORTH A LOOK' : 'FIX THIS'}</Text></View>
           <Text style={[ct.h3, { marginVertical: 4 }]}>{i.title}</Text>
           <Text style={ct.small}>{i.why}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
             {i.action?.route && i.status !== 'ok' ? <CChip label={$t("app.chat.screens.PrivacyCheckup.fix_it", "Fix it")} onPress={() => { try { navigation.navigate(i.action!.route); } catch {} }} /> : null}
             {i.status === 'warn' ? <CChip label={$t("app.chat.screens.PrivacyCheckup.dismiss", "Dismiss")} onPress={() => dismiss(i.id)} /> : null}
           </View>

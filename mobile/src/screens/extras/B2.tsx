@@ -183,7 +183,7 @@ export function HotTakeDuel({ route, navigation }: any) {
         <Text style={T.tiny}>{d.sideA} {d.countA} · {d.sideB} {d.countB}</Text><ReportFlag id={`duel:${d.id}`} mine={d.mineDuel} /></Card>
       <FloorDoor duel={d} />
       <Card style={{ marginTop: S.md }}>
-        <Mo motionKey="glow.r72_glow_extras_duel_sides_split"><View style={{ flexDirection: 'row', gap: 8 }}><Chip label={d.sideA} active={side === 'a'} onPress={() => setSide('a')} /><Chip label={d.sideB} active={side === 'b'} onPress={() => setSide('b')} /></View></Mo>
+        <Mo motionKey="glow.r72_glow_extras_duel_sides_split"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Chip label={d.sideA} active={side === 'a'} onPress={() => setSide('a')} /><Chip label={d.sideB} active={side === 'b'} onPress={() => setSide('b')} /></View></Mo>
         <Field label={d.myTake ? `Your take: “${d.myTake.argument}” — change it` : 'Your one-line argument'} value={arg} onChangeText={setArg} maxLength={140} placeholder={$t("app.screens.extras.B2.make_it_count", "Make it count")} />
         <Btn title={busy ? 'Sending…' : d.myTake ? 'Update my take' : 'Take this side'} disabled={busy || arg.trim().length < 2} onPress={() => run(() => call('POST', `/addons/b2/duels/${id}/take`, { side, argument: arg.trim() }).then(() => setArg('')), 'Take posted')} />
       </Card>

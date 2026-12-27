@@ -147,12 +147,12 @@ function ReadLaterShelfScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B9.title", "Title")} value={title} onChangeText={setTitle} maxLength={120} /><Field label={$t("app.screens.extras.B9.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={280} />
       <Btn title={$t("app.screens.extras.B9.add_to_shelf", "Add to shelf")} disabled={busy || !/^https?:\/\/\S+$/.test(url.trim()) || !title.trim()} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="ReadLaterShelf" id="shelf" index={0} title={$t("app.screens.extras.B9.shelf", "Shelf")}>
-      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}><Chip label={$t("app.screens.extras.B9.all", "All")} active={!only} onPress={() => setOnly(false)} /><Chip label={$t("app.screens.extras.B9.unread", "Unread")} active={only} onPress={() => setOnly(true)} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}><Chip label={$t("app.screens.extras.B9.all", "All")} active={!only} onPress={() => setOnly(false)} /><Chip label={$t("app.screens.extras.B9.unread", "Unread")} active={only} onPress={() => setOnly(true)} /></View>
       {!items.length ? <Empty text={only ? 'All caught up.' : 'Nothing shelved yet.'} /> : items.map(i => <Ev key={i.id} motionKey="hush.r72_hush_extras_read_later_slide_in" kind="slide"><Card style={{ marginBottom: S.sm }}>
         <Text style={T.h3} onPress={() => Linking.openURL(i.url)}>{i.title}</Text>
         <Text style={T.tiny} numberOfLines={1}>{i.url}</Text>{i.note ? <Text style={[T.small, { marginTop: 4 }]}>{i.note}</Text> : null}
         <Text style={[T.tiny, { marginTop: 4 }]}>{i.by?.name} · {ago(i.at)} · read by {i.readCount}/{d.members}</Text>
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}><Chip label={i.read ? 'Read ✓' : 'Mark read'} active={i.read} onPress={() => mark(i)} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}><Chip label={i.read ? 'Read ✓' : 'Mark read'} active={i.read} onPress={() => mark(i)} />
           {i.mine ? <Chip label={$t("app.screens.extras.B9.remove", "Remove")} icon="trash" onPress={() => del(i)} /> : null}</View></Card></Ev>)}</CollapsibleSection>}
   </Screen>{toast}</View>;
 }
@@ -255,7 +255,7 @@ function VoteToPinScreen({ route }: any) {
       <CollapsibleSection screen="VoteToPin" id="open-votes" index={1} title={$t("app.screens.extras.B9.open_votes", "Open votes")}>{!d.proposals.length ? <Empty text="No open proposals." /> : d.proposals.map(p => <Card key={p.id} style={{ marginBottom: S.sm }}>
         <Text style={T.body}>{p.text}</Text><Text style={[T.tiny, { marginTop: 4 }]}>{p.by?.name} · {ago(p.at)} · {p.yes}/{p.need} {$t("app.screens.extras.B9.yes_needed", "yes needed")}</Text>
         <Bar pct={(p.yes / p.need) * 100} />
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}><Chip label={p.voted ? 'Voted yes ✓' : 'Vote yes'} active={p.voted} onPress={() => vote(p)} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}><Chip label={p.voted ? 'Voted yes ✓' : 'Vote yes'} active={p.voted} onPress={() => vote(p)} />
           {p.mine ? <Chip label={$t("app.screens.extras.B9.withdraw", "Withdraw")} icon="trash" onPress={() => drop(p)} /> : null}</View></Card>)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;

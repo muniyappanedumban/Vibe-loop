@@ -85,7 +85,7 @@ function ExpenseCardsScreen({ route, navigation }: any) {
       <Field label={$t("app.screens.extras.B15.payee_name", "Payee name")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B15.name_on_the_account", "Name on the account")} />
       <Field label={$t("app.screens.extras.B15.upi_id", "UPI ID")} value={upi} onChangeText={setUpi} maxLength={80} placeholder={$t("app.screens.extras.B15.name_bank", "name@bank")} autoCapitalize="none" autoCorrect={false} />
       <Field label={$t("app.screens.extras.B15.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={80} placeholder={$t("app.screens.extras.B15.rent_groceries", "Rent · groceries")} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Btn title={edit ? 'Save changes' : 'Save card'} icon="wallet" disabled={busy || !name.trim() || !upi.includes('@')} onPress={save} />
         {edit ? <Btn kind="ghost" title={$t("app.screens.extras.B15.cancel", "Cancel")} onPress={() => { setEdit(null); setName(''); setUpi(''); setNote(''); }} /> : null}
       </View>
@@ -223,7 +223,7 @@ export function WakeUpBuddy() {
         <Tag label={w.status === 'awake' && !w.onTime ? 'AWAKE · LATE' : label} color={color} />
       </View>
       <Text style={[T.small, { marginTop: 2 }]}>{when(w.dueAt)}{w.note ? ` · “${w.note}”` : ''}{w.sentByMe && w.buddyStreak ? ` · their flame ${w.buddyStreak}` : ''}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {w.canConfirm ? <Btn small title={$t("app.screens.extras.B15.i_m_up", "I'm up!")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/awake`, undefined, 'Good morning')} /> : null}
         {w.canCancel ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.cancel", "Cancel")} disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/cancel`, undefined, 'Cancelled')} /> : null}
       </View>

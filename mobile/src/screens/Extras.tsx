@@ -316,7 +316,7 @@ function AppearanceCard() {
               <View style={{ backgroundColor: p.surface, borderRadius: 10, padding: vsp(8), marginTop: 6 }}><Text style={{ color: p.ink, fontSize: vfs(12) }}>{$t("app.screens.Extras.hello_there", "Hello there")}</Text></View>
               <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: vsp(6), marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: vfs(12), fontWeight: '700' }}>{$t("app.screens.Extras.button", "Button")}</Text></View>
             </View>); })}</View>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
             <Btn small title={$t("app.screens.Extras.apply_look", "Apply")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
             <Btn small kind="ghost" title={$t("app.screens.Extras.cancel", "Cancel")} onPress={() => setDraft(null)} />
           </View>

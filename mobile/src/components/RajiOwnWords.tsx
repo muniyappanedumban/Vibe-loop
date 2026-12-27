@@ -30,7 +30,7 @@ export function RajiOwnWords({ onStarted }: { onStarted: (rule: boolean) => void
     {got && !got.ok ? <Text accessibilityLiveRegion="polite" style={[T.body, { color: k.ink, marginVertical: 8 }]}>{got.say}</Text> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.pink, marginBottom: 8 }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-      {mayStart(got) ? <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t(K + 'start', 'Start')} disabled={busy} onPress={start} /><Btn small kind="ghost" title={$t(K + 'change', 'Change the words')} disabled={busy} onPress={() => setGot(null)} /></View>
+      {mayStart(got) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={$t(K + 'start', 'Start')} disabled={busy} onPress={start} /><Btn small kind="ghost" title={$t(K + 'change', 'Change the words')} disabled={busy} onPress={() => setGot(null)} /></View>
         : <Btn small title={$t(K + 'check', 'Check it')} disabled={busy || text.trim().length < 3} onPress={read} />}
       <SpeakToSearch say={{ label: $t(K + 'hold', 'Hold and speak'), max: 300 }} onWords={w => { setGot(null); setText(x => `${x}${x.trim() ? ' ' : ''}${w}`.slice(0, 400)); }} /></View></Card>;
 }

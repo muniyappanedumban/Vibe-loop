@@ -75,7 +75,7 @@ function Editor({ m, site, onDone, show }: { m: Mine; site: Partial<Site> & { ki
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{m.looks.map(l => <Btn key={l} small kind={l === look ? undefined : 'ghost'} title={lookNames()[l] ?? l} onPress={() => setLook(l)} />)}{photo || look.startsWith('photo:') ? <Btn small icon="image" kind={look.startsWith('photo:') ? undefined : 'ghost'} title={$t('app.engines.Colours.mine', 'From my photo')} onPress={() => { if (photo) setLook(photo); }} /> : null}</View>
     {fieldsOf(site.kind).map(([k, label]) => <View key={k} style={{ gap: 4 }}>
       <Field label={label} value={f[k] ?? ''} onChange={v => setF({ ...f, [k]: v })} many={['summary', 'experience', 'education', 'about'].includes(k)} />
-      {m.raji && (f[k] ?? '').length > 20 ? <View style={{ flexDirection: 'row', gap: 6 }}>
+      {m.raji && (f[k] ?? '').length > 20 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Btn small kind="ghost" title={$t('app.screens.Sites.tidy', 'RAJI: tidy')} onPress={() => ask(k, 'tidy')} />
         <Btn small kind="ghost" title={$t('app.screens.Sites.shorter', 'Shorter')} onPress={() => ask(k, 'shorter')} />
       </View> : null}
@@ -140,7 +140,7 @@ function One({ m, s, reload, edit, show }: { m: Mine; s: Site; reload: () => voi
     {qr ? <View style={{ gap: S.sm, marginTop: S.sm }}>
       <QR value={qr} />
       <Text style={T.small} selectable>{qr}</Text>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Btn small title={$t('app.screens.Sites.send', 'Send')} onPress={() => Share.share({ message: qr })} />
         <Btn small kind="ghost" title={$t('app.screens.Sites.open', 'Open')} onPress={() => Linking.openURL(qr)} />
       </View>
@@ -171,7 +171,7 @@ function Manage({ m, s, reload, show }: { m: Mine; s: Site; reload: () => void; 
     </View> : null}
     {on.domains ? <View style={{ gap: 4 }}>
       <Field label={$t('app.screens.Sites.domain', 'Your own domain, like www.myshop.in')} value={dom} onChange={setDom} />
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Btn small kind="ghost" title={$t('app.screens.Sites.domain_add', 'Link domain')} onPress={async () => { const r = await act(() => call<any>('PUT', `/me/sites/${s.id}/domain`, { domain: dom }), $t('app.screens.Sites.saved', 'Saved')); if (r) setD((x: any) => ({ ...x, token: r.token })); }} />
         <Btn small kind="ghost" title={$t('app.screens.Sites.domain_check', 'Check')} onPress={() => act(() => call('POST', `/me/sites/${s.id}/domain/check`), $t('app.screens.Sites.checked', 'Checked'))} />
       </View>

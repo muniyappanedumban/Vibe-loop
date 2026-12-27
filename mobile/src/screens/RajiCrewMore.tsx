@@ -92,7 +92,7 @@ function Replies({ kit }: { kit: Kit }) {
     {(items ?? []).map(x => <View key={x.comment} style={{ marginTop: 10 }}>
       <Text style={[T.small, { color: k.ink }]}>{x.text}</Text>
       <Field label={tr('rep_draft', 'Your reply')} value={text[x.comment] ?? ''} onChangeText={v => setText(t => ({ ...t, [x.comment]: v }))} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Btn small title={tr('send', 'Send')} disabled={busy || !(text[x.comment] ?? '').trim()} onPress={() => run(call('POST', `/posts/${x.post}/comments`, { text: text[x.comment].trim(), replyTo: x.comment }).then(() => { show(tr('sent', 'Sent')); skip(x.comment); }))} />
         <Btn small kind="ghost" title={tr('skip', 'Skip')} onPress={() => skip(x.comment)} /></View></View>)}
     {items?.length ? <Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{tr('rep_note', 'RAJI writes a draft. Only you send it.')}</Text> : null}

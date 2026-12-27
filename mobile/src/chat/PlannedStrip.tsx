@@ -26,7 +26,7 @@ export function PlannedStrip({ convId }: { convId: string }) {
     {err ? <Text style={[ct.small, { color: '#C62828' }]}>{err}</Text> : null}
     {items.map(m => <View key={m.id} style={{ paddingVertical: vsp(6) }}>
       <Text style={ct.small}>{m.notSent ? 'Not sent — the chat’s rules refused it at its time' : `Sends ${dateTime(m.sendAt)}`}{m.notSent ? ` (${fmtDate(m.sendAt)})` : ''}</Text>
-      {edit === m.id ? <><CInput label={$t("app.chat.PlannedStrip.message", "Message")} value={txt} onChangeText={setTxt} maxLength={4000} /><View style={{ flexDirection: 'row', gap: 6 }}><CBtn small title={$t("app.chat.PlannedStrip.save", "Save")} disabled={!txt.trim()} onPress={() => save(m)} /><CBtn small kind="ghost" title={$t("app.chat.PlannedStrip.back", "Back")} onPress={() => setEdit(null)} /></View></>
+      {edit === m.id ? <><CInput label={$t("app.chat.PlannedStrip.message", "Message")} value={txt} onChangeText={setTxt} maxLength={4000} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CBtn small title={$t("app.chat.PlannedStrip.save", "Save")} disabled={!txt.trim()} onPress={() => save(m)} /><CBtn small kind="ghost" title={$t("app.chat.PlannedStrip.back", "Back")} onPress={() => setEdit(null)} /></View></>
         : <Text numberOfLines={2} style={{ color: CC.ink }}>{m.text ?? `(${m.kind ?? 'message'})`}</Text>}
       {edit !== m.id ? <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
         {!m.notSent && !m.enc && m.text != null ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" onPress={() => { setEdit(m.id); setTxt(m.text ?? ''); }}><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.PlannedStrip.edit", "Edit")}</Text></Pressable> : null}

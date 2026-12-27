@@ -175,7 +175,7 @@ export function Devices({ navigation }: any) {
           </Card>
           {naming ? <Card style={{ marginTop: S.md }}>
             <Field label={$t("app.screens.Security.device_name", "Device name (only you see it)")} value={naming.name} maxLength={60} onChangeText={t => setNaming({ ...naming, name: t })} />
-            <View style={{ flexDirection: 'row', gap: 8 }}><Btn title={$t("app.screens.Security.save", "Save")} disabled={busy || !naming.name.trim()} onPress={rename} /><Btn kind="ghost" title={$t("app.screens.Security.cancel", "Cancel")} onPress={() => setNaming(null)} /></View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn title={$t("app.screens.Security.save", "Save")} disabled={busy || !naming.name.trim()} onPress={rename} /><Btn kind="ghost" title={$t("app.screens.Security.cancel", "Cancel")} onPress={() => setNaming(null)} /></View>
           </Card> : null}
           {d.items.some(s => s.trusted !== undefined) ? <Card style={{ marginTop: S.md }}>
             <Text style={T.small}>{$t("app.screens.Security.trust_what", "Trust the devices you use every day. Then you can sign out all the others with one tap.")}</Text>
@@ -267,7 +267,7 @@ function TwoStepPin() {
         <Text style={T.small}>{st.on ? $t("app.screens.Security.pin_on_sub", "On: a new sign-in asks for your six-digit PIN after your password.") : $t("app.screens.Security.pin_off_sub", "Add a six-digit PIN that a new sign-in asks for after your password.")}</Text>
         {st.available ? <Field label={st.on ? $t("app.screens.Security.new_pin", "New PIN (6 digits)") : $t("app.screens.Security.pin", "PIN (6 digits)")} value={pin} keyboardType="number-pad" secureTextEntry maxLength={6} onChangeText={t => setPin(t.replace(/\D/g, ''))} /> : null}
         <Field label={$t("app.screens.Security.your_password", "Your password")} value={pw} secureTextEntry onChangeText={setPw} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {st.available ? <Btn title={$t("app.screens.Security.save_pin", "Save PIN")} disabled={busy || pin.length !== 6 || !pw} onPress={() => go('PUT')} /> : null}
           {st.on ? <Btn kind="danger" title={$t("app.screens.Security.remove_pin", "Remove PIN")} disabled={busy || !pw} onPress={() => go('DELETE')} /> : null}
         </View>

@@ -85,7 +85,7 @@ function Sessions({ me, show, navigation }: { me: string; show: Show; navigation
         <PrintBand who={x.title} /><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{slotWhen(x)} · {rupees(x.price)}</Text>
         {x.state === 'booked' ? <Row icon="user" title={sayWith($t('app.screens.CreatorSales.booked_by', "Booked by {x}"), x.bookedName ?? $t("app.screens.CreatorSales.someone_who_left", "someone who has left"))} sub={$t("app.screens.CreatorSales.paid_write_to_them", "Paid. Write to them to agree how you meet.")} onPress={x.bookedName ? () => navigation.navigate('CreatorProfile', { id: x.bookedBy }) : undefined} /> : null}
         {x.state === 'held' ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.somebody_is_paying", "Somebody is paying for this time now.")}</Text>
-          : <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.CreatorSales.change", "Change")} disabled={busy} onPress={() => take(x)} />
+          : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.CreatorSales.change", "Change")} disabled={busy} onPress={() => take(x)} />
             {x.state === 'booked' ? <Btn small kind="ghost" title={$t("app.screens.CreatorSales.cancel_it", "Cancel session")} disabled={busy} onPress={() => cancel(x)} />
               : <Btn small kind="ghost" title={$t("app.screens.CreatorSales.remove", "Remove")} disabled={busy} onPress={async () => { await send('DELETE', `/me/coaching/slots/${x.id}`, undefined, $t("app.screens.CreatorSales.removed", "Removed")); load(); }} />}</View>}
       </Card>) : <Text style={T.small}>{$t("app.screens.CreatorSales.no_times", "No times yet. Add one and it shows on your profile.")}</Text>}
@@ -160,7 +160,7 @@ export function SupporterInvite({ route, navigation }: any) {
     {wait ?? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{a!.title}</Text>
       <Text style={[T.body, { marginTop: 6 }]}>{a!.by} {$t("app.screens.CreatorSales.invites_you", "invites you to a Loop for supporters. You see drafts early and say how they land.")}</Text>
       <Text style={[T.small, { marginTop: 6 }]}>{a!.full ? $t("app.screens.CreatorSales.full", "This Loop is full right now.") : sayWith($t('app.screens.CreatorSales.open_until', "Open until {x}"), day(a!.expiresAt))}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
         <Btn small title={$t("app.screens.CreatorSales.join", "Join")} disabled={busy || a!.full} onPress={async () => { if (await send('POST', `/loops/${id}/accept-supporter-invite`, undefined, $t("app.screens.CreatorSales.joined", "You are in"))) navigation.replace('FanReact', { id: route.params.id }); }} />
         <Btn small kind="ghost" title={$t("app.screens.CreatorSales.no_thanks", "No, thanks")} disabled={busy} onPress={async () => { if (await send('DELETE', `/loops/${id}/supporter-invite`, undefined, $t("app.screens.CreatorSales.declined", "Declined"))) navigation.goBack(); }} />
       </View></Card>}
@@ -191,7 +191,7 @@ export function LoopSupport({ loopId, creatorId, show }: { loopId: string; creat
   const pay = async () => { if (busy || !ok) return; setBusy(true); try { await checkout(`/loops/${encodeURIComponent(loopId)}/support`, { amount: p }, show); } finally { setBusy(false); } };
   return <Card style={{ marginBottom: 14 }}>
     <Field label={$t("app.screens.CreatorSales.rupees", "Rupees")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={10} /><RefundRule creatorId={creatorId} />
-    <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={ok ? `${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(p!)}` : $t("app.screens.CreatorSales.pay", "Pay")} disabled={!ok || busy} onPress={pay} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={busy} onPress={() => setOpen(false)} /></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={ok ? `${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(p!)}` : $t("app.screens.CreatorSales.pay", "Pay")} disabled={!ok || busy} onPress={pay} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={busy} onPress={() => setOpen(false)} /></View>
   </Card>;
 }
 
@@ -209,7 +209,7 @@ function Shelf({ creatorId, show, navigation }: { creatorId: string; show: Show;
     {times.length ? <Section title={$t("app.screens.CreatorSales.book_a_session", "Book a session")}>{times.map(x => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{slotWhen(x)}</Text>
       {x.state === 'booked' ? <><Text style={[T.body, { marginTop: 8, color: C.money }]}>{$t("app.screens.CreatorSales.you_booked", "You booked this. Write to them to agree how you meet.")}</Text><Btn small kind="ghost" title={$t("app.screens.CreatorSales.my_sessions", "My sessions")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => navigation.navigate('Coaching')} /></>
         : own || !tips ? <Text style={[T.small, { marginTop: 8 }]}>{rupees(x.price)}</Text>
-        : pick === x.id ? <><FeeLine kind="coaching" amount={x.price} creatorId={creatorId} /><RefundRule creatorId={creatorId} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={`${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(x.price)}`} disabled={paying} onPress={() => book(x)} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={paying} onPress={() => setPick(null)} /></View></>
+        : pick === x.id ? <><FeeLine kind="coaching" amount={x.price} creatorId={creatorId} /><RefundRule creatorId={creatorId} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={`${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(x.price)}`} disabled={paying} onPress={() => book(x)} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={paying} onPress={() => setPick(null)} /></View></>
         : x.state === 'held' ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.finish_paying", "Held for you until the payment is finished. Open it again under Payments.")}</Text>
         : <Btn small kind="ghost" title={sayWith($t('app.screens.CreatorSales.book_for', "Book for {x}"), rupees(x.price))} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => setPick(x.id)} />}</Card>)}</Section> : null}
     {c && (c.names.length || c.canBeNamed) ? <Section title={$t("app.screens.CreatorSales.thanks_to", "Thanks to")}><Card>

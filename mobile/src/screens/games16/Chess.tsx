@@ -96,7 +96,7 @@ export function GameChess({ route, navigation }: any = {}) {
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={cpu} other={other} navigation={navigation} route={route} /> : null}
     <GameRound game="chess" />
-    {matchId ? <Text style={[T.small, { marginBottom: S.sm }]}>{!cpu ? 'Loading…' : cpu.status !== 'open' ? 'This match is over.' : s.white === white ? 'Your turn' : `Waiting for ${other}`}</Text> : <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
+    {matchId ? <Text style={[T.small, { marginBottom: S.sm }]}>{!cpu ? 'Loading…' : cpu.status !== 'open' ? 'This match is over.' : s.white === white ? 'Your turn' : `Waiting for ${other}`}</Text> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={vsCpu ? 'prism' : 'ghost'} title={vsCpu ? $t("app.screens.games16.Chess.playing_the_computer", "Playing the computer") : $t("app.screens.games16.Chess.play_the_computer", "Play the computer")} disabled={busy || vsCpu} onPress={startCpu} />
       <Btn small kind={vsCpu ? 'ghost' : 'prism'} title={$t("app.screens.games16.Chess.pass_the_phone", "Pass the phone")} disabled={busy || (vsCpu && cpu?.status === 'open')} onPress={() => { setCpu(null); setSel(null); }} />
     </View>}

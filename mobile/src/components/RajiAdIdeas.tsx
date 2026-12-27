@@ -35,7 +35,7 @@ export function RajiAdIdeas({ about, group, kind = 'tagline', onPick }: { /** wh
     {raji ? <Field label={$t('app.components.RajiAdIdeas.about', 'What is the ad about? One sentence is enough.')} value={typed ? text : about ?? ''} onChangeText={v => { setTyped(true); setText(v); }} maxLength={400} multiline />
       : ready && !mine ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t('app.components.RajiAdIdeas.none', 'No ready lines right now. Write your own.')}</Text> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{err}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: got ? S.sm : 0 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: got ? S.sm : 0 }}>
       {raji ? <Btn small title={busy ? $t('app.components.RajiAdIdeas.busy', 'Writing…') : got || err ? $t('app.components.RajiAdIdeas.again', 'Try again') : $t('app.components.RajiAdIdeas.write', 'Write ideas with RAJI')} disabled={busy || said.length < 3} onPress={ask} /> : null}
       <Btn small kind="ghost" title={$t('app.components.RajiAdIdeas.close', 'Close')} onPress={() => setOpen(false)} />
     </View>

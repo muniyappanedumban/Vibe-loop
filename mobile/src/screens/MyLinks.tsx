@@ -43,7 +43,7 @@ export function MyLinks({ navigation }: any) {
       {laterOn || shortOn ? <Card>
         <TextInput value={url} onChangeText={setUrl} placeholder={$t("app.screens.MyLinks.https", "https://")} autoCapitalize="none" accessibilityLabel={$t('app.screens.MyLinks.link', 'Link')}
           style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, color: C.ink }} />
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: S.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>
           {laterOn ? <Btn small title={$t('app.screens.MyLinks.keep', 'Read later')} onPress={() => act(() => call('POST', '/me/read-later', { url }), $t('app.screens.MyLinks.kept', 'Kept to read later'))} /> : null}
           {shortOn ? <Btn small kind="ghost" title={$t('app.screens.MyLinks.make_short', 'Make a short link')} onPress={() => act(() => call('POST', '/me/short-links', { url }), $t('app.screens.MyLinks.made', 'Short link made'))} /> : null}
         </View>

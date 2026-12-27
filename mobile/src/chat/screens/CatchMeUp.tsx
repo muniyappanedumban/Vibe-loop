@@ -24,7 +24,7 @@ export function CatchMeUpBar({ convId, navigation }: { convId: string; navigatio
   const [gone, setGone] = useState(false);
   if (gone || !catchOffered(c as any, unread, shown(convId), mine, cfg, today())) return null;
   return <CCard style={{ marginHorizontal: 18, marginVertical: 8 }}><Text style={ct.small}>{$t('app.chat.screens.CatchMeUp.unread', '{n} unread messages').replace('{n}', String(unread))}</Text>
-    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}><CBtn small title={$t('app.chat.screens.CatchMeUp.title', 'Catch me up')} onPress={() => { setGone(true); useCatchUp.getState().used(today()); useCatchUp.getState().keepOne(convId, unread); navigation.navigate('HushCatchUp', { id: convId, unread: unread }); }} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><CBtn small title={$t('app.chat.screens.CatchMeUp.title', 'Catch me up')} onPress={() => { setGone(true); useCatchUp.getState().used(today()); useCatchUp.getState().keepOne(convId, unread); navigation.navigate('HushCatchUp', { id: convId, unread: unread }); }} />
       <CBtn small kind="ghost" title={$t('app.chat.screens.CatchMeUp.not_now', 'Not now')} onPress={() => setGone(true)} /></View>
     <Text style={[ct.small, { marginTop: S.sm }]}>{$t('app.chat.screens.CatchMeUp.only', 'RAJI reads only this chat, and only now. It stays on this phone.')}</Text></CCard>;
 }
