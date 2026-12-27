@@ -6,6 +6,7 @@ from app import follow_lists as FL, leaving as LV, main, models as M, privacy_ac
 from app import private_account as PA_fresh
 from app.blink_rule import Viewer, removed
 from tests.counted import count_on, count_off
+from tests.turns import blocked
 
 U, ME, OK = "ew_u", "ew_me", "ew_ok"      # leaving · looks at them · an ordinary person beside them
 def setup(S, at=8_888_888_888_888, **more):
@@ -213,10 +214,10 @@ def no_circle(S):
     def other():
         with S() as db:
             db.execute(select(M.User.id).where(M.User.id == U).with_for_update(read=True, key_share=True)); go.set()
-            import time; time.sleep(0.7)
+            blocked(threading.main_thread())
             try: db.execute(select(M.User.id).where(M.User.id == U).with_for_update(key_share=True)); db.commit(); out.append("other")
             except Exception as e: db.rollback(); out.append(type(e).__name__)
-    t = threading.Thread(target=other); t.start(); go.wait(5)
+    t = threading.Thread(target=other); t.start(); assert go.wait(30)
     try:
         with S() as db: assert T.request_delete(T.DeleteIn(confirm=U), None, get(db, U), db) == {"deleted": True}
     finally: T.ua = keep; t.join(10)

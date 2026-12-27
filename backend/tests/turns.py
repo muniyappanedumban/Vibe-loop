@@ -10,9 +10,17 @@ def blocked(t, secs: float = 15.0, waiting: int = 1) -> bool:
     end = time.monotonic() + secs; seen = 0
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as c:
         while time.monotonic() < end:
+            if t.ident is None: time.sleep(0.02); continue      # not begun yet
             t.join(0.02)
             if not t.is_alive(): return False
             n = c.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND cardinality(pg_blocking_pids(pid)) > 0")).scalar()
             seen = seen + 1 if n >= waiting else 0
             if seen >= 3: return True      # three looks in a row: not a lock that is given back at once
     return t.is_alive()
+
+def until(ready, secs: float = 15.0) -> None:
+    """Goes on as soon as ready() is true; fails when it never gets there."""
+    end = time.monotonic() + secs
+    while not ready():
+        assert time.monotonic() < end, "it never got that far"
+        time.sleep(0.01)
