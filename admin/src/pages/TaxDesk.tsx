@@ -130,7 +130,7 @@ function Register() {
     <div className="row"><input type="month" aria-label="From month" value={from} onChange={e => setFrom(e.target.value)} /><input type="month" aria-label="To month" value={to} onChange={e => setTo(e.target.value)} />
       <select aria-label="Category" value={cat} onChange={e => setCat(e.target.value)}><option value="">All</option><option value="orders">Payments</option><option value="ads">Advertising</option></select></div>
     {r.error ? <Off r={r} /> : r.data ? <table className="mt"><thead><tr><th>Date</th><th>Category</th><th>Document</th><th>Number</th><th>Amount</th><th>Status</th></tr></thead>
-      <tbody>{r.data.items.slice(0, 200).map(x => <tr key={x.ref}><td>{day(x.at)}</td><td>{codeWord(x.category)}</td><td>{x.document}</td><td>{x.number || '—'}</td><td>{rs(x.gross)}</td><td>{codeWord(x.status)}</td></tr>)}</tbody></table> : null}
+      <tbody>{r.data.items.slice(0, 200).map(x => <tr key={x.ref}><td>{day(x.at)}</td><td>{codeWord(x.category)}</td><td>{x.document}</td><td>{x.number || '—'}</td><td>{rs(x.gross)}</td><td>{codeWord(x.status)}</td></tr>)}</tbody></table>{r.data.items.length > 200 ? <p className="small muted">The first 200 of {r.data.items.length} are shown; the download has all of them.</p> : null} : null}
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 

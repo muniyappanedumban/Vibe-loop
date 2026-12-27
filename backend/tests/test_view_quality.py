@@ -134,6 +134,25 @@ def test_the_creators_own_numbers(client, riya, on):
     with SessionLocal() as db: db.add(D(item_id="cv9", day=Y, kind="video", author_id=me, seen=5, ok=3, ok_ms=30_000, held=0, held_ms=0, out={"repeat": 2})); db.commit()
     j = client.get("/me/counted-views", headers=riya).json(); assert (j["seen"], j["counted"], j["watchSec"], j["leftOut"]) == (5, 3, 30, {"repeat": 2}) and j["items"][0]["id"] == "cv9"
 
+def test_posts_and_blinks_count_under_the_same_rules(client, riya, other, on, monkeypatch):
+    """vibeloop10's check, 27 Dec: admin's rate for "post" and "story" earned nothing, since only video views were counted."""
+    monkeypatch.setitem(BASE["features"], "storyViewers", True); me = client.get("/me", headers=riya).json()["id"]
+    video("cp1", kind="photo", media_kind="photo", media_url="/media/med_cp1.jpg"); ping(client, riya, "cp1", 9_000); assert marks("cp1") == []
+    back(10); ping(client, riya, "cp1", 10_000); assert marks("cp1") == [("ok", "")]      # ten seconds on the screen, by the server's clock
+    with SessionLocal() as db: db.add(M.Spark(id="cps", author_id="u5", hue=1, text="t", expires_at=M.now_ms() + 9_000_000)); db.commit()
+    see = lambda w: client.post("/sparks/cps/view", headers=w).status_code      # noqa: E731
+    assert see(riya) == 200 and marks("cps") == [("ok", "")] and see(riya) == 200 and len(marks("cps")) == 1      # opened: counted, once a day
+    with SessionLocal() as db:
+        k = db.scalar(select(K).where(K.item_id == "cps")); assert me not in (k.viewer, k.net) and k.kind == "story" and db.get(M.SparkView, ("cps", me))
+        assert C.decide(db, "story", "cps", "u5", db.get(M.User, "u5"), 0, today()) == ("out", "own") and C.decide(db, "post", "cp1", "u5", db.get(M.User, "u2"), 10_000, today(), None, {**C.rules(db), "share": 50}) == ("ok", "")
+        assert C.missing({**C.rules(db), "minSec": None, "share": 50}, "post") == ["minSec"] and C.missing({**C.rules(db), "minSec": None, "share": 50}, "video") == []      # a post has no length: seconds are needed
+    setup(minSec=None, share=50); video("cp2", kind="photo", media_kind="photo"); back(20); ping(client, riya, "cp2", 20_000); assert marks("cp2") == []      # and until they are typed, a post counts nothing
+    with SessionLocal() as db: db.add(M.Spark(id="cps2", author_id="u5", hue=1, text="t", expires_at=M.now_ms() + 9_000_000)); db.commit()
+    assert see(riya) == 200 and marks("cps2") == []
+    setup(); yesterday(); day_done(); p, s = one("cp1"), one("cps"); assert (p.kind, p.ok, p.seen, p.length_sec, s.kind, s.ok, s.seen) == ("post", 1, 1, None, "story", 1, 1)
+    with SessionLocal() as db: rows, _ = C.qualified(db, ["u5"], Y); assert sorted((r["ref"], r["kind"], r["units"]) for r in rows) == [("cp1", "post", 1), ("cps", "story", 1)]
+    j = client.get("/me/counted-views", headers=riya).json(); assert j["counting"] == {"video": True, "post": True, "story": True, "live": True}
+
 def test_watch_time_is_never_longer_than_the_video(client, riya, on):
     video("cvl")
     with SessionLocal() as db: db.merge(M.MediaFile(id="med_cvl", owner_id="u5", kind="video", mime="video/mp4", size=1, name="a", duration_sec=12, at=M.now_ms())); db.commit()

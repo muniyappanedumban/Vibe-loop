@@ -149,7 +149,7 @@ function Settlement() {
         {s.rows.slice(0, 500).map(o => <tr key={o.orderId}><td className="muted">{o.paidAt}</td><td className="mono">{o.orderId}</td><td>{codeWord(o.provider)}</td><td>{codeWord(o.kind)}</td><td className="r num">{paise(o.gross)}</td>
           <td className="r num">{paise(o.refunded)}</td><td className="r num">{paise(o.creatorShare)}</td><td className="r num">{paise(o.platformNet)}</td><td>{codeWord(o.status)}</td></tr>)}
         {!s.rows.length && <tr><td colSpan={9} className="empty">No live paid orders in this window (test-mode and demo orders are excluded).</td></tr>}
-      </tbody></table>
+      </tbody></table>{s.rows.length > 500 ? <p className="small muted">The first 500 of {s.rows.length} are shown; the totals count all of them.</p> : null}
       <p className="note">{s.note}</p></>}
   </Card>;
 }

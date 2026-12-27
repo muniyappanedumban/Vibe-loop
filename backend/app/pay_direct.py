@@ -19,7 +19,7 @@ import logging, re
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, cast, select
+from sqlalchemy import BigInteger, cast, func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -208,13 +208,15 @@ def picture(link: str) -> str:
 _AT = cast(M.KV.value["at"].as_string(), BigInteger)      # the database sorts and filters before it cuts a list off
 
 @router.get("/admin/money/utr-checks")
-def checks(state: str = "waiting", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
-    q = select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string() == state)
-    if state == "refused": q = q.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status.in_(OPEN))      # what was paid or cancelled since is finished
-    out = [{"orderId": r.key, **(r.value or {})} for r in db.scalars(q.order_by(_AT if state in ("waiting", "refused") else _AT.desc()).limit(500))]      # still to do: the oldest first. Done: the newest first
+def checks(state: str = "waiting", limit: int = Query(500, ge=1, le=500), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    """items: at most `limit` of them (the oldest first while still to do, else the newest first). total: how many there are in all, so a count never reads the whole list and a cut list says so."""
+    w = [M.KV.ns == NS, M.KV.value["state"].as_string() == state]; q = select(M.KV).where(*w); c = select(func.count()).select_from(M.KV).where(*w)
+    if state == "refused":      # what was paid or cancelled since is finished
+        q = q.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status.in_(OPEN)); c = c.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status.in_(OPEN))
+    out = [{"orderId": r.key, **(r.value or {})} for r in db.scalars(q.order_by(_AT if state in ("waiting", "refused") else _AT.desc()).limit(limit))]
     from .utr_statement import in_bank
     from .routes_txmon import payers
-    bank, who = in_bank(db, out), payers(db, {x.get("uid") for x in out}); return {"items": [{**x, **who.get(x.get("uid"), {}), "inBank": bank.get(x["orderId"])} for x in out]}      # inBank: the UTR of theirs a bank statement has shown with this amount
+    bank, who = in_bank(db, out), payers(db, {x.get("uid") for x in out}); return {"items": [{**x, **who.get(x.get("uid"), {}), "inBank": bank.get(x["orderId"])} for x in out], "total": db.scalar(c) or 0}      # inBank: the UTR of theirs a bank statement has shown with this amount
 
 class CheckIn(BaseModel):
     came: int | None = Field(None, gt=0, le=100_000_000)      # with ok false: this number is in the bank, but with another amount (paise)

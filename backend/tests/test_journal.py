@@ -36,6 +36,8 @@ def test_sale_refund_adjustment_payout_flow_balances(client, admin, riya):
     assert b == {"gateway_clearing": 10000, "creator_payable": -9200, "revenue_commission": -800}
     r = client.post("/admin/money/refunds", json={"orderId": oid, "amount": 5000}, headers=admin).json()
     client.put(f"/admin/money/refunds/{r['id']}", json={"status": "processed", "providerRef": "rf"}, headers=admin)
+    page = client.get("/admin/money/refunds?limit=1", headers=admin).json(); assert len(page) == 1 and page[0]["id"] == r["id"]      # newest first, a page at a time
+    assert r["id"] not in {x["id"] for x in client.get(f"/admin/money/refunds?before={r['at']}", headers=admin).json()} and client.get("/admin/money/refunds?before=0", headers=admin).status_code == 422
     b = bal(client, admin)
     assert b["gateway_clearing"] == 5000 and b["creator_payable"] == -4600 and b["revenue_commission"] == -400
     client.post("/admin/ledger/adjustments", json={"creatorId": "usr_riya", "amount": 1000, "reason": "goodwill", "idempotencyKey": "jr-adj-0001"}, headers=admin)

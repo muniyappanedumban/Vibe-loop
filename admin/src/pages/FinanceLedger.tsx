@@ -57,7 +57,7 @@ export function FinanceLedger() {
           </div>
           <div className="row mt" style={{ gap: 8 }}><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api('/admin/finance/deferred/release', { method: 'POST' }), (r: any) => `Released what was due${r?.released != null ? `: ${inr(r.released)}` : ''}`)}>Release due now</button></div>
           {def.data.schedules.length ? <table className="mt"><thead><tr><th>Order</th><th className="num">Amount</th><th className="num">Still unearned</th><th>Period</th><th>Released to</th></tr></thead>
-            <tbody>{def.data.schedules.slice(0, 50).map(s => <tr key={s.orderId}><td><code>{s.orderId}</code></td><td className="num">{inr(s.amount)}</td><td className="num">{inr(s.unreleased)}</td><td className="small">{day(s.startAt)} – {day(s.endAt)}</td><td className="small">{day(s.releasedTo)}</td></tr>)}</tbody></table>
+            <tbody>{def.data.schedules.slice(0, 50).map(s => <tr key={s.orderId}><td><code>{s.orderId}</code></td><td className="num">{inr(s.amount)}</td><td className="num">{inr(s.unreleased)}</td><td className="small">{day(s.startAt)} – {day(s.endAt)}</td><td className="small">{day(s.releasedTo)}</td></tr>)}</tbody></table>{def.data.schedules.length > 50 ? <p className="small muted">The first 50 of {def.data.schedules.length}; the figures above count all of them.</p> : null}
             : <p className="muted small">No subscription payments are being deferred yet.</p>}
         </>)}
       </Card>
