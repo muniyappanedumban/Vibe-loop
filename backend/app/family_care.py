@@ -160,8 +160,9 @@ def drop_page(n: int, u: M.User = Depends(current_user), db: Session = Depends(g
 
 @router.get("/story/{uid}")
 def book(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .feature_center import may
     N.need(db, u, STORY); o = db.get(M.User, uid)
-    if uid != u.id and (not o or u.id not in (N.get(db, B, uid).get("family") or []) or not _friends(db, u, [uid])): raise HTTPException(404, "Story book not found")
+    if uid != u.id and (not o or not may(db, o, STORY) or u.id not in (N.get(db, B, uid).get("family") or []) or not _friends(db, u, [uid])): raise HTTPException(404, "Story book not found")
     return {"person": N.person(db, uid), "pages": _pages(db, uid)}
 
 class QIn(BaseModel): items: list[str] = Field(min_length=1, max_length=200); reason: str = Field(min_length=3, max_length=300)

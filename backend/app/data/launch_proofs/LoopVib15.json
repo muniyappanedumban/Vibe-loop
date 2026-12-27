@@ -182,7 +182,7 @@
   "shopDays": {"server": ["test_shop_days.py"], "seen": ""},
   "shopPantry": {"server": ["test_shop_pantry.py", "test_shop_suppliers.py"], "app": ["shopPantry.test.ts"], "seen": ""},
   "shopPickupPlan": {"server": ["test_shop_pickup.py"], "seen": ""},
-  "shopSettle": {"seen": ""},
+  "shopSettle": {"server": ["test_doors_money_more.py"], "seen": ""},
   "shopSlotPlan": {"server": ["test_shop_cook.py", "test_shop_days.py", "test_shop_pickup.py"], "seen": ""},
   "signGlass": {"app": ["liveEngines.test.ts"], "seen": ""},
   "skillReel": {"seen": ""},

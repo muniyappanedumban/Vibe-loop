@@ -138,7 +138,7 @@
   "postBackground": {"seen": ""},
   "postLinks": {"server": ["test_post_link_bar.py"], "app": ["linkSheet21.test.ts"], "seen": ""},
   "postTemplate": {"server": ["test_studio_more.py"], "seen": ""},
-  "productReviews": {"server": ["test_v5.py"], "seen": ""},
+  "productReviews": {"server": ["test_v5.py", "test_doors_money_more.py"], "seen": ""},
   "promos": {"server": ["test_v4.py"], "seen": ""},
   "proofKeeper": {"server": ["test_admin_lists.py", "test_safety_more.py"], "seen": ""},
   "publicSite.discover": {"server": ["test_public_discover.py", "test_site_extras.py"], "seen": ""},
