@@ -30114,5 +30114,6 @@
   "app.components.MagicPick.desertfort": "Desert fort",
   "app.components.MagicPick.citynight": "City at night",
   "app.chat.screens.Parity.open_settings_camera": "Open phone settings",
-  "app.chat.screens.Parity.camera_in_settings": "The camera was refused for LoopVib. You can allow it in the phone’s settings."
+  "app.chat.screens.Parity.camera_in_settings": "The camera was refused for LoopVib. You can allow it in the phone’s settings.",
+  "app.components.LookPicker.locked_why": "This look isn’t open for you yet."
 }
