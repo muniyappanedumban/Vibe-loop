@@ -176,7 +176,22 @@ export function useSiteLook(): SiteLook | null {
 export const LANG_KEY = 'lv.site.lang';
 export const reviewedLangs = (look: SiteLook | null): string[] => look?.live?.landingLanguages ? (look?.texts?.['languages.reviewed'] || '').split(',').map(x => x.trim()).filter(x => /^[a-z]{2}$/.test(x)) : [];
 export const siteLang = (look: SiteLook | null): string => { let c = ''; try { c = typeof localStorage === 'undefined' ? '' : localStorage.getItem(LANG_KEY) || ''; } catch { /* private mode */ } return reviewedLangs(look).includes(c) ? c : 'en'; };
-export const say = (look: SiteLook | null, key: string, built: string): string => { const l = siteLang(look); return (l !== 'en' && look?.texts?.[`${l}:${key}`]) || look?.texts?.[key] || built; };
+const told = { lang: 'en', words: new Set<string>() };      // the words that came in the picked language, so that only those parts are marked with it
+export const say = (look: SiteLook | null, key: string, built: string): string => {
+  const l = siteLang(look), own = l !== 'en' ? look?.texts?.[`${l}:${key}`] : '';
+  if (own) { if (told.lang !== l) { told.lang = l; told.words.clear(); } told.words.add(own.trim()); }
+  return own || look?.texts?.[key] || built;
+};
+/** The page stays lang="en": only some of its words are in the picked language. Each element whose whole text is one of those words gets that language, so a screen reader
+ *  reads it with the right voice and the English around it as English. An element with other words beside it, or with a language of its own, is left alone. */
+export function markLang(root: ParentNode, look: SiteLook | null): void {
+  const l = siteLang(look); if (l === 'en' || told.lang !== l || !told.words.size || typeof document === 'undefined') return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const p = n.parentElement, t = (n.nodeValue || '').trim();
+    if (p && t && !p.hasAttribute('lang') && told.words.has(t) && (p.textContent || '').trim() === t) p.setAttribute('lang', l);
+  }
+}
 /** A line of our brand: staff's words, "-" = not shown, empty = as built. */
 export const brandLine = (look: SiteLook | null, key: 'brand.maker' | 'brand.tagline'): string => { const v = say(look, key, key === 'brand.maker' ? MAKER : TAGLINE); return v === '-' ? '' : v; };
 /** Is this part still "being switched on step by step"? Only the server's yes makes it a part that works today: no answer, or a switch that is off, never does. */

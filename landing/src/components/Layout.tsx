@@ -6,7 +6,7 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { MADE_IN } from '../content/company';
-import { THEMES, themesOf, type Theme, brandLine, pageWords, pathHidden, ringOn, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { THEMES, themesOf, type Theme, brandLine, markLang, pageWords, pathHidden, ringOn, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
 import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
@@ -261,7 +261,12 @@ export function Layout() {
     if (w?.title) { document.title = w.title; set('meta[property="og:title"]', w.title); }
     if (w?.description) { set('meta[name="description"]', w.description); set('meta[property="og:description"]', w.description); }
     if (look.hideFromSearch || w?.hide) set('meta[name="robots"]', 'noindex,follow');
-    if (siteLang(look) !== 'en') document.documentElement.lang = siteLang(look);      // landingLanguages: screen readers read the picked language
+  }, [look, pathname]);
+  useEffect(() => {      // landingLanguages: the page stays English for screen readers, and only the parts that are in the picked language say so (also parts that come later)
+    if (!look || siteLang(look) === 'en') return;
+    let f = 0; const run = () => { cancelAnimationFrame(f); f = requestAnimationFrame(() => markLang(document.body, look)); };
+    run(); const o = new MutationObserver(run); o.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => { cancelAnimationFrame(f); o.disconnect(); };
   }, [look, pathname]);
   useEffect(() => { track({ name: 'page_view', path: pathname }); }, [pathname]);
   useEffect(() => {

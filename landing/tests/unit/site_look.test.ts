@@ -1,4 +1,4 @@
-import { HOME_PARTS, homeParts, pageHidden, pageWords, questionsFor, readLook, safeLink, say, sectionOff, shownFeatures, siteOpen, withText } from '../../src/lib/siteLook';
+import { HOME_PARTS, LANG_KEY, homeParts, markLang, pageHidden, pageWords, questionsFor, readLook, safeLink, say, sectionOff, shownFeatures, siteOpen, withText } from '../../src/lib/siteLook';
 import { HELP_FAQ_TEXT, HOME_FAQ_TEXT } from '../../src/content/faqText';
 const EQ = (a: unknown, b: unknown) => expect(a).toEqual(b);
 
@@ -77,5 +77,26 @@ describe('S9.41, S9.43, S9.46: parts of the home page, questions and search word
   it('search words belong to one page', () => {
     const l = look({ title: 'Home', pages: { '/features/hush': { title: 'Hush', description: '', hide: false }, '/press': { hide: true }, '/x': {} } });
     EQ(pageWords(l, '/'), { title: 'Home', description: '', hide: false }); EQ(pageWords(l, '/features/hush')?.title, 'Hush'); EQ(pageWords(l, '/press')?.hide, true); EQ(pageWords(l, '/x'), null); EQ(pageWords(null, '/'), null);
+  });
+});
+
+describe('landingLanguages: a picked language marks only its own words', () => {
+  const look = { live: { landingLanguages: true }, texts: { 'languages.reviewed': 'ta', 'ta:home.heroTitle': 'ஒரே செயலி', 'home.ecoTitle': 'Staff English' } } as any;
+  afterEach(() => { localStorage.removeItem(LANG_KEY); document.body.innerHTML = ''; });
+  it('the page stays English; an element that is wholly in the picked language says so', () => {
+    localStorage.setItem(LANG_KEY, 'ta'); const before = document.documentElement.lang;
+    const ta = say(look, 'home.heroTitle', 'Built title'), en = say(look, 'home.ecoTitle', 'Built'), built = say(look, 'home.joinTitle', 'Built join');
+    EQ([ta, en, built], ['ஒரே செயலி', 'Staff English', 'Built join']);
+    document.body.innerHTML = `<main><h1>${ta}</h1><h2>${en}</h2><h3>${built}</h3><p id="mixed">${ta} <a href="/x">More</a></p><p id="own" lang="hi">${ta}</p><div><span>${ta}</span></div></main>`;
+    markLang(document.body, look);
+    const lang = (s: string) => document.querySelector(s)!.getAttribute('lang');
+    EQ([lang('h1'), lang('h2'), lang('h3'), lang('#mixed'), lang('#own'), lang('span'), lang('div')], ['ta', null, null, null, 'hi', 'ta', null]);
+    EQ(document.documentElement.lang, before);      // the whole page is never given the picked language: most of it is English
+  });
+  it('English picked, the part switched off, or a language staff did not review: nothing is marked', () => {
+    for (const [code, l] of [['en', look], ['ta', { ...look, live: {} }], ['ml', look]] as const) {
+      localStorage.setItem(LANG_KEY, code); const said = say(l, 'home.heroTitle', 'Built title'); EQ(said, 'Built title');
+      document.body.innerHTML = `<h1>ஒரே செயலி</h1><h2>${said}</h2>`; markLang(document.body, l); EQ(document.querySelectorAll('[lang]').length, 0);
+    }
   });
 });
