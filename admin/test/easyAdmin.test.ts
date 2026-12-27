@@ -44,3 +44,9 @@ test('the line under a switch says what is true now, without machine words', () 
   assert.match(stateLine({ switchOn: true, mode: 'read_only' }), /^Look only/); assert.match(stateLine({ switchOn: true, hold: { kind: 'legal' } }), /legal reason/);
   assert.match(stateLine({ switchOn: true, essential: true }), /^Always on/); assert.equal(stateLine(undefined), '');
 });
+
+test('money and protected switches still ask for words: the settings page, and prices in My Day', async () => {
+  const { readFileSync } = await import('node:fs'); const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'), day = readFileSync(new URL('../src/pages/MyDay.tsx', import.meta.url), 'utf8');
+  assert.match(app, /sens !== 'normal'\) \{ const r = await ask\(`Why change/);
+  assert.match(day, /careful\(what\) \? typedWhy\(what\) : noted\(what\)/); assert.match(day, /await typedWhy\(words\)/);
+});
