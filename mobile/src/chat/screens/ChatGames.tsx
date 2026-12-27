@@ -1,7 +1,6 @@
 // R44 #8: games played together in a chat, each person on their own phone (vibeloop2 60d776e4). OFF: features.chatGames.
 // Original games only. The server holds the state and refuses stale moves (409) — the app never decides who won.
 import { withParams } from '../../components/RouteGuard';
-import { sayWith } from '../../lib/sayWith';
 import { memberTotal } from '../groupMembers';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -19,7 +18,7 @@ import { KindRematch } from '../../handy/live/Play';
 import { useHandy } from '../../handy/store';
 import { PHONE_SCREEN, boardOf, boardStep, enoughFor, phonesFor, switchOf } from '../../lib/phoneGames';
 import { Disc, FourBoard } from '../../components/engines/FourRow';
-import { GAME_NAMES, MAX_OPEN, STALE, mayStart, offered, placesUsed, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
+import { GAME_NAMES, MAX_OPEN, STALE, mayStart, offered, placesUsed, validMove, waitsAlready, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
 import { count } from '../../lib/plural';
 import { LightRoom } from '../../components/engines/live27/play';
 import { isLight } from '../../lib/live27/play';
@@ -46,11 +45,11 @@ function ChatGamesListScreen({ navigation, route }: any) {
       {step === 'play' ? <CBtn small title={$t("app.chat.screens.ChatGames.open_board", "Open the board")} onPress={() => play(g)} style={{ marginTop: 6 }} />
         : step === 'join' ? <CBtn small title={$t("app.chat.screens.ChatGames.join_board", "Join")} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/games/${g.id}/join`), play)} style={{ marginTop: 6 }} />
         : step === 'wait' ? <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.cancel_board", "Cancel")} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/games/${g.id}/leave`))} style={{ marginTop: 6 }} /> : null}</CCard>; })}
-    {open.filter(g => GAME_NAMES[g.game]).map(g => <CCard key={g.id} onPress={() => navigation.navigate('ChatGameRoom', { id: g.id, convId: cid })} style={{ marginBottom: 8 }}>
+    {open.filter(g => GAME_NAMES[g.game]).map(g => <CCard key={g.id} label={`${GAME_NAMES[g.game]}, ${g.players.length} ${$t('app.chat.screens.ChatGames.playing', 'playing')}${g.mine ? '' : ' · tap to join'}`} onPress={() => navigation.navigate('ChatGameRoom', { id: g.id, convId: cid })} style={{ marginBottom: 8 }}>
       <Text style={ct.h3}>{GAME_NAMES[g.game]}</Text><Text style={ct.small}>{g.players.length} {$t("app.chat.screens.ChatGames.playing", "playing")}{g.mine ? '' : ' · tap to join'}</Text></CCard>)}
-    {placesUsed(open) < MAX_OPEN ? boards.map(k => <CBtn key={k} small kind="ghost" title={`Start ${boardOf(k)!.name}`} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/conv/${cid}/games`, { game: k }))} style={{ marginTop: 6 }} />) : null}
+    {placesUsed(open) < MAX_OPEN ? boards.filter(k => !waitsAlready(open, k)).map(k => <CBtn key={k} small kind="ghost" title={`Start ${boardOf(k)!.name}`} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/conv/${cid}/games`, { game: k }))} style={{ marginTop: 6 }} />) : null}
     {offer.filter(k => mayStart(open, k)).map(k => <CBtn key={k} small kind="ghost" title={`Start ${GAME_NAMES[k]}`} onPress={() => start(k)} style={{ marginTop: 6 }} />)}
-    {placesUsed(open) < MAX_OPEN ? null : <Text style={ct.small}>{sayWith($t('app.chat.screens.ChatGames.this_chat_has_x', "This chat has {x} games going. Finish one to start another."), MAX_OPEN)}</Text>}
+    {placesUsed(open) < MAX_OPEN ? null : <Text style={ct.small}>{$t('app.chat.screens.ChatGames.no_room', 'There is no room for another game now. Finish one to start another.')}</Text>}
     {offer.includes('four') ? <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.four_against_the_phone", "Four in a Row against the phone")} onPress={() => navigation.navigate('Engines', { kind: 'fourInRow' })} style={{ marginTop: 12 }} /> : null}
     <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.games_on_this_phone_only", "Games on this phone only")} onPress={() => navigation.navigate('GameConsole')} style={{ marginTop: 12 }} />
   </View></CScreen>{toast}</View>;

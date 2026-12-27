@@ -1,5 +1,6 @@
 """Lists that asked the database once per person or post (vibeloop2, 26 Dec: on 30,000 people the first feed asked 3,110 questions and took 6.2 s,
 the time box 2,020). The answers are the same as one by one, and more people cost no more questions."""
+import threading
 from sqlalchemy import event, func, select
 from app import models as M, pulse_score as PS, trust_score as TS
 from app.cache import cache
@@ -11,9 +12,9 @@ DAY = 86_400_000
 
 
 class Asked:
-    def __enter__(self): self.n = 0; event.listen(engine, "before_cursor_execute", self._one); return self
+    def __enter__(self): self.n, self.me = 0, threading.get_ident(); event.listen(engine, "before_cursor_execute", self._one); return self
     def __exit__(self, *a): event.remove(engine, "before_cursor_execute", self._one)
-    def _one(self, *a): self.n += 1
+    def _one(self, *a): self.n += threading.get_ident() == self.me      # not what a background thread asks
 
 
 def _people(db, n: int, tag: str) -> list[str]:
@@ -176,5 +177,5 @@ def test_a_list_of_recipes_asks_no_more_for_more_lines(client):
             with Asked() as a:
                 rows = pre(away, part, people=True); known = B4.recipe_counts(db, rows, me); got = [B4.recipe_json(db, r, me, known=known) for r in rows]
             n.append(a.n); assert got == [B4.recipe_json(db, r, me) for r in part]
-        assert n[0] == n[1], n
+        assert n[1] <= n[0], n      # six recipes ask no more than two; the first look may also read the settings anew
         assert [(g["saves"], g["saved"], g["user"]["id"]) for g in got[:3]] == [(2, True, ids[0]), (1, False, ids[1]), (0, False, ids[2])]

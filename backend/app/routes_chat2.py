@@ -176,7 +176,7 @@ def send_batch(cid: str, b: BatchIn, req: Request, u: M.User = Depends(current_u
 # R164 L1275 Plan Bubble (features.planBubble, OFF): turn a message I can read into a task or an event in my own planner, with a pointer back
 # to the message. Only my planner: nobody is added (sharing stays the planner's own invitation, which asks them first). The words are copied
 # once; a message that is end-to-end encrypted, view-once, a Zap or deleted can't be turned into one (the server can't, or mustn't, read it).
-_B2["features"].setdefault("planBubble", False); _M2["planBubble"] = ("hush", "vibeloop2", "normal", ["planner"])
+_B2["features"].setdefault("planBubble", False); _M2["planBubble"] = ("hush", "vibeloop2", "normal", [])
 
 
 class PlanIn(_BM):

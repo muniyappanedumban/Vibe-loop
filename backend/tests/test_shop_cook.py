@@ -35,8 +35,9 @@ def test_the_longest_dish_counts(cook):
     more(x, x.dal, makeMin=None); assert "makeMin" not in ok(x.c.get(f"/shop/products/{x.dal}", headers=x.buyer)); assert kitchen(x)["items"][0]["make"] == 40      # an order keeps what it was made with
 
 def test_a_later_time_is_never_sooner_than_the_dish(cook):
-    x = cook; ok(put(x, x.dal, 1)); a = slots(x, "quick")[0]["from"]; more(x, x.dal, makeMin=300); b = slots(x, "quick")[0]["from"]; assert b >= M.now_ms() + 299 * B.MIN and b > a
-    assert order(x, 409, later=a)["detail"]["code"] == "late"; x.on.setitem(BASE["features"], "shopSlotPlan", False); x.on.setitem(BASE["features"], "shopSlots", False); assert order(x, 409, later=M.now_ms() + 2 * B.HOUR)["detail"]["code"] == "late"; order(x, later=M.now_ms() + 6 * B.HOUR)
+    x = cook; ok(put(x, x.dal, 1)); was = [s["from"] for s in slots(x, "quick")]; a = was[0]; make = max(300, (a - M.now_ms()) // B.MIN + 60)      # at night the first time is hours away: the dish takes longer than that
+    more(x, x.dal, makeMin=make); ready = lambda: next(f for f in was if f >= M.now_ms() + make * B.MIN); t = ready(); b = slots(x, "quick")[0]["from"]; assert b > a and b in (t, ready())      # noqa: E731
+    assert order(x, 409, later=a)["detail"]["code"] == "late"; x.on.setitem(BASE["features"], "shopSlotPlan", False); x.on.setitem(BASE["features"], "shopSlots", False); assert order(x, 409, later=M.now_ms() + 2 * B.HOUR)["detail"]["code"] == "late"; order(x, later=M.now_ms() + (make + 60) * B.MIN)
 
 def test_a_big_order_needs_notice(cook):
     x = cook; assert lim(x, bigFrom=10, bigHours=24)["limits"]["bigFrom"] == 10; ok(put(x, x.dal, 9)); assert "big" not in cart(x); ok(put(x, x.dal, 10)); b = cart(x)["big"]; assert (b["from"], b["hours"]) == (10, 24)

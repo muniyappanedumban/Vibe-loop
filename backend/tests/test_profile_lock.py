@@ -13,6 +13,7 @@ def person(S):
         if not db.get(M.User, U): db.add(M.User(id=U, email="pl_u@example.com", handle="@pl_u", name="n", role="creator", hue=1, password_hash=hash_password(seed.DEMO_PASSWORD), verified=True))
         db.flush(); u = db.get(M.User, U); u.profile = {"chat_bio": "old", "moodDrop": {"moji": 1, "text": "", "at": 1}}; u.social = {"lessons": ["old"]}; u.settings = {}; db.commit()
 from app import interests as IN
+from tests.turns import blocked
 def _first_interest(db):
     IN.ensure(db); return IN.catalog(db, "glow", "en", None)[0]["id"]
 def region(u, db):
@@ -107,7 +108,7 @@ def test_two_connections_at_once(client, name):
         done.set()
     with S() as db:
         u = db.get(M.User, U); private_account.fresh(db, u); private_account.set_private(u, True); db.flush()
-        t = threading.Thread(target=other); t.start(); assert not done.wait(0.7), "it didn't wait"
+        t = threading.Thread(target=other); t.start(); assert blocked(t) and not done.is_set(), "it didn't wait"
         db.commit()
     t.join(20); assert done.is_set()
     with S() as db: assert db.get(M.User, U).profile["social_private"] is True

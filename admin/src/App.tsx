@@ -926,7 +926,7 @@ function Users() {
   const [q, setQ] = useState('');
   const [f, setF] = useState<Record<string, string>>({}); const [from, setFrom] = useState(0); const geo = useApi<{ code: string; name: string }[]>('/geo/states');
   const r = useApi<ApiUser[]>(peopleQuery(q, f, from)); const filter = (k: string, v: string) => { setF(o => ({ ...o, [k]: v })); setFrom(0); };
-  const me = getUser(); const toast = useContext(ToastCtx);
+  const me = getUser();
   const [sel, setSel] = useState<string[]>([]); const [why, setWhy] = useState('');
   const can = (u: ApiUser) => u.id !== me?.id && ['creator', 'editor', 'viewer', 'fan'].includes(u.role);
   const picked = (r.data ?? []).filter(u => sel.includes(u.id) && can(u));      // only what is on the screen
@@ -951,7 +951,7 @@ function Users() {
   };
   return <>{openId && <MemberDrawer id={openId} row={r.data?.find(x => x.id === openId)} changed={r.reload} close={() => setHp('open', null)} />}
     {bulkOn !== null ? <BulkPanel verb={bulkOn ? 'Suspend' : 'Restore'} rows={picked.map(u => ({ id: u.id, label: `${u.name} (${u.handle})` }))} send={bulkSend(bulkOn)}
-      onClose={changed => { setBulkOn(null); if (changed) { setSel([]); setWhy(''); r.reload(); toast('Saved successfully.'); } }} /> : null}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
+      onClose={changed => { setBulkOn(null); if (changed) { setSel([]); setWhy(''); r.reload(); } }} /> : null}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
     <div className="row mb" style={{ flexWrap: 'wrap' }}>{shown.map(([k, name, opts]) => <label key={k} className="small">{name} <select value={f[k] ?? ''} onChange={e => filter(k, e.target.value)}><option value="">Any</option>{opts.filter(([v]) => v !== 'reported' || may('moderation.read')).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
       <label className="small">State <select value={f.state ?? ''} onChange={e => filter('state', e.target.value)}><option value="">All of India</option>{(geo.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
       {hidden.length ? <button className="linkbtn" onClick={() => setAll(true)}>More filters</button> : null}

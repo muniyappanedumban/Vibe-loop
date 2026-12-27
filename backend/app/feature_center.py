@@ -270,10 +270,12 @@ from .engines27 import NEW_KEYS as _E27  # noqa: E402
 USER_OFF |= set(_E27) | {"myAvatar", "avatarUse", "studioVoice"}      # the live engines too, and one's own avatar
 USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
 
+NOT_MINE = {"shopHandCode"}      # the store's rule for its packets, not a taste of the buyer (27 Dec)
+
 
 def may_switch_off(key: str, rule: dict) -> bool:
     """Whether people may switch it off for themselves: add-ons yes, the rest only where the admin says so."""
-    return not essential(key) and rule.get("userOff", key.startswith("addons.") or key in USER_OFF) is True
+    return not essential(key) and key not in NOT_MINE and rule.get("userOff", key.startswith("addons.") or key in USER_OFF) is True
 
 def _too_young(rule: dict, u) -> bool:
     from .adult import birth_of, is_minor

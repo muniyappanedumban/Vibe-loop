@@ -189,7 +189,7 @@ export function LoopDetail({ navigation, route }: any) {
             })}
           </View>
         ) : (
-          <Btn kind="ghost" icon="layers" title={$t("app.screens.Loops.add_version_b_for_side_by_side_test", "Add Version B for side-by-side test")} style={{ marginTop: S.lg }} onPress={() => { st.addVersionB(l.id, { ...l.drafts[0], title: l.drafts[0].title + ' (alt)', hue: (l.drafts[0].hue + 70) % 360 }); show('Version B added'); }} />
+          <Btn kind="ghost" icon="layers" title={$t("app.screens.Loops.add_version_b_for_side_by_side_test", "Add Version B for side-by-side test")} style={{ marginTop: S.lg }} onPress={() => { st.addVersionB(l.id, { ...l.drafts[0], title: l.drafts[0].title + ' (alt)', hue: (l.drafts[0].hue + 70) % 360 }).then(() => show('Version B added')).catch((e: any) => show(e?.message || $t('app.ux6.not_saved', 'Not saved. Try again.'), 'err')); }} />
         )}
 
         <Section title={$t("app.screens.Loops.feedback_summary", "Feedback summary")}>

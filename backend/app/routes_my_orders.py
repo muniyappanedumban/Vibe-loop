@@ -71,7 +71,8 @@ def order_json(o: M.Order, db: Session, full: bool = False, back: dict | None = 
     if o.provider == "upi_direct":      # paid to the company's UPI ID (pay_direct): the link while open, and whether a UTR was sent
         from .pay_accounts import of
         from .pay_direct import NS, intent
-        u = db.get(M.KV, (NS, o.id)); d["direct"] = {**(intent(db, o) if o.status == "created" and of(db, o.id) else {}),
+        u = db.get(M.KV, (NS, o.id)); d.update({"providerRef": o.provider_ref or ((u.value if u else None) or {}).get("utr")} if full and o.paid_at else {})      # the receipt's reference: the payer's own bank number
+        d["direct"] = {**(intent(db, o) if o.status == "created" and of(db, o.id) else {}),
                                                      "utr": ((u.value if u else None) or {}).get("state")}
     if o.provider == "parts" or o.kind == "part":      # pay_parts.py: the parts, what is paid and what is open
         from .pay_parts import main_of, view
@@ -162,6 +163,9 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
         d["tax"] = {"supplier": seller_for(db, snap.ref),      # R111: as when the sale was taxed
                     "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
                     "igst": snap.igst, "total": snap.gross, "number": no, **({"buyer": b} if (b := kept(db, snap.ref)) else {})}   # R82 series number, or None while numbering is off
+    if o.provider == "upi_direct":      # paid to our own UPI ID: no payment company confirmed it, our team did with the bank
+        from .transactions import told
+        x = told(db, o); d["direct"] = {"to": x["to"], "utr": x["utr"]}
     refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()
     notes = {t.ref: t for t in db.scalars(select(TaxSnapshot).where(TaxSnapshot.ref.in_([f"refund:{r.id}" for r in refunds] or [""])))}
     d["creditNotes"] = [{"number": number_for(db, f"refund:{r.id}"), "ref": f"RFND-{r.id.upper()}", "refundId": r.id, "amount": r.amount,
@@ -205,10 +209,10 @@ def my_invoice_pdf(oid: str, u: M.User = Depends(current_user), db: Session = De
 
 
 def receipt_pdf(db: Session, d: dict, u: M.User) -> bytes:
-    from .gst import settings
+    from .gst import seller_now
     from . import invoice_pdf
     from .tax_rules import sac_for
-    return invoice_pdf.render({**d, "sac": sac_for(db, d.get("kind") or "")}, settings(db), u.name or u.handle)      # owner decision 2: only the SAC finance set, never a guess
+    return invoice_pdf.render({**d, "sac": sac_for(db, d.get("kind") or "")}, seller_now(db), u.name or u.handle)      # owner decision 2: only the SAC finance set, never a guess
 
 
 # ---- a file the phone can open: a 15-minute link, because a browser can't send the sign-in. Paid: the receipt above. Not paid yet: a proforma invoice (proformaInvoice, OFF).
@@ -255,10 +259,10 @@ def my_refund_pdf(rid: str, u: M.User = Depends(current_user), db: Session = Dep
     r = db.get(Refund, rid); o = db.get(M.Order, r.order_id) if r else None
     if not r or not o or o.user_id != u.id or r.status != "processed": raise HTTPException(404, "Not found")
     from fastapi.responses import Response
-    from .gst import settings
+    from .gst import seller_now
     from .gst_series import number_for
     from . import invoice_pdf
     d = {"id": r.id, "orderId": o.id, "amount": r.amount, "reason": r.reason, "providerRef": r.provider_ref, "processedAt": r.processed_at,
          "number": number_for(db, f"refund:{r.id}"), "invoiceNo": number_for(db, f"sale:{o.id}")}
-    pdf = invoice_pdf.render_refund(d, settings(db), u.name or u.handle)
+    pdf = invoice_pdf.render_refund(d, seller_now(db), u.name or u.handle)
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{r.id}.pdf"', "Cache-Control": "private, no-store"})

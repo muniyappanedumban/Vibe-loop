@@ -6,6 +6,7 @@ from app.db import SessionLocal, engine
 from tests.conftest import login
 from tests.test_own_email import PH, UID, begun, inn, row, wait_for
 from tests.test_signup_proof import ME, V, code, made, phone_only, register
+from tests.turns import blocked
 
 PG = engine.dialect.name == "postgresql"
 only_pg = pytest.mark.skipif(not PG, reason="SQLite has no advisory locks; there the lock does nothing (test_on_sqlite_it_does_nothing)")
@@ -139,7 +140,7 @@ def test_rows_held_by_somebody_else_make_no_circle(client, monkeypatch, door):
     go = DOORS[door](client, monkeypatch); out = []; ratelimit.limiter.reset()
     with SessionLocal() as db:
         db.query(M.User).filter((M.User.email == V) | (M.User.id == "usr_riya")).order_by(M.User.id).with_for_update(key_share=True).all()
-        t = threading.Thread(target=lambda: out.append(go())); t.start(); t.join(0.6); assert not out, door
+        t = threading.Thread(target=lambda: out.append(go())); t.start(); assert blocked(t) and not out, door
         db.query(M.User).filter(M.User.id == "usr_riya").update({"bio": "meanwhile"}); db.commit()
     t.join(30); assert out and out[0].status_code == 200, out and out[0].text
     with SessionLocal() as db: assert db.get(M.User, "usr_riya").bio == "meanwhile"

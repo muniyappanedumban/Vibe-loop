@@ -49,7 +49,7 @@ export function ProofStrip({ oid, me, show }: { oid: string; me: boolean; show: 
   useEffect(() => { load(); return nav.addListener('focus', load); }, [load, nav]);
   if (!on || !p || (!p.steps.length && !p.canAdd.length)) return null;
   const shown = lastPhotos(p);
-  return <CCard style={{ gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280 }}>
+  return <CCard style={{ gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280, maxWidth: '100%' }}>
     {shown.map(s => <View key={s.stage} style={{ gap: 4 }}><Text style={ct.small}>{stageWord(s.stage)}</Text><Photos urls={s.photos} word={stageWord(s.stage)} size={72} /></View>)}
     <Answer p={p} done={setP} show={show} />
     <View style={{ flexDirection: 'row' }}><CChip icon="camera" label={p.canAdd.length ? $t('app.chat.Proof.open_shop', 'Packing photos') : $t('app.chat.Proof.open', 'All photos')} onPress={() => nav.navigate('OrderProof', { id: oid })} /></View>

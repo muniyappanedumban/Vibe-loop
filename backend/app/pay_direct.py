@@ -58,10 +58,15 @@ def can(db: Session, u: M.User | None, kind: str) -> bool:
     """Our own UPI ID takes this kind now. Asked wherever "is there any way to pay" was only a question about payment companies."""
     return mode(db, u, kind) == "direct" and not stopped(db)
 
+def seller(db: Session) -> str:
+    """The name on our own UPI payments when finance typed none beside the UPI ID: the registered seller of the GST settings (owner, 27 Dec)."""
+    from .gst import seller_now
+    return seller_now(db)["legalName"].strip() or "LoopVib"
+
 def intent(db: Session, o: M.Order) -> dict:
     from .pay_accounts import active, of
-    d = of(db, o.id) or _kv(db, "direct"); q = urlencode({"pa": d["upiId"], "pn": (d.get("payee") or "LoopVib")[:50], "am": f"{o.amount / 100:.2f}", "cu": "INR", "tn": o.id[:35], "tr": o.id[:35]})
-    return {"intent": f"upi://pay?{q}", "qr": f"upi://pay?{q}", "upiId": d["upiId"], "payee": d.get("payee") or "LoopVib", "accounts": [{"id": x["id"], "upiId": x["upiId"], "name": x["label"] or x["payee"]} for x in active(db)], "amount": o.amount, "next": "Pay in your UPI app, then type the 12-digit UTR it shows"}
+    d = of(db, o.id) or _kv(db, "direct"); name = d.get("payee") or seller(db); q = urlencode({"pa": d["upiId"], "pn": name[:50], "am": f"{o.amount / 100:.2f}", "cu": "INR", "tn": o.id[:35], "tr": o.id[:35]})
+    return {"intent": f"upi://pay?{q}", "qr": f"upi://pay?{q}", "upiId": d["upiId"], "payee": name, "accounts": [{"id": x["id"], "upiId": x["upiId"], "name": x["label"] or x["payee"]} for x in active(db)], "amount": o.amount, "next": "Pay in your UPI app, then type the 12-digit UTR it shows"}
 
 def start(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, note: str, on_created=None) -> dict | None:
     """Called by routes_money.create_order after its checks (pauses, rupees, amount, shown). None: go on with the gateway."""
@@ -187,11 +192,11 @@ def read_qr(b: QrIn, a: M.User = Depends(perm("finance"))):
     return {"upiId": v, "payee": re.sub(r"\s+", " ", (q.get("pn") or [""])[0]).strip()[:50]}
 
 @router.get("/admin/money/upi-qr")
-def draw_qr(upiId: str = Query(max_length=256), payee: str = Query("", max_length=50), a: M.User = Depends(perm("finance.read"))):
+def draw_qr(upiId: str = Query(max_length=256), payee: str = Query("", max_length=50), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     import base64
     import cv2, numpy as np
     if not VPA.match(upiId): raise HTTPException(422, "That isn't a UPI ID (name@bank)")
-    code = cv2.QRCodeEncoder.create().encode(f"upi://pay?{urlencode({'pa': upiId, 'pn': payee.strip() or 'LoopVib', 'cu': 'INR'})}")
+    code = cv2.QRCodeEncoder.create().encode(f"upi://pay?{urlencode({'pa': upiId, 'pn': payee.strip() or seller(db), 'cu': 'INR'})}")
     if code.shape[0] < 21: raise HTTPException(500, "The QR code could not be made")
     big = cv2.resize(cv2.copyMakeBorder(code, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255), None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST)
     return {"picture": "data:image/png;base64," + base64.b64encode(cv2.imencode(".png", np.asarray(big))[1].tobytes()).decode()}
@@ -204,7 +209,8 @@ def checks(state: str = "waiting", a: M.User = Depends(perm("finance.read")), db
     if state == "refused": q = q.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status == "created")      # what was paid or cancelled since is finished
     out = [{"orderId": r.key, **(r.value or {})} for r in db.scalars(q.order_by(_AT if state in ("waiting", "refused") else _AT.desc()).limit(500))]      # still to do: the oldest first. Done: the newest first
     from .utr_statement import in_bank
-    bank = in_bank(db, out); return {"items": [{**x, "inBank": bank.get(x["orderId"])} for x in out]}      # inBank: the UTR of theirs a bank statement has shown with this amount
+    from .routes_txmon import payers
+    bank, who = in_bank(db, out), payers(db, {x.get("uid") for x in out}); return {"items": [{**x, **who.get(x.get("uid"), {}), "inBank": bank.get(x["orderId"])} for x in out]}      # inBank: the UTR of theirs a bank statement has shown with this amount
 
 class CheckIn(BaseModel):
     came: int | None = Field(None, gt=0, le=100_000_000)      # with ok false: this number is in the bank, but with another amount (paise)

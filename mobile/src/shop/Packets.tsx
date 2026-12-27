@@ -5,7 +5,6 @@ import { Text, View } from 'react-native';
 import { Btn, Card, Chip, Field } from '../components/UI';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { confirm } from '../lib/dialog';
 import { date, inr } from '../lib/locale';
 import { C, S, T } from '../theme/tokens';
 import { failed, wrap } from './storeKit';
@@ -28,14 +27,8 @@ function useSend(onDone: () => void) {
 }
 const Bad = ({ t }: { t: string | null }) => (t ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{t}</Text> : null);
 
-/** The buyer: what comes when, and a product taken out before the store packs it. */
-export function BuyerPackets({ order, part, onDone }: { order: string; part: Part; onDone: () => void }) {
-  const on = useSwitch('orderSplit'), [open, setOpen] = useState(false); const { busy, err, send } = useSend(onDone);
-  const may = on && ['placed', 'accepted'].includes(part.state) && part.lines.reduce((n, l) => n + l.qty, 0) > 1; if (!may && !part.packets) return null;
-  const out = async (l: Part['lines'][0]) => { if (await confirm({ title: $t(K + 'ask', 'Take one {n} out of the order?').replace('{n}', l.name), message: $t(K + 'ask_sub', 'If you paid already, that money comes back to you.') })) send(`/shop/orders/${enc(order)}/parts/${enc(part.id)}/lines/${enc(l.id)}/cancel`, { qty: 1 }); };
-  return <View><Seen p={part.packets} />
-    {may ? <View style={[wrap, gap]}>{open ? part.lines.filter(l => l.qty > 0).map(l => <Chip key={l.id} icon="close" label={`${l.name} × ${l.qty}`} onPress={() => { if (!busy) out(l); }} />) : <Chip icon="close" label={$t(K + 'take_out', 'Take something out')} onPress={() => setOpen(true)} />}</View> : null}<Bad t={err} /></View>;
-}
+/** The buyer: what comes when, and what was taken out. Taking one out is on each product's own line (screens/shop/Orders.tsx). */
+export const BuyerPackets = ({ part }: { part: Part }) => <Seen p={part.packets} />;
 
 /** The store: send some products later, take one out, and say how far the second packet is. */
 export function StorePackets({ sid, part, onDone }: { sid: string; part: Part; onDone: () => void }) {
@@ -45,7 +38,7 @@ export function StorePackets({ sid, part, onDone }: { sid: string; part: Part; o
   const clear = () => { setPick([]); setWhy(''); setOpen(false); }, said = why.trim().length > 2;
   return <Card style={{ marginTop: S.md }}><Seen p={part.packets} />
     {two && two.state !== 'brought' && !['refused', 'cancelled', 'came_back'].includes(part.state) ? <Btn small style={gap} disabled={busy} title={two.state === 'waiting' ? $t(K + 'do_sent', 'The second packet is on the way') : $t(K + 'do_brought', 'The buyer has the second packet')} onPress={() => send(`${u}/later`, { state: two.state === 'waiting' ? 'sent' : 'brought' })} /> : null}
-    {(canSplit || canCut) && !open ? <Chip label={$t(K + 'change', 'Something isn’t here now')} onPress={() => setOpen(true)} /> : null}
+    {(canSplit || canCut) && !open ? <View style={part.packets ? gap : undefined}><Chip label={$t(K + 'change', 'Something isn’t here now')} onPress={() => setOpen(true)} /></View> : null}
     {(canSplit || canCut) && open ? <><Text style={[T.small, gap]}>{$t(K + 'which', 'Which products?')}</Text><View style={[wrap, gap]}>{ls.map(l => <Chip key={l.id} label={`${l.name} × ${l.qty}`} active={pick.includes(l.id)} onPress={() => setPick(x => (x.includes(l.id) ? x.filter(i => i !== l.id) : [...x, l.id]))} />)}</View>
       <Field label={$t(K + 'why', 'Why? The buyer reads it')} value={why} onChangeText={setWhy} maxLength={200} />
       {canSplit ? <Field label={$t(K + 'days', 'In how many days does it come? (1 to 30)')} value={days} onChangeText={setDays} keyboardType="number-pad" maxLength={2} /> : null}

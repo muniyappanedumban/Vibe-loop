@@ -1,11 +1,11 @@
 """A page asks the database as often for forty lines as for four. Found by counting the questions of every page (26 Dec): the watch history asked who may see what
 once for EACH line of the list, "My activity" looked every post up again, the app asked for its motion pictures place by place at every start."""
 import pytest
-from sqlalchemy import event
 from app import config, models as M
 from app.config_resolver import BASE
 from app.db import SessionLocal, engine
 from app.models_signals import PostView
+from tests.counted import count_on, count_off
 
 
 @pytest.fixture()
@@ -14,9 +14,9 @@ def cost(client, riya, monkeypatch):
     for k in ("library", "yourActivity"): monkeypatch.setitem(BASE["features"], k, True)
     def ask(path):
         client.get(path, headers=riya)      # warm: what is written once a day is written
-        asked = []; f = lambda conn, cur, st, *a: asked.append(st); event.listen(engine, "before_cursor_execute", f)
+        asked = []; f = lambda conn, cur, st, *a: asked.append(st); count_on(engine, f)
         try: r = client.get(path, headers=riya); assert r.status_code == 200, r.text
-        finally: event.remove(engine, "before_cursor_execute", f)
+        finally: count_off(engine, f)
         return len(asked), r.json()
     return ask
 

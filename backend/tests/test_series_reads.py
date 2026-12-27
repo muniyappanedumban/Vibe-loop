@@ -1,8 +1,8 @@
 """Somebody's series by its id: only what this reader may see of it, in its order, asked in one go."""
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import event
 from app import models as M, routes_creator_tools as T
+from tests.counted import count_on, count_off
 
 O, F, X = "sr_owner", "sr_follower", "sr_other"
 IDS = ["sr_2", "sr_hidden", "sr_1", "sr_later", "sr_circle", "sr_gone", "sr_foreign"]
@@ -46,9 +46,9 @@ def two_hundred_cost_as_much_as_one(S):
         world(S, ids=[f"sr_n{i}" for i in range(n)]); keep, T._gate = T._gate, lambda *a: None
         try:
             with S() as db:
-                u = db.get(M.User, X); asked = []; e = db.get_bind(); f = lambda *a: asked.append(1); event.listen(e, "before_cursor_execute", f)
+                u = db.get(M.User, X); asked = []; e = db.get_bind(); f = lambda *a: asked.append(1); count_on(e, f)
                 try: assert len(T.public_series("sr_s", u, db)["episodes"]) == n
-                finally: event.remove(e, "before_cursor_execute", f)
+                finally: count_off(e, f)
                 return len(asked)
         finally: T._gate = keep
     assert cost(60) == cost(1)

@@ -88,7 +88,7 @@ export function ReleaseGate({ navigation, route }: any) {
         </Section>
         <View style={{ marginTop: S.xl }}>
           {l.status === 'released' ? (<>
-            <Btn kind="ghost" icon="archive" title={$t("app.screens.Payouts.archive_from_public_keep_private", "Archive from public · keep private")} onPress={() => { st.withdraw(l.id); show('Withdrawn from public. Private version kept.'); }} />
+            <Btn kind="ghost" icon="archive" title={$t("app.screens.Payouts.archive_from_public_keep_private", "Archive from public · keep private")} onPress={() => { st.withdraw(l.id).then(() => show('Withdrawn from public. Private version kept.')).catch((e: any) => show(e?.message || $t('app.ux6.not_saved', 'Not saved. Try again.'), 'err')); }} />
           </>) : (
             <SignButton title={passes ? (allChecked ? $t('app.Payouts.hold_to_sign_release', 'Hold to sign & release') : $t('app.Payouts.complete_the_checklist', 'Complete the checklist')) : 'Score too low to release'} disabled={!passes || !allChecked} onSigned={sign} />
           )}

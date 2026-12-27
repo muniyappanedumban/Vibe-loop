@@ -117,7 +117,7 @@ def _one(db: Session, u: M.User, tid: str) -> dict:
 def lines(db: Session, u: M.User, x: dict, share: bool) -> dict:
     """The one list of lines: the page, the PDF and the picture say exactly this."""
     from . import invoice_pdf as P
-    from .gst import settings as gst_settings
+    from .gst import seller_now
     from .gst_series import number_for
     from .routes_my_orders import _doc
     from .tax_rules import sac_for
@@ -125,8 +125,8 @@ def lines(db: Session, u: M.User, x: dict, share: bool) -> dict:
     if x["id"].startswith("back:"):
         r = db.get(Refund, x["id"][5:])
         out = P.refund_lines({"id": r.id, "orderId": r.order_id, "amount": r.amount, "reason": r.reason, "providerRef": r.provider_ref, "processedAt": r.processed_at, "number": number_for(db, f"refund:{r.id}"),
-                              "invoiceNo": number_for(db, f"sale:{r.order_id}"), "testMode": x["test"]}, gst_settings(db), who, share)
-    else: d = _doc(db, db.get(M.Order, x["id"]), True); out = P.bill_lines({**d, "sac": sac_for(db, d["kind"])}, gst_settings(db), who, share)
+                              "invoiceNo": number_for(db, f"sale:{r.order_id}"), "testMode": x["test"]}, seller_now(db), who, share)
+    else: d = _doc(db, db.get(M.Order, x["id"]), True); out = P.bill_lines({**d, "sac": sac_for(db, d["kind"])}, seller_now(db), who, share)
     if s["words"]: out["below"] = [*out["below"], s["words"]]
     return {**out, "logo": s["logo"]}
 
@@ -134,10 +134,30 @@ def shown(L: dict) -> list[list[str]]:
     """What stands on it, for the person to read before it goes to somebody."""
     return [["Paper", L["title"]], *[["From" if i == 0 else "", w] for i, w in enumerate(L["left"])], *[["", w] for w in L["right"]], *[["To" if i == 0 else "", w] for i, w in enumerate(L["to"])], *L["rows"][1:], *[["", w] for w in L["below"]]]
 
+def told(db: Session, o: M.Order) -> dict:
+    """Who got it, the payer's own bank number (UTR) and what happened when. "checking" is not paid: only paid_at says paid. The payer's bank or UPI ID isn't here, because nobody tells the server."""
+    from . import pay_direct as PD
+    v = {}; to = None
+    if o.provider == PD.PROVIDER:
+        r, s = db.get(M.KV, (PD.NS, o.id)), db.get(M.KV, ("order_upi", o.id)); v, s = dict(r.value or {}) if r else {}, dict(s.value or {}) if s else {}
+        to = {"name": s.get("payee") or PD.seller(db), "upiId": v.get("to") or s.get("upiId")}
+    steps = [("started", o.at)]
+    for b in v.get("before") or []: steps += [("sent", b.get("at")), ("not_found", None)]
+    if v.get("utr"): steps.append(("sent", v.get("at")))
+    if v.get("state") == "refused": steps.append(("not_found", v.get("done")))
+    checking = o.status == "created" and v.get("state") == "waiting"
+    if checking: steps.append(("checking", None))
+    if o.paid_at: steps.append(("paid", o.paid_at))
+    elif o.status in ("failed", "voided"): steps.append((o.status, None))
+    for r in db.scalars(select(Refund).where(Refund.order_id == o.id, Refund.status.in_(("requested", "processed"))).order_by(Refund.at)):
+        steps.append(("refund_asked", r.at, r.amount))
+        if r.status == "processed": steps.append(("refunded", r.processed_at, r.amount))
+    return {"to": to, "utr": v.get("utr"), "checking": checking, "steps": [{"key": k, "at": at, **({"amount": more[0]} if more else {})} for k, at, *more in steps]}
+
 def detail(db: Session, u: M.User, x: dict, bill: dict | None) -> dict:
     """txLines (OFF): what one payment was made of, as the server keeps it: the order's own cost lines, GST from the bill, how it was paid, its reference, its time.
     A line the server doesn't know is left out, never guessed. The person's own view only: none of it goes on the copy for others."""
-    tid, out = x["id"], {"at": x["at"], "lines": [], "gst": None, "way": None, "ref": None, "number": None}
+    tid, out = x["id"], {"at": x["at"], "lines": [], "gst": None, "way": None, "ref": None, "number": None, "by": {"name": u.name, "handle": u.handle}}
     if tid.startswith("ord_"):
         from .models_shop import ShopOrder, ShopOrderPart
         from .routes_my_orders import label_of
@@ -150,6 +170,7 @@ def detail(db: Session, u: M.User, x: dict, bill: dict | None) -> dict:
         else: out["lines"] = [{"key": "item", "name": label_of(db, o), "amount": o.amount}]
         if (tax := (bill or {}).get("tax")) and not out["gst"]: out["gst"] = {"tax": tax["cgst"] + tax["sgst"] + tax["igst"], "taxable": tax["taxable"], "cgst": tax["cgst"], "sgst": tax["sgst"], "igst": tax["igst"], "rateBps": tax.get("rateBps")}
         if o.paid_at: out |= {"way": out["way"] or ("credits" if o.provider == "credits" else "online"), "ref": o.provider_ref or None, "at": o.paid_at}
+        out |= told(db, o)
     elif tid.startswith("back:") and (r := db.get(Refund, tid[5:])):
         out |= {"lines": [{"key": "refund", "name": "", "amount": r.amount}], "way": "back", "ref": r.provider_ref if r.status == "processed" else None}
     return out

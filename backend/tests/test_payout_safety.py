@@ -6,7 +6,8 @@ from app.db import SessionLocal
 from app.providers import razorpayx, cashfree_payouts
 from app.providers.common import ProviderError, ProviderRefused
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
-from tests.test_pay_order_safety import _loop_stall
+from tests.test_pay_order_safety import FREE, _loop_stall
+from tests.turns import blocked
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 
@@ -116,7 +117,7 @@ def test_the_amount_must_match_when_the_provider_gives_one(client, admin, pid, m
 
 def test_two_settlements_at_once_count_once(client, admin, riya, pid, monkeypatch):
     fake(monkeypatch, OK); send(client, admin, pid); a, b, done = SessionLocal(), SessionLocal(), []; had = b.get(M.Payout, pid)
-    P.settle(a, pid, "paid", "U", "webhook:razorpayx"); t = threading.Thread(target=lambda: (P.settle(b, pid, "failed", "U", "provider:razorpayx"), b.commit(), done.append(1))); t.start(); t.join(1); assert not done
+    P.settle(a, pid, "paid", "U", "webhook:razorpayx"); t = threading.Thread(target=lambda: (P.settle(b, pid, "failed", "U", "provider:razorpayx"), b.commit(), done.append(1))); t.start(); assert blocked(t) and not done
     a.commit(); t.join(10); a.close(); b.close(); assert done and st(pid)[0] == "paid" and have(client, riya) == (90000, 10000)
 
 @pytest.mark.parametrize("prov", ["razorpayx", "cashfree-payouts"])
@@ -127,7 +128,7 @@ def test_a_waiting_payout_webhook_does_not_stop_the_worker(client, admin, pid, m
         b = json.dumps({"event": "payout.processed", "payload": {"payout": {"entity": {"status": "processed", "utr": "U", "notes": {"payoutId": pid}}}}}).encode(); h = {"X-Razorpay-Signature": hmac.new(b"rzpx_wh", b, hashlib.sha256).hexdigest()}
     else: b, h = cf_req(pid)
     r, worst = _loop_stall(lambda c: c.post(f"/webhooks/{prov}", content=b, headers=h), holder.rollback); holder.close()
-    assert r.status_code == 200 and st(pid)[0] == "paid" and worst < 0.8, worst
+    assert r.status_code == 200 and st(pid)[0] == "paid" and worst < FREE, worst
 
 @pytest.mark.parametrize("mod,cfg", [(razorpayx, {"keyId": "k", "keySecret": "s", "accountNumber": "1"}), (cashfree_payouts, {"clientId": "a", "clientSecret": "s"})])
 def test_only_the_money_step_can_be_unclear(monkeypatch, mod, cfg):
@@ -213,7 +214,7 @@ def test_deciding_waits_for_the_row_and_sees_what_was_decided(client, admin, riy
         p = a.get(M.Payout, pid, with_for_update=True); p.status, p.reviewed_by = stored, "@other"
         if stored == "rejected": L.settle_payout(a, pid, "reversed")
         a.flush(); t = threading.Thread(target=lambda: out.append(client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": asked, "approvalToken": tok}).status_code)); t.start()
-        try: t.join(1); waited = t.is_alive()
+        try: waited = blocked(t)
         finally: a.commit()
     t.join(10); assert waited and out == [409]
     with SessionLocal() as db:
@@ -307,7 +308,7 @@ def test_marking_paid_waits_for_the_row(client, admin, pid):
     with SessionLocal() as a:
         p = P.locked(a, pid); L.settle_payout(a, pid, "reversed"); p.status = "failed"; a.flush()
         t = threading.Thread(target=lambda: out.append(client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR123456"}, headers=admin).status_code)); t.start()
-        try: t.join(1); waited = t.is_alive()
+        try: waited = blocked(t)
         finally: a.commit()
     t.join(10); assert waited and out == [409] and st(pid)[0] == "failed" and book(pid) == (0, 0)
 def test_what_was_read_before_the_lock_is_read_again(client, pid):

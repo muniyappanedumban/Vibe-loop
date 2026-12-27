@@ -19,6 +19,7 @@ def test_library(client, admin, riya):
 
 
 import pytest
+from tests.counted import count_on, count_off
 
 @pytest.mark.parametrize("how", ["I block", "they block", "suspended"])
 def test_blocked_or_suspended_authors_leave_the_library(client, admin, riya, how):
@@ -42,7 +43,6 @@ def test_blocked_or_suspended_authors_leave_the_library(client, admin, riya, how
 
 def test_saved_costs_the_same_for_fifty_as_for_one(client, riya, monkeypatch):
     """vibeloop5 MED: no query per Drop."""
-    from sqlalchemy import event
     from app.config_resolver import BASE
     from app import config
     from app.db import SessionLocal, engine
@@ -54,9 +54,9 @@ def test_saved_costs_the_same_for_fifty_as_for_one(client, riya, monkeypatch):
                 db.merge(M.Post(id=f"lib_q{i}", author_id=f"u{1 + i % 5}", kind="thought", text="q")); db.merge(M.Edge(user_id="usr_riya", kind="save", target=f"lib_q{i}"))
             db.commit()
         client.get("/me/library/saved", headers=riya)       # warm
-        asked = []; f = lambda *a: asked.append(1); event.listen(engine, "before_cursor_execute", f)
+        asked = []; f = lambda *a: asked.append(1); count_on(engine, f)
         try: r = client.get("/me/library/saved", headers=riya); assert r.status_code == 200
-        finally: event.remove(engine, "before_cursor_execute", f)
+        finally: count_off(engine, f)
         return len(asked)
     one = cost(1); fifty = cost(50)
     assert fifty <= one + 3, (one, fifty)

@@ -28,7 +28,7 @@ function Strip() {
   return <Pressable onPress={open} accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${$t('app.shop.order', 'Order')} ${o.number}. ${say}. ${$t('app.shop.wait_open', 'Open my order')}`}
     style={{ paddingTop: ins.top + S.sm, paddingBottom: S.sm, paddingHorizontal: S.lg, flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 56, backgroundColor: C.surface, borderBottomWidth: p ? 1 : 3, borderColor: p ? C.line : C.violet }}>
     <Icon name={far ? 'pin' : 'archive'} size={20} color={C.violet} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={2}>{say}</Text>
-      <Text style={T.small} numberOfLines={1}>{[p?.store.name ?? o.parts[0]?.store.name, o.number, late ? $t('app.shop.wait_late', 'no connection, shown as it was') : ''].filter(Boolean).join(', ')}</Text></View><Icon name="chevron" size={18} color={C.inkSoft} /></Pressable>;
+      <Text style={T.small} numberOfLines={2}>{[p?.store.name ?? o.parts[0]?.store.name, o.number, late ? $t('app.shop.wait_late', 'no connection, shown as it was') : ''].filter(Boolean).join(', ')}</Text></View><Icon name="chevron" size={18} color={C.inkSoft} /></Pressable>;
 }
 
 /** Around a game or the list of games: the strip on top while somebody waits for an order, else nothing at all. */

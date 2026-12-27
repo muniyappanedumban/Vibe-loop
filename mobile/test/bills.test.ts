@@ -28,3 +28,10 @@ test('txLines: our words for known lines, the server name for others, GST only a
   assert.deepEqual(gstRows(null, t), []); assert.deepEqual(gstRows({ tax: 0, taxable: 100 }, t), []);
   assert.deepEqual(gstRows({ tax: 18, taxable: 100, cgst: 9, sgst: 9, igst: 0 }, t), [['CGST', 9], ['SGST', 9]]); assert.deepEqual(gstRows({ tax: 18, taxable: 100, igst: 18 }, t), [['IGST', 18]]); assert.deepEqual(gstRows({ tax: 5, taxable: 95 }, t), [['GST in it', 5]]);
 });
+test('what happened: our words, unknown steps left out, being checked never reads as paid', async () => {
+  const { stepRows } = await import('../src/lib/bills.ts'); const t = (_k: string, en: string) => en;
+  const r = stepRows({ steps: [{ key: 'started', at: 1 }, { key: 'sent', at: 2 }, { key: 'checking', at: null }, { key: 'new_word', at: 3 }] }, t);
+  assert.deepEqual(r.map(x => x.key), ['started', 'sent', 'checking']); assert.equal(r[2].good, false); assert.match(r[2].say, /isn’t confirmed/); assert.doesNotMatch(r.map(x => x.say).join(' '), /paid/i);
+  assert.equal(stepRows({ steps: [{ key: 'refunded', at: 4, amount: 5000 }] }, t)[0].amount, 5000);
+  assert.deepEqual(stepRows({}, t), []);
+});

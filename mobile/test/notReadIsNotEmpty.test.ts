@@ -133,7 +133,7 @@ test('every read of the pages with one shared loader keeps its error, except par
 });
 test('a form that saves a whole list opens only when the list was read', () => {
   const [trusted, groups, colours, chapters, note, points, cart] = ['screens/TrustedContacts.tsx', 'components/ChosenPicker.tsx', 'components/HubParts.tsx', 'components/PostChapters.tsx', 'screens/GlowCreator.tsx', 'chat/NextParts.tsx', 'chat/screens/BizChatTools.tsx'].map(src);
-  assert.match(trusted, /\[mine, setMine\] = useState<string\[\] \| null>\(null\)/); assert.match(trusted, /\{mine && friends\?\.map\(/);
+  assert.match(trusted, /\[mine, setMine\] = useState<string\[\] \| null>\(null\)/); assert.match(trusted, /\{mine && friends && \[\.\.\.friends, \.\.\.was\.filter\([^\n]*\]\.map\(/);
   assert.match(groups, /\[groups, setGroups\] = useState<Group\[\] \| null>\(null\)/); assert.match(groups, /\{groupsOn && groups && value\.people\.length \?/);
   assert.match(colours, /if \(on && !vs && bad\) return <LoadState/); assert.match(colours, /if \(!on \|\| !vs \|\| /);
   assert.match(chapters, /mine && !xs && bad\) return <LoadState/); assert.doesNotMatch(chapters, /setXs\(\[\]\)/);

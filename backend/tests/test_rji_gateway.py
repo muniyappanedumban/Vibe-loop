@@ -3,6 +3,7 @@ import json, threading, time
 import httpx, pytest
 from app import models as M, rji_gateway as G, rji_models as R
 from app.db import SessionLocal
+from tests.turns import until
 
 CFG = {**R.DEFAULTS, "serverModel": "qwen2.5:7b", "timeoutSec": 5}
 def me(uid="a", feat="chat", tier="free", **k): return {**CFG, "_who": uid, "_feature": feat, "_tier": tier, **k}
@@ -16,9 +17,11 @@ def counted(monkeypatch):
 
 def test_the_same_question_of_one_person_is_asked_once_and_never_shared_between_people(counted):
     calls = []; go = threading.Event()
-    def slow(): calls.append(1); go.wait(5); return "hi"
+    def slow(): calls.append(1); go.wait(30); return "hi"
     out = []; ask = lambda uid: out.append(G.run(me(uid, maxAtOnce=5), "m", "s", MSG, slow))
-    ts = [threading.Thread(target=ask, args=(u,)) for u in ("a", "a", "a", "b")]; [t.start() for t in ts]; time.sleep(.3); go.set(); [t.join(5) for t in ts]
+    ts = [threading.Thread(target=ask, args=(u,)) for u in ("a", "a", "a", "b")]; [t.start() for t in ts]
+    until(lambda: len(calls) == 2 and sum(len(f["done"]._cond._waiters) for f in list(G._flight.values())) == 2)      # a and b are asked, the two others wait
+    go.set(); [t.join(30) for t in ts]
     assert out == ["hi"] * 4 and len(calls) == 2      # one for a, one for b
     G.run(me("a"), "m", "s", MSG, slow); assert len(calls) == 3      # chat is never kept: the same words later are a new question
 
@@ -31,14 +34,14 @@ def test_rewording_is_kept_for_the_same_person_only():
 
 def test_the_queue_is_short_bounded_and_paid_plans_go_first(counted):
     go = threading.Event(); order = []
-    def work(n): order.append(n); go.wait(5); return n
-    first = threading.Thread(target=lambda: G.run(me("x", maxAtOnce=1, queueSec=5), "m", "s", MSG, lambda: work("x"))); first.start(); time.sleep(.15)
+    def work(n): order.append(n); go.wait(30); return n
+    first = threading.Thread(target=lambda: G.run(me("x", maxAtOnce=1, queueSec=30), "m", "s", MSG, lambda: work("x"))); first.start(); until(lambda: order == ["x"])
     ts = []
     for n, tier in (("free", "free"), ("pro", "pro"), ("business", "business")):
-        t = threading.Thread(target=lambda n=n, tier=tier: G.run(me(n, tier=tier, maxAtOnce=1, queueSec=5), "m", "s", MSG, lambda: work(n))); t.start(); ts.append(t); time.sleep(.1)
-    assert G.run(me("late", maxAtOnce=1, queueMax=3, queueSec=5), "m", "s", MSG, lambda: work("late")) is None      # the queue is full
+        t = threading.Thread(target=lambda n=n, tier=tier: G.run(me(n, tier=tier, maxAtOnce=1, queueSec=30), "m", "s", MSG, lambda: work(n))); t.start(); ts.append(t); until(lambda: len(G._q.waiting) == len(ts))
+    assert G.run(me("late", maxAtOnce=1, queueMax=3, queueSec=30), "m", "s", MSG, lambda: work("late")) is None      # the queue is full
     assert G.run(me("quick", maxAtOnce=1, queueSec=0), "m", "s", MSG, lambda: work("quick")) is None                # would have to wait longer than allowed
-    go.set(); first.join(5); [t.join(5) for t in ts]
+    go.set(); first.join(30); [t.join(30) for t in ts]
     assert order == ["x", "business", "pro", "free"] and G._q.running == 0 and not G._q.waiting and counted.count({"refused": 1}) == 2
 
 
@@ -82,7 +85,7 @@ def test_only_checked_licences_can_be_chosen_or_installed(client, admin, riya, m
         assert client.post("/admin/rji/models/install", headers=admin, json={"model": bad}).status_code == 422
     assert put(modelByPlan={"gold": "qwen2.5:7b"}).status_code == 422 and put(fallbackModel="llama3.2:1b", maxAtOnce=3).json()["maxAtOnce"] == 3 and put(fallbackModel="").status_code == 200
     r = client.get("/admin/rji/models", headers=admin).json()["catalogue"]; assert r["qwen2.5:7b"]["licence"] == "Apache-2.0" and all("business" in m for m in r.values())
-    assert client.post("/admin/rji/models/install", headers=admin, json={"model": "qwen2.5:7b"}).json()["state"] == "starting"; time.sleep(.1); assert pulled == [("http://127.0.0.1:11434", "qwen2.5:7b")]
+    assert client.post("/admin/rji/models/install", headers=admin, json={"model": "qwen2.5:7b"}).json()["state"] == "starting"; until(lambda: pulled); assert pulled == [("http://127.0.0.1:11434", "qwen2.5:7b")]
     assert client.post("/admin/rji/models/install", headers=admin, json={"model": "qwen2.5:7b"}).status_code == 409
     cur = client.get("/admin/rji/models", headers=admin).json()["serverModel"]; assert client.request("DELETE", "/admin/rji/models/install", headers=admin, json={"model": cur}).status_code == 409
     for m, p in (("GET", "figures"), ("POST", "install"), ("DELETE", "install")): assert client.request(m, "/admin/rji/models/" + p, headers=riya, json={"model": "qwen2.5:7b"}).status_code == 403

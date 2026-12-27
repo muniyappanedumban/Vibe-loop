@@ -4,10 +4,11 @@ import time, uuid
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, event, func, insert, select, text, update
+from sqlalchemy import delete, func, insert, select, text, update
 from app import kv_once, models as M
 from app.db import SessionLocal, engine, get_db
 from app.db_held import FreeDb
+from tests.counted import count_on, count_off
 
 NS, RIYA = "test_once", "usr_riya"
 
@@ -18,8 +19,8 @@ def asked():
     seen: list = []
     def look(conn, cursor, st, params, context, many):
         if "FROM kv" in st: seen.append(st)
-    event.listen(engine, "before_cursor_execute", look); yield seen
-    event.remove(engine, "before_cursor_execute", look)
+    count_on(engine, look); yield seen
+    count_off(engine, look)
     with SessionLocal() as db: db.execute(delete(M.KV).where(M.KV.ns == NS)); db.commit()
 
 
@@ -117,8 +118,8 @@ def plan(client):
     with SessionLocal() as db:
         db.execute(update(M.Subscription).where(M.Subscription.user_id == RIYA).values(status="expired"))
         s = M.Subscription(user_id=RIYA, plan_id="gold", status="active", renews_at=M.now_ms() + 86_400_000 * 20, order_id="ord_once"); db.add(s); db.commit(); sid = s.id
-    event.listen(engine, "before_cursor_execute", look); yield RIYA, sid, seen
-    event.remove(engine, "before_cursor_execute", look)
+    count_on(engine, look); yield RIYA, sid, seen
+    count_off(engine, look)
 
 
 def test_a_page_works_out_a_plan_once_and_never_shows_one_that_ended(plan):

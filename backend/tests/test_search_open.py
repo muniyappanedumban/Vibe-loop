@@ -1,7 +1,7 @@
 """What a search shows of what people made: one answer for posts, tags and Loops, in v2 and v3. Nothing of somebody suspended, erased, blocked (either way) or private and not followed; oneself always."""
 import pytest
-from sqlalchemy import event
 from app import models as M, routes_search2 as S2, search_v3 as S3
+from tests.counted import count_on, count_off
 
 A, F, X = "so_author", "so_follower", "so_other"
 W = "zorkmaker"
@@ -57,9 +57,9 @@ def it_is_one_query_and_a_full_page(S):
             if not db.get(M.Loop, f"so_x{i}"): db.add(M.Loop(id=f"so_x{i}", owner_id=X, title=f"{W} x{i}", template="T", status="released", drafts=[], members=[], notes=[], opened_at=1))
         db.commit()
     with plain(), S() as db:
-        u = db.get(M.User, X); asked = []; e = db.get_bind(); f = lambda *a: asked.append(1); event.listen(e, "before_cursor_execute", f)
+        u = db.get(M.User, X); asked = []; e = db.get_bind(); f = lambda *a: asked.append(1); count_on(e, f)
         try: got = S2.loops(db, u, W, 10)
-        finally: event.remove(e, "before_cursor_execute", f)
+        finally: count_off(e, f)
         assert len(got) == 10 and len(asked) == 1
     with S() as db:
         for i in range(12): db.delete(db.get(M.Loop, f"so_x{i}"))

@@ -23,3 +23,6 @@ test('UX 50: every page that changes many things at once shows the list first', 
 test('the file of what failed: names in quotes, and no cell runs as a formula', () => {
   assert.equal(errorFile([{ name: '=SUM(A1) "x"', id: 'a', reason: 'Gone' }]), '\ufeff"Name","ID","Why it was not changed"\r\n"\'=SUM(A1) ""x""","a","Gone"\r\n');
 });
+test('closing the window claims nothing: it has already said what was done, what failed and what waits for a second person', () => {
+  for (const f of ['App.tsx', ...readdirSync(new URL('pages/', src)).filter(f => f.endsWith('.tsx')).map(f => 'pages/' + f)]) for (const m of text(f).matchAll(/<BulkPanel [\s\S]*?onClose=\{([\s\S]*?)\} \/>/g)) assert.doesNotMatch(m[1], /successfully|'Done/, f);
+});

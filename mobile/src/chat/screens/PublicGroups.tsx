@@ -33,7 +33,7 @@ export function PublicGroups({ navigation, route }: any) {
     </View>
     {!items ? <LoadState loading={!no} err={no} onRetry={() => load()} /> : null}
     {items && !items.length ? <Text style={ct.small}>{$t("app.chat.screens.PublicGroups.no_public_group_chats_found", "No public group chats found.")}</Text> : null}
-    {(items ?? []).map(g => <CCard key={g.id} style={{ marginBottom: 8 }}>
+    {(items ?? []).map(g => <CCard key={g.id} style={{ marginBottom: 8, gap: 6 }}>
       <Text style={ct.tiny}>{LABEL_GROUP.toUpperCase()} · {catLabel(g.category)} · {g.size} {$t("app.chat.screens.PublicGroups.members", "members")}{g.approval ? ' · admins approve' : ''}</Text>
       <Text style={ct.h3}>{g.title}</Text>{g.purpose ? <Text style={ct.small} numberOfLines={3}>{g.purpose}</Text> : null}
       {g.member ? <CBtn small kind="ghost" title={$t("app.chat.screens.PublicGroups.open", "Open")} onPress={() => navigation.navigate('ChatRoom', { id: g.id })} /> : asked.includes(g.id) ? <Text style={ct.small}>{$t("app.chat.screens.PublicGroups.waiting_for_the_admins", "Waiting for the admins")}</Text>

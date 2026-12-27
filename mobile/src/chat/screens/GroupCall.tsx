@@ -36,6 +36,7 @@ import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
 import { closesMine, notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
+import { useLowEdge } from '../../lib/lowEdge';
 import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, KeyboardAvoidingView, View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput, LayoutAnimation } from 'react-native';
 import { useMotion } from '../../lib/motion';
@@ -272,7 +273,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   // R72 (vibeloop4, both OFF): tiles move smoothly when someone joins or leaves; a thin outline follows who is speaking (direct calls: each peer's own audio level from WebRTC stats, nothing sent anywhere)
   const extras = useCallExtras(); const [tall, setTall] = useState(44); const layer = phase === 'in' && (extras.chat || !!extras.emoji); const hiddenIds = useVaultForCounts();
   useSayCaller(phase === 'ring', { name: prm.from?.name, media, group: prm.title || 'Group', hidden: !hiddenIds || hiddenIds.includes(prm.convId) });
-  const [barH, setBarH] = useState(66); const over = 48 + barH + 12;   // the buttons take one row or two: the chat, the host's panel and my picture stay above them
+  const [barH, setBarH] = useState(66); const low = useLowEdge(48), over = low + barH + 12;   // the buttons take one row or two: the chat, the host's panel and my picture stay above them
   const reflowOn = useMotion('hush.r72_hush_calls_tile_reflow'); const outlineOn = useMotion('hush.r72_hush_calls_active_speaker_outline'); const [speaking, setSpeaking] = useState<string | null>(null), [atTable, setAtTable] = useState<{ by: string | null; sure: boolean }>({ by: null, sure: false });
   useEffect(() => { if (reflowOn) LayoutAnimation.configureNext(LayoutAnimation.create(DUR.base, 'easeInEaseOut', 'opacity')); }, [others.length]);
   useEffect(() => { if (!(outlineOn || table) || onSfu) { setSpeaking(null); setAtTable({ by: null, sure: false }); return; } let live = true;
@@ -350,7 +351,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
               <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('POST', `/remove/${x.id}`)} accessibilityRole="button" style={[gs.chip, { backgroundColor: loop ? LOOP_CALL.end : '#E5484D' }]}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.remove", "Remove")}</Text></Pressable></View>; })}
         </ScrollView>
       </View> : null}
-      <View style={[gs.bar, line && { gap: 10, paddingHorizontal: vsp(8) }]} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))}>
+      <View style={[gs.bar, { bottom: low }, line && { gap: 10, paddingHorizontal: vsp(8) }]} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))}>
         {phase === 'ring' ? <>
           <Btn word={$t('app.chat.GroupCall.w_join', 'Join')} icon="phone" label={$t("app.chat.screens.GroupCall.join_call", "Join call")} onPress={go} bg={JOIN} />
           <Btn word={$t('app.chat.GroupCall.w_not_now', 'Not now')} icon="close" label={$t("app.chat.screens.GroupCall.not_now", "Not now")} onPress={() => navigation.goBack()} bg="#E5484D" />

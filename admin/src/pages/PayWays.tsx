@@ -31,11 +31,11 @@ export function SellerWays({ write }: { write: boolean }) {
 
 function UtrRow({ u, later, write, decide, other }: { u: Utr; /** staff had not found it before */ later?: boolean; write: boolean; decide: (u: Utr, ok: boolean, utr?: string) => void; other: (u: Utr, utr: string) => void }) {
   const all = numbers(u), [no, setNo] = useState(firstPick(u));
-  return <tr><td>{when(u.at)}</td><td>{u.orderId}{later ? null : <WorkLine q="upi" id={u.orderId} at={u.at} label={`the payment ${u.orderId}`} />}</td><td>{rs(u.amount)}</td>
+  return <tr><td>{when(u.at)}</td><td>{u.payerHandle ? <><b>{u.payerName}</b><div className="small muted">@{u.payerHandle.replace(/^@/, '')}</div></> : '—'}</td><td>{u.orderId}{later ? null : <WorkLine q="upi" id={u.orderId} at={u.at} label={`the payment ${u.orderId}`} />}</td><td>{rs(u.amount)}</td>
     <td>{all.length > 1 ? <select aria-label={`Which number did you find for ${u.orderId}?`} value={no} disabled={!write} onChange={e => setNo(e.target.value)}>{all.map((n, i) => <option key={n} value={n}>{n}{i ? ' (sent before)' : ''}</option>)}</select> : u.utr}{u.inBank ? <div className="small">The bank statement shows {all.length > 1 ? u.inBank : 'it'}</div> : null}</td><td>{u.to ?? '—'}</td>
     <td>{write ? <span className="row"><button className="btn sm" onClick={() => decide(u, true, no)}>{later ? 'Found now' : 'Paid'}</button>{later ? null : <button className="btn sm ghost" onClick={() => decide(u, false)}>Not found</button>}<button className="btn sm ghost" onClick={() => other(u, no)}>Another amount</button></span> : null}</td></tr>;
 }
-const UTR_HEAD = <thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th>Paid to</th><th /></tr></thead>;
+const UTR_HEAD = <thead><tr><th>Sent</th><th>Who paid</th><th>Order</th><th>Amount</th><th>UTR</th><th>Paid to</th><th /></tr></thead>;
 
 export function UtrChecks({ write }: { write: boolean }) {
   const { Card } = KIT; const first = useUrgentFirst('upi'); const l = useApi<{ items: Utr[] }>('/admin/money/utr-checks'), old = useApi<{ items: Utr[] }>('/admin/money/utr-checks?state=refused'), odd = useApi<{ items: { kind: string; utr: string; detail: string; at: number }[] }>('/admin/money/utr-statement/alerts'); const [msg, setMsg] = useState('');

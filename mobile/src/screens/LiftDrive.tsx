@@ -1,6 +1,8 @@
 import { StarsRow } from '../shop/DriverStars';
 import { arrows } from '../lib/rtlRules';
 import { LiftQueue } from '../shop/MoreParts';
+import { LiftTold } from '../lift/LiftTold';
+import { RidesCard } from '../lift/RidesCard';
 import { withParams } from '../components/RouteGuard';
 // Lifts, the driver's side (server lift.py and lift_drive.py; lift and its parts, all OFF): the order card and the compare list, one running order, my vehicles and services, own-way drop.
 // The fare goes from the person to the driver; LoopVib takes none of it here. 112 is the phone's own call. Titles say "Lifts": the word list turns the word alone into "Boost this".
@@ -134,6 +136,7 @@ function LiftJobBody({ navigation, route }: any) {
     {o.live && o.map && !isOver(o.state) ? <View style={{ marginBottom: S.md }}><Map at={o.live} you={{ lat: go.lat, lng: go.lng }} youName={o.state === 'riding' ? $t('app.lift.end', 'End') : $t('app.lift.start', 'Start')} bg={o.map} letter={$t(K + 'me', 'Me')} tall /></View> : null}
     <Card style={o.state === 'done' ? gap : undefined}><Text style={T.h3}>{who}</Text>{[o.from, o.to].map((p, k) => <Row key={k} icon={k ? 'pin' : 'user'} title={p.name || $t(K + 'gone', 'Place taken away after the end')} sub={p.text || undefined} />)}<Text style={T.small}>{[o.laterAt ? when(o.laterAt) : '', `${o.km} km`, parcel ? '' : seatsWord(o.seats, $t), o.price == null || o.state === 'done' ? '' : rupeeText(o.price)].filter(Boolean).join(', ')}</Text>
       {to && go.lat != null ? <WayButton style={gap} to={{ lat: go.lat, lng: go.lng, name: go.name }} title={$t(K + 'way', 'Show me the way')} /> : null}<OrderNumber number={o.number} /></Card><OrderTimes times={o.times} names={timeNames(o, $t)} style={gap} />
+    {!isOver(o.state) ? <><LiftTold order={o} name={who} />{parcel ? null : <RidesCard o={o} put={put} run={run} />}</> : null}
     {need ? <Card style={gap}><Field label={need === 'end' && parcel ? $t(K + 'code_end', 'The code of the one who gets it') : $t(K + 'code', '{a} tells you 4 digits').replace('{a}', who)} value={code} onChangeText={x => setCode(x.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" maxLength={4} /></Card> : null}<LiftProof order={o} onPhoto={setPhoto} />
     {to ? <Btn style={gap} title={busy ? $t(K + 'wait', 'One moment…') : name[to]} disabled={busy} onPress={step} /> : null}
     {isOver(o.state) ? <>{o.why ? <Card style={gap}><Text style={T.body}>{o.why}</Text></Card> : null}<Btn style={gap} title={$t(K + 'next', 'Next order')} onPress={() => navigation.navigate('LiftWork')} /></>

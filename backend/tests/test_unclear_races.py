@@ -8,6 +8,7 @@ from app.providers.common import ProviderError
 from tests.test_admin_roles import as_role
 from tests.test_payout_safety import boom, book, fake, hook, pid, send, st  # noqa: F401  (pid is a fixture)
 from tests.test_refund_dispute_lock import FOUND, cfg, fail, lookup, oid, refund_rows, rst, unclear  # noqa: F401  (fixtures)
+from tests.turns import blocked
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 @pytest.fixture(autouse=True)
@@ -48,7 +49,7 @@ def test_payout_in_both_orders(client, admin, riya, pid, monkeypatch, first):
     steps = [yes(client, rid, h), lambda: hook(client, pid).status_code]
     if first == "webhook": steps.reverse()
     ts = []
-    for s in steps: t = threading.Thread(target=lambda s=s: out.append(s())); t.start(); t.join(0.8); assert t.is_alive(); ts.append(t)   # both wait for the row, in this order
+    for s in steps: t = threading.Thread(target=lambda s=s: out.append(s())); t.start(); assert blocked(t, waiting=len(ts) + 1); ts.append(t)   # both wait for the row, in this order
     a.rollback(); a.close(); [t.join(20) for t in ts]
     assert len(out) == 2 and st(pid)[0] == "paid" and book(pid) == (1, 0) and paid_rows(pid) == 1
 def test_payout_two_people_approve_at_once(client, admin, riya, pid, monkeypatch):

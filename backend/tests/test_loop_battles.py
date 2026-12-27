@@ -5,6 +5,7 @@ from app import models as M
 from app.db import SessionLocal
 from app.loop_battles import LoopBattle, LoopBattleVote
 from sqlalchemy import func, select
+from tests.counted import count_on, count_off
 
 
 @pytest.fixture()
@@ -143,14 +144,13 @@ def test_restrict_and_notification_choices_silence_the_ask(client, w):
 
 
 def test_the_list_costs_the_same_for_one_battle_as_for_many(client, w):
-    from sqlalchemy import event
     from app.db import engine
     def cost():
         client.get("/loop-battles", headers=w["cat"])      # warm the config cache first, so a refresh can't land inside the count (vibeloop8)
         n = [0]; hook = lambda *a: n.__setitem__(0, n[0] + 1)  # noqa: E731
-        event.listen(engine, "before_cursor_execute", hook)
+        count_on(engine, hook)
         try: r = client.get("/loop-battles", headers=w["cat"]).json()
-        finally: event.remove(engine, "before_cursor_execute", hook)
+        finally: count_off(engine, hook)
         return n[0], len(r["live"])
     start(client, w); cost(); a = min(cost(), cost())   # the cheaper of two: a once-a-minute write (last seen) can land in either, never in both
     with SessionLocal() as db:

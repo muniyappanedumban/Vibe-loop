@@ -4,6 +4,7 @@ import pytest
 from app import models as M, makerchecker as MC
 from app.db import SessionLocal
 from tests.test_admin_roles import as_role
+from tests.turns import blocked
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 # ---------- an approval is carried out once ----------
@@ -19,7 +20,7 @@ def test_two_approvers_carry_it_out_once(client, monkeypatch, commits):
     def fn(db, p, who):
         n.append(1); commits and db.commit(); inside.set(); go.wait(5); return {"ok": 1}
     monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); rid, out = approval(), []; t = threading.Thread(target=lambda: out.append(decide(rid))); t.start(); assert inside.wait(5)
-    u = threading.Thread(target=lambda: out.append(decide(rid))); u.start(); u.join(1); go.set(); t.join(10); u.join(10); assert sorted(out, key=str) == [409, "executed"] and len(n) == 1
+    u = threading.Thread(target=lambda: out.append(decide(rid))); u.start(); blocked(u); go.set(); t.join(10); u.join(10); assert sorted(out, key=str) == [409, "executed"] and len(n) == 1
 def test_one_approver_is_enough_and_the_result_is_kept(client, monkeypatch):
     monkeypatch.setitem(MC.EXECUTORS, "test.x", lambda db, p, w: {"done": 1}); rid = approval(); assert decide(rid) == "executed"
     with SessionLocal() as db: assert db.get(MC.ApprovalRequest, rid).result == {"done": 1}
@@ -50,12 +51,12 @@ def test_cancel_waits_for_a_decision_and_changes_nothing(client, monkeypatch):
         with SessionLocal() as db:
             try: cancel(rid, db.get(M.User, "usr_riya"), db)
             except Exception as e: out.append(e.status_code)
-    t = threading.Thread(target=go); t.start(); t.join(0.7); assert t.is_alive(); a.commit(); a.close(); t.join(10); assert out == [409] and stored(rid).status == "executing"
+    t = threading.Thread(target=go); t.start(); assert blocked(t); a.commit(); a.close(); t.join(10); assert out == [409] and stored(rid).status == "executing"
 def test_expiring_does_not_write_over_a_decision(client):
     rid = approval(); put(rid, at=1); a = SessionLocal(); r = a.get(MC.ApprovalRequest, rid, with_for_update=True); r.status = "executing"; a.flush()
     def go():
         with SessionLocal() as db: had = db.get(MC.ApprovalRequest, rid); MC.expire_old(db); db.commit()
-    t = threading.Thread(target=go); t.start(); t.join(0.7); a.commit(); a.close(); t.join(10); assert stored(rid).status == "executing"
+    t = threading.Thread(target=go); t.start(); assert blocked(t); a.commit(); a.close(); t.join(10); assert stored(rid).status == "executing"
 def test_an_old_pending_one_expires(client):
     rid = approval(); put(rid, at=1)
     with SessionLocal() as db: MC.expire_old(db); db.commit()
@@ -122,7 +123,7 @@ def test_one_closed_while_it_still_ran_stays_closed_and_gets_the_outcome(client,
 def test_the_last_write_waits_for_a_close_that_is_on_its_way(client, monkeypatch):
     a, out = SessionLocal(), []
     def fn(db, p, w): r = a.get(MC.ApprovalRequest, rid, with_for_update=True); r.status, r.result = "closed", {"closedNote": "n"}; a.flush(); return {"did": 1}
-    rid = approval(); monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); t = threading.Thread(target=lambda: out.append(decide(rid))); t.start(); t.join(0.7); assert t.is_alive(); a.commit(); a.close(); t.join(10)
+    rid = approval(); monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); t = threading.Thread(target=lambda: out.append(decide(rid))); t.start(); assert blocked(t); a.commit(); a.close(); t.join(10)
     assert out == ["closed"] and stored(rid).result["outcome"] == {"did": 1} and stored(rid).result["closedNote"] == "n"
 def payout(status):
     with SessionLocal() as db: p = M.Payout(creator_id="usr_riya", amount=100, token_id="t", status=status); db.add(p); db.commit(); return p.id

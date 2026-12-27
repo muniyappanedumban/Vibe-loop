@@ -281,7 +281,7 @@ def remind_one(db: Session, c: M.Conv) -> int:
     """Send this year's anniversary push once (idempotent via the (conv, year) unique row)."""
     info = anniv_info(db, c)
     if not info["isToday"]: return 0
-    yr = datetime.now(timezone.utc).year
+    yr = _today_date().year      # India's year, like the day above: early on 1 January the UTC year would send it twice
     if db.scalar(select(B17AnnivReminder).where(B17AnnivReminder.conv_id == c.id, B17AnnivReminder.year == yr)): return 0
     muted = set(db.scalars(select(B17AnnivMute.user_id).where(B17AnnivMute.conv_id == c.id)))
     to = [m for m in (c.members or []) if m not in muted]

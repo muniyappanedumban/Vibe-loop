@@ -89,7 +89,7 @@ export function HelperRecord({ id }: { id: string }) {
   useEffect(() => { if (on) call<typeof r>('GET', `/home/helpers/${enc(id)}/trust`).then(setR).catch(() => {}); }, [id, on]);
   if (!on || !r) return null;
   return <Card style={{ marginBottom: S.sm }}><Row icon={r.hero ? 'shield' : 'check'} title={r.hero ? $t(K + 'hero', 'Trusted nearby') : $t(K + 'record', 'Their record')}
-    sub={[$t(K + 'done_n', '{n} visits finished').replace('{n}', String(r.done)), r.stars != null ? $t(K + 'stars_n', '{s} stars from {n} people').replace('{s}', String(r.stars)).replace('{n}', String(r.reviews)) : $t(K + 'no_stars', 'No stars yet')].join(', ')} /></Card>;
+    sub={[(r.done === 1 ? $t(K + 'done_one', '1 visit finished') : $t(K + 'done_n', '{n} visits finished')).replace('{n}', String(r.done)), r.stars != null ? $t(K + 'stars_n', '{s} stars from {n} people').replace('{s}', String(r.stars)).replace('{n}', String(r.reviews)) : $t(K + 'no_stars', 'No stars yet')].join(', ')} /></Card>;
 }
 
 /** 31 under a driver's own open trip that takes parcels. Taking one is the usual shop job, with its checks. */

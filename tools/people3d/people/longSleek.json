@@ -1,0 +1,118 @@
+{
+ "id": "longSleek",
+ "age": 22,
+ "says": "Long straight dark hair, gold bell earrings and a red top with a yellow stole",
+ "body": "female",
+ "mix": [
+  0.42,
+  0.16,
+  0.42
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.35,
+  "nose/nose-scale-horiz": 0.3,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.65,
+  "mouth/mouth-lowerlip-volume": 0.7,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.75,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": 0.1,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": 0.45,
+  "head/head-scale-horiz": -0.05,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "head/head-round": 0.4,
+  "nose/nose-width3": 0.35
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.28,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.42,
+ "headSize": 1.1,
+ "turn": [
+  -7,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#7D4D33",
+  "flush": 0.4,
+  "lips": 0.75,
+  "lipTone": "#8C3540"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.34,
+  "arch": 0.25,
+  "thick": 0.25,
+  "angle": 0.04,
+  "colour": "#3E281D",
+  "long": 0.8
+ },
+ "hair": {
+  "colour": "#1A0F0B",
+  "comb": "part",
+  "part": 0,
+  "long": [
+   2.7,
+   2.3,
+   2.7
+  ],
+  "volume": 0.055,
+  "lift": 0.14,
+  "fall": 3.0,
+  "curl": 0.02,
+  "wave": 1.2,
+  "line": -0.06,
+  "uneven": 0.08
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#B3261E",
+   "kind": "silk",
+   "loose": 0.05,
+   "band": 0.05,
+   "bandColour": "#F2C94C"
+  },
+  {
+   "piece": "drape",
+   "how": "dupatta",
+   "colour": "#E8A93A",
+   "kind": "silk",
+   "border": "#F2C94C",
+   "out": 0.98,
+   "wide": 0.42,
+   "pleats": 4
+  },
+  {
+   "piece": "earrings",
+   "kind": "jhumka"
+  },
+  {
+   "piece": "nosepin"
+  },
+  {
+   "piece": "dot"
+  }
+ ],
+ "seed": 40,
+ "light": {
+  "power": 1.18
+ }
+}

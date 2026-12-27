@@ -1,0 +1,125 @@
+{
+ "id": "sideSweep",
+ "age": 24,
+ "says": "Dark hair combed to the side, round gold glasses, light stubble and an open slate shirt",
+ "body": "male",
+ "mix": [
+  0.2,
+  0.18,
+  0.62
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.05,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.5,
+  "mouth/mouth-lowerlip-volume": 0.3,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": -0.15,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.1,
+  "chin/chin-width": 0.15,
+  "chin/chin-bones": 0.35,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "head/head-square": 0.5,
+  "nose/nose-hump": 0.2
+ },
+ "smile": 0.52,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.62
+ },
+ "eyeSize": 1.5,
+ "headSize": 1.08,
+ "turn": [
+  -7,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#A87350",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#8C5046",
+  "stubble": 0.3
+ },
+ "eyes": {
+  "colour": "#33200F"
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.15,
+  "thick": 0.34,
+  "angle": 0.05,
+  "long": 0.8,
+  "colour": "#2B1C14"
+ },
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.45
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "hair": {
+  "colour": "#140D0A",
+  "comb": "part",
+  "part": 0.3,
+  "long": [
+   1.0,
+   0.3,
+   0.22
+  ],
+  "back": 0.8,
+  "volume": 0.054,
+  "lift": 0.28,
+  "hold": 1.0,
+  "fall": 1.7,
+  "curl": 0.045,
+  "wave": 0.9,
+  "clump": 0.7,
+  "locks": 380,
+  "open": [
+   0.6,
+   0.7
+  ],
+  "line": -0.03
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#F0EBDD"
+  },
+  {
+   "piece": "shirt",
+   "colour": "#33405F",
+   "open": 0.45,
+   "openTop": 0.55,
+   "loose": 0.18,
+   "gap": 0.13
+  },
+  {
+   "piece": "glasses",
+   "colour": "#C99A3B",
+   "metal": 1,
+   "thick": 0.011,
+   "square": 2.0,
+   "size": 1.5,
+   "tall": 1
+  }
+ ],
+ "beard": {
+  "long": 0.012,
+  "dense": 1.1,
+  "cover": 0.6,
+  "thick": 0.0014,
+  "lift": 0.4,
+  "colour": "#1C120E",
+  "top": 0.6
+ },
+ "seed": 55
+}

@@ -1,11 +1,13 @@
 """A phone's push token belongs to the sign-in that registered it: when that ends, in any way, the phone gets nothing more of that account."""
 import ast, os, pathlib, re, subprocess, sys
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import select
 from app import models as M, push, session_end
 from app.config import ACCESS_TTL_MIN
 from app.db import SessionLocal, engine
 from tests.conftest import login
+from tests.turns import blocked
+from tests.counted import count_on, count_off
 
 APP = pathlib.Path(__file__).resolve().parent.parent / "app"
 T = "ExponentPushToken[ses%s]"
@@ -129,9 +131,9 @@ def test_one_query_however_many_phones(client, three):
     with SessionLocal() as db:
         u = db.get(M.User, UID); n = []
         f = lambda *a: n.append(1)
-        event.listen(engine, "before_cursor_execute", f)
+        count_on(engine, f)
         try: assert len(session_end.live(db, u)) >= 8
-        finally: event.remove(engine, "before_cursor_execute", f)
+        finally: count_off(engine, f)
     assert len(n) == 1
 
 def test_send_uses_it(client, three, monkeypatch):
@@ -173,9 +175,9 @@ def test_tokens_of_a_session_that_older_code_ended_are_hidden(client, three):
 def test_two_people_on_one_phone_owner_and_session_move_together(client, three):
     o = login(client, "u1@demo.vibeloop.app"); w = []
     f = lambda c, cur, st, *a: w.append(st) if st.lower().startswith("update push_tokens") else None
-    event.listen(engine, "before_cursor_execute", f)
+    count_on(engine, f)
     try: reg(client, o, "1")
-    finally: event.remove(engine, "before_cursor_execute", f)
+    finally: count_off(engine, f)
     assert len(w) == 1 and "user_id" in w[0] and "session_id" in w[0]
     with SessionLocal() as db: t = db.get(M.PushToken, T % "1"); assert (t.user_id, t.session_id) == ("u1", sid(o)); db.delete(t); db.commit()
 
@@ -220,11 +222,11 @@ def test_the_hourly_purge_tells_nobody(client, three, bye):
 
 def _race(client, h, first):
     """A registration with the old sign-in against an ending that has locked or changed the session."""
-    import threading, time
+    import threading
     out = {}
     with SessionLocal() as db:
-        first(db); t = threading.Thread(target=lambda: out.update(r=client.post("/push/token", headers=h, json={"token": T % "race", "platform": "ios"}).status_code)); t.start(); time.sleep(0.6)
-        waiting = t.is_alive(); yield db; db.commit()
+        first(db); t = threading.Thread(target=lambda: out.update(r=client.post("/push/token", headers=h, json={"token": T % "race", "platform": "ios"}).status_code)); t.start()
+        waiting = blocked(t); yield db; db.commit()
     t.join(10); out["waited"] = waiting; yield out
 
 def test_a_registration_during_the_ending_waits_and_is_refused(client, three):

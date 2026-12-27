@@ -166,7 +166,7 @@ META["vibeEcho"] = ("glow", "vibeloop7", "normal", ["echoes"])   # R167-09
 META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
 META["vibeFlow"] = ("glow", "vibeloop7", "normal", [])   # R167-15
 META["vibeStage"] = ("glow", "vibeloop3", "normal", [])   # R167-16
-META["avatarWorkshop"] = ("both", "LoopVib15", "normal", ["admin"])   # staff only
+META["avatarWorkshop"] = ("both", "LoopVib15", "normal", [])   # staff only
 META["avatarMaker"] = ("core", "vibeloop6", "normal", [])
 META["avatarPeople"] = ("core", "LoopVib15", "normal", ["avatarMaker"])
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
@@ -1057,8 +1057,8 @@ def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), d
 META.update({"places": ("glow", "vibeloop4", "privacy", []), "towns": ("glow", "vibeloop4", "normal", []), "hoodWatch": ("glow", "vibeloop4", "safety", []),
              "locationDiscovery": ("glow", "vibeloop4", "privacy", []), "orbitPrecise": ("glow", "vibeloop4", "privacy", ["orbit"]),
              "sfLocation": ("glow", "vibeloop4", "privacy", []), "sfAutoLocation": ("glow", "vibeloop4", "privacy", [])})
-from .next_phase import IDEAS as _NP0, IDEAS_VL6 as _NP6; _NP = _NP0 + _NP6   # next phase (owner 21 Dec), all OFF; money ones carry sensitivity "money"
-META.update({k: (mod, lane, "money" if k in ("splitBill", "groupBuy") else "normal", []) for _, k, mod, lane, _x in _NP if k and k not in META})
+from .next_phase import IDEAS as _NP0, IDEAS_VL6 as _NP6, NEEDS as _NPN; _NP = _NP0 + _NP6   # next phase (owner 21 Dec), all OFF; money ones carry sensitivity "money"
+META.update({k: (mod, lane, "money" if k in ("splitBill", "groupBuy") else "normal", _NPN.get(k, [])) for _, k, mod, lane, _x in _NP if k and k not in META})
 META.update({"postLinks": ("glow", "vibeloop3", "normal", []), "inAppBrowser": ("core", "vibeloop3", "normal", [])})   # owner 21 Dec, OFF
 from .ideas26 import META_ROWS as _I26; META.update({k: v for k, v in _I26.items() if k not in META})   # owner yes 26 Dec: 21 features, all OFF
 from .social_engines import META_ROWS as _SE; META.update({k: v for k, v in _SE.items() if k not in META})   # owner 26 Dec: 36 engines, 30 lenses, 30 filters, all OFF

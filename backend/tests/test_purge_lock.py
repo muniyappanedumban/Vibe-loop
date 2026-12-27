@@ -2,6 +2,7 @@
 import pytest
 from sqlalchemy import select
 from app import models as M, routes_trust as T
+from tests.turns import blocked
 
 U = "pk_u"
 def person(S):
@@ -74,7 +75,7 @@ def test_an_erasure_waits_for_whoever_holds_the_person(client):
         done.set()
     with S() as db:
         db.scalar(select(M.User.id).where(M.User.id == U).with_for_update(key_share=True)); t = threading.Thread(target=purge); t.start()
-        assert not done.wait(0.7)
+        assert blocked(t) and not done.is_set()
         db.add(M.Edge(user_id=U, kind="block", target="u1")); db.commit()
     t.join(30); assert done.is_set() and not err, err
     with S() as db: assert db.get(M.User, U).settings["deletedAt"] and db.scalar(select(M.Edge).where(M.Edge.user_id == U)) is None

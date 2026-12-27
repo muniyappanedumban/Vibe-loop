@@ -1,5 +1,6 @@
 // The town pages: Ask my town, Right now nearby, My cart is here, Is it only my house? and Blood help (ideas26 #1, #3, #18, #19, #20; all OFF).
 // The town is the name in the profile. None of these pages asks the phone where it is; a street is typed by the person.
+import { DayField } from '../components/DayField';
 import React, { useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -10,7 +11,7 @@ import { showUrl } from '../lib/showUrl';
 import { speakUp } from '../lib/speakUp';
 import { ago } from '../lib/util';
 import { PhoneField } from '../components/PhoneField';
-import { clockTime, date } from '../lib/locale';
+import { clockTime } from '../lib/locale';
 import { SpeakToSearch } from '../components/SpeakToSearch';
 import { Btn, Card, Chip, Field, LoadState, Row, Segmented, Tag, ToggleRow } from '../components/UI';
 import { C, R, S, T } from '../theme/tokens';
@@ -149,7 +150,7 @@ export function BloodHelp() {
         <Btn kind="ghost" title={$t(K + 'close', 'Close')} onPress={() => setNeed(false)} /></View></Card>
       : d.open ? <Btn icon="plus" title={$t(K + 'b_need', 'We need blood')} onPress={() => setNeed(true)} /> : <Note>{$t(K + 'b_closed', 'Requests can’t be sent yet: our team is not ready to check them. Please call the helpline or the hospital.')}</Note>}
     <Card style={{ gap: S.sm }}><Head>{$t(K + 'b_donor', 'I can give blood')}</Head><View style={wrap}>{GROUPS.map(x => <Chip key={x} label={x} active={group === x} onPress={() => setG(x)} />)}</View>
-      <Field label={$t(K + 'b_last', 'Last time I gave (YYYY-MM-DD)')} value={given} maxLength={10} placeholder={$t(K + 'b_last_hint', 'Leave empty if never')} onChangeText={setLast} />{d.donor?.lastGiven ? <Note>{date(Date.parse(d.donor.lastGiven))}</Note> : null}
+      <DayField label={$t(K + 'b_last_in', 'Last time I gave (DD-MM-YYYY)')} value={given} placeholder={$t(K + 'b_last_hint', 'Leave empty if never')} onDay={setLast} />
       <View style={wrap}><Btn small title={d.donor ? $t(K + 'save', 'Save') : $t(K + 'join', 'Join')} disabled={busy || !group || (!!given && !/^\d{4}-\d{2}-\d{2}$/.test(given))} onPress={() => run(() => call('PUT', '/me/blood', { group, lastGiven: given || null }), $t(K + 'saved', 'Saved'), again)} />
         {d.donor ? <Btn small kind="ghost" title={$t(K + 'leave', 'Leave')} disabled={busy} onPress={() => run(() => call('DELETE', '/me/blood'), $t(K + 'b_left', 'You left. Your blood group is deleted.'), () => { setG(''); setLast(''); again(); })} /> : null}</View>
       <Note>{$t(K + 'b_secret', 'Your blood group is shown to nobody, not even our team.')}</Note></Card>

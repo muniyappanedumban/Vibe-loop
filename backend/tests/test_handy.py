@@ -102,7 +102,7 @@ def test_uses_are_counted_only_with_a_number_a_day(client, riya, admin, on, monk
     put(client, admin, A, limit=2); assert seen(client, riya)["items"][A] == {"own": True, "left": 2}
     assert [client.post(f"/handy/{A}/use", headers=riya).json()["left"] for _ in range(2)] == [1, 0]
     r = client.post(f"/handy/{A}/use", headers=riya); assert r.status_code == 429 and seen(client, riya)["items"][A]["left"] == 0
-    monkeypatch.setattr(H.N, "today", lambda: "2027-01-01"); assert seen(client, riya)["items"][A]["left"] == 2 and client.post(f"/handy/{A}/use", headers=riya).json()["left"] == 1
+    monkeypatch.setattr(H.N, "today", lambda: "2099-01-01"); assert seen(client, riya)["items"][A]["left"] == 2 and client.post(f"/handy/{A}/use", headers=riya).json()["left"] == 1
 
 def test_the_second_person_is_somebody_else(client, riya, admin, on):
     yes = lambda **kw: client.post(f"/admin/handy/{A}/second", headers=admin, json={"reason": "I say yes too", **kw})      # noqa: E731

@@ -1,10 +1,11 @@
 """Rows coming due, holds, disputes and payout requests take turns per creator; nothing is paid twice, freed while held, or left held for ever."""
-import threading, time
+import threading
 import pytest
 from app import models as M, ledger as L, disputes as D
 from app.db import SessionLocal
 from tests.test_payouts_kyc import KYC, request_payout, setup
 from tests.test_ledger import money_on, _order, _pay
+from tests.turns import blocked
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 @pytest.fixture(autouse=True)
@@ -31,7 +32,7 @@ def behind(first, second):
         with SessionLocal() as b:
             try: out.append(second(b)); b.commit()
             except Exception as e: out.append(e)
-    t = threading.Thread(target=go); t.start(); t.join(0.7); waited = t.is_alive(); a.commit(); a.close(); t.join(10); assert not t.is_alive(); return waited, out[0]
+    t = threading.Thread(target=go); t.start(); waited = blocked(t); a.commit(); a.close(); t.join(10); assert not t.is_alive(); return waited, out[0]
 def on(db): L.set_hold(db, C, True, "staff", "t")
 def off(db): L.set_hold(db, C, False, "", "t")
 def due(db): return L.release_due(db, C)
@@ -106,7 +107,7 @@ def during(client, riya, before):
     tok = token(client, riya, 800); main.consume_approval = slow
     try:
         t = threading.Thread(target=lambda: out.append(ask(client, riya, 800, tok).status_code)); t.start(); assert inside.wait(5); main.consume_approval = real
-        o = threading.Thread(target=before); o.start(); o.join(0.7); waited = o.is_alive(); go.set(); t.join(10); o.join(10)
+        o = threading.Thread(target=before); o.start(); waited = blocked(o); go.set(); t.join(10); o.join(10)
     finally: main.consume_approval = real
     return waited, out[0]
 
@@ -164,7 +165,7 @@ def made(a, oid): a.add(M.KV(ns=D.NS, key="razorpay:dp_w", value={"id": "razorpa
 def test_the_second_delivery_finds_it_linked(client, sale, says):
     """It was opened, and linked, while this delivery waited."""
     a = SessionLocal(); D._begin(a, "razorpay:dp_w", None); out = []
-    t = threading.Thread(target=lambda: out.append(hook(ev("lost", None if says == "no order" else sale)))); t.start(); t.join(0.7); assert t.is_alive()
+    t = threading.Thread(target=lambda: out.append(hook(ev("lost", None if says == "no order" else sale)))); t.start(); assert blocked(t)
     made(a, sale); a.commit(); a.close(); t.join(10); assert not t.is_alive() and dp()["status"] == "lost" and back(sale) == (10000, "chargeback")
 @pytest.mark.parametrize("smaller", [True, False])
 def test_found_linked_to_another_order_it_holds_none_of_the_first(client, sale, smaller):
@@ -173,8 +174,8 @@ def test_found_linked_to_another_order_it_holds_none_of_the_first(client, sale, 
     from sqlalchemy import text
     o2 = _order(amount=10000); _pay(o2); A, B = (max(sale, o2), min(sale, o2)) if smaller else (min(sale, o2), max(sale, o2))
     a = SessionLocal(); D._begin(a, "razorpay:dp_w", None); b = SessionLocal(); b.execute(text("set local lock_timeout = '2s'")); PO.locked(b, B)
-    t = threading.Thread(target=lambda: hook(ev("lost", A))); t.start(); t.join(0.7); assert t.is_alive()
-    made(a, B); a.commit(); a.close(); t.join(0.7); assert t.is_alive()   # it waits for B now
+    t = threading.Thread(target=lambda: hook(ev("lost", A))); t.start(); assert blocked(t)
+    made(a, B); a.commit(); a.close(); assert blocked(t)   # it waits for B now
     b.info.pop("money_locks", None); b.get(M.Order, A, with_for_update=True); b.commit(); b.close()   # A is free
     t.join(10); assert not t.is_alive() and dp()["status"] == "lost" and back(B) == (10000, "chargeback") and back(A) == (0, "paid")
 def test_it_refuses_to_start_with_a_lock_it_could_not_let_go(client, sale):
@@ -411,7 +412,7 @@ def test_every_lock_helper_says_so(client):
 def test_a_first_event_waits_for_the_order_without_the_creator(client, sale):
     from app import pay_orders as PO
     from sqlalchemy import text
-    a = SessionLocal(); PO.locked(a, sale); t = threading.Thread(target=lambda: hook(ev("lost", sale))); t.start(); t.join(0.7); assert t.is_alive()
+    a = SessionLocal(); PO.locked(a, sale); t = threading.Thread(target=lambda: hook(ev("lost", sale))); t.start(); assert blocked(t)
     a.execute(text("set local lock_timeout = '1s'")); L.creator_lock(a, "u4"); a.commit(); a.close(); t.join(10)   # resolve or link of another dispute of this order goes on
     assert not t.is_alive() and dp()["status"] == "lost"
 def test_the_liability_page_keeps_no_creator_locked(client, admin, monkeypatch):

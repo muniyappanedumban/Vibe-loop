@@ -105,11 +105,17 @@ def _stars(db: Session, ids: list[str]) -> dict[str, tuple]:
     return {i: (round(float(a), 1), n) for i, a, n in db.execute(q)} if ids else {}
 def _done(db: Session, ids: list[str]) -> dict[str, int]: return dict(db.execute(select(BK.store_id, func.count()).where(BK.store_id.in_(ids), BK.state == "came").group_by(BK.store_id)).all()) if ids else {}
 
+def papers_checked(db: Session, s: S.ShopStore) -> bool:
+    """May the page say "LoopVib checked this person's papers"? Only when the kind needs a paper (the store desk opens such a page only with every needed one right),
+    a person of our staff decided about the page, and no paper has ended since. A kind without papers says nothing."""
+    from .shop_needs import rule as needs
+    return s.decided_at is not None and not (s.settings or {}).get("paperEnded") and "needed" in needs(db, s.kind)["papers"].values()
+
 def card(db: Session, s: S.ShopStore, ks: dict, kid: str | None, stars: dict, done: dict, km: float | None = None) -> dict:
     h = mine(s); st = stars.get(s.id); ids = [i for i in h["kinds"] if i in ks and ks[i]["on"] and ks[i]["side"] == s.kind]
     r = rates(ks[kid], h, kid) if kid in ids else {}; by = next((b for b in BYS if b in r), None)
     return {"id": s.id, "name": s.name, "side": s.kind, "picture": s.logo, "town": s.town, "km": km, "sex": h["sex"], "languages": h["languages"], "since": h["since"], "kinds": [{"id": i, "name": ks[i]["name"]} for i in ids], "food": h["food"], "places": h["places"],
-            "stars": st[0] if st else None, "reviews": st[1] if st else 0, "done": done.get(s.id, 0), "from": {"by": by, "price": r[by]} if by else None, "checked": s.decided_at is not None}
+            "stars": st[0] if st else None, "reviews": st[1] if st else 0, "done": done.get(s.id, 0), "from": {"by": by, "price": r[by]} if by else None, "checked": papers_checked(db, s)}
 
 
 @router.get("/home/start")

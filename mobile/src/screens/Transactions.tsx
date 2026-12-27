@@ -7,7 +7,8 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, ToggleRow, useToast } from '../components/UI';
-import type { IconName } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
+import * as Clipboard from 'expo-clipboard';
 import { BillingDetails } from '../components/BillingDetails';
 import { MoneyHead } from '../components/MoneyTabs';
 import { t as $t, useSwitch } from '../lib/config';
@@ -15,7 +16,7 @@ import { useMoneyLook } from '../lib/moneyLook';
 import { call, online } from '../lib/api';
 import { date, inr, ist } from '../lib/locale';
 import { monthNow, monthStep } from '../lib/myBills';
-import { gstRows, lineName, listPath, takesBills, type Can, type Detail, type Format, type Pay, type Pays, type State } from '../lib/bills';
+import { gstRows, lineName, listPath, stepRows, takesBills, type Can, type Detail, type Format, type Pay, type Pays, type State } from '../lib/bills';
 import { payWord } from '../shop/rules';
 import { useFiles } from '../components/useFiles';
 import { saveBill, sendBill, shareBill, sharesFiles } from '../lib/billFile';
@@ -74,7 +75,7 @@ export function Transaction({ route, navigation }: any) {
   const f: Format = d?.can.photo ? fmt : 'pdf'; const lined = useSwitch('txLines');
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={d?.what ?? $t('app.pay.one', 'Payment')} sub={d ? about(d) : undefined} />{state}
     {d ? <><MoneyTop who={d.what} label={wordOf(d)} amount={sum(d)}><Card><Text style={T.h2}>{sum(d)}</Text><Text style={[T.small, { marginTop: 4 }]}>{wordOf(d)}</Text></Card></MoneyTop>
-      {lined && d.detail ? <TxLines d={d.detail} /> : null}
+      {lined && d.detail ? <TxLines id={d.id} d={d.detail} say={show} /> : null}
       {lineSay(d, $t, inr) ? <Text style={[T.body, gap]}>{lineSay(d, $t, inr)}</Text> : d.state === 'waiting' ? <Text style={[T.body, gap]}>{$t('app.pay.wait_note', 'This isn’t finished yet. The bill comes once it is.')}</Text> : null}
       {(d.state === 'waiting' || d.state === 'failed') && d.id.startsWith('ord_') ? <Btn small title={$t('app.pay.look', 'Check or try again')} style={{ ...gap, alignSelf: 'flex-start' }} onPress={() => openPaymentResult(d.id)} /> : null}
       {d.hasBill && d.can.file ? <Card style={gap}><Text style={bold()}>{$t('app.pay.bill', 'Bill')}</Text>
@@ -89,17 +90,24 @@ export function Transaction({ route, navigation }: any) {
 
 const wayWord = (w: string): string => (w === 'online' ? $t('app.pay.way_online', 'Paid online') : w === 'credits' ? $t('app.pay.way_credits', 'Paid with credits') : w === 'back' ? $t('app.pay.way_back', 'Back to where you paid from') : payWord(w, $t));
 /** txLines (OFF): line by line, as the server keeps it. A line it doesn't know is not shown. */
-function TxLines({ d }: { d: Detail }) {
+function TxLines({ id, d, say }: { id: string; d: Detail; say: (m: string, k?: 'ok' | 'err') => void }) {
   const row = (key: string, k: string, v: string, strong = false) => <View key={key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={[strong ? bold() : T.body, { flex: 1 }]}>{k}</Text><Text style={strong ? bold() : T.body}>{v}</Text></View>;
-  const g = gstRows(d.gst, $t);
-  return <Card style={gap}><Text style={bold()}>{$t('app.pay.what_in_it', 'What you paid for')}</Text>
+  const g = gstRows(d.gst, $t), steps = stepRows(d, $t), when = (at: number) => ist(at, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const copy = (k: string, v: string) => <Row key={k} icon="copy" title={v} sub={`${k}. ${$t('app.pay.tap_copy', 'Tap to copy')}`} onPress={() => { Clipboard.setStringAsync(v).then(() => say($t('app.pay.copied', 'Copied')), () => say($t('app.pay.not_copied', 'It could not be copied.'), 'err')); }} />;
+  return <><Card style={gap}><Text style={bold()}>{$t('app.pay.what_in_it', 'What you paid for')}</Text>
     {d.lines.map((l, i) => row(`l${i}`, lineName(l, $t), (l.amount < 0 ? '− ' : '') + inr(Math.abs(l.amount))))}
     {g.length ? <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: vsp(4), paddingTop: vsp(4) }}>{d.gst!.taxable ? row('tx', $t('app.pay.before_gst', 'Before GST'), inr(d.gst!.taxable)) : null}{g.map(([k, v]) => row(k, k, inr(v)))}</View> : null}
     <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: vsp(4), paddingTop: vsp(4) }}>
-      {d.way ? row('w', $t('app.pay.how_paid', 'How'), wayWord(d.way)) : null}
+      {d.way ? row('w', $t('app.pay.how_paid', 'How'), d.to && d.way === 'online' ? $t('app.pay.way_upi', 'Paid by UPI') : wayWord(d.way)) : null}
       {d.number ? row('n', $t('app.pay.order_no', 'Order'), d.number) : null}
       {d.ref ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={T.body}>{$t('app.pay.reference', 'Reference')}</Text><Text selectable style={[T.body, { flexShrink: 1, textAlign: 'right' }]}>{d.ref}</Text></View> : null}
-      {row('t', $t('app.pay.time', 'Time'), ist(d.at, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</View></Card>;
+      {row('t', $t('app.pay.time', 'Time'), when(d.at))}
+      {d.to ? row('to', $t('app.pay.paid_to', 'Paid to'), d.to.name) : null}{d.to?.upiId ? row('vpa', $t('app.pay.their_upi', 'UPI ID'), d.to.upiId) : null}
+      {d.by ? row('by', $t('app.pay.account', 'Your account'), `${d.by.name}\n@${d.by.handle.replace(/^@/, '')}`) : null}</View>
+    {d.utr ? copy($t('app.pay.utr', 'Bank number (UTR)'), d.utr) : null}{id.startsWith('ord_') ? copy($t('app.pay.payment_no', 'Payment number'), id) : null}</Card>
+    {steps.length ? <Card style={gap}><Text style={bold()}>{$t('app.pay.what_happened', 'What happened')}</Text>
+      {steps.map((s, i) => <View key={i} style={{ flexDirection: 'row', gap: S.md, paddingVertical: vsp(5) }}><Icon name={s.good ? 'check' : 'clock'} size={18} color={s.good ? C.money : C.inkSoft} />
+        <View style={{ flex: 1 }}><Text style={T.body}>{s.say}{s.amount ? `: ${inr(s.amount)}` : ''}</Text>{s.at ? <Text style={T.small}>{when(s.at)}</Text> : null}</View></View>)}</Card> : null}</>;
 }
 
 /** First what the other person will see, then the chat. Nothing leaves before the last tap. */

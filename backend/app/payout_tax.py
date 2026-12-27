@@ -28,7 +28,7 @@ from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["finance"])
-for _k, _need in (("payoutTax", ["taxRules"]), ("taxHanded", ["finance"])):
+for _k, _need in (("payoutTax", ["taxRules"]), ("taxHanded", [])):
     BASE["features"].setdefault(_k, False); META.setdefault(_k, ("money", "vibeloop5", "high", _need))
 NS = "payout_tds"; IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NOTHING = ("rejected", "failed", "cancelled", "reversed")      # no money went out: not part of the year

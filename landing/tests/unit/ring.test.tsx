@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { RingDemos, RingHero } from '../../src/components/RingHome';
+import { FeatureDemo } from '../../src/components/RingFeature';
 import { clock, FIRST, HOURS, hourAt, LAST, nearest, place, tiles } from '../../src/lib/ring';
 import { ringOn, type SiteLook } from '../../src/lib/siteLook';
 
@@ -42,5 +43,14 @@ describe('demos', () => {
   it('keeps staff words and the sign-up button in the first screen', () => {
     render(<MemoryRouter><RingHero look={{ ...look({}), texts: { 'home.heroTitle': 'Our own words' } }} /></MemoryRouter>);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Our own words'); expect(screen.getByRole('link', { name: 'Join the loop' })).toHaveAttribute('href', '/signup');
+  });
+});
+
+describe('demos of home services and the map', () => {
+  const demo = (slug: string, live = {}) => render(<FeatureDemo slug={slug} look={look(live)} />), tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  it('books only the chosen days, in the order of the week', () => { demo('home-services'); tap('Friday'); tap('Wednesday'); expect(screen.getByText(/on Monday, Wednesday and Friday\. It is booked only when the helper says yes/)).toBeVisible(); });
+  it('shows the person on the map only when asked', () => { demo('vibe-map'); expect(screen.getByText(/does not know where you are/)).toBeVisible(); tap('Fuel'); tap('Show me on the map'); expect(screen.getByText(/^Fuel: 2 on this drawn map\. You stand/)).toBeVisible(); });
+  it('says it is not on for everyone until its own switch is on', () => {
+    for (const [slug, key] of [['home-services', 'shopHome'], ['vibe-map', 'travelMap']]) { const a = demo(slug); expect(screen.getByText(/not on for everyone yet/)).toBeVisible(); a.unmount(); const b = demo(slug, { [key]: true }); expect(screen.queryByText(/not on for everyone yet/)).toBeNull(); b.unmount(); }
   });
 });

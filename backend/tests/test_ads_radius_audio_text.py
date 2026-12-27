@@ -5,6 +5,7 @@ from tests.conftest import login
 import pytest
 pytestmark = pytest.mark.usefixtures("dated")   # a business account is for known adults (as test_ad_creatives)
 from tests.test_ad_creatives import setup, go_live, upload, fake_provider  # noqa: F401  (fixture re-export)
+from tests.counted import count_on, count_off
 
 @pytest.fixture(autouse=True)
 def place_gate_open(monkeypatch):
@@ -142,7 +143,6 @@ def test_location_ads_need_the_gate_an_adult_and_no_block(client, admin, riya, m
 
 def test_blocks_are_asked_once_per_slot_however_many_campaigns(client, admin, riya, monkeypatch):
     """vibeloop4 MUST (scale): the block rule costs the same few queries for 1 or 40 campaigns, and an ad slot asks it once."""
-    from sqlalchemy import event
     from app.db import engine
     from app import routes_advertisers as RA
     from app.models_ads import Campaign
@@ -151,9 +151,9 @@ def test_blocks_are_asked_once_per_slot_however_many_campaigns(client, admin, ri
         cs = [Campaign(advertiser_id=a["id"]) for _ in range(n)] + [Campaign(advertiser_id=f"adv_none{i}") for i in range(n)]
         k = [0]; hook = lambda conn, cur, st, *x: k.__setitem__(0, k[0] + 1)
         with SessionLocal() as db:
-            event.listen(engine, "before_cursor_execute", hook)
+            count_on(engine, hook)
             try: RA.blocked_advertisers(db, db.get(M.User, "u5"), cs)
-            finally: event.remove(engine, "before_cursor_execute", hook)
+            finally: count_off(engine, hook)
         return k[0]
     assert edges(1) == edges(40) <= 6      # the same few queries (pending load, owners, blocks), however many campaigns
     calls = []; real = RA.blocked_advertisers

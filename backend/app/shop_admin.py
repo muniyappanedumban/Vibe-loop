@@ -44,7 +44,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopFood": ("Home food", "Home cooks and cloud kitchens sell food.", "Ways to deliver"),
     "shopParcels": ("Parcels", "People send a parcel with a delivery person.", "Ways to deliver"),
     "shopPrint": ("Printing and Xerox", "People send a file and collect the pages. The file is deleted after that.", "Ways to deliver"),
-    "shopRide": ("NXA Ride", "A button that opens the NXA Ride app.", "Ways to deliver"),
+    "shopRide": ("NXA Ride", "Nothing is behind it yet: Nxa Ride opens from the page of our own apps.", "Ways to deliver"),
     "shopOnLoopvib": ("Order on LoopVib", "Buyers pay and follow the order here.", "Who takes the order"),
     "shopLinks": ("Order on the store's own website or app", "We open the store's page. The store takes the money and delivers.", "Who takes the order"),
     "shopToStore": ("Order straight from the store", "The order goes to the store in a chat. The store takes the money.", "Who takes the order"),
@@ -143,7 +143,8 @@ MUST = [("Prices, the bill and My orders", "Buyer"), ("Help, money back and dele
         ("A person decides before money is taken off", "Admin"), ("Money left goes back when leaving", "Admin"), ("History", "Admin")]
 BASE["features"].setdefault("adminBulk", False); META["adminBulk"] = ("admin", "vibeloop7", "normal", [])      # many rows at once in every admin list
 BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vibeloop-shop", "normal", []))
-for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER]))
+ALSO = {"shopVoice": "shopRaji", "shopHero": "homeTrust"}      # asked by the same door, so the admin page says it
+for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER, ALSO[_k]] if _k in ALSO else [MASTER]))
 
 AREAS = {"shop_stores": "Stores", "shop_drivers": "Delivery people", "shop_money": "Money", "shop_help": "Help", "marketing": "Brands", "config": "Switches", "audit": "History"}
 GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Home services", "Plans and fees", "Places", "Delivery people", "Lift", "Creators", "Offers", "Banners", "Money", "Support", "Switches", "History"]
