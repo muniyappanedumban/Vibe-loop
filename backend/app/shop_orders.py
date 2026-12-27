@@ -96,8 +96,9 @@ def slots(db: Session, s: S.ShopStore, days: int | None = None, way: str = "", l
             if a >= now + max(B.HOUR, lead * B.MIN): out.append({"from": a, "to": a + n * 60_000})
     return out
 
-def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None, if_missing: str | None = None) -> O:
-    """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
+def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None, if_missing: str | None = None, cancel_ok: bool = False) -> O:
+    """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits.
+    cancel_ok: the app showed the rules for cancelling. An app from before them says nothing, and nobody is held to a rule they could not read: then all comes back, as before."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
     from . import shop_plan_limits as PLIM
     from .code_desk import given
@@ -133,7 +134,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     online = pay_way in PAY; now = M.now_ms(); number = _number()
     while db.scalar(select(O.id).where(O.number == number)): number = _number()
     zone = zone_at(db, addr.lat, addr.lng).get("zone") if deliver else next((z for p in parts.values() if (z := zone_at(db, p["store"].lat, p["store"].lng).get("zone"))), None)      # where it goes, or for collecting where the store is; it stays as it was today
-    o = O(number=number, buyer_id=u.id, key=key, way=order_way, total=q["total"], costs=[{k: c[k] for k in ("key", "name", "amount", "tax", "bps", "kind", "stays") if k in c} for c in js["costs"]], pay_way=pay_way, pay_state="waiting" if online else "none", address=B.seal({k: v for k, v in js["address"].items() if k in ("name", "phone", "text")}) if deliver else None,
+    o = O(number=number, buyer_id=u.id, key=key, way=order_way, total=q["total"], costs=[{k: c[k] for k in ("key", "name", "amount", "tax", "bps", "kind", *(("stays",) if cancel_ok else ())) if k in c} for c in js["costs"]], pay_way=pay_way, pay_state="waiting" if online else "none", address=B.seal({k: v for k, v in js["address"].items() if k in ("name", "phone", "text")}) if deliver else None,
           place={"pin": addr.pin, "town": addr.town, "district": addr.district, "state": addr.state_code, "lat": addr.lat, "lng": addr.lng} if deliver else {}, call_on_arrival=call, later_at=later_at, repeat_id=repeat_id, zone_id=zone, at=now)
     db.add(o); db.flush(); quotes = {p["store"]: p for p in q["parts"]}; taken = []
     for sid, pt in parts.items():
@@ -141,7 +142,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
               collect_code=encrypt(_code(6)) if (rl := _CK.rules(rules_for(db, u, s, way), pt, s))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
         if qp.get("street"): from . import shop_street as _ST; _ST.used(db, u.id, sid, qp["street"]["run"], o.id)
-        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, **({"cancel": cr} if (cr := pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
+        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, **({} if cancel_ok or not qp.get("extra") else {"extra": [{k: v for k, v in l.items() if k != "stays"} for l in qp["extra"]]}), "rules": rl, **({"cancel": cr} if (cr := cancel_ok and pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
             db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["name"], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
