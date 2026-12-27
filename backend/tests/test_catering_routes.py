@@ -87,6 +87,8 @@ def test_a_wedding_from_asked_to_the_review(world):
     ps = ok(x.c.get(f"/catering/bookings/{bid}/papers", headers=x.buyer)); assert [p["kind"] for p in ps] == ["confirmation", "receipt_advance", "proforma", "invoice", "receipt_final"] and all("lines" not in p and p["no"] for p in ps) and len({p["no"] for p in ps}) == 5
     r = x.c.get(f"/catering/bookings/{bid}/papers/invoice.pdf", headers=x.buyer); assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content[:4] == b"%PDF"
     assert x.c.get(f"/catering/bookings/{bid}/papers/credit_note.pdf", headers=x.buyer).status_code == 404 and x.c.get(f"/catering/bookings/{bid}/papers/invoice.pdf", headers=x.other).status_code == 404
+    r = x.c.get(f"/admin/catering/bookings/{bid}/papers/invoice.pdf", headers=x.admin); assert r.status_code == 200 and r.content[:4] == b"%PDF" and x.c.get(f"/admin/catering/bookings/{bid}/papers/invoice.pdf", headers=x.buyer).status_code in (401, 403)
+    assert ok(x.c.get("/admin/catering/audit", headers=x.admin, params={"bid": bid}))["rows"][0]["what"] == "cater.admin.paper"
     assert ok(x.c.get("/catering/bookings", headers=x.buyer, params={"past": False}))["rows"][0]["id"] == bid
 
 def test_quotes_with_versions_then_the_frozen_price_and_a_cancellation(world):
