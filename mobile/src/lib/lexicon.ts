@@ -207,6 +207,8 @@ export const TERMS: Record<string, string> = {
   // R161 (4 Dec): more words of other platforms; display only
   "For You": "Mix",
   "LifeReel": "Yearbook",
+  // LV-G21 (28 Dec): a camera maker's name used as a word for a photo frame; display only
+  "Polaroid": "White frame",
   "Reels": "Flicks",
   "Reel": "Flick",
   "Lenses": "Tints",

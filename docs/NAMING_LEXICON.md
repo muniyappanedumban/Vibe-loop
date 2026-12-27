@@ -221,3 +221,10 @@ Spec "Vibe X" names describe areas; they are not shown as extra names next to th
 
 Decided: saved content keeps "Stash"; the creator store is "Kiosk" (lexicon key name.store).
 All new names were checked for clashes with app, admin, backend and docs text on 27 Nov.
+
+## Label clean-up, 28 Dec 2026 (tracker LV-G21; display labels only, values sent to the server unchanged)
+| Where | Was on screen | Now | By |
+|---|---|---|---|
+| Studio effects, photo frame chips | polaroid / film / border / Side by side | **White frame / Film strip / Border / Side by side** | vibeloop6 |
+| Studio effects, photo frame line | Polaroid, film strip, … | **White frame, film strip, …** (also in lexicon.ts TERMS) | vibeloop6 |
+| Studio effects, moving photo chips | zoom / pan / parallax | **Zoom / Slide / Depth** | vibeloop6 |
