@@ -8,7 +8,7 @@ The customer pays the provider directly (owner 28 Dec): "paid" is the customer's
   GET  /catering/start · GET /catering/providers · GET /catering/providers/{sid} · GET …/days?month= · POST …/price · POST …/book
   GET  /catering/bookings · GET /catering/bookings/{bid} · POST /catering/bookings/{bid}/{step} · GET /catering/compare?ids= · GET|PUT /catering/saved
   GET  /catering/bookings/{bid}/papers · GET …/papers/{kind}.pdf          GET|PUT /catering/stores/{sid} · GET /catering/stores/{sid}/desk
-  GET  /admin/catering/overview · providers · kinds (GET|PUT) · bookings · POST /admin/catering/bookings/{bid}/{step} · money?month= · audit"""
+  GET  /admin/catering/overview · providers · kinds (GET|PUT) · bookings · POST /admin/catering/bookings/{bid}/{step} · GET …/bookings/{bid}/papers/{kind}.pdf · money?month= · audit"""
 import calendar
 import secrets
 from datetime import date, datetime, timedelta
@@ -531,16 +531,27 @@ def put_saved(b: SavedIn, u: M.User = Depends(WRITE), db: Session = Depends(get_
 def papers(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r, store = _ours(db, u, bid); return [{k: v for k, v in p.items() if k != "lines"} for p in c_of(r).get("papers") or []]
 
-@router.get("/catering/bookings/{bid}/papers/{kind}.pdf")
-def paper_pdf(bid: str, kind: Literal[PAPERS], v: int = Query(0, ge=0, le=99), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def _pdf(r: BK, kind: str, v: int, mine: bool) -> Response:
+    """The paper as a PDF from its frozen rows. mine: the provider's or the admin's copy, with the lines the provider pays."""
     from .invoice_pdf import render_table
-    r, store = _ours(db, u, bid); ps = [p for p in c_of(r).get("papers") or [] if p["kind"] == kind]
+    ps = [p for p in c_of(r).get("papers") or [] if p["kind"] == kind]
     if not ps: raise HTTPException(404, "There is no such paper yet")
-    p = next((x for x in ps if x["v"] == v), ps[-1]); mine = store
+    p = next((x for x in ps if x["v"] == v), ps[-1])
     rows = [[n, basis, {"customer": "Customer", "provider": "Provider"}.get(payer, ""), {"provider": "To the provider", "loopvib": "To LoopVib"}.get(to, ""), PA.rupees(a)] for n, basis, a, payer, to, _ in p["lines"] if mine or payer != "provider"]
     below = [f"{p['title']} {p['no']}", f"Booking {p['booking']}", "The customer pays the provider directly. LoopVib's own fees are shown as such.", *( [f"GST inside: ₹{PA.rupees(p['tax'])}"] if p.get("tax") else ["No GST was taken"]), *([f"Refund: ₹{PA.rupees(p['refund']['back'])} of ₹{PA.rupees(p['refund']['paid'])}"] if p.get("refund") else [])]
     pdf = render_table({"title": f"{p['title']}: {p['event']}", "header": ["What", "Basis", "Who pays", "To whom", "Amount (₹)"], "rows": rows, "total": ["Total to the provider", "", "", "", PA.rupees(p["total"])], "above": [p["provider"]["name"], *( [f"GSTIN {p['provider']['gstin']}"] if p["provider"].get("gstin") else []), p["provider"].get("address") or ""], "below": below})
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{kind}-{p["no"]}.pdf"', "Cache-Control": "private, no-store"})
+
+@router.get("/catering/bookings/{bid}/papers/{kind}.pdf")
+def paper_pdf(bid: str, kind: Literal[PAPERS], v: int = Query(0, ge=0, le=99), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r, store = _ours(db, u, bid); return _pdf(r, kind, v, store)
+
+@router.get("/admin/catering/bookings/{bid}/papers/{kind}.pdf")
+def admin_paper_pdf(bid: str, kind: Literal[PAPERS], v: int = Query(0, ge=0, le=99), a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
+    """Staff read any paper of a booking (requirement 15: history for customer, provider and admin); the read is in the audit."""
+    r = db.get(BK, bid[:40])
+    if not r or not c_of(r): raise HTTPException(404, "Booking not found")
+    audit(db, a.handle, "cater.admin.paper", f"{r.id} store={r.store_id} {kind}"); db.commit(); return _pdf(r, kind, v, True)
 
 
 # ---------------------------------------------------------------- the provider's own page
