@@ -184,6 +184,7 @@ BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, of
 BASE["features"]["importantDigest"] = False  # curated 034: daily reminder about unread Hush messages that may need an answer (on the phone only), OFF until the admin turns it on
 BASE["features"]["savedHub"] = False  # curated 009: starred Hush messages beside saved posts in Saved, OFF until the admin turns it on
 BASE["features"]["prefsBackup"] = False  # curated 020: a passphrase-locked file of the person's app settings, kept by them (app only), OFF until the admin turns it on
+BASE["features"]["phonePermissions"] = False  # 27 Dec (vibeloop4b): one page of the phone's permissions with why and the way to the phone's settings; app only, OFF
 BASE["features"]["smartFolders"] = False  # audit-A H11: automatic Unread/Muted chat folders (vibeloop7), OFF until the admin turns it on
 BASE["features"]["smartReplyChoice"] = False  # curated 089: the person's own "Suggested replies" off switch in Hush settings, OFF until the admin turns it on
 BASE["features"]["hushCatchUp"] = True  # the Hush catch-up screen (released): its own admin switch (vibeloop7 admin sweep, vibeloop2)
@@ -201,6 +202,7 @@ BASE["features"]["trendcheck"] = False  # vlq #374: the "What's In" / Trendcheck
 BASE["features"]["blinkRichReplies"] = False  # vlq #372: reply to a Blink with photo/video/file/GIF, voice or a template (same checks as chat)
 BASE["features"]["loopBattles"] = False  # A/L3 Loop Battles (loop_battles.py)
 BASE["features"]["magicLooks"] = False  # R150: one-tap looks (travel, outing, mood, season) on photos, Blinks and Hush stickers; needs lookRecipes for photos
+BASE["features"]["placeLooks"] = False  # 27 Dec: one-tap looks by the kind of place (hill station, seaside, temple town…) inside the one-tap looks; own drawings, the town only from what the person typed
 BASE["features"]["snapLooks"] = False  # R150: a Zap carries its lens, words and town to the other person (needs lookRecipes for drawings)
 BASE["features"]["zapTools"] = False  # ONE LIST 574: gallery, zoom and flash in the Zap camera (the app only)
 BASE["features"].setdefault("webKeyWrap", False)  # L1513: in the browser the E2EE key pair is kept wrapped by a non-extractable key (mobile/src/chat/keyWrap.ts)
@@ -230,6 +232,7 @@ from .engines27 import NEW_KEYS as _E27   # the live engines of 26 Dec (LoopVib1
 for _k in _E27: BASE["features"].setdefault(_k, False)
 BASE["features"].setdefault("avatarWorkshop", False)     # LoopVib15: staff have invented 3D people drawn by a program the owner puts on the server (people3d.py)
 BASE["features"].setdefault("myAvatar", False)     # owner 26 Dec (LoopVib15): a person's own avatar from their own photo, worked out on the phone (my_avatar.py)
+from .me3d_keys import NEW_KEYS as _M3; [BASE["features"].setdefault(_k, False) for _k in _M3]     # owner 27 Dec (LoopVib15): my 3D person, the page with our 36 moving people, OFF
 BASE["features"].setdefault("avatarUse", False); BASE["features"].setdefault("studioVoice", False)     # what is made with it or with our drawn people, and words read aloud (avatar_use.py, studio_voice.py)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)
 BASE["features"].setdefault("inAppBrowser", False)  # owner 21 Dec (next phase): links open in a sheet inside the app (posts and Hush), after the link check (vibeloop3)
@@ -339,6 +342,8 @@ BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access 
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
+BASE["features"].setdefault("webOfflineShell", False)  # 27 Dec: the web app opens without a network (its own page and build files kept by a small worker; mobile/public/sw.js)
+BASE["features"].setdefault("lookVersions", False)  # 27 Dec: versions of a website's look, drafts, go live and go back (look_versions.py)
 BASE["features"].setdefault("rjiLinkCheck", False)  # vl9 21 Dec idea: RAJI: link safety check, OFF
 BASE["features"].setdefault("linkShopPrice", False)  # vl9 21 Dec idea: Shop price on links, OFF
 BASE["features"].setdefault("speedAlert", False)  # vl9 21 Dec idea: VibeMap: speed alert, OFF
@@ -350,6 +355,7 @@ BASE["features"].setdefault("mapCrowds", False)  # vl9 21 Dec idea: VibeMap: fes
 BASE["features"].setdefault("landingStories", False)  # vl9 21 Dec idea: Website: creator stories, OFF
 BASE["features"].setdefault("landingLanguages", False)  # vl9 21 Dec idea: Website: language picker, OFF
 BASE["features"].setdefault("landingRing", False)  # owner 26 Dec: the website's new look, OFF
+BASE["features"].setdefault("landingStudio", False)  # 27 Dec: Website: Studio page sections (picture, video, voice, 3D person), OFF
 BASE["features"].setdefault("landingCounter", False)  # vl9 21 Dec idea: Website: people count, OFF
 BASE["features"].setdefault("deadLinks", False)  # vl9 21 Dec idea: Dead-link notice, OFF
 BASE["features"].setdefault("linkStats", False)  # vl9 21 Dec idea: Short link opens, OFF

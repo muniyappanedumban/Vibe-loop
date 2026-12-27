@@ -6,6 +6,8 @@ import { PhotoPick } from '../components/StoryMore';
 import { shown } from '../lib/gone';
 import { toBox, fromBox, plainText } from '../lib/mojiText'; import { moodPlain } from '../lib/moodSet';
 import { useSkyline } from '../theme/skylineHooks';
+import { useCover } from '../lib/cover';
+import { useKeyboardLift } from '../lib/useKeyboardLift'; import { liesOver, pulledShut, sheetHeight, takesPull } from '../lib/commentSheet';
 import { usePulled } from '../lib/usePulled';
 import { QuietHead, QuietThumb } from '../engines/QuietLook';
 import { sendReport, reportWords, type ReportState } from '../lib/report';
@@ -22,7 +24,7 @@ import { GalaxyDoor } from '../components/engines/live27/crowd';      // live en
 import React, { useEffect, useState } from 'react';
 import { MojiInline, mojiName } from '../components/MojiText';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
-import { View, Text, Pressable, FlatList, Image } from 'react-native';
+import { View, Text, Pressable, FlatList, Image, PanResponder, useWindowDimensions } from 'react-native'; import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pickMedia } from '../lib/media';
 import { uploadMedia, isVideoUrl, pictureOf } from '../lib/uploads';
 import { VideoClip } from '../components/VideoClip';
@@ -36,7 +38,7 @@ import { useHushPrefs } from '../chat/hushPrefs';
 import * as Clipboard from 'expo-clipboard';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState, Toggle } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState, Toggle, FooterHost, FixedFooter } from '../components/UI';
 import { confirm } from '../lib/dialog';
 import { FieldRow } from '../components/FieldRow';
 import { useSession } from '../lib/api';
@@ -72,7 +74,21 @@ function ReportComment({ id, refused }: { id: string; refused: (words: string) =
   const words = reportWords(st, sure ? $t("app.screens.Micro.tap_again_to_report", "Tap again to report") : $t("app.screens.Micro.report", "Report"), $t("app.screens.Micro.reported", "Reported"));
   return <Pressable disabled={st !== 'idle'} onPress={() => { if (!sure) return setSure(true); sendReport(call, `comment:${id}`, 'Reported comment', setSt, refused); }} accessibilityRole="button" accessibilityLabel={words} hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: vsp(4) }}><Text style={[T.small, sure && st === 'idle' && { color: C.danger, fontWeight: '700' }]}>{words}</Text></Pressable>;
 }
-export function Comments({ route, navigation }: any) {
+/** Comments over the page they belong to (features.commentSheet, OFF): the post or video stays in sight above them. OFF: a page of its own, as before. */
+export function Comments(p: any) {
+  const sheet = useSwitch('commentSheet'); const { height } = useWindowDimensions(); const ins = useSafeAreaInsets(); const up = useKeyboardLift(sheet); const close = () => (p.navigation.canGoBack() ? p.navigation.goBack() : p.navigation.navigate('Main'));
+  const pull = React.useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_e, g) => takesPull(g.dx, g.dy), onPanResponderRelease: (_e, g) => { if (pulledShut(g.dy, g.vy)) out.current(); } })).current; const out = React.useRef(close); out.current = close;
+  if (!liesOver(sheet, p.navigation.canGoBack())) return <CommentsPage {...p} />;
+  return <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: up }}><Covers />
+    <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={$t("app.screens.Micro.close_comments", "Close comments")} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,.45)' }} />
+    <View accessibilityViewIsModal onAccessibilityEscape={close} style={{ height: sheetHeight(height, ins.top, up), borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', backgroundColor: C.bg }}>
+      <View {...pull.panHandlers} style={{ height: 24, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.line }} /></View>
+      <SafeAreaInsetsContext.Provider value={{ ...ins, top: 0 }}><CommentsPage {...p} sheet /></SafeAreaInsetsContext.Provider></View></View>;
+}
+const Covers = () => { useCover(); return null; };      // RAJI's round button stood on the answers
+const SheetHost = ({ children }: { children: React.ReactNode }) => <FooterHost lifted>{children}</FooterHost>;
+const PlainHost = ({ children }: { children: React.ReactNode }) => <View style={{ flex: 1 }}>{children}</View>;
+function CommentsPage({ route, navigation, sheet }: any) {
   const sky = useSkyline('glow');   // Skyline ON: comment text in the module's ink (it had no colour: black on the dark and glass grounds)
   const copyOn = useSwitch('copyText');   // owner 12 Dec (d): Copy on each comment (OFF)
   const [waiting, setWaiting] = useState(0);   // comments only the author of the Drop can let through (comment_review.py)
@@ -166,19 +182,13 @@ export function Comments({ route, navigation }: any) {
     </View></SwipeToReply>); };
   // What a comment says in the galaxy: the same as in this list. A folded one stays folded, a sticker or mood is its name.
   const starWords = (c: Cm) => { const f = (c as any).folded ?? (shieldOn && !isAuthor && !c.mine && hidesLater(c.text, film) ? { reason: $t('app.handy.live.later', 'This may tell what comes later') } : null); if (f) return f.reason || $t('app.screens.Micro.hidden_comment', 'Hidden comment'); const s = parseSticker(c.text ?? ''); return s ? mojiName(s.kind, s.id) : moodPlain(plainText(c.text ?? '')); };
-  return (
-    <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.Micro.comments", "Comments")} sub={$t("app.screens.Micro.be_kind_comment_guard_is_on", "Be kind — Comment Guard is on")} />
+  const Host = sheet ? SheetHost : PlainHost;
+  const extras = <>
       <PostVoiceNote pid={pid} mine={isAuthor} />
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <CommentHelp pid={pid} items={items} isAuthor={isAuthor} controls={ctlOn} off={commentsOff} navigation={navigation} show={show} onReply={t => { setEditing(null); setReplyTo(null); setTxt(t); }} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
-      <GalaxyDoor items={items} words={starWords} />
-      {pics.length ? <><PhotoPick media={pics} value={pic} onPick={setPic} />{pic ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.Micro.about_photo", "Comments about photo {n}. What you write is about this photo.").replace('{n}', String(pic))}</Text> : null}</> : null}
-      <Mo motionKey="glow.r72_glow_feed_comment_posted_slot" trigger={newestId}>{roots.map(c => tree(c, 0))}</Mo>
-      {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}
-      {waiting ? <Row icon="chat" title={$t("app.screens.Micro.to_review", "Comments to review")} sub={String(waiting)} onPress={() => navigation.navigate('HeldComments')} /> : null}
-      {!items.length || phase !== 'ok' ? <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !items.length} err={phase === 'err' ? loadErr : null} onRetry={() => reload()} empty={!items.length ? 'No comments yet — start it.' : null} /> : null}
+  </>;      // in the sheet the comments come first, these after them
+  const write = <>
       {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: vsp(10), marginTop: S.sm }}>
         <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
@@ -195,7 +205,21 @@ export function Comments({ route, navigation }: any) {
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
       {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <FieldRow><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <Mo motionKey="glow.r72_glow_feed_mention_autocomplete_rise" trigger={ment.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View></Mo> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={toBox(txt)} onChangeText={v => setTxt(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} maxLength={1000} /></View><MojiKeyButton f={mf} /><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} /></FieldRow>}
       {commentsOff ? null : <MojiKeyboard f={mf} />}
-    </Screen>{toast}</View>
+  </>;
+  return (
+    <Host><Screen bottom={sheet ? 24 : undefined}>
+      {sheet ? <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.xs }}><Text accessibilityRole="header" style={[T.h3, { flex: 1 }]}>{$t("app.screens.Micro.comments", "Comments")}{items.length ? ` ${items.length}${cursor ? '+' : ''}` : ''}</Text><Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.screens.Micro.close_comments", "Close comments")} style={TAP44}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
+        : <Header title={$t("app.screens.Micro.comments", "Comments")} sub={$t("app.screens.Micro.be_kind_comment_guard_is_on", "Be kind — Comment Guard is on")} />}
+      {sheet ? null : extras}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
+      {sheet ? null : <GalaxyDoor items={items} words={starWords} />}
+      {pics.length ? <><PhotoPick media={pics} value={pic} onPick={setPic} />{pic ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.Micro.about_photo", "Comments about photo {n}. What you write is about this photo.").replace('{n}', String(pic))}</Text> : null}</> : null}
+      <Mo motionKey="glow.r72_glow_feed_comment_posted_slot" trigger={newestId}>{roots.map(c => tree(c, 0))}</Mo>
+      {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}
+      {waiting ? <Row icon="chat" title={$t("app.screens.Micro.to_review", "Comments to review")} sub={String(waiting)} onPress={() => navigation.navigate('HeldComments')} /> : null}
+      {!items.length || phase !== 'ok' ? <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !items.length} err={phase === 'err' ? loadErr : null} onRetry={() => reload()} empty={!items.length ? 'No comments yet — start it.' : null} /> : null}
+      {sheet ? <View style={{ marginTop: S.md }}>{extras}<GalaxyDoor items={items} words={starWords} /></View> : write}
+    </Screen>{sheet ? <FixedFooter><View style={{ flex: 1 }}>{write}</View></FixedFooter> : null}{toast}</Host>
   );
 }
 

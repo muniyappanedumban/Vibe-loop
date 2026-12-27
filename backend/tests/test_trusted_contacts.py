@@ -19,6 +19,9 @@ def test_trusted_flow(client, riya, admin, monkeypatch):
     assert [c["id"] for c in client.put("/me/trusted-contacts", headers=riya, json={"ids": ["usr_admin", "usr_riya"]}).json()["contacts"]] == ["usr_admin"]
     assert client.post("/admin/recovery/usr_riya/ask-trusted", headers=riya, json={}).status_code in (401, 403)
     rid = client.post("/admin/recovery/usr_riya/ask-trusted", headers=admin, json={"note": "lost phone"}).json()["rid"]
+    with SessionLocal() as db:      # grade 27 Dec: support asking a person's friends leaves a history line with the person as its ref
+        from sqlalchemy import select
+        assert db.scalar(select(M.Audit).where(M.Audit.action == "recovery.ask_trusted")).detail.startswith("usr_riya: ")
     asks = client.get("/me/vouch-asks", headers=admin).json()["asks"]
     assert rid in [a["rid"] for a in asks]
     assert client.post(f"/me/vouch-asks/{rid}", headers=admin, json={"yes": True}).json()["ok"]

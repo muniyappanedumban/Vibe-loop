@@ -206,7 +206,7 @@ def form_html(db: Session, s: dict) -> str:
             '<input name="contact" required maxlength="120" placeholder="Phone or e-mail" aria-label="Phone or e-mail">'
             '<textarea name="message" maxlength="1000" placeholder="Message" aria-label="Message"></textarea><button>Send</button><p role="status" style="margin:0"></p></form>'
             '<style>.sf{display:grid;gap:8px;max-width:520px}.sf input,.sf textarea,.sf button{font:inherit;padding:10px;border-radius:10px;border:1px solid #8886}'
-            '.sf button{background:var(--a);color:#fff;border:0;font-weight:700}</style>')
+            '.sf button{background:var(--a);color:var(--at,#fff);border:0;font-weight:700}</style>')
 
 
 @router.get("/me/sites/{sid}/health")

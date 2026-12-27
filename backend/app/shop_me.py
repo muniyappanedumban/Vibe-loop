@@ -15,6 +15,7 @@ from .db import get_db
 from .feature_registry import META
 from .private_account import fresh_settings
 from .security import current_user
+from .ratelimit import write_limit
 
 router = APIRouter(tags=["shop"])
 OPT_IN = {"cartRemind"}      # off for a person until they turn it on (owner 19 Dec: the cart reminder only for who asked)
@@ -53,7 +54,7 @@ def get_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 @router.put("/shop/me")
-def put_mine(b: Choice, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def put_mine(b: Choice, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
     _need(db, u)
     for p in b.parts:
         if p not in PARTS: raise HTTPException(422, "Unknown part")

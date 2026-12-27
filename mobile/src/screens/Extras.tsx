@@ -58,6 +58,7 @@ import { ComfortToggles } from '../components/ComfortToggles';
 import { comfortChanged } from '../lib/comfortSync';
 import { ComfortSyncRow } from '../components/ComfortSyncRow';
 import { SettingsBackupRow } from './SettingsBackup';
+import { PhonePermissionsRow } from './PhonePermissions';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
 import { design } from '../theme/designs';
@@ -420,6 +421,7 @@ function SettingsHubFull({ navigation }: any) {
       <SettingsSearchCard />
       <AccessibilityCard />
       <SettingsBackupRow navigation={navigation} />
+      <PhonePermissionsRow navigation={navigation} />
       <TabEditor />
       <HomeLayoutCard />
       </CollapsibleSection>

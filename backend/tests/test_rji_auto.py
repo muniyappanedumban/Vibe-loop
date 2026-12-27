@@ -240,3 +240,26 @@ def test_a_refund_request_wakes_the_shop_owners_ticket_rule(client, riya, on, mo
         A.on_ticket(db, o, "SU-T1"); A.on_ticket(db, o, "SU-T1"); db.commit()      # twice in an hour is one notice
         n = db.scalars(select(M.Notice).where(M.Notice.user_id == me.id, M.Notice.title == "RAJI: your rule matched")).all()
         assert len(n) == 1 and "refund request" in n[0].body
+
+
+def test_comment_answer_also_reaches_the_commenter_chat_with_a_post_link_only_when_switched_on(client, riya, on, no_model):
+    """vibeloop10, 28 Dec: a comment that matches a keyword rule gets the same answer privately, with a link to the post, in the commenter's chat;
+    OFF as shipped (features.rajiCommentToChat), and only for a rule that asks for it (toChat)."""
+    on(); dev = login(client, "u1@demo.vibeloop.app"); me = _uid(client, riya); other = _uid(client, dev)
+    client.put("/rji/rules", headers=riya, json={"kind": "comment", "mode": "approve", "when": "keywords", "keywords": ["price"], "text": "DM for the price list.", "toChat": True})
+    client.put("/rji/settings", headers=riya, json={"switches": {"autoComments": True, "social": True}})
+    pid = client.post("/posts", headers=riya, json={"kind": "photo", "text": "new collection", "hue": 1}).json()["id"]
+    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "price?"}); assert _drain() == 1
+    it = client.get("/rji/inbox", headers=riya).json()["items"][0]; assert it.get("ruleId")
+    sent = client.post(f"/rji/inbox/{it['id']}/send", headers=riya).json(); assert sent["status"] == "sent" and not sent.get("chatId")      # switch OFF: under the post only
+    with SessionLocal() as db: assert db.scalar(select(M.ChatMsg).where(M.ChatMsg.sender == me, M.ChatMsg.meta["auto"].as_string() == "rji")) is None
+    on("rajiCommentToChat")
+    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "price kitna?"}); assert _drain() == 1
+    it = client.get("/rji/inbox", headers=riya).json()["items"][0]
+    sent = client.post(f"/rji/inbox/{it['id']}/send", headers=riya).json(); assert sent["status"] == "sent" and sent.get("chatId")
+    with SessionLocal() as db:
+        m = db.scalar(select(M.ChatMsg).where(M.ChatMsg.id == sent["chatId"])); c = db.get(M.Conv, m.conv_id)
+        assert sorted(c.members) == sorted([me, other]) and f"/p/{pid}" in m.text and "DM for the price list." in m.text and m.meta["post"] == pid
+    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "price again?"}); assert _drain() == 1
+    it = client.get("/rji/inbox", headers=riya).json()["items"][0]
+    assert not client.post(f"/rji/inbox/{it['id']}/send", headers=riya).json().get("chatId")      # once per post and person

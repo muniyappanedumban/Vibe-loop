@@ -91,11 +91,11 @@ def _release(key: str) -> str | None:
 def _asks(p: dict) -> list[dict]:
     """What deserves one Yes before it goes on: the switch itself when it is money or protects people, and anything of money, ads or protection that comes along."""
     from . import feature_center as FC, feature_registry as FR
-    from .launch_control import ALONE_RISK, LICENCE, own_risk
+    from .launch_control import ALONE_RISK, LICENCE, _hold, own_risk
     from .settings_guard import money_switches
     money = money_switches(); key = p["key"]; risk = (*FR.META.get(key, ("", "", "normal")),)[2]; out = []
     if key in money or risk in ALONE_RISK or key in FC.QUIET or LICENCE.search(key): out.append({"key": key, "name": p["name"], "why": "money" if key in money or risk == "money" else "a licence" if LICENCE.search(key) else "protection"})
-    return out + [{**x, "why": "money or ads" if w.startswith("Money") else "a licence" if "licence" in w else "protection"} for x in p["also"] if (w := own_risk(x["key"], money))]
+    return out + [{**x, "why": "money or ads" if w.startswith("Money") else "a licence" if "licence" in w else "protection"} for x in p["also"] if (w := own_risk(x["key"], money))] + [{**x, "why": "kept back until now"} for x in p["also"] if x["key"] in _hold()["hold"] and not own_risk(x["key"], money)]
 
 
 def _put_on(base: dict, keys: list[str]) -> dict:

@@ -27,6 +27,7 @@ import type { PartState, StoreOrder } from './storeTypes';
 import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
 import { StoreDriver } from './StoreDriver';
+import { CameFromLine } from './StoreFrom';
 import { DoorTiles, OpenTop, OrderLine, TodayOrders } from './StoreTop';
 import { HomeBookings, HomeStars } from './StorePlace';
 import { TrialRows } from './StoreTrial';
@@ -110,7 +111,7 @@ export function ShopStoreOrder({ navigation, route }: any) {
   const comes = !!o?.driver || o?.state === 'packed'; useEffect(() => { if (!comes) return; const t = setInterval(() => { if (AppState.currentState === 'active') l.load(); }, 15_000); return () => clearInterval(t); }, [comes, id, part]);
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreOrders" store={store} title={$t(K + 'order', 'Order')} sub={o ? [PW(o.state), o.laterAt ? $t(K + 'for_day', 'for {d}').replace('{d}', when(o.laterAt)) : when(o.at)].join(', ') : undefined}>
     <Wait v={o} err={l.err} load={l.load} />
-    {o ? <><OrderNumber number={o.number} />{o.times ? <OrderTimes times={o.times} names={timeNames(collect)} style={{ marginBottom: S.md }} /> : null}
+    {o ? <><OrderNumber number={o.number} /><CameFromLine store={id} part={part} />{o.times ? <OrderTimes times={o.times} names={timeNames(collect)} style={{ marginBottom: S.md }} /> : null}
       {o.driver ? <StoreDriver d={o.driver} /> : null}
       {o.handCode ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'hand_code', 'Code for the delivery person')}</Text><Text style={[T.h1, { letterSpacing: 6, marginVertical: 4 }]} accessibilityLabel={o.handCode.split('').join(' ')}>{o.handCode}</Text><Text style={T.small}>{o.handStuck ? $t(K + 'hand_stuck', 'It was typed wrong too often. Make a new code and say it again.') : $t(K + 'hand_note', 'Say it when they take this packet. They type it on their phone.')}</Text><Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'hand_new', 'New code')} disabled={busy} onPress={() => run(async () => { const x = await keep.handCode(id, part); l.set({ ...o, ...x }); })} /></Card> : null}
       <Card>{o.lines.map(x => <View key={x.id} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', paddingVertical: S.sm }}><Pic uri={x.picture} size={48} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{x.name}</Text><Text style={T.small}>{[x.variant, (x.qty === 1 ? $t(K + 'piece', '1 piece') : $t(K + 'pieces', '{n} pieces').replace('{n}', String(x.qty)))].filter(Boolean).join(', ')}</Text><LineMissing sid={id} part={part} line={x.id} state={o.state} ifMissing={(o as any).ifMissing} missing={(o as any).missing} onDone={() => l.load()} /><LineWeigh sid={id} part={part} line={x.id} state={o.state} /></View><Text style={T.body}>{inr(x.price * x.qty)}</Text></View>)}

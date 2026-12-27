@@ -63,7 +63,7 @@ META = {
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
-           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "Parking")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelPnr": ["travel"], "travelBooking": ["travel", "travelPnr"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelRoute": ["travel", "travelMap"], "travelCost": ["travel"], "travelGo": ["travel", "travelMap", "travelStreets"], "travelLines": ["travel", "travelMap"], "travelLive": ["travel", "travelMap", "travelLines"], "travelBookLinks": ["travel"], "travelLocal": ["travel"], "travelRetiring": ["travel", "travelLocal"], "travelRoadNotes": ["travel", "travelMap"], "travelSheet": ["travel", "travelTrips"], "travelTickets": ["travel", "travelTrips"], "travelPhrases": ["travel"], "travelGems": ["travel", "travelMap"], "travelReelPlan": ["travel"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelPets": ["travel", "travelMap"], "travelMap3d": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelStreets": ["travel", "travelMap"], "travelForYou": ["travel", "travelMap"], "travelAsk": ["travel", "travelMap"], "travelEverywhere": ["travel", "travelMap", "travelStreets"], "travelHome": ["travel"], "travelCity3d": ["travel", "travelMap"], "travelMapVideo": ["travel", "travelMap", "travelCity3d", "storyMaker"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "Parking")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelPnr": ["travel"], "travelBooking": ["travel", "travelPnr"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelRoute": ["travel", "travelMap"], "travelCost": ["travel"], "travelGo": ["travel", "travelMap", "travelStreets"], "travelLines": ["travel", "travelMap"], "travelLive": ["travel", "travelMap", "travelLines"], "travelBookLinks": ["travel"], "travelLocal": ["travel"], "travelRetiring": ["travel", "travelLocal"], "travelRoadNotes": ["travel", "travelMap"], "travelSheet": ["travel", "travelTrips"], "travelTickets": ["travel", "travelTrips"], "travelPhrases": ["travel"], "travelGems": ["travel", "travelMap"], "travelReelPlan": ["travel"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelPets": ["travel", "travelMap"], "travelMap3d": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelStreets": ["travel", "travelMap"], "travelForYou": ["travel", "travelMap"], "travelAsk": ["travel", "travelMap"], "travelEverywhere": ["travel", "travelMap", "travelStreets"], "travelHome": ["travel"], "travelCity3d": ["travel", "travelMap"], "travelMapVideo": ["travel", "travelMap", "travelCity3d", "storyMaker"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "mapGround": ["travel", "travelMap"], "mapClusters": ["travel", "travelMap"], "mapSavedFilters": ["travel", "travelMap"], "view360": [],   # R154 places and travel (travel.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "tanglishTyping": [], "indicTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Orders")}, "oneTapDeals": ["oneTap", "businessBuzz"]}      # deals are the offers shops publish with businessBuzz
@@ -74,6 +74,8 @@ META.update({"indicTyping": ("hush", "vibeloop7", "normal", [])})
 META.update({"comparePosts": ("glow", "vibeloop4", "normal", ["creatorAnalytics"])})
 META.update({"soundsNearMe": ("glow", "vibeloop4", "normal", ["sounds"])})
 META.update({"langDrafts": ("core", "vibeloop2", "normal", [])})   # R84 machine-drafted app strings, OFF until native review
+META.update({"mapGround": ("glow", "vibeloop2", "normal", ["travel", "travelMap"])})
+META.update({"mapClusters": ("glow", "vibeloop2", "normal", ["travel", "travelMap"]), "mapSavedFilters": ("glow", "vibeloop2", "normal", ["travel", "travelMap"])})   # 28 Dec release gate LV-G09   # 27 Dec: with no map background the phone draws its own ground (travel.py)
 # R185 item 2 (8 Dec): area masters, parents over the per-feature switches; ON by default (released). Turning one OFF refuses NEW actions (flags_enforce RULES).
 META.update({"messaging": ("core", "vibeloop2", "normal", []), "discovery": ("core", "vibeloop2", "normal", [])})
 # Hush keys that had no META (vibeloop7's admin-switch audit, 5 Dec): owner, module, needs. Defaults unchanged (vibeloop2).
@@ -250,6 +252,8 @@ META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
 META["adsPerson"] = ("ads", "vibeloop4", "money", [])      # owner 12 Dec: per-person ads ON/OFF, ON by default
 META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
 META["glowWeb"] = ("reach", "vibeloop9", "normal", [])      # owner 21 Dec: Glow videos on the website, OFF
+META["webOfflineShell"] = ("reach", "vibeloop14", "normal", [])      # 27 Dec: the web app opens without a network, OFF
+META["lookVersions"] = ("website", "vibeloop4b", "normal", [])      # 27 Dec: versions of a website's look, OFF
 META["rjiLinkCheck"] = ("rji", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["linkShopPrice"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["speedAlert"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
@@ -261,6 +265,7 @@ META["mapCrowds"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, O
 META["landingStories"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["landingLanguages"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["landingRing"] = ("website", "vibeloop2", "normal", [])      # owner 26 Dec: the website's new look, OFF
+META["landingStudio"] = ("website", "vibeloop11", "normal", ["landingRing"])      # 27 Dec: the Studio page's own sections, OFF
 META["landingCounter"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["deadLinks"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["linkStats"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
@@ -461,6 +466,7 @@ META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
 META.update({"focusRing": ("core", "vibeloop6", "normal", [])})   # curated 045
 META.update({"comfortSync": ("core", "vibeloop6", "normal", [])})   # curated P19
 META.update({"prefsBackup": ("core", "vibeloop4", "normal", [])})   # curated 020
+META.update({"phonePermissions": ("core", "vibeloop4b", "normal", [])})   # 27 Dec: phone permissions page
 META.update({"supportRules": ("core", "vibeloop6", "normal", [])})   # R67 support ticket rules (staff)
 META.update({"personBilling": ("money", "vibeloop6", "normal", [])})   # R67 one person's billing (staff)
 META.update({"creatorFees": ("money", "vibeloop6", "money", ["money"])})   # R137 creator fees card in Earn
@@ -1066,4 +1072,5 @@ from .engines26 import META_ROWS as _E26; META.update({k: v for k, v in _E26.ite
 from .handy_keys import META_ROWS as _HM; META.update({k: v for k, v in _HM.items() if k not in META})   # Handy answers, owner yes 26 Dec: 25 switches, all OFF
 from .engines27 import META_ROWS as _E27; META.update({k: v for k, v in _E27.items() if k not in META})   # owner 26 Dec: the live engines, all OFF
 from .avatar_keys import META_ROWS as _MA; META.update(_MA)   # owner 26 Dec: my own avatar, OFF
+from .me3d_keys import META_ROWS as _M3; META.update({k: v for k, v in _M3.items() if k not in META})   # owner 27 Dec: my 3D person, OFF
 from .avatar_use_keys import META_ROWS as _MU; META.update(_MU)   # and what is made with it, OFF

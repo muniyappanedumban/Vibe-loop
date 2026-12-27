@@ -180,10 +180,21 @@ def _blob_path(name: str) -> str:
     return path
 
 def _rm(name: str) -> None:
-    """Deletes one stored picture. A missing FOLDER is an error (this process can't see the volume): never reported as deleted."""
+    """Deletes one stored picture, here and in the bucket (trust_store). A missing FOLDER is an error (this process can't see the volume): never reported as deleted."""
+    from . import trust_store
     if not os.path.isdir(BLOB_DIR): raise RuntimeError("The ID picture folder isn't there: nothing was deleted")
+    trust_store.delete(name)      # first: a bucket that refuses leaves the disk copy too, and the sweep comes again
     try: os.remove(_blob_path(name))
     except FileNotFoundError: pass
+
+def _read_blob(name: str) -> bytes:
+    """The sealed bytes: this disk, else the bucket (another server took the upload). FileNotFoundError when nowhere."""
+    from . import trust_store
+    try:
+        with open(_blob_path(name), "rb") as fh: return fh.read()
+    except FileNotFoundError:
+        if (b := trust_store.get(name)) is not None: return b
+        raise
 
 @router.post("/me/trust/files")
 def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
@@ -200,6 +211,10 @@ def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("trust_
     name = secrets.token_hex(16)
     fd = os.open(_blob_path(name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as f: f.write(sealed)
+    from . import trust_store
+    try: trust_store.put(name, sealed)      # every server can open it; the disk copy stays while MEDIA_KEEP_LOCAL=1
+    except Exception as e:
+        os.remove(_blob_path(name)); raise HTTPException(503, "The file couldn't be stored right now. Try again in a moment.") from e      # never half: a file only one server can see is no file
     db.merge(M.KV(ns="trust_blob", key=name, value={"uid": u.id, "mime": mime, "fp": fp, "at": M.now_ms()})); db.commit()
     return {"fileId": name}
 
@@ -579,7 +594,7 @@ def view_file(did: str, n: int, b: ReasonIn, a: M.User = Depends(STAFF), db: Ses
     _not_own(a, d.user_id)
     f = d.files_enc[n]
     try:
-        with open(_blob_path(f["blob"]), "rb") as fh: data = C.fernet().decrypt(fh.read())
+        data = C.fernet().decrypt(_read_blob(f["blob"]))
     except FileNotFoundError: raise HTTPException(410, "This picture was deleted (retention)")
     audit(db, a.handle, "trust.doc.view", f"{did} file={n} reason={b.reason.strip()[:200]}")
     PL.add(db, a, "trust", "opened", d.user_id, "opened", ref=did, kind=d.kind, remark=b.reason)

@@ -157,7 +157,17 @@ def _join_background_scans(timeout: float = 30.0):
     for t in threading.enumerate():
         if t is not threading.current_thread() and ("_scan_async" in t.name or t.name == "sa_aside"): t.join(timeout)
     _drain_push_pool()
+    _sockets_over()
     _end_left_transactions()
+
+def _sockets_over(timeout: float = 15.0):
+    """PR 660, part 4 (vibeloop9): when a socket closes, a thread writes "offline" and last seen a moment later. The reset below ended its connection in the middle, the thread
+    tried again 5 s later, and u1 "was seen" in the middle of the next test. So: wait until everybody who left has been written, before the tables are emptied."""
+    import time
+    from app.realtime import hub
+    gone = lambda: hub.todo or {u for u in {*hub.added, *hub.said} if not hub.online_local(u)}
+    end = time.monotonic() + timeout
+    while gone() and time.monotonic() < end: hub.wake.set(); time.sleep(0.02)      # woken: what failed is tried again now, not in 5 s
 
 def _end_other_backends() -> int:
     """Shard 7 on 8b2f708a2 (vibeloop1): a background thread that is busy or only briefly idle (vl-rt-state) still held a lock that DROP TABLE waited on

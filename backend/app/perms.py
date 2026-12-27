@@ -38,6 +38,7 @@ AREAS = {
     "income_fraud": "Creators' income: views that need a look, hold and free", "income_reports": "Creators' income: reports and what we owe",
     "joining": "Joining and fees: who waits, a place to check, opening or closing one account, what each kind of account gets (amounts need Pricing, rules need Finance)",
     "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. The owner gives this to one named person at a time",
+    "campaigns": "Creator campaigns: the staff desk (look first, allow, refuse, take down) and the agency links between creators",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]
@@ -59,6 +60,7 @@ def expand_actions(grants: set[str]) -> set[str]:
     if "finance.read" in out: out |= {"pricing.read", "refunds.read", "payouts.read"}   # roles that could read money pages before the split keep reading them
     out |= {f"joining.{x}" for x in ("read", "write") if f"finance.{x}" in out}      # joining and fees was part of finance: whoever had it keeps it
     if "moderation.read" in out: out.add("adreview.read")      # whoever could read the ad review lists before they had a permission of their own keeps reading them
+    out |= {f"campaigns.{x}" for x in ("read", "write") if f"moderation.{x}" in out}      # the campaign desk asked for moderation until 27 Dec: whoever ran it keeps it
     return {g for g in out if not g.endswith((".limited", ".no_suspend"))}
 OWNER_ONLY = "roles.manage"
 
@@ -82,7 +84,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "regional_admin": _rw("moderation", "support", "content") + ["users.read", "analytics.read"],
     "support_manager": _rw("support", "users") + ["moderation.read", "privacy.read", "content.read", "analytics.read", "audit.read"],
     "ads_manager": _rw("marketing", "adreview") + ["finance.read", "analytics.read", "users.read", "content.read"],
-    "brand_manager": ["marketing.read", "marketing.write", "content.read", "analytics.read"],
+    "brand_manager": ["marketing.read", "marketing.write", "content.read", "analytics.read", "campaigns.read", "campaigns.write"],      # the campaign desk is their own desk
     "verification_manager": _rw("users") + ["finance.read", "moderation.read", "audit.read"],
     "creator_manager": _rw("content", "rights") + ["users.read", "finance.read", "analytics.read"],
     "config_manager": _rw("config", "languages") + ["ops.read", "audit.read"],

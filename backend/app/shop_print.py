@@ -78,7 +78,7 @@ class PricesIn(BaseModel):
 
 
 @router.put("/shop/stores/{sid}/print")
-def put_prices(sid: str, b: PricesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def put_prices(sid: str, b: PricesIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s = store_role(db, u, sid, ("manager",))
     if b.on and not part_on(db, u, "shopPrint", s): raise HTTPException(404, "Not available")
     if any(v is not None and not 0 <= v <= 1_000_000 for v in b.prices.values()): raise HTTPException(400, "A price is between ₹0 and ₹10,000")
@@ -176,7 +176,7 @@ def _worked(db: Session, u: M.User, sid: str, b: JobIn):
 
 
 @router.post("/shop/stores/{sid}/print/quote")
-def quote(sid: str, b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _worked(db, u, sid, b)[2]
+def quote(sid: str, b: JobIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)): return _worked(db, u, sid, b)[2]
 
 
 def view(db: Session, r: S.ShopPrint, u: M.User, store: bool) -> dict:
@@ -233,7 +233,7 @@ class MoveIn(BaseModel): why: str = Field(default="", max_length=300); code: str
 SAID = {"accepted": "{s} accepted your print job", "refused": "{s} can't do your print job", "cancelled": "{s} called off your print job", "printed": "Ready to collect at {s}", "collected": "Collected. Your files are deleted"}
 
 @router.post("/shop/prints/{pid}/{step}")
-def move(pid: str, step: Literal["accept", "refuse", "printed", "collect", "cancel", "open"], b: MoveIn | None = None, n: int = Query(0, ge=0, le=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def move(pid: str, step: Literal["accept", "refuse", "printed", "collect", "cancel", "open"], b: MoveIn | None = None, n: int = Query(0, ge=0, le=4), u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     if step == "open": return open_file(db, u, pid, n)
     from .routes_meetings import check_words
     b = b or MoveIn(); r, store = _mine(db, u, pid, lock=True); to = {"accept": "accepted", "refuse": "refused", "collect": "collected", "cancel": "cancelled"}.get(step, step); why = b.why.strip()

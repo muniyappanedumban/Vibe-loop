@@ -11,6 +11,7 @@ x-api-env: &api-env
   DATABASE_URL: postgresql+psycopg://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:5432/${DB_NAME}?sslmode=require
   DATABASE_DIRECT_URL: postgresql+psycopg://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:5432/${DB_NAME}?sslmode=require
   REDIS_URL: redis://redis:6379/0
+  SERVER_BRIDGE: ${SERVER_BRIDGE:-0}     # 1: several hosts, each with its own Redis, tell each other events, who is online, settings and limits through the database (app/server_bridge.py). Not needed with one shared Redis
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
   APPROVAL_SECRET: ${APPROVAL_SECRET:?set APPROVAL_SECRET}
   OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
@@ -23,12 +24,21 @@ x-api-env: &api-env
   ACCESS_TTL_MIN: ${ACCESS_TTL_MIN:-720}
   AI_HASH_KEY: ${AI_HASH_KEY:?set AI_HASH_KEY}   # >=32 chars, distinct from every other secret; prod refuses to start otherwise
   TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
+  TRUST_IN_BUCKET: ${TRUST_IN_BUCKET:-0}   # 1 with several hosts: the sealed ID files also go to the bucket (prefix trust/), so any host can open them (app/trust_store.py)
+  HLS_IN_BUCKET: ${HLS_IN_BUCKET:-0}       # 1 with several hosts: video ladders go to the bucket (prefix hls/) and any host serves them (app/hls.py)
   PII_INDEX_KEY: ${PII_INDEX_KEY:?set PII_INDEX_KEY}   # R113 email/phone blind index: >=32 chars, distinct, set once, never rotated
   MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:?set MEDIA_LINK_KEY}   # >=32 chars, distinct from every other secret; signs media links
   HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:?set HMAC_ROOT_KEY}   # >=32 chars, distinct; root of per-purpose HMAC subkeys (HKDF)
   HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}   # unix seconds; on the first deploy with HMAC_ROOT_KEY set to deploy time + 7 days (max 31 days ahead). A past value is harmless (warning only)
   CONTACT_HMAC_KEYS: ${CONTACT_HMAC_KEYS:-}   # "Find people by number" (app/contact_match.py); newest key first; empty: the part answers "not available"
-  STUDIO_FFMPEG: ${STUDIO_FFMPEG:-}   # the Studio queue's video engine; /usr/bin/ffmpeg is in the image; empty: its jobs wait (app/studio_ffmpeg.py)
+  STUDIO_FFMPEG: ${STUDIO_FFMPEG:-/usr/bin/ffmpeg}   # the Studio queue's video engine, the image's own ffmpeg (a path: app/studio_ffmpeg.py checks the file); the queue itself stays behind features.studioJobs
+  # Free models on the live server (owner 27 Dec): the files live on the host under /srv/loopvib/models (mounted read-only below) and the
+  # language model runs in the ollama service. Nothing is fetched by a build or a start; until the owner allows the downloads the
+  # folder is empty, the API still starts, and captions, voice typing, dubbing and RAJI's server model answer "unavailable".
+  OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}   # app/rji_models.py; the service below starts only with: compose --profile models up -d ollama
+  MODELS_DIR: /srv/loopvib/models
+  WHISPER_MODEL: ${WHISPER_MODEL:-/srv/loopvib/models/whisper-small/ggml-small.bin}   # app/captions.py; whisper-cli is in the image (deploy/Dockerfile)
+  WHISPER_THREADS: "2"
   BACKUP_SECOND_SET: ${BACKUP_SECOND_URI:+1}   # 1: the second place of the backups is set here, so the admin's box for it is closed (app/second_copy.py)
   BACKUP_BUCKET: ${BACKUP_BUCKET:-}   # the name only: the second place may not be the first one
   CORS_ORIGINS: https://${ADMIN_HOST}${ADMIN_HOST_NEW:+,https://${ADMIN_HOST_NEW}}${ADS_HOST_NEW:+,https://${ADS_HOST_NEW}}
@@ -76,7 +86,7 @@ services:
     logging: *india-logs
     build:
       context: ../../landing
-      args: { VITE_SITE_URL: "https://${LINK_WEB_HOST:-${WEB_HOST}}", VITE_DEPLOY_ENV: production, VITE_API_BASE_URL: /api/vibeloop, VITE_WEB_APP_URL: "https://${LINK_ADMIN_HOST:-${ADMIN_HOST}}/app" }
+      args: { VITE_SITE_URL: "https://${LINK_WEB_HOST:-${WEB_HOST}}", VITE_DEPLOY_ENV: production, VITE_API_BASE_URL: /api/vibeloop, VITE_WEB_APP_URL: "https://${LINK_APP_HOST:-${LINK_WEB_HOST:-${WEB_HOST}}}/app" }
     environment: { DATA_DIR: /data, TRUST_PROXY: "1", VIBELOOP_API_ORIGIN: "http://api:8000" }
     volumes: ["web-data:/data"]
     restart: unless-stopped
@@ -92,7 +102,7 @@ services:
       MAX_INFLIGHT: "${MAX_INFLIGHT:-0}"      # 0 = off. Requests one worker takes at once; above it: "busy, try again". Choose it from a load test on this machine
     command: ["sh", "-c", "if [ \"$$SKIP_MIGRATE\" != 1 ] && [ ! -e /tmp/no-upgrade ]; then alembic upgrade head || exit 1; fi; exec gunicorn app.main:app -c gunicorn.conf.py"]
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/live',timeout=2).status==200 else 1)"], interval: 15s, timeout: 3s, retries: 3, start_period: 1200s }   # a long database upgrade is no failure (the image's own check gives up after about a minute)
-    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media"]
+    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media", "/srv/loopvib/models:/srv/loopvib/models:ro"]
     depends_on: { redis: { condition: service_healthy } }
     restart: unless-stopped
 
@@ -108,7 +118,7 @@ services:
       timeout: 15s
       start_period: 120s
       retries: 3
-    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media"]
+    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media", "/srv/loopvib/models:/srv/loopvib/models:ro"]
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped
 
@@ -121,12 +131,24 @@ services:
     restart: unless-stopped
 
   livekit:                              # #97 Glow Live + calls above six (SFU). Off until: compose --profile live up -d livekit
+    # Several API hosts (27 Dec): ONE media server serves them all. Start it on one host only (or a media host of its own) and enter its
+    # public address in Admin > Integrations > livekit url; the API hosts hand out that address, whichever one answers. With several
+    # media servers list every address in "urls": each room is pinned to one of them (app/routes_live.py media_url). The same
+    # LIVEKIT_KEYS on every host. coturn may run on every host: a call mixes relays without harm
     image: livekit/livekit-server:v1.14.1   # a fixed version, so a restart never brings an untried one (was latest); try it with four people before first use
     profiles: ["live"]
     network_mode: host
     command: ["--config", "/etc/livekit.yaml"]
     environment: { LIVEKIT_KEYS: "${LIVEKIT_KEYS:-}" }
     volumes: ["./livekit.yaml:/etc/livekit.yaml:ro"]
+    restart: unless-stopped
+
+  ollama:                               # the free language model server for RAJI (app/rji_models.py, OLLAMA_URL). Off until the owner allows it:
+    image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5   # fixed version and digest, so a restart never brings an untried one
+    profiles: ["models"]                # compose --profile models up -d ollama; then the model is pulled there once by hand (ollama pull <name>), never by a build. Needs a host with memory for it
+    logging: *india-logs
+    environment: { OLLAMA_KEEP_ALIVE: "5m", OLLAMA_MAX_LOADED_MODELS: "1", OLLAMA_NUM_PARALLEL: "1" }
+    volumes: ["ollama-data:/root/.ollama"]
     restart: unless-stopped
 
   backup:                               # nightly pg_dump of RDS -> sha256 -> S3 (bucket lifecycle keeps 35 days)
@@ -143,4 +165,4 @@ services:
     healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
-volumes: { caddy-data: {}, media: {}, web-data: {}, trust-data: {} }   # media: the volume the live version uses already
+volumes: { caddy-data: {}, media: {}, web-data: {}, trust-data: {}, ollama-data: {} }   # media: the volume the live version uses already

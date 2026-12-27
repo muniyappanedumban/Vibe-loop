@@ -4,7 +4,7 @@ import { fromDetector, type Face } from './faceLens';
 import { offScreen } from './glBake';
 import { madeFrom } from './mineMark';
 import { openPic } from './artStage';
-import { LENS30, drawLens } from './lens30';
+import { LENS30, type Lens30, drawLens } from './lens30';
 import { Pen } from './pen';
 import { type Layer, PenStage } from './penStage';
 import { bakeSize } from './beautyCore';
@@ -22,11 +22,16 @@ export async function bakeLens(photo: { uri: string; w: number; h: number }, lay
   const { w, h } = bakeSize(photo.w, photo.h); if (!w) throw new Error("This photo's size is unknown"); const src = await openPic(photo.uri);
   const made = await offScreen(w, h, gl => { const st = new PenStage(gl); st.picture(src); st.draw(layers, W, H, w, h, true); return true; }); if (made) madeFrom(made.uri, photo.uri); return made;
 }
-const COLS = 6, T = 132, WARM = new Set(['cloud', 'reef', 'frost', 'peacock', 'gum', 'confetti', 'echo', 'balloon']); let tiles: Promise<{ uri: string; cols: number; rows: number } | null> | null = null;
-/** All 30 lenses on a drawn face, in one small picture for the row. Made once; the page stays awake between two of them. */
-export const lensTiles = () => (tiles ??= offScreen(COLS * T, (LENS30.length / COLS) * T, async gl => {
-  const st = new PenStage(gl), layers: Layer[] = [], warm = new Pen(1); for (let i = 0; i < LENS30.length; i++) { const l = LENS30[i], x = (i % COLS) * T, y = Math.floor(i / COLS) * T, pen = new Pen(1); if (i % 3 === 2) await new Promise(r => setTimeout(r, 0));
+const COLS = 6, T = 132, WARM = new Set(['cloud', 'reef', 'frost', 'peacock', 'gum', 'confetti', 'echo', 'balloon']); const tiles = new Map<string, Promise<LensTiles | null>>();
+/** One small picture with every lens of a list on a drawn face; `at` says which square is whose. */
+export type LensTiles = { uri: string; cols: number; rows: number; at: Record<string, number> };
+/** The lenses of a row on a drawn face, in one small picture. Made once for each list (the thirty, or the thirty with the newer groups behind them); the page stays
+    awake between two of them. A lens that is not in the picture has no square: the row then shows its name, never another lens's drawing. */
+export const tileRows = (n: number) => Math.max(1, Math.ceil(n / COLS));
+export function lensTiles(list: readonly Lens30[] = LENS30): Promise<LensTiles | null> { const key = list.map(l => l.id).join(','), rows = tileRows(list.length), had = tiles.get(key); if (had) return had; const p = offScreen(COLS * T, rows * T, async gl => {
+  const st = new PenStage(gl), layers: Layer[] = [], warm = new Pen(1); for (let i = 0; i < list.length; i++) { const l = list[i], x = (i % COLS) * T, y = Math.floor(i / COLS) * T, pen = new Pen(1); if (i % 3 === 2) await new Promise(r => setTimeout(r, 0));
     const head = { x: x + T / 2, y: y + T * 0.6, rot: 0, z: 1.02, ox: 0, oy: 0, m: 0.9, b: 0, my: 14.5, v: 1 }; pen.fillStyle = ['#D9CCFF', '#FFD9C2', '#C9EFE1', '#FFE9AE', '#CFE3FF'][(i + Math.floor(i / COLS)) % 5]; pen.fillRect(x, y, T, T);
     pen.save(); pen.translate(head.x, head.y); pen.scale(head.z, head.z); pen.ell(0, 62, 34, 30, '#7A5CFF'); pen.box(-8, 20, 16, 20, 4, '#B9794F'); pen.ell(0, -7, 25, 31, '#2A1A22'); pen.ell(0, 0, 21, 27, '#C98A5E'); for (const q of [-1, 1]) pen.ell(q * 9, -1, 2.8, 3.6, '#24121A'); pen.ell(0, 15.5, 5.5, 3.6, '#5B1220'); pen.restore();
     const S = {}; for (let n = WARM.has(l.id) ? 9 : 0; n >= 0; n--) { if (n) warm.reset(); drawLens(n ? warm : pen, l, { t: 3.4 - n / 10, f: 5, S, rnd: Math.random, snap: null, head, W: T, H: T }); } layers.push({ pen, head, size: 1, box: { x, y, w: T, h: T } }); }
-  st.draw(layers, COLS * T, (LENS30.length / COLS) * T, COLS * T, (LENS30.length / COLS) * T); return true; }, 0.9).then(r => (r ? { uri: r.uri, cols: COLS, rows: LENS30.length / COLS } : null)).catch(() => { tiles = null; return null; }));
+  st.draw(layers, COLS * T, rows * T, COLS * T, rows * T); return true; }, 0.9).then(r => (r ? { uri: r.uri, cols: COLS, rows, at: Object.fromEntries(list.map((l, i) => [l.id, i])) } : null)).catch(() => null);
+  tiles.set(key, p); void p.then(r => { if (!r) tiles.delete(key); }); return p; }

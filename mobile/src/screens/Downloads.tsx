@@ -15,7 +15,7 @@ function Row({ it, open }: { it: Item; open: (it: Item) => void }) {
   return <View style={{ paddingVertical: S.sm, borderBottomWidth: 1, borderColor: C.line, gap: S.xs }} testID={`dl-${it.id}`}>
     <Text style={T.body} numberOfLines={1}>{it.name}</Text>
     {it.state === 'active' || it.state === 'queued' ? <>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(p * 100) }}>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }} accessibilityLabel={$t('app.screens.Downloads.progress', 'Download progress')} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(p * 100) }}>
         <View style={{ width: `${Math.round(p * 100)}%`, height: 6, backgroundColor: C.violet }} />
       </View>
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}>

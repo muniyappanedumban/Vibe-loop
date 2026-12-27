@@ -178,6 +178,9 @@ ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passph
 // Curated 020: app settings in a passphrase-locked file the person keeps. Opened from Control Room (features.prefsBackup, OFF)
 import { SettingsBackup } from '../SettingsBackup';
 Object.assign(ADDON_SCREENS, { SettingsBackup });
+// 27 Dec (vibeloop4b): one page of the phone's permissions, why each is used, way to the phone's settings (features.phonePermissions, OFF)
+import { PhonePermissions } from '../PhonePermissions';
+Object.assign(ADDON_SCREENS, { PhonePermissions });
 // Creator PRD tools without AI (vlq #225–#230)
 import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
 Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
@@ -443,7 +446,9 @@ import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChat
 Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
 import { BizCatalogue, BizOrders, BizBook } from '../../chat/screens/BizShopKeep';
 import { OrderProof } from '../../chat/screens/OrderProof';
-Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook, OrderProof });   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
+Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook, OrderProof });
+import { BizContentPlan } from '../BizContentPlan';
+Object.assign(ADDON_SCREENS, { BizContentPlan });   // the 12-week content plan (contentPlan OFF)   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
 import { OneTapShop } from '../OneTapAsk';
 Object.assign(ADDON_SCREENS, { OneTapShop });   // One Tap requests, the business's side (oneTap + one of its kinds, OFF)
 import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';
@@ -655,3 +660,5 @@ import { RajiLife } from '../RajiLife';
 Object.assign(ADDON_SCREENS, { RajiLife });
 import { MyDayBudget, MyDayCommute, MyDayGratitude, MyDayStudy, MyDayTimes, MyDayWeekend } from '../MyDayExtra';      // My Day ideas (21 Dec), one switch each, OFF
 Object.assign(ADDON_SCREENS, { MyDayBudget, MyDayCommute, MyDayGratitude, MyDayStudy, MyDayTimes, MyDayWeekend });
+import { CateringBook, CateringBooking, CateringCompare, CateringDesk, CateringFind, CateringHome, CateringProvider, CateringSetup } from '../../catering';      // Food, Catering & Events (28 Dec), OFF behind `catering`
+Object.assign(ADDON_SCREENS, { CateringHome, CateringFind, CateringProvider, CateringBook, CateringBooking, CateringCompare, CateringSetup, CateringDesk });

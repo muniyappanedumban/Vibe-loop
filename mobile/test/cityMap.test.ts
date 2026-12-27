@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pan, pinAt, pinsIn, tilesFor, tileUrl, unworld, world, zoomBy, Z_MAX, Z_MIN } from '../src/lib/cityMap.ts';
+import { groundLines, pan, pinAt, pinsIn, tilesFor, tileUrl, unworld, world, zoomBy, Z_MAX, Z_MIN } from '../src/lib/cityMap.ts';
 
 const chennai = { lat: 13.0827, lng: 80.2707 };
 test('world and back give the same place', () => { const w = world(chennai, 12), b = unworld(w.x, w.y, 12); assert.ok(Math.abs(b.lat - chennai.lat) < 1e-6 && Math.abs(b.lng - chennai.lng) < 1e-6); });
@@ -113,3 +113,35 @@ test('places looked at before: newest first, once each, 30 at most, a broken lis
 test('the way to a place asked for elsewhere opens this map on it; it can be a home, so it is not saved, sent, reviewed or kept', () => {
   const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
   assert.match(m, /route\?\.params\?\.routeTo/); for (const x of ['canSave && !isGoal', 'info.sendPlace && !isGoal', 'info.reviews && !isGoal']) assert.ok(m.includes(x), x); });
+
+test('the drawn ground has a grid line at every tile edge inside the view, and none for an absurd view', () => {
+  const mid = { lat: 13.08, lng: 80.27 }; const g = groundLines(mid, 12, 360, 300);
+  assert.ok(g.xs.length >= 1 && g.ys.length >= 1); assert.ok(g.xs.every(x => x > 0 && x < 360) && g.ys.every(y => y > 0 && y < 300));
+  const t = tilesFor(mid, 12, 360, 300); assert.ok(g.xs.every(x => t.some(q => Math.abs(q.left - x) < 0.11)));
+  assert.deepEqual(groundLines(mid, 18, 20000, 20000), { xs: [], ys: [] });
+});
+
+import { CLUSTER_FROM, clusterPins, filterName, screenAt, withSaved, withoutSaved, savedFrom, MAX_SAVED_FILTERS } from '../src/lib/cityMap.ts';
+test('pins closer than the gap become one group at their mean with a count; far pins stay single; a tap point maps back to a place', () => {
+  const pins = [{ i: 'a', left: 100, top: 100 }, { i: 'b', left: 110, top: 104 }, { i: 'c', left: 118, top: 96 }, { i: 'd', left: 300, top: 50 }, { i: 'e', left: 10, top: 290 }];
+  const g = clusterPins(pins, 28); assert.equal(g.groups.length, 1); assert.equal(g.groups[0].n, 3); assert.deepEqual(g.single.map(p => p.i), ['d', 'e']);
+  assert.ok(Math.abs(g.groups[0].left - 109.33) < 0.1 && Math.abs(g.groups[0].top - 100) < 0.1);
+  assert.deepEqual(clusterPins(pins, 1).groups, []); assert.ok(CLUSTER_FROM >= 2);
+  const mid = { lat: 13.08, lng: 80.27 }; const at = screenAt(mid, 14, 360, 300, 180, 150); assert.ok(Math.abs(at.lat - mid.lat) < 1e-9 && Math.abs(at.lng - mid.lng) < 1e-9);
+  const right = screenAt(mid, 14, 360, 300, 360, 150); assert.ok(right.lng > mid.lng && Math.abs(right.lat - mid.lat) < 1e-9);
+});
+test('saved filters: named by their own words, no repeat for the same group, oldest out at the limit, removable, and junk in the store is ignored', () => {
+  assert.equal(filterName({ km: 5, open: true, fuel: 'petrol' }), '5 km · Open now · Petrol'); assert.equal(filterName({}), '');
+  let all = withSaved([], 'near:rental', { km: 5, fuel: 'petrol' }, 1); assert.equal(all.length, 1); assert.equal(all[0].name, '5 km · Petrol');
+  all = withSaved(all, 'near:rental', { fuel: 'petrol', km: 5 }, 2); assert.equal(all.length, 1, 'same choice is kept once');
+  all = withSaved(all, 'near:charge', { km: 5, fuel: 'petrol' }, 3); assert.equal(all.length, 2); assert.equal(all[1].flt.fuel, undefined, 'fuel is not a charger choice, so it is dropped');
+  assert.equal(withSaved(all, 'near:rental', {}, 4).length, 2, 'an empty filter is not saved');
+  for (let k = 1; k <= 10; k++) all = withSaved(all, 'near:food', { km: 2, open: k % 2 === 0, h24: k > 5 }, 10 + k);
+  assert.ok(all.length <= MAX_SAVED_FILTERS); assert.equal(withoutSaved(all, 'near:charge', { km: 5 }).some(s => s.layer === 'near:charge'), false);
+  assert.deepEqual(savedFrom('nonsense'), []); assert.deepEqual(savedFrom(JSON.stringify([{ name: 'x' }, 7, { name: 'ok', layer: 'near:food', flt: { km: 2 }, at: 1 }])).map(s => s.name), ['ok']);
+});
+test('the City view shows the groups, the saved chips and the settings button only behind their switches', () => {
+  const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
+  for (const x of ["useSwitch('mapClusters')", "useSwitch('mapSavedFilters')", 'clustersOn && pins.length >= CLUSTER_FROM', 'savedOn ? savedFor(kept2, layer)', 'permGone ? <Btn', 'Linking.openSettings()']) assert.ok(m.includes(x), x);
+});
+

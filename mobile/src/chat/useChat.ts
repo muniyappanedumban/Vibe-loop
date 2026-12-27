@@ -23,7 +23,7 @@ import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, ensureKeys, lockOwn, openOwn, senderState, Enc } from './e2ee';
 import { packMedia, parseMedia, type SealedFile } from './sealMediaCore';
 import { CHAT_UNKNOWN } from '../lib/sealRule';
-import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, NOT_LOCKED, OLD_PLAIN, outKind, sealBy } from './sealGate';
+import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, NOT_LOCKED, OLD_PLAIN, outKind, sealBy, toMyself } from './sealGate';
 import { lexText } from '../lib/lexicon';
 import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
@@ -70,8 +70,8 @@ export type Conv = { /** a secret chat of two, since when (lib/secretKeep.ts) */
 export type Msg = { /** the server let it go, it is only on this phone (secret chat) */ onPhone?: boolean; wordLink?: { post: string; by: string; url: string }; sealedOnce?: boolean; automatic?: boolean; selfie?: boolean; round?: boolean; keyState?: 'first' | 'changed'; media?: SealedFile[]; forwarded?: boolean; forwardedMany?: boolean; editCount?: number; unverified?: boolean; silent?: boolean; starLabel?: string | null; id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
   /** tok: a LoopVib mood reaction (chatMoodSet), moji stays for older apps; effect: the send effect (chatSendFx) */ reactions: { moji: number; by: string; tok?: string }[]; effect?: string; starred: boolean; pinned: boolean; edited: boolean; deleted: boolean; at: number; expiresAt: number | null; sendAt: number | null;
   poll: { /** one answer is right (quizPolls); `right` comes after my own answer */ quiz?: boolean; right?: number; why?: string; q: string; options: { text: string; votes: number; pic?: string | null }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact' | 'album' | 'mood' | 'photoChain' | 'profile' | 'learn'; id: string; title: string; /** LoopVib's message about a payment: its id in Transactions */ bill?: string; /** a shop order the store accepted */ order?: string; hue: number; gone?: boolean; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
-export type StatusMedia = { url: string; kind: 'image' | 'video'; mime?: string; size?: number; durationSec?: number | null };
-export type Status = { city?: string; canReact?: boolean; canReply?: boolean; pending?: boolean; progress?: number; failed?: string; media?: StatusMedia | null; id: string; by: CUser | string; kind: 'text' | 'mood' | 'photo' | 'video'; text: string; moji: number | null; bg: string | null; audience: string; at: number; expiresAt: number };
+export type StatusMedia = { url: string; kind: 'image' | 'video'; mime?: string; size?: number; durationSec?: number | null; /** the look it is shown with (features.snapFirst) */ lens?: string };
+export type Status = { /** I have opened it (the list only) */ seen?: boolean; city?: string; canReact?: boolean; canReply?: boolean; pending?: boolean; progress?: number; failed?: string; media?: StatusMedia | null; id: string; by: CUser | string; kind: 'text' | 'mood' | 'photo' | 'video'; text: string; moji: number | null; bg: string | null; audience: string; at: number; expiresAt: number };
 export type Town = { id: string; name: string; open: boolean; hue: number; about: string; members: number; role: string | null; channels: { id: string; name: string }[]; board: { id: string; text: string; at: number }[]; invite: string | null;
   rules?: string | null; approval?: boolean; requested?: boolean; pending?: number | null };
 export type TMsg = { id: string; from: CUser | string; text: string; at: number };
@@ -289,10 +289,12 @@ export const chat = {
   async loadFriends() { await take(call<any>('GET', '/friends'), fr => set(s => fresh(s, { friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing, ...got(s, 'friends') }))); },
   async ping(to: string, moji: number, kind: 'wave' | 'heart' | 'ping') { await wrap(call('POST', '/pings', { to, moji, kind })); },
   /** Photo/video Moods upload through the outbox (resumable, survives offline) and then POST /status with attachment {url}. */
-  async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video' | 'voice'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[]; hours?: number }, file?: UploadFile) {
+  async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video' | 'voice'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[]; hours?: number; lens?: string }, file?: UploadFile) {
     if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : body.kind === 'voice' ? 'Voice' : 'Photo'}` }); return; }
     await wrap(call('POST', '/status', body)); await shown(chat.loadStatuses());
   },
+  /** The page before the oldest Mood on the phone (the server gives at most 100 at a time). Returns how many came. */
+  async loadOlderStatuses(): Promise<number> { const have = get().statuses; const at = Math.min(...have.map(s => s.at)); if (!online() || !have.length || !isFinite(at)) return 0; const r = await call<any[]>('GET', `/status?before=${at}`); const ids = new Set(have.map(s => s.id)); const more = normS(r).filter(s => !ids.has(s.id)); if (more.length) set(s => ({ statuses: [...s.statuses, ...more] })); return r.length; },
   async loadStatuses() { if (online()) await take(call<any[]>('GET', '/status'), r => set(s => fresh(s, { statuses: normS(r), ...got(s, 'statuses') }))); },
   /** Photo/video Moods still uploading (outbox) — shown first in the Moods grid with progress. */
   pendingStatuses(): Status[] {
@@ -348,7 +350,7 @@ outGate.locked = async it => {
 };
 outGate.no = it => {
   if (it.body?.lock) { if (!get().convsOf) return askList(); const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return s === true ? null : s === false ? NOT_LOCKED : CHAT_UNKNOWN; }
-  if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) return OLD_PLAIN;   // waited offline while Sealed was switched on
+  if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) { if (!get().convsOf) return askList(); return toMyself(get().convs.find(x => it.path === `/conv/${x.id}/messages`)) ? null : OLD_PLAIN; }   // waited offline while Sealed was switched on; "Message yourself" has nobody to encrypt to: its photos and its waiting words go (mayGoPlain let them in)
   if (it.kind !== 'msg' || it.file || it.body?.enc || !['text', 'viewonce'].includes(outKind(it.body ?? {}))) return null;
   if (!get().convsOf) return askList();   // after a restart: the chat list first, then the queue
   const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return !c || s === false ? null : s === true ? OLD_PLAIN : CHAT_UNKNOWN;

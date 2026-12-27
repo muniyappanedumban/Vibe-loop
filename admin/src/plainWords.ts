@@ -39,6 +39,8 @@ const LABEL: Record<string, string> = {
 };
 const HELP: Record<string, string> = {
   'defaults.travel.routeCards': 'The cards a person can put in a trip story, such as a station board, tickets, photos, weather and tolls. Untick a card to take it away.', 'defaults.travel.routeModes': 'Untick a way of travelling to take it away.',
+  'defaults.travel.routeKinds': 'The kinds of trip story people can make: loop is the loop map of one trip, run is the map of a whole year with the km counting up, months is the line month by month, photos is the line of photo cards, year is the summary card. Tick a kind to offer it. With none ticked, people get the loop map.',
+  'limits.routeLineStops': 'The most stops a travel timeline shows. With more posts than this, they are thinned evenly over the whole time, and the first and the last stay.',
   'defaults.map.markKinds': 'What people may mark on the map: ramps, lit streets, shaded walks, clean toilets, drinking water.',
   'limits.teenQuietFrom': 'At night, people who are not friends cannot message anyone under 18.', 'limits.teenQuietTo': 'When the quiet hours end.',
   'limits.photoUploadMaxMB': 'The largest photo sent straight from the app. The most is 50.', 'limits.videoUploadMaxMB': 'The largest video sent straight from the app. The most is 200. Bigger videos are sent in parts.', 'limits.uploadMaxMB': 'For large files, which are sent in parts. 1,000 MB is 1 GB.',

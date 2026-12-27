@@ -23,7 +23,7 @@ test('team: only the owner touches admins, and nobody changes the owner', () => 
 test('people of unknown age are not listed', () => assert.deepEqual(ageRows({ reach: 100, byAge: { unknown: 30, '25-34': 40, '18-24': '<20' }, note: '' }), [['18-24', '<20'], ['25-34', 40]]));
 test('the parts are on the right pages', () => {
   const p = read('../src/pages.tsx'); assert.match(p, /c\.status === 'rejected' && <AppealBox kind="campaign"/); assert.match(p, /cr\.status === 'rejected' && <AppealBox kind="creative"/); assert.match(p, /<AudienceReport id=\{c\.id\} \/>/);
-  assert.match(read('../src/extra.tsx'), /<MemberRole /); assert.match(read('../src/App.tsx'), /seg\[0\] === 'ab-tests' && abTests\) body = <AbTests \/>/);
+  assert.match(read('../src/extra.tsx'), /<MemberRole /); assert.match(read('../src/workspace.tsx'), /seg\[0\] === 'ab-tests' && abTests\) body = <AbTests \/>/);
 });
 
 test('the app installs page reads the server\'s own field (appInstalls) and never turns a hidden number into 0', async () => {
@@ -37,5 +37,5 @@ test('policy centre, refunds and refused events', () => {
   assert.equal(movedText({ kind: 'adjust', note: 'Invoice corrected' }), 'Corrected by our team'); assert.equal(movedText({ kind: 'adjust', note: 'Gift from Hari Sweets' }), 'Gift of ad credit');
   assert.deepEqual(refusedRows({ total: null, byReason: {} }), []); assert.deepEqual(refusedRows(undefined), []);
   assert.deepEqual(refusedRows({ total: 130, byReason: { duplicate: 50, toString: 80 } }), [['Other', 80], ['Counted already', 50]]);
-  const p = read('../src/pages.tsx'); assert.ok(p.includes('<NotCharged invalid={c.invalid} />') && p.includes('<Fresh of={c} reload={q.reload} />')); assert.match(read('../src/App.tsx'), /'policy' && appeals/);
+  const p = read('../src/pages.tsx'); assert.ok(p.includes('<NotCharged invalid={c.invalid} />') && p.includes('<Fresh of={c} reload={q.reload} />')); assert.match(read('../src/workspace.tsx'), /'policy' && appeals/);
 });

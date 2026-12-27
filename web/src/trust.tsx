@@ -65,6 +65,7 @@ export function TrustcheckPage({ showType, account, pay }: { showType: boolean; 
       <h2>Documents (from your Trust Vault)</h2>
       {vault.data && !vault.data.available && <p className="muted small">Trust Vault is turned off right now, so every document shows as not added.</p>}
       {vault.error && <ErrorBox error={vault.error} retry={vault.reload} />}
+      {needs.error && <ErrorBox error={needs.error} retry={needs.reload} />}{checks.error && <ErrorBox error={checks.error} retry={checks.reload} />}      {/* without the checks the Start button stays off: say why */}
       <div className="table-wrap"><table><thead><tr><th>Document</th><th>Needed</th><th>Status</th></tr></thead><tbody>
         {rows.map(r => { const [t, tone] = STATE_TEXT[r.state]; return <tr key={r.key}><td>{r.name}</td><td>{r.need === 'needed' ? 'Yes' : 'Optional'}</td><td><span className={`pill pill--${tone}`}>{t}</span></td></tr>; })}
       </tbody></table></div>

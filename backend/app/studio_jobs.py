@@ -268,7 +268,7 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
 
 def _out(j: dict) -> dict:
     p = j.get("params") or {}
-    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, **{k: j[k] for k in ("progress", "checks", "madeAt", "note", "cover") if j.get(k) is not None}, **({"project": p.get("project"), "version": p.get("version"), "test": bool(p.get("test"))} if j.get("type") == "project" else {}), "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set")}
+    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, **{k: j[k] for k in ("progress", "checks", "madeAt", "note", "cover") if j.get(k) is not None}, **({"project": p.get("project"), "version": p.get("version"), "test": bool(p.get("test"))} if j.get("type") == "project" else {}), "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set"), **({"more": j["more"]} if j.get("more") else {})}
 
 
 @router.get("/studio/jobs")
@@ -333,6 +333,7 @@ def run_once(db: Session, limit: int = 4, lane: Literal["films", "voice"] | None
     from .ai_stop import stopped
     if stopped(db): return 0
     from .studio_desk import waits
+    from . import studio_ffmpeg as SF; SF.sync(db)      # the engine path staff set, the same on every server
     _requeue_lost(db)
     if waits(db, lane): return 0      # staff stopped it, or the server is busy or nearly full: what waits stays in its place
     rows = db.scalars(select(M.KV).where(*_where("status", "queued"), *_lane(lane), _others()).order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
@@ -378,7 +379,9 @@ def health(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     since = M.now_ms() - 86_400_000; by: dict = {}
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, kv_ms("at") > since).limit(20000)):
         by[r.value.get("status")] = by.get(r.value.get("status"), 0) + 1
-    return {"engine": ENGINE["name"], "last24h": by, "maxSec": MAX_SEC, "qualities": QUALITIES}
+    from . import studio_ffmpeg as SF
+    ok, why = SF.answers(b := SF.binary())
+    return {"engine": ENGINE["name"], "last24h": by, "maxSec": MAX_SEC, "qualities": QUALITIES, "path": b, "answers": ok, "why": None if ok else why}
 
 
 @router.get("/business/studio-creatives")

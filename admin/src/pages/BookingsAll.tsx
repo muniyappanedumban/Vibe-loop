@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api, downloadCsv, useApi } from '../api';
+import { CateringDesk } from './CateringDesk';
 
 type Who = { person: string; name: string } | string | null;
 type Row = { kind: string; kindName: string; id: string; number: string; wordName: string; person: Who; store: { id: string; name: string } | null; driver: Who; at: number; begins: number; amount: number | null; place: string | null; zone: string | null };
@@ -12,7 +13,7 @@ type Num = { groups: { name: string; items: { name: string; value: number | null
 type One = Row & { steps: { word: string; at: number }[]; links: { name: string; href: string }[]; payment?: { status: string; amount: number }; back?: { id: string; amount: number; status: string; at: number }[] };
 const DESKS: [string, string][] = [['Restaurants and stores', '#/shop?desk=sellers'], ['Orders', '#/shop?desk=orders'], ['Visits', '#/shop?desk=home-visits'], ['Lifts and parcels', '#/shop?desk=lift-now'], ['Drivers', '#/shop?desk=drivers'], ['Vehicles', '#/shop?desk=lift-vehicles'],
   ['Dispatch', '#/shopdispatch'], ['Plans', '#/shop?desk=plans'], ['Lift prices', '#/shop?desk=lift-prices'], ['Zones', '#/zones'], ['Offers', '#/shop?desk=offers'], ['Banners', '#/shop?desk=banner-waiting'], ['Payments collected', '#/shop?desk=collected'], ['Cash to pay back', '#/shop?desk=cash-back'],
-  ['Money to stores', '#/shop?desk=to-stores'], ['Reports', '#/shop?desk=reports'], ['Travel', '#/travel'], ['History', '#/shop?desk=history']];
+  ['Money to stores', '#/shop?desk=to-stores'], ['Reports', '#/shop?desk=reports'], ['Travel', '#/travel'], ['History', '#/shop?desk=history'], ['Catering & Events', '#/bookall?cat=overview']];
 const rs = (n: number | null) => n == null ? 'Not set' : `₹${(n / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 const when = (n: number) => new Date(n).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const name = (w: Who) => w == null ? '' : typeof w === 'string' ? w : w.name;
@@ -54,6 +55,7 @@ export function BookingsAll() {
       <div className="row mt">{after ? <button className="btn sm ghost" onClick={() => setAfter(Math.max(0, after - 50))}>Before</button> : null}{d.next != null ? <button className="btn sm ghost" onClick={() => setAfter(d.next!)}>More</button> : null}</div>
     </Card>; }}</Gate>
     <TellPeople key={qs} qs={qs} />
+    <CateringDesk />
     {open ? <Gate rs={[o]}>{() => { const x = o.data!; return <Card title={`${x.kindName} ${x.number}`}>
       <p>{x.wordName}{x.payment ? `. Payment: ${x.payment.status}, ${rs(x.payment.amount)}` : ''}</p>{x.back?.map(b => <p key={b.id} className="small">Money back {rs(b.amount)}: {b.status}, {when(b.at)}</p>)}
       <ol className="small">{x.steps.map((s, i) => <li key={i}>{s.word}, {when(s.at)}</li>)}</ol>

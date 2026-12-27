@@ -1,6 +1,7 @@
 /* Zone heat (vibeloop6, 20 Dec; switch zoneHeat OFF): Lift, parcel and delivery counts by zone for the last hour, day or week, and
    suggestions where asks go unmet. Small counts show as "few"; delivery people are counted by their own work place, never where they are.
    GET /admin/heat, /admin/heat/kinds, /admin/heat/balance. Hidden while the switch is off (the server answers 404). */
+import { Off } from '../TurnOn';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi } from '../api';
@@ -16,7 +17,7 @@ export function ZoneHeat() {
   const ks = useApi<{ id: string; name: string }[]>('/admin/heat/kinds');
   const h = useApi<Heat>(ks.data ? `/admin/heat?kind=${kind}&span=${span}` : null);
   const b = useApi<{ suggestions: Tip[]; note: string }>(ks.data ? '/admin/heat/balance' : null);
-  if (!ks.data) return null;
+  if (!ks.data) return ks.error ? <Off r={ks} /> : <p className="muted" role="status">Loading…</p>;
   const top = Math.max(1, ...(h.data?.cells ?? []).map(c => c.count ?? 0));
   return <div className="grid g2-1">
     <Card title="Zone heat" extra={h.data ? <span className="small muted">As of {new Date(h.data.asOf).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} IST</span> : null}>

@@ -55,6 +55,8 @@ PEOPLE = re.compile(r"^(?:find|search(?:\sfor)?|look\sfor|add)\s(?:new\s|my\s|so
 
 from .engines27 import NAV as _LIVE  # noqa: E402
 NAV.update({k: v for k, v in _LIVE.items() if k not in NAV})      # the live engines (LoopVib15): each opens only while its switch is on
+from .me3d_keys import KEY as _M3K, WORDS as _M3W  # noqa: E402
+NAV.update({w: ("Engines", "My 3D person", _M3K, {"kind": _M3K}) for w in _M3W[_M3K] if w not in NAV})      # my 3D person (owner 27 Dec), OFF
 from .avatar_keys import NAV as _MINE  # noqa: E402
 NAV.update(_MINE)
 from .avatar_use_keys import NAV as _WITH  # noqa: E402

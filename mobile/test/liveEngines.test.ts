@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { clipSecs, forPage, heard, ownOf, pageAddress, readable, startValues, tell, TYPED } from '../src/lib/liveEngines'; import { LIVE } from '../src/lib/liveEngines.data'; import { monthsOf, photosOf, weekOf } from '../src/lib/liveReal';
+import { clipSecs, DRAWN_PEOPLE, forPage, heard, MAY_PHOTO, ownOf, pageAddress, readable, startValues, tell, TYPED, WORDS_ONLY } from '../src/lib/liveEngines'; import { LIVE } from '../src/lib/liveEngines.data'; import { monthsOf, photosOf, weekOf } from '../src/lib/liveReal';
 test('the admin\'s value counts only inside its limits; the page gets its own numbers', () => {
   assert.deepEqual(startValues('portalWindow', undefined), { to: 'Lake', r: 92 });
   assert.deepEqual(startValues('portalWindow', { portalTo: 'Loft', portalSize: 500 }), { to: 'Loft', r: 92 });
@@ -51,4 +51,13 @@ test('the film page: Closer and Whole film stand on the dark table with a ground
 test('a value kept in tenths is read as a clock or as seconds', () => {
   assert.equal(readable('keyHour', 186), '18:36'); assert.equal(readable('dreamHour', 50), '5:00'); assert.equal(readable('touchSecs', 36), '3.6'); assert.equal(readable('globeSway', 36), undefined); assert.equal(readable('keyHour', undefined), undefined);
   for (const f of ['roadWords', 'cityWords']) assert.doesNotMatch(readFileSync(new URL(`../src/components/engines/live27/${f}.ts`, import.meta.url), 'utf8'), /in tenths|Tenths of/);
+});
+
+test('an engine that draws people without a photo says so', () => {
+  for (const k of DRAWN_PEOPLE) assert.ok(WORDS_ONLY.includes(k) || MAY_PHOTO.includes(k), k + ' is a photo engine and says "example" already');
+  const js = ['g_crowd', 'g_craft'].map(f => readFileSync(new URL('../../backend/app/assets/live/' + f + '.js', import.meta.url), 'utf8')).join('');
+  for (const [k, id] of [['frontRow', 'front'], ['foleyPads', 'foley'], ['thirdUmpire', 'umpire'], ['nextBall', 'nextball'], ['crowdLights', 'stadium']] as const) {
+    const m = js.match(new RegExp("E\\('" + id + "',.*?\\],\\[([^\\]]*)\\]", 's')); assert.ok(m, k + ' drawing not found');
+    assert.match(m![1], /'(p_|s_crowd|l_)/, k + ' draws a person');
+  }
 });

@@ -7,6 +7,7 @@ Voice room: a group's owner or admins mark the group's audio call as a standing 
 Stage: on a group call, the host turns the stage on. Then only speakers (the host and up to MAX_SPEAKERS people the host invites) may send
   sound, video or screen; everyone else listens (their SFU token can publish nothing). Listeners ask with the existing raised hand."""
 from fastapi import APIRouter, Body, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .config_resolver import BASE, resolve
 from .db import get_db
@@ -38,6 +39,22 @@ def stage_perms(d: dict, uid: str, p: dict) -> dict:
     return p
 
 
+def faces(db: Session, call, viewer: M.User, most: int = 8) -> dict:
+    """Who is in the talk room now, told before entering. The callers ask first that `viewer` is in the group. This is shown outside the chat (the club's page), so the rule of
+    leaving.py holds: blocked either way, suspended, erased or waiting for erasure is neither named nor counted. A private account is named, as in the group's own list of
+    members; the picture is the one its owner shows in Hush, and none when they hide it from this viewer (never their Glow picture instead)."""
+    from .group_calls import _live, blocked_with
+    from .group_call_rooms import is_host
+    from .leaving import gone_for
+    from .v2common import avatar_for, photo_visible
+    ids = [p["id"] for p in _live(call)] if call else []
+    if not ids: return {"n": 0, "ids": [], "people": []}
+    no = blocked_with(db, viewer.id, ids); by = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
+    ps = [by[i] for i in ids if i in by and i not in no and not gone_for(viewer, by[i])]
+    return {"n": len(ps), "ids": [x.id for x in ps], "people": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": None if x.avatar_chat and not photo_visible(x) else avatar_for(x, "chat"),
+                                                              "host": is_host(db, call, x.id)} for x in ps[:most]]}
+
+
 @router.put("/conv/{cid}/voice-room")
 def put_room(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u, "voiceRooms"): raise HTTPException(403, "Voice rooms are turned off")
@@ -50,9 +67,9 @@ def put_room(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 @router.get("/conv/{cid}/voice-room")
 def get_room(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_groups import group
-    from .group_calls import active_for, _live
-    c = group(db, cid, u); call = active_for(db, c.id) if standing(db, c) else None
-    return {"voiceRoom": standing(db, c), "callId": call.id if call else None, "inRoom": [p["id"] for p in _live(call)] if call else []}
+    from .group_calls import active_for
+    c = group(db, cid, u); on = standing(db, c); call = active_for(db, c.id) if on else None; f = faces(db, call, u)
+    return {"voiceRoom": on, "callId": call.id if call else None, "inRoom": f["ids"], "people": f["people"]}
 
 
 def _host_call(db: Session, cid: str, u: M.User):

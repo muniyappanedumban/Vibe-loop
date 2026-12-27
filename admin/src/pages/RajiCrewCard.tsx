@@ -34,9 +34,9 @@ export default function RajiCrewCard() {
     {d.added.map((s, i) => <div key={s.id ?? i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span>{s.name}: {s.steps.map(x => `${x.do} ${x.arg}`).join(' → ')}</span>
       <button type="button" className="btn sm" onClick={() => setD({ ...d, added: d.added.filter((_, j) => j !== i) })}>Remove</button></div>)}
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-      <input placeholder="Skill name" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
-      <select value={act} onChange={e => setAct(e.target.value)}>{ACTS.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
-      <input placeholder="What, e.g. bakery in Salem" value={arg} maxLength={200} onChange={e => setArg(e.target.value)} />
+      <input aria-label="Skill name" placeholder="Skill name" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
+      <select aria-label="Action" value={act} onChange={e => setAct(e.target.value)}>{ACTS.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
+      <input aria-label="What, e.g. bakery in Salem" placeholder="What, e.g. bakery in Salem" value={arg} maxLength={200} onChange={e => setArg(e.target.value)} />
       <button type="button" className="btn sm" disabled={name.trim().length < 2} onClick={() => { setD({ ...d, added: [...d.added, { name: name.trim(), steps: [{ do: act, arg }] }] }); setName(''); setArg(''); }}>Add</button>
     </div>
     <div style={{ marginTop: 12 }}><button type="button" className="btn" disabled={busy} onClick={() => save(d)}>Save</button></div>

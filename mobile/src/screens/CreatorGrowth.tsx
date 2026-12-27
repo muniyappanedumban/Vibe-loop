@@ -8,7 +8,7 @@ import { t as $t } from '../lib/config';
 import { nextStep } from '../lib/nextStep';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { StatStrip, Screen, Header, Card, Row, Btn, Chip, LoadState } from '../components/UI';
+import { StatStrip, Screen, Header, Card, Row, Btn, Chip, LoadState, Tag } from '../components/UI';
 import { OffNote } from '../components/OffNote';
 import { C, T, S } from '../theme/tokens';
 import { useNavigation } from '@react-navigation/native';
@@ -16,6 +16,7 @@ import { call, online, useSession } from '../lib/api';
 import { IN_STATES } from '../lib/india';
 import { useConfig } from '../lib/config';
 import { OpeningCard, stayedLabel, type OpeningResult } from '../components/OpeningCard';
+import { SectionCertificate, useGuideDone } from './GuideDone';
 import { visibleSections, sectionOn, WINDOWS, showCount, sameAge, more, type WinRow, type Win } from '../lib/creatorGrowth';
 const useMode = (route: any): 'hush' | 'glow' => (route?.params?.mode === 'hush' ? 'hush' : 'glow');
 // Two plain selectors: a selector that builds a new object each time re-renders forever (React #185 on Creator Growth and Guides).
@@ -38,13 +39,14 @@ export function CreatorGrowth({ navigation, route }: any) {
 export function GuideList({ navigation, route }: any) {
   const mode = useMode(route); const section = String(route?.params?.section ?? 'learningCentre'); const cfg = useCfg();
   const key = ({ growth: 'learningCentre', video: 'videoGuide', captions: 'captionGuide', algorithm: 'algorithmGuide', ads: 'adsGuide' } as Record<string, string>)[section] ?? 'learningCentre';
-  const on = sectionOn(cfg, mode, key); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState('');
+  const on = sectionOn(cfg, mode, key); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState(''); const marks = useGuideDone(mode);
   const load = () => { if (!on || !online()) return; setErr(''); call<any>('GET', `/learn/guides?module=${mode}&section=${section}`).then(r => setItems(r?.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }; useEffect(load, [on, mode, section]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.guides", "Guides")} of={['creatorGrowth', key]} />;
   return <Screen><View testID="guide-list"><Header title={$t("app.screens.CreatorGrowth.guides", "Guides")} sub={$t("app.screens.CreatorGrowth.written_by_the_vibeloop_team", "Written by the LoopVib team")} />
     {err ? <LoadState err={err} onRetry={load} /> : null}
     {items && !items.length ? <LoadState empty={$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")} /> : null}
-    {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text><Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
+    <SectionCertificate section={marks.d?.sections.find(s => s.key === key)} mode={mode} />
+    {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text>{marks.d && i.slug in marks.d.done ? <Tag label={$t('app.screens.GuideDone.done_tag', 'Finished')} color={C.ink} bg={C.lime} /> : null}<Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
   </View></Screen>;
 }
 

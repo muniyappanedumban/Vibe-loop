@@ -1,12 +1,14 @@
-/* The new filter list of 26 Dec (backend/app/filter_catalog.py, features.trueFilters and artFilters, OFF), shown on top of the Filter manager: 62 colour looks and
-   30 photo filters in one table. Each has on/off, premium, order, the strength it starts with and, for a photo filter, its own control; groups go on or off too. */
+/* The new filter list of 26 Dec (backend/app/filter_catalog.py, features.trueFilters and artFilters, OFF), shown on top of the Filter manager: 74 colour looks and
+   44 photo filters in one table. Each has a swatch, on/off, premium, order, the strength it starts with and, for a photo filter, its own control; groups go on or off
+   too, each with its words and counts (27 Dec). The Frames group is in no list since 27 Dec; old posts still show theirs. */
 import { useEffect, useState } from 'react';
 import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
 import { BulkPanel } from './BulkPanel';
 import { SavedFilterBar } from './SavedFilterBar';
+import { groupNotes, swatchStyle } from '../looksTable';
 
-export type Look = { id: string; name: string; cat: string; source: 'look' | 'art'; kind: string; on: boolean; premium: boolean; order: number; catOn: boolean; amt: number; v?: number; does?: string; own?: { label: string; min: number; max: number; step: number } };
+export type Look = { id: string; name: string; cat: string; source: 'look' | 'art'; kind: string; css?: string; wash?: string; on: boolean; premium: boolean; order: number; catOn: boolean; amt: number; v?: number; does?: string; own?: { label: string; min: number; max: number; step: number } };
 export type Cat = { name: string; on: boolean };
 export type LookPatch = { items?: Record<string, { on?: boolean; premium?: boolean; order?: number; amt?: number; v?: number }>; lookCats?: Record<string, boolean> };
 
@@ -28,15 +30,17 @@ export function NewFilters({ looks, cats, busy, save, put }: { looks: Look[]; ca
   return <Card title={`New filters: ${on} of ${looks.length} on`}>
     <p style={{ opacity: 0.75 }}>Colour looks lie over a photo or video. Photo filters make a new photo on the phone. How strong they may all be, the grain, the dark edges and the swipe are in User app settings, under Filters.</p>
     <SwitchHere k={'trueFilters'} /> <SwitchHere k={'artFilters'} />
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, margin: '10px 0' }}>{cats.map(c => <label key={c.name} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Toggle on={c.on} disabled={busy} label={`Group ${c.name}`} onClick={() => save({ lookCats: { [c.name]: !c.on } })} />{c.name}</label>)}</div>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8, margin: '10px 0' }}>{groupNotes(looks, cats).map(c => <label key={c.name} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', opacity: c.on ? 1 : 0.6 }}><Toggle on={c.on} disabled={busy} label={`Group ${c.name}`} onClick={() => save({ lookCats: { [c.name]: !c.on } })} /><span><b>{c.name}</b> <small style={{ opacity: 0.7 }}>{c.onCount} of {c.count} on</small>{c.words ? <><br /><small style={{ opacity: 0.75 }}>{c.words}</small></> : null}</span></label>)}</div>
+    <p style={{ opacity: 0.6, fontSize: 13, margin: '0 0 8px' }}>The Frames group was taken out of every list on 27 Dec; posts made with a frame still show it.</p>
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
       <input aria-label="Search new filters" placeholder="Search name, group or id" value={q} onChange={e => setQ(e.target.value)} />
       <select aria-label="Group" value={cat} onChange={e => setCat(e.target.value)}><option value="all">All groups</option>{cats.map(c => <option key={c.name}>{c.name}</option>)}</select>
       <button disabled={busy || !rows.length} onClick={() => setMany(true)}>Turn these {rows.length} on</button><button disabled={busy || !rows.length} onClick={() => setMany(false)}>Turn these {rows.length} off</button></div>
     {many === null ? null : <BulkPanel verb={many ? 'Turn on:' : 'Turn off:'} rows={rows.map(x => ({ id: x.id, label: x.name, note: x.cat, no: x.on === many ? (many ? 'on already' : 'off already') : null }))} send={all(many)} onClose={() => setMany(null)} />}
     <SavedFilterBar table="new-filters" f={{ cat: [cat, setCat, 'all'], q: [q, setQ] }} />
-    {rows.length ? <table data-sort="off"><thead><tr><th>Name</th><th>Group</th><th>For</th><th>On</th><th>Premium</th><th>Starts at (%)</th><th>Own control</th><th>Order</th></tr></thead>
+    {rows.length ? <table data-sort="off"><thead><tr><th>Look</th><th>Name</th><th>Group</th><th>For</th><th>On</th><th>Premium</th><th>Starts at (%)</th><th>Own control</th><th>Order</th></tr></thead>
       <tbody>{rows.map((x, i) => <tr key={x.id} style={{ opacity: x.catOn ? 1 : 0.5 }}>
+        <td>{x.source === 'look' ? (() => { const w = swatchStyle(x.css ?? 'none', x.wash ?? ''); return <span role="img" aria-label={`${x.name} sample`} style={w.base}>{w.over ? <span style={w.over} /> : null}</span>; })() : <span className="muted small" title={x.does}>photo</span>}</td>
         <td title={x.does}>{x.name}</td><td>{x.cat}</td><td>{x.kind === 'both' ? 'Photo and video' : 'Photo'}</td>
         <td><Toggle on={x.on} disabled={busy} label={`${x.name} on`} onClick={() => save({ items: { [x.id]: { on: !x.on } } })} /></td>
         <td><Toggle on={x.premium} disabled={busy} label={`${x.name} premium`} onClick={() => save({ items: { [x.id]: { premium: !x.premium } } })} /></td>

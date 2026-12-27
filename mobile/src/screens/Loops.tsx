@@ -29,6 +29,7 @@ import { ago, HOUR } from '../lib/util';
 import { call, online, useSession } from '../lib/api';
 import { SyncEmpty } from '../components/SyncEmpty';
 import { must } from '../lib/sync';
+import { isJoined, orderLoops } from '../lib/loopsList';
 import { InviteSupporters, LoopSupport } from './CreatorSales';
 import { LoopWhyCard } from '../components/VoiceBits';
 import { LoopVsPrevious } from '../components/LoopVsPrevious';
@@ -41,9 +42,9 @@ const STATUS: Record<string, { label: string; color: string; bg: string }> = {
 
 export function LoopsScreen({ navigation }: any) {
   const narrow = useWindowDimensions().width < 360; // small phones: slimmer cover + ring so the title keeps room
-  const extras = useLoopExtras(); const loops = useStore(s => s.loops); const battlesOn = useConfig(s => (s.cfg as any)?.features?.loopBattles === true);
+  const extras = useLoopExtras(); const loops = useStore(s => s.loops); const battlesOn = useConfig(s => (s.cfg as any)?.features?.loopBattles === true); const me = useSession(x => x.activeId);
   const [f, setF] = useState<'all' | 'testing' | 'released' | 'archived'>('all');
-  const list = loops.filter(l => f === 'all' || l.status === f);
+  const list = orderLoops(loops, me).filter(l => f === 'all' || l.status === f);
   return (
     <Screen>
       <Header title={$t("app.screens.Loops.loop_lab", "Loop Lab")} sub={$t("app.screens.Loops.private_test_groups_real_people_only", "Private test groups · real people only")} right={<IconBtn name="plus" label={$t("app.screens.Loops.new_loop", "New Loop")} onPress={() => navigation.navigate('NewLoop')} />} />
@@ -60,7 +61,7 @@ export function LoopsScreen({ navigation }: any) {
             <Card key={l.id} onPress={() => navigation.navigate(l.status === 'archived' ? 'Archive' : 'LoopDetail', { id: l.id })} style={{ flexDirection: 'row', gap: 14, padding: vsp(12) }}>
               <Thumb hue={l.drafts[0].hue} w={narrow ? 64 : 86} h={narrow ? 96 : 118} radius={16} />
               <View style={{ flex: 1, paddingVertical: vsp(4) }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}><Tag label={m.label} color={m.color} bg={m.bg} />{l.demo ? <DemoTag /> : null}</View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}><Tag label={m.label} color={m.color} bg={m.bg} />{isJoined(l, me) ? <Tag label={$t('app.screens.Loops.joined', 'JOINED')} color={C.inkSoft} bg={skyTint('#ECE9F5')} /> : null}{l.demo ? <DemoTag /> : null}</View>
                 <Text style={[T.h3, { marginTop: 8 }]} numberOfLines={2}>{l.title}</Text>
                 <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} {$t("app.screens.Loops.members", "members ·")} {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -135,11 +136,11 @@ const LOOP_STAGES: [string, string][] = [['testing', 'Testing'], ['released', 'R
 export function LoopDetail({ navigation, route }: any) {
   const id = route?.params?.id ?? 'l1';
   const st = useStore();
-  const l = st.loops.find(x => x.id === id); const [inviting, setInviting] = useState(false);
+  const l = st.loops.find(x => x.id === id); const [inviting, setInviting] = useState(false); const me = useSession(x => x.activeId);
   const [ver, setVer] = useState<'A' | 'B' | undefined>(undefined);
   const [note, setNote] = useState('');
   const { toast, show } = useToast(); const extras = useLoopExtras(); const stagesOn = useConfig(c => (c.cfg.features as any).loopStagePill === true);   // OFF
-  if (!l) return online() ? <FanReact navigation={navigation} route={route} /> : <Screen><Header title={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;   // one I'm a member of isn't in my own list
+  if (!l || isJoined(l, me)) return online() ? <FanReact navigation={navigation} route={route} /> : <Screen><Header title={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;   // a Loop I joined: the member's page, not the maker's
   const sc = loopScore(l, ver); const b = breakdown(l, ver); const h = loopHealth(l); const sen = sentiment(l);
   const left = Math.max(0, l.openedAt + l.windowHours * HOUR - Date.now());
   const recent = newestFirst(l.reactions.filter(r => !ver || r.version === ver));

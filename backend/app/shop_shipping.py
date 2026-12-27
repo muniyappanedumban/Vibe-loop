@@ -17,6 +17,7 @@ from .db import get_db
 from . import models as M
 from .india_types import INAddress
 from .security import current_user, audit
+from .ratelimit import write_limit
 
 router = APIRouter()
 KYC_KINDS = ("pan", "gstin", "udyam", "business_reg")
@@ -70,7 +71,7 @@ class AddressIn(BaseModel):
 
 
 @router.put("/biz-orders/{oid}/address")
-def set_address(oid: str, b: AddressIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def set_address(oid: str, b: AddressIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     _on(db, u); r = _order(db, u, oid); v = dict(r.value)
     if u.id != v["buyer"]: raise HTTPException(403, "Only the buyer adds the delivery address")
     if v["status"] not in (("new",) if settings(db)["addressChangeUntil"] == "new" else ("new", "accepted")) or (v.get("delivery") or {}).get("state") in ("shipped", "received"): raise HTTPException(409, "It's too late to change the address")
@@ -84,7 +85,7 @@ class ShippedIn(BaseModel):
 
 
 @router.post("/biz-orders/{oid}/shipped")
-def shipped(oid: str, b: ShippedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def shipped(oid: str, b: ShippedIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     _on(db, u); r = _order(db, u, oid); v = dict(r.value)
     if u.id != v["shop"]: raise HTTPException(403, "Only the shop marks an order shipped")
     if not seller_kyc(db, u.id): raise HTTPException(403, "Verify your business first: add your PAN, GSTIN or Udyam in Trust")
@@ -100,7 +101,7 @@ def shipped(oid: str, b: ShippedIn, u: M.User = Depends(current_user), db: Sessi
 
 
 @router.post("/biz-orders/{oid}/received")
-def received(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def received(oid: str, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     _on(db, u); r = _order(db, u, oid); v = dict(r.value)
     if u.id != v["buyer"]: raise HTTPException(403, "Only the buyer says it arrived")
     d = dict(v.get("delivery") or {})

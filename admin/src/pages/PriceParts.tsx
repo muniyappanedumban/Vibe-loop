@@ -50,9 +50,9 @@ export function SlabEditor({ value: s, onChange: set }: { value: Slab; onChange:
         <table className="tbl small"><thead><tr><th>From</th><th>To (blank = and up)</th><th>Unit ₹</th><th /></tr></thead><tbody>
           {tiers.map((t, i) => <tr key={i}>
             <td>{t.from}</td>
-            <td><input type="number" min={t.from} value={t.to ?? ''} onChange={e => { const to = e.target.value === '' ? null : Math.round(Number(e.target.value));
+            <td><input type="number" min={t.from} aria-label="Up to" value={t.to ?? ''} onChange={e => { const to = e.target.value === '' ? null : Math.round(Number(e.target.value));
               const next = tiers.map((x, j) => j === i ? { ...x, to } : j === i + 1 && to != null ? { ...x, from: to + 1 } : x); set({ ...s, tiers: next }); }} style={{ width: 90 }} /></td>
-            <td><input type="number" min={0} step={0.01} value={t.unit / 100} onChange={e => setTier(i, { unit: toP(e.target.value) })} style={{ width: 90 }} /></td>
+            <td><input type="number" min={0} step={0.01} aria-label="Price per unit" value={t.unit / 100} onChange={e => setTier(i, { unit: toP(e.target.value) })} style={{ width: 90 }} /></td>
             <td>{tiers.length > 1 && i === tiers.length - 1 ? <button className="btn sm ghost" onClick={() => set({ ...s, tiers: tiers.slice(0, -1).map((x, j, a) => j === a.length - 1 ? { ...x, to: null } : x) })}>Remove</button> : null}</td>
           </tr>)}
         </tbody></table>
@@ -61,8 +61,8 @@ export function SlabEditor({ value: s, onChange: set }: { value: Slab; onChange:
         <p className="muted small">{s.type === 'graduated' ? 'Each tier is priced at its own rate.' : 'The whole quantity is priced at the rate of the tier it falls in.'} Tiers start at 1 with no gaps; only the last is open-ended.</p>
       </> : null}
       {s.type === 'pct_cap' ? <>{num('Percent (basis points, 100 = 1%)', s.bps, n => set({ ...s, bps: n }), false)}{num('Minimum ₹', s.min, n => set({ ...s, min: n }))}{num('Cap ₹', s.cap, n => set({ ...s, cap: n }))}</> : null}
-      {s.type === 'package' ? <>{(s.packs ?? []).map((p, i) => <div className="row small" key={i}>Pack of <input type="number" min={1} value={p.qty} style={{ width: 70 }} onChange={e => set({ ...s, packs: s.packs!.map((x, j) => j === i ? { ...x, qty: Math.round(Number(e.target.value)) } : x) })} />
-        for ₹<input type="number" min={0} step={0.01} value={p.amount / 100} style={{ width: 90 }} onChange={e => set({ ...s, packs: s.packs!.map((x, j) => j === i ? { ...x, amount: toP(e.target.value) } : x) })} /></div>)}
+      {s.type === 'package' ? <>{(s.packs ?? []).map((p, i) => <div className="row small" key={i}>Pack of <input type="number" min={1} aria-label="Pack size" value={p.qty} style={{ width: 70 }} onChange={e => set({ ...s, packs: s.packs!.map((x, j) => j === i ? { ...x, qty: Math.round(Number(e.target.value)) } : x) })} />
+        for ₹<input type="number" min={0} step={0.01} aria-label="Pack price" value={p.amount / 100} style={{ width: 90 }} onChange={e => set({ ...s, packs: s.packs!.map((x, j) => j === i ? { ...x, amount: toP(e.target.value) } : x) })} /></div>)}
         <button className="btn sm ghost" onClick={() => set({ ...s, packs: [...(s.packs ?? []), { qty: 50, amount: 900 }] })}>Add pack</button></> : null}
       {s.type === 'free' ? <>{num('Free units', s.free, n => set({ ...s, free: n }), false)}<p className="small">Then:</p>
         <SlabEditor value={s.then ?? { type: 'per_unit', unit: 500 }} onChange={t => set({ ...s, then: t.type === 'free' ? s.then : t })} /></> : null}

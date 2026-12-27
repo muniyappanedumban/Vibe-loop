@@ -28,7 +28,7 @@ export function ProductTags({ postId, count, navigation, dark, by, onOpen }: { o
     if (!items) { try { setItems((await call<{ products: TagProduct[] }>('GET', `/posts/${postId}/products`)).products); } catch { setItems([]); } }
   };
   const open1 = async (p: TagProduct) => {
-    if (p.shop) { try { await call('POST', `/posts/${postId}/products/${p.id}/open`); navigation.navigate('ShopProduct', { id: p.id }); } catch (e: any) { if (e?.status === 404) setItems(x => (x ?? []).filter(y => y.id !== p.id)); } return; }      // sold out or closed meanwhile: it goes from the list
+    if (p.shop) { try { await call('POST', `/posts/${postId}/products/${p.id}/open`); navigation.navigate('ShopProduct', { id: p.id, door: 'post' }); } catch (e: any) { if (e?.status === 404) setItems(x => (x ?? []).filter(y => y.id !== p.id)); } return; }      // sold out or closed meanwhile: it goes from the list
     if ((p as any).orderInChat) navigation.navigate('BizShop', { id: p.creatorId }); else navigation.navigate('ProductView', { id: p.id, product: p });
   };
   const earns = creators && !!by && !by.mine && !!items?.some(p => p.shop && p.creatorId !== by.id);

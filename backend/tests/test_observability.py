@@ -53,3 +53,10 @@ def test_hiding_addresses_stays_fast_on_a_long_text_without_one():
     for said in ("write to first.last+tag@mail.example.co.in now", "a" * 64 + "@example.com"):
         assert "@" not in _scrub(said) and "example" not in _scrub(said) and "@" not in O.scrub(said, 500)
     assert _scrub("meet @riya at 5") == "meet @riya at 5"
+
+
+def test_error_reports_are_counted_per_phone_not_only_per_address(client):
+    """Many phones share one address on mobile networks (27 Dec): each phone has its own count of 30; the address alone keeps the old one."""
+    say = lambda dev: client.post("/client-errors", headers={"x-device-id": dev} if dev else {}, json={"source": "mobile", "message": "x", "platform": "android"}).status_code
+    assert [say("a") for _ in range(30)] == [200] * 30 and say("a") == 429 and say("b") == 200
+    assert [say("") for _ in range(30)] == [200] * 30 and say("") == 429

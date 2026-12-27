@@ -12,7 +12,7 @@ import { showUrl } from '../lib/showUrl';
 import { uploadMedia } from '../lib/uploads';
 import { useSkyline } from '../theme/skylineHooks';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Chip } from './UI';
+import { Btn, Chip, LoadState } from './UI';
 import { Icon, type IconName } from './Icon';
 import { EditedMedia } from './EditedMedia';
 import { useCovered } from './VaultGate';
@@ -44,10 +44,11 @@ export function MagicScreen({ file, tools, use, onUse, onAddAll, onClose }: { fi
   const [strokes, setStrokes] = useState<Stroke[]>([]); const [boxes, setBoxes] = useState<(Box & { off?: boolean })[]>([]); const [brush, setBrush] = useState(0.06);
   const [own, setOwn] = useState(false); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [ask, setAsk] = useState<{ text: string; go: () => void } | null>(null);
   const [sizes, setSizes] = useState<string[]>(['1:1', '9:16']); const [fill, setFill] = useState<'blur' | 'crop' | 'colour'>('blur'); const [made, setMade] = useState<File[]>([]);
-  const [looks, setLooks] = useState<{ id: string; label: string }[]>([]); const [looked, setLooked] = useState(false);
+  const [looks, setLooks] = useState<{ id: string; label: string }[] | null>(null); const [looksErr, setLooksErr] = useState<string | null>(null); const [looked, setLooked] = useState(false);      // null: still coming
   const [ar, setAr] = useState(file.width && file.height ? file.width / file.height : 1); const live = useRef(true); useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   useEffect(() => { if (now.width && now.height) setAr(now.width / now.height); else if (!video) Image.getSize(now.uri, (w, h) => { if (live.current && w && h) setAr(w / h); }, () => {}); }, [now.uri]);
-  useEffect(() => { if (tool === 'filters' && !looks.length) call<any[]>('GET', '/media/magic/filters').then(l => live.current && setLooks(l)).catch(() => {}); }, [tool]);
+  const loadLooks = () => { setLooksErr(null); call<any[]>('GET', '/media/magic/filters').then(l => live.current && setLooks(l)).catch(e => live.current && setLooksErr(e?.message ?? $t('app.components.MagicEdit.looks_failed', "The looks didn't load"))); };
+  useEffect(() => { if (tool === 'filters' && !looks?.length) loadLooks(); }, [tool]);
   const pick = (t: ToolId) => { setTool(t); setStrokes([]); setBoxes([]); setMsg(''); setAsk(null); setMade([]); setLooked(false); };
 
   // painting (a photo's eraser) or drawing a box (words, marks, videos)
@@ -120,7 +121,9 @@ export function MagicScreen({ file, tools, use, onUse, onAddAll, onClose }: { fi
           {made.length ? <><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.md }}>{made.map(m => <Pressable key={m.url} onPress={() => onUse(m)} accessibilityRole="button" accessibilityLabel={`${$t('app.components.MagicEdit.use_it', 'Use it')} ${m.name}`} style={{ alignItems: 'center', gap: 4 }}>
             {m.kind === 'image' ? <Image source={{ uri: m.uri }} style={{ height: 120, width: 120 * ((m.width ?? 1) / (m.height ?? 1)), borderRadius: 12 }} /> : <View style={{ height: 120, width: 120 * ((m.width ?? 1) / (m.height ?? 1)), borderRadius: 12, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={24} color="#fff" /></View>}<Text style={T.small}>{m.name}</Text></Pressable>)}</ScrollView>
             <Text style={T.small}>{$t('app.components.MagicEdit.tap_one', 'Tap one to use it in place of yours.')}</Text>{onAddAll ? <View style={{ marginTop: S.sm }}><Btn kind="ghost" title={$t('app.components.MagicEdit.add_all', 'Add all')} disabled={!!busy} onPress={() => onAddAll(made)} /></View> : null}</> : null}</> : null}
-        {tool === 'filters' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{looks.map(l => <Chip key={l.id} label={l.label} onPress={() => { if (!busy) goFilter(l.id); }} />)}</View> : null}
+        {tool === 'filters' && looks === null ? <LoadState loading={!looksErr} err={looksErr} onRetry={loadLooks} /> : null}
+        {tool === 'filters' && looks !== null && !looks.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t('app.components.MagicEdit.no_looks', 'No looks are offered right now')}</Text> : null}
+        {tool === 'filters' && looks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{looks.map(l => <Chip key={l.id} label={l.label} onPress={() => { if (!busy) goFilter(l.id); }} />)}</View> : null}
         {busy ? <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: S.sm, marginTop: S.md }}><ActivityIndicator color={brand} /><Text style={T.small}>{busy}</Text></View> : null}
         {msg ? <Text accessibilityLiveRegion="polite" style={[T.body, { color: C.danger, marginTop: S.md }]}>{msg}</Text> : null}
         {ask ? <View style={{ marginTop: S.md, gap: S.sm }}><Text style={T.body}>{ask.text}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t('app.components.MagicEdit.pay', 'Pay and continue')} onPress={ask.go} /><Btn small kind="ghost" title={$t('app.components.MagicEdit.not_now', 'Not now')} onPress={() => setAsk(null)} /></View></View> : null}

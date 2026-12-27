@@ -4,7 +4,7 @@ import type { TravelItem } from './travel';
 
 /** The page of ours that names the makers of the free map data (their licence asks for it): one tap from the map's credit. */
 export const MAP_LICENCE = 'https://loopvib.com/licences';
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; stops?: boolean; lines?: boolean; cost?: boolean; go?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
+export type MapInfo = { tiles: { url: string; credit: string } | null; /** 27 Dec: "tiles" = the admin's background, "drawn" = the phone draws its own ground (features.mapGround), null = nothing */ ground?: 'tiles' | 'drawn' | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; stops?: boolean; lines?: boolean; cost?: boolean; go?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -28,6 +28,11 @@ export function tilesFor(mid: At, z: number, w: number, h: number, max = 48): Ti
   for (let y = Math.floor((c.y - h / 2) / TILE); y <= Math.floor((c.y + h / 2) / TILE); y++) for (let x = Math.floor((c.x - w / 2) / TILE); x <= Math.floor((c.x + w / 2) / TILE); x++) {
     if (y < 0 || y >= n) continue; out.push({ z, x: ((x % n) + n) % n, y, left: w / 2 + x * TILE - c.x, top: h / 2 + y * TILE - c.y }); }
   return out.length > max ? [] : out;
+}
+/** The drawn ground (features.mapGround, 27 Dec): the grid lines of the view, one at every tile edge, so they follow the zoom and move with the map; none for an absurd view. */
+export function groundLines(mid: At, z: number, w: number, h: number): { xs: number[]; ys: number[] } {
+  const t = tilesFor(mid, z, w, h, 400); const r1 = (n: number) => Math.round(n * 10) / 10;
+  return { xs: [...new Set(t.map(x => r1(x.left)))].filter(x => x > 0 && x < w).sort((a, b) => a - b), ys: [...new Set(t.map(x => r1(x.top)))].filter(y => y > 0 && y < h).sort((a, b) => a - b) };
 }
 export const tileUrl = (tpl: string, t: Tile) => tpl.trim().replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)).replace('{s}', 'a');
 /** Pins inside the view, nearest the middle first, at most `n`: a crowded map stays readable and light. */
@@ -116,6 +121,39 @@ export const filterParts = (layer: string) => { const g = layer.startsWith('near
 /** A filter choice that doesn't belong to the new group is dropped when the group changes. */
 export const filterFor = (f: MapFilter, layer: string): MapFilter => { const p = filterParts(layer); if (!p.ok) return {};
   return { km: f.km, open: f.open, h24: f.h24, wheels: p.vehicle ? f.wheels : undefined, fuel: p.fuel ? f.fuel : undefined, plug: p.plug ? f.plug : undefined, rent: p.rent ? f.rent : undefined }; };
+/** Pins (features.mapClusters, 28 Dec): pins closer than px on the screen become one round pin with a count. Greedy from the middle out, so the
+ * nearest pin keeps its own place; a group sits at the mean of its pins. A tap on a group zooms in on it (see screenAt). */
+export type PinSpot<T> = { i: T; left: number; top: number };
+export type PinGroup<T> = { key: string; left: number; top: number; n: number; of: PinSpot<T>[] };
+export function clusterPins<T>(pins: PinSpot<T>[], px: number): { single: PinSpot<T>[]; groups: PinGroup<T>[] } {
+  const taken = new Set<number>(); const single: PinSpot<T>[] = []; const groups: PinGroup<T>[] = [];
+  pins.forEach((p, a) => { if (taken.has(a)) return; taken.add(a);
+    const of = [p]; pins.forEach((q, b) => { if (!taken.has(b) && Math.hypot(q.left - p.left, q.top - p.top) < px) { taken.add(b); of.push(q); } });
+    if (of.length < 2) { single.push(p); return; }
+    const left = of.reduce((t, q) => t + q.left, 0) / of.length, top = of.reduce((t, q) => t + q.top, 0) / of.length;
+    groups.push({ key: `g:${Math.round(left)}:${Math.round(top)}:${of.length}`, left, top, n: of.length, of }); });
+  return { single, groups };
+}
+/** The place under a point of the map's picture. */
+export const screenAt = (mid: At, z: number, w: number, h: number, left: number, top: number): At => pan(mid, z, w / 2 - left, h / 2 - top);
+/** How many pins must fit before pins are grouped: with a few, every pin shows on its own. */
+export const CLUSTER_FROM = 8;
+
+/** Saved filters (features.mapSavedFilters, 28 Dec): a filter choice kept on this phone under a short name, for one group of places. Nothing is sent. */
+export type SavedFilter = { name: string; layer: string; flt: MapFilter; at: number };
+export const MAX_SAVED_FILTERS = 6;
+/** The filter's own words, as a name: "5 km · Open now · Petrol". */
+export const filterName = (f: MapFilter) => [f.km ? `${f.km} km` : '', f.open ? 'Open now' : '', f.h24 ? '24 hours' : '', f.wheels ? wheelName(f.wheels) : '', f.fuel ? FUEL_NAMES[f.fuel] ?? f.fuel : '', f.plug ? PLUG_NAMES[f.plug] ?? f.plug : '', f.rent ? 'Rent given' : '']
+  .filter(Boolean).join(' · ').slice(0, 60);
+export const sameFilter = (a: MapFilter, b: MapFilter) => filterQuery(a) === filterQuery(b);
+/** The list with one more saved filter: a repeat of the same choice for the group is not kept twice; the oldest goes when the list is full. */
+export const withSaved = (all: SavedFilter[], layer: string, flt: MapFilter, at: number): SavedFilter[] => {
+  if (!filterOn(flt) || all.some(s => s.layer === layer && sameFilter(s.flt, flt))) return all;
+  return [...all, { name: filterName(flt), layer, flt: filterFor(flt, layer), at }].slice(-MAX_SAVED_FILTERS); };
+export const withoutSaved = (all: SavedFilter[], layer: string, flt: MapFilter) => all.filter(s => !(s.layer === layer && sameFilter(s.flt, flt)));
+export const savedFor = (all: SavedFilter[], layer: string) => all.filter(s => s.layer === layer);
+export const savedFrom = (raw: string | null): SavedFilter[] => { try { const a = JSON.parse(raw ?? '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.name === 'string' && typeof x.layer === 'string' && x.flt && typeof x.flt === 'object').slice(0, MAX_SAVED_FILTERS) : []; } catch { return []; } };
+
 /** What the open data says about a rental place or a charger. A missing detail reads "not known": never a guess. */
 export function moreLines(kind: string, more?: PlaceMore | null): string[] {
   if (kind === 'parking') return [`Fee: ${more?.fee === 'yes' ? 'you pay' : more?.fee === 'no' ? 'free of charge' : 'not known'}`, ...(more?.spaces ? [`Spaces: ${more.spaces}`] : []), 'We can\'t tell if a place is free right now.'];

@@ -4,13 +4,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { CBtn, CCard, CChip, CRow, ct } from './ui';
 import { chat } from './useChat';
+import { RoomFaces, type Face } from './RoomFaces';
 import { useShown } from './vault';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { t as $t, useConfig } from '../lib/config';
+import { useScreenFocused } from '../lib/oneSound';
 import { S } from '../theme/tokens';
 
-type G = { id: string; title: string; size: number; member: boolean; approval?: boolean; purpose?: string; canRemove?: boolean; talk?: { callId: string | null; n: number } };
+type G = { id: string; title: string; size: number; member: boolean; approval?: boolean; purpose?: string; canRemove?: boolean; talk?: { callId: string | null; n: number; people?: Face[] } };
 type Page = { items: G[]; canAdd: { id: string; title: string }[] };
 export function TownGroups({ tid, show, navigation }: { tid: string; show: (m: string, err?: boolean) => void; navigation: any }) {
   const on = useConfig(x => (x.cfg.features as any).communityGroups === true);
@@ -20,6 +22,7 @@ export function TownGroups({ tid, show, navigation }: { tid: string; show: (m: s
   const now = useRef(tid); now.current = tid;
   const load = () => { setNo(null); return call<Page>('GET', `/towns/${tid}/groups`).then(r => { if (now.current === tid) setD(r); }).catch(e => { if (now.current === tid) setNo(e.message); }); };
   useEffect(() => { setD(null); setPick(false); if (on) load(); }, [on, tid]);
+  const here = useScreenFocused(), seen = useRef(here); useEffect(() => { if (here && !seen.current && on) load(); seen.current = here; }, [here]);      // back from a room: who is in it now
   if (!on) return null;
   if (!d) return no ? <CCard style={{ marginBottom: S.md, gap: S.sm }}><Text style={ct.small} accessibilityRole="alert">{no}</Text><CBtn small kind="ghost" title={$t('app.components.UI.try_again', 'Try again')} onPress={load} /></CCard> : null;
   const some = d.items.some(g => shown(g.id)), canAdd = d.canAdd.filter(g => shown(g.id));
@@ -34,7 +37,7 @@ export function TownGroups({ tid, show, navigation }: { tid: string; show: (m: s
     {d.items.filter(g => shown(g.id)).map(g => <React.Fragment key={g.id}><CRow icon="user" title={g.title} sub={[$t('app.chat.TownGroups.people', '{n} people').replace('{n}', String(g.size)), g.purpose].filter(Boolean).join(' · ')} onPress={g.member ? () => navigation.navigate('ChatRoom', { id: g.id }) : undefined}
       right={g.member ? (g.canRemove ? <CChip label={$t('app.chat.TownGroups.remove', 'Take out')} onPress={() => out(g)} /> : undefined) : <CChip label={g.approval ? $t('app.chat.TownGroups.ask', 'Ask to join') : $t('app.chat.TownGroups.join', 'Join')} onPress={() => join(g)} />} />
       {g.member && g.talk && calls ? <CRow icon="mic" title={$t('app.chat.TownGroups.talk', 'Talk room')} sub={g.talk.n ? $t('app.chat.TownGroups.talk_n', '{n} in the room').replace('{n}', String(g.talk.n)) : $t('app.chat.TownGroups.talk_none', 'Nobody is in the room')}
-        right={<CChip label={$t('app.chat.TownGroups.drop_in', 'Drop in')} onPress={() => navigation.navigate('GroupCall', { convId: g.id, callId: g.talk!.callId, media: 'audio', title: g.title })} />} /> : null}</React.Fragment>)}
+        right={<CChip label={$t('app.chat.TownGroups.drop_in', 'Drop in')} onPress={() => navigation.navigate('GroupCall', { convId: g.id, callId: g.talk!.callId, media: 'audio', title: g.title })} />} /> : null}{g.member && g.talk && calls ? <RoomFaces people={g.talk.people} n={g.talk.n} /> : null}</React.Fragment>)}
     {canAdd.length ? <CBtn small kind="ghost" title={$t('app.chat.TownGroups.add', 'Add a group')} onPress={() => setPick(!pick)} /> : null}
     {pick ? <><Text style={ct.small}>{$t('app.chat.TownGroups.add_why', 'Pick a group you run. Its messages stay private to its members.')}</Text>{canAdd.map(g => <CRow key={g.id} icon="plus" title={g.title} onPress={() => add(g.id)} />)}</> : null}
   </CCard>;

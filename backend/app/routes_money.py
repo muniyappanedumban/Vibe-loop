@@ -296,6 +296,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     if o.kind in ("shop_wallet", "shop_order", "shop_fee", "shop_banner", "lift_fee"):
         from .shop_pay import on_paid as _shop_paid
         if _shop_paid(db, o): o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} {o.kind}"); return o      # held, not earned
+    if o.kind == "upi_test":
+        from .pay_own_test import on_paid as _tested; o.fee = 0; _tested(db, o); audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} test of our own UPI ID"); return o      # real money, bought nothing: owed back
     if o.kind == "part":
         from .pay_parts import on_paid as _part_paid; o.fee = 0; _part_paid(db, o); audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} part of {o.ref_id}"); return o      # held until the last part is there
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)

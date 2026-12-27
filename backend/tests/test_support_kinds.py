@@ -34,7 +34,7 @@ def test_off_is_as_before(client, admin):
 
 def test_a_ticket_about_ones_own_things_only(client, admin, riya, on):
     u, other = login(client, "u1@demo.vibeloop.app"), login(client, "u4@demo.vibeloop.app"); r = client.get("/support/kinds", headers=u).json()
-    assert len(r["items"]) == 13 and {(x["type"], x["id"]) for x in r["things"]} >= {("order", "sor_sk"), ("booking", "sbk_sk")}
+    assert len(r["items"]) == 14 and {(x["type"], x["id"]) for x in r["things"]} >= {("order", "sor_sk"), ("booking", "sbk_sk")}
     for kind, i in (("order", "sor_sk"), ("booking", "sbk_sk"), ("sale", "sop_sk")): assert make(client, other, about={"type": kind, "id": i}).status_code == 404
     assert ("sale", "sop_sk") in {(x["type"], x["id"]) for x in client.get("/support/kinds", headers=riya).json()["things"]}
     t = make(client, u, about={"type": "order", "id": "sor_sk"}).json(); assert t["about"]["title"] == "Order LV-SK1" and t["about"]["sub"] == "Annai Tiffin" and "short" not in t

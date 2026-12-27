@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { api, ApiError, API_URL, when } from './api';
 import { ask } from './ask';
-import { CopyButton, Field, FormError, useAction, useLoad } from './ui';
+import { CopyButton, ErrorBox, Field, FormError, Loading, useAction, useLoad } from './ui';
 import { example, ipList, keyProblem, planLine, PURPOSE_WORDS, SCOPE_WORDS, STATE_WORDS, TPL_WORDS, tplProblem, type Key, type Panel } from './bizApiModel';
 
 const quiet = <T,>(p: Promise<T>) => p.catch(e => { if (e instanceof ApiError && [403, 404, 405].includes(e.status)) return null; throw e; });
@@ -11,7 +11,10 @@ const DAYS = ['6 days ago', '5', '4', '3', '2', 'Yesterday', 'Today'];
 
 export function BusinessApi() {
   const q = useLoad(() => quiet(api<Panel>('/business/api')), []);
-  const c = q.data; if (!c) return null;
+  const c = q.data;
+  if (q.error) return <section className="card" aria-labelledby="bizapi-title"><h2 id="bizapi-title">Business API</h2><ErrorBox error={q.error} retry={q.reload} /></section>;
+  if (q.loading && !c) return <Loading rows={2} label="Loading the Business API" />;
+  if (!c) return null;
   return (
     <section className="card" data-mscreen="BusinessApi" aria-labelledby="bizapi-title">
       <h2 id="bizapi-title">Business API</h2>

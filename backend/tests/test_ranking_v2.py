@@ -51,3 +51,13 @@ def test_feed_has_no_duplicates_and_discovery(client, admin, riya):
     assert len(ids) == len(set(ids))
     assert client.put("/admin/ranking/config", json={"changes": {"discoveryShare": 0.95}}, headers=admin).status_code == 400
     assert client.put("/admin/ranking/config", json={"changes": {"weights": {"search": 6}}}, headers=admin).status_code == 400
+
+
+def test_a_tapped_tag_narrows_trending(client, riya):
+    """Explore: /feed/v2?mode=trending&tag=food shows only posts with #food or the interest Food (before, every post came)."""
+    a = post("u4", "dosa", tags=["#food"]); b = post("u5", "lamp", interest="Food"); c = post("u4", "run", interest="Sport", tags=["#run"])
+    ids = {it["id"] for it in client.get("/feed/v2?mode=trending&tag=food", headers=riya).json()["items"]}
+    assert a in ids and b in ids and c not in ids
+    ids1 = {it["id"] for it in client.get("/feed?mode=trending&tag=%23food", headers=riya).json()["items"]}
+    assert a in ids1 and b in ids1 and c not in ids1
+    assert client.get("/feed/v2?mode=trending&tag=%25", headers=riya).json()["items"] == []      # % is a letter here, not a wildcard

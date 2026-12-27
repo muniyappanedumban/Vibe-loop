@@ -3,7 +3,9 @@
 import { layerBody, MAX_TEXT, placeOk, type Anim, type ArtKey, type Layer, type ThemeKey } from './layers';
 import { fillTokens, safeStyle, pickText, type Fill, type SfTemplate } from './smartFilters';
 
-export const GROUPS = ['travel', 'outing', 'mood', 'season'] as const;
+export const GROUPS = ['travel', 'outing', 'mood', 'season', 'place'] as const;
+/** Looks by the kind of place (owner 27 Dec: by town or landmark, our own drawings, nothing downloaded). features.placeLooks, OFF; the town only from what the person typed. */
+export const PLACE_GROUP: Group = 'place';
 export type Group = (typeof GROUPS)[number];
 export type Magic = { key: string; group: Group; lens: string; theme?: ThemeKey; art: ArtKey[]; anim: Anim; color: string };
 const m = (group: Group, key: string, lens: string, art: ArtKey[], anim: Anim, color: string, theme?: ThemeKey): Magic => ({ key, group, lens, art, anim, color, theme });
@@ -16,6 +18,9 @@ export const MAGIC: readonly Magic[] = [
   m('mood', 'dreamy', 'aurora', ['star', 'cat'], 'fade', '#FFFFFF', 'stars'), m('mood', 'proud', 'rosegold', ['star'], 'pop', '#FFD24A', 'confetti'),
   m('season', 'firstrain', 'cool', ['rain'], 'fade', '#FFFFFF', 'rain'), m('season', 'lamps', 'diwali', ['diya'], 'rise', '#FFD24A', 'diyas'),
   m('season', 'harvest', 'pongal', ['kolam', 'sun'], 'rise', '#FFFFFF'), m('season', 'flowers', 'onam', ['marigold'], 'fade', '#FFFFFF', 'petals'),
+  m('place', 'hillstation', 'cool', ['hills', 'bridge'], 'fade', '#FFFFFF'), m('place', 'seaside', 'ocean', ['lighthouse', 'boat'], 'wave', '#FFFFFF'), m('place', 'templetown', 'festival', ['gopuram', 'diya'], 'rise', '#FFD24A', 'diyas'),
+  m('place', 'oldcity', 'vintage', ['arch', 'auto'], 'type', '#FFFFFF', 'grain'), m('place', 'teagarden', 'matcha', ['hills', 'rain'], 'fade', '#FFFFFF'), m('place', 'backwater', 'mint', ['houseboat', 'palm'], 'wave', '#FFFFFF'),
+  m('place', 'desertfort', 'ember', ['fort', 'sun'], 'rise', '#FFD24A'), m('place', 'citynight', 'neon', ['auto', 'star'], 'pop', '#FFFFFF', 'stars'),
 ];
 /** Drawings in the top corners, the words low in the middle, the place under them: faces stay free. */
 export function magicLayers(k: Magic, words: string, place: string | null): Layer[] {

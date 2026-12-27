@@ -12,6 +12,12 @@ import { pathHidden, ringOn, say, useSiteLook, withText } from '../lib/siteLook'
 
 
 type Ring = typeof import('../components/RingFeature');
+/** The Studio page's own sections (landingStudio, OFF): fetched only there and only while its switch is on. */
+function useStudio(on: boolean) {
+  const [part, setPart] = useState<typeof import('../components/RingStudio') | null>(null);
+  useEffect(() => { let live = true; if (on) import('../components/RingStudio').then(m => { if (live) setPart(m); }).catch(() => undefined); return () => { live = false; }; }, [on]);
+  return on ? part : null;
+}
 /** The new look's pictures and demos (landingRing, OFF): fetched only while it is on; if they don't come, the present page stays. */
 function useRingParts(on: boolean): Ring | null {
   const [ring, setRing] = useState<Ring | null>(null);
@@ -52,6 +58,7 @@ export function FeaturesIndex() {
 export function FeatureDetail() {
   const { slug = '' } = useParams();
   const look = useSiteLook(); const ring = useRingParts(ringOn(look)); const built = featureBySlug(slug); const f = built ? withText(look, built) : built;      // B30: staff's tagline/summary
+  const studio = useStudio(ringOn(look) && slug === 'vibe-studio' && look?.live?.landingStudio === true);
   useSeo(f ? `/features/${f.slug}` : '/404');
   if (!f) return <Navigate to="/404" replace />;
   const related = f.related.filter(s => !pathHidden(look, `/features/${s}`)).map(featureBySlug).filter(Boolean);
@@ -76,6 +83,7 @@ export function FeatureDetail() {
         {ring && !f.visuals[0] ? <div className="ring-pic"><ring.Scene slug={f.slug} eager /></div> : null}
       </section>
       {ring ? <ring.FeatureDemo key={f.slug} slug={f.slug} look={look} /> : null}
+      {studio ? <studio.StudioParts look={look} /> : null}
       <ShortAnswer path={`/features/${f.slug}`} />
       {PROMO_PAGES.includes(f.slug) ? <WebPromo key={f.slug} page={f.slug} /> : null}
 

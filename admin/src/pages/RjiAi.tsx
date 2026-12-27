@@ -24,6 +24,7 @@ import RajiBusinessCard from './RajiBusinessCard';
 import { FamilyShieldCard, MessagePlansCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
 import PetCareCard from './PetCareCard';
 import RajiPicturesCard from './RajiPicturesCard';
+import RajiSeriesCard from './RajiSeriesCard';
 import RajiSourcesCard from './RajiSourcesCard';
 import { RajiFairCard, RajiOthersCard, RajiTextsCard, RajiTopicCard, type Other } from './RajiMindCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
@@ -46,7 +47,7 @@ type Desk = { sections: { key: string; name: string; on: boolean; page: string }
   summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[]; ahead?: { kind: string; text: string; why: string; page: string }[] | null };
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
-type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
+type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string; callBridgeUrl?: string; callBridge?: { set: boolean; from: 'admin' | 'server' | null; waits: string | null } };
 type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; textToImage?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; licences?: Record<string, { program: string; licence: string; business: boolean | null; source: string; note: string; instead: string }>; voiceFiles?: { file: string; set: string; licence: string; business: boolean | null; used: boolean; says: string }[]; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
@@ -214,11 +215,11 @@ export function RjiAi() {
     {tab === 'Voice' && <RajiSourcesCard />}
     {tab === 'Models' && models && <RjiGatewayCard installed={health?.models ?? []} />}
     {tab === 'Models' && <><RajiTopicCard /><RajiFairCard /><RajiTextsCard /><RajiOthersCard others={models?.others} /></>}
-    {tab === 'Voice' && voice && <Card title="Voice and languages" extra={<Pill tone={voice.listen ? 'mint' : 'amber'}>{voice.listen ? 'listening works here (whisper.cpp)' : 'no whisper on this server: typing only'}</Pill>}>
+    {tab === 'Voice' && voice && <Card title="Voice and languages" extra={<Pill tone={voice.listen ? 'mint' : 'amber'}>{voice.listen ? 'listening works on this server' : 'no listening program on this server: typing only'}</Pill>}>
       <p className="muted">{voice.note} Indian languages first: the language spoken or written is detected (Hinglish too) when the rjiLangDetect switch and the person's own auto-detect are on; the reply comes in that language, with ₹, lakh and crore.</p>
       <table className="tbl"><tbody>
         <tr><td>Longest clip (s)</td><td><input className="narrow" aria-label="max clip seconds" defaultValue={voice.maxClipSec} disabled={busy} onBlur={e => Number(e.target.value) !== voice.maxClipSec && saveVoice({ maxClipSec: Number(e.target.value) })} /></td></tr>
-        <tr><td>Phone's own voice may read replies</td><td><Toggle on={voice.deviceSpeech} label="device speech" disabled={busy} onClick={() => saveVoice({ deviceSpeech: !voice.deviceSpeech })} /> <span className="muted">Server voices installed (Piper): {voice.serverVoices.length ? voice.serverVoices.join(', ') : 'none'}</span></td></tr>
+        <tr><td>Phone's own voice may read replies</td><td><Toggle on={voice.deviceSpeech} label="device speech" disabled={busy} onClick={() => saveVoice({ deviceSpeech: !voice.deviceSpeech })} /> <span className="muted">Server voices installed: {voice.serverVoices.length ? voice.serverVoices.join(', ') : 'none'}</span></td></tr>
         <tr><td>“Hello RAJI” word files reach the phone</td><td className="row" style={{ gap: 10, flexWrap: 'wrap' }}>{(() => { const f = { quiet: true, cellular: false, userButton: true, ...(voice.wakeFetch ?? {}) }; return <>
           <Toggle on={f.quiet} label="quietly on Wi-Fi while charging" disabled={busy} onClick={() => saveVoice({ wakeFetch: { ...f, quiet: !f.quiet } })} />
           <Toggle on={f.cellular} label="mobile data allowed too" disabled={busy} onClick={() => saveVoice({ wakeFetch: { ...f, cellular: !f.cellular } })} />
@@ -298,12 +299,13 @@ export function RjiAi() {
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{desk.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div></Card>
     </> : <Card title="RAJI for admin"><p className="muted">{deskErr ?? 'Loading…'}</p></Card>)}
     {tab === 'Studio' && <RajiPicturesCard />}
+    {tab === 'Studio' && <RajiSeriesCard />}
     {tab === 'Studio' && <MyAvatarCard />}
     {tab === 'Studio' && studio && <Card title="Avatar video Studio: lip-sync and voice-clone engines">
-      <p className="muted">Clips use the person's own photo and our Piper voice by default. Voice clone turns on only after its files are on the server (deploy/rji-engines/install.sh) and you register the paths below. A switch is refused until the files are really present and the licence allows business use. Every clip keeps its AI-made label, and a person is asked for fresh consent before their voice is cloned.</p>
+      <p className="muted">Clips use the person's own photo and our own server voice by default. Voice clone turns on only after its files are on the server (deploy/rji-engines/install.sh) and you register the paths below. A switch is refused until the files are really present and the licence allows business use. Every clip keeps its AI-made label, and a person is asked for fresh consent before their voice is cloned.</p>
       <table className="tbl"><tbody>
         <tr><td>Max clip length (seconds)</td><td><input className="narrow" aria-label="max seconds" defaultValue={studio.maxSec} disabled={busy} onBlur={e => Number(e.target.value) !== studio.maxSec && saveStudio({ maxSec: Number(e.target.value) })} /></td></tr>
-        <tr><td>Renderer</td><td>{studio.renderer}{studio.piper ? ' · Piper voice installed' : ' · no Piper voice'}</td></tr>
+        <tr><td>Renderer</td><td>{studio.renderer}{studio.piper ? ' · server voice installed' : ' · no server voice'}</td></tr>
       </tbody></table>
       <h4>Licences</h4>
       <table className="tbl"><thead><tr><th>Program</th><th>Licence</th><th>Business use</th><th>Read at</th></tr></thead><tbody>
@@ -365,6 +367,8 @@ export function RjiAi() {
         {Object.entries(phone.actions).map(([k, on]) => <tr key={k}><td>{k}</td><td><Toggle on={on} label={k} disabled={busy} onClick={() => savePhone({ actions: { ...phone.actions, [k]: !on } })} /></td></tr>)}
         <tr><td>UPI link cap (₹; the UPI app asks the PIN, RAJI never pays)</td><td><input className="narrow" aria-label="upi cap" defaultValue={phone.upiMaxRupees} disabled={busy} onBlur={e => Number(e.target.value) !== phone.upiMaxRupees && savePhone({ upiMaxRupees: Number(e.target.value) })} /></td></tr>
         <tr><td>Emergency number for “SOS / bachao” (the dialler opens; the person presses call)</td><td><input className="narrow" aria-label="emergency number" defaultValue={phone.emergencyNumber} disabled={busy} onBlur={e => e.target.value !== phone.emergencyNumber && savePhone({ emergencyNumber: e.target.value.trim() })} /></td></tr>
+        <tr><td>Call voice server (RAJI speaking inside a call; switch rjiCallVoice + the person's own yes)</td><td><input aria-label="call voice server" style={{ width: '100%' }} placeholder="https://…" defaultValue={phone.callBridgeUrl ?? ''} disabled={busy} onBlur={e => e.target.value.trim() !== (phone.callBridgeUrl ?? '') && savePhone({ callBridgeUrl: e.target.value.trim() })} />
+          <div className="muted">{phone.callBridge?.set ? `Set (${phone.callBridge.from === 'admin' ? 'typed here' : 'on the server'}).` : phone.callBridge?.waits ?? ''}</div></td></tr>
       </tbody></table>
       <h4>App links the person may open by voice</h4>
       <table className="tbl"><thead><tr><th>Say</th><th>Opens</th></tr></thead><tbody>{Object.entries(phone.apps).map(([k, v]) => <tr key={k}><td>{k}</td><td><input aria-label={`${k} link`} defaultValue={v} disabled={busy} onBlur={e => e.target.value !== v && savePhone({ apps: { ...phone.apps, [k]: e.target.value } })} /></td></tr>)}</tbody></table>
@@ -391,7 +395,7 @@ export function RjiAi() {
       <table className="tbl"><tbody>
         <tr><td>Runs on</td><td className="row" style={{ gap: 6 }}>{vision.devices.map(d => <button key={d} className={'chip' + (vision.device === d ? ' on' : '')} disabled={busy} onClick={() => saveVision({ device: d })}>{codeWord(d)}</button>)}</td></tr>
         <tr><td>Uses a day, all features together</td><td><input className="narrow" aria-label="vision uses a day" defaultValue={vision.perDayAll} disabled={busy} onBlur={e => Number(e.target.value) !== vision.perDayAll && saveVision({ perDayAll: Number(e.target.value) })} /></td></tr>
-        <tr><td>Pictures one person can have described a day. RAJI names colours and counts faces; {vision.readsWords?.length ? `it reads words in: ${vision.readsWords.join(', ')}` : 'it reads no words, because the free reading program (Tesseract) is not on this server'}</td><td><input className="narrow" aria-label="pictures described a day" defaultValue={vision.describePerDay} disabled={busy} onBlur={e => Number(e.target.value) !== vision.describePerDay && saveVision({ describePerDay: Number(e.target.value) })} /></td></tr>
+        <tr><td>Pictures one person can have described a day. RAJI names colours and counts faces; {vision.readsWords?.length ? `it reads words in: ${vision.readsWords.join(', ')}` : 'it reads no words, because the free reading program is not on this server'}</td><td><input className="narrow" aria-label="pictures described a day" defaultValue={vision.describePerDay} disabled={busy} onBlur={e => Number(e.target.value) !== vision.describePerDay && saveVision({ describePerDay: Number(e.target.value) })} /></td></tr>
       </tbody></table>
       <table className="tbl"><thead><tr><th>Feature</th><th>Needs</th><th>Now</th><th>On</th></tr></thead><tbody>{Object.entries(vision.catalogue).map(([key, f]) => <tr key={key}><td>{f.name}{f.where ? <div className="small muted">{f.where}</div> : null}</td><td>{f.switches ? 'a tool LoopVib has' : f.needs}</td>
         <td><Pill tone={f.status === 'ready' ? 'mint' : f.status === 'waiting_model' ? 'amber' : 'gray'}>{f.status === 'waiting_model' ? (f.switches ? 'waiting for its file' : 'waiting for a model') : f.status === 'off' && vision.features[key] === true ? 'its own switch is off' : f.status}</Pill>{f.waits ? <div className="small muted">{f.waits}</div> : null}{f.switches?.map(s => <SwitchHere key={s} k={s} />)}</td>

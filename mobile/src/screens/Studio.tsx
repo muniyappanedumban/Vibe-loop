@@ -98,6 +98,7 @@ import { ApiError } from '../lib/api';
 import { WriteHelp } from '../components/WriteHelp';
 import { useLimit, useDefaults, useFeature, useConfig, useSwitch } from '../lib/config';
 import { AgeClosed, ageWords, useAgeClosed } from '../components/AgeClosed';
+import { SnapCamera } from '../components/SnapCamera'; import { SnapReview, type SnapTool } from '../components/SnapReview'; import { handedIn, snapOn, snapView, type SnapMode } from '../lib/snapFirst';
 import { TalkCardButton } from '../components/VoiceBits';
 import { loadTags, saveTags } from '../lib/tagMemory';
 import { addTag, offerTags, withTags } from '../lib/tagMemoryList';
@@ -175,6 +176,7 @@ export function NewPost({ navigation, route }: any) {
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
   const extra = tray.items.slice(1).map(x => ({ uri: x.file.uri, mime: x.file.mime, kind: x.file.kind }));
   useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit(v => ({ trimStart: 0, trimEnd: d, speed: startSpeed(presetRef.current, first?.file.kind), captions: [], coverAt: undefined, ...(v.voice ? { voice: v.voice } : {}) })); }, [first?.id]);
+  const snap = useConfig(c => snapOn(c.cfg.features)); const liveOn = useConfig(c => (c.cfg.screens as any)?.Live !== false); const [snapAll, setSnapAll] = useState(false), [snapWords, setSnapWords] = useState(false), [snapClip, setSnapClip] = useState(false), [snapLooks, setSnapLooks] = useState(false), [snapSug, setSnapSug] = useState(false); const lastShot = React.useRef<'post' | 'story'>(route?.params?.mode === 'story' ? 'story' : 'post');   // camera first (features.snapFirst, OFF)
   const simple = useSimple(); const [open, setOpen] = useState<'edit' | 'more' | null>(null); const [tool, setTool] = useState<string | null>(null);   // simple LoopVib (OFF): one share page; a short list of tools, one open at a time, each opening under its list. What was set in a closed one still counts
   const adv = (k: string) => !simple || tool === k;
   // Owner, 15 Dec 2026: the tools sit in one row right under the picture; while one is open, only its own choices stand below it.
@@ -207,7 +209,7 @@ export function NewPost({ navigation, route }: any) {
     onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_, g) => { const n = nextMode(modeRef.current, g.dx); if (n !== modeRef.current) setMode(n); },
   }), []);
-  const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, draftLoad === 'idle' && !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show('This draft was edited on another device — showing the newer copy', 'err'); });
+  const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, draftLoad === 'idle' && !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show($t('app.screens.Studio.draft_newer_copy', 'This draft was edited on another device — showing the newer copy'), 'err'); });
   if (draft.state === 'saved') savedOnce.current = true;
   // UX gap 18: opened from the Outbox ("Open draft"). The queued copy goes only once this one has gone out (or waits in its place), so backing out loses nothing.
   const queuedId = React.useRef<string | null>(null); const sent = () => { draft.discard(); replaced(); }; const replaced = () => { if (queuedId.current) dropQueued(queuedId.current); queuedId.current = null; };
@@ -218,7 +220,7 @@ export function NewPost({ navigation, route }: any) {
     readLocal(COMPOSE).then(d => { if (worthOffering(d, Date.now())) setOffer(d); else if (d) clearLocal(COMPOSE); }).catch(() => {}).finally(() => setAsked(true)); }, [localOn]);
   const fromGallery = (allow: 'all' | 'videos') => pickMany('gallery', { allow, max: allow === 'videos' ? 1 : mode === 'story' ? 10 : maxPhotos }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'));
   const pickedOnce = React.useRef(false);
-  useEffect(() => { if (!simple || !asked || pickedOnce.current) return; const w = opensGallery(route?.params, { media: tray.items.length, text, offer: !!offer }); pickedOnce.current = true; if (w) void fromGallery(w); }, [simple, asked]);
+  useEffect(() => { if (!simple || !asked || pickedOnce.current) return; const w = snap ? null : opensGallery(route?.params, { media: tray.items.length, text, offer: !!offer }); pickedOnce.current = true; if (w) void fromGallery(w); }, [simple, asked]);
   const takeOffer = async () => { const d = offer; setOffer(null); if (!d) return;
     if (d.draftId && draftsOn && online()) { const r = await Promise.race([listDrafts().catch(() => null), new Promise<null>(ok => setTimeout(() => ok(null), 1500))]); const was = r ? sameDraft(d, r.items, DEVICE) : null; if (was) draft.adopt(was.id, was.version); }      // the same draft goes on, not a second one
     await bringBack(d.body, d.media ?? []); };
@@ -229,7 +231,7 @@ export function NewPost({ navigation, route }: any) {
     listDrafts().then(async r => { const d = r.items.find(x => x.id === id); if (d) { const own = localOn ? await readLocal(COMPOSE) : null; draft.setVersion(d.version);
       if (own && own.draftId === id && own.media?.length) await bringBack(d.body, own.media); else restore(d.body); }      // its photos are still on this phone: they come back too
       setDraftLoad('idle'); })
-      .catch((e: any) => { setDraftLoad('failed'); show(`Couldn't open your draft: ${e?.message ?? 'try again'}`, 'err'); }); };
+      .catch((e: any) => { setDraftLoad('failed'); show($t('app.screens.Studio.draft_open_failed', "Couldn't open your draft: {why}").replace('{why}', e?.message ?? $t('app.screens.Studio.try_again_lower', 'try again')), 'err'); }); };
   useEffect(loadDraft, [route?.params?.draftId]);
   useEffect(() => { const it = route?.params?.queued && useOutbox.getState().items.find(x => x.id === route.params.queued && x.account === useSession.getState().activeId); if (!it) return;
     const q = queuedDraft(it); queuedId.current = it.id; if (q.link) setWebLink(q.link); bringBack(q.body, q.media as LocalDraft['media']); }, [route?.params?.queued]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -237,14 +239,15 @@ export function NewPost({ navigation, route }: any) {
   useEffect(() => { if (mode === 'story' && audience === 'quiet') setAudience('circle'); }, [mode, audience]);
   // Quick photo (Vibe Tap / CAT10K M094.A03): open straight into the camera once.
   useEffect(() => { const c = route?.params?.captured; if (Array.isArray(c) && c.length) { tray.add(c); const l = route?.params?.lens; if (typeof l === 'string' && l) setLens(l); if (route.params.mode === 'story') setMode('story'); navigation.setParams({ captured: undefined, lens: undefined, mode: undefined }); } }, [route?.params?.captured]);   // R171: what the Make camera took
-  useEffect(() => { const m = handedOn(route?.params?.mediaUrl, mediaUri); if (!m) return; tray.appendRemote([m]); navigation.setParams({ mediaUrl: undefined }); }, [route?.params?.mediaUrl]);   // eslint-disable-line react-hooks/exhaustive-deps   // "In a post": a picture or film that is on the server already
+  useEffect(() => { const m = handedOn(route?.params?.mediaUrl, mediaUri); if (!m) return; tray.appendRemote([m]); navigation.setParams({ mediaUrl: undefined }); }, [route?.params?.mediaUrl]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const us = route?.params?.mediaUrls; if (!Array.isArray(us) || !us.length) return; const ms = us.map(u => handedOn(u, mediaUri)).filter(Boolean) as NonNullable<ReturnType<typeof handedOn>>[]; if (ms.length) tray.appendRemote(ms); navigation.setParams({ mediaUrls: undefined }); }, [route?.params?.mediaUrls]);   // eslint-disable-line react-hooks/exhaustive-deps   // RAJI series: every card of a carousel, already on the server   // eslint-disable-line react-hooks/exhaustive-deps   // "In a post": a picture or film that is on the server already
   // 21 Dec (vibeloop8): "Use this layout" from a post (postTemplate, OFF) and the person's brand colours in the caption picker (brandKit, OFF).
   useEffect(() => { const t = route?.params?.template; if (!t || typeof t !== 'object') return; if (typeof t.lens === 'string' && t.lens) setLens(t.lens); if (typeof t.hue === 'number') setHue(t.hue);
     if (typeof t.caption?.color === 'string') { setCapColor(t.caption.color); setCapOn(true); } navigation.setParams({ template: undefined }); }, [route?.params?.template]);   // eslint-disable-line react-hooks/exhaustive-deps
   const brandOn = useFeature('brandKit'); const [brand, setBrand] = useState<string[]>([]);
   useEffect(() => { if (brandOn) call<{ colours: string[] }>('GET', '/me/brand-kit').then(r => setBrand((r.colours ?? []).filter(c => /^#[0-9A-Fa-f]{6}$/.test(c)).slice(0, 6))).catch(() => setBrand([])); }, [brandOn]);
   useEffect(() => { const l = route?.params?.petLook; if (typeof l === 'string' && l) { setLens(l); navigation.setParams({ petLook: undefined }); } }, [route?.params?.petLook]);   // vl10 Pets magic looks: open Make with a look chosen
-  useEffect(() => { if (route?.params?.camera) pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch(e => show(e.message, 'err')); }, []);
+  useEffect(() => { if (route?.params?.camera && !snap) pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch(e => show(e.message, 'err')); }, []);
   const frameIds = React.useRef<Record<string, string>>({}); const frameId = (k: string) => (frameIds.current[k] ??= uid('s'));
   const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
   const tryOk = canTry(trialsOn && !chainOf, { story: mode === 'story', kind: local?.kind, many: tray.items.length > 1, audience, planned: !!schedAt, collab, online: isOnline });
@@ -275,7 +278,7 @@ export function NewPost({ navigation, route }: any) {
   const faceNudgeOn = useSwitch('faceTagNudge') && mentOn; const [faces, setFaces] = useState<number | null>(null);
   useEffect(() => { setFaces(faceNudgeOn && local?.kind === 'image' && local.uri ? countFaces(local.uri) : null); }, [faceNudgeOn, local?.uri, local?.kind]);
   const sugOn = useSwitch('reelSuggest'); const [sug, setSug] = useState<{ hashtags: string[]; captions: string[] } | null>(null);
-  const askSug = () => { call<{ hashtags: string[]; captions: string[] }>('POST', '/studio/suggest', { text }).then(setSug).catch(() => setSug({ hashtags: [], captions: [] })); };
+  const askSug = () => { call<{ hashtags: string[]; captions: string[] }>('POST', '/studio/suggest', { text }).then(setSug).catch(e => { setSnapSug(false); show(e.message, 'err'); }); };
 
   // A cinema look, and a campaign's saved style (StyleLocks, features.creatorTools OFF)
   const looksNow = LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)); const [styleColor, setStyleColor] = useState('');
@@ -314,19 +317,19 @@ export function NewPost({ navigation, route }: any) {
   const twoPhotos = frameOn && mode === 'post' && isOnline && tray.items.length === 2 && tray.items.every(x => x.file.kind === 'image');
   useEffect(() => {
     if (!fromDual) return; const p = takePair(); if (!p) return; setMode('post');
-    if (tray.current().length) show('Added as two photos. Remove the others to show them as one picture.');
+    if (tray.current().length) show($t('app.screens.Studio.two_photos_added', 'Added as two photos. Remove the others to show them as one picture.'));
     tray.add(p.map((uri, i) => ({ uri, name: i ? 'front.jpg' : 'back.jpg', mime: 'image/jpeg', size: 0, kind: 'image' as const }))); setPair(p); setFrame('corner');
   }, [fromDual]);
   /** Parts that are added after the Drop itself was posted: the offline queue can't send them, so such a Drop stays in the composer instead of going out without them. */
   const afterPost = () => (darkroomOn && !!tray.apiEdits()) || (textOk && layers.length > 0) || (drawOk && drawing.length > 0) || (canvasOn && (!!canvasAudio || (capOn && !!canvasCap.trim()))) || shopTags.length > 0 || !!dishReady(dish) || (frameOn ? twoPhotos && !!frame : dualOn && !!stillPair(pair, tray.current()));
   const applyDual = async (p: any) => {
     const layout = frameOn ? (twoPhotos ? frame : null) : dualOn && mode === 'post' && stillPair(pair, tray.current()) ? 'corner' : null; if (!layout) return p;
-    try { return await call<any>('PUT', `/posts/${p.id}/dual`, { layout, ...(layout === 'corner' && chosenLook() ? { look: chosenLook() } : {}), ...(nowThenOn && layout !== 'corner' && ntA.trim() && ntB.trim() ? { labels: [ntA.trim(), ntB.trim()] } : {}) }); } catch { show('Posted, but as two separate photos', 'err'); return p; }
+    try { return await call<any>('PUT', `/posts/${p.id}/dual`, { layout, ...(layout === 'corner' && chosenLook() ? { look: chosenLook() } : {}), ...(nowThenOn && layout !== 'corner' && ntA.trim() && ntB.trim() ? { labels: [ntA.trim(), ntB.trim()] } : {}) }); } catch { show($t('app.screens.Studio.posted_two_photos', 'Posted, but as two separate photos'), 'err'); return p; }
   };
   // Darkroom: per-item edits are saved on the Drop after it exists (a failure never loses the Drop).
   const applyEdits = async (p: any) => {
     const photos = darkroomOn ? tray.apiEdits() : null; const onIt = textOk ? postedLayers(layers) : [];  /* hidden layers left out BEFORE the empty check, so all-hidden never sends stickers: [] */ const drawn = drawOk ? toServer(drawing) : []; if (!photos && !onIt.length && !drawn.length) return p;
-    try { return await call<any>('PUT', `/posts/${p.id}/canvas`, { ...(photos ? { photos } : {}), ...(onIt.length ? { stickers: onIt.map(layerBody) } : {}), ...(drawn.length ? { drawing: drawn } : {}) }); } catch (e: any) { show(`Posted, but the ${photos ? 'photo edits' : 'text and stickers'} failed: ${e.message}`, 'err'); return p; }
+    try { return await call<any>('PUT', `/posts/${p.id}/canvas`, { ...(photos ? { photos } : {}), ...(onIt.length ? { stickers: onIt.map(layerBody) } : {}), ...(drawn.length ? { drawing: drawn } : {}) }); } catch (e: any) { show($t('app.screens.Studio.posted_but_failed', 'Posted, but the {what} failed: {why}').replace('{what}', photos ? $t('app.screens.Studio.photo_edits', 'photo edits') : $t('app.screens.Studio.text_and_stickers', 'text and stickers')).replace('{why}', e.message), 'err'); return p; }
   };
   // Canvas post: after the Drop exists, add its layers (audio track + styled caption). A failed layer never loses the Drop.
   const applyCanvas = async (p: any) => {
@@ -334,15 +337,15 @@ export function NewPost({ navigation, route }: any) {
     try {
       const audio = canvasAudio ? { url: await upload(canvasAudio.uri, canvasAudio.mime), title: canvasAudio.name.replace(/\.[^.]+$/, '').slice(0, 60) } : undefined;
       return await call<any>('PUT', `/posts/${p.id}/canvas`, { audio, caption: capOn && canvasCap.trim() ? { text: canvasCap.trim(), color: capColor, y: 0.5 } : undefined });
-    } catch (e: any) { show(`Posted, but the Canvas layer failed: ${e.message}`, 'err'); return p; }
+    } catch (e: any) { show($t('app.screens.Studio.posted_but_failed', 'Posted, but the {what} failed: {why}').replace('{what}', $t('app.screens.Studio.canvas_layer', 'Canvas layer')).replace('{why}', e.message), 'err'); return p; }
   };
   // Shopping tags go on last: the Canvas/Darkroom calls rebuild canvas, so tagging after them keeps the tags (#118).
   const applyShopTags = async (p0: any) => {
     let p = p0; const d = dishReady(dish);
-    if (d) { try { await call('PUT', `/posts/${p.id}/dish`, d); p = { ...p, canvas: { ...(p.canvas ?? {}), dish: d } }; } catch (e: any) { show(`Posted, but the dish failed: ${e.message}`, 'err'); } }
+    if (d) { try { await call('PUT', `/posts/${p.id}/dish`, d); p = { ...p, canvas: { ...(p.canvas ?? {}), dish: d } }; } catch (e: any) { show($t('app.screens.Studio.posted_but_failed', 'Posted, but the {what} failed: {why}').replace('{what}', $t('app.screens.Studio.dish_part', 'dish')).replace('{why}', e.message), 'err'); } }
     if (!shopTags.length) return p;
     try { await call('PUT', `/posts/${p.id}/products`, { productIds: shopTags }); return { ...p, canvas: { ...(p.canvas ?? {}), products: shopTags } }; }
-    catch (e: any) { show(`Posted, but the product tags failed: ${e.message}`, 'err'); return p; }
+    catch (e: any) { show($t('app.screens.Studio.posted_but_failed', 'Posted, but the {what} failed: {why}').replace('{what}', $t('app.screens.Studio.product_tags', 'product tags')).replace('{why}', e.message), 'err'); return p; }
   };
   // #368 one tap to Glow + website: public Drops are also shown on the LoopVib website, so publishing public asks once
   // (and every time for a copy of your own Hush media). Circle / Quiet stay in the app.
@@ -356,7 +359,7 @@ export function NewPost({ navigation, route }: any) {
     if (!fromLens) return; const p = takeHandOver(); if (!p) return;
     const file = { uri: p.uri, name: 'photo.jpg', mime: 'image/jpeg', size: 0, kind: 'image' as const };
     setMode('post'); tray.add([file]); const it = tray.current().find(x => x.file === file);
-    if (!it) return show('Your photo could not be added: Create is full', 'err');
+    if (!it) return show($t('app.screens.Studio.create_full', 'Your photo could not be added: Create is full'), 'err');
     if (p.magicUrl) tray.swapRemote(it, p.magicUrl, useSession.getState().apiUrl + p.magicUrl);
     if (lenses.some(l => l.key === p.lens)) { setLens(p.lens); setPower(1); }
   }, [fromLens]);
@@ -384,17 +387,17 @@ export function NewPost({ navigation, route }: any) {
   };
   const publish = async () => {
     const wait = chosenStop(audience, chosen, chosenOk); if (wait) return show(wait, 'err');      // never sent to more people instead
-    if (mode === 'story' && heldChoice) return show(`${BLINK_NOT_YET} Choose who sees it again.`, 'err');
+    if (mode === 'story' && heldChoice) return show(`${BLINK_NOT_YET} ${$t('app.screens.Studio.choose_who_sees_again', 'Choose who sees it again.')}`, 'err');
     if (mode === 'story' && aiText && text.trim()) return show($t("app.screens.Studio.ai_not_blink", "A Blink can't carry the \"Made with AI\" label yet. Clear this text and write your own, or share it as a post."), 'err');
     if (captionMissing(text, !!local || tray.items.length > 0 || !!fromHush?.url)) return show(mode === 'story' ? 'Add a line of text, a photo or a video to your story' : 'Write something or add a photo or video', 'err');
     if (rulesOn) { const cur = tray.current(); const why = publishProblem(mode, { photos: cur.filter(x => x.file.kind === 'image').length, videos: cur.filter(x => x.file.kind === 'video').length }, maxPhotos); if (why) return show(why, 'err'); }
-    if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) { setOpen('edit'); setTool('video'); return show(`Videos can be up to ${fmtDur(vidMax)} — use Auto Cut or trim`, 'err'); }
+    if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) { setOpen('edit'); setTool('video'); return show($t('app.screens.Studio.video_too_long', 'Videos can be up to {max} — use Auto Cut or trim').replace('{max}', fmtDur(vidMax)), 'err'); }
     const stop = tray.current().some(x => x.file.kind === 'video') ? voiceStop(vEdit, { mode, items: tray.current().length, collab }) : null; if (stop) return show(stopText(stop), 'err');   // never sent with the real voice instead
     if (tagMemOn) { const next = withTags(myTags, text); setMyTags(next); saveTags(tagAccount, next); }   // L1633: remembered for next time
     const held = schedAt == null ? await nightHold(text, isOnline && schedOn && mode !== 'story') : 0; if (held === null) return; const goAt = held || schedAt;      // a hot post at night (OFF)
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && goAt != null;
-    if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a post', 'err');
-    if (sched && goAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
+    if (!isOnline && (multi || sched)) return show($t('app.screens.Studio.go_online_to_post', 'Go online to post several photos or schedule a post'), 'err');
+    if (sched && goAt! < Date.now() + 60_000) return show($t('app.screens.Studio.publish_time_min', 'Pick a publish time at least a minute from now'), 'err');
     if (tray.isLocked()) return;  // already publishing (a second tap)
     const release = tray.hold();
     const isStory = mode === 'story';
@@ -439,8 +442,8 @@ export function NewPost({ navigation, route }: any) {
           }
         }
         const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, mediaUrl, place: place || null, hours: hoursOk, ...limBody(limOn ? lim : null, limCan), ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
-        if (isOnline && lost) { queueSpark(spBody); sent(); show('Saved offline — the rest of your stories go live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; }
-        if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); replaced(); show('Saved offline — your story goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+        if (isOnline && lost) { queueSpark(spBody); sent(); show($t('app.screens.Studio.saved_offline_stories', 'Saved offline — the rest of your stories go live when you reconnect')); setTimeout(() => navigation.goBack(), 900); return; }
+        if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); replaced(); show($t('app.screens.Studio.saved_offline_story', 'Saved offline — your story goes live when you reconnect')); setTimeout(() => navigation.goBack(), 900); return; } }
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, ...recipeOf(lens, power, looks), ...blinkLayers, mediaUrl: local?.uri ?? null, place, close: audience !== 'public', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
         sent(); show(chainOf ? 'Your frame joined the chain' : `Story live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
       }
@@ -454,15 +457,15 @@ export function NewPost({ navigation, route }: any) {
       if (sched) body.publishAt = goAt;
       if (aiText && text.trim()) body.aiMade = true;
       const same = `post:${useSession.getState().activeId}:${JSON.stringify({ ...body, id: 0 })}`; if (isOnline) body.id = retryId(same);   // Post pressed again after a lost answer or a later step that failed: the same post, not a second one
-      if (sched && isOnline) { await applyDual(await applyEdits(await call<any>('POST', '/posts', body))); arrived(same); sent(); show(`Scheduled for ${fmt(goAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
-      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); p = await applyDual(p); p = await applyShopTags(p); if (cutsOn && cuts.length && local?.kind === 'video') { try { await applyCuts(call as any, p.id, (vEdit.trimEnd || local.duration || 0) - vEdit.trimStart, cuts, vEdit.speed || 1); } catch (e: any) { show($t("app.screens.Studio.cuts_later", "Posted. The removed parts couldn't be applied; open the timeline to try again."), 'err'); } } arrived(same); autoSaveOwn(local?.uri); if (waitsForVoice(p)) { if (body.sound) useSoundPick.getState().set(null); sent(); show($t("app.screens.Studio.voice_waits", "Your Drop goes out when its voice effect is ready")); setTimeout(() => navigation.replace('Scheduled'), 900); return; } useSocial.setState(s => ({ posts: [p, ...s.posts.filter(x => x.id !== p.id)] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e) || afterPost()) throw e; arrived(same); enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Post · ${body.text.slice(0, 30)}` }); replaced(); show('Saved offline — your post posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+      if (sched && isOnline) { await applyDual(await applyEdits(await call<any>('POST', '/posts', body))); arrived(same); sent(); show($t('app.screens.Studio.scheduled_for', 'Scheduled for {when}').replace('{when}', fmt(goAt!))); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
+      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); p = await applyDual(p); p = await applyShopTags(p); if (cutsOn && cuts.length && local?.kind === 'video') { try { await applyCuts(call as any, p.id, (vEdit.trimEnd || local.duration || 0) - vEdit.trimStart, cuts, vEdit.speed || 1); } catch (e: any) { show($t("app.screens.Studio.cuts_later", "Posted. The removed parts couldn't be applied; open the timeline to try again."), 'err'); } } arrived(same); autoSaveOwn(local?.uri); if (waitsForVoice(p)) { if (body.sound) useSoundPick.getState().set(null); sent(); show($t("app.screens.Studio.voice_waits", "Your Drop goes out when its voice effect is ready")); setTimeout(() => navigation.replace('Scheduled'), 900); return; } useSocial.setState(s => ({ posts: [p, ...s.posts.filter(x => x.id !== p.id)] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e) || afterPost()) throw e; arrived(same); enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Post · ${body.text.slice(0, 30)}` }); replaced(); show($t('app.screens.Studio.saved_offline_post', 'Saved offline — your post posts when you reconnect')); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       const firstDrop = firstRef.current; sent(); show(firstDrop ? 'Your first post is live' : audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted'); if (firstDrop) setParty(true);
       setTimeout(() => (toChat && isOnline && audience !== 'chosen' && body.audience !== 'trial' ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: tabAlias('Home') })), firstDrop ? 1500 : 700);
     } catch (e: any) {
       if (e?.offline) {   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
-        if (lossy()) { show("You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect", 'err'); return; }
-        toOutbox(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
+        if (lossy()) { show($t('app.screens.Studio.offline_upload_failed', "You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect"), 'err'); return; }
+        toOutbox(); show($t('app.screens.Studio.saved_offline_uploads', 'Saved offline — uploads automatically when you reconnect')); setTimeout(() => navigation.goBack(), 900);
       } else show(e.message, 'err');
     } finally { release(); setBusy(false); setProg(null); }
   };
@@ -472,12 +475,37 @@ export function NewPost({ navigation, route }: any) {
     <View style={{ flexDirection: 'row', gap: S.sm }}>{btns}</View></View> : btns;
   // Simple: the words come right under the photo, where they are seen without scrolling.
   const captionUp = simple && !!local && mode !== 'thought' && !quick; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Story text' : 'Caption — use #tags and @mentions'} value={toBox(text)} onChangeText={b => { const v = fromBox(b); setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><SuggestBar text={text} kind="vibe" f={mf} /><MojiKeyboard f={mf} /><TalkCardButton onText={t => setText(x => (x ? x + ' ' : '') + t)} onStyle={b => { setMode('thought'); setBg(b); }} /><KeywordHelp text={text} place={place || undefined} onUse={v => setText(v.slice(0, capMax))} /></View>;   // next phase #10: speak the caption (existing Talk Card, its own switches)
+  const goShare = shutAge ? () => show(ageWords(shutAge), 'err') : finalOn ? () => setCheckOpen(true) : publishChecked;
+  const after = <>{finalOn ? <PublishCheck open={checkOpen} facts={checkFacts()} busy={busy} progress={prog} onPost={() => { void postChecked(); }} onClose={() => setCheckOpen(false)} /> : null}
+      <Celebrate show={party} onDone={() => setParty(false)} />
+      {toast}</>;
+  // Camera first (owner 27 Dec 2026, features.snapFirst, OFF): the camera, then the picture, each over the whole screen. The page below is "All settings" and stays what it was.
+  const view = snapView({ on: snap, closed: !!shutAge, mode, media: tray.items.length, words: snapWords, all: snapAll, handed: handedIn(route?.params), ready: asked && draftLoad === 'idle', text: !!text.trim() });
+  if (view === 'camera') return <FooterHost><SnapCamera navigation={navigation} live={liveOn} noLenses={!!chainOf} mode={mode === 'story' ? 'story' : snapClip ? 'clip' : 'post'} look={lens} onLook={(k, a) => { setLens(k); setPower(a ?? 1); }} show={show} onClose={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { screen: tabAlias('Home') }))}
+    onMode={(m: SnapMode) => { if (m === 'live') return navigation.navigate('Live'); if (m === 'words') { if (mode === 'story') setSnapWords(true); else setMode('thought'); return; } if (m === 'story' || m === 'post') lastShot.current = m; setSnapClip(m === 'clip'); setMode(m === 'story' ? 'story' : 'post'); }}
+    onTaken={f => tray.add([f])} onGallery={() => { void fromGallery(snapClip ? 'videos' : 'all'); }} offer={offer ? { go: takeOffer, drop: () => { setOffer(null); clearLocal(COMPOSE); } } : null} />{after}</FooterHost>;
+  if (view === 'picture') { const vid = local?.kind === 'video', cityNow = place.split(',').pop()?.trim(), edited = !!first && !isNoEdit(first.edit); const all = (k: string | null, o: 'edit' | 'more' | null = null) => () => { setSnapLooks(false); setSnapAll(true); setOpen(o); setTool(k); };
+    const over = <>{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</>;
+    const said = mode === 'story' && text ? <Text style={s.storyText}>{text}</Text> : null; const base = (w: number, h: number, k: string) => <Media uri={local?.uri} hue={hue} lens={k} city={cityNow} h={h} />;
+    const stage = (w: number, h: number) => vid ? <View style={{ width: w, height: h, overflow: 'hidden' }}><VideoClip uri={local!.uri} edit={vEdit} lens={drawn} city={cityNow} muted={!hear || busy} h={h} />{said}{over}</View>
+      : local && edited ? <EditedMedia uri={local.uri} edit={toApiEdit(first!.edit, first!.file.width, first!.file.height)}>{over}</EditedMedia>
+      : local ? <SwipeLooks value={lens} onPick={(k, a) => { setLens(k); setPower(a ?? 1); }} peek={k => base(w, h, k)}><Media uri={local.uri} hue={hue} lens={drawn} city={cityNow} h={h}>{said}{over}</Media></SwipeLooks>
+      : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Studio.change_cover_colour", "Change cover colour")} onPress={() => setHue((hue + 47) % 360)}><Media hue={hue} lens="none" h={h}><Text style={s.storyText}>{text || $t("app.screens.Studio.snap_words", "Write something. Tap for another colour.")}</Text></Media></Pressable>;
+    const tools: SnapTool[] = ([['looks', 'palette', $t("app.screens.Studio.quick_filters", "Filters"), () => { setSnapSug(false); setSnapLooks(x => !x); }, !!local && !edited, snapLooks], ['sug', 'spark', $t('app.screens.Studio.reel_suggest', 'Suggest hashtags and captions'), () => { setSnapLooks(false); if (!snapSug) askSug(); setSnapSug(x => !x); }, sugOn && isOnline, snapSug], ['layers', 'text', $t("app.screens.Studio.tool_layers", "Text and stickers"), all('layers'), !!local && textOk], ['draw', 'wand', $t("app.screens.Studio.tool_draw", "Draw"), all('draw'), !!local && drawOk],
+      ['hear', 'wave', $t("app.screens.Studio.hear_it", "Play the sound here"), () => setHear(x => !x), vid, hear], ['video', 'scissors', $t("app.screens.Studio.quick_trim", "Trim and speed"), all('video', 'edit'), vid], ['add', 'plus', $t("app.screens.Studio.snap_add", "Add another photo or video"), () => { void fromGallery('all'); }, !!local && tray.items.length < (mode === 'story' ? 10 : maxPhotos)], ['all', 'gear', $t("app.screens.Studio.snap_all", "All settings"), all(null), true]] as [string, any, string, () => void, boolean, boolean?][]).filter(x => x[4]).map(([key, icon, label, go, , on]) => ({ key, icon, label, go, on }));
+    const drop = () => { for (const x of [...tray.current()]) tray.remove(x.id); setSnapWords(false); setSnapLooks(false); setText(''); setLayers([]); setDrawing([]); clearLocal(COMPOSE); };
+    return <FooterHost><SnapReview key={first?.id ?? 'words'} pic={local ? { w: first?.file.width, h: first?.file.height } : undefined} stage={stage} tools={tools} text={text} onText={v => { const n = v.slice(0, capMax); setText(n); if (!n.trim()) setAiText(false); }} max={capMax} hint={mode === 'story' ? $t("app.screens.Studio.snap_say", "Add words") : $t("app.screens.Studio.snap_caption", "Add a caption, #tags or @names")}
+      who={[{ key: 'public', label: $t("app.screens.Studio.everyone", "Everyone"), icon: 'globe' }, { key: 'circle', label: $t("app.screens.Studio.close_friends", "Close friends"), icon: 'heart' }, ...(mode !== 'story' ? [{ key: 'quiet', label: $t("app.screens.Studio.only_me", "Only me"), icon: 'lock' as const }] : [])]} whoAt={audience} onWho={k => choose(k as typeof audience)}
+      whoElse={heldChoice ? $t("app.screens.Studio.who_sees_it", "WHO SEES IT") : audience === 'chosen' ? $t("app.screens.Studio.chosen", "Chosen people") : audience === 'members' ? $t("app.r105.members", "Members") : null} busy={busy} progress={prog} share={schedAt ? $t("app.screens.Studio.schedule", "Schedule") : $t("app.screens.Studio.share", "Share")} onShare={goShare} onDrop={drop} onMore={all(null)}
+      more={tray.items.length > 1 ? $t("app.screens.Studio.snap_many", "{n} photos and videos").replace('{n}', String(tray.items.length)) : null} note={<ActingAsChip navigation={navigation} compact />}
+      panel={snapSug ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: S.md }}>{!sug ? <Text style={{ color: '#fff' }}>{$t("app.screens.Studio.snap_wait", "One moment")}</Text> : !sug.hashtags.length && !sug.captions.length ? <Text style={{ color: '#fff' }}>{$t("app.screens.Studio.snap_nothing", "Write a word or two first, then ask again.")}</Text> : <>{sug.captions.map(c => <Chip key={'c' + c} label={c} onPress={() => setText((c + ' ' + text).slice(0, capMax))} />)}{sug.hashtags.map(t => <Chip key={'s' + t} label={t} onPress={() => setText(addTag(text, t, capMax))} />)}</>}</View> : snapLooks && local && !edited ? <LookPicker dark uri={vid ? null : local.uri} hue={hue} kind={vid ? 'video' : 'photo'} value={lens} onPick={(k, a) => { setLens(k); setPower(a ?? 1); }} art={first?.file.kind === 'image' ? { uri: first.file.uri, w: first.file.width, h: first.file.height, onMade: f => putArt(tray, first.id, f, m => show(m, 'err')) } : null} strength={power} onStrength={looks ? setPower : undefined} /> : null} />{after}</FooterHost>; }
   return (
     <FooterHost>
       <Screen bottom={280} noTop>
         <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={simple ? (mode === 'story' ? $t("app.screens.Studio.new_story", "New story") : $t("app.screens.Studio.new_post", "New post")) : $t("app.screens.Studio.make", "Make")} sub={simple ? (draft.state === 'saved' ? $t("app.screens.Studio.draft_saved", "Draft saved") : undefined) : draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : narrow ? undefined : 'Post, thought or story'} right={<View style={{ flexDirection: 'row', gap: S.xs, alignItems: 'center' }}>{swipeOn && !simple ? <Btn small iconOnly kind="ghost" title={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}{!simple || touch || tool ? <><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="undo" disabled={!canUndo(lh) && !lh.live} onPress={undo} /><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => { setTEdit(false); setLh(h => lRedo(tidy(h))); }} /></> : null}{draftsOn && isOnline && !swipeOn && !simple ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.save_draft", "Save draft")} icon="check" disabled={draft.state === 'saving'} onPress={() => void draft.saveNow()} /> : null}{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
         <ActingAsChip navigation={navigation} compact />{/* UX gap 9: which account this goes out from (actingAsChip, OFF) */}
-        {simple && mode !== 'story' && !tray.items.length ? <Btn small kind="ghost" icon={mode === 'thought' ? 'image' : 'text'} title={mode === 'thought' ? $t("app.screens.Studio.with_photo", "Add a photo or video") : $t("app.screens.Studio.words_only", "Write words only")} onPress={() => { if (mode === 'post') return setMode('thought'); setMode('post'); void fromGallery('all'); }} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
+        {snap && snapAll && (tray.items.length || mode === 'story') ? <Btn small kind="ghost" icon="back" title={$t("app.screens.Studio.snap_back", "Back to the picture")} onPress={() => { setSnapAll(false); setTool(null); setOpen(null); }} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
+        {simple && mode !== 'story' && !tray.items.length ? <Btn small kind="ghost" icon={mode === 'thought' ? 'image' : 'text'} title={mode === 'thought' ? $t("app.screens.Studio.with_photo", "Add a photo or video") : $t("app.screens.Studio.words_only", "Write words only")} onPress={() => { if (mode === 'post') return setMode('thought'); setMode('post'); if (!snap) void fromGallery('all'); }} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
         {mode !== 'thought' ? <RecentShots max={mode === 'story' ? 10 : maxPhotos} onAdd={f => tray.add(f)} /> : null}
         {(oneTap || (simple && !tray.items.length)) && mode !== 'thought' ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{/* R171: one tap to the camera or the gallery (features.makeOneTap, OFF) */}
           <Btn title={$t("app.screens.Studio.camera", "Camera")} icon="camera" style={{ flex: 1 }} onPress={() => camOn ? navigation.navigate('MakeCamera') : pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
@@ -553,7 +581,7 @@ export function NewPost({ navigation, route }: any) {
             {mode === 'post' ? <DraftTools text={text} media={tray.items.length} alts={Object.values(alts ?? {}).map(String)} show={show} /> : null}
             <MovingChoice file={first?.file} onChange={m => first && tray.replace(first.id, { ...first.file, moving: m })} />
             <MagicFilters tray={tray} onError={m => show(m, 'err')} onSwap={(was, now) => setAlts(a => moved(a, was, now))} />
-            {mode === 'story' && !heldChoice && audience !== 'chosen' && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice story live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
+            {mode === 'story' && !heldChoice && audience !== 'chosen' && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show($t('app.screens.Studio.voice_story_live', 'Voice story live for {h}h').replace('{h}', String(hoursOk))); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
             {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: S.xs }]}>{tray.items.length} {$t("app.screens.Studio.items", "items →")} {tray.items.length} {$t("app.screens.Studio.blinks_posted_in_this_order", "Blinks, posted in this order")}</Text> : null}
             {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
           </View>
@@ -565,7 +593,7 @@ export function NewPost({ navigation, route }: any) {
               {timelineOn && fromHush ? <Btn small kind="ghost" title={$t("app.screens.Studio.open_the_timeline", "Open the timeline")} onPress={() => navigation.navigate('VideoTimeline', { mode: fromHush ? 'hush' : 'glow', duration: (local?.duration ?? 0) >= 1 ? local!.duration : 20, els: local?.kind === 'video' ? [{ id: 'clip', track: 'video', start: 0, end: (local.duration ?? 0) >= 1 ? local.duration : 20, label: $t("app.screens.Studio.clip", "Clip") }] : [] })} style={{ marginBottom: S.sm }} /> : null}
               <Text style={T.small}>{$t("app.screens.Studio.original_kept", "Your original clip is kept. Trims and captions can be changed later.")}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>
-                <Btn small title={$t("app.screens.Studio.auto_cut_15s_hook", "Auto Cut · 15s hook")} icon="scissors" onPress={() => { const d = local.duration || 15; setVEdit(v => ({ ...v, trimStart: 0, trimEnd: Math.min(d, 15), captions: v.captions.length ? v.captions : (text.trim() ? [{ text: text.trim().slice(0, 60), align: 'center', at: 0, style: 'pop' }] : []) })); show('Trimmed to a 15s hook' + (text.trim() ? ' with your caption' : '')); }} />
+                <Btn small title={$t("app.screens.Studio.auto_cut_15s_hook", "Auto Cut · 15s hook")} icon="scissors" onPress={() => { const d = local.duration || 15; setVEdit(v => ({ ...v, trimStart: 0, trimEnd: Math.min(d, 15), captions: v.captions.length ? v.captions : (text.trim() ? [{ text: text.trim().slice(0, 60), align: 'center', at: 0, style: 'pop' }] : []) })); show(text.trim() ? $t('app.screens.Studio.trimmed_hook_caption', 'Trimmed to a 15s hook with your caption') : $t('app.screens.Studio.trimmed_hook', 'Trimmed to a 15s hook')); }} />
                 {[0.5, 1, 1.5, 2].map(sp => <Chip key={sp} label={`${sp}×`} active={vEdit.speed === sp} onPress={() => setVEdit(v => ({ ...v, speed: sp }))} />)}
               </View>
               {vEdit.speed !== 1 ? <Text accessibilityRole="text" style={[T.small, { marginTop: S.xs, fontWeight: '700' }]}>{`This post plays at ${vEdit.speed}×${vEdit.speed < 1 ? ' (slowed down)' : ' (sped up)'}. Tap 1× for normal speed.`}</Text> : null}
@@ -738,10 +766,8 @@ export function NewPost({ navigation, route }: any) {
           <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && (!simple || !!tool) ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share story · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={shutAge ? () => show(ageWords(shutAge), 'err') : finalOn ? () => setCheckOpen(true) : publishChecked} /></Ev></>)}</FixedFooter>
-      {finalOn ? <PublishCheck open={checkOpen} facts={checkFacts()} busy={busy} progress={prog} onPost={() => { void postChecked(); }} onClose={() => setCheckOpen(false)} /> : null}
-      <Celebrate show={party} onDone={() => setParty(false)} />
-      {toast}
+      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && (!simple || !!tool) ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share story · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={goShare} /></Ev></>)}</FixedFooter>
+      {after}
     </FooterHost>
   );
 }

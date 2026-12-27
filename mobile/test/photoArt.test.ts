@@ -1,11 +1,11 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { ARTS, ART_GROUPS, artFrag, artOf, artUniforms, pressWord } from '../src/lib/photoArt'; import { isNewKey } from '../src/lib/newLooks'; import { LiveShot } from '../src/lib/liveShot';
 
-test('thirty photo filters, each once, none with the name or id of a colour look', () => {
-  assert.equal(ARTS.length, 30); assert.equal(new Set(ARTS.map(a => a.id)).size, 30); assert.equal(new Set(ARTS.map(a => a.name)).size, 30);
+test('44 photo filters, each once, none with the name or id of a colour look', () => {
+  assert.equal(ARTS.length, 44); assert.equal(ARTS.filter(a => a.group === 'Modern').length, 14); assert.equal(new Set(ARTS.map(a => a.id)).size, 44); assert.equal(new Set(ARTS.map(a => a.name)).size, 44);
   for (const a of ARTS) { assert.ok((ART_GROUPS as readonly string[]).includes(a.group)); assert.ok(!isNewKey(a.id)); assert.ok(a.own.min <= a.own.v && a.own.v <= a.own.max && a.own.step > 0, a.id); assert.ok(a.does.length > 8); }
 });
-test('the server has the same thirty', () => {
+test('the server has the same list', () => {
   const d = JSON.parse(readFileSync(new URL('../../backend/app/data/new_looks.json', import.meta.url), 'utf8'));
   assert.deepEqual(d.arts, ARTS.map(a => [a.id, a.name, a.group, a.does, a.own.label, a.own.min, a.own.max, a.own.step, a.own.v]));
 });

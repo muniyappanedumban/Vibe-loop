@@ -43,6 +43,10 @@ export function mayOpen(me: string, seats: Seat[]): boolean { if (seats.some(s =
 export const seatAt = (i: number, n: number) => ({ x: 110 + (i % 2 ? 50 : -50) * (n === i + 1 && n % 2 ? 0 : 1), y: n > 4 ? 46 + Math.floor(i / 2) * 78 : 56 + Math.floor(i / 2) * 100 });
 export const stageH = (n: number) => (n > 4 ? 78 * Math.ceil(n / 2) + 14 : 100 * Math.ceil(n / 2) + 16);
 
+/** Where people sit in a talk room: a ring in a box 220 wide and RING_H high, the first at the top, clockwise. Two sit side by side. */
+export const RING_H = 216, RING_MAX = 8;
+export const ringAt = (i: number, n: number) => { const a = (i / Math.max(1, n)) * Math.PI * 2 - (n === 2 ? Math.PI : Math.PI / 2); return { x: Math.round(110 + 76 * Math.cos(a)), y: Math.round(104 + 76 * Math.sin(a)) }; };
+
 // ---- friend map ----
 export type Spot = { id: string; x: number; y: number };
 /** Friends whose marks touch become one. Order doesn't matter: the first of a group keeps its place. */

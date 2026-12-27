@@ -20,6 +20,7 @@ Order on each host, with the owner's approval for each deploy:
 1. Every new name answers (`dig +short <name>`). Then set `API_HOST_NEW`, `ADMIN_HOST_NEW`, `WEB_HOST_NEW` in `.env` and deploy. Caddy gets the certificates.
 2. Open the new pages and sign in (sign-in is kept per address, so everyone signs in once more there). Add the new admin address to Google's allowed sign-in origins.
 3. Set `LINK_WEB_HOST` and `LINK_ADMIN_HOST` to the new names, so emails and shared links use them, and rebuild `web`.
+   The website's "Use LoopVib in your browser" link goes to `https://LINK_APP_HOST/app` (default: the website's own host; Caddy serves the web app there too since 28 Dec, behind the same admin switch, whose address in Admin → Websites → web app must then be that host). It never shows the admin address; set `LINK_APP_HOST` only to move it.
 4. Set `OLD_PAGES_REDIRECT=on`. Page views move (302); the API, `/api/` and `/.well-known/` stay on the old address for installed apps and payment callbacks.
 Undo at any step by emptying the setting. Passkeys belong to the old domain (`PASSKEY_RP_ID`): people who use one add a new one after that setting changes.
 

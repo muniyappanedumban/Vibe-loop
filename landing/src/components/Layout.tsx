@@ -6,7 +6,7 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { MADE_IN } from '../content/company';
-import { brandLine, pageWords, pathHidden, ringOn, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { THEMES, themesOf, type Theme, brandLine, markLang, pageWords, pathHidden, ringOn, sectionOff, siteLang, useSiteLook, word, type SiteLook } from '../lib/siteLook';
 import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
@@ -55,13 +55,17 @@ export function Brand() {
 }
 
 function ThemeToggle() {
-  const [theme, setTheme] = useState<'light' | 'dark' | null>(null);
-  useEffect(() => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'); }, []);
-  const next = theme === 'dark' ? 'light' : 'dark';
+  const [theme, setTheme] = useState<Theme | null>(null); const [allowed, setAllowed] = useState<Theme[]>(['light', 'dark']);
+  useEffect(() => {
+    const read = () => { const t = document.documentElement.dataset.theme; setTheme(THEMES.includes(t as Theme) ? t as Theme : 'light'); try { setAllowed(themesOf({ themes: JSON.parse(localStorage.getItem('vl-themes') || 'null') }).themes); } catch { /* keep light and dark */ } };
+    read(); addEventListener('vl-theme', read); return () => removeEventListener('vl-theme', read);
+  }, []);
+  if (allowed.length < 2) return null;      // staff left one look: nothing to pick
+  const at = allowed.indexOf(theme ?? 'light'); const next = allowed[(at + 1) % allowed.length];
   return (
     <button type="button" className="icon-btn theme-toggle" aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}
       onClick={() => { document.documentElement.dataset.theme = next; try { localStorage.setItem('vl-theme', next); } catch { /* ignore */ } setTheme(next); }}>
-      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+      <Icon name={next === 'light' ? 'sun' : next === 'dark' ? 'moon' : 'spark'} size={18} />
     </button>
   );
 }
@@ -115,9 +119,9 @@ function MobileMenu({ look, frame, onClose, returnFocusTo }: { look: SiteLook | 
           </div>
         </div>
         <nav aria-label="Mobile">
-          <ul>{(frame ? [{ to: '/', label: 'Home' }, ...NAV.filter(n => IN_NO_MENU.includes(n.to))] : NAV).filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} end={n.to === '/'} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
+          <ul>{(frame ? [{ to: '/', label: 'Home' }, ...NAV.filter(n => IN_NO_MENU.includes(n.to))] : NAV).filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} end={n.to === '/'} onClick={onClose}>{word(look, n.label)}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
           {frame ? <frame.RingSheet look={look} onClose={onClose} /> : null}
-          <ul className="mobile-menu__sub">{look?.live?.landingSearch === true ? <li><NavLink to="/find" onClick={onClose}>Search</NavLink></li> : null}{MENU_EXTRA.filter(n => shows(look)(n.to) && (!frame || n.to === '/privacy')).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul className="mobile-menu__sub">{look?.live?.landingSearch === true ? <li><NavLink to="/find" onClick={onClose}>{word(look, 'Search')}</NavLink></li> : null}{MENU_EXTRA.filter(n => shows(look)(n.to) && (!frame || n.to === '/privacy')).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{word(look, n.label)}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
           {shows(look)('/signup') && <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>}
@@ -150,7 +154,7 @@ function Header({ look, frame }: { look: SiteLook | null; frame: Frame | null })
       <div className="container site-header__bar">
         <Brand />
         {frame ? <frame.RingNav look={look} /> : <nav className="nav" aria-label="Main">
-          <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to}>{word(look, n.label)}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>}
         <div className="header-actions">
           {look?.live?.landingSearch === true ? <Link to="/find" className="icon-btn" aria-label="Search" title="Search"><Icon name="search" size={20} /></Link> : null}{/* landingSearch (OFF) */}
@@ -206,9 +210,9 @@ function Footer({ look, frame }: { look: SiteLook | null; frame: Frame | null })
             <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in local groups.</p>
           </div>
           {cols.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib for Android'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib for iPhone'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : []), ...(col.h === 'Company' ? OWN_SWITCH.filter(x => look?.live?.[x[2]] === true).map(x => [x[0], x[1]]) : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
-            <nav key={col.h} aria-label={col.h}>
-              <h2>{col.h}</h2>
-              <ul>{col.links.map(([to, label]) => <li key={to}>{to.startsWith('https://') ? <a href={to} rel="noopener">{label}</a> : <Link to={to}>{label}</Link>}</li>)}</ul>
+            <nav key={col.h} aria-label={word(look, col.h)}>
+              <h2>{word(look, col.h)}</h2>
+              <ul>{col.links.map(([to, label]) => <li key={to}>{to.startsWith('https://') ? <a href={to} rel="noopener">{word(look, label)}</a> : <Link to={to}>{word(look, label)}</Link>}</li>)}</ul>
             </nav>
           ))}
         </div>
@@ -257,7 +261,12 @@ export function Layout() {
     if (w?.title) { document.title = w.title; set('meta[property="og:title"]', w.title); }
     if (w?.description) { set('meta[name="description"]', w.description); set('meta[property="og:description"]', w.description); }
     if (look.hideFromSearch || w?.hide) set('meta[name="robots"]', 'noindex,follow');
-    if (siteLang(look) !== 'en') document.documentElement.lang = siteLang(look);      // landingLanguages: screen readers read the picked language
+  }, [look, pathname]);
+  useEffect(() => {      // landingLanguages: the page stays English for screen readers, and only the parts that are in the picked language say so (also parts that come later)
+    if (!look || siteLang(look) === 'en') return;
+    let f = 0; const run = () => { cancelAnimationFrame(f); f = requestAnimationFrame(() => markLang(document.body, look)); };
+    run(); const o = new MutationObserver(run); o.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => { cancelAnimationFrame(f); o.disconnect(); };
   }, [look, pathname]);
   useEffect(() => { track({ name: 'page_view', path: pathname }); }, [pathname]);
   useEffect(() => {

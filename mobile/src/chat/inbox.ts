@@ -29,6 +29,18 @@ export function rowsOf<C extends InboxConv>(convs: readonly C[], o: Pick): C[] {
 export const unreadOf = (convs: readonly InboxConv[], side: Side, glowOn: boolean, vault: readonly string[] | null): number =>
   hushUnread(convs, vault, c => inInbox(c, side, glowOn));
 /** Moods, one line per person: the newest first, your own apart. */
+/** One row for each person: their Moods from old to new, how many I have not opened, and the one a tap opens (the first new one). New people first, then by time. */
+export type MoodRow<S> = { id: string; all: S[]; fresh: number; open: S; last: S };
+export function moodRows<S extends { by: string | { id: string }; at: number; seen?: boolean }>(list: readonly S[], me: string | null | undefined): MoodRow<S>[] {
+  const by = new Map<string, S[]>(); for (const s of list) { if (typeof s.by === 'string' || s.by.id === me) continue; const l = by.get(s.by.id); if (l) l.push(s); else by.set(s.by.id, [s]); }
+  return [...by].map(([id, l]) => { const all = l.sort((a, b) => a.at - b.at); return { id, all, fresh: all.filter(s => !s.seen).length, open: all.find(s => !s.seen) ?? all[0], last: all[all.length - 1] }; })
+    .sort((a, b) => Number(b.fresh > 0) - Number(a.fresh > 0) || b.last.at - a.last.at);
+}
+/** Opened on this phone: "account:mood" and when that Mood ends. */
+export type Opened = Record<string, number>;
+export const stillOpen = (ids: Opened, now: number): Opened => Object.fromEntries(Object.entries(ids).filter(([, until]) => until > now));
+/** The list as this phone knows it: seen when the server says so, or when this account opened it here. */
+export const withOpened = <S extends { id: string; seen?: boolean }>(list: readonly S[], ids: Opened, me: string | null | undefined): S[] => list.map(s => (!s.seen && me && ids[`${me}:${s.id}`] ? { ...s, seen: true } : s));
 export function moodPeople<S extends { by: string | { id: string }; at: number }>(list: readonly S[], me: string | null | undefined): { mine: S[]; others: S[] } {
   const own = (s: S) => typeof s.by === 'string' || s.by.id === me; const seen = new Set<string>(); const others: S[] = [];
   for (const s of [...list].sort((a, b) => b.at - a.at)) { if (own(s)) continue; const id = (s.by as { id: string }).id; if (!seen.has(id)) { seen.add(id); others.push(s); } }

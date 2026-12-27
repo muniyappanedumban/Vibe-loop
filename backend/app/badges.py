@@ -13,7 +13,7 @@ no amount yet). The ₹49 company verification review (#292) is separate and unc
   POST /admin/badges/{type}/{uid}/revoke {reason}   removes an awarded badge (audited, user notified, appealable via Speak Up)
 Rules: payment never buys approval (approve/reject are staff decisions; "unable" refunds); verified tick only from
 an approved request (users.badge stays the public 'verified' flag; the typed badge is in profile.badges)."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -115,14 +115,12 @@ def put_type(t: str, b: TypeIn, a: M.User = Depends(STAFF), db: Session = Depend
     return types(db)[t]
 
 @router.get("/admin/badges/requests")
-def requests(status: str = "pending", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == "badgeReq")).all()
-    out = []
-    for r in rows:
-        if status and r.value.get("status") != status: continue
-        uid, t = r.key.split(":", 1); u = db.get(M.User, uid)
-        out.append({"user": uid, "handle": u.handle if u else None, "type": t, **{k: r.value.get(k) for k in ("status", "note", "orderId", "at")}})
-    return sorted(out, key=lambda x: x.get("at") or 0)
+def requests(status: str = "pending", limit: int = Query(500, ge=1, le=1000), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The oldest first (a queue), at most `limit`; the handles come in one query, not one per row (grade, 27 Dec)."""
+    rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "badgeReq")) if not status or r.value.get("status") == status]
+    rows = sorted(rows, key=lambda r: r.value.get("at") or 0)[:limit]
+    ids = {r.key.split(":", 1)[0] for r in rows}; handle = {u.id: u.handle for u in db.scalars(select(M.User).where(M.User.id.in_(ids or [""])))}
+    return [{"user": uid, "handle": handle.get(uid), "type": t, **{k: r.value.get(k) for k in ("status", "note", "orderId", "at")}} for r in rows for uid, t in [r.key.split(":", 1)]]
 
 class DecideIn(BaseModel):
     decision: str = Field(pattern="^(approve|reject|unable)$"); reason: str = Field(min_length=3, max_length=300)

@@ -11,6 +11,7 @@ import { confirm } from '../lib/dialog';
 import { pickMany } from '../lib/media';
 import { clock } from '../lib/rajiTalk';
 import { sharingNow, shotSize, type Source } from '../lib/rajiTrust';
+import { screenCapture } from '../lib/screenProtection';
 import { Btn, Field } from './UI';
 import { RajiSources } from './RajiSources';
 import { Card, Text } from '../screens/rjiKit';
@@ -22,11 +23,19 @@ const K = 'app.components.RajiScreen.'; const WEB = Platform.OS === 'web';
 const canShare = () => WEB && typeof (globalThis as any).navigator?.mediaDevices?.getDisplayMedia === 'function';
 
 export function RajiScreen({ lang = 'en-IN', rate = 1, speak = true }: { lang?: string; rate?: number; speak?: boolean }) {
-  const on = useConfig(x => ['rji', 'rjiChat', 'rajiScreen'].every(k => (x.cfg.features as any)[k] === true)); const sky = useSkyline('glow'); const ink = sky?.c.ink ?? C.ink, soft = sky?.c.inkSoft ?? C.inkSoft;
+  const on = useConfig(x => ['rji', 'rjiChat', 'rajiScreen'].every(k => (x.cfg.features as any)[k] === true)); const shotOn = useConfig(x => (x.cfg.features as any).rajiScreenShot === true);      /* 28 Dec: the screenshot just taken is offered (phone only, OFF) */ const sky = useSkyline('glow'); const ink = sky?.c.ink ?? C.ink, soft = sky?.c.inkSoft ?? C.inkSoft;
   const stream = useRef<any>(null), video = useRef<any>(null), ses = useRef<{ id: string | null; until: number }>({ id: null, until: 0 }), turn = useRef(0);
-  const [live, setLive] = useState(false), [since, setSince] = useState(0), [now, setNow] = useState(0), [muted, setMuted] = useState(false), [q, setQ] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [a, setA] = useState<Answer | null>(null);
+  const [fresh, setFresh] = useState<{ uri: string; mime: string } | null>(null), [live, setLive] = useState(false), [since, setSince] = useState(0), [now, setNow] = useState(0), [muted, setMuted] = useState(false), [q, setQ] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [a, setA] = useState<Answer | null>(null);
   const end = () => { turn.current++; const had = ses.current.id; ses.current = { id: null, until: 0 }; stream.current?.getTracks().forEach((t: any) => t.stop()); stream.current = null; video.current = null; Speech.stop(); if (had) call('POST', '/raji/screen/stop').catch(() => {}); };
-  const stop = (why = '') => { end(); setLive(false); setBusy(false); setA(null); setQ(''); setErr(why); };
+  const stop = (why = '') => { end(); setLive(false); setBusy(false); setA(null); setQ(''); setFresh(null); setErr(why); };
+  useEffect(() => {      // phone only: when the person takes a screenshot while sharing, the newest picture is offered; nothing is read until they press Ask
+    if (!live || WEB || !shotOn) return; const mod = screenCapture(); if (!mod?.addScreenshotListener) return; let sub: any = null, gone = false;
+    (async () => {
+      try { const ML = require('expo-media-library'); const p = await ML.getPermissionsAsync().catch(() => null); if (!(p?.granted || (await ML.requestPermissionsAsync().catch(() => null))?.granted) || gone) return;
+        sub = mod.addScreenshotListener(async () => { try { const r = await ML.getAssetsAsync({ first: 1, mediaType: 'photo', sortBy: 'creationTime' }); const x = r?.assets?.[0]; if (x?.uri && !gone) setFresh({ uri: x.uri, mime: 'image/png' }); } catch { /* the picker stays */ } });
+      } catch { /* no library on this device: the picker stays */ } })();
+    return () => { gone = true; sub?.remove(); };
+  }, [live, shotOn]);
   useEffect(() => end, []);      // leaving the page ends it
   useEffect(() => { if (!on && live) stop(); }, [on]);      // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!live) return; const i = setInterval(() => { const t = Date.now(); setNow(t); if (!sharingNow({ ...ses.current, alive: true }, t)) stop($t(K + 'over', 'Sharing has ended by itself. Start it again if you want.')); }, 1000); return () => clearInterval(i); }, [live]);      // eslint-disable-line react-hooks/exhaustive-deps
@@ -42,7 +51,7 @@ export function RajiScreen({ lang = 'en-IN', rate = 1, speak = true }: { lang?: 
     } catch (e: any) { s?.getTracks().forEach((t: any) => t.stop()); if (me !== turn.current) return; stream.current = null; video.current = null; if (e?.name !== 'NotAllowedError') setErr(e?.status ? e.message : $t(K + 'cannot', 'Your screen could not be shared. Please try again.')); }
     finally { if (me === turn.current) setBusy(false); } };
   const shot = async (): Promise<any | null> => {
-    if (!WEB || !video.current) { const [f] = await pickMany('gallery', { allow: 'images', max: 1 }); if (!f) return null; return WEB ? await (await fetch(f.uri)).blob() : { name: 'screen', type: f.mime, bytes: () => new (require('expo-file-system').File)(f.uri).bytes() }; }
+    if (!WEB || !video.current) { const f = fresh ?? (await pickMany('gallery', { allow: 'images', max: 1 }))[0]; setFresh(null); if (!f) return null; return WEB ? await (await fetch(f.uri)).blob() : { name: 'screen', type: f.mime, bytes: () => new (require('expo-file-system').File)(f.uri).bytes() }; }
     const v = video.current, z = shotSize(v.videoWidth, v.videoHeight); if (!z) return null; const c = (globalThis as any).document.createElement('canvas'); c.width = z.w; c.height = z.h; c.getContext('2d').drawImage(v, 0, 0, z.w, z.h); return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85)); };
   const send = async () => {
     const text = q.trim(); if (!text || busy) return; const me = ++turn.current, who = scope(); setBusy(true); setErr(''); setA(null); Speech.stop();
@@ -59,7 +68,7 @@ export function RajiScreen({ lang = 'en-IN', rate = 1, speak = true }: { lang?: 
     <Text accessibilityLiveRegion={live ? 'none' : 'polite'} style={[T.small, { color: live ? C.pink : soft }]}>{live ? `● ${$t(K + 'for', 'Sharing for {t}').replace('{t}', clock(Math.max(0, Math.floor((now - since) / 1000))))} · ${$t(K + 'nothing', 'Nothing is saved')}` : $t(K + 'sub', 'Ask what to tap. RAJI looks only when you send a question, and it ends when you leave this page.')}</Text>
     {live ? <><Field label={$t(K + 'question', 'What do you want to know?')} value={q} onChangeText={setQ} maxLength={400} onSubmitEditing={send} returnKeyType="send" />
       {a ? <View accessibilityLiveRegion="polite" style={{ marginVertical: S.sm }}><Text style={[T.body, { color: ink }]}>{a.say}</Text><RajiSources items={a.sources} agree={a.agree} /></View> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn title={busy ? $t(K + 'looking', 'RAJI is looking…') : canShare() ? $t(K + 'send', 'Ask') : $t(K + 'send_phone', 'Pick a screenshot and ask')} disabled={busy || !q.trim() || !online()} onPress={send} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn title={busy ? $t(K + 'looking', 'RAJI is looking…') : canShare() ? $t(K + 'send', 'Ask') : fresh ? $t(K + 'send_fresh', 'Ask about the screenshot you just took') : $t(K + 'send_phone', 'Pick a screenshot and ask')} disabled={busy || !q.trim() || !online()} onPress={send} />
         <Btn kind="danger" title={$t(K + 'stop', 'Stop sharing')} onPress={() => stop()} /><Btn kind="ghost" title={muted ? $t(K + 'unmute', 'Read answers aloud') : $t(K + 'mute', 'Mute')} onPress={() => { if (!muted) Speech.stop(); setMuted(!muted); }} /></View></>
       : <Btn kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={busy ? $t(K + 'starting', 'Starting…') : $t(K + 'start', 'Start')} disabled={busy || !online()} onPress={start} />}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.pink, marginTop: S.sm }]}>{err}</Text> : null}</Card>;

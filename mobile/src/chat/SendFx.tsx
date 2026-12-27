@@ -18,6 +18,9 @@ import { liveSheet } from '../theme/liveSheet';
 import { DUR } from '../theme/motionTokens';
 import { EFFECTS, FX_GROUPS, fxPic, home, isEffect, isHideFx, moodPlain, MOODS, onEffects, onPatterns, onShades, PHONE_RAIN_MAX, QUICK_MOODS, rainSet, remix, type EffectId, type FxGroup } from '../lib/moodSet';
 import { useMagicOn, useMoodGates, useMoodSetOn, useSendFxOn } from '../lib/moodGates';
+import { useChatPrefs } from './smart';
+/** The person's own switch (Hush settings, Chats: "Play effects sent to me", on unless turned off): off, nothing sent to me plays, nor plays again. */
+const useFxMine = () => useChatPrefs(x => x.fxPlay) !== false;
 import { askMagic, askRain, chatQuake, excerpt, fxClose, fxShouldPlay, fxTrack, magicMatch, magicOnce, onMagic, onQuake, onRain, onReplay, onShake, openedHere, QUAKE_MS, QUOTE_SHAKE_MS, rainRoom, replayFx, shakeMsg, type RainAsk } from '../lib/sendFxRule';
 import { readOpened } from './fxOpenedStore';
 import { MoodEmoji } from '../components/MoodEmoji';
@@ -226,7 +229,7 @@ export function SendFx({ fx, id, text, children, accent = VIOLET, preview = fals
  *  once, which hidden messages were opened on this phone (chat/fxOpenedStore). Off (chatSendFx): nothing. */
 type FxMsg = { id: string; from?: string; effect?: string | null; text?: string; deleted?: boolean };
 export function useFxOpen(cid: string, msgs: readonly FxMsg[], first: string | null | undefined) {
-  const on = useSendFxOn('hush'); const magicOn = useMagicOn('hush'); const g = useMoodGates();
+  const mine = useFxMine(), on = useSendFxOn('hush') && mine; const magicOn = useMagicOn('hush'); const g = useMoodGates();
   const seen = useRef(''); const openedFor = useRef('');
   useEffect(() => { if (on) readOpened(); }, [on]);
   useEffect(() => () => fxClose(cid), [cid]);
@@ -238,7 +241,7 @@ export function useFxOpen(cid: string, msgs: readonly FxMsg[], first: string | n
 /** "Play the effect again" in a message's long-press sheet: for a message whose effect plays (not the hide group) or that holds a magic word, while
  *  the switch is on and motion is allowed. Gives what the chip does, or null (no chip). */
 export function useFxAgain(): (m: FxMsg | null | undefined) => (() => void) | null {
-  const on = useSendFxOn('hush'); const magicOn = useMagicOn('hush'); const g = useMoodGates(); const moFx = useMotion('hush.mood_send_fx');
+  const mine = useFxMine(), on = useSendFxOn('hush') && mine; const magicOn = useMagicOn('hush'); const g = useMoodGates(); const moFx = useMotion('hush.mood_send_fx');
   return m => {
     if (!on || !moFx || !m || m.deleted || isHideFx(m.effect)) return null;
     if (isEffect(m.effect) && g.effectsOn.includes(m.effect)) return () => replayFx(m.id);

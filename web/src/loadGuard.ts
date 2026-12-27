@@ -19,3 +19,10 @@ export function once() {
     try { return { ran: true, value: await f() }; } finally { running = false; }
   };
 }
+
+/** An older page of a list added below what is shown; a row already there (the list moved while the person read) is not shown twice. */
+export function appendOlder<T extends { id: string }>(have: readonly T[], older: readonly T[]): T[] {
+  if (!older.length) return [...have];
+  const seen = new Set(have.map(x => x.id));
+  return [...have, ...older.filter(x => !seen.has(x.id))];
+}

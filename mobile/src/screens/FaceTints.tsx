@@ -20,13 +20,13 @@ import { S, T } from '../theme/tokens';
 const NAMES: Record<LensId, string> = { shades: 'Shades', crown: 'Crown', catEars: 'Cat ears', bindi: 'Bindi', moustache: 'Moustache', halo: 'Halo', flowerCrown: 'Flower crown', stars: 'Stars', laceMask: 'Lace mask', sugarSkull: 'Painted face', roseCrown: 'Gold roses', tiger: 'Tiger' };
 
 /** The one lens screen: the 30 lenses of 26 Dec when they are on, else the 12 drawn tints. */
-export function FaceTints({ navigation }: any) { const list = useLens30(); return list.length ? <LensCamera navigation={navigation} list={list} /> : <DrawnTints />; }
+export function FaceTints({ navigation, route }: any) { const list = useLens30(); return list.length ? <LensCamera navigation={navigation} list={list} start={route?.params?.lens} to={route?.params?.mode} /> : <DrawnTints />; }
 
 function DrawnTints() {
   const low = useLowEdge(40);
   const have = useConfig(useShallow(s => offered(s.cfg.features))); const focused = useIsFocused();
   const perm = useCameraPermission(); const device = useCameraDevice('front'); const [lens, setLens] = useState<LensId | null>(null); const [faces, setFaces] = useState<Face[]>([]);
-  if (!have.length) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} /><OffNote text={$t("app.screens.FaceTints.off", "Face tints aren't available right now.")} /></Screen>;
+  if (!have.length) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} /><OffNote text={$t("app.screens.FaceTints.off", "Face tints aren't available right now.")} of={['faceLenses']} /></Screen>;
   if (!perm.hasPermission) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} />
     <Text style={T.body}>{$t("app.screens.FaceTints.why_camera", "Face tints use your front camera. Your face is found on this phone only and is never sent anywhere.")}</Text>
     <Btn title={$t("app.screens.FaceTints.allow", "Allow camera")} onPress={() => { perm.requestPermission().catch(() => {}); }} style={{ marginTop: S.md }} /></Screen>;

@@ -8,7 +8,7 @@ import { linkInk } from '../lib/linkInk';
 import { LOOP_VIDEO, useVideoLook, useVideoFont } from '../lib/videoLook';
 import { arrange, useHomeLayout } from '../lib/homeArrange';
 import { ActingAsChip } from '../components/ActingAsChip';
-import { TripCards, TripStoryCard } from './TripStory';
+import { TripCards, TripStoryView } from './TripStory';
 import { bootMark } from '../lib/bootMarks';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { TourSpot } from '../components/Tour';
@@ -66,6 +66,7 @@ import { useBlinkShot } from '../lib/useBlinkShot';
 import { MotionArt } from '../components/MotionArt';
 import { FestivalDay } from '../components/FestivalDay';
 import { lensOf } from '../lib/config';
+import { askSetup } from '../lib/setupLeft';
 import { PostDoors } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { tabAlias } from '../lib/tabs';
 import { WhatNext } from '../components/WhatNext';
@@ -473,7 +474,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {hop ? <Text style={{ paddingHorizontal: vsp(14), paddingTop: vsp(6), color: noGreen('#0D795C'), fontWeight: '700' }}>{$t("app.screens.Social.hop_share", "Hop Share ·")} {hop}</Text> : null}
       {oops ? <Text style={{ paddingHorizontal: vsp(14), paddingTop: vsp(6), color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
       {(p as any).frame ? <View accessibilityLabel={(p as any).frame.name} style={{ marginHorizontal: vsp(14), marginTop: S.sm, height: 6, borderRadius: 3, backgroundColor: (p as any).frame.colors?.accent || (p as any).frame.colors?.violet || C.tangerine }} /> : null}{p.kind !== 'thought' ? <Text selectable={copyOn} style={{ paddingHorizontal: vsp(14), paddingTop: S.sm, lineHeight: 20, color: C.ink }}><Text style={{ fontWeight: '700', color: C.ink }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text><MojiInline s={(p as any).captionShown ?? p.text ?? ''} size={18} /></Text> : null}
-      {(p as any).canvas?.tripStory ? <View style={{ paddingVertical: vsp(8) }}><TripStoryCard ts={(p as any).canvas.tripStory} /><TripCards ts={(p as any).canvas.tripStory} /></View> : null}
+      {(p as any).canvas?.tripStory ? <View style={{ paddingVertical: vsp(8) }}><TripStoryView ts={(p as any).canvas.tripStory} /><TripCards ts={(p as any).canvas.tripStory} /></View> : null}
       <View style={{ paddingHorizontal: vsp(14) }}><LinkBar p={p} /></View>{/* owner 21 Dec: the website line sits under the caption, like a video description link */}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' || p.audience === 'chosen' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingHorizontal: vsp(14), paddingTop: S.sm }}>
@@ -555,7 +556,7 @@ export function Home({ navigation }: any) {
   const [feed, setFeed] = useState<(typeof FEEDS)[number]>('For You');
   // Audit-A G9 catch-up line (OFF by default): previous visit time for this account, read once per screen visit.
   const acctId = useSession(x => x.activeId) ?? ''; const arrangeOn = useSwitch('homeArrange'); const homeLayout = useHomeLayout(acctId); const [since, setSince] = useState<number | null>(null); const [cuOff, setCuOff] = useState(true);
-  useEffect(() => { if (!acctId) return; takeLastVisit(acctId).then(setSince); catchUpUserOff(acctId).then(setCuOff); }, [acctId]);
+  useEffect(() => { if (!acctId) return; void askSetup(); takeLastVisit(acctId).then(setSince); catchUpUserOff(acctId).then(setCuOff); }, [acctId]);
   const cuFeature = useConfig(c => (c.cfg.features as any).catchUp === true);
   const [moodPicked, setMood] = useState('Funny'); const moods = useMoods(), mood = moodFor(moods, moodPicked); const [interest, setInterest] = useState('Food');
   const { toast: topicToast, show } = useToast();
@@ -620,7 +621,7 @@ export function Home({ navigation }: any) {
   const list0 = live ? feedList(asked ? srv.items : [], st.posts, removedMap, st.blocked) : local; const list = skipSeen ? list0.filter(p => !seenBefore(p.id)) : list0;
   const look = useHomeLook(layoutFor(design()).feed === 'tile'), tileFeed = look.grid;   // W9: the person's own choice, else the design's
   const eleven = partOf('feed');   // the eleven designs lay the Drops out their own way; the lists, tabs and counts above stay the same
-  const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Tagline place="caughtup" /><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
+  const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs, paddingHorizontal: S.lg }}><Icon name="check" size={22} color={C.violet} /><Text style={[T.h3, { textAlign: 'center' }]}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Tagline place="caughtup" /><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
   const showMosaic = own && feed === tabs[0] && !(isEleven(eleven) && !simple); const mosaic = homeMosaic(showMosaic ? list.filter(p => !(p as any).earlyAccess?.locked) : []);   // locked posts stay cards
   const rows = showMosaic && mosaic.big.length ? list.filter(p => !mosaic.big.some(b => b.id === p.id)) : list;
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(rows, since) : -1;
@@ -639,7 +640,8 @@ export function Home({ navigation }: any) {
   const skyHome = useSkyline('glow');   // R190: Skyline draws the Daily Spark mark as an icon tile (no green art)
   const plain = usePlain();   // curated #048: no stat strip or Daily Spark card on the home page (both stay in Control Room and Extras)
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
-  useEffect(() => { if (online() && !simple) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, [simple]);
+  const posted = st.posts.some(p => p.by === 'me');      // the week's views are asked only for somebody who has posted: for everybody else it was five server questions on every Home for a card of zeros
+  useEffect(() => { if (online() && !simple && posted) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); else setWeek(null); }, [simple, posted]);
   // The parts above the Drops. Today's look keeps its order; the eleven designs put some first and let the rest follow the first Drops, so nothing is missing.
   const home = isEleven(eleven) ? ELEVEN[eleven].home : null; const pal = { main: C.violet, ink: C.ink, line: C.line, surface: C.surface };
   const arranged = arrange(arrangeOn ? homeLayout : null);   // 26 Dec: Arrange Home (homeArrange OFF = today's order)
@@ -839,11 +841,12 @@ export function Motion({ navigation }: any) {
   const [headH, setHeadH] = useState(0); const soundTop = Math.max(58, headH + 14);      // the small buttons begin under the tabs, also with large letters
   // 26 Dec: they stand in one column at the left, each on its own line (they lay on each other), and the speaker is always the last button of the side column, where a thumb is
   const rowOn = useConfig(c => { const f = c.cfg.features as any; return f.flicksSpeedChip === true || (!vlook && (f.flickFit === true || f.hlsRenditions === true)); });
-  const handsTop = ins.top + soundTop, signsTop = handsTop + (hf.offered ? 52 : 0), rowTop = signsTop + (signsOn ? 52 : 0), playTop = hf.offered ? handsTop + 4 : rowTop + (rowOn ? 44 : 0), smallTop = rowTop + (rowOn ? 44 : 0) + (pc?.everywhere && !hf.offered ? 44 : 0), leftEnd = smallTop + (own.clean && pc?.everywhere ? 44 : 0);
+  const handsTop = ins.top + soundTop, signsTop = handsTop, rowTop = signsTop + (signsOn ? 52 : 0), playTop = rowTop + (rowOn ? 44 : 0), smallTop = rowTop + (rowOn ? 44 : 0) + (pc?.everywhere ? 44 : 0), leftEnd = smallTop + (own.clean && pc?.everywhere ? 44 : 0);
   const railBottom = (newLook ? 204 : 188) - (pageH === height ? 0 : barSpace), infoBottom = pageH === height ? Math.max(120, barSpace + 20) : Math.max(20, 168 - barSpace);      // a page that ends above the tab bar: counted from there
   const tall = pageH - ins.top - ins.bottom, textLines = REEL_MIN ? 2 : tall < 600 ? 1 : tall < 700 ? 2 : 4;      // on a short phone the text leaves room for the buttons above it
   const moreOn = useFeature('flicksMoreSheet'); const [infoAt, setInfoAt] = useState<Record<string, number>>({}); const volBar = useFeature('videoControls');
   const pageWas = useRef(pageH); useEffect(() => { if (pageWas.current === pageH) return; pageWas.current = pageH; flicks.current?.scrollToOffset({ offset: at.current * pageH, animated: false }); }, [pageH]);      // the window has another size (a browser, a tablet turned): the same video stays, not two halves
+  const openAuthor = (p: Post) => { if (p.by !== 'me' && !p.mine) return navigation.navigate('CreatorProfile', { id: p.by }); const names: string[] = navigation.getState?.()?.routeNames ?? []; const a = tabAlias('Profile'); navigation.navigate('Main', { screen: names.length && !names.includes(a) ? 'Profile' : a }); };      // my own: the Me tab, as on a post
   const sheet = useWatchSheet();
   return (
     <View style={{ flex: 1, backgroundColor: wear?.ground ?? '#000' }} onTouchStart={plus ? e => { finger.current = [e.nativeEvent.pageX, e.nativeEvent.pageY]; } : undefined}><SwipeCare at={activeId} navigation={navigation} />
@@ -859,11 +862,10 @@ export function Motion({ navigation }: any) {
           const btns: any[] = [...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React', a: $t('app.screens.Social.react', 'React') }] : []),
                 { i: 'comment', n: bare ? '' : p.comments.length ? String(p.comments.length) : $t('app.screens.Social.comment_word', 'Comment'), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments', a: $t('app.screens.Social.comments', 'Comments') }, { i: 'send', n: bare ? '' : p.shares ? String(p.shares) : $t('app.screens.Social.share_word', 'Share'), on: () => { if (simple && online() && hushShown()) return navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, from: 'glow' }); st.share(p.id); shareOutside(p); }, l: 'Share', a: $t('app.screens.Social.share', 'Share') },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? $t('app.screens.PostMedia.tracks_saved', 'Saved') : $t('app.screens.PostMedia.tracks_save', 'Save'), on: () => st.save(p.id), l: 'Save', a: st.saved.includes(p.id) ? $t('app.screens.PostMedia.tracks_saved', 'Saved') : $t('app.screens.PostMedia.tracks_save', 'Save') },
-                ...(simple && (p as any).mediaKind === 'video' ? [{ i: stopped === p.id ? 'play' : 'pause', n: '', on: () => flip(p), l: stopped === p.id ? $t("app.screens.Social.play", "Play") : $t("app.screens.Social.pause", "Pause") }] : []),
                 ...(!REEL_MIN && !simple && online() && hushShown() ? [{ i: 'chat', n: $t('app.screens.Social.talk', 'Talk'), on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk', a: $t('app.components.WatchButtons.talk', 'Send in a chat') }] : []),
                 ...(!REEL_MIN && !simple && online() && hushShown() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: $t('app.screens.Social.party', 'Party'), on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together', a: $t('app.screens.Social.watch_together', 'Watch together') }] : [])];
           // 26 Dec: on a short phone the last buttons move into More instead of climbing over the search and the tabs
-          const isVid = (p as any).mediaKind === 'video', moved: any[] = []; let hearIn = !vlook && isVid && !!sheet.open;
+          const isVid = (p as any).mediaKind === 'video', moved: any[] = []; let hearIn = !vlook && isVid && !!sheet.open && !moreOn;      /* the sound's own page is in More: fewer buttons on the picture */
           if (moreOn && !under) { const most = railMost(pageH - (ins.top + 112) - railBottom) - 1 - (!sideOn && isVid ? 1 : 0);
             if (hearIn && btns.length + 1 > most) hearIn = false;
             for (const l of ['Watch together', 'Reel2Talk', 'Save']) { const i = btns.findIndex(b => b.l === l); if (i >= 0 && btns.length > Math.max(3, most)) moved.push(btns.splice(i, 1)[0]); } }
@@ -877,7 +879,7 @@ export function Motion({ navigation }: any) {
           const free = (infoAt[p.id] ?? height) - 12, sideBar = !volBar || free - 172 >= leftEnd, sideAt = sideOn ? Math.max(leftEnd, Math.min(Math.round(height * 0.36), free - (volBar && sideBar ? 172 : 52))) : undefined;
           return (
           <Pressable key={p.id} {...HOLDS} accessibilityRole="button" accessibilityLabel={`${$t('app.screens.Social.a11y_video', 'Video')}${p.text ? ': ' + String(p.text).slice(0, 80) : ''}`} accessibilityHint={$t('app.screens.Social.a11y_video_hint', 'Tap to pause or play')} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width: '100%', height: pageH }}>
-            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={hf.until ? `${p.mediaUrl}|on` : p.mediaUrl} onEnd={hf.until ? () => goOn(p.id) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} poster={posterOf(p)} keepPlace edit={(p as any).edit} lens={lensOf(p)} h={height} sound ownSpeaker={false} bleed={!!vlook} ctlTop={rowTop} sideTop={sideAt} sideBar={sideBar} player={{ title: (p as any).text, post: p.id, list: flickList, style: hf.offered ? { top: playTop, left: 'auto', right: 84 } : { top: playTop, left: 16 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
+            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={hf.until ? `${p.mediaUrl}|on` : p.mediaUrl} onEnd={hf.until ? () => goOn(p.id) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} poster={posterOf(p)} keepPlace edit={(p as any).edit} lens={lensOf(p)} h={height} sound ownSpeaker={false} bleed={!!vlook} ctlTop={rowTop} sideTop={sideAt} sideBar={sideBar} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: playTop, left: 16 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <View pointerEvents={clean ? 'none' : 'box-none'} accessibilityElementsHidden={clean} importantForAccessibility={clean ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, clean && { opacity: 0 }]}>
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {under ? <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.6)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' }} /> : null}
@@ -885,6 +887,7 @@ export function Motion({ navigation }: any) {
             {own.clean && pc?.everywhere && (p as any).mediaKind === 'video' && p.mediaUrl && untouched((p as any).edit, lensOf(p)) ? <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} accessibilityRole="button" onPress={() => { play(outside(mediaUri(p.mediaUrl)!, p.text, false, p.id), flickList, { small: true }); navigation.navigate(tabAlias('Home')); }} style={[s.smallBtn, { top: smallTop }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13) }}>{$t('app.screens.Social.make_small', 'Make it small')}</Text></Pressable> : null}
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
             {head}
+            {under ? null : <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.32)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', right: 0, width: 92, top: '28%', bottom: 0 }} />}{/* bare icons stay readable on a bright video */}
             {under ? null : <View style={[s.rail, { bottom: railBottom }, tight && { gap: fit === 'dense' ? DENSE_GAP : TIGHT_GAP }, newLook && !tight && { gap: 22 }, wear && !tight && wear.rail]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
               {btns.map((b: any) => (<TourSpot key={b.l} id={b.l === 'Share' ? 'videos.share' : 'videos.' + b.l}>
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.a ?? b.l} style={{ alignItems: 'center', gap: S.xs }}>
@@ -900,11 +903,12 @@ export function Motion({ navigation }: any) {
               <AnsweringTag post={p} dark /><PathChoices post={p} dark /><DrawCard post={p} dark /><MadeGameCard post={p} dark />
               {fmode === 'friends' && (p as any).friendsLiked?.length ? <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', marginBottom: S.xs }}>{$t("app.screens.Social.liked_by", "Liked by {names}").replace('{names}', (p as any).friendsLiked.join(', '))}</Text> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Avatar name={c.name} hue={c.hue} size={38} ring />
-                <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={[{ color: '#fff', fontWeight: '700', flexShrink: 1 }, wear && wear.handle, vfont ? { fontFamily: vfont } : null]} numberOfLines={1}>{c.handle}</Text></Mo>
+                {/* owner 27 Dec: the face and the name open the profile */}
+                <Pressable onPress={() => openAuthor(p)} hitSlop={{ top: 6, bottom: 6, left: 8 }} accessibilityRole="button" accessibilityLabel={$t('app.screens.Social.open_profile', 'Open the profile of {name}').replace('{name}', c.name)} style={{ flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar name={c.name} hue={c.hue} size={38} ring />
+                <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={[{ color: '#fff', fontWeight: '700', flexShrink: 1, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 }, wear && wear.handle, vfont ? { fontFamily: vfont } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.handle}</Text></Mo></Pressable>
                 {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} hitSlop={6} style={[s.followBtn, wear && wear.follow]}><Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }, wear && wear.followText, vfont ? { fontFamily: vfont } : null]}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
               </View>
-              <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={[{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: vfs(15), lineHeight: 22 }, tall < 700 ? null : wear?.text]} numberOfLines={textLines}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev>
+              {(p.text ?? '').trim() ? <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={[{ color: '#fff', fontWeight: '600', marginTop: 6, fontSize: vfs(15), lineHeight: 22 }, tall < 700 ? null : wear?.text]} numberOfLines={textLines}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev> : null}
               {(p as any).sponsored ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), marginTop: S.xs }}>{(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')}</Text> : null}
               {p.aiMade ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: vfs(12), marginTop: S.xs }}>{$t("app.screens.Social.ai_made", "Made with AI")}</Text> : null}
               {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}{(p as any).edit?.duetSync ? <DuetScore edit={(p as any).edit} /> : null}
@@ -922,7 +926,8 @@ export function Motion({ navigation }: any) {
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 16 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
       <LightStatusBar />
-      {clean ? null : <HandsFreeChip hf={hf} top={handsTop} />}
+      {clean ? null : <HandsFreeChip hf={hf} top={ins.top + 6} right={helpOn && !simple ? 132 : 12} />}
+      {simple && !clean ? withAd.filter(p => p.id === activeId && p.mediaKind === 'video' && p.mediaUrl).map(p => { const b = { i: stopped === p.id ? 'play' : 'pause' } as const; return <Pressable key={p.id} onPress={() => flip(p)} accessibilityRole="button" accessibilityLabel={stopped === p.id ? $t("app.screens.Social.play", "Play") : $t("app.screens.Social.pause", "Pause")} style={[s.topBtn, { top: ins.top + 6, right: hf.offered ? 64 : 12 }, !!hf.until && { right: 108 }]}><Icon name={b.i} size={20} color="#fff" /></Pressable>; }) : null}
       {signsOn && focused ? <HandSigns top={signsTop} onAct={bySign} /> : null}
       {hint && !clean && reels.length > 1 ? <SwipeHint /> : null}
       {sheet.panel}
@@ -1060,8 +1065,9 @@ const s = liveSheet(() => StyleSheet.create({
   picker: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: S.md, marginTop: 10, padding: vsp(6), borderRadius: R.pill, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
   pickItem: { alignItems: 'center', padding: S.xs, borderRadius: R.md },
   cIn: { flex: 1, height: tall(40), borderRadius: 20, backgroundColor: C.bg, paddingHorizontal: vsp(14), fontWeight: '600', color: C.ink },
+  topBtn: { position: 'absolute', width: 44, height: 44, borderRadius: R.pill, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   reelTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }, reelTitle: { color: '#fff', fontWeight: '700', fontSize: vfs(24), letterSpacing: -0.6 },
-  rail: { position: 'absolute', right: 16, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }, railBtnS: { width: 44, height: 44, borderRadius: R.pill },
+  rail: { position: 'absolute', right: 16, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' }, railBtnS: { width: 44, height: 44, borderRadius: R.pill },
   reelInfo: { position: 'absolute', left: 18, right: 84, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: R.pill, paddingHorizontal: S.md, paddingVertical: vsp(5), minHeight: 36, justifyContent: 'center' },
   bigPlay: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }, smallBtn: { position: 'absolute', left: 16, minHeight: 36, paddingHorizontal: S.md, borderRadius: 18, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   burst: { position: 'absolute', top: '38%', alignSelf: 'center' },

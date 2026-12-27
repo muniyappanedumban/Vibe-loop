@@ -3,7 +3,8 @@
 // No keypad: Hush calls go to people, not phone numbers.
 import { vfs } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
+import { ListSkeleton } from '../lib/motion';
 import { t as $t, useConfig } from '../lib/config';
 import { call } from '../lib/api';
 import { useChat } from './useChat';
@@ -65,7 +66,7 @@ export function PlannedCalls({ navigation }: { navigation: any }) {
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState(''); const convs = useChat(s => s.convs); const shown = useShown();
   const load = () => { setErr(''); call<{ items: any[] }>('GET', '/me/planned-calls').then(r => setRows(r.items)).catch(e => setErr(e?.message ?? '')); }; useEffect(load, []);
   if (err) return <CCard style={{ gap: 8 }}><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t('app.chat.screens.Parity.calls_again', 'Try again')} onPress={load} /></CCard>;
-  if (!rows) return <ActivityIndicator color={CC.teal} />;
+  if (!rows) return <ListSkeleton hush rows={2} label={$t('app.chat.screens.Parity.calls_loading', 'Loading calls')} />;
   const list = rows.filter(r => shown(r.convId)).map(r => ({ r, c: convs.find(c => c.id === r.convId) })).filter(x => x.c);
   return <>{list.map(({ r, c }) => <CRow key={r.id} icon={r.media === 'video' ? 'video' : 'phone'} title={r.title || c!.title} sub={`${r.title ? `${c!.title} · ` : ''}${whenWords(r.startsAt)}${r.repeat === 'weekly' ? ` · ${$t('app.chat.CallsTop.weekly', 'every week')}` : ''}`}
     onPress={() => navigation.navigate('ChatRoom', { id: r.convId })} right={r.remindMin ? <ChatIcon name="bell" size={20} color={CC.teal} /> : undefined} />)}

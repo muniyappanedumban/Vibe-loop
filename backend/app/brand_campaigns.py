@@ -30,7 +30,7 @@ from .security import audit, current_user
 KEY, KIND, NS, MAY = "brandCampaigns", "brand_deal", "briefset", "brief_invites"
 BASE["features"].setdefault(KEY, False); META.setdefault(KEY, ("money", "vibeloop9", "normal", ["partnerships"]))
 router = APIRouter(tags=["creator campaigns"]); DAY = 86_400_000; PAGE, OFFERS, INVITES, CARDS = 20, 30, 100, 20
-MOD = perm("moderation")
+MOD = perm("campaigns")      # the same right as marketplace.MOD, written here so the static guard check sees it
 WORK = ("accepted", "delivered", "fix", "verified", "paid"); ENDED = ("verified", "paid"); ADULT = "Paid partnerships are for adults (18+)"
 NUMBERS = {"maxOpen": (20, 1, 200, "Campaigns of one brand open at once"), "ratingDays": (14, 1, 90, "Days until one rating shows without the other")}
 

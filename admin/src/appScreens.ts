@@ -6,7 +6,7 @@ export const APP_SCREENS: string[] = [
   'AddPhone', 'AdsAi', 'AdsCreatives', 'AdsLearn', 'AdsLibrary', 'AdsMore', 'AdsNotifications', 'AdsPlan', 'AdsReports', 'AdsSame', 'AffiliateLinks',
   'AgencyDesk', 'AllBusiness', 'AllFiles', 'AppPin', 'Applicants', 'Archive', 'AskBox', 'AskOrShare', 'AskRemoval', 'Asks', 'Assessments',
   'AudienceGrowth', 'Audio', 'BackstagePass', 'Badges', 'Balance', 'BillSend', 'BirthdayBuddy', 'BizApiPeople', 'BizBook',
-  'BizBroadcasts', 'BizCatalogue', 'BizChatTools', 'BizInbox', 'BizInboxChat', 'BizOrders', 'BizShop', 'BlinkArchive', 'BlinkChain',
+  'BizBroadcasts', 'BizCatalogue', 'BizChatTools', 'BizContentPlan', 'BizInbox', 'BizInboxChat', 'BizOrders', 'BizShop', 'BlinkArchive', 'BlinkChain',
   'BlinkStickersEdit', 'Blog', 'BoardParts', 'BookNook', 'BookService', 'BoostCreate', 'BoostDetail', 'Boosts', 'BrandDeals',
   'BrandEnquiries', 'BrandPage', 'BubbleMojiGallery', 'BucketBoard', 'BucketBoardPerson', 'Business', 'BusinessBilling',
   'BusinessCampaign', 'BusinessCampaignNew', 'BusinessCases', 'BusinessComplain', 'BusinessCustomers', 'BusinessHome', 'BusinessHub',
@@ -20,7 +20,7 @@ export const APP_SCREENS: string[] = [
   'ConfessionBox', 'Connections', 'Consents', 'Constellation', 'ContactNote', 'ContactSupport', 'ContentHub', 'Copilot', 'Copyright',
   'CopyrightReport', 'CountdownTogether', 'Create', 'CreateHub', 'CreateTown', 'CreatorBooks', 'CreatorGrowth', 'CreatorHub',
   'CreatorInsights', 'CreatorLearn', 'CreatorMap', 'CreatorMemory', 'CreatorMilestone', 'CreatorMilestones', 'CreatorPlan', 'CreatorPlanner',
-  'CreatorPollsBoard', 'CreatorPollsOf', 'CreatorProfile', 'CreatorRewards', 'CreatorSales', 'CreatorTeam', 'CreatorTools', 'LinkGone', 'TripStory', 'TrustedContacts', 'VouchAsk', 'GlowNearby', 'SendFeedback', 'StudioExtras',
+  'CreatorPollsBoard', 'CreatorPollsOf', 'CreatorProfile', 'CreatorRewards', 'CreatorSales', 'CreatorTeam', 'CreatorTools', 'LinkGone', 'TripStory', 'TrustedContacts', 'VouchAsk', 'GlowNearby', 'SendFeedback', 'StudioExtras', 'PhonePermissions',
   'CuriousCorner', 'CuriousQuestion', 'DailyDigest', 'DailyDoodlePrompt', 'DailySpark', 'DataUse', 'DeactivateAccount', 'DecisionDice',
   'DeleteAccount', 'DeletedPosts', 'DesiVibes', 'DesignMaker', 'DeviceApprovals', 'DeviceCode', 'Devices', 'DiscoveryReset', 'Downloads',
   'Drafts', 'DriveAlerts', 'DriverCard', 'DriverDay', 'DriverJob', 'DriverJoin', 'DriverSafety', 'DriverStars', 'DriverTown', 'DriverWork', 'DropLabels', 'DropSeries',
@@ -94,6 +94,7 @@ export const APP_SCREENS: string[] = [
   'VibeStage', 'VibeSwap', 'VibeTrace', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderList', 'WanderListEdit',
   'WanderLists', 'WatchParty', 'WatchQueue', 'WaysToGo', 'Wellbeing', 'WhatOthersSee', 'WhatsNew', 'WhoFindsMe', 'WinBack', 'WinBackOffers',
   'WishShelf', 'WordMessages', 'Work', 'WorkWithMe', 'WorkoutPair', 'WorthIt', 'WorthItCompare', 'WorthItEdit', 'YourActivity',
+  'CateringHome', 'CateringFind', 'CateringProvider', 'CateringBook', 'CateringBooking', 'CateringCompare', 'CateringSetup', 'CateringDesk',      // Food, Catering & Events (28 Dec)
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'Account', 'AccountActivity', 'AccountHub', 'AccountRecovery', 'AccountStanding', 'Accounts', 'AdPreferences', 'AddPhone', 'AppPin',

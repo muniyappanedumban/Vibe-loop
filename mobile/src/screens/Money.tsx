@@ -90,7 +90,7 @@ export function Profile({ navigation }: any) {
   useFocusEffect(React.useCallback(() => { loadPosts(); }, [so.posts.length, loadPosts]));
   const local = so.posts.filter(p => p.mine);
   const mine = srv ? srv.items : local;
-  const [tab, setTab] = useState<'all' | 'motion' | 'photo' | 'saved' | 'liked'>('all'); const gt = useGlowTabs(tab, setTab, true);   // this screen is always my own profile   // R171 (OFF)
+  const [tab, setTab] = useState<'all' | 'motion' | 'photo' | 'saved' | 'liked'>('all'); /* the grid is drawn 12 at a time, as Home draws 8 (40 pictures in one go stuttered on a phone) */ const [shown, setShown] = useState(12); useEffect(() => setShown(12), [tab]); const gt = useGlowTabs(tab, setTab, true);   // this screen is always my own profile   // R171 (OFF)
   const shareCardOn = useConfig(c => (c.cfg.features as any).shareProfileCard === true); const [showShare, setShowShare] = useState(false); const [linkTap, setLinkTap] = useState(''); const [hlSwipes, setHlSwipes] = useState(0);   // R95 share-profile card (OFF)
   const grid = gt.items ? gt.items : tab === 'all' ? mine : mine.filter((p: any) => (tab === 'motion' ? p.kind === 'motion' || p.mediaKind === 'video' : p.kind === 'photo' || p.kind === 'carousel')); const dropCount = srv?.user?.posts ?? mine.length;
   const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(grid, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
@@ -125,7 +125,7 @@ export function Profile({ navigation }: any) {
           {reelOn && online() ? <IconTile icon="spark" title={$t("app.screens.Money.lifereel", "Yearbook")} onPress={() => navigation.navigate('LifeReel')} /> : null}
           {adsOn && online() ? <IconTile icon="chart" title={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
           {learnOn && online() ? <IconTile icon="book" title={$t("app.screens.Money.learn_route", "Learn Route")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
-          {adsSection && online() ? <IconTile icon="shop" title={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate(ads.route)} /> : null}
+          {adsSection && online() ? <IconTile icon="shop" title={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => ads.open(navigation)} /> : null}
           <Btn small title={$t('app.screens.Money.new_post', 'New post')} icon="plus" style={{ flex: 1, minWidth: sky && !narrowMe ? 128 : 92 }} onPress={() => navigation.navigate('NewPost')} /></>}
         </View>}
         {simple ? null : <GetStartedCard navigation={navigation} />}
@@ -140,10 +140,10 @@ export function Profile({ navigation }: any) {
         <Mo motionKey="glow.r72_profile_creator_tab_indicator_stretch" trigger={tab}><Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: words.all }, { key: 'motion', label: words.motion }, { key: 'photo', label: 'Photos' }, ...gt.options]} value={tab} onChange={setTab} /></Mo>
         <Section title={gt.items ? `${gt.title} · ${grid.length}` : `${tab === 'motion' ? words.motion : tab === 'photo' ? 'Photos' : words.all} · ${tab === 'all' ? dropCount : grid.length}`}>
           {gt.err ? <LoadState err={gt.err} onRetry={gt.retry} /> : gt.loading ? <LoadState loading /> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{grid.map((p, gi) => (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{grid.slice(0, shown).map((p, gi) => (
             <Pressable key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, PROFILE_W) as any }} accessibilityRole="button" accessibilityLabel={`Open post ${p.text.slice(0, 20)}`} onPress={() => online() && openDrop(p)}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: inkOn(p.bg ?? C.violet), fontWeight: '700', fontSize: vfs(11) }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 150)} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
           {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : gt.items ? (!gt.items.length && !gt.err && !gt.loading ? <Text style={T.small}>{$t('app.components.ProfileTabs.nothing', 'Nothing here yet.')}</Text> : null) : !mine.length ? <LoadState empty={$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} /> : null}
-          {gt.older ? <Btn small kind="ghost" title={$t('app.next.more', 'Show more')} onPress={gt.older} style={{ marginTop: 10 }} /> : null}
+          {grid.length > shown ? <Btn small kind="ghost" title={$t('app.next.more', 'Show more')} onPress={() => setShown(n => n + 12)} style={{ marginTop: 10 }} /> : gt.older ? <Btn small kind="ghost" title={$t('app.next.more', 'Show more')} onPress={gt.older} style={{ marginTop: 10 }} /> : null}
         </Section></>}
         {/* vlq #374: section cards (config menus.meSections) instead of one long list; Open Hush lives in the Glow⇄Hush switch */}
         {simple ? null : <MeSectionCards module="social" navigation={navigation} title={$t("app.screens.Money.tools", "Tools")} />}

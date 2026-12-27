@@ -37,15 +37,15 @@ export function SoundsPage() {
     <Card title="Add a library sound" extra={<span className="muted small">Only add audio you have the rights to use</span>}>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <input type="file" accept="audio/*" onChange={e => setFile(e.target.files?.[0] ?? null)} aria-label="Audio file" />
-        <input placeholder="Title" value={title} maxLength={80} onChange={e => setTitle(e.target.value)} />
-        <input placeholder="Artist / label" value={artist} maxLength={80} onChange={e => setArtist(e.target.value)} />
-        <input placeholder="Genre (e.g. lofi)" value={genre} maxLength={30} onChange={e => setGenre(e.target.value)} />
+        <input aria-label="Title" placeholder="Title" value={title} maxLength={80} onChange={e => setTitle(e.target.value)} />
+        <input aria-label="Artist / label" placeholder="Artist / label" value={artist} maxLength={80} onChange={e => setArtist(e.target.value)} />
+        <input aria-label="Genre (e.g. lofi)" placeholder="Genre (e.g. lofi)" value={genre} maxLength={30} onChange={e => setGenre(e.target.value)} />
         <button className="btn ink" disabled={busy === 'add'} onClick={add}>{busy === 'add' ? 'Uploading…' : 'Add sound'}</button>
       </div>
       {msg && <p className="note">{msg}</p>}
     </Card>
     <Card title="Sounds" extra={<div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-      <input placeholder="Search title or artist" value={q} onChange={e => setQ(e.target.value)} />
+      <input aria-label="Search title or artist" placeholder="Search title or artist" value={q} onChange={e => setQ(e.target.value)} />
       <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status"><option value="">All statuses</option><option value="active">Active</option><option value="hidden">Hidden</option></select>
       <select value={source} onChange={e => setSource(e.target.value)} aria-label="Source"><option value="">All sources</option><option value="library">Library</option><option value="original">Original (users)</option></select>
     </div>}>

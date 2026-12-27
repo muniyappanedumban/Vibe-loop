@@ -12,7 +12,7 @@ test('each page once, in one part or under More; no page is lost', () => {
   assert.equal(areas.length, 10); assert.ok(rest.length < 40, String(rest.length));
 });
 test('a part with nothing open is not on the ring; the middle opens the first page that is open', () => {
-  const { areas } = areasOf(all.filter(r => !/^(Shop|HomeServices|WorthIt|CartHere|VibeMarket|OneTap|TravelHome)/.test(r.route)));
+  const { areas } = areasOf(all.filter(r => !/^(Shop|HomeServices|Catering|WorthIt|CartHere|VibeMarket|OneTap|TravelHome)/.test(r.route)));
   assert.ok(!areas.some(a => a.key === 'shop')); assert.equal(areas.find(a => a.key === 'go')!.home.route, 'LiftGo'); assert.deepEqual(areasOf([]), { areas: [], rest: [] });
 });
 test('ten buttons of 50 on the smallest ring do not touch', () => {

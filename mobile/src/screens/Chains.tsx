@@ -44,7 +44,7 @@ import { DOUBLE_TAP_MS, isDoubleTap } from '../lib/doubleTap';
 import { closePartyWindow, mayShrink, openPartyWindow } from '../lib/partyWindow';
 import { PartyFaces, PartyHow, PartyPanel, PartyRaji, PartyTalk, usePartyWords, type PartyPerson } from './PartyParts';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
-import { rtSend, onEvent } from '../lib/realtime';
+import { rtSend, onEvent, useRealtime } from '../lib/realtime';
 import { ago } from '../lib/util';
 import { Mo } from '../lib/motionKit';
 
@@ -89,20 +89,24 @@ export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, [
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
   const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const hostTools = useFeature('partyHost'); const joinOn = useFeature('partyJoin'), inviteOn = useFeature('partyInvite'), rajiOn = useFeature('partyRaji'); const [panel, setPanel] = useState(false); const talkOn = useFeature('partyTalk'); const me = useSession(x => x.activeId); const rajiA = useFeature('raji01'), rajiB = useFeature('rji'); const [sugg, setSugg] = useState<{ postId: string; title: string; why: string }[] | null>(null); const [how, setHow] = useState(false); const [raji, setRaji] = useState(false); const says = usePartyWords(convId, on && talkOn); const [people, setPeople] = useState<PartyPerson[]>([]); const groupOn = useFeature('groupCalls'); const pv = useFeature('partyVoice'); const callsOk = useFeature('calls'); const voiceOn = pv && callsOk; const conv = useChat(x => x.convs.find(v => v.id === convId)); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
-  const playerRef = useRef<any>(null); const ins = useSafeAreaInsets(); const [refused, setRefused] = useState(false); const [read, setRead] = useState<true | string | null>(null), again = useRef(() => {});      // read: the server answered (true) or why not
+  const playerRef = useRef<any>(null); const ins = useSafeAreaInsets(); const [refused, setRefused] = useState(false); const [read, setRead] = useState<true | string | null>(null), again = useRef(() => {}), had = useRef(false);      // read: the server answered (true) or why not
   useEffect(() => {
     if (!on) return;
-    const ask = () => { setRead(null); call<any>('GET', `/conv/${convId}/party`).then(s => { setRead(true); if (s) setState(s); else if (startPost) rtSend({ type: 'party.start', convId, postId: startPost }); }).catch(e => setRead(e.message)); }; ask(); again.current = ask;
+    const ended = () => { show($t('app.screens.Chains.host_ended', 'The host ended the watch-party')); setTimeout(() => navigation.goBack(), 900); };
+    const ask = () => { setRead(null); call<any>('GET', `/conv/${convId}/party`).then(s => { setRead(true); if (s) { had.current = true; setState(s); } else if (had.current) ended(); else if (startPost) rtSend({ type: 'party.start', convId, postId: startPost }); }).catch(e => setRead(e.message)); }; ask(); again.current = ask;
     const offs = [
       onEvent('party.state', e => e.convId === convId && setState(e.state)), onEvent('party.start', e => e.convId === convId && setState(e.state)),
       onEvent('party.sync', e => { if (e.convId !== convId) return; setState(e.state); playerRef.current?.apply?.(e.state); }),
-      onEvent('party.react', e => e.convId === convId && burst(e.moji)), onEvent('party.end', e => { if (e.convId === convId) { show('The host ended the watch-party'); setTimeout(() => navigation.goBack(), 900); } }),
+      onEvent('party.react', e => e.convId === convId && burst(e.moji)), onEvent('party.end', e => { if (e.convId === convId) ended(); }),
       onEvent('error', e => { if (!String(e.ref ?? '').startsWith('party.')) return; if (e.ref === 'party.start') setRefused(true); show(e.message, 'err'); }),
       onEvent('party.waiting', e => e.convId === convId && show($t('app.screens.Chains.someone_waiting', 'Someone is asking to join'))), onEvent('party.admitted', e => e.convId === convId && setState(e.state)),
       onEvent('party.removed', e => { if (e.convId === convId) navigation.goBack(); }),
     ];
     return () => offs.forEach(f => f());
   }, [convId, on]);
+  // The connection came back (the phone was away or the line dropped): ask the party's state again, so an ended party says so instead of waiting for the next tap.
+  const live = useRealtime(s => s.status === 'live'), wasLive = useRef(false);
+  useEffect(() => { if (!on || !live) return; if (wasLive.current) again.current(); wasLive.current = true; }, [live, on]);
   useEffect(() => { if (!on || !state?.host) return; let live = true; call<any>('GET', `/conv/${convId}/party/people`).then(r => { if (live) setPeople(r.people ?? []); }).catch(() => {}); return () => { live = false; }; }, [convId, on, state?.host, (state?.guests ?? []).join(), (state?.muted ?? []).join()]);
   const host = !!me && state?.host === me; const guest = !!me && (state?.guests ?? []).includes(me); const steer = !hostTools || host || !!state?.open; const faces = joinOn || inviteOn || talkOn;
   const talk = (media: 'audio' | 'video') => { setHow(false); if (!conv) return; conv.group ? navigation.navigate('GroupCall', { convId, media, title: conv.title }) : navigation.navigate('Call', { peer: conv.members[0], media }); };
@@ -207,7 +211,7 @@ export function Personas({ navigation }: any) {
   const face = (k: 'close' | 'work') => d[k] ?? { name: '', bio: '' };
   const set = (k: 'close' | 'work', patch: any) => setD({ ...d, [k]: { ...face(k), ...patch } });
   const save = () => call<any>('PUT', '/me/personas', { close: closeOn && face('close').name.trim() ? face('close') : null, work: workOn && face('work').name.trim() ? face('work') : null, workIds: d.workIds })
-    .then(r => { setD(r); show('Personas saved'); }).catch(e => show(e.message, 'err'));
+    .then(r => { setD(r); show($t('app.screens.Chains.personas_saved', 'Personas saved')); }).catch(e => show(e.message, 'err'));
   return (
     <FooterHost><Screen>
       <Header title={$t("app.screens.Chains.personas", "Personas")} sub={$t("app.screens.Chains.one_account_the_right_face_for_each_audi", "One account · the right face for each audience")} />

@@ -44,6 +44,7 @@ import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { inkOn } from '../lib/contrast';
+import { linkLine, limitLine, limitPaise, taskOk, type Linked, type Limit } from '../lib/rajiLinks';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Share, View, ScrollView, Linking, Platform } from 'react-native';
@@ -539,16 +540,36 @@ export function RjiTasks() {
 export function RjiIntegrations({ navigation }: any) {
   const sites = useConfig(x => (x.cfg.features as any).rjiSites === true);      // the website helper, OFF
   const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
+  const links = useConfig(x => (x.cfg.features as any).rajiConnectors === true); const guard = useConfig(x => (x.cfg.features as any).rajiSpendGuard === true);      // own accounts, spending limit (owner 21 Dec, OFF)
   const [items, setItems] = useState<Integration[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [svcs, setSvcs] = useState<Linked[] | null>(null); const [limits, setLimits] = useState<Record<string, Limit> | null>(null); const [task, setTask] = useState(''); const [amt, setAmt] = useState(''); const [busy, setBusy] = useState(false);
   const load = () => call<{ items: Integration[] }>('GET', '/rji/integrations').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb20', 'Could not load')));
-  useEffect(() => { if (on) load(); }, [on]);
+  const loadMore = () => {
+    if (links) call<{ services: Linked[] }>('GET', '/rji/connectors').then(r => setSvcs(r.services)).catch(() => setSvcs([]));
+    if (guard) call<{ limits: Record<string, Limit> }>('GET', '/rji/spend-limit').then(r => setLimits(r.limits)).catch(() => setLimits({}));
+  };
+  useEffect(() => { if (on) { load(); loadMore(); } }, [on, links, guard]);
+  const act = (fn: () => Promise<unknown>, done?: string) => { setBusy(true); fn().then(() => { if (done) show(done); loadMore(); }).catch(e => show(e?.message ?? $t('app.screens.RjiAi.fb22', 'That did not work'))).finally(() => setBusy(false)); };
+  const link = (s: Linked) => act(() => call<{ url: string; say: string }>('GET', `/rji/connect/${s.id}/start`).then(r => { show(r.say); return Linking.openURL(r.url); }));
+  const unlink = (s: Linked) => act(() => call('DELETE', `/rji/connectors/${s.id}`), $t('app.screens.RjiIntegrations.unlinked', 'Unlinked. RAJI reads nothing from it any more.'));
+  const paise = limitPaise(amt); const mayLimit = !busy && taskOk(task) && paise !== null;
+  const setLimit = () => { if (paise === null) return; act(() => call<{ say: string }>('PUT', '/rji/spend-limit', { confirm: true, task: task.trim(), maxPaise: paise }).then(r => { show(r.say); setTask(''); setAmt(''); })); };
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.connected_apps", "Connected apps")} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.connected_apps", "Connected apps")} sub={$t('app.screens.RjiIntegrations.sub_short', 'What RAJI may read and reply to. An app can be connected here as soon as it really works.')} />
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} />
     {sites ? <Card onPress={() => navigation.navigate('RjiSites')}><Row icon="globe" title={$t('app.screens.RjiSites.title', 'Help with websites')} sub={$t('app.screens.RjiSites.entry', 'RAJI reads a page or fills a form; you send and pay yourself')} /></Card> : null}
     {(items ?? []).map(i => <Card key={i.id}><Row title={i.name} sub={i.status === 'unavailable' ? (i.error ?? $t('app.screens.RjiAi.fb21', 'Not available')) : [i.status === 'connected' ? $t('app.screens.RjiIntegrations.on', 'Connected') : $t('app.screens.RjiIntegrations.off', 'Not connected'), ...i.permissions].join(' · ')}
-      right={i.status === 'unavailable' ? <Tag label={$t("app.screens.RjiAi.unavailable", "Unavailable")} color={k.soft} bg={k.surface} /> : <Chip label={i.status === 'connected' ? $t('app.screens.RjiIntegrations.disconnect', 'Disconnect') : $t('app.screens.RjiIntegrations.connect', 'Connect')} active={i.status === 'connected'} color={k.accent} onPress={() => call('PUT', `/rji/integrations/${i.id}`, { on: i.status !== 'connected' }).then(() => { show($t('app.screens.RjiAi.saved', 'Saved')); load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb22', 'Not saved')))} />} /></Card>)}
+      right={i.status === 'unavailable' ? <Tag label={$t("app.screens.RjiAi.unavailable", "Unavailable")} color={k.soft} bg={k.surface} /> : <Chip label={i.status === 'connected' ? $t('app.screens.RjiIntegrations.disconnect', 'Disconnect') : $t('app.screens.RjiIntegrations.connect', 'Connect')} active={i.status === 'connected'} color={k.accent} onPress={() => call('PUT', `/rji/integrations/${i.id}`, { on: i.status !== 'connected' }).then(() => { show($t('app.screens.RjiAi.saved', 'Saved')); load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb7', 'Not saved')))} />} /></Card>)}
+    {links ? <><Head soft={k.soft}>{$t('app.screens.RjiIntegrations.own', 'Your own accounts')}</Head><Text style={[T.small, { color: k.soft, marginBottom: S.sm }]}>{$t('app.screens.RjiIntegrations.own_sub', 'You sign in on that service’s own page. RAJI may read, never send or change. Unlink any time.')}</Text>
+      {svcs === null ? <LoadState loading /> : svcs.length === 0 ? <Card><Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiIntegrations.none_open', 'No service is open yet.')}</Text></Card>
+        : svcs.map(s => <Card key={s.id}><Row title={s.name} sub={linkLine(s, $t, date)} right={s.open ? <Chip label={s.linked ? $t('app.screens.RjiIntegrations.unlink', 'Unlink') : $t('app.screens.RjiIntegrations.link', 'Link')} active={s.linked} color={k.accent} onPress={() => (s.linked ? unlink(s) : link(s))} /> : undefined} /></Card>)}</> : null}
+    {guard ? <><Head soft={k.soft}>{$t('app.screens.RjiIntegrations.limit', 'Spending limit for one task')}</Head><Text style={[T.small, { color: k.soft, marginBottom: S.sm }]}>{$t('app.screens.RjiIntegrations.limit_sub', 'One amount for one named task, used once. RAJI never pays: you pay in your own app, and it stops at this amount.')}</Text>
+      <Card><Field label={$t('app.screens.RjiIntegrations.task', 'Task')} placeholder={$t('app.screens.RjiIntegrations.task_eg', 'Train ticket')} value={task} onChangeText={setTask} maxLength={60} />
+        <Field label={$t('app.screens.RjiIntegrations.most', 'Most, in rupees')} placeholder="250" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" maxLength={10} />
+        <Btn small title={$t('app.screens.RjiIntegrations.set', 'Set the limit')} disabled={!mayLimit} onPress={setLimit} /></Card>
+      {limits === null ? <LoadState loading /> : Object.keys(limits).length === 0 ? <Text style={[T.small, { color: k.soft, marginBottom: S.sm }]}>{$t('app.screens.RjiIntegrations.no_limits', 'No limit set. Without one, RAJI may not spend anything.')}</Text>
+        : Object.entries(limits).map(([name, l]) => <Card key={name}><Row title={name} sub={limitLine(l, amount, $t)} right={<Chip label={$t('app.screens.RjiIntegrations.drop', 'Remove')} color={k.accent} onPress={() => act(() => call('DELETE', `/rji/spend-limit/${encodeURIComponent(name)}`))} />} /></Card>)}</> : null}
   </Screen>{toast}</View>;
 }
 

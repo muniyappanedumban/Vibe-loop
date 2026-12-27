@@ -61,11 +61,12 @@ import { ZOOMS, type Flash } from '../../lib/zapTools';
 import { pickMedia } from '../../lib/media';
 import { MagicPick } from '../../components/MagicPick';
 import { CanvasText } from '../../components/CanvasText';
+import { LinearGradient } from 'expo-linear-gradient';
 import { snapLayers, snapLook, townOnly } from '../../lib/magicLooks';
 import { MAX_BLINK, MAX_TEXT, type Layer } from '../../lib/layers';
 import { VideoClip } from '../../components/VideoClip';
 import { useHushPrefs } from '../hushPrefs';
-import { LENSES, LensOverlay } from '../../components/Lens';
+import { LENSES, LensOverlay } from '../../components/Lens'; import { snapOn } from '../../lib/snapFirst';
 import { LookPicker, SwipeLooks } from '../../components/LookPicker';
 import { LookPic, useTrueLooks } from '../../components/TrueLook';
 import { nowKey } from '../../lib/newLooks';
@@ -474,6 +475,8 @@ export function CallLog({ navigation }: any) {
 function LiveCameraScreen({ navigation, route }: any) {
   const lc = useStyles(make_lc, 'chat.Parity.lc'); const low = useLowEdge(36);
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
+  // One camera for everything (features.snapFirst, OFF): without a chat to send to, Lensbox is the same full-screen camera as +
+  const one = useConfig(x => snapOn(x.cfg.features)) && !convId && online(); useEffect(() => { if (one) navigation.replace('NewPost', { mode: 'story' }); }, [one]);   // eslint-disable-line react-hooks/exhaustive-deps
   const Cam = Platform.OS === 'web' ? (webCameraAvailable() ? WebCam : null) : (() => { try { return require('expo-camera'); } catch { return null; } })();  // web: browser camera (getUserMedia)
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
   const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const trueOn = useTrueLooks(); const ref = useRef<any>(null);
@@ -506,8 +509,9 @@ function LiveCameraScreen({ navigation, route }: any) {
   const afT = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (afT.current) clearTimeout(afT.current); }, []);
   const refocus = (x: number, y: number) => { setAf('off'); if (afT.current) clearTimeout(afT.current); afT.current = setTimeout(() => setAf('on'), 60); setFocusAt(f => ({ x, y, n: (f?.n ?? 0) + 1 })); };
   const onIt = lookOn ? snapLayers(picked, words, town) : []; const look = lookOn ? snapLook(lens, onIt) : {};
+  if (one) return <View style={{ flex: 1, backgroundColor: '#0E0B14' }} />;
   if (!Cam) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Lensbox")} /><CNotReady what="Camera works in the mobile app" why="This browser has no camera access. Open LoopVib on Android or iOS, or use a browser that allows the camera (https)." /></CScreen>;
-  if (!perm?.granted) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Lensbox")} /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: vsp(30) }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>{$t("app.chat.screens.Parity.allow_the_camera", "Allow the camera")}</Text><CBtn title={$t("app.chat.screens.Parity.allow_camera", "Allow camera")} onPress={ask} /></CCard></CScreen>;
+  if (!perm?.granted) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Lensbox")} /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: vsp(30) }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>{$t("app.chat.screens.Parity.allow_the_camera", "Allow the camera")}</Text>{perm?.canAskAgain === false && Platform.OS !== 'web' ? <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.screens.Parity.camera_in_settings", "The camera was refused for LoopVib. You can allow it in the phone's settings.")}</Text> : null}<CBtn title={perm?.canAskAgain === false && Platform.OS !== 'web' ? $t("app.chat.screens.Parity.open_settings_camera", "Open phone settings") : $t("app.chat.screens.Parity.allow_camera", "Allow camera")} onPress={() => { if (perm?.canAskAgain === false && Platform.OS !== 'web') void Linking.openSettings(); else ask(); }} /></CCard></CScreen>;
   // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
   const shoot = () => { if (tick.current) return; if (!timer) return snap(); let n: number = timer; setCount(n); tick.current = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { if (tick.current) clearInterval(tick.current); tick.current = null; snap(); } }, 1000); };
   const snap = async () => { if (!live.startCapture()) return; try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); live.captured(p?.uri); } catch (e: any) { live.captured(null); show(e?.message ?? $t('app.chat.screens.Parity.could_not_take_photo', 'Could not take photo'), true); } };
@@ -527,30 +531,32 @@ function LiveCameraScreen({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      {shot ? <LookPic lens={lens} source={{ uri: magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} {...(tools && Platform.OS !== 'web' ? { zoom: ZOOMS[zoom], flash } : {})} {...(focusOn ? { autofocus: af } : {})} />}
+      {shot ? null : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} {...(tools && Platform.OS !== 'web' ? { zoom: ZOOMS[zoom], flash } : {})} {...(focusOn ? { autofocus: af } : {})} />}
+      {/* a place of its own after the camera: whatever the phone still keeps of the camera's picture lies under the photo, not over it (owner's black photo, 27 Dec) */}
+      {shot ? <ShotPic lens={lens} uri={magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot} /> : null}
       {focusOn && !shot ? <Pressable style={StyleSheet.absoluteFill} onPress={(e: any) => refocus(e.nativeEvent.locationX, e.nativeEvent.locationY)} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.tap_to_focus", "Tap to focus")} /> : null}
       {focusOn && !shot && focusAt ? <View pointerEvents="none" style={{ position: 'absolute', left: focusAt.x - 35, top: focusAt.y - 35 }}><Mo motionKey="glow.r72_create_make_focus_square_tap" now trigger={focusAt.n} key={focusAt.n}><View style={{ width: 70, height: 70, borderWidth: 2, borderColor: '#FFD27A', borderRadius: 6 }} /></Mo></View> : null}
       {gridOn && grid && !shot ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_create_make_grid_toggle_lines" now trigger={gridN} style={StyleSheet.absoluteFill}>
         {['33.3%', '66.6%'].map(p => <React.Fragment key={p}><View style={{ position: 'absolute', left: p as any, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(255,255,255,0.5)' }} /><View style={{ position: 'absolute', top: p as any, left: 0, right: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.5)' }} /></React.Fragment>)}</Mo></View> : null}
       {shot ? <LensOverlay lens={lens} live={false} /> : <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>}{shot ? <View style={StyleSheet.absoluteFill} pointerEvents="none"><CanvasText stickers={onIt} /></View> : null}
-      {trueOn && !typing ? <View style={StyleSheet.absoluteFill}><SwipeLooks value={lens} onPick={k => setLens(k)} peek={shot ? k => <><LookPic lens={k} source={{ uri: shot }} style={StyleSheet.absoluteFill} /><LensOverlay lens={k} live={false} /></> : undefined}><View style={{ width: '100%', height: '100%' }} /></SwipeLooks></View> : null}
+      {trueOn && !typing ? <View style={StyleSheet.absoluteFill}><SwipeLooks value={lens} onPick={k => setLens(k)} peek={shot ? k => <><LookPic lens={k} source={{ uri: shot }} resizeMethod="resize" resizeMode="cover" style={StyleSheet.absoluteFill} /><LensOverlay lens={k} live={false} /></> : undefined}><View style={{ width: '100%', height: '100%' }} /></SwipeLooks></View> : null}
       {shot ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><ShutterFlash key={shot} /></View> : null}
-      <View style={{ position: 'absolute', top: topEdge(50), left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
-        <Text style={{ flexShrink: 1, color: '#fff', fontWeight: '700', fontSize: vfs(16) }}>{convId ? `${mc.labelHush.replace(/s$/, "")} to ${route?.params?.title ?? "chat"}` : 'Lensbox'}</Text>
-        {gridOn && !shot ? <Pressable accessibilityRole="button" accessibilityState={{ checked: grid }} onPress={() => { setGrid(g => !g); setGridN(n => n + 1); }} accessibilityLabel={$t("app.chat.screens.Parity.grid", "Grid lines")} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>#</Text></Pressable> : null}
-        <Pressable accessibilityRole="button" onPress={() => { setZoom(0); setFacing(f => (f === 'front' ? 'back' : 'front')); }} accessibilityLabel={$t("app.chat.screens.Parity.flip_camera", "Flip camera")} style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
+      <View style={{ position: 'absolute', top: topEdge(50), left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1, flexDirection: 'row' }}><Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable></View>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, color: '#fff', fontWeight: '700', fontSize: vfs(16), textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 }}>{convId ? `${mc.labelHush.replace(/s$/, "")} to ${route?.params?.title ?? "chat"}` : 'Lensbox'}</Text>
+        <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end' }}>{gridOn && !shot ? <Pressable accessibilityRole="button" accessibilityState={{ checked: grid }} onPress={() => { setGrid(g => !g); setGridN(n => n + 1); }} accessibilityLabel={$t("app.chat.screens.Parity.grid", "Grid lines")} style={[lc.round, grid && { backgroundColor: 'rgba(255,255,255,.3)' }]}><Text style={{ color: '#fff', fontWeight: '800' }}>#</Text></Pressable> : null}</View>
       </View>
       {lookOn && shot ? <View style={{ position: 'absolute', top: 104, left: 16, right: 16, flexDirection: 'row', gap: 8 }}>
         <TextInput onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} value={words} onChangeText={setWords} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} accessibilityLabel={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 3 }]} />
         <TextInput onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} value={town} onChangeText={v => setTown(townOnly(v))} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.town", "Town")} accessibilityLabel={$t("app.chat.screens.Parity.town", "Town")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 2 }]} />
       </View> : null}
       <View style={{ position: 'absolute', bottom: low, left: 0, right: 0, display: typing && shot ? 'none' : 'flex' }}>{/* the keyboard would push these rows over the words */}
+        <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.6)']} style={{ position: 'absolute', left: 0, right: 0, top: -48, bottom: -low }} />
         {lookOn && shot ? <View style={{ paddingHorizontal: vsp(16) }}><MagicPick dark mode="hush" list={picked} onChange={setPicked} before={before} max={MAX_BLINK - 2} teenPublic={false} place="" onLens={k => setLens(trueOn ? nowKey(k) : k)} onError={m => show(m, true)} /></View> : null}
         {trueOn ? <View style={{ marginBottom: 14 }}><LookPicker dark uri={shot} value={lens} onPick={k => setLens(k)} art={shot && !busy ? { uri: shot, onMade: f => { live.swap(shot, f.uri); } } : null} /></View> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: vsp(16), marginBottom: 18 }}>
           {LENSES.map(l => <React.Fragment key={l.key}><Ev motionKey="hush.magic_filter_swipe" kind="pop" when={lens === l.key} trigger={lens}><Pressable hitSlop={{ top: 6, bottom: 6, left: 12, right: 12 }} accessibilityRole="button" accessibilityState={{ selected: lens === l.key }} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{(l as any).name ?? l.key}</Text></Pressable></Ev></React.Fragment>)}
         </ScrollView>}
-        {shot && magic.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: vsp(16), marginBottom: 10 }}>
+        {shot && magic.length && !trueOn ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: vsp(16), marginBottom: 10 }}>
           <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" accessibilityState={{ selected: !magicUrl }} onPress={() => live.original()} style={[lc.lens, !magicUrl && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.chat.screens.Parity.original", "Original")}</Text></Pressable>
           {magic.map(m => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" key={m.id} disabled={!!magicBusy || busy} onPress={() => applyMagic(m.id)} style={lc.lens} accessibilityLabel={`Magic filter ${m.label}`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{magicBusy === m.id ? '…' : m.label}</Text></Pressable>)}
         </ScrollView> : null}
@@ -560,19 +566,29 @@ function LiveCameraScreen({ navigation, route }: any) {
         </ScrollView> : null}
         {count > 0 ? <Mo motionKey="glow.r72_create_make_timer_count_ring" now trigger={count}><Text style={{ color: '#fff', fontSize: vfs(72), fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text></Mo> : null}
         {tools && !shot && (convId || Platform.OS !== 'web') ? <ZapTools lens={Platform.OS !== 'web'} zoom={zoom} onZoom={setZoom} flash={flash} onFlash={setFlash} onGallery={convId ? gallery : undefined} busy={count > 0 || cam.capturing} /> : null}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
-          {shot ? <><CBtn title={$t("app.chat.screens.Parity.retake", "Retake")} kind="ghost" disabled={busy} onPress={() => { live.retake(); }} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a post'} disabled={busy || !!magicBusy} onPress={send} /></>
-            : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
-              <Pressable onPress={shoot} disabled={count > 0 || cam.capturing} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.take_photo", "Take photo")} style={lc.shutter} /></>}
-        </View>
+        {shot ? <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, paddingHorizontal: vsp(16) }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { live.retake(); }} style={[lc.again, busy && { opacity: 0.5 }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(15) }}>{$t("app.chat.screens.Parity.retake", "Retake")}</Text></Pressable>
+          <CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a post'} disabled={busy || !!magicBusy} onPress={send} />
+        </View> : <View style={{ flexDirection: 'row', alignItems: 'center' }}>{/* the same room at both sides: the shutter stands in the middle */}
+          <View style={{ flex: 1, alignItems: 'center' }}><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}>{timer ? <Text style={{ color: '#fff', fontWeight: '800' }}>{`${timer}s`}</Text> : <ChatIcon name="clock" size={22} color="#fff" />}</Pressable></View>
+          <Pressable onPress={shoot} disabled={count > 0 || cam.capturing} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.take_photo", "Take photo")} style={({ pressed }) => [lc.shutter, pressed && { transform: [{ scale: 0.94 }] }]}><View style={lc.shutterIn} /></Pressable>
+          <View style={{ flex: 1, alignItems: 'center' }}><Pressable accessibilityRole="button" onPress={() => { setZoom(0); setFacing(f => (f === 'front' ? 'back' : 'front')); }} accessibilityLabel={$t("app.chat.screens.Parity.flip_camera", "Flip camera")} style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable></View>
+        </View>}
       </View>
       {toast}
     </View>
   );
 }
 export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
-const make_lc = () => StyleSheet.create({ field: { minWidth: 0, minHeight: 44, paddingVertical: 0, borderRadius: 12, paddingHorizontal: vsp(12), color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
+const make_lc = () => StyleSheet.create({ field: { minWidth: 0, minHeight: 44, paddingVertical: 0, borderRadius: 12, paddingHorizontal: vsp(12), color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }, shutterIn: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#fff' }, again: { minHeight: 50, borderRadius: 999, paddingHorizontal: vsp(22), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.6)' } });
 
+/** The photo just taken, full screen. It is read at the size of the screen, as the small ones in the row are: a camera's full-size file can be too much for a phone.
+ *  If that fails it is tried once at half the size, and then the page says so: never a black screen without a word. */
+function ShotPic({ uri, lens }: { uri: string; lens: string }) {
+  const [bad, setBad] = useState<{ uri: string; n: number }>({ uri, n: 0 }); const n = bad.uri === uri ? bad.n : 0;
+  if (n > 1) return <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(32) }]}><Text accessibilityRole="alert" style={{ color: '#fff', fontWeight: '700', fontSize: vfs(16), textAlign: 'center' }}>{$t('app.chat.screens.Parity.photo_not_shown', 'This photo can’t be shown. Tap Retake and try again.')}</Text></View>;
+  return <View key={`${uri}|${n}`} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}><LookPic lens={lens} source={{ uri }} resizeMethod="resize" resizeMode="cover" {...(n ? { resizeMultiplier: 0.5 } : {})} style={StyleSheet.absoluteFill} onError={() => setBad({ uri, n: n + 1 })} /></View>;
+}
 /** The picture is taken: the screen flashes white once (OFF, or Reduce Motion: nothing). */
 function ShutterFlash() { const on = useMotion('hush.capture'); const v = useRef(new Animated.Value(on ? 0.8 : 0)).current;
   useEffect(() => { if (on) Animated.timing(v, { toValue: 0, duration: DUR.base, useNativeDriver: true }).start(); }, [on]);

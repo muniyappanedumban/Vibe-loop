@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, town_board as TB, town_common as C
 from .db import get_db
 from .ratelimit import write_limit
-from .security import audit, current_user
+from .security import audit
 
 router = APIRouter(tags=["shop", "towns"]); PART, CFG = "shopHoods", "townboardshop"; DEF = {"products": "none", "paid": True}
 B.NUMBERS.update({"hoodProducts": (3, 1, 20, "Products one store can have on one Hood's board")})
@@ -38,7 +38,7 @@ def board(db: Session, u: M.User, t: M.Town, role: str, metas: dict) -> tuple[di
 class RulesIn(BaseModel): products: Literal["none", "staff", "members"] | None = None; paid: bool | None = None
 
 @router.put("/towns/{tid}/board/shop")
-def set_rules(tid: str, b: RulesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def set_rules(tid: str, b: RulesIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     TB._on(db, u); B.need(db, u, PART); t, _ = C.staff(db, tid, u); v = {**rules(db, t.id), **b.model_dump(exclude_none=True)}
     db.merge(M.KV(ns=CFG, key=t.id, value=v)); audit(db, u.handle, "town.board_shop", f"{t.id} products={v['products']} paid={v['paid']}"); db.commit(); return v
 
@@ -66,7 +66,7 @@ def show(tid: str, b: ProductIn, u: M.User = Depends(write_limit("post")), db: S
 
 
 @router.delete("/towns/{tid}/board/products/{bid}")
-def take_away(tid: str, bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def take_away(tid: str, bid: str, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     """Also when the part or the product is off now: what a store put up, it can always take down."""
     TB._on(db, u); t, _ = C.member(db, tid, u); x = TB._post(db, t, bid); p = TB._meta(db, x.id).get("product"); st = _store_of(db, [p]).get(p) if p else None
     if not st or st not in {s.id for s, role in B.mine(db, u) if role in ("owner", "manager", "products")}: raise HTTPException(404, "Not found")

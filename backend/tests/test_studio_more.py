@@ -23,3 +23,13 @@ def test_routes(client, riya, monkeypatch):
     assert client.put("/me/brand-kit", headers=riya, json={"colours": ["#112233"], "font": "Sans"}).json()["font"] == "Sans"
     pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "secret words"}).json()["id"]
     r = client.get(f"/posts/{pid}/layout", headers=riya); assert r.status_code == 200 and r.json()["kind"] == "thought" and "secret" not in str(r.json())
+
+
+def test_brand_voice_is_kept_and_an_older_app_does_not_wipe_it(client, riya, monkeypatch):
+    """brandVoice (27 Dec): tone and never-words sit in the kit; a PUT without them (older app) keeps them."""
+    for k in ("brandKit", "brandVoice"): monkeypatch.setitem(BASE["features"], k, True)
+    v = client.put("/me/brand-kit", headers=riya, json={"colours": ["#112233"], "font": "Sans", "tone": "  warm  and short ", "avoid": ["cheap", "cheap", " best ever "]}).json()
+    assert v["tone"] == "warm and short" and v["avoid"] == ["cheap", "best ever"]
+    v = client.put("/me/brand-kit", headers=riya, json={"colours": ["#112233"], "font": "Serif"}).json()
+    assert v["font"] == "Serif" and v["tone"] == "warm and short" and v["avoid"] == ["cheap", "best ever"]
+    assert client.get("/me/brand-kit", headers=riya).json()["avoid"] == ["cheap", "best ever"]

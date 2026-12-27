@@ -12,7 +12,12 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
   const rel = path.relative(src, p); if (rel === path.join('lib', 'motion.tsx')) return; const s = fs.readFileSync(p, 'utf8');
   for (const m of s.matchAll(/useMotion(?:Art)?\(\s*['"]([^'"]+)['"]/g)) { (used.get(m[1]) ?? used.set(m[1], []).get(m[1])).push(rel); if (!KEYS.has(m[1])) bad.push(`${rel}: unknown motion key '${m[1]}'`); }
   for (const m of s.matchAll(/motionKey=\{?\s*['"]([^'"]+)['"]/g)) { (used.get(m[1]) ?? used.set(m[1], []).get(m[1])).push(rel); if (!KEYS.has(m[1])) bad.push(`${rel}: unknown motion key '${m[1]}'`); }
-  if (!rel.endsWith('motionKit.tsx') && !rel.endsWith('MotionArt.tsx') && !rel.endsWith('motionEvent.tsx') && !rel.endsWith('effectsKit.tsx') && /useMotion\(\s*[^'")\s]/.test(s)) bad.push(`${rel}: useMotion() must take a string literal key (so this gate can check it)`);
+  // Maps of keys (lib/pageMotion.ts PAGE_MOTION): every value is a catalogue key, checked here; the hook then takes a key from the map.
+  for (const m of s.matchAll(/PAGE_MOTION[^=]*=\s*\{([\s\S]*?)\};/g)) for (const k of m[1].matchAll(/:\s*['"]([^'"]+)['"]/g)) { (used.get(k[1]) ?? used.set(k[1], []).get(k[1])).push(rel); if (!KEYS.has(k[1])) bad.push(`${rel}: unknown motion key '${k[1]}'`); }
+  // EmptyArt.tsx forwards its k prop (the empty-state art): the callers' literal keys are checked here.
+  for (const m of s.matchAll(/<EmptyArt\s[^>]*?\bk=\{?\s*['"]([^'"]+)['"]/g)) { (used.get(m[1]) ?? used.set(m[1], []).get(m[1])).push(rel); if (!KEYS.has(m[1])) bad.push(`${rel}: unknown motion key '${m[1]}'`); }
+  // MomentArt.tsx forwards its motionKey prop like MotionArt.tsx (the callers' literal keys are checked above); pageMotion.ts takes its keys from the checked map.
+  if (!rel.endsWith('motionKit.tsx') && !rel.endsWith('MotionArt.tsx') && !rel.endsWith('MomentArt.tsx') && !rel.endsWith('EmptyArt.tsx') && !rel.endsWith('motionEvent.tsx') && !rel.endsWith('effectsKit.tsx') && !rel.endsWith('pageMotion.ts') && /useMotion\(\s*[^'")\s]/.test(s)) bad.push(`${rel}: useMotion() must take a string literal key (so this gate can check it)`);
 });
 walk(src);
 // switch rules — same logic as lib/motion.tsx motionAllowed()

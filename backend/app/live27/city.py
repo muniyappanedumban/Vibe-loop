@@ -5,9 +5,9 @@ ENGINES = [
     ("callStage", "callset", "hush", "normal", ["calls"], "Call as a film", "A running call looks like a film on your own phone: a tap is the next camera. Nothing is sent or recorded."),
     ("streetStage", "streetst", "glow", "normal", ["live"], "Street stage", "A live show whose host said it is for their neighbourhood group stands on a stage. A tap sends a real reaction. No place is shown."),
     ("walkHome", "walk", "hush", "safety", ["liveLocation", "onMyWay"], "Walk me home", "Chosen friends stay with a person on the way. Whoever lets go of the button is asked first, then the friends are told."),
-    ("fanRiver", "river9", "glow", "normal", [], "Fan river", "A person's real followers as lights in a river. A name is shown only for a follower who said yes to it."),
-    ("skillReel", "skill", "glow", "normal", [], "Skill film", "Photos of your own work become a short opening like in a film, with your name and your craft. Nothing leaves the phone."),
-    ("roomKey", "roomkey", "glow", "normal", ["travelRequests"], "Room key", "A stay the owner said yes to, shown as a key of glass over the real photo. It opens no real door, and says so."),
+    ("fanRiver", "river9", "glow", "normal", ["subscriptions"], "Fan river", "A person's real followers as lights in a river. A name is shown only for a follower who said yes to it."),
+    ("skillReel", "skill", "glow", "normal", ["ownFoodVideo"], "Skill film", "Photos of your own work become a short opening like in a film, with your name and your craft. Nothing leaves the phone."),
+    ("roomKey", "roomkey", "glow", "normal", ["travelRequests", "travelStays"], "Room key", "A stay the owner said yes to, shown as a key of glass over the real photo. It opens no real door, and says so."),
 ]
 _C = "People can change it."
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)

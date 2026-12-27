@@ -18,6 +18,8 @@ export function inOrder(saved: string[] | undefined): string[] {
   KEYS.forEach((p, i) => { if (!out.includes(p)) { const before = KEYS.slice(0, i).reverse().find(x => out.includes(x)); out.splice(before ? out.indexOf(before) + 1 : 0, 0, p); } });
   return out;
 }
+/** 27 Dec: the order of the newest design (what the app is, what it holds, its promises, then the rest). Staff put it in with one button; nothing changes by itself. */
+export const NEW_LOOK_ORDER = ['main', 'inside', 'values', 'safety', 'who', 'travel', 'ads', 'learn', 'offers', 'how', 'lang', 'faq', 'get', 'join'];
 /** One part moved up (-1) or down (1). The built order is saved as nothing, so that the website stays "as built". */
 export function moved(saved: string[] | undefined, key: string, by: -1 | 1): string[] {
   const l = inOrder(saved); const i = l.indexOf(key), j = i + by; if (i < 0 || j < 0 || j >= l.length) return saved ?? [];

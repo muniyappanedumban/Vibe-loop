@@ -78,6 +78,9 @@ def test_kinds_files_raji_admin(client, admin):
     put(client, admin, sitesCards=False)
     assert client.get(f"/me/sites/{card['id']}/download/png", headers=h).status_code == 404
     client.put("/admin/sites/settings", json={"free": [], "max": 20}, headers=admin)
+    with SessionLocal() as db:      # grade 27 Dec: hiding a site and changing the settings leave a history line
+        from sqlalchemy import select
+        assert {x.action for x in db.scalars(select(M.Audit).where(M.Audit.action.in_(["sites.hide", "sites.settings"])))} == {"sites.hide", "sites.settings"}
 
 
 def test_search_engines(client, admin, monkeypatch):
@@ -129,3 +132,56 @@ def test_website_manager(client, admin, monkeypatch):
     put(client, admin, sitesForms=False)
     assert "Write to us" not in client.get(f"/_site/s/{s['slug']}").text
     assert client.post(f"/_site/s/{s['slug']}/form", json={"name": "A", "contact": "abc"}).status_code == 404
+
+
+def _kept(sid, slug):
+    with SessionLocal() as db:
+        return {ns for ns in ("site", "siteversions", "siteforms", "sitestats") if db.get(M.KV, (ns, sid)) is not None} | ({"siteslug"} if db.get(M.KV, ("siteslug", slug)) is not None else set())
+
+
+def test_a_site_goes_with_its_maker(client, admin, monkeypatch):
+    """27 Dec (vibeloop11): a site is public only while its maker is here; a deleted site and an erased account leave nothing of it behind."""
+    monkeypatch.setenv("SITE_INDEX", "1")
+    put(client, admin, **{k: True for k in (*KEYS, "sitesAnalytics")})
+    h = _riya(client)
+    a = client.post("/me/sites", json={**RES, "search": True}, headers=h).json()
+    b = client.post("/me/sites", json={"kind": "bio", "title": "Meena links", "fields": {}, "search": True}, headers=h).json()
+    for x in (a, b):
+        client.post(f"/me/sites/{x['id']}/publish", headers=h)
+        assert client.put(f"/me/sites/{x['id']}", json={"kind": x["kind"], "title": x["title"], "fields": {"tagline": "hello"}, "search": True}, headers=h).status_code == 200   # keeps an earlier version
+        assert client.get(f"/_site/s/{x['slug']}").status_code == 200                                                              # and one visit is counted
+    assert {"site", "siteversions", "sitestats", "siteslug"} <= _kept(a["id"], a["slug"])
+    # deleting one site takes its versions, counts and address too
+    assert client.delete(f"/me/sites/{b['id']}", headers=h).json() == {"ok": True}
+    assert _kept(b["id"], b["slug"]) == set() and client.get(f"/_site/s/{b['slug']}").status_code == 404
+    assert f"/s/{a['slug']}<" in client.get("/_site/sitemap.xml").text
+    # the maker asked to close the account: the page is gone at once and search engines are not sent to it
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "deleteAt": M.now_ms() + 86_400_000}; db.commit()
+    from app.cache import cache
+    cache.clear()
+    assert client.get(f"/_site/s/{a['slug']}").status_code == 404
+    assert f"/s/{a['slug']}<" not in client.get("/_site/sitemap.xml").text
+    # the account is erased: nothing of the site stays, and running it again is harmless
+    from app import erase_extra as E
+    with SessionLocal() as db:
+        assert "loopvib sites" not in E.run(db, "usr_riya"); db.commit()
+    assert _kept(a["id"], a["slug"]) == set()
+    with SessionLocal() as db:
+        assert db.get(M.KV, ("sites", "usr_riya")) is None
+        from app import sites as SI
+        SI.erase(db, "usr_riya"); db.commit()
+
+
+def test_public_site_colours_read(client, admin):
+    """27 Dec (vibeloop11): text on the look's accent is white on a deep colour and dark on a light one; the site's dark mode stays inside the
+    site box (the page frame keeps its colours); the site's nav rules do not reach the frame's nav."""
+    from app import sites as SI
+    assert SI.on_accent("#2a62f0") == "#fff" and SI.on_accent("#ffb21e") == "#141634" and SI.on_accent("bad") == "#fff"
+    put(client, admin, **{k: True for k in KEYS})
+    h = _riya(client)
+    s = client.post("/me/sites", json=RES, headers=h).json()
+    client.post(f"/me/sites/{s['id']}/publish", headers=h)
+    html = client.get(f"/_site/s/{s['slug']}").text
+    assert "--at:#fff" in html and "color:var(--at)" in html and '<div class="lvsite">' in html and ".lvsite nav{" in html and "}nav{display:flex;gap:14px;padding:12px 20px" not in html      # the site's nav rule no longer reaches the frame's nav
+    assert "prefers-color-scheme:dark){.lvsite{" in html and 'opacity:.7;font-size:13px">Made with' not in html and ".lvsite>footer{" in html

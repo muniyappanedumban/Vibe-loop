@@ -19,7 +19,7 @@ Row: [name, category, brightness, contrast, saturate, hueRotateDeg, sepia, grays
   GET/PUT /me/filters/hidden {ids}   a person's own hidden filters (KV "filterhide", erased with them and in their download)
 Admin choices: KV ns "filtercat" key "cfg" (no migration).
 
-New list (owner 26 Dec 2026, features.trueFilters, OFF): 62 colour looks ("lk…", drawn over the photo or video) and, with features.artFilters, 30 photo filters
+New list (owner 26 Dec 2026, features.trueFilters, OFF): 74 colour looks ("lk…", drawn over the photo or video; 27 Dec: the 11 frames are in no list, Studio and Cinema came) and, with features.artFilters, 44 photo filters
 ("ar…", a new photo made on the phone) take the place of everything above. data/new_looks.json is the one source, shared with the app (lib/newLooks.data.ts).
   GET /filters?set=new               only an app that knows the new list asks for it; an older app keeps the old one
   GET /admin/filters                 has both: items/cats (old) and looks/lookCats (new); the same PUT changes both. `amt` = where the strength starts, `v` =
@@ -166,9 +166,9 @@ VIDEO = [
     ["Sodium Light","Night",0.95,1.15,1.1,-18,0.32,0,0,"#ff9e3d@0.2@overlay",0.5,0.14,""],
     ["Comic Pop","Artistic",1.05,1.8,2.1,0,0,0,0,"",0,0,""],
     ["Ink Wash","Artistic",1.12,1.5,0,0,0.2,0.9,0.3,"",0.2,0.1,""],
-    ["Pastel Reel","Artistic",1.14,0.82,0.9,-10,0,0,0,"#fbe3f0@0.18@screen",0,0.08,""],
+    ["Pastel Flick","Artistic",1.14,0.82,0.9,-10,0,0,0,"#fbe3f0@0.18@screen",0,0.08,""],
     ["Duotone Loop","Artistic",1,1.3,1,200,0,0,0,"#3b3fb6@0.2@overlay",0.2,0,""],
-    ["Velvet Reel","Premium",0.95,1.2,1.15,-24,0.08,0,0,"#5a1846@0.18@soft-light",0.4,0.05,""],
+    ["Velvet Flick","Premium",0.95,1.2,1.15,-24,0.08,0,0,"#5a1846@0.18@soft-light",0.4,0.05,""],
     ["Gold Frame","Premium",1.04,1.15,1.15,-12,0.28,0,0,"#d4af37@0.18@soft-light",0.35,0.05,"bars"],
     ["Indigo Night","Premium",0.92,1.2,1.1,28,0,0,0,"#3b3fb6@0.22@soft-light",0.45,0.05,""],
 ]
@@ -216,12 +216,25 @@ def looks_file() -> dict:
 def new_items() -> list[dict]:
     """The list of 26 Dec: the colour looks, then the photo filters. Fresh dicts, so a caller may change them."""
     d = looks_file()
-    return [{"id": r[0], "source": "look", "kind": "photo" if r[13] in ("blur", "portrait") else "both", "name": r[1], "cat": r[2], "premium": False, "order": i, "amt": 1.0} for i, r in enumerate(d["rows"]) if r[0] != "none"] \
+    return [{"id": r[0], "source": "look", "kind": "photo" if r[13] in ("blur", "portrait") else "both", "name": r[1], "cat": r[2], "premium": False, "order": i, "amt": 1.0, "css": look_css(r), "wash": r[9] or ""} for i, r in enumerate(d["rows"]) if r[0] != "none" and r[2] not in d["gone"]] \
         + [{"id": a[0], "source": "art", "kind": "photo", "name": a[1], "cat": a[2], "does": a[3], "own": {"label": a[4], "min": a[5], "max": a[6], "step": a[7]}, "premium": False, "order": 1000 + i, "amt": 1.0, "v": a[8]} for i, a in enumerate(d["arts"])]
 
 
+def look_css(r: list) -> str:
+    """The look as one CSS filter line, so the admin page can show a swatch drawn by the same numbers as the phone."""
+    b, c, sat, hue, sep, grey = (float(x) for x in r[3:9])
+    parts = [f"brightness({b:g})" if b != 1 else "", f"contrast({c:g})" if c != 1 else "", f"saturate({sat:g})" if sat != 1 else "",
+             f"hue-rotate({hue:g}deg)" if hue else "", f"sepia({sep:g})" if sep else "", f"grayscale({grey:g})" if grey else ""]
+    return " ".join(p for p in parts if p) or "none"
+
+
 def new_cats() -> list[str]:
-    d = looks_file(); return list(dict.fromkeys(a[2] for a in d["arts"])) + list(d["cats"])
+    d = looks_file(); return list(dict.fromkeys(a[2] for a in d["arts"])) + [c for c in d["cats"] if c not in d["gone"]]      # "gone": in no list any more (owner 27 Dec), old posts are still drawn
+
+
+def starts_on(cat: str) -> bool:
+    """A group the admin has not touched: on, except the ones that start off."""
+    return cat not in looks_file()["off"]
 
 
 def is_look(key: str | None) -> bool:
@@ -250,7 +263,7 @@ def merged_new(db: Session) -> list[dict]:
     for it in new_items():
         o = c["items"].get(it["id"]) or {}
         out.append({**it, "on": o.get("on", True) is not False, "premium": bool(o.get("premium", False)), "order": int(o.get("order", it["order"])), "amt": float(o.get("amt", it["amt"])),
-                    **({"v": min(it["own"]["max"], max(it["own"]["min"], float(o.get("v", it["v"]))))} if "own" in it else {}), "catOn": c["ncats"].get(it["cat"], True) is not False})
+                    **({"v": min(it["own"]["max"], max(it["own"]["min"], float(o.get("v", it["v"]))))} if "own" in it else {}), "catOn": c["ncats"].get(it["cat"], starts_on(it["cat"])) is not False})
     return sorted(out, key=lambda x: (x["order"], x["id"]))
 
 
@@ -274,7 +287,8 @@ def _on(db: Session, u: M.User | None):
 def usable(db: Session, u: M.User, key: str) -> bool:
     """A catalog key ("fc_…") the admin left on, in a category that is on, while the switch is on."""
     from .realtime import feature
-    if is_look(key): return bool(feature(db, u, "trueFilters")) and any(x["id"] == key and x["on"] and x["catOn"] for x in merged_new(db))
+    if is_look(key):      # a look that is in no list any more still goes with a draft made before (owner 27 Dec: the frames)
+        d = looks_file(); return bool(feature(db, u, "trueFilters")) and (any(r[0] == key and r[2] in d["gone"] for r in d["rows"]) or any(x["id"] == key and x["on"] and x["catOn"] for x in merged_new(db)))
     if not ID.match(key or "") or _index(key) is None: return False
     if not feature(db, u, "filterCatalog"): return False
     return any(x["id"] == key and x["on"] and x["catOn"] for x in merged(db))
@@ -320,7 +334,7 @@ def _new_list(kind: str, u: M.User, db: Session) -> dict:
 def admin_list(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     c = _cfg(db)
     return {"items": merged(db), "cats": [{"name": k, "on": c["cats"].get(k, True) is not False} for k in CATS],
-            "looks": merged_new(db), "lookCats": [{"name": k, "on": c["ncats"].get(k, True) is not False} for k in new_cats()]}
+            "looks": merged_new(db), "lookCats": [{"name": k, "on": c["ncats"].get(k, starts_on(k)) is not False} for k in new_cats()]}
 
 
 class ItemIn(BaseModel):

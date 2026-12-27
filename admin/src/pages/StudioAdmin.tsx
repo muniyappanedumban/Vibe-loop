@@ -15,7 +15,26 @@ import { codeWord } from '../plainWords';
 type Dl = { cleanFree: boolean; watermarkRequired: boolean };
 type Layer = Record<string, unknown> & { studioTools?: Record<string, Partial<Tool>>; downloads?: Partial<Dl> };
 const DL: Dl = { cleanFree: false, watermarkRequired: true };   // backend entitlements.DOWNLOADS
-type Health = { engine: string; last24h: Record<string, number>; maxSec: number; qualities: string[] };
+type Health = { engine: string; last24h: Record<string, number>; maxSec: number; qualities: string[]; path?: string | null; answers?: boolean; why?: string | null };
+type Engine = { set: string; env: string; default: string; inUse: string | null; answers: boolean; version: string | null; why: string | null };
+
+/** The video engine under staff control (owner 28 Dec; backend studio_engine.py): the FFmpeg path in use, whether it answers, and a field to set it. */
+function EngineCard({ onChanged }: { onChanged: () => void }) {
+  const { Card, Pill } = KIT;
+  const [e, setE] = useState<Engine | null>(null); const [path, setPath] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  const load = useCallback(async () => { try { const r = await api<Engine>('/admin/studio/engine'); setE(r); setPath(r.set); } catch (x) { setMsg((x as Error).message); } }, []);
+  useEffect(() => { load(); }, [load]);
+  const save = async (p: string) => { setBusy(true); setMsg(null); try { const r = await api<Engine>('/admin/studio/engine', { method: 'PUT', body: { path: p } }); setE(r); setPath(r.set); setMsg(r.answers ? 'Saved. The engine answers.' : 'Saved. The server has no engine at that path.'); onChanged(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
+  if (!e) return <Card title="Video engine">{msg ? <p className="small">{msg}</p> : <p className="small">Loading…</p>}</Card>;
+  return <Card title="Video engine" extra={<Pill tone={e.answers ? 'mint' : 'amber'}>{e.answers ? 'answers' : 'no engine installed'}</Pill>}>
+    <p><b>In use:</b> {e.inUse ?? 'none'}{e.version ? <span className="small"> · {e.version}</span> : null}</p>
+    {!e.answers && e.why ? <p className="small">Why: {e.why}</p> : null}
+    <p className="small">Server setting (STUDIO_FFMPEG): {e.env || 'not set'} · production default: {e.default}</p>
+    <label>Path set by staff <input aria-label="Video engine path" value={path} placeholder={e.default} maxLength={300} disabled={busy} onChange={x => setPath(x.target.value)} /></label>
+    <p><button className="btn sm" disabled={busy || path === e.set} onClick={() => save(path)}>Save</button> <button className="btn sm ghost" disabled={busy || e.set === e.default} onClick={() => save(e.default)}>Use {e.default}</button> <button className="btn sm ghost" disabled={busy || !e.set} onClick={() => save('')}>Back to the server setting</button></p>
+    {msg ? <p className="small" aria-live="polite">{msg}</p> : null}
+  </Card>;
+}
 
 export function StudioAdmin() {
   const { Card, Pill, Toggle } = KIT;
@@ -58,8 +77,9 @@ export function StudioAdmin() {
     </Card> : null}
     <WatermarkCard />
     <MagicAdmin />
-    {h ? <Card title="Rendering, last 24 hours" extra={<Pill tone={h.engine === 'stub' ? 'amber' : 'mint'}>{h.engine === 'stub' ? 'no engine installed' : h.engine}</Pill>}>
-      {h.engine === 'stub' ? <p className="small">Videos wait until the video tool is installed on the server.</p> : null}
+    <EngineCard onChanged={load} />
+    {h ? <Card title="Rendering, last 24 hours" extra={<Pill tone={h.answers === false || (h.answers === undefined && h.engine === 'stub') ? 'amber' : 'mint'}>{h.answers === false || (h.answers === undefined && h.engine === 'stub') ? 'no engine installed' : h.engine}</Pill>}>
+      {h.answers === false || (h.answers === undefined && h.engine === 'stub') ? <p className="small">Videos wait until the video tool answers on the server{h.why ? ` (${h.why})` : ''}. Set its path in the Video engine card above.</p> : null}
       <p>{['queued', 'running', 'done', 'failed'].map(s => `${codeWord(s)}: ${h.last24h[s] ?? 0}`).join(' · ')}</p>
     </Card> : null}
   </div>;

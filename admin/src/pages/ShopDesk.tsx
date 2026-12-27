@@ -14,7 +14,7 @@ import LiftAsk from './LiftAsk';
 import { OrderTry } from './OrderTry';
 import { ShopReports } from './ShopReports';
 import { LiftAreas, LiftRides } from './ListDesks';
-import { Quiet } from '../TurnOn';
+import { Off, Quiet  } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { whoLine, type Row } from '../newParts';
 import { codeWord } from '../plainWords';
@@ -98,7 +98,8 @@ function Calendar({ d, tab, setTab, open }: { d: DeskPage; tab: string; setTab: 
 }
 
 function DeskView({ desk }: { desk: Desk }) {
-  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(''); const [sent, setSent] = useState(''); const [state, setState] = useState(''); const [tab, setTab] = useState(''); const [days, setDays] = useState(['', '']); const [bad, setBad] = useState(''); const [after, setAfter] = useState<string[]>([]); const [open, setOpen] = useState<string | null>(() => deskOf(location.hash)?.[0] === desk.key ? deskOf(location.hash)![1] : null);
+  const fromLink = new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '';      // a link may open the desk already filtered (#/shop?desk=fees&q=cater_)
+  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(fromLink); const [sent, setSent] = useState(fromLink); const [state, setState] = useState(''); const [tab, setTab] = useState(''); const [days, setDays] = useState(['', '']); const [bad, setBad] = useState(''); const [after, setAfter] = useState<string[]>([]); const [open, setOpen] = useState<string | null>(() => deskOf(location.hash)?.[0] === desk.key ? deskOf(location.hash)![1] : null);
   useEffect(() => { const t = setTimeout(() => { setSent(q.trim()); setAfter([]); }, 350); return () => clearTimeout(t); }, [q]);
   const states = useApi<State[]>('/geo/states'); const path = `/admin/shop/desks/${desk.key}`; const last = after[after.length - 1] ?? '';
   const r = useApi<DeskPage>(`${path}?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}&after=${encodeURIComponent(last)}`);
@@ -219,7 +220,7 @@ type Clash = { kind: string; scope: Record<string, unknown>; rules: string[]; co
 function RuleDesk() {
   const c = useApi<{ clashes: Clash[] }>('/admin/shop/fee-rules/clashes'); const [f, setF] = useState({ kind: 'delivery', store: '', base: '', metres: '' });
   const [out, setOut] = useState(''); const [sid, setSid] = useState(''); const [days, setDays] = useState('7');
-  if (!c.data) return null;
+  if (!c.data) return c.error ? <Off r={c} /> : <p className="muted" role="status">Loading…</p>;
   const run = async (fn: () => Promise<unknown>) => { try { setOut(JSON.stringify(await fn(), null, 1)); } catch (e: any) { setOut(e?.message ?? 'Could not do that'); } };
   const tryIt = () => run(() => api('/admin/shop/fee-rules/try', { method: 'POST', body: { kind: f.kind, where: f.store ? { store: f.store } : {}, base: Math.round(Number(f.base || 0) * 100), metres: Number(f.metres || 0) } }));
   return <KIT.Card title="Fee rules: clashes, try a fee, a store's money, delivery earnings">

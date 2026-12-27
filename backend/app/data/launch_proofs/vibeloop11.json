@@ -1,4 +1,5 @@
 {
   "bookingReports": {"server": ["test_shop_reports_more.py"], "seen": ""},
+  "landingStudio": {"server": ["test_web_properties_sections.py"], "seen": ""},
   "salesSplit": {"server": ["test_sales_split.py"], "seen": ""}
 }

@@ -91,6 +91,27 @@ def ready(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 class WriteIn(BaseModel):
     kind: Literal["script", "caption", "title", "description"]; idea: str = Field(min_length=8, max_length=600)
 
+def voice_lines(kit: dict | None) -> str:
+    """What the writing helper is told about the brand's voice (brandVoice): its tone and the words it never uses. Empty when there is nothing."""
+    if not kit: return ""
+    tone = " ".join(str(kit.get("tone") or "").split())[:60]; avoid = [str(w)[:30] for w in (kit.get("avoid") or []) if str(w).strip()][:12]
+    out = []
+    if tone: out.append(f"The brand speaks like this: {tone}.")
+    if avoid: out.append("Never use these words: " + ", ".join(avoid) + ".")
+    return ("\n\n" + " ".join(out)) if out else ""
+
+
+def slipped(text: str, kit: dict | None) -> list[str]:
+    """The never-words that are in the text anyway, whole words, any case: the person is told, the text is still theirs to change."""
+    low = text.lower(); return [w for w in ((kit or {}).get("avoid") or []) if w and re.search(r"(?<!\w)" + re.escape(str(w).lower()) + r"(?!\w)", low)]
+
+
+def voice_kit(db: Session, u: M.User) -> dict | None:
+    from .realtime import feature
+    if feature(db, u, "brandVoice") is not True or feature(db, u, "brandKit") is not True: return None
+    r = db.get(M.KV, ("brand_kit", u.id)); return r.value if r else None
+
+
 @router.post("/studio/write")
 def write(b: WriteIn, u: M.User = Depends(write_limit("studio_write")), db: Session = Depends(get_db)):
     _open(db, u); ai_stop.refuse(db); ai_stop.refuse_own(u); ai_stop.spend(db, u, "write"); base = url()
@@ -99,12 +120,14 @@ def write(b: WriteIn, u: M.User = Depends(write_limit("studio_write")), db: Sess
     if len(idea) < 8: raise HTTPException(422, "Write a few words about your idea first")
     if any(ch.isalpha() and ord(ch) > 0x24F for ch in idea): raise HTTPException(422, "Writing help works in English for now. Please describe your idea in English")
     if not allowed(db, idea): raise HTTPException(422, "Writing help can't write about this. Leave out links, phone numbers and anything our rules don't allow")
-    db.commit()      # the model takes seconds: no database connection waits for it
+    kit = voice_kit(db, u); db.commit()      # the model takes seconds: no database connection waits for it
     if not BUSY.acquire(blocking=False): raise HTTPException(503, "Many people are writing right now. Try again in a moment")
-    try: raw = ask(base, b.kind, idea)
+    try: raw = ask(base, b.kind, idea + voice_lines(kit))
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:
         log.warning("the text model gave no answer: %s", type(e).__name__); raise HTTPException(503, "Writing help didn't answer. Try again in a moment")
     finally: BUSY.release()
     text = tidy(b.kind, idea, raw, lambda s: allowed(db, s))
     if not text or not allowed(db, text): raise HTTPException(422, "That didn't give a good text. Describe your idea a little differently")
-    return {"kind": b.kind, "text": text, "aiMade": True}
+    out = {"kind": b.kind, "text": text, "aiMade": True}
+    if (bad := slipped(text, kit)): out["voiceNote"] = "It used a word your brand avoids: " + ", ".join(bad)
+    return out

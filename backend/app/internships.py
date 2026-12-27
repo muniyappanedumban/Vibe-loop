@@ -130,9 +130,12 @@ from .ratelimit import ip_limit
 @public.get("/certificates/{no}", dependencies=[Depends(ip_limit("cert_verify"))])
 def verify(no: str, db: Session = Depends(get_db)):
     """Anyone may check a certificate number: programme, partner and date only (never the person's name or contact)."""
-    if not re.fullmatch(r"VL-(INT|LRN)-[0-9A-F]{16}", no or ""): raise HTTPException(404, "Not a LoopVib certificate")
+    if not re.fullmatch(r"VL-(INT|LRN|GDE)-[0-9A-F]{16}", no or ""): raise HTTPException(404, "Not a LoopVib certificate")
     c = _kv(db, CERT, no)
     if not c: raise HTTPException(404, "Not a LoopVib certificate")
+    if no.startswith("VL-GDE-"):      # every guide of a section finished (learn_done.py)
+        from .learn_done import SAYS as _G
+        return {"certificate": no, "valid": True, "programme": c.value.get("name"), "partner": "LoopVib", "completedAt": c.value["at"], "about": _G}
     if no.startswith("VL-LRN-"):      # a finished Learn Route course (learn_certificate.py)
         from .learn_certificate import SAYS
         return {"certificate": no, "valid": True, "programme": c.value.get("name"), "partner": None, "completedAt": c.value["at"], "about": SAYS}

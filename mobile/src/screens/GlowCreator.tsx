@@ -64,7 +64,7 @@ export function WorthAsk({ postId, mine }: { postId: string; mine: boolean }) {
 }
 
 /** L1699: only the writer ever sees it. */
-export function ContactNote({ route }: any) {
+function ContactNotePage({ route }: any) {
   const on = useSwitch('contactNotes'); const uid: string = route?.params?.userId ?? ''; const name: string = route?.params?.name ?? '';
   const [d, setD] = useState<{ nick: string; note: string; color: string | null } | null>(null); const [msg, setMsg] = useState<string | null>(null); const [bad, setBad] = useState<string | null>(null);
   // The form opens only when the note was read: Save on an empty form deletes the note.
@@ -138,3 +138,4 @@ export function ActiveHoursCard() {
 }
 /** Opened without its item (an old link): a plain sentence instead of an empty page. */
 export const LoopRules = withParams(LoopRulesPage, ['loopId'], 'Rules of this Loop');
+export const ContactNote = withParams(ContactNotePage, ['userId'], 'Contact');
