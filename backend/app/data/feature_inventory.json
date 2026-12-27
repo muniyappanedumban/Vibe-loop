@@ -5867,5 +5867,11 @@
     "category": "future",
     "place": "Help",
     "status": "development"
+  },
+  "guideDone": {
+    "name": "Finished guides",
+    "purpose": "Finished marks on creator guides and a certificate per section",
+    "category": "utility",
+    "place": "Extensions"
   }
 }

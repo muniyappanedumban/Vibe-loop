@@ -6629,5 +6629,6 @@
   "shopOfferMore": {
     "name": "Offers in steps, free pieces",
     "line": "A store's offer can give more from a higher order value, or a piece free: buy 2, get 1."
-  }
+  },
+  "guideDone": {"name": "Finished guides and certificates", "line": "A person marks a guide as finished; when all of a section are done, a certificate with a checkable number. Nothing is posted."}
 }

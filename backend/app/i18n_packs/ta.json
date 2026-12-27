@@ -7462,6 +7462,16 @@
   "app.chat.BizBar.store_menu": "வணக்கம் சொன்னதும் மெனு",
   "app.chat.BizBar.store_shop": "இப்போ வாங்க",
   "app.chat.BizBar.store_order": "என் ஆர்டர்",
-  "app.chat.BizBar.store_help": "உதவி"
+  "app.chat.BizBar.store_help": "உதவி",
+  "app.screens.GuideDone.failed": "சரியா வரல. மறுபடி முயற்சி செய்ங்க.",
+  "app.screens.GuideDone.earned": "{s}-ன் எல்லா வழிகாட்டிகளையும் முடிச்சுட்டீங்க. உங்க சான்றிதழ் பட்டியல்ல இருக்கு.",
+  "app.screens.GuideDone.finished": "முடிச்சாச்சு · மாத்த தட்டுங்க",
+  "app.screens.GuideDone.mark": "முடிச்சதா குறிக்க",
+  "app.screens.GuideDone.share_words": "{who} {d} அன்று {s}-ன் எல்லா LoopVib வழிகாட்டிகளையும் முடிச்சாங்க. சான்றிதழ் {no}: யார் வேணாலும் LoopVib-ல சரிபார்க்கலாம்.",
+  "app.screens.GuideDone.cert": "சான்றிதழ் · {no}",
+  "app.screens.GuideDone.progress": "{t}-ல {n} வழிகாட்டிகள் முடிஞ்சது",
+  "app.screens.GuideDone.cert_sub": "இந்த பகுதியோட எல்லா வழிகாட்டிகளும் {d} அன்று முடிஞ்சது. யார் வேணாலும் எண்ணை LoopVib-ல சரிபார்க்கலாம்.",
+  "app.screens.GuideDone.progress_sub": "இங்க இருக்கற எல்லா வழிகாட்டிகளையும் முடிங்க, சான்றிதழ் தானா வரும்.",
+  "app.screens.GuideDone.share": "பகிர"
  }
 }

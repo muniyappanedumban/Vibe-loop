@@ -30,6 +30,7 @@ import { WaOnProfile } from '../ideas/Hooks';
 import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
+import { FinishedButton } from './GuideDone';
 import { count } from '../lib/plural';
 import { PassportRow } from './Competitions';
 import { LoopPassportRow } from './LoopPassport';
@@ -519,6 +520,7 @@ export function HelpArticle({ navigation, route }: any) {
       {err ? <LoadState err={err} onRetry={load} /> : !a ? <LoadState loading /> : <>
         <Card style={{ marginBottom: 12 }}><ArticleBody body={a.body ?? a.summary ?? ''} media={a.media} />
           {(a.steps ?? []).map((st: any, i: number) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{i + 1}. {typeof st === 'string' ? st : st.text}</Text>)}</Card>
+        {guideMod && a?.slug ? <FinishedButton slug={a.slug} mode={guideMod} /> : null}
         {(a.actions ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{a.actions.map((x: any) => <Btn key={x.route} small title={x.label} onPress={() => { try { navigation.navigate(x.route); } catch {} }} />)}</View> : null}
         <Card style={{ marginBottom: 12 }}><Text style={T.h3}>{$t("app.screens.Hub.was_this_helpful", "Was this helpful?")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Chip label={$t("app.screens.Hub.yes", "Yes")} icon="check" active={voted === true} onPress={() => vote(true)} /><Chip label={$t("app.screens.Hub.no", "No")} icon="close" active={voted === false} onPress={() => vote(false)} /></View>

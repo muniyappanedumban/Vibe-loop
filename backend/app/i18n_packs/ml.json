@@ -2863,6 +2863,16 @@
   "app.chat.BizBar.store_menu": "ഹലോ പറയുമ്പോൾ മെനു",
   "app.chat.BizBar.store_shop": "ഇപ്പോൾ വാങ്ങൂ",
   "app.chat.BizBar.store_order": "എന്റെ ഓർഡർ",
-  "app.chat.BizBar.store_help": "സഹായം"
+  "app.chat.BizBar.store_help": "സഹായം",
+  "app.screens.GuideDone.failed": "ശരിയായില്ല. വീണ്ടും ശ്രമിക്കൂ.",
+  "app.screens.GuideDone.earned": "{s}-ലെ എല്ലാ ഗൈഡുകളും പൂർത്തിയാക്കി. നിങ്ങളുടെ സർട്ടിഫിക്കറ്റ് പട്ടികയിലുണ്ട്.",
+  "app.screens.GuideDone.finished": "പൂർത്തിയായി · മാറ്റാൻ ടാപ്പ് ചെയ്യൂ",
+  "app.screens.GuideDone.mark": "പൂർത്തിയായതായി അടയാളപ്പെടുത്തൂ",
+  "app.screens.GuideDone.share_words": "{who} {d}-ന് {s}-ലെ എല്ലാ LoopVib ഗൈഡുകളും പൂർത്തിയാക്കി. സർട്ടിഫിക്കറ്റ് {no}: ആർക്കും LoopVib-ൽ പരിശോധിക്കാം.",
+  "app.screens.GuideDone.cert": "സർട്ടിഫിക്കറ്റ് · {no}",
+  "app.screens.GuideDone.progress": "{t}-ൽ {n} ഗൈഡുകൾ പൂർത്തിയായി",
+  "app.screens.GuideDone.cert_sub": "ഈ വിഭാഗത്തിലെ എല്ലാ ഗൈഡുകളും {d}-ന് പൂർത്തിയായി. ആർക്കും നമ്പർ LoopVib-ൽ പരിശോധിക്കാം.",
+  "app.screens.GuideDone.progress_sub": "ഇവിടുത്തെ എല്ലാ ഗൈഡുകളും പൂർത്തിയാക്കൂ, സർട്ടിഫിക്കറ്റ് താനേ വരും.",
+  "app.screens.GuideDone.share": "പങ്കിടൂ"
  }
 }

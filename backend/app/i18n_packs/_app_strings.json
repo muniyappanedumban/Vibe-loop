@@ -30240,5 +30240,15 @@
   "app.chat.BizBar.store_menu": "Menu on hello",
   "app.chat.BizBar.store_shop": "Shop now",
   "app.chat.BizBar.store_order": "My order",
-  "app.chat.BizBar.store_help": "Help"
+  "app.chat.BizBar.store_help": "Help",
+  "app.screens.GuideDone.failed": "That didn’t work. Try again.",
+  "app.screens.GuideDone.earned": "You finished every guide of {s}. Your certificate is in the list.",
+  "app.screens.GuideDone.finished": "Finished · tap to undo",
+  "app.screens.GuideDone.mark": "Mark as finished",
+  "app.screens.GuideDone.share_words": "{who} finished every LoopVib guide of {s} on {d}. Certificate {no}: anybody can check it on LoopVib.",
+  "app.screens.GuideDone.cert": "Certificate · {no}",
+  "app.screens.GuideDone.progress": "{n} of {t} guides finished",
+  "app.screens.GuideDone.cert_sub": "Every guide of this section finished on {d}. Anybody can check the number on LoopVib.",
+  "app.screens.GuideDone.progress_sub": "Finish every guide here and your certificate comes by itself.",
+  "app.screens.GuideDone.share": "Share"
 }
