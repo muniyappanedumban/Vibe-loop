@@ -15,7 +15,7 @@ from typing import Literal
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, case, func, or_, select
+from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, case, delete, func, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -49,6 +49,34 @@ def _server(db: Session) -> dict:
     return cfg
 
 AUDIO_PREFIX = "liveaudio_"   # SOC-098: an audio room is a live whose room name has this prefix (no new column)
+MEDIA_NS = "lk_room"          # several media servers (27 Dec): room -> the one it lives on
+
+def media_urls(cfg: dict) -> list[str]:
+    """The media servers staff entered: `urls` (comma-separated or a list) when there are several, else the one `url`."""
+    raw = cfg.get("urls") or ""
+    parts = [u.strip() for u in (raw.split(",") if isinstance(raw, str) else raw) if isinstance(u, str) and u.strip()]
+    return parts or [cfg["url"]]
+
+def media_url(db: Session, cfg: dict, room: str) -> str:
+    """Several API hosts, several media servers: a room lives on ONE media server. The first token pins the room to a server (kv, shared
+    by every host; the same hash on every host, so two hosts pinning at once agree), every later token, kick and close follow the pin,
+    whichever host answers. A pinned server that staff removed from the list: the room is pinned again (people there join afresh)."""
+    urls = media_urls(cfg)
+    if len(urls) == 1: return urls[0]
+    row = db.get(M.KV, (MEDIA_NS, room)); got = (row.value or {}).get("url") if row else None
+    if got in urls: return got
+    import hashlib
+    from .kvutil import kv_put
+    pick = urls[int(hashlib.sha256(room.encode()).hexdigest(), 16) % len(urls)]
+    kv_put(db, MEDIA_NS, room, {"url": pick, "at": M.now_ms()}); return pick
+
+def at(cfg: dict, url: str | None) -> dict:
+    """The config as seen from the room's own media server (close_room / remove_participant keep their old form: cfg, room)."""
+    return {**cfg, "url": url} if url else cfg
+
+def forget_media(db: Session, room: str) -> None:
+    """The room is closed: its pin goes (a new room of the same name may land elsewhere)."""
+    db.execute(delete(M.KV).where(M.KV.ns == MEDIA_NS, M.KV.key == room))
 
 def room_token(cfg: dict, room: str, identity: str, name: str, publish: bool, admin: bool = False, ttl: int = TOKEN_TTL,
                sources: list[str] | None = None) -> str:
@@ -72,7 +100,7 @@ def _http_base(url: str) -> str:
     return url.replace("wss://", "https://").replace("ws://", "http://").rstrip("/")
 
 def close_room(cfg: dict, room: str) -> bool:
-    """RoomService.DeleteRoom on the media server: everyone is disconnected. Returns False if the server didn't answer."""
+    """RoomService.DeleteRoom on the media server: everyone is disconnected. Returns False if the server didn't answer. cfg: at(cfg, media_url(...)) with several servers."""
     import httpx
     try:
         r = httpx.post(f"{_http_base(cfg['url'])}/twirp/livekit.RoomService/DeleteRoom", json={"room": room}, timeout=5,
@@ -146,7 +174,7 @@ def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = De
     v.room = f"{AUDIO_PREFIX if b.mode == 'audio' else 'live_'}{v.id}"; db.add(v)
     if b.townId: db.add(M.KV(ns=HR.NS, key=v.id, value={"town": b.townId}))
     db.flush(); audit(db, u.handle, "live.start", v.id); db.commit()
-    return {**_live_json(v), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=True)}
+    return {**_live_json(v), "url": media_url(db, cfg, v.room), "token": room_token(cfg, v.room, u.id, u.name, publish=True)}
 
 @router.get("/live")
 def live_now(limit: int = Query(30, ge=1, le=100), town: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -171,7 +199,7 @@ def join(lid: str, req: Request, u: M.User = Depends(current_user), db: Session 
     from .live_tickets import need_ticket; need_ticket(db, v, u, _mod(db, v.id).get("guests", []))      # L1659 a ticketed live
     from .view_quality import live_beat; from .ratelimit import client_ip; live_beat(db, v, u, _mod(db, v.id).get("guests", []), client_ip(req))      # the app asks again every 30 s; qualifiedViews (OFF)
     cfg = _server(db)
-    return {**_live_json(v, db.get(M.User, v.author_id)), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=(u.id == v.author_id or u.id in _mod(db, v.id).get("guests", []))),
+    return {**_live_json(v, db.get(M.User, v.author_id)), "url": media_url(db, cfg, v.room), "token": room_token(cfg, v.room, u.id, u.name, publish=(u.id == v.author_id or u.id in _mod(db, v.id).get("guests", []))),
             "guest": u.id in _mod(db, v.id).get("guests", [])}
 
 @router.post("/live/{lid}/viewers")
@@ -236,12 +264,12 @@ def _finish(db: Session, v: M.LiveEvent, status: str) -> None:
 def _close(db: Session, room: str) -> bool:
     """After it is saved: nothing is held while the media server answers."""
     from .routes_integrations import get_config
-    cfg = get_config(db, "livekit"); db.commit()
-    return close_room(cfg, room) if cfg else False
+    cfg = get_config(db, "livekit"); url = media_url(db, cfg, room) if cfg else None; forget_media(db, room); db.commit()
+    return close_room(at(cfg, url), room) if cfg else False
 
 def drop_person(db: Session, room: str, uid: str) -> None:
     """After it is saved, like _close."""
-    cfg = _server(db); db.commit(); remove_participant(cfg, room, uid)
+    cfg = _server(db); url = media_url(db, cfg, room); db.commit(); remove_participant(at(cfg, url), room, uid)
 
 @router.post("/live/{lid}/end")
 def end(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

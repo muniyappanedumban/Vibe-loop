@@ -131,6 +131,10 @@ services:
     restart: unless-stopped
 
   livekit:                              # #97 Glow Live + calls above six (SFU). Off until: compose --profile live up -d livekit
+    # Several API hosts (27 Dec): ONE media server serves them all. Start it on one host only (or a media host of its own) and enter its
+    # public address in Admin > Integrations > livekit url; the API hosts hand out that address, whichever one answers. With several
+    # media servers list every address in "urls": each room is pinned to one of them (app/routes_live.py media_url). The same
+    # LIVEKIT_KEYS on every host. coturn may run on every host: a call mixes relays without harm
     image: livekit/livekit-server:v1.14.1   # a fixed version, so a restart never brings an untried one (was latest); try it with four people before first use
     profiles: ["live"]
     network_mode: host
