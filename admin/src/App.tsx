@@ -164,6 +164,7 @@ const NoticeWords = lazy(() => import('./pages/NoticeWords').then(m => ({ defaul
 const Coupons = lazy(() => import('./pages/Coupons').then(m => ({ default: m.Coupons })));
 const Costs = lazy(() => import('./pages/Costs').then(m => ({ default: m.Costs })));
 const AiModels = lazy(() => import('./pages/AiModels').then(m => ({ default: m.AiModels })));
+const ModelsEngines = lazy(() => import('./pages/ModelsEngines').then(m => ({ default: m.ModelsEngines })));
 const SettingsHealth = lazy(() => import('./pages/SettingsHealth').then(m => ({ default: m.SettingsHealth })));
 const CallsDesk = lazy(() => import('./pages/CallsDesk').then(m => ({ default: m.CallsDesk })));
 const SafetyRules = lazy(() => import('./pages/SafetyRules').then(m => ({ default: m.SafetyRules })));
@@ -365,6 +366,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['festivals', 'Festival themes'],
   ['noticewords', 'Notice wording'],
   ['aimodels', 'AI models'],
+  ['modelsengines', 'Models and engines'],
   ['coupons', 'Coupon codes'],
   ['personbilling', 'One person’s billing'],
   ['settingshealth', 'Settings health'],
@@ -608,6 +610,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   festivals: 'config.read',
   noticewords: 'config.read',
   aimodels: 'config.read',
+  modelsengines: 'config.read',
   coupons: 'finance.read',
   personbilling: 'finance.read',
   settingshealth: 'config.read',
@@ -3546,6 +3549,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   festivals: FestivalThemes,
   noticewords: NoticeWords,
   aimodels: AiModels,
+  modelsengines: ModelsEngines,
   coupons: Coupons,
   personbilling: PersonBilling,
   settingshealth: SettingsHealth,
