@@ -6506,6 +6506,7 @@
   "shopAgreements": {"name": "Agreements", "line": "Staff write agreements with stores, delivery people and partners. A second person approves, and the other side says yes in the app."},
   "shopDays": {"name": "Special days of a store", "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."},
   "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
+  "shopCookFor": {"name": "What will you cook", "line": "A checked recipe for so many people: its ingredients from a store near you. The buyer chooses each one."},
   "shopFoodFind": {"name": "Finding food", "line": "People find places with food near them by cuisine, veg, open now, a table, or where they can collect the order."},
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
   "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},

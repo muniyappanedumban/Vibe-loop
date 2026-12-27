@@ -84,6 +84,7 @@ ShopVisits | Visits by code | Which advert brought people to the counter; only c
 CompanyPanel | Company panel | Your company’s teams and rules
 OneTapShop | One Tap requests | Which requests your shop takes
 ShopNear | Shops near me | Shops near you, on a list and on the map
+ShopCook | What will you cook | A checked dish for so many people, into the cart
 ShopOffers | Offers near you | Offer codes of stores
 ShopGifts | Gift cards | Give, get and use a gift card
 ShopPoints | Shop points | Points from your orders

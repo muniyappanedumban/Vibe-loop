@@ -2,14 +2,16 @@
 // ShopStoreTables: who sits where now, and the drawing. ShopStoreWaits: the store's line. ShopStoreBookDays: day and week. ShopWait: a person stands in line.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { C, R, S, T } from '../theme/tokens';
+import { C, R, S, T, vfs } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
 import { FieldRow } from '../components/FieldRow';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
+import { inkOn } from '../lib/contrast';
 import { onceKey } from '../lib/shopPrintRules';
 import { dayOf, dayShort, timeOf, whenOf } from '../lib/shopBookRules';
 import { change, floorsOf, fresh, join, MARKS, without, wrong, type Drawn } from '../lib/shopTableRules';
+import { CountStep } from '../shop/ShopLook';
 import { Frame, Num, useLoad, useStore, Wait as Loading } from '../shop/storeKit';
 
 const K = 'app.screens.ShopTables.';
@@ -26,7 +28,7 @@ function useRun(show: (m: string, k?: any) => void) { const [busy, setBusy] = us
 /** Asks again every half minute while the page is open. */
 function useAgain(load: () => void, nav: any) { useEffect(() => { const t = setInterval(() => { if (nav?.isFocused?.() !== false) load(); }, 30_000); return () => clearInterval(t); }, [load, nav]); }
 export function Count({ n, lo = 1, hi, onN }: { n: number; lo?: number; hi: number; onN: (n: number) => void }) {
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}><Btn small kind="ghost" title={$t(K + 'less', 'One less')} disabled={n <= lo} onPress={() => onN(n - 1)} /><Text style={T.h3} accessibilityLiveRegion="polite">{n}</Text><Btn small kind="ghost" title={$t(K + 'more', 'One more')} disabled={n >= hi} onPress={() => onN(n + 1)} /></View>;
+  return <CountStep value={n} least={lo} most={hi} less={$t(K + 'less', 'One less')} more={$t(K + 'more', 'One more')} onChange={onN}><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}><Btn small kind="ghost" title={$t(K + 'less', 'One less')} disabled={n <= lo} onPress={() => onN(n - 1)} /><Text style={T.h3} accessibilityLiveRegion="polite">{n}</Text><Btn small kind="ghost" title={$t(K + 'more', 'One more')} disabled={n >= hi} onPress={() => onN(n + 1)} /></View></CountStep>;
 }
 
 type Who = { take: string; booking: string | null; name: string | null; walkIn: boolean; wait: string | null; people: number; from: number; until: number; state: string; with: string[] };
@@ -36,12 +38,20 @@ type Drawing = { tables: (Drawn & { id: string })[]; mark: string; canEdit: bool
 const whoWord = (w: Who) => [w.name ?? (w.wait ? $t(K + 'from_line', 'From the waiting list') : w.walkIn ? $t(K + 'walked_in', 'Walked in') : $t(K + 'guest', 'Guest')), peopleWord(w.people), fill($t(K + 'until', 'until {t}'), { t: timeOf(w.until) }), w.with.length ? fill($t(K + 'with', 'together with {t}'), { t: w.with.join(', ') }) : ''].filter(Boolean).join(', ');
 
 /** One floor from above. Every table is a button with its words, and the same tables stand in a list below: nothing is told by the picture alone. */
-function Plan({ tables, picked, word, onPick, onPlace }: { tables: Drawn[]; picked: number | null; word: (i: number) => string; onPick: (i: number) => void; onPlace?: (x: number, y: number) => void }) {
-  const [w, setW] = useState(0);
-  return <Pressable accessible={false} onLayout={e => setW(e.nativeEvent.layout.width)} onPress={e => { if (onPlace && w) onPlace((e.nativeEvent.locationX / w) * 100, (e.nativeEvent.locationY / w) * 100); }} style={{ width: '100%', maxWidth: 560, aspectRatio: 1, borderRadius: R.lg, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, marginBottom: S.md, overflow: 'hidden' }}>
-    {tables.map((t, i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${fill($t(K + 'table_n', 'Table {n}'), { n: t.no })}, ${word(i)}`} accessibilityState={{ selected: i === picked }} onPress={() => onPick(i)}
-      style={{ position: 'absolute', left: `${t.x}%`, top: `${t.y}%`, width: `${t.w}%`, height: `${t.h}%`, borderRadius: R.md, borderWidth: i === picked ? 3 : 1, borderColor: i === picked ? C.violet : C.line, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={[T.small, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit>{t.no}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit>{word(i)}</Text></Pressable>)}
+const FREE = '#C8F04A', DARK = '#14101C', FRAME = '#FFB21E';
+/** What the colours mean, new look only. Every table says it in words too. */
+export function RoomKey({ mine }: { mine?: boolean }) {
+  if (!useSwitch('loopLook')) return null;
+  const dot = (color: string, w: string, edge?: string) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: color, borderWidth: edge ? 3 : 0, borderColor: edge }} /><Text style={T.small}>{w}</Text></View>;
+  return <Wrap>{dot(FREE, $t(K + 'n_free', 'Free'))}{dot(C.violet, mine ? $t(K + 'yours', 'Yours') : $t(K + 'picked', 'Chosen'), FRAME)}</Wrap>;
+}
+export function Plan({ tables, picked, word, tone, onPick, onPlace }: { tables: Drawn[]; picked: number | null; word: (i: number) => string; tone?: (i: number) => 'free' | 'busy'; onPick: (i: number) => void; onPlace?: (x: number, y: number) => void }) {
+  const [w, setW] = useState(0); const loop = useSwitch('loopLook');
+  const look = (t: Drawn, i: number) => { const on = i === picked, free = tone?.(i) === 'free'; return { ink: on ? inkOn(C.violet) : free ? DARK : C.ink, box: { borderRadius: t.seats <= 2 ? 999 : 18, borderWidth: on ? 4 : 1, borderColor: on ? FRAME : C.line, backgroundColor: on ? C.violet : free ? FREE : C.violetSoft } }; };
+  return <Pressable accessible={false} onLayout={e => setW(e.nativeEvent.layout.width)} onPress={e => { if (onPlace && w) onPlace((e.nativeEvent.locationX / w) * 100, (e.nativeEvent.locationY / w) * 100); }} style={{ width: '100%', maxWidth: 560, aspectRatio: 1, borderRadius: loop ? 32 : R.lg, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, marginBottom: S.md, overflow: 'hidden' }}>
+    {tables.map((t, i) => { const n = loop ? look(t, i) : null; return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${fill($t(K + 'table_n', 'Table {n}'), { n: t.no })}, ${word(i)}`} accessibilityState={{ selected: i === picked }} onPress={() => onPick(i)}
+      style={[{ position: 'absolute', left: `${t.x}%`, top: `${t.y}%`, width: `${t.w}%`, height: `${t.h}%`, borderRadius: R.md, borderWidth: i === picked ? 3 : 1, borderColor: i === picked ? C.violet : C.line, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }, n?.box]}>
+      <Text style={[T.small, { fontWeight: '700' }, n && { color: n.ink }]} numberOfLines={1} adjustsFontSizeToFit>{t.no}</Text><Text style={[T.small, n && { color: n.ink }]} numberOfLines={1} adjustsFontSizeToFit>{word(i)}</Text></Pressable>; })}
   </Pressable>;
 }
 function Floors({ all, floor, onFloor }: { all: string[]; floor: string; onFloor: (f: string) => void }) { return all.length > 1 ? <Wrap>{all.map(f => <Chip key={f} label={floorWord(f)} active={f === floor} onPress={() => onFloor(f)} />)}</Wrap> : null; }
@@ -60,7 +70,7 @@ function Now({ sid, nav }: { sid: string; nav: any }) {
   return <><Wrap><Num big={String(d.free)} small={$t(K + 'c_free', 'free')} /><Num big={String(d.seated)} small={$t(K + 'c_seated', 'with people')} /></Wrap>
     {!d.tables.length ? <Text style={T.body}>{$t(K + 'no_tables', 'You have no tables yet. Open Drawing and add them.')}</Text> : <>
       <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'walk_in', 'People at the door')}</Text><Count n={people} hi={100} onN={setPeople} /><Btn small title={$t(K + 'best', 'Give them the best free table')} disabled={busy} style={{ alignSelf: 'flex-start' }} onPress={() => run(async () => { await seats('/sit', { key: key.current, people }); key.current = onceKey(); })} /></Card>
-      <Floors all={floors} floor={f} onFloor={setFloor} /><Plan tables={here} picked={here.findIndex(x => x.id === id)} word={i => nowWord(here[i].now)} onPick={i => { shut(); setId(here[i].id); }} />
+      <Floors all={floors} floor={f} onFloor={setFloor} /><Plan tables={here} picked={here.findIndex(x => x.id === id)} word={i => nowWord(here[i].now)} tone={i => (here[i].now === 'free' ? 'free' : 'busy')} onPick={i => { shut(); setId(here[i].id); }} /><RoomKey />
       {t ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{fill($t(K + 'table_n', 'Table {n}'), { n: t.no })}</Text><Text style={T.body}>{[nowWord(t.now), peopleWord(t.seats), t.area, ...t.marks.map(markWord)].filter(Boolean).join(', ')}</Text>
         {t.who ? <Text style={T.body}>{whoWord(t.who)}</Text> : null}{t.next ? <Text style={T.small}>{fill($t(K + 'next', 'Next: {t}, {p}'), { t: whenOf(t.next.from), p: peopleWord(t.next.people) })}</Text> : null}{t.why || t.until ? <Text style={T.small}>{[t.why, t.until ? fill($t(K + 'until', 'until {t}'), { t: whenOf(t.until) }) : ''].filter(Boolean).join(', ')}</Text> : null}
         {how === 'block' ? <><Wrap><Chip label={$t(K + 'n_blocked', 'Blocked')} active={state === 'blocked'} onPress={() => setState('blocked')} /><Chip label={$t(K + 'n_repair', 'In repair')} active={state === 'repair'} onPress={() => setState('repair')} /></Wrap><Field label={$t(K + 'hours', 'For how many hours? (empty: until you open it)')} value={hours} keyboardType="number-pad" maxLength={4} onChangeText={v => setHours(digits(v))} /><Field label={$t(K + 'why', 'Why? (only your people see it)')} value={why} maxLength={200} onChangeText={setWhy} /><Wrap><Btn small title={$t(K + 'close_it', 'Close this table')} disabled={busy || (!!hours && !(+hours >= 1 && +hours <= 8760))} onPress={() => put(state)} />{back}</Wrap></>
@@ -119,6 +129,11 @@ export function ShopStoreWaits({ navigation, route }: any) {
         <Wrap>{p.state === 'offered' ? <Btn small title={$t(K + 'seat', 'They sit now')} disabled={busy} onPress={() => go(p, 'seat')} /> : <Btn small title={$t(K + 'offer', 'Offer a free table')} disabled={busy} onPress={() => go(p, 'offer')} />}<Btn small kind="ghost" title={$t(K + 'off_list', 'Take off the list')} disabled={busy} onPress={() => go(p, 'no')} /></Wrap></Card>)}</> : null}</Frame>{toast}</View>;
 }
 
+/** The place in line, large, on light blue. The words beside it say the same, so it is not read twice. */
+function LineTile({ n }: { n: number | null }) {
+  if (!useSwitch('loopLook') || !n) return null;
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: 'flex-start', minWidth: 78, minHeight: 78, borderRadius: 22, paddingHorizontal: S.md, marginBottom: S.sm, backgroundColor: '#8FD3FF', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: DARK, fontSize: vfs(34), fontWeight: '800' }}>{n}</Text></View>;
+}
 type Look = { store: { id: string; name: string }; open: boolean; full: boolean; ahead: number; about: number | null; answerMin: number; most: number; marks: string[]; mine: Place | null };
 /** A person: my places in line, and with storeId the line of that store. The answer to an offered table is given here. */
 export function ShopWait({ navigation, route }: any) {
@@ -126,10 +141,10 @@ export function ShopWait({ navigation, route }: any) {
   const mine = useLoad(() => call<{ items: Place[] }>('GET', '/shop/waits'), []); const look = useLoad(sid && on ? () => call<Look>('GET', `/shop/stores/${encodeURIComponent(sid)}/wait/look?people=${people}`) : null, [sid, on, people]); const { load } = mine, again = look.load; const both = useCallback(() => { load(); again(); }, [load, again]); useAgain(both, navigation);
   const go = (p: Place, step: string) => run(async () => { try { await call('POST', `/shop/waits/${p.id}/${step}`, {}); } finally { both(); } }); const v = look.v;
   return <View style={{ flex: 1 }}><Screen onRefresh={async () => both()}><Header title={$t(K + 'line', 'Waiting list')} sub={v?.store.name} />
-    {!mine.v ? <LoadState loading={!mine.err} err={mine.err ?? undefined} onRetry={mine.load} /> : mine.v.items.map(p => <Card key={p.id} style={{ marginBottom: S.md }}><Row title={p.store.name} sub={peopleWord(p.people)} /><Text style={[T.body, { fontWeight: '700' }]} accessibilityLiveRegion="polite">{placeWord(p)}</Text>{p.state === 'waiting' ? <Text style={T.body}>{aboutWord(p.about)}</Text> : null}{p.table ? <Text style={T.body}>{fill($t(K + 'table_n', 'Table {n}'), { n: p.table })}</Text> : null}
+    {!mine.v ? <LoadState loading={!mine.err} err={mine.err ?? undefined} onRetry={mine.load} /> : mine.v.items.map(p => <Card key={p.id} style={{ marginBottom: S.md }}><LineTile n={p.state === 'waiting' ? p.place : null} /><Row title={p.store.name} sub={peopleWord(p.people)} /><Text style={[T.body, { fontWeight: '700' }]} accessibilityLiveRegion="polite">{placeWord(p)}</Text>{p.state === 'waiting' ? <Text style={T.body}>{aboutWord(p.about)}</Text> : null}{p.table ? <Text style={T.body}>{fill($t(K + 'table_n', 'Table {n}'), { n: p.table })}</Text> : null}
       {p.state === 'offered' && !p.coming ? <Wrap><Btn small title={$t(K + 'yes', 'Yes, we come')} disabled={busy} onPress={() => go(p, 'yes')} /><Btn small kind="ghost" title={$t(K + 'no_thanks', 'No, thank you')} disabled={busy} onPress={() => go(p, 'no')} /></Wrap> : p.state === 'waiting' || p.state === 'offered' ? <Btn small kind="ghost" title={$t(K + 'leave', 'Leave the line')} disabled={busy} style={{ alignSelf: 'flex-start' }} onPress={() => go(p, 'leave')} /> : null}</Card>)}
     {mine.v && !mine.v.items.length && !sid ? <Text style={T.small}>{$t(K + 'not_waiting', 'You are not waiting for a table. Open a restaurant’s page to stand in line.')}</Text> : null}
-    {sid && on ? <><Loading v={v} err={look.err} load={look.load} />{v && !v.mine ? <Card><Text style={T.body}>{v.ahead === 0 ? $t(K + 'ahead_0', 'Nobody is in front of you.') : v.ahead === 1 ? $t(K + 'ahead_1', '1 party is in front of you.') : fill($t(K + 'ahead_n', '{n} parties are in front of you.'), { n: v.ahead })} {aboutWord(v.about)}</Text>
+    {sid && on ? <><Loading v={v} err={look.err} load={look.load} />{v && !v.mine ? <Card><LineTile n={v.ahead + 1} /><Text style={T.body}>{v.ahead === 0 ? $t(K + 'ahead_0', 'Nobody is in front of you.') : v.ahead === 1 ? $t(K + 'ahead_1', '1 party is in front of you.') : fill($t(K + 'ahead_n', '{n} parties are in front of you.'), { n: v.ahead })} {aboutWord(v.about)}</Text>
       <Head>{$t(K + 'how_many', 'How many people?')}</Head><Count n={people} hi={100} onN={setPeople} />{v.marks.length ? <Wrap>{v.marks.map(m => <Chip key={m} label={markWord(m)} active={marks.includes(m)} onPress={() => setMarks(marks.includes(m) ? marks.filter(x => x !== m) : [...marks, m])} />)}</Wrap> : null}
       <Field label={$t(K + 'note', 'A note for the store (optional)')} value={note} maxLength={200} onChangeText={setNote} /><Text style={[T.small, { marginBottom: S.sm }]}>{fill($t(K + 'rule', 'When a table is free we tell you. Say yes within {n} minutes, or it goes to the next in line.'), { n: v.answerMin })}</Text>
       <Btn title={!v.open ? $t(K + 'shut', 'The store is closed now.') : v.full ? $t(K + 'line_full', 'The line is full now') : $t(K + 'stand', 'Stand in line')} disabled={busy || !v.open || v.full} onPress={() => run(async () => { await call('POST', `/shop/stores/${encodeURIComponent(sid)}/wait`, { key: key.current, people, marks, note: note.trim() }); key.current = onceKey().slice(0, 30); both(); })} /></Card> : null}</> : null}
