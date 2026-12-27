@@ -3,7 +3,6 @@
   studioEndCard    a closing card of three seconds: the person's name, one line of their own and the LoopVib mark.
   studioAllShapes  one film made in the other shapes too (9:16, 4:5, 1:1, 16:9) in one go: one job for each shape.
 The editor sends the wishes with /studio/projects/{id}/render (studio_project.RenderIn); the worker (studio_render.run) draws and mixes them."""
-from typing import Literal
 from pydantic import BaseModel, Field
 from .config_resolver import BASE
 from .feature_registry import META
