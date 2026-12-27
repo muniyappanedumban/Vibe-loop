@@ -29990,7 +29990,7 @@
   "app.screens.Hub.block_too": "Block this person",
   "app.screens.Hub.block_undo": "You can undo it in Muted & blocked. You can still send the report.",
   "app.screens.Hub.block_too_sub": "They can’t message or call you. They aren’t told.",
-  "app.screens.Hub.urgent_in": "Your urgent report {t} is with our team. If somebody is in danger now, do not wait for us: call.",
+  "app.screens.Hub.urgent_in": "Your urgent report {t} is with our team. If somebody is in danger now, do not wait for us: call 112.",
   "app.screens.extras.B17.write_them": "Write",
   "app.screens.extras.B17.fine_now": "I’m fine now",
   "app.screens.extras.B17.ended": "Ended. We tell the friends who were asked.",
