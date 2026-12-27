@@ -351,7 +351,7 @@ def test_a_page_says_papers_were_checked_only_when_that_is_so(client, me, home, 
         assert row()["checked"] is True and "checked this helper's papers" in card()["raji"]
         with SessionLocal() as db: s = db.get(S.ShopStore, A); s.settings = {**(s.settings or {}), "paperEnded": True}; db.commit()
         assert client.get(f"/home/helpers/{A}/card", headers=me).json().get("checked") is not True
-        with SessionLocal() as db: s = db.get(S.ShopStore, A); s.settings = {}; s.decided_at = None; db.commit()
+        with SessionLocal() as db: s = db.get(S.ShopStore, A); s.settings = {x: y for x, y in s.settings.items() if x != "paperEnded"}; s.decided_at = None; db.commit()
         assert row()["checked"] is False and "haven't looked" in card()["raji"]
     finally:
         with SessionLocal() as db:
