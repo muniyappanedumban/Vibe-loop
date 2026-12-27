@@ -4,10 +4,12 @@ import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from './Icon';
 import * as K from '../lib/seek';
 import type { Trim } from '../lib/trim';
+
+let keysTo: object | null = null;   // the bar the keyboard steers on the web: the one that played last
 
 export function SeekBar({ player, t, trim, paused, onPaused, onSeek, bottom = 16 }: { player: any; t: number; trim: Trim | null; paused: boolean; onPaused: (p: boolean) => void; onSeek?: (t: number) => void; bottom?: number }) {
   // The length is unknown while another quality loads: the last one stays, so a drag in progress keeps its bar. (VideoClip gives each clip its own bar.)
@@ -24,7 +26,21 @@ export function SeekBar({ player, t, trim, paused, onPaused, onSeek, bottom = 16
   useEffect(() => { if (!r) setHold(null); }, [!r]);   // no bar, no finger on it
   const to = (at: number) => { if (!r) return; const c = K.clampTo(r, at); onSeek?.(c); try { player.currentTime = c; } catch {} setHold({ t: c, at: Date.now() }); };
   const said = useRef<number | null>(null);
-  const L = useRef<any>(null); L.current = { r, to };
+  const L = useRef<any>(null); L.current = { r, to, t: shownT, paused, onPaused };
+  // On the web the keyboard works the bar too: space or k plays and pauses, the arrow keys step back and forward. Only the bar that played last listens, and never while a field has the focus.
+  const me = useRef({});
+  useEffect(() => { keysTo = me.current; return () => { if (keysTo === me.current) keysTo = null; }; }, []);
+  useEffect(() => { if (!paused) keysTo = me.current; }, [paused]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const h = (e: any) => {
+      if (keysTo !== me.current) return; const el = e.target; const tag = String(el?.tagName ?? '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select' || el?.isContentEditable) return;
+      const c = L.current; if (!c.r) return;
+      if (e.key === ' ' || e.key === 'k') { e.preventDefault(); c.onPaused(!c.paused); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); c.to(K.stepBy(c.r, c.t, e.key === 'ArrowRight' ? 1 : -1)); }
+    };
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+  }, []);
   // Takes the touch when it starts on the bar and keeps it, so the viewer behind never sees a swipe, double tap or long press from here.
   const pr = useMemo(() => {
     const at = (x: number) => (L.current.r ? K.timeAt(L.current.r, x, w.current) : 0);
@@ -41,7 +57,7 @@ export function SeekBar({ player, t, trim, paused, onPaused, onSeek, bottom = 16
   const pct = `${K.frac(r, shownT) * 100}%` as any; const text = K.label(r, shownT);
   return (
     <View style={[x.row, { bottom }]}>
-      <Pressable onPress={() => onPaused(!paused)} accessibilityRole="button" accessibilityLabel={paused ? 'Play' : 'Pause'} style={x.play}><Icon name={paused ? 'play' : 'pause'} size={18} color="#fff" /></Pressable>
+      <Pressable onPress={() => onPaused(!paused)} accessibilityRole="button" accessibilityLabel={paused ? $t('app.components.SeekBar.play', 'Play') : $t('app.components.SeekBar.pause', 'Pause')} style={x.play}><Icon name={paused ? 'play' : 'pause'} size={18} color="#fff" /></Pressable>
       <View {...pr.panHandlers} onLayout={e => { w.current = e.nativeEvent.layout.width; }} style={x.hit} accessible accessibilityRole="adjustable" accessibilityLabel={$t("app.components.SeekBar.position_in_the_video", "Position in the video")} accessibilityValue={{ text: K.label(r, said.current ?? shownT) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => to(K.stepBy(r, shownT, e.nativeEvent.actionName === 'increment' ? 1 : -1))}>
         <View pointerEvents="none" style={x.track}><View style={[x.fill, { width: pct }]} /></View>

@@ -235,7 +235,9 @@ def crash_free(days: int = 30, staff: M.User = Depends(perm("ops.read"))):
 @router.post("/client-errors")
 def client_error(b: ClientErr, req: Request):
     from .ratelimit import limiter, client_ip
-    if limiter.hit(f"cerr:ip:{client_ip(req)}", 30, 600): raise HTTPException(429, "Too many error reports")
+    dev = (req.headers.get("x-device-id") or "").strip()[:64]      # many phones share one address on mobile networks: each phone has its own small count, the address a wide one
+    if dev and limiter.hit(f"cerr:d:{dev}", 30, 600): raise HTTPException(429, "Too many error reports")
+    if limiter.hit(f"cerr:ip{'s' if dev else ''}:{client_ip(req)}", 3000 if dev else 30, 600): raise HTTPException(429, "Too many error reports")      # ips: phones with an id, together
     item = capture("web" if b.source == "mobile" and (b.platform or "").startswith("web") else b.source, b.message, b.stack or "", route=b.route, version=b.appVersion, platform=b.platform, fatal=b.fatal)
     if b.fatal and b.sessionId and not limiter.hit(f"ccrash:id:{b.sessionId}", 1, 86400): _bump("crashed")   # one crash per session
     if SENTRY:

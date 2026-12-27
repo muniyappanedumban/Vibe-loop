@@ -43,6 +43,7 @@ def begin(b: StartIn, a: M.User = Depends(perm("finance")), db: Session = Depend
     from .pay_accounts import active, show
     payments_closed()
     if PD.stopped(db): raise HTTPException(409, "All payments are stopped. Allow them again first")
+    from .money_settled import may_begin; may_begin(db, a.id)      # the one who pays the rupee is the staff member: nothing begins for an account that is leaving
     ids = active(db); x = next((i for i in ids if i["id"] == b.upiId), None) if b.upiId else ids[0] if ids else None
     if not x: raise HTTPException(409, "Add your UPI ID first" if not b.upiId else "This UPI ID is off or not in the list any more")
     kv_lock(db, "upi_test", a.id)      # two taps: one payment

@@ -6,6 +6,8 @@ import { encodeBase64, decodeBase64, encodeUTF8, decodeUTF8 } from 'tweetnacl-ut
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { call, loadDeviceId, useSession } from '../lib/api';
+import { noteNoSign, skipSign } from '../lib/signSkip';
+import { kept } from '../lib/keptPlain';
 import { feature, useConfig, t as $t } from '../lib/config';
 import { asker, KEY_CHANGED, OWN_NEW } from './sealGate';
 import { pairDigits, pinDiff } from './keyPins';
@@ -54,7 +56,9 @@ export async function ensureKeys() {
   if (checkOn()) {      // R164: the signing pair lives in the same stored entry as the box pair, made once
     if (!j.ssk) { const sp = nacl.sign.keyPair(); j = { ...j, spk: encodeBase64(sp.publicKey), ssk: encodeBase64(sp.secretKey) }; await store.set(KEY(id), JSON.stringify(j)); if (!same(at)) return null; }
     signer = { publicKey: decodeBase64(j.spk), secretKey: decodeBase64(j.ssk) };
-    signing = call<{ deviceId: string }>('PUT', '/keys/sign', { signKey: j.spk }).then(r => { if (same(at)) myDevice = r.deviceId; }).catch(() => {});
+    // a sign-in without a device id is asked once, not on every start (lib/signSkip.ts)
+    signing = (await skipSign(kept, id)) ? Promise.resolve() : call<{ deviceId: string }>('PUT', '/keys/sign', { signKey: j.spk }).then(r => { if (same(at)) myDevice = r.deviceId; }).catch(e => { void noteNoSign(kept, id, e); });
+    if (!same(at)) return null;
   }
   mine = pair;
   publish(at, encodeBase64(pair.publicKey)).catch(() => {});

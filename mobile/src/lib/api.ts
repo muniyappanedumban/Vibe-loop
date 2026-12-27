@@ -141,6 +141,10 @@ const changed = () => new ApiError(0, 'You switched accounts', undefined, { code
 export const cover = { no: 0, holds: (_: string | null): boolean => false, clear: async (_: string | null): Promise<void> => {} };
 /** Set by handy/live/speed (OFF). heard: a page reads this address. again: the line broke while reading; after how many milliseconds it is asked once more, or null. */
 export const quick = { heard: (() => {}) as (path: string) => void, again: (() => null) as (asked: number) => number | null };
+/** A read whose line broke (no answer at all, not a refusal) is asked once more after a short wait while the device says it is online: a train tunnel or a
+ *  switch from Wi-Fi to mobile data should not leave a page empty when the next second works (27 Dec). The speed part (quick.again, OFF) may ask for more. */
+export const ONCE_MORE_MS = 800;
+export function onceMore(asked: number, online: boolean | undefined): number | null { return asked === 0 && online !== false ? ONCE_MORE_MS : null; }
 /** vl1 13 Dec: a module's calls carry X-Module (ads: the server can refuse them while adsManagerApp is off). Never overrides the app's own headers. */
 export const moduleCall = (mod: string) => <T = any>(method: string, path: string, body?: any, timeoutMs = 12000): Promise<T> => call<T>(method, path, body, timeoutMs, undefined, false, { 'x-module': mod });
 export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false, extra?: Record<string, string>): Promise<T> {
@@ -203,7 +207,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed(); try { require('./lowSignal').noteAnswer(Date.now() - t0, false); } catch { /* never in the way of the answer */ }
-    const w = method === 'GET' && e?.name !== 'AbortError' ? quick.again(asked) : null; if (w !== null) { clearTimeout(timer); await new Promise(f => setTimeout(f, w)); if (gone()) throw changed(); return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, asked + 1); }
+    const w = method === 'GET' && e?.name !== 'AbortError' ? (quick.again(asked) ?? onceMore(asked, (globalThis as any).navigator?.onLine)) : null; if (w !== null) { clearTimeout(timer); await new Promise(f => setTimeout(f, w)); if (gone()) throw changed(); return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, asked + 1); }
     throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach LoopVib. Check your internet and try again.");
   } finally { clearTimeout(timer); }
 }

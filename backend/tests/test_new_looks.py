@@ -95,3 +95,13 @@ def test_the_saved_photo_has_the_real_colours():
     assert LE.apply_edit(skin, {"filter": "polaroid"}, True)[1] == ["filter"]      # its frame is the app's; said, not guessed
     ident = LP.matrix(FC.looks_file()["rows"][0]); assert all(abs(ident[i][j] - (1 if i == j else 0)) < 0.002 for i in range(3) for j in range(4))
     for x in FC.looks_file()["rows"][1:]: assert LP.apply(skin, x[0])[0].size == (60, 80)
+
+
+def test_every_look_has_a_swatch_line():
+    from app.filter_catalog import look_css, new_items
+    looks = [x for x in new_items() if x["source"] == "look"]
+    assert looks and all(x["css"] and "wash" in x for x in looks)
+    assert look_css(["x", "X", "Studio", 1, 1, 1, 0, 0, 0, "", 0, 0, "", ""]) == "none"
+    assert look_css(["x", "X", "Studio", 1.04, 1.05, 1.0, 0, 0, 0, "", 0, 0, "", ""]) == "brightness(1.04) contrast(1.05)"
+    assert look_css(["x", "X", "Mono", 1, 1.2, 0, 10, 0.3, 1, "#fff@1@multiply", 0, 0, "", ""]) == "contrast(1.2) saturate(0) hue-rotate(10deg) sepia(0.3) grayscale(1)"
+    assert [x["wash"] for x in looks if x["id"] == "lksoftskin"] == ["#fff1e8@1@multiply"]

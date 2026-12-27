@@ -30148,5 +30148,12 @@
   "app.components.UI.on": "On",
   "app.components.UI.off": "Off",
   "app.chat.screens.GroupCall.host_controls": "Host controls",
-  "app.screens.MyReceipts.all": "All"
+  "app.screens.MyReceipts.all": "All",
+  "app.chat.screens.HushSettings.fx_play": "Play effects sent to me",
+  "app.chat.screens.HushSettings.fx_play_sub": "Off: a message with an effect arrives as plain text on this phone. You can still send effects.",
+  "app.chat.screens.HushSettings.mood_set": "Mood emoji",
+  "app.chat.screens.HushSettings.mood_set_sub": "The mood tabs in the emoji picker, big mood emoji and mood reactions. Off: what people send still shows as plain emoji.",
+  "app.components.SeekBar.play": "Play",
+  "app.components.SeekBar.pause": "Pause",
+  "app.screens.Chains.host_ended": "The host ended the watch-party"
 }

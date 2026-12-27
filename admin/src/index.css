@@ -759,7 +759,8 @@ label.col { display: inline-flex; flex-direction: column; gap: 4px; width: min(3
 
 /* Round E (owner 19 Dec, "DESIGN APPROVED"): LOOPVIB look, logo 3, no green. */
 :root { --mint: #ff6a4d; --lime: #ffb21e; --violet: #6a4dff; --bg: #f3f6ff; --card: #fff; --ink: #0e1838; --muted: #5b6690; --line: #e3e8f7; --accent: #2f6bff; --violet: #6a4dff; --coral: #ff6a4d; --sun: #ffb21e; }
-:root[data-theme="dark"], .dark { --bg: #0b1022; --card: #151c36; --ink: #eef2ff; --muted: #9aa6d1; --line: #232c50; --accent: #6f9bff; }
+:root[data-theme="dark"], .dark { --bg: #0b1022; --card: #151c36; --ink: #eef2ff; --inkSoft: #b4bde0; --muted: #9aa6d1; --line: #232c50; --accent: #6f9bff; }      /* 27 Dec phone walk: a .note in the dark look used the light inkSoft (contrast 3.3) */
+:root[data-theme="dark"] .dswitch, .dark .dswitch { background: #2a3360; }      /* the D-Switch preview: in the dark look the pill was the ink colour, so the off words vanished (contrast 1.1) */
 h1, h2, .brand b { font-family: Fraunces, Georgia, "Times New Roman", serif; font-weight: 900; letter-spacing: -0.02em; }
 .card, .panel { border-radius: 22px; }
 nav a.on { background: var(--accent); color: #fff; }
