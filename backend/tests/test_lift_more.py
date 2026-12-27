@@ -62,3 +62,14 @@ def test_rides_busy_packages_stops_for(lift, monkeypatch):      # noqa: F811
         assert lift.c.post(f"/lift/orders/{o['id']}/package", headers=lift.d, json={"i": 0}).status_code in (403, 404)
     finally:
         with SessionLocal() as db: kv_put(db, "lift_rides", "config", {}); db.commit()
+
+def test_the_driver_reads_what_the_passenger_wrote(lift):      # noqa: F811
+    """Bag, pet and the photo of the spot reach the chosen driver's own order page, and are gone when the lift is over."""
+    from sqlalchemy import select
+    from tests.test_lift import do, pick, see
+    from tests.test_switch_lift import upload_png
+    lift.m.fee = {"amount": 0, "gst": 0}; o = want(lift); u = f"/lift/orders/{o['id']}/notes"; yes(lift, o); pick(lift, o)
+    ok(lift.c.post(u, headers=lift.u, json={"bag": "L", "pet": True, "spot": upload_png(lift.c, lift.u)}))
+    n = see(lift, o, lift.d)["notes"]; assert n["bag"] == "L" and n["pet"] is True and lift.c.get(n["spot"]).status_code == 200      # opens for the driver
+    with SessionLocal() as db: assert {r for r in db.scalars(select(M.Notice.route).where(M.Notice.user_id == lift.did, M.Notice.title == "A note for your lift"))} == {"LiftWork"}
+    code = see(lift, o)["code"]; do(lift, o, "here"); do(lift, o, "riding", code=code); do(lift, o, "done"); assert "notes" not in see(lift, o, lift.d) and "notes" not in see(lift, o)

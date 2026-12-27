@@ -173,7 +173,7 @@ export function LiftMeMore() {
 type Order = { id: string; state: string; notes?: { bag?: string; pet?: boolean; spot?: string } };
 export function LiftOrderMore({ order, show, reload }: { order: Order; show: Show; reload: () => void }) {
   const on = { bag: useSwitch('liftLuggage'), pet: useSwitch('liftPets'), spot: useSwitch('liftSpot'), check: useSwitch('liftCheck') };
-  const { busy, run } = useRun(show); const [ask, setAsk] = useState(false); const over = ['done', 'cancelled', 'not_there'].includes(order.state);
+  const { busy, run } = useRun(show); const [ask, setAsk] = useState(false); const over = ['done', 'cancelled', 'not_there', 'ended'].includes(order.state);
   const u = `/lift/orders/${enc(order.id)}`;
   useEffect(() => {
     if (!on.check || order.state !== 'riding') return; let live = true;
@@ -181,16 +181,17 @@ export function LiftOrderMore({ order, show, reload }: { order: Order; show: Sho
     look(); const t = setInterval(look, 60_000); return () => { live = false; clearInterval(t); };
   }, [on.check, order.state, u]);
   if (over || !(on.bag || on.pet || on.spot || on.check)) return null;
-  const note = (b: object) => run(async () => { await call('POST', `${u}/notes`, b); reload(); }, $t(K + 'told', 'The driver is told'));
+  const done = order.state === 'asking' || order.state === 'paying' ? $t(K + 'kept', 'Saved. Your driver will see it') : $t(K + 'told', 'The driver is told');
+  const note = (b: object) => run(async () => { await call('POST', `${u}/notes`, b); reload(); }, done);
   const n = order.notes ?? {};
   return <>
     {ask ? <Card style={gap}><Head t={$t(K + 'ok_q', 'Are you OK?')} /><Text style={T.small}>{$t(K + 'ok_sub', 'The lift has not moved for a while.')}</Text>
       <View style={[wrap, gap]}><Btn small title={$t(K + 'im_ok', 'I am OK')} disabled={busy} onPress={() => run(async () => { await call('POST', `${u}/check`, { ok: true }); setAsk(false); })} />
         <Btn small kind="danger" title={$t(K + 'help', 'Help')} disabled={busy} onPress={() => run(async () => { const r = await call<{ said: string }>('POST', `${u}/check`, { ok: false }); setAsk(false); show(r.said, 'err'); })} /></View></Card> : null}
-    {on.bag || on.pet || on.spot ? <Card style={gap}><Head t={$t(K + 'for_driver', 'For the driver')} />
+    {order.state !== 'riding' && (on.bag || on.pet || on.spot) ? <Card style={gap}><Head t={$t(K + 'for_driver', 'For the driver')} />
       {on.bag ? <View style={[wrap, gap]}><Text style={T.small}>{$t(K + 'bag', 'Bag')}</Text>{(['S', 'M', 'L'] as const).map(b => <Chip key={b} label={b} active={n.bag === b} onPress={() => note({ bag: b })} />)}</View> : null}
       {on.pet ? <View style={[wrap, gap]}><Chip icon="heart" label={$t(K + 'pet', 'A pet comes with me')} active={!!n.pet} onPress={() => note({ pet: !n.pet })} /></View> : null}
-      {on.spot ? <Btn small kind="ghost" icon="camera" style={gap} title={n.spot ? $t(K + 'spot_again', 'Change the pick-up photo') : $t(K + 'spot', 'Photo of the pick-up spot')} disabled={busy} onPress={() => run(async () => { const p = await pickMedia('camera', 'images'); if (!p) return; const up = await uploadPicked(p); await call('POST', `${u}/notes`, { spot: up.url }); reload(); }, $t(K + 'told', 'The driver is told'))} /> : null}
+      {on.spot ? <Btn small kind="ghost" icon="camera" style={gap} title={n.spot ? $t(K + 'spot_again', 'Change the pick-up photo') : $t(K + 'spot', 'Photo of the pick-up spot')} disabled={busy} onPress={() => run(async () => { const p = await pickMedia('camera', 'images'); if (!p) return; const up = await uploadPicked(p); await call('POST', `${u}/notes`, { spot: up.url }); reload(); }, done)} /> : null}
     </Card> : null}
   </>;
 }

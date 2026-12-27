@@ -344,10 +344,15 @@ def notes(oid: str, b: NotesIn, u: M.User = Depends(WRITE), db: Session = Depend
         mf = visible_file(db, given["spot"])
         if not mf or getattr(mf, "owner_id", u.id) != u.id: raise HTTPException(422, "Send the photo first")
     r = kv_lock(db, "lift_notes", o.id, {}); r.value = {**(r.value or {}), **given}
-    if o.driver_id: F.tell(db, o.driver_id, "A note for your lift", o.number, o.id)
+    if o.driver_id: F.tell(db, o.driver_id, "A note for your lift", o.number, o.id, "LiftWork")
     db.commit(); return {"notes": r.value}
 def _notes_json(db: Session, o, me) -> dict:
-    v = _val(db, "lift_notes", o.id); return {"notes": v} if v else {}
+    """For the passenger and the chosen driver, until the lift is over: then nobody needs the photo of somebody's door any more."""
+    v = {} if o.state in F.L.OVER else dict(_val(db, "lift_notes", o.id) or {})
+    if v.get("spot"):
+        from .town_common import signed, visible_file
+        v["spot"] = (signed(v["spot"]) or {}).get("url") if visible_file(db, v["spot"]) else None
+    return {"notes": v} if v else {}
 F.EXTRA.append(_notes_json)
 
 class CheckIn(BaseModel): ok: bool
