@@ -1,8 +1,9 @@
 // Create, parts 12 and 15 of the owner's 37 (16 Dec): Light and colour (features.photoLight) and One picture across slides (features.swipeSplit); both OFF.
 // Both are worked out on this phone: the photo goes nowhere until the person uses it in a post.
 import { vfs, vsp } from '../theme/tokens';
+import { usePageWindow } from '../lib/pageWidth';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Platform, ScrollView, Text, View } from 'react-native';
 import { Btn, Card, Chip, Header, Screen, useToast } from '../components/UI';
 import { LightSliders, bakeLight, type LightPic } from '../components/LightSliders';
 import { t as $t, useLimit, useSwitch } from '../lib/config';
@@ -24,7 +25,7 @@ function usePhoto(show: (m: string, k?: any) => void, first?: LightPic) {
 const Closed = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
 
 export function PhotoLight({ navigation, route }: any) {
-  const on = useSwitch('photoLight'); const { toast, show } = useToast(); const { width } = useWindowDimensions(); const p0 = route?.params?.photo; const { pic, pick } = usePhoto(show, p0?.uri && p0.w && p0.h ? p0 : undefined);
+  const on = useSwitch('photoLight'); const { toast, show } = useToast(); const { width } = usePageWindow(); const p0 = route?.params?.photo; const { pic, pick } = usePhoto(show, p0?.uri && p0.w && p0.h ? p0 : undefined);
   const [light, setLight] = useState(PLAIN_LIGHT), [busy, setBusy] = useState(false); const title = $t(K + 'light', 'Light and colour'); useEffect(() => setLight(PLAIN_LIGHT), [pic?.uri]);
   if (!on) return <Closed title={title} />;
   const finish = async (f: (x: LightPic) => unknown) => { if (!pic || busy) return; setBusy(true); try { await f(await bakeLight(pic, light)); } catch (e: any) { show(e?.message ?? $t(K + 'not_made', 'Not made. Please try again.'), 'err'); } finally { setBusy(false); } };
@@ -36,7 +37,7 @@ export function PhotoLight({ navigation, route }: any) {
 }
 
 export function SwipeSplit({ navigation }: any) {
-  const on = useSwitch('swipeSplit'); const most = useLimit('maxPhotosPerPost', 10); const { toast, show } = useToast(); const { width } = useWindowDimensions(); const { pic, pick } = usePhoto(show); const [shape, setShape] = useState<Shape>('4:5'), [n, setN] = useState(3), [made, setMade] = useState<LightPic[]>([]), [busy, setBusy] = useState(false); const job = useRef(0);
+  const on = useSwitch('swipeSplit'); const most = useLimit('maxPhotosPerPost', 10); const { toast, show } = useToast(); const { width } = usePageWindow(); const { pic, pick } = usePhoto(show); const [shape, setShape] = useState<Shape>('4:5'), [n, setN] = useState(3), [made, setMade] = useState<LightPic[]>([]), [busy, setBusy] = useState(false); const job = useRef(0);
   const r = SHAPES[shape], can = SLIDES.filter(x => x <= most), title = $t(K + 'split', 'One picture across slides'); useEffect(() => { if (pic) setN(Math.min(bestSlides(pic.w, pic.h, r), Math.max(2, most))); }, [pic?.uri]);
   const small = !!pic && tooSmall(pic.w, pic.h, n, r);
   const cut = async (x: LightPic, size: { w: number; h: number }) => { const out: LightPic[] = []; for (let i = 0; i < n; i++) out.push(await bakeFrag(x.uri, x.w, x.h, SLIDE_FRAG, slideAt(x.w, x.h, n, r, i), undefined, undefined, size)); return out; };

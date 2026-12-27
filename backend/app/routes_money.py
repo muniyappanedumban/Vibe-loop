@@ -286,6 +286,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
         if not _changed(db, o) and not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
             s_ = M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id); db.add(s_); db.flush()
             from .plan_terms import keep; keep(db, s_)
+            from .plan_seats import paid as _seats; _seats(db, s_, o)
     if o.kind == "product" and not __import__("app.product_variants", fromlist=["take_stock"]).take_stock(db, o.user_id, o.id, lambda: alert(db, o, "paid, but this colour was sold out by then: decide about a refund. Nothing is refunded by itself")) and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None:   # R72: a colour with its own stock
         if p.stock <= 0: alert(db, o, "paid, but the item was sold out by then: decide about a refund. Nothing is refunded by itself")
         p.stock = max(0, p.stock - 1)
@@ -342,6 +343,9 @@ def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business
     from .routes_subs import current_sub
     mine = s.plan_id if (s := current_sub(db, u.id)) else None
     from .plan_terms import for_people
+    from .plan_seats import sells
+    for x in out:
+        if (more := sells(db, u, x["id"], ms[x["id"]])): x["moreSeats"] = more
     return [x for x in for_people(db, out) if (not module or x["module"] in (module, "both")) and listed(db, u, type, x, mine)]
 
 @router.get("/money/fee-quote")
@@ -353,7 +357,7 @@ def quote(kind: Literal["tip", "product", "membership", "gift", "coaching"], amo
     if not db.get(M.User, creatorId): raise HTTPException(404, "Creator not found")
     return fee_quote(db, kind, amount, creatorId)
 
-class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None; coupon: str | None = Field(default=None, max_length=40)
+class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None; coupon: str | None = Field(default=None, max_length=40); seats: int = Field(default=0, ge=0, le=500); amount: int | None = Field(default=None, ge=0)      # seats: people beyond those in the plan (plan_seats); amount: what was shown
 @router.post("/money/subscribe")
 def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions")
@@ -368,6 +372,10 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
+    from . import plan_seats as PS
+    more = PS.first(db, u, p.id, b.seats); pr = PS.plus(pr, more)
+    if more and b.coupon: raise HTTPException(409, "A code counts for the plan without more people. Take one of the two away")
+    if more and b.amount != pr["amount"]: raise HTTPException(409, "The price has changed since you saw it. Nothing was ordered. Look at the new price and confirm it")
     if b.coupon:
         from . import coupons as CP
         from . import connect, pay_orders as PO
@@ -381,7 +389,8 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
         amount, row = CP.price(db, u, b.coupon, p.id, pr["amount"], hold=True)
         def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}
         return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=amount, currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})", note=CP.note(row.key), on_created=used)
-    return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})")
+    return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})" + (f", {b.seats} more people" if more else ""),
+                        **({"note": f"seats:{b.seats}", "on_created": lambda o: PS.note_order(db, o, more)} if more else {}))
 
 class TipIn(BaseModel):
     to: str = Field(max_length=40); amount: int = Field(ge=100, le=10_000_000); provider: Literal["razorpay", "cashfree"] | None = None; note: str = Field(default="", max_length=200)

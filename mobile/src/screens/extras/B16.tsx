@@ -311,7 +311,7 @@ function LostFoundBoardScreen({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B16.lost_found", "Lost & Found")} sub={$t("app.screens.extras.B16.lost_something_found_something_tell_the_", "Lost something? Found something? Tell the group")} />
     <Card>
-      <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>
         <Chip label={$t("app.screens.extras.B16.i_lost_something", "I lost something")} active={kind === 'lost'} onPress={() => setKind('lost')} />
         <Chip label={$t("app.screens.extras.B16.i_found_something", "I found something")} active={kind === 'found'} onPress={() => setKind('found')} />
       </View>
@@ -321,7 +321,7 @@ function LostFoundBoardScreen({ route }: any) {
       <Btn title={$t("app.screens.extras.B16.post_to_the_board", "Post to the board")} icon="pin" disabled={busy || item.trim().length < 2}
         onPress={() => act('POST', `/addons/b16/convs/${cid}/lost`, { kind, item: item.trim(), place: place.trim(), details: details.trim() }, 'Posted').then(r => { if (r) { setItem(''); setPlace(''); setDetails(''); } })} />
     </Card>
-    <View style={{ flexDirection: 'row', gap: 6, marginTop: S.lg }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.lg }}>
       <Chip label={$t("app.screens.extras.B16.open", "Open")} active={status === 'open'} onPress={() => setStatus('open')} />
       <Chip label={$t("app.screens.extras.B16.resolved", "Resolved")} active={status === 'resolved'} onPress={() => setStatus('resolved')} />
     </View>
@@ -335,7 +335,7 @@ function LostFoundBoardScreen({ route }: any) {
       {x.seen.length ? <Text style={[T.small, { marginTop: 6 }]}>{x.kind === 'lost' ? 'Seen by' : 'Might be'}: {x.seen.map(s => s?.name).join(', ')}</Text> : null}
       {x.resolved ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B16.resolved", "Resolved")}{x.resolution ? `: ${x.resolution}` : ''}</Text> : x.mine ? <View style={{ marginTop: 8 }}>
         <Field value={res[x.id] ?? ''} onChangeText={t => setRes({ ...res, [x.id]: t })} maxLength={140} placeholder={$t("app.screens.extras.B16.how_it_ended_optional", "How it ended (optional)")} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn small kind="ink" icon="check" title={$t("app.screens.extras.B16.mark_resolved", "Mark resolved")} disabled={busy} onPress={() => act('POST', `/addons/b16/lost/${x.id}/resolve`, { note: (res[x.id] ?? '').trim() }, 'Resolved')} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B16.delete", "Delete")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/lost/${x.id}`, undefined, 'Deleted')} />
         </View>

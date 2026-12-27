@@ -1,11 +1,15 @@
 // The new look's feature pages (features.landingRing, OFF): a picture for every feature, tiles, and the demos.
 import { fireEvent, render, screen } from '@testing-library/react';
+// @ts-expect-error: node's own types aren't in this website's settings; the test runs in node
+import { readFileSync } from 'node:fs';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import FESTS from '../../src/content/festivalStates.json';
 import { DEMOS, FeatureDemo, RingTiles, SCENE } from '../../src/components/RingFeature';
 import { FEATURES } from '../../src/content/features';
 import { FLOOR, hear, walk } from '../../src/lib/ring';
 
+const LIST = JSON.parse(readFileSync('../backend/app/data/festivals.json', 'utf8'));      // the tests run in landing/; the website's own build has no backend folder
 const pics = Object.keys(import.meta.glob('../../public/ring/*.webp')).map(x => x.split('/').pop());
 describe('pictures', () => {
   it('has one for every feature, from files that are there', () => {
@@ -28,6 +32,14 @@ describe('demos', () => {
     const [who, x, y] = FLOOR[0]; const h = hear([x, y]); expect(h[0]).toEqual({ who, loud: 1 }); expect(h[3].loud).toBeLessThan(0.2); expect(walk([8, 12], -50, -50)).toEqual([8, 12]); expect(walk([90, 88], 50, 50)).toEqual([92, 90]);
     render(<FeatureDemo slug="hangout" look={null} />); fireEvent.click(screen.getByRole('button', { name: 'Walk to Dev' })); expect(screen.getByText(/You hear Dev well/)).toBeInTheDocument();
     for (let i = 0; i < 14; i++) fireEvent.keyDown(screen.getByRole('button', { name: /^You/ }), { key: 'ArrowRight' }); expect(screen.queryByText(/You hear Dev well/)).toBeNull();
+  });
+  it('shows the festivals of the chosen state, from the app\'s own list', async () => {
+    const { festivalStates } = await import(/* @vite-ignore */ '../../scripts/festival-states.mjs' as string); expect(FESTS).toEqual(festivalStates(LIST.festivals));
+    render(<FeatureDemo slug="festcraft" look={null} />); expect(screen.getByText('Pongal')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Your state'), { target: { value: 'NL' } }); expect(screen.getByText('Hornbill Festival')).toBeInTheDocument(); expect(screen.queryByText('Pongal')).toBeNull();
+  });
+  it('turns the light and says that the tool is not on for everyone yet', () => {
+    render(<FeatureDemo slug="vibe-studio" look={null} />); const r = screen.getByLabelText('Evening to night'); fireEvent.change(r, { target: { value: '90' } }); expect(r).toHaveAttribute('aria-valuetext', 'Night');
   });
   it('shows nothing where there is nothing to touch', () => { const { container } = render(<FeatureDemo slug="bills" look={null} />); expect(container).toBeEmptyDOMElement(); });
 });

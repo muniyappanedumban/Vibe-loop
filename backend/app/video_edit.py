@@ -34,7 +34,7 @@ MAX_DOC, MAX_HIST = 256_000, 2_000_000   # bytes of one document, and of all kep
 
 def _need(db: Session, u: M.User, flag: str):
     from .realtime import feature
-    on = feature(db, u, "videoTimeline") if flag == "videoTimeline" else feature(db, u, "captionExport")   # literal names (switch registry)
+    on = feature(db, u, "videoTimeline") if flag == "videoTimeline" else feature(db, u, "duckCurve") if flag == "duckCurve" else feature(db, u, "captionExport")   # literal names (switch registry)
     if not on: raise HTTPException(403, "Video editing isn't available right now")
 
 

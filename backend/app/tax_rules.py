@@ -7,18 +7,24 @@ until finance enters them (maker-checker, like the GST settings). Invoice number
 
 payout {bps, noPanBps, fromPaise, whole, section}: tax held back on creators' payouts (payout_tax.py, switch payoutTax); a rate needs the CA's reference.
 
+Switch taxCare (OFF): every rate of GST, TDS and TCS needs the accountant's reference beside it, and
+  GET /admin/finance/with-gst?kind&amount   works out the price with GST from a price without it (all prices here are typed with GST inside)
+
 Read by: receipts and invoice PDFs (SAC of the category when set). TDS/TCS: what is taken off a shop's money
 (shop_pay.tax_rates), only with the switch on."""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from .config_resolver import BASE
 from .db import get_db
+from .feature_registry import META
 from . import models as M
 from .perms import perm
 from .security import audit
 
 router = APIRouter()
+BASE["features"].setdefault("taxCare", False); META.setdefault("taxCare", ("money", "vibeloop5", "high", ["finance"]))
 FIN = perm("finance")
 from .money_pauses import KINDS  # noqa: E402
 from .payout_tax import PayoutRule, says  # noqa: E402
@@ -47,6 +53,15 @@ def rate_for(db: Session, category: str | None) -> int | None:
     return int(v) if v is not None else None
 
 
+def careful(db: Session) -> bool:
+    from .realtime import feature
+    return feature(db, None, "taxCare") is True
+
+def need_reference(db: Session, old: dict, new: dict, reference: str) -> None:
+    """taxCare: a rate that is new or different is not saved without who said it. Taking a rate away needs nothing."""
+    if careful(db) and not reference.strip() and any(v is not None and v != old.get(k) for k, v in new.items()): raise HTTPException(400, "Write the accountant's reference first: every tax rate comes from them")
+
+
 def no_rate(db: Session) -> list[str]:
     """GST is on and these kinds of payment have no rate: they are sold without a GST line until finance sets one. Said on the GST page."""
     from . import gst
@@ -71,7 +86,7 @@ def sac_for(db: Session, category: str) -> str | None:
 
 def shown(db: Session) -> dict:
     from .realtime import feature
-    return {**get(db), "categories": list(CATEGORIES), "names": names(), "noRate": no_rate(db), "payoutOn": feature(db, None, "payoutTax") is True}
+    return {**get(db), "categories": list(CATEGORIES), "names": names(), "noRate": no_rate(db), "payoutOn": feature(db, None, "payoutTax") is True, "careful": careful(db)}
 
 
 class RulesIn(BaseModel):
@@ -91,6 +106,17 @@ def read(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     return shown(db)
 
 
+@router.get("/admin/finance/with-gst")
+def with_gst(kind: str = Query(max_length=40), amount: int = Query(gt=0, le=10**10), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """A price typed without GST: what has to be typed so that this much stays before tax. Nothing is saved."""
+    if not careful(db): raise HTTPException(404, "Not available")
+    if kind not in CATEGORIES: raise HTTPException(400, "Unknown kind of payment")
+    from . import gst
+    bps = rate_for(db, kind) if gst.on(db) else None
+    if bps is None: raise HTTPException(409, "No GST rate counts for this kind now, so there is nothing to add")
+    total = amount + (amount * bps * 2 + 10_000) // 20_000; tax = gst.split_inclusive(total, bps)[1]; return {"before": total - tax, "tax": tax, "total": total, "bps": bps}
+
+
 @router.put("/admin/finance/tax-rules")
 def write(b: RulesIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not available")
@@ -104,6 +130,7 @@ def write(b: RulesIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if b.rateBps is None: val["rateBps"] = get(db).get("rateBps") or {}
     if b.payout is None: val["payout"] = get(db).get("payout") or {}
     elif b.payout.bps is not None and not b.caReference.strip(): raise HTTPException(400, "Write the CA's reference first: a rate for tax on payouts comes from them")
+    was = get(db); need_reference(db, {**(was.get("rateBps") or {}), "tds": was["tdsBps"], "tcs": was["tcsBps"]}, {**(val.get("rateBps") or {}), "tds": b.tdsBps, "tcs": b.tcsBps}, b.caReference)
     if (r := MC.gate(db, a, "tax", "tax.rules", b.model_dump(), 0, f"Tax rules: TDS {b.tdsBps}, TCS {b.tcsBps}, promo {b.promoCredit}" + (", tax on payouts " + says(b.payout) if b.payout else ""))): return r
     kv = db.get(M.KV, ("money", "tax_rules"))
     if kv: kv.value = val

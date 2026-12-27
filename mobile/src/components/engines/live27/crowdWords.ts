@@ -7,7 +7,7 @@ export const crowdWords = (): LiveWords => ({
   label: {
     crowdColour: $t(K + 'l_crowdColour', 'Light'), crowdTwinkle: $t(K + 'l_crowdTwinkle', 'Twinkle'), skylineHour: $t(K + 'l_skylineHour', 'Hour of the day'),
     skylineTurn: $t(K + 'l_skylineTurn', 'Flight speed'), skylineDays: $t(K + 'l_skylineDays', 'Messages of the last'), dialStatic: $t(K + 'l_dialStatic', 'Static'),
-    dialMost: $t(K + 'l_dialMost', 'Stations'), liquidDrops: $t(K + 'l_liquidDrops', 'Drops for a new vote'), liquidWaves: $t(K + 'l_liquidWaves', 'Waves'),
+    dialMost: $t(K + 'l_dialMost', 'Stations'), liquidDrops: $t(K + 'l_liquidDrops', 'Splash for a new vote'), liquidWaves: $t(K + 'l_liquidWaves', 'Waves'),
     chargeGoal: $t(K + 'l_chargeGoal', 'Reactions for a full core'), chargeBurst: $t(K + 'l_chargeBurst', 'Burst'), radarMost: $t(K + 'l_radarMost', 'Rooms'),
     radarWaves: $t(K + 'l_radarWaves', 'Waves of the rooms'), curtainMost: $t(K + 'l_curtainMost', 'Curtains'), curtainSpeed: $t(K + 'l_curtainSpeed', 'Curtain speed'),
     mosaicMatch: $t(K + 'l_mosaicMatch', 'Colour match'), mosaicAcross: $t(K + 'l_mosaicAcross', 'Pictures across'), stormWind: $t(K + 'l_stormWind', 'Wind'), stormMost: $t(K + 'l_stormMost', 'Topics'),

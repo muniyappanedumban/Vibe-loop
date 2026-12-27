@@ -46,7 +46,7 @@ export function MatchVibes() {
             <Text style={[T.tiny, { color: C.pink, fontWeight: '700', marginBottom: 6 }]} accessibilityRole="text">{room?.match.noBetting ?? NO_BETTING}</Text>
             {err ? <Text style={[T.small, { color: C.inkSoft }]}>{err}</Text> : null}
             {room ? <>
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                 <Chip label={`${m.home} · ${room.sides.home}`} active={room.mySide === 'home'} onPress={() => act('side', { side: 'home' })} />
                 <Chip label={`${m.away} · ${room.sides.away}`} active={room.mySide === 'away'} onPress={() => act('side', { side: 'away' })} />
               </View>

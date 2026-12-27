@@ -33,3 +33,11 @@ test('wide browser without the rail: one centred column', async () => {
   // 26 Dec: the column stands in a row. alignSelf 'center' centres up and down there: the page lost its height and no button could be reached on a computer.
   const app = (await import('node:fs')).readFileSync('App.tsx', 'utf8'); assert.match(app, /<View style=\{\{ flex: 1, flexDirection: 'row', justifyContent: 'center' \}\}><View style=\{\[\{ flex: 1, minWidth: 0 \}, col && \{ width: '100%', maxWidth: WEB_COL, (?!alignSelf)/);
 });
+
+test('a page in the one column has the column\'s width, not the window\'s', async () => {
+  const { pageRoom, WEB_COL } = await import('../src/lib/webDesk'); const fs = await import('node:fs');
+  assert.equal(pageRoom('web', 1280, false), WEB_COL); assert.equal(pageRoom('web', 768, false), WEB_COL);
+  assert.equal(pageRoom('web', 1280, true), 1280);      // beside the rail the page has the window
+  assert.equal(pageRoom('web', 390, false), 390); assert.equal(pageRoom('android', 1280, false), 1280);
+  for (const f of ['src/screens/Onboarding.tsx', 'src/engines/DayArc.tsx']) assert.match(fs.readFileSync(f, 'utf8'), /\{ width \} = usePageWindow\(\)/);      // both stood cut off in a wide browser
+});

@@ -142,7 +142,7 @@ function Open() {
     {jobs?.length ? <Section title={$t("app.screens.StudioTools.your_files", "Your files")}>{jobs.slice(0, shown).map(j => <Card key={j.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{name(j.type)}{j.parts ? ` · ${j.part}/${j.parts}` : ''}</Text>
       <Text style={T.small}>{says(j)}{j.size ? ` · ${(j.size / 1_048_576).toFixed(1)} MB` : ''}</Text>
-      {j.status === 'done' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+      {j.status === 'done' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {isVideo(j.type as ToolId) ? <Btn small kind="ghost" icon="play" title={$t("app.screens.StudioTools.play", "Play")} disabled={!!busy} onPress={() => play(j)} /> : null}
         <Btn small kind="ghost" icon="download" title={$t("app.screens.StudioTools.save_phone", "Save to my phone")} disabled={!!busy} onPress={() => save(j)} /></View> : null}</Card>)}
       {jobs.length > shown ? <Btn small kind="ghost" title={$t("app.screens.StudioTools.more", "Show more")} onPress={() => setShown(n => n + 20)} style={{ alignSelf: 'flex-start' }} /> : null}</Section> : null}

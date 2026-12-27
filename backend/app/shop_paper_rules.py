@@ -142,10 +142,10 @@ def people(db: Session, a: M.User, q: SA.Ask) -> dict:
     _sees(db, a); from .shop_desks import _off, _page, _place
     tab = q.tab or "wait"; off = _off(q); kinds = {g["paper"] for g in _rules(db).values()} | ({"fssai", "regulator_licence"} & set(DOC_KINDS)) | set(NEVER_NEEDED); w = _place(q, [ST.owner_id != a.id])
     has = lambda *st: select(TrustDoc.id).where(TrustDoc.user_id == ST.owner_id, TrustDoc.kind.in_(kinds), TrustDoc.status.in_(st)).exists()      # noqa: E731
-    if q.q: w.append(ST.name.icontains(q.q, autoescape=True) | ST.owner_id.in_(select(M.User.id).where(M.User.handle == q.q.lstrip("@").lower())))
+    if q.q: w.append(ST.name.icontains(q.q, autoescape=True) | ST.owner_id.in_(select(M.User.id).where(M.User.handle == "@" + q.q.strip().lstrip("@").lower())))
     elif tab != "all": w.append(has(*{"wait": ("added", "in_review"), "no": ("refused", "reupload"), "ended": ("expired",)}.get(tab, ("added",))))
     rows = list(db.scalars(select(ST).where(*w).order_by(ST.name, ST.id).offset(off).limit(q.limit + 1))); out = [{"id": s.id, "cells": [s.name, s.kind, f"{s.town} {s.pin}".strip(), s.state]} for s in rows[:q.limit]]
-    if q.q and q.where.all and (u := db.scalar(select(M.User).where(M.User.handle == q.q.lstrip("@").lower(), M.User.id != a.id))): out.append({"id": f"u:{u.id}", "cells": [f"@{u.handle}", "Person", "", ""]})
+    if q.q and q.where.all and (u := db.scalar(select(M.User).where(M.User.handle == "@" + q.q.strip().lstrip("@").lower(), M.User.id != a.id))): out.append({"id": f"u:{u.id}", "cells": [u.handle, "Person", "", ""]})
     return {"note": "Search a store's name, or the exact @name of a person.", "tabs": [["wait", "To check"], ["no", "Not right"], ["ended", "Ended"], ["all", "All stores"]], "head": ["Who", "Kind", "Place", "Store is"], "rows": out, "next": _page(rows, q, off)}
 
 @SA.one("papers")
@@ -164,7 +164,7 @@ def person(db: Session, a: M.User, rid: str) -> dict | None:
     acts.append({"key": "more", "name": "Ask for one more paper", "fields": [_f("paper", "Paper", "choice", True, choices=_choices(db)), _f("name", "Name of a new paper", note="Only for a new paper"), *([] if s else [_f("side", "As", "choice", True, choices=[[k, w] for k, w in SIDES.items() if k != "store"])]), _f("why", "Why we ask", must=True, note="The person reads this"), _f("until", "Until which day", "date", True)]})
     if mine: acts.append({"key": "less", "name": "Don't ask for it any more", "fields": [_f("paper", "Paper", "choice", True, choices=[[c, name_of(db, c) if c in NAMES else own[c]["name"]] for c in mine])]})
     if s and _block(db, a, s.id): acts.append({"key": "pause", "name": "Pause the store: no new orders", "danger": True})
-    return {"title": s.name if s else f"@{u.handle}", "tags": [s.state] if s else [], "place": {"state": s.state_code, "district": s.district} if s else {}, "table": {"head": ["Paper", "", "How it stands", "Why", "Until"], "rows": rows},
+    return {"title": s.name if s else u.handle, "tags": [s.state] if s else [], "place": {"state": s.state_code, "district": s.district} if s else {}, "table": {"head": ["Paper", "", "How it stands", "Why", "Until"], "rows": rows},
             "files": [{"name": f"{want[d.kind]['name']}, picture {i + 1}", "path": f"/admin/trust/docs/{d.id}/file/{i}"} for d in last.values() for i in range(len(d.files_enc or []))], "facts": [["Opening a picture", "Asks for a reason, is written down, and never shows a full Aadhaar number", ""]] if any(d.files_enc for d in last.values()) else [], "actions": acts}
 
 def _block(db: Session, a: M.User, sid: str) -> bool:

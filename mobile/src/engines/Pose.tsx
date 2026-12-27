@@ -1,7 +1,9 @@
+import { inkOn } from '../lib/contrast';
+import { usePageWindow } from '../lib/pageWidth';
 // The pose coach (features.poseCoach, OFF; owner yes 26 Dec 2026): the phone leans on a wall, counts squats, lunges, push-ups, arm raises and jumping jacks, and tells whether a yoga pose is held. It draws the body as lines over the
 // picture, colours what is not right yet, and counts aloud. The camera page (Eye.tsx) looks, poseRules.ts decides. No picture and no body is kept or sent; the best numbers stay on this phone.
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Line as Bar, Polyline } from 'react-native-svg';
 import * as Speech from 'expo-speech';
 import { buzz } from '../lib/comfort';
@@ -36,7 +38,7 @@ const read = (r: any): Kept => ({ aloud: r?.aloud !== false, best: Object.fromEn
 const amount = (m: MoveId, n: number): string => (holds(m) ? $t(K + 'secs', '{n} s') : $t(K + 'times', '{n} times')).replace('{n}', String(n));
 
 export function PoseCoach() {
-  const may = useChoice('poseMoves', EVERY), mins = useMost('poseMinutes', 20), list = MOVES.filter(m => may.includes(m.id)), { width } = useWindowDimensions(), here = useScreenFocused(), lang = useConfig(c => shownLang(c.cfg));
+  const may = useChoice('poseMoves', EVERY), mins = useMost('poseMinutes', 20), list = MOVES.filter(m => may.includes(m.id)), { width } = usePageWindow(), here = useScreenFocused(), lang = useConfig(c => shownLang(c.cfg));
   const [k, keep] = useKept<Kept>('pose', { aloud: true, best: {} }, read), [pick, setPick] = useState<MoveId>('squat'), move = list.some(m => m.id === pick) ? pick : list[0]?.id, [on, setOn] = useState(false), [size, setSize] = useState<number | null>(null);
   const [load, setLoad] = useState<number | null>(null), [ready, setReady] = useState(false), [n, setN] = useState(0), [part, setPart] = useState(0), [tip, setTip] = useState<Tip>(null), [no, setNo] = useState(''), [done, setDone] = useState<{ m: MoveId; n: number; best: boolean } | null>(null);
   const eye = useRef<EyeRef>(null), run = useRef(begin()), said = useRef(''), told = useRef({ tip: null as Tip, at: 0 }), count = useRef(0);
@@ -68,8 +70,8 @@ export function PoseCoach() {
       : <>{done ? <Card style={{ gap: S.sm, alignItems: 'center' }}><Figure m={done.m} size={90} color={C.violet} /><Text accessibilityRole="alert" style={T.h2}>{`${nameOf(done.m)}: ${amount(done.m, done.n)}`}</Text><Text style={T.body}>{done.best ? $t(K + 'best_now', 'Your best so far. Well done!') : $t(K + 'well', 'Well done!')}</Text></Card> : null}
         {no ? <Card><Text accessibilityRole="alert" style={T.body}>{no}</Text></Card> : null}
         <Card style={{ gap: S.sm }}><Head>{$t(K + 'which', 'What do you want to do?')}</Head><View accessibilityRole="radiogroup" style={[wrap, { justifyContent: 'center' }]}>{list.map(m => { const me = m.id === move; return <Pressable key={m.id} accessibilityRole="radio" accessibilityState={{ checked: me }} accessibilityLabel={nameOf(m.id)} onPress={() => setPick(m.id)}
-          style={{ width: 98, minHeight: 112, borderRadius: R.lg, padding: S.sm, alignItems: 'center', gap: 4, backgroundColor: me ? C.violet : C.violetSoft }}><Figure m={m.id} size={58} color={me ? '#fff' : C.violet} /><Text style={{ color: me ? '#fff' : C.ink, fontWeight: '700', fontSize: vfs(12), textAlign: 'center' }}>{nameOf(m.id)}</Text>
-          {k.best[m.id] ? <Text style={{ color: me ? '#fff' : C.inkSoft, fontSize: vfs(11), textAlign: 'center' }}>{$t(K + 'best', 'Best: {n}').replace('{n}', amount(m.id, k.best[m.id]!))}</Text> : null}</Pressable>; })}</View></Card>
+          style={{ width: 98, minHeight: 112, borderRadius: R.lg, padding: S.sm, alignItems: 'center', gap: 4, backgroundColor: me ? C.violet : C.violetSoft }}><Figure m={m.id} size={58} color={me ? inkOn(C.violet) : C.violet} /><Text style={{ color: me ? inkOn(C.violet) : C.ink, fontWeight: '700', fontSize: vfs(12), textAlign: 'center' }}>{nameOf(m.id)}</Text>
+          {k.best[m.id] ? <Text style={{ color: me ? inkOn(C.violet) : C.inkSoft, fontSize: vfs(11), textAlign: 'center' }}>{$t(K + 'best', 'Best: {n}').replace('{n}', amount(m.id, k.best[m.id]!))}</Text> : null}</Pressable>; })}</View></Card>
         <Card style={{ gap: S.sm }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Icon name="camera" size={20} color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{move === 'pushup' || move === 'plank' ? $t(K + 'put_side', 'Lean the phone on something low and lie with your side to it, so that it sees all of you.') : $t(K + 'put', 'Lean the phone on something, step back about two big steps, so that it sees all of you.')}</Text></View>
           <ToggleRow label={$t(K + 'aloud', 'Count aloud')} value={k.aloud} onChange={v => keep(x => ({ ...x, aloud: v }))} />
           {size === -1 ? <Text style={T.body}>{whyWord('offline')}</Text> : null}{size === 0 ? <Text style={T.body}>{$t(K + 'not_here', 'This is not ready yet. Please look again later.')}</Text> : null}

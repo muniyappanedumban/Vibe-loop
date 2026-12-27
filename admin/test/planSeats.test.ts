@@ -1,0 +1,7 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { draftOf, same, stepsOf, type SeatPlan } from '../src/planSeats.ts';
+const P: SeatPlan = { id: 'biz', name: 'Business', period: 'month', active: true, price: 99900, included: 2, kind: 'graduated', people: 0, steps: [{ from: 1, to: 5, price: 5000, sum: 25000, drops: false }, { from: 6, to: 20, price: 4050, sum: 85750, drops: false }] };
+test('what is saved comes back unchanged, and nothing is sent for it', () => { const d = draftOf(P), r = stepsOf(d, 2, 500); assert.deepEqual(r, { steps: [{ to: 5, price: 5000 }, { to: 20, price: 4050 }], wrong: '' }); assert.equal(same(P, d, r.steps), true); assert.equal(same(P, { ...d, kind: 'volume' }, r.steps), false); });
+test('an empty row is no step, and no step sells nothing', () => { assert.deepEqual(stepsOf({ kind: 'volume', rows: [{ to: '', price: ' ' }] }, 0, 500), { steps: [], wrong: '' }); });
+test('a wrong step is said and not sent', () => { for (const [rows, w] of [[[{ to: '5', price: '50' }, { to: '5', price: '40' }], /^Step 2: type a number/], [[{ to: '499', price: '50' }], /at most 500/], [[{ to: '5', price: '' }], /^Step 1: type the price/], [[{ to: '5', price: '0.5' }], /1 or more/], [[{ to: '5.5', price: '50' }], /number of people/]] as const) { const r = stepsOf({ kind: 'graduated', rows: [...rows] }, 2, 500); assert.equal(r.steps.length, 0); assert.match(r.wrong, w); } });

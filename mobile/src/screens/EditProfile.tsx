@@ -18,6 +18,7 @@ import { useUnsavedGuard } from '../lib/unsaved';
 import { ProfileThemeCard } from '../components/ProfileThemeCard';
 import { usePassportOn } from './Passport';
 import { ProfileSongCard } from '../components/ProfileSong';
+import { ProfileMore } from '../components/ProfilePostMore';
 import { HomeDistrict } from '../components/HomeDistrict';
 import { t as $t, useFeature, useLimit, useSwitch } from '../lib/config';
 import { Pop } from '../lib/motionKit';
@@ -137,7 +138,7 @@ export function EditProfile({ navigation, route }: any) {
         right={f.profile_video ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove", "Remove")} onPress={() => setF((x: any) => ({ ...x, profile_video: null }))} /> : undefined} />
       </Card>
       </CollapsibleSection>
-      {which === 'social' ? <>{loopPass ? <Btn small kind="ink" title={$t('app.screens.LoopPassport.title', 'LoopVib Passport')} onPress={() => navigation.navigate('LoopPassport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : passportOn ? <Btn small kind="ink" title={$t("app.screens.EditProfile.passport", "Creator Passport")} onPress={() => navigation.navigate('Passport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}<ProfileThemeCard show={show} /><ProfileSongCard show={show} /></> : null}
+      {which === 'social' ? <>{loopPass ? <Btn small kind="ink" title={$t('app.screens.LoopPassport.title', 'LoopVib Passport')} onPress={() => navigation.navigate('LoopPassport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : passportOn ? <Btn small kind="ink" title={$t("app.screens.EditProfile.passport", "Creator Passport")} onPress={() => navigation.navigate('Passport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}<ProfileThemeCard show={show} /><ProfileSongCard show={show} />{p?.handle ? <ProfileMore handle={p.handle} mine show={show} /> : null}</> : null}
       <CollapsibleSection screen="EditProfile" id="basics" index={0} title={$t("app.screens.EditProfile.basics", "Basics")}>
       <Card>
         <Field {...fs} label={$t("app.screens.EditProfile.display_name", "Display name")} value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />

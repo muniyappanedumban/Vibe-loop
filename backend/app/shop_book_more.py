@@ -173,8 +173,10 @@ def _use(db: Session, oid: str | None, n: int) -> bool:
 
 # ---------------------------------------------------------------- everything before the yes
 def quote(db: Session, u: M.User, s: S.ShopStore, svc: dict, at: int, people: int, marks=(), table: str | None = None, code: str | None = None, but: str | None = None) -> dict:
+    from . import shop_plan_limits as PLIM
     r = rules(db, s); f = fee_for(db, u, s, svc, at, code); d = datetime.fromtimestamp(at / 1000, B.IST).date(); why = None
     if r and not r["least"] <= people <= r["most"]: why = f"Bookings here are for {r['least']} to {r['most']} people"
+    if not why and not but and PLIM.full(db, s, "bookings"): why = "This store can't take new bookings now"
     left = 0 if why else next((x["left"] for k in (0, 1) for x in slots(db, s, svc["minutes"], d - timedelta(days=k), but, people, marks, table) if x["at"] == at), 0)
     back = rule(db, "bookFeeBack", s) == 1; until = at - (r.get("cancelHours") or 0) * B.HOUR; v = BK.offer(s)
     terms = {"text": r.get("text") or "", "cancelUntil": until if r else None, "changeUntil": at - v["changeHours"] * B.HOUR, "missMost": r.get("missMost") or 0, "minutes": svc["minutes"], **({"feeBackUntil": until if back else None, "payMin": rule(db, "bookPayMin", s)} if f and f["amount"] else {})}

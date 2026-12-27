@@ -37,9 +37,17 @@ def test_webhooks(client, admin, riya, monkeypatch):
     with SessionLocal() as db:
         for i, wait in enumerate((0,) + W.BACKOFF):
             now += wait; assert W.send_due(db, post=bad, now=now) == 0
-        assert not db.scalars(__import__("sqlalchemy").select(M.KV).where(M.KV.ns == W.QNS)).all()     # given up after 6 tries
+        assert [r.value["next"] for r in db.scalars(__import__("sqlalchemy").select(M.KV).where(M.KV.ns == W.QNS))] == [W.GIVEN]     # given up after 6 tries, kept for staff
+        assert W.send_due(db, post=ok, now=now + 86400) == 0
+    assert client.get("/admin/biz-api/hooks", headers=riya).status_code == 403
+    [x] = client.get("/admin/biz-api/hooks", headers=admin).json()["items"]; assert (x["org"], x["host"], x["waiting"], x["given"], x["why"]) == (a["id"], "shop.example.com", 0, 1, "500") and "hook\"" not in json.dumps(x)
+    assert client.post(f"/admin/biz-api/hooks/{a['id']}/again", json={"reason": "Their shop is up again"}, headers=admin).json()["again"] == 1
+    assert client.post(f"/admin/biz-api/hooks/{a['id']}/again", json={"reason": "Their shop is up again"}, headers=admin).status_code == 409
+    with SessionLocal() as db:
+        k = db.scalars(__import__("sqlalchemy").select(M.KV).where(M.KV.ns == W.QNS)).one(); k.value = {**k.value, "tries": 5, "next": now}; db.commit()
+        assert W.send_due(db, post=bad, now=now) == 0 and W.send_due(db, post=ok, now=now + W.KEEP + 1) == 0 and not W._given(db, a["id"])      # kept 14 days, then gone
     log = client.get("/business/webhook", headers=riya).json()["log"]
-    assert log[0]["result"].startswith("given up") and any(x["result"].startswith("delivered") for x in log) and len(log) == 7
+    assert log[0]["result"].startswith("given up") and any(x["result"].startswith("delivered") for x in log) and len(log) == 8
     monkeypatch.setitem(BASE["features"], "bizWebhooks", False); cache.clear()
     with SessionLocal() as db: W.enqueue(db, a["id"], "lead.created", {}); db.commit(); assert W.send_due(db, post=ok) == 0
 

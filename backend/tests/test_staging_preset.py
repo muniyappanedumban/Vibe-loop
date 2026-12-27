@@ -53,3 +53,21 @@ def test_english_only_and_the_old_preset_is_put_right_once(client, monkeypatch):
             db.execute(delete(M.KV).where(M.KV.ns == SP.NS))
             if first is None: db.execute(delete(M.KV).where(M.KV.ns == "config", M.KV.key == "base")); bump(db); db.commit()
             else: put(db, first)
+
+
+def test_a_stop_that_is_on_is_told_and_never_taken_off(client, monkeypatch, capsys):
+    from app import models as M
+    from app.db import SessionLocal
+    monkeypatch.setenv("ENV", "staging")
+    with SessionLocal() as db:
+        row = db.get(M.KV, ("kill", "ai_generation")); was = dict(row.value) if row else None
+        db.merge(M.KV(ns="kill", key="ai_generation", value={"on": True})); db.commit()
+    try:
+        assert SP.main([]) == 0 and "'ai_generation' is ON" in capsys.readouterr().out
+        with SessionLocal() as db: assert db.get(M.KV, ("kill", "ai_generation")).value == {"on": True}
+    finally:
+        with SessionLocal() as db:
+            if was is None: db.delete(db.get(M.KV, ("kill", "ai_generation")))
+            else: db.merge(M.KV(ns="kill", key="ai_generation", value=was))
+            db.commit()
+    assert SP.main([]) == 0 and "ai_generation" not in capsys.readouterr().out

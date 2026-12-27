@@ -64,7 +64,7 @@ export function Nominee() {
       {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.enabled ? <Card><Text style={T.small}>{$t("app.screens.Dpdp.nominee_isn_t_switched_on_yet", "Nominee isn't switched on yet.")}</Text></Card> : (<>
         {d.nominee && !edit ? <Card>
           <Row icon="user" title={d.nominee.name} sub={`${d.nominee.relationship} · ${d.nominee.contact}`} />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Dpdp.change", "Change")} icon="wand" onPress={() => setEdit(true)} /><Btn small kind="ghost" title={$t("app.screens.Dpdp.remove", "Remove")} icon="trash" disabled={busy} onPress={remove} /></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Dpdp.change", "Change")} icon="wand" onPress={() => setEdit(true)} /><Btn small kind="ghost" title={$t("app.screens.Dpdp.remove", "Remove")} icon="trash" disabled={busy} onPress={remove} /></View>
         </Card> : (<>
           <Field label={$t("app.screens.Dpdp.name", "Name")} value={f.name} onChangeText={v => setF({ ...f, name: v })} maxLength={80} />
           <Field label={$t("app.screens.Dpdp.relationship", "Relationship")} value={f.relationship} onChangeText={v => setF({ ...f, relationship: v })} maxLength={40} placeholder={$t("app.screens.Dpdp.sister_spouse_friend", "Sister, spouse, friend…")} />

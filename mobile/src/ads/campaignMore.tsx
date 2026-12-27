@@ -72,7 +72,7 @@ function EditPart({ c, done, close }: { c: AdCamp; done: () => void; close: () =
     <Field label={$t(K + 'days', 'How many days')} value={e.days} onChangeText={days => setE({ ...e, days })} keyboardType="number-pad" maxLength={2} />
     <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'edit_sub', 'People, places and the ad itself stay as they are. It is a draft again until you send it for review.')}</Text>
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{err}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={save} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} disabled={busy} onPress={close} /></View></Part>;
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={save} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} disabled={busy} onPress={close} /></View></Part>;
 }
 
 type Draft = { name: string; fields: { name: string; value: string; letters?: number; most?: number | null }[]; checks: { ok: boolean; level: 'stop' | 'hint'; say: string }[]; ready: boolean; waits: string[]; note: string };
@@ -139,6 +139,6 @@ export function SavedPeople({ interests, adultsOnly, onPick }: { interests: stri
   const save = async () => { setBusy(true); setMsg(null); try { await call('POST', '/business/audiences', { name: name!.trim(), targeting: { countries: ['IN'], interests, adultsOnly } }); setName(null); q.again(); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
   return <View style={{ marginTop: S.md }}>{q.d.length ? <><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'saved', 'Saved audiences')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.d.map(a => <Chip key={a.id} label={a.name} onPress={() => onPick(Array.isArray(a.targeting.interests) ? a.targeting.interests : [], !!a.targeting.adultsOnly)} />)}</View></> : null}
     {name === null ? interests.length || adultsOnly ? <Btn small kind="ghost" title={$t(K + 'save_people', 'Save these people')} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => setName('')} /> : null
-      : <View style={{ marginTop: S.sm }}><Field label={$t(K + 'audience_name', 'Name of this audience')} value={name} onChangeText={setName} maxLength={60} /><View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy || name.trim().length < 2} onPress={save} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setName(null)} /></View></View>}
+      : <View style={{ marginTop: S.sm }}><Field label={$t(K + 'audience_name', 'Name of this audience')} value={name} onChangeText={setName} maxLength={60} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy || name.trim().length < 2} onPress={save} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setName(null)} /></View></View>}
     {msg ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{msg}</Text> : null}</View>;
 }

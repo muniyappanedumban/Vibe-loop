@@ -48,7 +48,7 @@ export function SendToDevices() {
           {x.text ? <Text selectable style={T.body}>{x.text}</Text> : null}
           {x.mediaUrl && x.kind === 'image' ? <Image source={{ uri: abs(x.mediaUrl) }} style={{ width: '100%', height: 180, borderRadius: 12 }} resizeMode="contain" /> : null}
           {x.mediaUrl && x.kind !== 'image' ? <Text style={T.small}>{x.name || $t('app.screens.SendToDevices.video', 'A video')}</Text> : null}
-          <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
             {x.text ? <Btn small kind="ghost" title={$t('app.screens.SendToDevices.copy', 'Copy')} icon="copy" onPress={() => Clipboard.setStringAsync(x.text!).then(() => show($t('app.screens.SendToDevices.copied', 'Copied')))} /> : null}
             {x.mediaUrl && Platform.OS === 'web' ? <Btn small kind="ghost" title={$t('app.screens.SendToDevices.download', 'Download')} icon="download" onPress={() => Linking.openURL(abs(x.mediaUrl!))} /> : null}
           </View>

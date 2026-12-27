@@ -20,7 +20,7 @@ export const useFocusView = create<S>((set, get) => ({
 onLeave(() => { asked = false; useFocusView.setState({ panels: null }); });
 /** Asks the server once, and only while the admin switch is on. */
 export function useFocus() {
-  const features = useConfig(x => x.cfg.features) as any; const v = useFocusView(); const ok = features?.focusViewing === true;
+  const features = useConfig(x => x.cfg.features) as any; const v = useFocusView(); const ok = features?.focusViewing === true && features?.discovery !== false;      // its page belongs to "discovery": with that area off the server refuses
   useEffect(() => { if (ok) useFocusView.getState().load(); }, [ok]);
   return { offered: ok && !!v.panels?.length, on: v.on, toggle: v.toggle, hides: (panel: string) => focusHides(features, v.on, v.panels, panel) };
 }

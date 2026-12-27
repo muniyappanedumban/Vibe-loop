@@ -184,6 +184,7 @@ def on_renewal_paid(db: Session, o: M.Order) -> bool:
     s.plan_id = o.ref_id; s.status = "active"; s.order_id = o.id
     lc.grace_until = None; lc.renewal_order_id = None; lc.notified_at = None; lc.pending_plan_id = None
     from .plan_terms import keep; keep(db, s)
+    from .plan_seats import paid as _seats; _seats(db, s, o)
     event(db, s, "renewed", f"order {o.id}, next renewal {fmt(s.renews_at)}")
     notify(db, s, "plan.renewed", date=fmt(s.renews_at))
     return True
@@ -241,6 +242,7 @@ def renewal(db: Session, s: M.Subscription, u: M.User) -> dict | None:
         try: pr = area_price(db, u, p.id, price_for(db, p.prices or {}, country_of(u)), renewal=(p.id == s.plan_id))
         except HTTPException: return None
         from .plan_terms import renewal_price; pr = renewal_price(db, s, p, pr)
+        from .plan_seats import again, plus; pr = plus(pr, again(db, s, p, u)) if pr else pr
     if not pr: return None
     opens = None if s.status == "past_due" else s.renews_at - sub_settings(db)["renewalNoticeDays"] * DAY
     return {"planName": p.name, "period": p.period, "amount": pr["amount"], "currency": pr["currency"], "display": inr(pr["amount"], pr["currency"])["display"], "opensAt": opens}
@@ -349,9 +351,10 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr, renewal=(p.id == s.plan_id))   # R54: someone who has THIS plan keeps it (base price) even if their area isn't offered now
     from .plan_terms import renewal_price; pr = renewal_price(db, s, p, pr)      # planAgreed (OFF): never more than was agreed
+    from .plan_seats import again, note_order, plus; more = again(db, s, p, u); pr = plus(pr, more)
     agreed(pr["amount"])
     def link(o):  # same transaction as the order, so a lost gateway answer can't detach the renewal
-        life(db, s).renewal_order_id = o.id; event(db, s, "renewal_link", o.id, u.handle)
+        life(db, s).renewal_order_id = o.id; event(db, s, "renewal_link", o.id, u.handle); note_order(db, o, more)
     out = create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider,
                        description=f"{p.name} renewal", note=f"renewal:{s.id}", on_created=link)
     return out

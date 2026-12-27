@@ -484,7 +484,7 @@ export function NewPost({ navigation, route }: any) {
         {offer ? <Card style={{ marginBottom: S.sm }}>
           <Text style={T.body}>{$t("app.r187.continue_draft", "Continue where you left off?")}</Text>
           <Text style={T.small}>{$t("app.r187.continue_draft_sub", "Your last unposted Drop or Blink was kept on this phone.")}</Text>
-          <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
             <Btn small title={$t("app.r187.continue", "Continue")} onPress={takeOffer} />
             <Btn small kind="ghost" title={$t("app.r187.start_fresh", "Start fresh")} onPress={() => { setOffer(null); clearLocal(COMPOSE); }} />
           </View>

@@ -22,7 +22,7 @@ export function SealedOnceView({ text, media, style, onClose, onReport }: { text
       {asking ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
         <Text style={ct.small}>{$t('app.chat.SealedOnceView.report_copy', 'A copy of what you see now goes to LoopVib safety staff with the report.')}</Text>
         {CATS.map(([k, l]) => <CChip key={k} label={l} onPress={() => onReport(k)} />)}</View> : null}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {!asking ? <CBtn small kind="ghost" title={$t('app.chat.SealedOnceView.report', 'Report')} onPress={() => setAsking(true)} /> : null}
         <CBtn small title={$t('app.chat.SealedOnceView.close', 'Close')} onPress={onClose} />
       </View>

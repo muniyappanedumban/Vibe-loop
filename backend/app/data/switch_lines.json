@@ -4083,6 +4083,18 @@
     "name": "Wallets",
     "line": "Stores and delivery people keep money for LoopVib's plans and fees only."
   },
+  "shopCodeWhy": {
+    "name": "Why a shop code fails",
+    "line": "A real code that takes nothing off says why: order too small, other place or store, ended. A guessed code hears only no."
+  },
+  "shopTwoOffers": {
+    "name": "Two offers on one order",
+    "line": "One of the store and one of LoopVib count together when staff marked both. The bill names each and who gives it."
+  },
+  "shopPlanLimits": {
+    "name": "Limits of a plan",
+    "line": "How many orders, bookings and people in the store a plan carries. Empty in the plan: no limit."
+  },
   "shopCash": {
     "name": "Cash on delivery: offered in the shop",
     "line": "The buyer pays at the door. Also needs payments, money's own cash rule and a highest amount."
@@ -4155,6 +4167,8 @@
   "payMatch": {"name": "Compare payments each day", "line": "Asks the payment companies about each payment and refund, and keeps bank lines nobody can explain."},
   "payStatuses": {"name": "One word for each payment", "line": "The list of transactions says where each payment stands, also a refund on its way or a dispute, and filters by it."},
   "planLengths": {"name": "Plans by month, 3 months or year", "line": "One plan sold for a month, three months and a year, each at the price you type; also RAJI and My Day."},
+  "driverStars": {"name": "What people say about the driver", "line": "A driver sees their own stars and how often people picked each ready sentence. No names, and never one star alone."},
+  "planSeatSteps": {"name": "Prices for more people on a plan", "line": "People buy more places on a plan. You type each step: up to how many people, and the price for one."},
   "planAgreed": {"name": "Keep the agreed plan price", "line": "A renewal costs what was agreed. A higher price counts from a day you choose, and people are told 30 days before."},
   "planGrace": {"name": "Days to pay late, by plan", "line": "Each plan can have its own number of days to pay a renewal late before it ends."},
   "payStrictApprovals": {"name": "Two people for book corrections", "line": "Reversing a journal entry needs a second finance person to approve it."},
@@ -6178,6 +6192,7 @@
   "refundSend": {"name": "Refunds from the admin panel", "line": "A button on the Refunds page sends a refund back through the payment company, after a second question. Off: staff send it by hand."},
   "playBilling": {"name": "Payment through the app store", "line": "People who have the app from the app store can pay for a plan there. Your own UPI stays first everywhere else."},
   "payoutTax": {"name": "Tax held back on creators' payouts (TDS)", "line": "Holds back income tax from creators' payouts by the rule finance sets, with the CA's reference. No rule: nothing is held back."},
+  "taxCare": {"name": "Tax rates need the accountant", "line": "No GST, TDS or TCS rate is saved without the accountant's reference. Also works out a price with GST from one without."},
   "taxHanded": {"name": "Tax paid to the government", "line": "Finance writes down GST and TDS it has paid, with the challan number, so what is owed goes down in the books. It moves no money."},
   "myServiceCredits": {"name": "My service credits in the app", "line": "In My money tools: how many service credits a person has, what is held, and the last ten changes. Off: they work, but aren't shown."},
   "landingSearch": {
@@ -6364,7 +6379,7 @@
   "warmClock": {"name": "Since the kitchen", "line": "How many minutes ago the food of an order was packed, shown as a glow that fades."},
   "kitchenCity": {"name": "Kitchen city", "line": "Fly over the town at night. Each glowing tower is a kitchen near you that is open now."},
   "dishTable": {"name": "Group table", "line": "The shared bill of a group chat on a round table: choose who shares which dish, and each part counts itself."},
-  "flameDial": {"name": "Flame dial", "line": "Turn a flame to choose the spice of a dish. Your own photo can feel the heat too."},
+  "flameDial": {"name": "Spice dial", "line": "Turn a flame to choose the spice of a dish. Your own photo can feel the heat too."},
   "pauseShop": {"name": "Pause and look", "line": "The products tagged on a video, one at a time. Holding the button opens one."},
   "hourMenu": {"name": "Hour menu", "line": "Turn a clock, and the room, the light and the dish change with the hour."},
   "chatCinema": {"name": "Chat as a film", "line": "The newest messages of a chat play back as a film scene on the phone. Inside that chat only, and only for looking."},
@@ -6469,7 +6484,7 @@
   "jewelLight": {"name": "Jewel light", "line": "A stone to turn in the light, drawn from the stone, size and metal the shop wrote on the product."},
   "livingWindow": {"name": "Living shopfront", "line": "The page of a store gets a shop window with its own things in it. A tap picks one up."},
   "playableAd": {"name": "Playable ad", "line": "An approved ad can hold a small game with its own picture. It always says it is an ad. Only for known adults, no reward."},
-  "dropCurtain": {"name": "Drop curtain", "line": "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."},
+  "dropCurtain": {"name": "Curtain before the start", "line": "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."},
   "lanternSky": {"name": "Lantern sky", "line": "On a festival of lamps people let one light go with a short wish. Everybody sees how many there are today, never whose they are."},
   "colourStorm": {"name": "Colour storm", "line": "On a festival of colours people throw colour at their own photo, or at the profile picture of a friend who allows it."},
   "kiteDuel": {"name": "Kite duel", "line": "On a kite festival two people of a chat cross their strings, live. No score is kept and nothing can be won."},
@@ -6519,6 +6534,7 @@
   "shopContact": {"name": "Contact person of a store", "line": "A new store names who we may call. Staff see stores with the same details and can ask for a paper from the same page."},
   "storeJoinStop": {"name": "No new stores", "line": "Stops new stores everywhere, in chosen places or for some kinds. Stores that are open go on."},
   "priceJump": {"name": "Warning when a price jumps", "line": "A store is asked once more when a price moves a lot, and staff see it in a list. You set the percent."},
+  "shopBids": {"name": "Live bids", "line": "A store sells one piece to the person who offers the most. Nobody is charged by a bid. The winner orders it as usual."},
   "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."},
   "storeReviews": {"name": "Reviews of stores and deliveries", "line": "After an order or a visit people can rate the store and how it was brought."},
   "reviewRules": {"name": "Rules for reviews", "line": "Staff take a review down only for a written reason. The writer is told why and can ask again."},
@@ -6549,6 +6565,8 @@
   "bookRules": {"name": "Booking rules", "line": "How many people, how early, how late, conditions and missed visits; full times are shown as full."},
   "bookFee": {"name": "Booking fee", "line": "A booking may cost the fee set in Shop, Fees; it is paid in full before the place is kept for good."},
   "bookAgain": {"name": "Book as last time", "line": "People book a store again with the same people and hour, after they see the price and the conditions."},
+  "arriveSpots": {"name": "Entrance, parking, pickup point", "line": "A store shows on the map where to go in, park and collect. People with a booking there see it."},
+  "bookingWay": {"name": "The way kept with a booking", "line": "A person keeps how they get to a visit, and the booking says when to leave. The store does not see it."},
   "bookDays": {"name": "Booking days for the store", "line": "A store sees its bookings by day and week, and the next ones on its first page."},
   "shopPantry": {"name": "Ingredients", "line": "A store keeps its ingredients, end dates and waste. By its choice a dish turns itself off when one runs out."},
   "feeMore": {"name": "More kinds of fees", "line": "Fees by way of paying, account, minute, guest or piece, with a priority, an own name and fees that don't go together."},
@@ -6568,5 +6586,6 @@
   "jobEarly": {"name": "Call before the food is ready", "line": "A delivery person is called some minutes before the food is ready."},
   "jobGotIt": {"name": "I have it", "line": "At the door the buyer can say they have it, and no code is needed. Not when there is cash to give."},
   "orderSteps": {"name": "Every step of an order", "line": "The buyer sees each step with its real time: accepted, being made, ready, picked up, delivered."},
-  "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."}
+  "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."},
+  "shopStreetFee": {"name": "One delivery fee for a street", "line": "Homes close to each other order from one store at the same time and share one delivery fee. Only numbers are shown."}
 }

@@ -3,6 +3,8 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerE
 import { Link } from 'react-router-dom';
 import { DayRing, NamePattern, Soon } from './RingHome';
 import { Icon } from './Icon';
+import FESTS from '../content/festivalStates.json';
+import { STATES } from '../content/states';
 import type { Feature } from '../content/features';
 import type { SiteLook } from '../lib/siteLook';
 import { FLOOR, hear, walk } from '../lib/ring';
@@ -17,8 +19,8 @@ export const SCENE: Record<string, [who: string, back: string]> = {
 const css = (v: Record<string, string | number>) => v as CSSProperties;
 const face = (who: string) => `/ring/p_${who.toLowerCase()}.webp`;
 
-export function Scene({ slug, eager }: { slug: string; eager?: boolean }) {
-  const [who, back] = SCENE[slug] ?? SCENE.glow;
+export function Scene({ slug, eager, back: other }: { slug: string; eager?: boolean; back?: string }) {
+  const [who, own] = SCENE[slug] ?? SCENE.glow, back = other ?? own;
   return <span className="scene" aria-hidden="true"><img src={`/ring/b_${back}.webp`} alt="" loading={eager ? 'eager' : 'lazy'} width="540" height="720" /><img className="scene__who" src={face(who)} alt="" loading={eager ? 'eager' : 'lazy'} width="450" height="600" /></span>;
 }
 export function RingTiles({ items }: { items: Feature[] }) {
@@ -53,12 +55,28 @@ function Print() {
   return <div><div className="rdemo__print"><NamePattern who={who} /><strong>{who}</strong></div><label className="rdemo__name">Your name<input value={name} maxLength={18} placeholder="Meera" autoComplete="off" onChange={e => setName(e.target.value)} /></label><p className="fine">What you type stays on this page.</p></div>;
 }
 
-export const DEMOS = ['glow', 'hush', 'hangout', 'passport'];
+/** The person and the place are two layers: only the light changes. */
+function Light() {
+  const [v, setV] = useState(25);
+  return <div><div className="rlight" style={css({ '--v': v / 100 })} aria-hidden="true"><Scene slug="vibe-studio" back="camp" /><span className="scene rlight__night"><img src="/ring/b_night.webp" alt="" loading="lazy" width="540" height="720" /><img className="scene__who" src={face('ayesha')} alt="" loading="lazy" width="450" height="600" /></span></div>
+    <label className="rdemo__name">Evening to night<input type="range" min={0} max={100} value={v} onChange={e => setV(+e.target.value)} aria-valuetext={v < 35 ? 'Evening' : v < 70 ? 'Late evening' : 'Night'} /></label></div>;
+}
+
+function States() {
+  const [code, setCode] = useState('TN'), [all, setAll] = useState(false); const L = (FESTS as Record<string, string[]>)[code] ?? [], show = all ? L : L.slice(0, 10);
+  return <div className="rstates"><label className="rdemo__name">Your state<select className="select" value={code} onChange={e => { setCode(e.target.value); setAll(false); }}>{STATES.filter(s => s.code in FESTS).map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
+    <ul aria-live="polite">{show.map(n => <li key={n}>{n}</li>)}</ul>{L.length > show.length ? <button type="button" className="btn" onClick={() => setAll(true)}>{L.length - show.length} more</button> : null}
+    <p className="fine">Festivals only few states share come first. Days can differ from place to place.</p></div>;
+}
+
+export const DEMOS = ['glow', 'hush', 'hangout', 'passport', 'vibe-studio', 'festcraft'];
 export function FeatureDemo({ slug, look }: { slug: string; look: SiteLook | null }) {
   if (!DEMOS.includes(slug)) return null; const live = (k: string) => look?.live?.[k] === true;
   const [title, lead, show] = slug === 'glow' ? ['Pull the sun.', 'Your friends stand at the hour when they posted.', <><DayRing /><Soon on={live('dayArc')} /></>] as const
     : slug === 'hush' ? ['Say something.', 'The ring at the end of your line is closed: it was seen.', <Chat key="chat" on={live('msgMarksLoop')} />] as const
     : slug === 'hangout' ? ['Walk through the room.', 'Pull yourself across the floor, or tap a person. Near is loud, far is quiet.', <Floor key="floor" />] as const
+    : slug === 'vibe-studio' ? ['Change the light, not the person.', 'Pull from evening to night. The face stays, the night comes.', <><Light /><Soon on={live('studioLight')} /></>] as const
+    : slug === 'festcraft' ? ['Every state has its own.', 'Choose yours and see its festivals and days.', <States key="states" />] as const
     : ['Your name is a pattern.', 'Type it. Every name draws its own.', <><Print /><Soon on={live('loopPrint')} /></>] as const;
   return <section className="section rdemo" aria-labelledby="touch-title"><div className="container"><div className="rdemo__pair rdemo__pair--turn"><div><h2 id="touch-title">{title}</h2><p className="lead">{lead}</p></div><div>{show}</div></div></div></section>;
 }

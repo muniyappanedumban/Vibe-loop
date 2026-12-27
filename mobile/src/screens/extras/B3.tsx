@@ -115,7 +115,7 @@ export function SkillSwapBoard({ navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="SkillSwapBoard" id="my-listings" index={0} title={$t("app.screens.extras.B3.my_listings", "My listings")}>{!d.mine.length ? <Empty text="Add a listing to find a match." /> : d.mine.map(s => <Card key={s.id} style={{ marginBottom: S.sm }}>
         <Text style={T.h3}>{s.teach} ⇄ {s.learn}</Text>{!s.open ? <Tag label={$t("app.screens.extras.B3.closed", "CLOSED")} color={C.inkSoft} bg={C.line} /> : null}
-        {s.open ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {s.open ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <Btn small title={$t("app.screens.extras.B3.find_matches", "Find matches")} disabled={busy} onPress={() => find(s.id)} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B3.close", "Close")} onPress={() => run(() => call('DELETE', `/addons/b3/skills/${s.id}`), 'Closed', refresh)} />
         </View> : null}
@@ -227,7 +227,7 @@ export function GoalLadder() {
     <Header title={$t("app.screens.extras.B3.goal_ladder", "Goal Ladder")} sub={$t("app.screens.extras.B3.climb_one_milestone_at_a_time", "Climb one milestone at a time")} />
     <Card><Field label={$t("app.screens.extras.B3.goal", "Goal")} value={title} onChangeText={setTitle} maxLength={100} placeholder={$t("app.screens.extras.B3.run_a_10k", "Run a 10K")} />
       {steps.map((s, i) => <Field key={i} label={`Milestone ${i + 1}`} value={s} maxLength={80} onChangeText={t => setSteps(steps.map((x, j) => j === i ? t : x))} />)}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {steps.length < 10 ? <Btn small kind="ghost" title="+ Milestone" onPress={() => setSteps([...steps, ''])} /> : null}
         <Btn small title={$t("app.screens.extras.B3.create_goal", "Create goal")} disabled={busy || title.trim().length < 2 || !steps.some(s => s.trim())} onPress={create} />
       </View></Card>

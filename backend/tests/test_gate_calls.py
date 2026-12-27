@@ -232,6 +232,9 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         q = client.put("/admin/rji/helpers/coupons", headers=admin, json={"on": True, "reason": "gate calls"}); assert q.status_code == 200, q.text
         q = client.post("/admin/rji/helpers/coupons/prepare", headers=admin, json={"check": "over", "note": "End this old offer today, please"}); assert q.status_code == 202, q.text
         with SessionLocal() as db: db.delete(db.get(_S.ShopOffer, "sof_gate1")); db.commit()
+    with monkeypatch.context() as mp:      # prices for more people on a plan (plan_seats)
+        mp.setitem(BASE["features"], "planSeatSteps", True); cache.clear()
+        U("/admin/money/plan-seats", {"items": [{"planId": "plan_backstage", "steps": [{"to": 5, "price": 5000}]}]}); U("/admin/money/plan-seats", {"items": [{"planId": "plan_backstage", "steps": []}]})
     cache.clear()
     assert TARGETS - set(asked) == set()
 

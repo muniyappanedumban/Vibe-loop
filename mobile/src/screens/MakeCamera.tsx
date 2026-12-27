@@ -109,7 +109,7 @@ export function MakeCamera({ navigation }: any) {
         style={{ width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
         <Ev motionKey="glow.camera_shutter" kind="pop" trigger={recording}><View style={{ width: recording ? 28 : 60, height: recording ? 28 : 60, borderRadius: recording ? 6 : 30, backgroundColor: mode === 'video' ? '#E5484D' : '#fff' }} /></Ev>
       </Pressable>
-      <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         <Chip label={$t("app.screens.MakeCamera.photo", "Photo")} active={mode === 'photo'} onPress={() => !recording && setMode('photo')} />
         <Chip label={$t("app.screens.MakeCamera.video", "Video")} active={mode === 'video'} onPress={() => !recording && setMode('video')} />
       </View>

@@ -106,6 +106,7 @@ def answer(b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends
     team = seats_of(db, s.id); lc = life(db, s); s.user_id = u.id; s.price = None; lc.pending_plan_id = lc.renewal_order_id = lc.notified_at = None
     for ns, k in ((NS, s.id), ("plans", f"seats:{s.id}"), ("plans", f"agreed:{s.id}"), ("plans", f"movetold:{s.id}"), ("autorenew", s.id)):
         if x := db.get(M.KV, (ns, k)): db.delete(x)
+    from .plan_seats import handed_over; handed_over(db, s.id)
     p = db.get(M.Plan, s.plan_id); name = p.name if p else "Your plan"; event(db, s, "given", "handed over; no money moved", u.handle)
     for x in team:
         if x != u.id: _notice(db, x, "Your place in a plan has ended", "The plan belongs to somebody else now.")

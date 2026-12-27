@@ -94,3 +94,15 @@ def test_never_without_anybody_else(client, admin):
         with SessionLocal() as db:
             for u in db.query(M.User).filter(M.User.id.in_(was)): u.role = was[u.id]
             db.commit()
+
+
+def test_zones_and_sizes_wait_too(client, admin, on):
+    cfg = as_role(client, "config_manager"); z = client.get("/admin/zones", headers=admin).json(); new = {**z, "try1": {"name": "Try one", "countries": ["IN"], "states": ["TN"]}}
+    r = client.put("/admin/zones", headers=admin, json=new); assert r.status_code == 202 and "try1" not in client.get("/admin/zones", headers=admin).json()
+    assert client.put("/admin/zones", headers=admin, json=z).status_code == 200                                      # no change: nothing to ask
+    assert ok(client, cfg, r.json()["request"]["id"]).json()["status"] == "executed" and client.get("/admin/zones", headers=admin).json() == new
+    r = client.put("/admin/zones", headers=admin, json=z); assert ok(client, cfg, r.json()["request"]["id"]).json()["status"] == "executed" and list(client.get("/admin/zones", headers=admin).json()) == list(z)
+    s = client.get("/admin/slabs", headers=admin).json(); up = [{**x, "name": "Renamed"} if i == 0 else x for i, x in enumerate(s)]
+    r = client.put("/admin/slabs", headers=admin, json=up); assert r.status_code == 202 and client.get("/admin/slabs", headers=admin).json() == s
+    assert ok(client, cfg, r.json()["request"]["id"]).json()["status"] == "executed" and client.get("/admin/slabs", headers=admin).json() == up
+    r = client.put("/admin/slabs", headers=admin, json=s); ok(client, cfg, r.json()["request"]["id"]); assert client.get("/admin/slabs", headers=admin).json() == s

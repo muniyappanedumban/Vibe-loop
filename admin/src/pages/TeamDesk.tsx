@@ -9,6 +9,7 @@ import { toPaise } from '../enterpriseDesk';
 import { rupees, todayIST } from '../financeHome';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
 import { SavedFilterBar } from './SavedFilterBar';
+import { FromFile } from './FromFile';
 
 export type Rec = { id: string; kind: string; day: string; state: string; what?: string; start?: string; end?: string; until?: string; halfDay?: boolean; amount?: number; bill?: boolean; answer?: string; report?: string; in?: number; out?: number; basic?: number; extra?: number; less?: number; total?: number; at: number };
 type Person = { id: string; userId: string; name: string; handle: string; brand: string; brandName: string; job: string; state: string; number?: string | null; department?: string; branch?: string; place?: string; managerId?: string | null; joined?: string };
@@ -45,7 +46,7 @@ function People({ write }: { write: boolean }) {
   const r = useApi<Team>(`/admin/team?after=${after}${brand ? `&brand=${brand}` : ''}${state ? `&state=${state}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`); const a = useApi<{ items: (Rec & { person: Person; mine: boolean })[] }>('/admin/team-asks');
   const [run, busy, msg] = useRun(() => { r.reload(); a.reload(); }); const [f, setF] = useState({ handle: '', brand: 'loopvib', job: '' });
   const decide = async (id: string, yes: boolean, money: boolean) => { const reason = yes ? '' : await why('Why not? The person reads this.'); if (reason !== null) await run(() => api(`/admin/team/records/${id}/decide`, { method: 'POST', body: { yes, reason } }), !yes ? 'Answered' : money ? 'Agreed. No money was sent.' : 'Agreed'); };
-  return <Gate rs={[r]}>{() => { const d = r.data!; const sum = (s: string) => Object.entries(d.counts).filter(([k]) => k.endsWith(`.${s}`) && (!brand || k.startsWith(`${brand}.`))).reduce((n, [, v]) => n + v, 0);
+  return <Gate rs={[r]}>{() => { const d = r.data!; const brandOf = (x: string) => Object.entries(d.brands).find(([k, n]) => [k, n.toLowerCase()].includes(x.trim().toLowerCase()))?.[0]; const sum = (s: string) => Object.entries(d.counts).filter(([k]) => k.endsWith(`.${s}`) && (!brand || k.startsWith(`${brand}.`))).reduce((n, [, v]) => n + v, 0);
     return <>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       {write ? <Card title="Ask somebody to join"><div className="row wrap">
@@ -53,6 +54,8 @@ function People({ write }: { write: boolean }) {
         <label className="small">Brand <select value={f.brand} onChange={e => setF({ ...f, brand: e.target.value })}>{Object.entries(d.brands).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
         <label className="small">Job <input maxLength={80} value={f.job} onChange={e => setF({ ...f, job: e.target.value })} /></label>
         <button className="btn sm prism" disabled={busy || f.handle.trim().length < 2 || f.job.trim().length < 2} onClick={async () => { if (await run(() => api('/admin/team/invite', { method: 'POST', body: { handle: f.handle.trim(), brand: f.brand, job: f.job.trim() } }), 'Asked. They answer in the app.')) setF({ ...f, handle: '', job: '' }); }}>Ask them</button></div>
+        <FromFile what="people" verb="Ask" cols={[{ key: 'handle', name: 'Person', must: true, like: '@ravi' }, { key: 'brand', name: 'Brand', must: true, like: Object.values(d.brands)[0] ?? 'LoopVib', bad: v => (brandOf(v) ? null : `Brand is one of: ${Object.values(d.brands).join(', ')}`) }, { key: 'job', name: 'Job', must: true, like: 'Support', bad: v => (v.length < 2 || v.length > 80 ? 'Job has 2 to 80 letters' : null) }]}
+          one={v => `${v.handle.replace(/^@/, '')} ${brandOf(v.brand)}`} name={v => `${v.handle}, ${v.job}, ${v.brand}`} note="Each person is asked in the app and says yes or no themselves. No account is made here." send={v => api('/admin/team/invite', { method: 'POST', body: { handle: v.handle, brand: brandOf(v.brand), job: v.job } })} done={r.reload} />
         <details className="mt"><summary className="small">What they read before they say yes</summary><p className="small">{d.words}</p></details></Card> : null}
       <Card title={`Leave and expenses that wait (${d.waiting})`}>{a.error ? <Off r={a} /> : !a.data ? <p className="muted">Loading…</p> : !a.data.items.length ? <p className="muted">Nothing waits.</p> : first(a.data.items, x => x.id).map(x => <div key={x.id} className="mt"><b>{x.person.name}</b> <span className="muted small">{x.person.handle} · {x.person.brandName} · {x.day}</span><p className="small">{says(x)}</p><WorkLine q="team" id={x.id} at={x.at} label={`what ${x.person.name} asked`} />
         <div className="row wrap">{write && x.bill ? <KIT.CaseFile url={`/admin/team/records/${x.id}/bill`} label="bill" /> : null}{x.mine ? <span className="muted small">This is yours: somebody else answers.</span> : write ? <><button className="btn sm prism" disabled={busy} onClick={() => decide(x.id, true, x.kind === 'expense')}>Yes</button><button className="btn sm ghost" disabled={busy} onClick={() => decide(x.id, false, false)}>No</button></> : null}</div></div>)}</Card>

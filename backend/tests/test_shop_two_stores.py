@@ -20,13 +20,14 @@ BUYER: dict[str, str] = {
     "GET ": "the store's own page", "GET /ratings": "the stars of the store, open like its page", "GET /badge": "its level, on that page", "GET /story": "its story", "GET /live-hour": "when it is live", "GET /slots": "when it can deliver", "POST /match": "a shopping list against its live products",
     "POST /chat": "a buyer writes to the store", "POST /counter": "a buyer asks for a bill", "GET /counter": "their own bill", "GET /khata/mine": "what they owe there themselves", "GET /bottles/mine": "their own bottles",
     "GET /booking/times": "free times", "GET /booking/tables": "free tables for a visit", "POST /booking/quote": "what a visit costs", "GET /booking/again": "their own last visit", "GET /wait/look": "how long the line is", "POST /wait": "a buyer stands in line", "POST /bookings": "a buyer books", "POST /print/quote": "what a print costs", "POST /prints": "a buyer orders prints", "PUT /tell": "tell me when it opens", "DELETE /tell": "stop telling me",
-    "GET /pool": "how many neighbours order together: a number", "POST /pool": "a buyer joins", "GET /try": "their own asks; the store's people see all, by role", "POST /try": "a buyer asks",
+    "GET /street": "how many homes near their own address: a number", "POST /street": "a buyer joins", "DELETE /street": "a buyer leaves", "GET /pool": "how many neighbours order together: a number", "POST /pool": "a buyer joins", "GET /try": "their own asks; the store's people see all, by role", "POST /try": "a buyer asks",
     "GET /group-buys": "open group buys", "POST /group-buys": "a buyer starts one", "POST /group-buys/{gid}/join": "a buyer joins", "POST /group-buys/{gid}/leave": "a buyer leaves"}
 OWN_CHECK = {"GET /counter-qr"}      # asks for the owner itself, not through shop_base: the refusal alone counts
 # The last word of the path is no thing of a store: a month, a kind of paper, a report's name.
 CHILDLESS = {"PUT /papers/{paper}/read", "GET /fee-papers/{month}", "GET /reports/{name}"}
 # Doors that answer the same for "nothing there" and "not yours": the very answer.
-EMPTY = {"DELETE /staff/{uid}": '{"ok":true}', "GET /stock/{pid}": "[]", "POST /khata/{buyer}/remind": '{"detail":"Nothing is open for this buyer"}'}
+# offers/share: only LoopVib's own offers are shared, so a store's offer is "Not found" there for its own people too.
+EMPTY = {"POST /offers/{oid}/share": '{"detail":"Not found"}', "DELETE /staff/{uid}": '{"ok":true}', "GET /stock/{pid}": "[]", "POST /khata/{buyer}/remind": '{"detail":"Nothing is open for this buyer"}'}
 BODY: dict[tuple[str, str], dict] = {("POST", "/seating/move"): {"booking": "x1", "tables": ["x1"]}, ("PUT", "/tables"): {"was": "x", "tables": []}}
 FILES = {"POST /supply/files": {"file": ("bill.pdf", b"%PDF-1.4\n%%EOF", "application/pdf")}}
 QUERY = {"month": "2026-12", "area": "IN", "start": "2026-12-28", "amount": 5000, "pin": "560001", "ref": "x", "service": "x", "day": "2026-12-28", "words": "fresh shop"}

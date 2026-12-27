@@ -1,4 +1,5 @@
 import { rowAt } from '../lib/rtl';
+import { usePageWindow } from '../lib/pageWidth';
 import { sayWith } from '../lib/sayWith';
 import { PostExtras } from '../components/PostExtras';
 import { linkInk } from '../lib/linkInk';
@@ -7,6 +8,7 @@ import { PlaceCardPick } from '../components/ProfilePostMore';
 import { VideoOwnerTools } from '../components/VideoMore'; import { ReelList } from '../components/FoundParts';
 import { vfs, vsp } from '../theme/tokens';
 import { useSession } from '../lib/api';
+import { onPost } from '../lib/sync';
 import { PostKeywords } from '../components/KeywordHelp';   // vl10 keyword view for the author (contentKeywords, OFF)
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
 import { AdultMark } from '../components/AdultMark';
@@ -40,7 +42,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
-import { View, Text, ScrollView, Pressable, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions, PanResponder } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, PanResponder } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadError } from '../components/UI';
 import { FieldRow } from '../components/FieldRow';
@@ -85,7 +87,7 @@ export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string; /*
 
 /** Swipeable carousel with page dots. Order = the order the author picked. */
 export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos, sound = false, active = true, onIndex }: { sound?: boolean; active?: boolean; onIndex?: (i: number) => void; items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
-  const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = useWindowDimensions();
+  const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = usePageWindow();
   const width = w || win.width - 40;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(rowAt(e.nativeEvent) / width); if (i !== idx) { setIdx(i); onIndex?.(i); } };
   return (
@@ -127,7 +129,7 @@ function BeforeAfter({ items, h, pic, width, onLayoutW }: { items: any[]; h: num
 }
 
 export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex, onTap, labels, look }: { /** how the small one looks (features.twoWayPhoto) */ look?: any; /** L1157 Now & Then: a word on each photo */ labels?: string[] | null; layout?: DualLayout; onTap?: () => void; items: (Pick<MediaItem, 'url'> & { alt?: string | null })[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
-  const twoWay = useFeature('twoWayPhoto'); const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
+  const twoWay = useFeature('twoWayPhoto'); const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = usePageWindow(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
   const pic = (i: number, pw: number, ph: number) => photos?.[i] ? <EditedMedia uri={mediaUri(items[i].url)!} edit={photos[i]} width={pw} height={ph} /> : <Media uri={mediaUri(items[i].url)} hue={hue ?? 200} lens={lens} city={place?.split(',').pop()?.trim()} h={ph} />;
   if (layout === 'slider') return <BeforeAfter items={items} h={h} pic={pic} width={width} onLayoutW={setW} />;
   if (layout !== 'corner') {   // each photo is a button: the one that was tapped opens, also with a mouse, a keyboard or a screen reader
@@ -158,6 +160,7 @@ function PostDetailScreen({ navigation, route }: any) {
   const load = useCallback(() => { if (given) { setP(given); setBusy(false); return; } setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id, given]);
   usePulled(() => load());
   useEffect(load, [load]);
+  useEffect(() => onPost(id, x => setP(q => (q ? { ...q, ...x } : q))), [id]);      // a like or a comment made here shows here, also when the post isn't in the feed's list
   const about: string | undefined = route?.params?.comment;   // a notification about a comment: the comments open on top of the post
   useEffect(() => { if (about && id) navigation.navigate('Comments', { id, comment: about }); }, [route?.params]);
   // Back from Edit (or anywhere else): the post as it is now, without the loading card. The first focus is the load above.
@@ -235,7 +238,7 @@ function CaptionsCard({ postId }: { postId: string }) {
           <Btn small kind="ghost" iconOnly icon="close" title={$t('app.common.remove', 'Remove')} onPress={() => edit(x => x.filter((_, j) => j !== i))} />
         </FieldRow>))}
       {moves && rows.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }} accessibilityRole="radiogroup" accessibilityLabel={$t('app.screens.PostMedia.cap_look', 'How the words come')}>{['clean', ...MOVING.filter(k => capStyles.includes(k))].map(k => <Chip key={k} active={look === k} label={k === 'clean' ? $t('app.screens.PostMedia.cap_plain', 'Plain') : moveName(k as Moving)} onPress={() => setKind(k)} />)}</View> : null}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => edit(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
         <Btn small icon="check" title={busy ? 'Saving…' : 'Save captions'} disabled={busy} onPress={save} />
       </View>
@@ -359,7 +362,7 @@ export function EditPost({ navigation, route }: any) {
           {askVersion ? null : <Mo motionKey="glow.r72_glow_feed_edit_saved_shimmer" trigger={savedN}><Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={() => save()} style={{ marginTop: S.xl }} /></Mo>}{/* the question takes the button's place: below it, its answers were off the screen */}
           {askVersion ? <Card style={{ marginTop: S.md }}>
             <Text style={T.body} accessibilityLiveRegion="polite">{$t("app.r187.version_notice", "Changing the photos or videos makes a new version of this Drop. Its likes, comments and link stay; people will see “Media updated”. You can see earlier versions later.")}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <Btn small title={$t("app.r187.save_new_version", "Save as a new version")} disabled={busy} onPress={() => save(true)} />
               <Btn small kind="ghost" title={$t("app.r187.keep_editing", "Keep editing")} disabled={busy} onPress={() => setAskVersion(false)} />
             </View>

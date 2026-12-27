@@ -435,6 +435,16 @@
    "description": "The terms of service of LoopVib: who may use it, what you may post, payments, and how an account ends."
   },
   {
+   "path": "/house-rules",
+   "title": "House rules — LoopVib",
+   "description": "What is not allowed on LoopVib, how to report it, and what happens then. The rules are part of the terms of service."
+  },
+  {
+   "path": "/grievance",
+   "title": "Grievance Officer — LoopVib",
+   "description": "How to reach the Grievance Officer of LoopVib with a complaint about content, an account, privacy or a decision."
+  },
+  {
    "path": "/cookies",
    "title": "Cookie policy — LoopVib",
    "description": "LoopVib cookie policy: this website sets no cookies and loads no third-party trackers."

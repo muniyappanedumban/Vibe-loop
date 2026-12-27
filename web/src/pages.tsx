@@ -940,8 +940,8 @@ export function OutreachLeads() {
   const items = q.data?.items; if (!items) return null;
   return <div className="card" data-outreach-leads>
     <h2>RAJI Outreach</h2>
-    {!items.length ? <p className="muted small">Nobody reached yet.</p> : <table className="table"><thead><tr><th>Business</th><th>Sent</th><th>Stage</th></tr></thead>
-      <tbody>{items.map(l => <tr key={l.id}><td>{l.name} <span className="muted">{l.handle}</span></td><td>{new Date(l.sentAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{OUTREACH_STAGE[l.stage] ?? l.stage}</td></tr>)}</tbody></table>}
+    {!items.length ? <p className="muted small">Nobody reached yet.</p> : <div className="table-wrap"><table className="table"><thead><tr><th>Business</th><th>Sent</th><th>Stage</th></tr></thead>
+      <tbody>{items.map(l => <tr key={l.id}><td>{l.name} <span className="muted">{l.handle}</span></td><td>{new Date(l.sentAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{OUTREACH_STAGE[l.stage] ?? l.stage}</td></tr>)}</tbody></table></div>}
   </div>;
 }
 export function Leads() {

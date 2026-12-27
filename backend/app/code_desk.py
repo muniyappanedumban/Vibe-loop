@@ -4,7 +4,7 @@ their sums. Here is what all of them share: one code never stands in two lists, 
 Rule of an offer, beside shop_money.check_offer: perPerson, budget (paise it may give away in all), groups (people_groups keys, any of them), firstOnly, for ("shop" or "lift").
 What was given away is counted from the orders and fees themselves, so a cancelled order gives it back by itself. Lift: never on the fare, only on our fee; the fee's row says offer:<id>:<paise>."""
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from . import coupons as CP, models as M, models_lift as L, models_shop as S, people_groups as G, shop_admin as SA, shop_base as B, shop_money as MO
 from .security import audit
@@ -32,13 +32,44 @@ def _lift_rows(db: Session, ids: list[str], *more) -> list[tuple[str, int]]:
 def given(db: Session, ids: list[str], but: str | None = None) -> dict[str, int]:
     """Paise each offer gave away until now. but: the order being made."""
     if not ids: return {}
-    which = P.quote["offer"]["id"].as_string(); s = select(which, func.sum(P.quote["off"].as_integer() + func.coalesce(P.quote["freeDelivery"].as_integer(), 0))).where(which.in_(ids), P.state.not_in(GONE))
-    if but: s = s.where(P.order_id != but)
-    out = {i: int(n or 0) for i, n in db.execute(s.group_by(which))}
+    out: dict[str, int] = {}
+    for k in ("offer", "offer2"):      # two offers on one part (shopTwoOffers) each carry their own sum
+        which = P.quote[k]["id"].as_string(); s = select(which, func.sum(func.coalesce(P.quote[k]["off"].as_integer(), P.quote["off"].as_integer()) + func.coalesce(P.quote["freeDelivery"].as_integer(), 0))).where(which.in_(ids), P.state.not_in(GONE))
+        if but: s = s.where(P.order_id != but)
+        for i, n in db.execute(s.group_by(which)): out[i] = out.get(i, 0) + int(n or 0)
     for i, n in _lift_rows(db, ids): out[i] = out.get(i, 0) + n
     t = S.ShopBooking; tw = t.data["fee"]["offer"].as_string()      # a store's offer on its booking fee
     for i, n in db.execute(select(tw, func.sum(t.data["fee"]["off"].as_integer())).where(tw.in_(ids), t.state.not_in(("no", "cancelled"))).group_by(tw)): out[i] = out.get(i, 0) + int(n or 0)
     return out
+
+WHY = {"none": "This code doesn't work here", "paused": "This code is not running now", "ended": "This code has ended", "begin": "This code has not begun yet", "other": "This code is for something else, not for the shop", "store": "This code is for another store", "place": "This code doesn't work at this place",
+       "goods": "This code is not for these products or this way of delivery", "hour": "This code doesn't work on this day or at this hour", "who": "This code is not for you", "used": "You have used this code already", "up": "This code is used up", "small": "Buy for ₹{n} more to use this code", "better": "Another offer saves you more, so this code was not used"}
+def why_not(db: Session, uid: str | None, code: str | None, parts: list[dict], where: dict, at: int, kind: str = "shop") -> dict | None:
+    """Why a typed code took nothing off: {why, text}. parts: [{goods, where}] of the order. Said only for a code that is real; a guess hears only that it doesn't work. None: no code was typed."""
+    if not (c := (code or "").strip().upper()): return None
+    from .shop_papers import rupees
+    o = db.scalar(select(S.ShopOffer).where(S.ShopOffer.code == c)); r = (o.rule or {}) if o else {}; sc = {**(r.get("scope") or {}), **({"store": o.store_id} if o and o.store_id else {})}
+    say = lambda k, n=0: {"why": k, "text": WHY[k].replace("{n}", rupees(n))}      # noqa: E731
+    if not o or o.state in ("waiting", "refused"): return say("none")
+    if (r.get("for") or "shop") != kind: return say("other")
+    if o.state == "ended" or (o.until_at and o.until_at <= at): return say("ended")
+    if o.state != "live": return say("paused")
+    if o.from_at > at: return say("begin")
+    if uid and o.id in B.used_up(db, uid, [{**r, "id": o.id, "code": o.code}]): return say("used")
+    if (o.most_uses is not None and o.used >= o.most_uses) or (r.get("budget") and given(db, [o.id]).get(o.id, 0) >= r["budget"]): return say("up")
+    if uid and _outside(db, uid, o, r): return say("who")
+    if r.get("storeBps"): sc["store"] = [i for i in sc.get("store") or [] if ((r.get("said") or {}).get(i) or [False])[0]] or ["nobody"]
+    ps = [p for p in parts if not sc.get("store") or MO.fits({"store": sc["store"]}, p["where"])]
+    if not ps: return say("store")
+    for keys, k in ((("person", "plan", "account"), "who"), (("pin", "city", "state", "zone"), "place"), (("brand", "category", "service", "vehicle"), "goods")):
+        ps = [p for p in ps if MO.fits({x: sc[x] for x in keys if sc.get(x)}, {**where, **p["where"]})]
+        if not ps: return say(k)
+    if not MO.now_is(r, {}, at): return say("hour")
+    most = max(p["goods"] for p in ps)
+    if most < (r.get("leastOrder") or 0): return say("small", r["leastOrder"] - most)
+    return say("better")
+
+def _outside(db: Session, uid: str, o, r: dict) -> bool: return o.id in not_for(db, uid, [{**r, "id": o.id, "code": o.code, "scope": {**(r.get("scope") or {}), **({"store": o.store_id} if o.store_id else {})}}])
 
 def _accounts(db: Session, uid: str) -> list[str]:
     """Every account on the same checked number: "only a first order" is for a person, not for an account."""
@@ -84,6 +115,46 @@ def lift_off(db: Session, u: M.User, service: str, state: str | None, district: 
     return best if best[0] else (0, None)
 
 
+# ---------------------------------------------------------------- an offer that a store pays a part of
+def asked(db: Session, sid: str) -> list[dict]:
+    """LoopVib's shared offers this store was asked about, with its own answer. None is given away in its name before it says yes."""
+    now = M.now_ms(); out = []
+    for o in db.scalars(select(S.ShopOffer).where(S.ShopOffer.store_id.is_(None), S.ShopOffer.state == "live", or_(S.ShopOffer.until_at.is_(None), S.ShopOffer.until_at > now), S.ShopOffer.rule["storeBps"].as_integer() > 0).order_by(S.ShopOffer.at.desc()).limit(500)):
+        if sid in ((o.rule.get("scope") or {}).get("store") or []): out.append({"id": o.id, "name": o.name, "text": o.text, "code": o.code, "from": o.from_at, "until": o.until_at, "rule": {k: o.rule.get(k) for k in ("amount", "bps", "most", "leastOrder") if o.rule.get(k)}, "storeBps": o.rule["storeBps"], "yes": ((o.rule.get("said") or {}).get(sid) or [None])[0]})
+    return out
+
+def shared(db: Session, u: M.User, sid: str, oid: str, yes: bool) -> None:
+    """The store says yes or no to its part. A no counts from the next order; orders that were made keep what they were made with."""
+    o = db.get(S.ShopOffer, oid, with_for_update=True, populate_existing=True)
+    if not o or o.store_id or o.state != "live" or not o.rule.get("storeBps") or sid not in ((o.rule.get("scope") or {}).get("store") or []): raise HTTPException(404, "Not found")
+    o.rule = {**o.rule, "said": {**(o.rule.get("said") or {}), sid: [yes, M.now_ms()]}}; audit(db, u.handle, "shop.offer.share", f"{oid} {sid} {'yes' if yes else 'no'}")
+
+def tell_shared(db: Session, o) -> None:
+    if o.rule.get("storeBps"):
+        for s in db.scalars(select(S.ShopStore).where(S.ShopStore.id.in_(o.rule["scope"]["store"]))): B.tell(db, s.owner_id, "LoopVib asks your store", f"{o.name}: your store gives {o.rule['storeBps'] / 100:g}% of the discount. Say yes or no", "ShopStoreOffers", s.id)
+
+
+# ---------------------------------------------------------------- uses a person should look at. Nothing is blocked by itself
+def signs(db: Session, oid: str) -> list[list]:
+    """What looks strange in the newest 500 orders with this offer, as [what, "", how many or who]. No address and no number is shown."""
+    rows = list(db.execute(select(P.id, P.state, P.store_id, P.seller_id, O.id, O.buyer_id, O.place).join(O, O.id == P.order_id).where((P.quote["offer"]["id"].as_string() == oid) | (P.quote["offer2"]["id"].as_string() == oid)).order_by(P.at.desc()).limit(500)))
+    good = [r for r in rows if r[1] not in GONE and r[5]]; out = []
+    if not rows: return out
+    team = {(s, i) for s, i in db.execute(select(S.ShopStaff.store_id, S.ShopStaff.user_id).where(S.ShopStaff.store_id.in_({r[2] for r in rows})))} | {(r[2], r[3]) for r in rows}
+    if n := len({r[4] for r in good if (r[2], r[5]) in team}): out.append(["Look: orders by people of the same store", "", n])
+    who = {r[5] for r in good}; same = {frozenset(x) for i in list(who)[:200] if len(x := set(_accounts(db, i)) & who) > 1}
+    if same: out.append(["Look: people with several accounts who used it with more than one", "", len(same)])
+    doors: dict = {}
+    for r in good:
+        if (r[6] or {}).get("lat") is not None: doors.setdefault((round(r[6]["lat"], 4), round(r[6]["lng"], 4)), set()).add(r[5])
+    if n := sum(len(x) >= 3 for x in doors.values()): out.append(["Look: doors where three or more people used it", "", n])
+    off: dict = {}
+    for r in rows:
+        if r[1] in GONE and r[5]: off[r[5]] = off.get(r[5], 0) + 1
+    if n := sum(x >= 3 for x in off.values()): out.append(["Look: people who called off three or more orders with it", "", n])
+    return out
+
+
 # ---------------------------------------------------------------- the one desk
 STATE = {"waiting": "Asks for a yes", "live": "Runs", "paused": "Paused", "ended": "Ended", "refused": "No"}
 def _rows(db: Session) -> list[dict]:
@@ -108,8 +179,9 @@ def _codes(db, a, q):
 def _code(db, a, rid):
     r = next((x for x in _rows(db) if x["id"] == rid), None)
     if not r: return None
+    more = signs(db, r["id"][6:]) if r["id"].startswith("offer-") else []; tag = (db.get(S.ShopOffer, r["id"][6:]).rule or {}).get("tag") if r["id"].startswith("offer-") else None
     acts = [{"key": "pause", "name": "Pause"}] if r["state"] == "live" else [{"key": "go", "name": "Go on"}] if r["state"] == "paused" else []
-    return {"title": r["code"] or r["name"], "tags": [STATE[r["state"]], r["for"]], "place": {}, "facts": [["Gives", "", r["gives"]], *([["What it is for", "", r["text"]]] if r["text"] else []), ["Used", "", r["used"]], ["At most", "", r["most"] or "No limit"], ["Given away", "", {"paise": r["given"] or 0}], ["Budget", "", {"paise": r["budget"]} if r["budget"] else "No limit"], ["To end it", "", "Offers" if r["id"].startswith("offer-") else "Finance, Coupons"]], "actions": acts}
+    return {"title": r["code"] or r["name"], "tags": [STATE[r["state"]], r["for"]], "place": {}, "facts": [["Gives", "", r["gives"]], *([["What it is for", "", r["text"]]] if r["text"] else []), ["Used", "", r["used"]], ["At most", "", r["most"] or "No limit"], ["Given away", "", {"paise": r["given"] or 0}], ["Budget", "", {"paise": r["budget"]} if r["budget"] else "No limit"], ["To end it", "", "Offers" if r["id"].startswith("offer-") else "Finance, Coupons"], *([["Partner or campaign", "", tag]] if tag else []), *(more or [["Strange uses", "", "None seen"]])], "actions": acts}
 
 @SA.act("codes")
 def _code_act(db, a, rid, action, reason, v):

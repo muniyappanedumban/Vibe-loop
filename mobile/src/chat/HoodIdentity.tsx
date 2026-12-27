@@ -42,7 +42,7 @@ export function HoodIdentity({ id, admin, show }: { id: string; admin: boolean; 
       {admin ? <CBtn small kind="ghost" title={edit ? $t("app.chat.HoodIdentity.done", "Done") : $t("app.chat.HoodIdentity.edit", "Logo and colour")} onPress={() => setEdit(e => !e)} /> : null}
     </View>
     {admin && edit ? <View style={{ marginTop: S.sm, gap: S.sm }}>
-      <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         <CBtn small title={v.logo ? $t("app.chat.HoodIdentity.change_logo", "Change logo") : $t("app.chat.HoodIdentity.add_logo", "Add a logo")} disabled={busy} onPress={pick} />
         {v.logo ? <CBtn small kind="ghost" title={$t("app.chat.HoodIdentity.remove_logo", "Remove logo")} disabled={busy} onPress={() => save({ logo: null })} /> : null}
       </View>
