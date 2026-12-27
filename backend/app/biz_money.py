@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
@@ -19,7 +19,11 @@ from .kvutil import kv_lock
 from .security import audit, current_user
 
 PARTS = ("bizMorning", "bizGstMonth", "bizKhataNudge", "bizClosing")
-for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("shop", "vibeloop5", "normal", ["shop"]))
+SAY = {"bizMorning": ("Morning of the store", "Orders that wait, credit that is open and yesterday's cash, in one look for the store's own people.", "Who sells"),
+       "bizGstMonth": ("GST of a month", "Taxable amount and GST by rate from delivered orders, as a file for the store's accountant.", "Who sells"),
+       "bizKhataNudge": ("Credit reminder", "A polite note to a buyer with an open credit amount, at most once in 3 days.", "Who sells"),
+       "bizClosing": ("Closing of the day", "The day's sales by way of paying beside the cash that was written, with the gap.", "Who sells")}
+for _k in PARTS: SA.PARTS.setdefault(_k, SAY[_k]); BASE["features"].setdefault(_k, False); META.setdefault(_k, ("shop", "vibeloop5", "normal", ["shop"]))      # in SA.PARTS, or shop_admin.open_at keeps it closed for ever
 router = APIRouter(tags=["biz-money"])
 IST = ZoneInfo("Asia/Kolkata"); DAY = 86_400_000
 DONE = ("delivered", "collected", "done")
