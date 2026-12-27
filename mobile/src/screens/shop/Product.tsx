@@ -20,6 +20,7 @@ import { date, num } from '../../lib/locale';
 import { openLinkSafely } from '../../lib/linkSafety';
 import { pickMedia } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
+import { RateRing } from '../../components/RateRing';
 import { t as $t, useSwitch } from '../../lib/config';
 import { nextStep } from '../../lib/nextStep';
 import { canBuy, isVideo, kmText, notNow, pickCompare, starsText } from '../../shop/rules';
@@ -125,7 +126,7 @@ function Write({ id, own, onDone, onErr }: { id: string; own: Review | null; onD
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { onErr(failed(e)); } finally { setBusy(false); } };
   const add = () => run(async () => { const m = await pickMedia('gallery', 'all'); if (!m) return; const u = await uploadMedia(m.uri, m.mime, m.name); setMedia(x => [...x, { url: u.url, type: m.mime.startsWith('video') ? 'video' as const : 'image' as const }].slice(0, 5)); });
   return <Card style={{ marginBottom: S.md }}><Text style={bold()}>{$t("app.screens.shop.Product.how_was_it", "How was it?")}</Text>
-    <View style={[wrap, gap]}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => setStars(n)} accessibilityRole="button" accessibilityState={{ selected: stars === n }} accessibilityLabel={$t('app.shop.n_stars', '{n} stars').replace('{n}', String(n))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: vfs(28), color: C.violet }}><SkyStars n={n <= stars ? 1 : 0} of={1} size={28} /></Text></Pressable>)}</View>
+    <RateRing value={stars} onPick={setStars}><View style={[wrap, gap]}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => setStars(n)} accessibilityRole="button" accessibilityState={{ selected: stars === n }} accessibilityLabel={$t('app.shop.n_stars', '{n} stars').replace('{n}', String(n))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: vfs(28), color: C.violet }}><SkyStars n={n <= stars ? 1 : 0} of={1} size={28} /></Text></Pressable>)}</View></RateRing>
     <View style={gap}><Choices options={KINDS()} value={kind} onChange={k => { setKind(k); setText(x => x.slice(0, MOST[k])); }} /></View>
     <View style={gap}><Field label={kind === 'full' ? $t('app.shop.w_full', 'Tell it all: good, bad, who it is for') : kind === 'hype' ? $t('app.shop.w_hype', 'Say it in one line') : kind === 'idea' ? $t('app.shop.w_idea', 'What could the shop do better?') : $t('app.shop.w_short', 'A few words')} value={text} onChangeText={setText} multiline={kind !== 'hype'} maxLength={MOST[kind]} /></View>
     {media.length ? <View style={[wrap, { marginBottom: S.sm }]}>{media.map(m => <Chip key={m.url} icon={m.type === 'video' ? 'film' : 'image'} label={m.type === 'video' ? $t('app.shop.drop_video', 'Video, take out') : $t('app.shop.drop_photo', 'Photo, take out')} onPress={() => setMedia(x => x.filter(y => y.url !== m.url))} />)}</View> : null}

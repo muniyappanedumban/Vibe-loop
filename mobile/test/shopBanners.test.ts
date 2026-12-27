@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TONES, bookable, canCancel, canChange, canStop, cut, day, next, tone, without } from '../src/shop/bannerRules';
+import { partOf, TONES, bookable, canCancel, canChange, canStop, cut, day, next, tone, without } from '../src/shop/bannerRules';
 
 const b = (id: string, brand = '') => ({ id, version: 1, title: id, text: '', media: null, cta: null, brand: { id: brand, name: brand }, tone: 'a', moving: false, plays: false, sponsored: true, why: [] }) as any;
 test('a banner stands after every so many products; every product stays, in its order', () => {
@@ -19,3 +19,4 @@ test('a store can stop, cancel or change only when that makes sense, and books o
 });
 test('white words can be read on every colour', () => { const l = (h: string) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }; for (const [k, two] of Object.entries(TONES)) for (const c of two) assert.ok(1.05 / (l(c) + 0.05) >= 4.5, `${k} ${c}`); });
 test('no banner is near an order, the cart, paying, a map or safety', () => { for (const f of ['screens/shop/Buy', 'screens/shop/Orders', 'screens/shop/Product']) assert.ok(!/shop\/Banners/.test(readFileSync(`src/${f}.tsx`, 'utf8')), f); });
+test('Go and the driver’s home belong to lifts, all other pages to the shop', () => { assert.deepEqual((['lift', 'driver', 'store', 'book', 'desk', 'home'] as const).map(partOf), ['lift', 'lift', 'shop', 'shop', 'shop', 'shop']); });

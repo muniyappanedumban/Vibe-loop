@@ -24,6 +24,8 @@ import { DriverBar, EtaPill } from '../lift/compact';
 import { CodeTiles, Dock, SkyTop, TripBar } from '../lift/look';
 import { call } from '../lib/api';
 import { useFiles } from '../components/useFiles';
+import { ShopBanners } from '../shop/Banners';
+import { RateRing } from '../components/RateRing';
 import { t as $t, useFeature, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { clockTime, date, inr } from '../lib/locale';
@@ -59,7 +61,7 @@ export function LiftGo({ navigation }: any) {
   const { d, load, state } = useLoad(async () => { const none = <A,>(p: Promise<A>) => p.catch(() => null); const [home, apps, orders] = await Promise.all([on ? api.home() : null, own ? none(ownApi.list()) : null, tap ? none(call<{ items: OneTapOrder[] }>('GET', '/onetap/orders')) : null]); return { home, apps: (apps?.items ?? []).filter((a: OwnApp) => a.on), orders: (orders?.items ?? []).filter(o => !tapOver(o.state)).slice(0, 5) }; }, [on, own, tap]);
   const go = (r: string, p?: object) => () => navigation.navigate(r, p); const run = d ? [...(d.home?.running ?? [])] : [];
   const title = $t('app.lift.go', 'Go'); if (!on) return <Page title={title}>{off()}<HandyRow sec="move" ids={['fair-cost-of-a-shared-lift', 'meet-half-way', 'will-it-fit', 'rain-clock']} navigation={navigation} /></Page>;
-  return <Page title={title} sub={$t('app.lift.go_sub', 'Everything that brings you or your things somewhere')} onRefresh={load}>{state}<TargetCard /><LiftMeMore />{d ? <>
+  return <Page title={title} sub={$t('app.lift.go_sub', 'Everything that brings you or your things somewhere')} onRefresh={load}>{state}<TargetCard /><LiftMeMore />{d ? <>{run.length || d.orders.length ? null : <ShopBanners page="lift" />}
     {run.length || d.orders.length ? <Card style={{ marginBottom: S.md, paddingVertical: vsp(4) }}>{run.map(o => <Row key={o.id} icon={o.service === 'parcel' ? 'gift' : 'pin'} title={orderTitle(o)} sub={[stateWord(o, $t), o.laterAt ? when(o.laterAt) : ''].filter(Boolean).join(', ')} onPress={go('LiftOrder', { id: o.id })} />)}{d.orders.map(o => <Row key={o.id} icon="bolt" title={d.apps.find(a => (CODE[a.id] ?? a.id) === o.app)?.name ?? o.text ?? $t('app.lift.order', 'Order')} sub={tapState(o.state)} onPress={go('OneTap')} />)}</Card> : null}
     <Card style={{ paddingVertical: vsp(4) }}>{d.home?.services.some(s => s.key !== 'parcel') || d.home?.services.length === 0 ? <Row icon="users" title={$t('app.lift.lifts', 'Lifts')} sub={$t('app.lift.lifts_sub', 'With somebody going your way')} onPress={go('LiftFind')} /> : null}
       {d.home?.services.some(s => s.key === 'parcel') ? <Row icon="gift" title={$t('app.lift.parcel.title', 'Send a parcel')} sub={$t('app.lift.parcel.sub', 'Somebody on the way brings it')} onPress={go('LiftParcel')} /> : null}
@@ -162,7 +164,7 @@ function Stars({ id, name, say }: { id: string; name: string; say: (m: string, k
   type Mine = { mine: { stars: number; words: string } | null }; const url = `/lift/orders/${e(id)}/stars`; const { d, put } = useLoad(() => call<Mine>('GET', url), [id]); const [n, setN] = useState(0); const [words, setWords] = useState(''); const [busy, setBusy] = useState(false);
   if (!d) return null; if (d.mine) return <Card style={gap}><Text style={bold()}>{$t('app.lift.you_gave', 'You gave {n} stars').replace('{n}', String(d.mine.stars))}</Text></Card>;
   const send = async () => { if (busy) return; setBusy(true); try { put(await call<Mine>('POST', url, { stars: n, words: words.trim() })); } catch (x) { say(failed(x), 'err'); } finally { setBusy(false); } };
-  return <Card style={gap}><Text style={bold()}>{$t('app.lift.how_was', 'How was it with {a}?').replace('{a}', name)}</Text><View style={wrap}>{[1, 2, 3, 4, 5].map(i => <Pressable key={i} onPress={() => setN(i)} accessibilityRole="button" accessibilityState={{ selected: n === i }} accessibilityLabel={$t('app.shop.n_stars', '{n} stars').replace('{n}', String(i))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><SkyStars n={i <= n ? 1 : 0} of={1} size={28} /></Pressable>)}</View>
+  return <Card style={gap}><Text style={bold()}>{$t('app.lift.how_was', 'How was it with {a}?').replace('{a}', name)}</Text><RateRing value={n} onPick={setN}><View style={wrap}>{[1, 2, 3, 4, 5].map(i => <Pressable key={i} onPress={() => setN(i)} accessibilityRole="button" accessibilityState={{ selected: n === i }} accessibilityLabel={$t('app.shop.n_stars', '{n} stars').replace('{n}', String(i))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><SkyStars n={i <= n ? 1 : 0} of={1} size={28} /></Pressable>)}</View></RateRing>
     {n ? <><Field label={$t('app.lift.words', 'A few words, if you want')} value={words} onChangeText={setWords} maxLength={500} multiline /><Text style={T.small}>{$t('app.lift.words_note', 'Only our team reads the words. The driver sees the stars of all people together.')}</Text><Btn small style={gap} title={$t('app.lift.send_stars', 'Send')} disabled={busy} onPress={send} /></> : null}</Card>;
 }
 

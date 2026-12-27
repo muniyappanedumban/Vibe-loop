@@ -120,7 +120,7 @@ def alerts(db: Session) -> int:
         d = district_at(db, p["lat"], p["lng"])
         if _n(db, "liveTellBuyers", district=d) != 1: continue
         free = free_near(db, p["lat"], p["lng"], 5, uid)
-        if not free or not near(p["lat"], p["lng"], 5, u, db)["items"] or not _may(db, uid, "buyer", most(d=d)): continue
+        if not free or not near(p["lat"], p["lng"], 5, cuisine="", q="", u=u, db=db)["items"] or not _may(db, uid, "buyer", most(d=d)): continue
         db.delete(r); k = len(free); B.tell(db, uid, "Quick is ready again", f"{k} {'delivery person is' if k == 1 else 'delivery people are'} free near your address", "ShopHome", ""); db.commit(); n += 1
     for key in list(db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.endswith(f":{h}")).limit(2000))):
         a, b, _ = (int(x) for x in key.split(":")); lat, lng = (a + .5) * .02, (b + .5) * .02; k = people(db, lat, lng)
@@ -152,7 +152,7 @@ def live(lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Que
     _need(db, u); again = _n(db, "liveAgainS")
     if lat is None or lng is None: a = C.point(_look(db, u)[1]); lat, lng = a.get("lat"), a.get("lng")
     if lat is None or lng is None: return {"map": None, "stores": [], "drivers": [], "free": None, "times": [], "again": again, "tell": _asked(db, u.id)}
-    stores = near(lat, lng, km, u, db)["items"]; district = district_at(db, lat, lng); show = _n(db, "liveDrivers", district=district) == 1; free = free_near(db, lat, lng, km, u.id) if show else []
+    stores = near(lat, lng, km, cuisine="", q="", u=u, db=db)["items"]; district = district_at(db, lat, lng); show = _n(db, "liveDrivers", district=district) == 1; free = free_near(db, lat, lng, km, u.id) if show else []
     out = {"map": map_tiles(db), "stores": [{**s, "minutes": store_minutes(db, s["id"])} for s in stores], "drivers": free[:60], "free": len(free) if show else None, "times": times(db, district), "again": again, "tell": _asked(db, u.id)}
     looked(db, u.id, lat, lng, not stores or show and not free); db.commit(); return out
 

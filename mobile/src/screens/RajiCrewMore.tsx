@@ -4,7 +4,7 @@ import { rupees as rs, dateTime } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Chip, Field, LoadState, Row } from '../components/UI';
-import { Card, Text } from './rjiKit';
+import { Card, Text, Head } from './rjiKit';
 import { T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
@@ -16,7 +16,7 @@ type Kit = { f: any; k: { accent: string; ink: string; soft: string }; busy: boo
 const tr = (k: string, d: string) => $t(`app.screens.RajiCrew.${k}`, d);
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const H = ({ k, t }: { k: Kit['k']; t: string }) => <Text style={[T.tiny, { color: k.soft }]}>{t}</Text>;
+const H = ({ k, t }: { k: Kit['k']; t: string }) => <Head soft={k.soft}>{t}</Head>;
 const said = (steps: any[]) => steps.map(r => r.do === 'research' ? (r.result?.items ?? []).map((x: any) => x.name).join(', ') : r.do === 'shop' ? (r.result ?? []).map((x: any) => x.brand || x.store).join(', ') : r.do === 'remind' ? r.result?.text : (r.result ?? r.note)).filter(Boolean).join(' · ');
 
 /** Which extra tabs are on: [id, label]. */

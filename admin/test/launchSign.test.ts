@@ -8,4 +8,4 @@ test('both lists open with 50 and can be read to the end', () => {
   for (const s of [desk, all]) { assert.match(s, /const PAGE = 50;/); assert.doesNotMatch(s, /\? 300 : 12/); }
   assert.match(desk, /setMore\(more \+ PAGE\)/); assert.match(all, /n: limit \+ PAGE/);
 });
-test('turning many on or off touches only the rows on the screen', () => { assert.match(all, /const bulk = [^\n]*for \(const r of seen\)/); assert.match(all, /const clear = [^\n]*for \(const r of seen\)/); });
+test('turning many on or off touches only the rows on the screen', () => { assert.match(all, /const bulk = [^\n]*for \(const r of these\)/); assert.match(all, /const clear = [^\n]*for \(const r of these\)/); assert.match(all, /picked = seen\.filter[^\n]*these = picked\.length \? picked : seen\.filter\(free\)/); });

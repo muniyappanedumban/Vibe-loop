@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { inParts, oneByOne, outcome } from '../src/bulkRun.ts';
+import { errorFile, inParts, oneByOne, outcome } from '../src/bulkRun.ts';
 
 const src = new URL('../src/', import.meta.url), text = (f: string) => readFileSync(new URL(f, src), 'utf8');
 test('UX 50: one that is refused does not stop the others, and says why', async () => {
@@ -19,4 +19,7 @@ test('UX 50: every page that changes many things at once shows the list first', 
   for (const f of ['App.tsx', 'pages/AccountLife.tsx', 'pages/SwitchDesk.tsx', 'pages/LaunchControl.tsx', 'pages/NewFilters.tsx', 'pages/WorkPricing.tsx', 'pages/TravelLines.tsx']) assert.equal(text(f).split('<BulkPanel ').length, 2, f);
   const pages = ['App.tsx', ...readdirSync(new URL('pages/', src)).filter(f => f.endsWith('.tsx')).map(f => 'pages/' + f)];
   for (const f of pages) { const s = text(f); if (/['"`]\/admin\/[^'"`]*\/bulk['"`]/.test(s)) assert.match(s, /<BulkPanel /, f); assert.doesNotMatch(s, /for \(const (?!\[)\w+ of [^)]*\) *\{? *(?:try \{ *)?await api\(/, `${f}: a loop of saves goes through oneByOne`); }
+});
+test('the file of what failed: names in quotes, and no cell runs as a formula', () => {
+  assert.equal(errorFile([{ name: '=SUM(A1) "x"', id: 'a', reason: 'Gone' }]), '\ufeff"Name","ID","Why it was not changed"\r\n"\'=SUM(A1) ""x""","a","Gone"\r\n');
 });

@@ -221,6 +221,10 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
     # read by vibeloop1, 27 Dec: each asks shop_base.store_of first (days: anyone of the store; pickups: "orders"; the ones that write: "manager", with the row locked)
     "shop_days.py:days /shop/stores/{sid}/days", "shop_days.py:drop_day /shop/stores/{sid}/days/{rid}", "shop_days.py:put_day /shop/stores/{sid}/days",
+    # vibeloop14, 27 Dec: shop_base.store_of with the "owner" role first
+    "shop_checks.py:get_contact /shop/stores/{sid}/contact", "shop_checks.py:put_contact /shop/stores/{sid}/contact",
+    # test stores: shop_trial._store asks first: the store's own orders role, or a named tester, and only while the test runs; the list shows only those stores
+    "shop_trial.py:one /shop/trials/{sid}", "shop_trial.py:order /shop/trials/{sid}/orders", "shop_trial.py:step /shop/trials/{sid}/orders/{oid}/{step}", "shop_trial.py:trials /shop/trials",
     "shop_pickup.py:pickups /shop/stores/{sid}/pickups", "shop_pickup.py:put_hours /shop/stores/{sid}/pickup-hours",
 ]
 
@@ -247,6 +251,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "step_down.py:by_hand /admin/step-down/level", "step_down.py:look /admin/step-down", "step_down.py:put /admin/step-down",
         "post_tools.py:put_wa /me/wa-button",      # WhatsApp button (vibeloop4, 26 Dec): only the person's own short link (links_more.make_short); reaches no business
         "enterprise_campaigns.py:check /ent/campaigns/check",      # Enterprise (vibeloop4): WRITE asks the company role campaigns.write; it only checks, writes nothing
+        "shop_finding.py:choose /shop/stores/{sid}/cuisines", "shop_finding.py:mine /shop/stores/{sid}/cuisines",      # what a store cooks (vibeloop13, 27 Dec): store_of asks the store's own role "manager"; test_shop_finding tries it as a stranger (404)
         "shop_flash.py:get_flash /shop/stores/{sid}/products/{pid}/flash", "shop_flash.py:set_flash /shop/stores/{sid}/products/{pid}/flash",      # flash sale (vibeloop6): store_of / _may_sell ask the store's own role, _own the product
         "rji_zero.py:ask /raji/ask",      # RAJI 1.0 (vibeloop6, 26 Dec): "why was my ad refused" (raji_ads.why_refused) asks the role for campaigns.read and reads only the person's own business
         "raji_hush.py:hush_find /rji/hush/find",      # RAJI in Hush (vibeloop10): reaches businesses only through search_all finders, each with its own rule

@@ -1,10 +1,10 @@
 import { sayWith } from '../../lib/sayWith';
 import { rupees } from '../../lib/locale';
-import { offsetMinutes, offsetText } from '../../lib/utcOffset';
+import { isAwake, offsetMinutes, offsetText } from '../../lib/utcOffset';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { SessionsLink } from '../LoopSessions';
 import { Ev } from '../../lib/motionEvent';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 9 (Hush · chat tools): Confession Box, Time Zone Board, Read-Later Shelf, Study Sprint, Shared Budget, Vote to Pin.
@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { C, S, T } from '../../theme/tokens';
+import { C, S, T, vfs } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, Bar } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
 import { ago } from '../../lib/util';
@@ -91,7 +91,15 @@ type TzP = { user: U; city: string; offsetMin: number; wake: number; sleep: numb
 type Tz = { people: TzP[]; overlapUtcHours: number[]; missing: number };
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fmtOff = (m: number) => `UTC${m < 0 ? '−' : '+'}${hhmm(Math.abs(m))}`;
+/** LoopVib look: one card for each person, dark while it is night for them. The words say it too, not only the colour. */
+function ZoneCard({ p }: { p: Tz['people'][number] }) {
+  const up = isAwake(p.localMinute, p.wake, p.sleep), ink = up ? C.ink : '#FFFFFF', soft = up ? C.inkSoft : '#CBD6F5';
+  return <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: C.line, backgroundColor: up ? C.surface : '#0A0F1E' }}>
+    <View style={{ flex: 1 }}><Text style={{ color: ink, fontSize: vfs(17), fontWeight: '600' }}>{p.city}</Text><Text style={{ color: soft, fontSize: vfs(14) }}>{`${p.user?.name ?? '—'}, ${up ? $t('app.screens.extras.B9.awake', 'awake') : $t('app.screens.extras.B9.asleep', 'asleep')}`}</Text><Text style={{ color: soft, fontSize: vfs(13) }}>{`${fmtOff(p.offsetMin)} · ${p.wake}:00–${p.sleep}:00`}</Text></View>
+    <Text style={{ color: ink, fontSize: vfs(26), fontWeight: '800' }}>{hhmm(p.localMinute)}</Text></View>;
+}
 function TimeZoneBoardScreen({ route }: any) {
+  const loop = useSwitch('loopLook');
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload, setD] = useLoad<Tz>(c ? `/addons/b9/convs/${c}/timezones` : null);
   const [city, setCity] = useState(''); const [off, setOff] = useState(offsetText(-new Date().getTimezoneOffset())); const offMin = offsetMinutes(off);
@@ -103,7 +111,7 @@ function TimeZoneBoardScreen({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B9.time_zone_board", "Time Zone Board")} sub={$t("app.screens.extras.B9.everyone_s_clock_and_when_you_re_all_awa", "Everyone's clock, and when you're all awake")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="TimeZoneBoard" id="right-now" index={0} title={$t("app.screens.extras.B9.right_now", "Right now")}>{!d.people.length ? <Empty text="Nobody has shared a city yet — be first." /> : <Card>{d.people.map(p =>
+      <CollapsibleSection screen="TimeZoneBoard" id="right-now" index={0} title={$t("app.screens.extras.B9.right_now", "Right now")}>{!d.people.length ? <Empty text="Nobody has shared a city yet — be first." /> : loop ? <View style={{ gap: 8 }}>{d.people.map(p => <ZoneCard key={p.user?.id ?? p.city} p={p} />)}</View> : <Card>{d.people.map(p =>
         <Ev key={p.user?.id} motionKey="hush.r72_hush_extras_zone_clock_hands" kind="pop"><Row icon="globe" title={`${p.user?.name ?? '—'} · ${p.city}`} sub={`${fmtOff(p.offsetMin)} · awake ${p.wake}:00–${p.sleep}:00`} right={<Text style={T.h2}>{hhmm(p.localMinute)}</Text>} /></Ev>)}</Card>}
         {d.missing ? <Text style={[T.tiny, { marginTop: 6 }]}>{count(d.missing, $t("app.screens.extras.B9.member_one", "member"), $t("app.screens.extras.B9.member_other", "members"))} {$t("app.screens.extras.B9.haven_t_shared_yet", "haven't shared yet")}</Text> : null}</CollapsibleSection>
       <CollapsibleSection screen="TimeZoneBoard" id="good-overlap-your-time" index={1} title={$t("app.screens.extras.B9.good_overlap_your_time", "Good overlap (your time)")}>{!d.people.length ? null : !d.overlapUtcHours.length ? <Empty text="No hour suits everyone — try shifting wake/sleep hours." /> :

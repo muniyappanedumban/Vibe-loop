@@ -37,6 +37,10 @@ export const ALL_DAY = sameDays(DAYS, '00:00', '24:00');
 export const bodyOf = (s: Partial<MyStore>): Partial<MyStore> => ({ name: s.name?.trim(), kind: s.kind, ...(s.about?.trim() ? { about: s.about.trim() } : {}), ...(s.logo ? { logo: s.logo } : {}), ...(s.address?.trim() ? { address: s.address.trim() } : {}), ...(s.pin ? { pin: s.pin } : {}),
   ...(s.lat != null ? { lat: s.lat, lng: s.lng } : {}), hours: hourLines(s.hours ?? {}).length ? s.hours : ALL_DAY, services: s.services ?? [], orderWays: s.orderWays ?? ['loopvib'], ...(s.siteUrl ? { siteUrl: s.siteUrl } : {}), ...(s.appUrl ? { appUrl: s.appUrl } : {}),
   selfDelivery: !!s.selfDelivery, ...(s.quickKm ? { quickKm: s.quickKm } : {}), ...(s.parentId ? { parentId: s.parentId } : {}) });
+/** What the contact of a store still needs (shopContact, OFF). */
+export const contactLacks = (c: { name: string; phone: string; email: string }): string[] => [...(c.name.trim().length < 2 ? ['name'] : []), ...(!/^[6-9]\d{9}$/.test(c.phone) ? ['phone'] : []), ...(c.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email) ? ['email'] : [])];
+/** The server asks once more when a price moves a lot (priceJump, OFF): what it says about it, or null for any other answer. */
+export const jumpOf = (e: any): { name: string; was: number; now: number; percent: number } | null => (e?.status === 409 && e?.body?.detail?.code === 'price_jump' ? e.body.detail : null);
 export const working = (s: MyStore): boolean => s.state === 'open' || s.state === 'paused';
 export const sees = (role: string, page: 'orders' | 'products' | 'stock' | 'money' | 'people' | 'settings' | 'offers' | 'kitchen' | 'visits'): boolean => role === 'owner' || (role === 'manager' && page !== 'people') ||
   ({ orders: ['orders', 'help', 'accounts'], products: ['products'], stock: ['stock', 'products', 'orders'], money: ['accounts'], people: [], settings: [], offers: ['products', 'accounts'], kitchen: ['orders', 'products'], visits: ['orders'] } as Record<string, string[]>)[page].includes(role);

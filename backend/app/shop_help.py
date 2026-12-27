@@ -80,7 +80,7 @@ def wish(t: str) -> dict:
 
 def find(db: Session, u: M.User, t: str) -> dict:
     from .routes_shop import search
-    w = wish(t); ask = lambda q, reach="": search(q=q, kind="", sort="best", min=None, max=w["max"], reach=reach, shop="", store="", km=None, stock=True, stars=None, cursor="", limit=4, u=u, db=db)["items"]  # noqa: E731
+    w = wish(t); ask = lambda q, reach="": search(q=q, kind="", sort="best", min=None, max=w["max"], reach=reach, shop="", store="", km=None, stock=True, stars=None, cursor="", limit=4, cuisine="", u=u, db=db)["items"]  # noqa: E731
     if not w["q"] and w["max"] is None: return {}
     reach = {0: "today", 1: "tomorrow"}.get(w["days"], "week" if w["days"] else ""); got = ask(w["q"], reach); late = False; less = False; ws = w["q"].split()
     if not got and reach: got = ask(w["q"]); late = bool(got)

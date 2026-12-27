@@ -15,7 +15,7 @@ import { MoModal } from '../lib/motion';
 import { C, S, T } from '../theme/tokens';
 import { ProductMore } from './ProductMore';
 import { keep } from './storeApi';
-import { Frame, Off, Pic, Wait, failed, hasPage, photosUp, useLoad, useStore, wrap, goTo, guidesFirst } from './storeKit';
+import { Frame, Off, Pic, Wait, failed, hasPage, photosUp, useLoad, useStore, wrap, goTo, guidesFirst, sureOf } from './storeKit';
 import { ITEM_WORD, bodyOfItem, draft, draftOf, fromPaise, join, lacks, newKey, soldOut, split, toCount, toPaise, type Draft } from './storeRules';
 import type { Ask, Item, ItemState, ListRow, Size } from './storeTypes';
 
@@ -103,8 +103,8 @@ export function ShopStoreProduct({ navigation, route }: any) {
   const save = (state?: 'draft' | 'live' | 'hidden') => run(async () => { if (!d || !p) return; const no = lacks(d, asks); if (no.length && state !== 'draft' && state !== 'hidden') { setTried(true); show($t(K + 'still', 'Still needed: {list}').replace('{list}', no.map(say).join(', ')), 'err'); return; }
     if (sz.some(s => !s.name.trim() || toPaise(s.price) === undefined || toCount(s.stock) === undefined)) { show($t(K + 'size_bad', 'Give each size a name, a price and a number.'), 'err'); return; }
     const sure = p.state !== 'live' || (d.name.trim() === p.name && d.kindId === p.kindId && d.pictures.join() === p.pictures.join()) || await confirm({ title: $t(K + 'again_t', 'It is checked again'), message: $t(K + 'again_m', 'A new name, photo or kind is looked at first. Until then people do not see this product.'), ok: $t(K + 'again_ok', 'Save') }); if (!sure) return;
-    let x = await keep.edit(id, p.id, { ...bodyOfItem(d, false), ...(state ? { state } : {}) });
-    if (sizesChanged) x = await keep.sizes(id, p.id, sz.map(s => ({ ...(s.id ? { id: s.id } : {}), name: s.name.trim(), price: toPaise(s.price) ?? null, ...(toCount(s.stock) != null && s.stock !== String(p.variants.find(v => v.id === s.id)?.stock ?? '') ? { stock: toCount(s.stock)! } : {}), picture: s.picture })) as Partial<Size>[]);
+    let x = await sureOf(yes => keep.edit(id, p.id, { ...bodyOfItem(d, false), ...(state ? { state } : {}), ...(yes ? { sure: true } : {}) })); if (!x) return;
+    if (sizesChanged) { const y = await sureOf(yes => keep.sizes(id, p.id, sz.map(s => ({ ...(s.id ? { id: s.id } : {}), name: s.name.trim(), price: toPaise(s.price) ?? null, ...(toCount(s.stock) != null && s.stock !== String(p.variants.find(v => v.id === s.id)?.stock ?? '') ? { stock: toCount(s.stock)! } : {}), picture: s.picture })) as Partial<Size>[], yes)); if (!y) { setP(x); return; } x = y; }
     take(x); setTried(false); show(x.state === 'waiting' ? $t(K + 'saved_wait', 'Saved. It is being checked.') : $t(K + 'saved', 'Saved')); });
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreProducts" store={store} title={p?.name ?? $t(K + 'product', 'Product')} sub={p ? [IW(p.state), p.sold ? $t(K + 'n_sold', '{n} sold').replace('{n}', String(p.sold)) : ''].filter(Boolean).join(', ') : undefined}><Wait v={p} err={err} load={load} />
     {p?.reason ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{IW(p.state)}</Text><Text style={T.body}>{p.reason}</Text></Card> : null}
