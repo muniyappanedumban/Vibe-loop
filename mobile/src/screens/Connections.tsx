@@ -37,9 +37,9 @@ function ConnectionsFull({ navigation }: any) {
   const act = (p: Promise<any>, ok: string) => { setBusy(true); setMsg(null); p.then(() => { setMsg(ok); load(); }).catch((e: any) => setMsg(e?.message ?? 'Not done')).finally(() => setBusy(false)); };
   const shown = TABS.filter(t => t.key !== 'nearby' || f?.nearby === true).filter(t => t.key !== 'contacts' || f?.contactMatch === true);
   const person = (x: any): P => x.from ?? x.to ?? x.user ?? x;
-  const row = (x: any) => { const p = person(x); return <Card key={x.id ?? p.id} style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
+  const row = (x: any) => { const p = person(x); return <Card key={x.id ?? p.id} style={{ marginBottom: S.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm }}>
     <Avatar name={p.name} hue={p.hue ?? 260} size={40} />
-    <View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{p.name}</Text><Text style={T.small}>{p.handle}</Text></View>
+    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140 }}><Text style={[T.body, { fontWeight: '700' }]}>{p.name}</Text><Text style={T.small}>{p.handle}</Text></View>
     {tab === 'requests' ? <><Btn small title={$t("app.screens.Connections.accept", "Accept")} disabled={busy} onPress={() => act(call('POST', `/friends/requests/${x.id}/accept`), $t("app.screens.Connections.now_friends", "You're friends now"))} />
       <Btn small kind="ghost" title={$t("app.screens.Connections.decline", "Decline")} disabled={busy} onPress={() => act(call('POST', `/friends/requests/${x.id}/decline`), $t("app.screens.Connections.declined", "Declined"))} /></> : null}
     {tab === 'sent' ? <Btn small kind="ghost" title={$t("app.screens.Connections.cancel", "Cancel request")} disabled={busy} onPress={() => act(call('POST', `/me/friend-requests/${x.id}/cancel`), $t("app.screens.Connections.cancelled", "Request cancelled"))} /> : null}

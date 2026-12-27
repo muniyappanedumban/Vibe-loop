@@ -157,7 +157,7 @@ function StatusViewInner({ navigation, route }: any) {
         </View>
         {v.text && v.kind !== 'text' ? <Text style={{ color: CC.ink, fontSize: vfs(16), lineHeight: 22 }}>{v.text}</Text> : null}
         <MoodSong key={v.id} id={v.id} song={(v as any).song} mine={mine} onChange={song => setGot({ ...v, song } as any)} />
-        {kind === 'video' && same.length > 1 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><CBtn small kind="ghost" disabled={at <= 0} title={$t("app.chat.screens.Mood.previous", "Previous")} onPress={() => go(-1)} /><CBtn small kind="ghost" disabled={at >= same.length - 1} title={$t("app.chat.screens.Mood.next", "Next")} onPress={() => go(1)} /></View> : null}
+        {kind === 'video' && same.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}><CBtn small kind="ghost" disabled={at <= 0} title={$t("app.chat.screens.Mood.previous", "Previous")} onPress={() => go(-1)} /><CBtn small kind="ghost" disabled={at >= same.length - 1} title={$t("app.chat.screens.Mood.next", "Next")} onPress={() => go(1)} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
           {mine ? <Pressable onPress={() => { loadViews(); setSheet('views'); }} accessibilityRole="button" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, flexShrink: 1 }}><ChatIcon name="eye" size={20} color={CC.ink} fill="transparent" /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: vfs(15), flexShrink: 1 }}>{seen}</Text></Pressable> : <View />}
           <Text style={[ct.small, { color: CC.inkSoft }]}>{ends}</Text></View>

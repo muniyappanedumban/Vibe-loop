@@ -48,7 +48,7 @@ export function CreatorHubCards({ navigation }: { navigation: any }) {
     {failed.length ? <Card style={{ marginBottom: S.sm }}>
       <Text style={T.h3}>{failed.length === 1 ? $t("app.screens.CreatorHubCards.one_failed", "1 post didn't go out") : $t("app.screens.CreatorHubCards.n_failed", "{n} posts didn't go out").replace('{n}', String(failed.length))}</Text>
       <Text style={T.small} numberOfLines={2}>{failed[0].label}{failed[0].error ? ` · ${failed[0].error}` : ''}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}><Btn small title={$t("app.screens.CreatorHubCards.send_again", "Send again")} onPress={() => failed.forEach(f => retry(f.id))} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><Btn small title={$t("app.screens.CreatorHubCards.send_again", "Send again")} onPress={() => failed.forEach(f => retry(f.id))} />
         <Btn small kind="ghost" title={$t("app.screens.CreatorHubCards.see_them", "See them")} onPress={() => navigation.navigate('Outbox')} /></View>
     </Card> : null}
     {work.err ? <Oops said={$t("app.screens.CreatorHubCards.work_err", "Your brand work didn't load.")} again={work.load} /> : due.length ? <Card style={{ marginBottom: S.sm }}>

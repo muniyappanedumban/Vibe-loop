@@ -105,7 +105,7 @@ function NewPost({ module, side, o, busy, run, done, close }: { module: string; 
     {side === 'hush' ? <Field label={$t(K + 'share', 'Share with')} value={f.share} onChangeText={set('share')} placeholder="@name, @name" autoCapitalize="none" maxLength={1000} />
       : f.kind === 'papers' ? <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'no_papers', 'Documents can’t have a photo. It would show somebody’s details.')}</Text> : o.photos ? <Btn small kind="ghost" icon="camera" title={f.photo ? $t(K + 'photo_change', 'Change photo') : $t(K + 'photo_add', 'Add a photo (optional)')} disabled={busy} onPress={photo} style={{ marginBottom: S.md }} /> : null}
     {f.photo && side === 'glow' && f.kind !== 'papers' ? <Photo url={f.photo} label={f.title} /> : null}
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
       <Btn small title={$t(K + 'post', 'Post')} disabled={busy || f.title.trim().length < 3 || (vote ? answers.length < 2 : f.area.trim().length < 2) || (sells && !Number(f.price)) || (side === 'hush' && !f.share.trim())} onPress={save} />
       <Btn small kind="ghost" title={$t(K + 'close_form', 'Close')} onPress={close} /></View>
   </Card>;
@@ -120,7 +120,7 @@ function Discussion({ id, open, navigation }: { id: string; open: boolean; navig
   return <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'discussion', 'Discussion')}</Text>
     {err ? <Failed err={err} retry={load} /> : !d ? <ListLoading /> : d.map(x => <View key={x.id} style={{ marginBottom: 12 }}>
       <Text style={T.small}>{x.user.name} ({x.user.handle})</Text><Text style={T.body}>{x.text}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
         {x.canDelete ? <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => run(() => call('DELETE', `/loop-posts/comments/${x.id}`))} /> : null}
         {x.mine ? null : <Btn small kind="ghost" title={$t(K + 'report', 'Report')} icon="flag" onPress={() => navigation.navigate('SpeakUp', { target: { type: 'loop_talk', id: x.id } })} />}</View></View>)}
     {d && !d.length ? <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'quiet', 'Nobody has said anything yet.')}</Text> : null}

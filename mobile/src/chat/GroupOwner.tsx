@@ -26,7 +26,7 @@ export function OfferCard({ offer, owner, members, act, busy }: { offer?: OwnerO
 export function HandOver({ members, act, busy }: { members: Person[]; act: Act; busy: boolean }) {
   const [sure, setSure] = useState<string | null>(null);
   return <>{members.map(m => <CRow key={m.id} title={m.name} right={sure === m.id
-    ? <View style={{ flexDirection: 'row', gap: 6 }}><CBtn small kind="coral" disabled={busy} title={$t("app.chat.GroupOwner.sure", "Yes, hand over")} onPress={() => { setSure(null); act('owner', { uid: m.id }, r => r?.pending ? $t("app.chat.GroupOwner.sent", "They were asked. You stay the owner until they accept.") : `${m.name.split(' ')[0]} ${$t("app.chat.GroupOwner.owns", "owns the group now")}`); }} />
+    ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CBtn small kind="coral" disabled={busy} title={$t("app.chat.GroupOwner.sure", "Yes, hand over")} onPress={() => { setSure(null); act('owner', { uid: m.id }, r => r?.pending ? $t("app.chat.GroupOwner.sent", "They were asked. You stay the owner until they accept.") : `${m.name.split(' ')[0]} ${$t("app.chat.GroupOwner.owns", "owns the group now")}`); }} />
       <CBtn small kind="ghost" title={$t("app.chat.GroupOwner.keep", "Cancel")} onPress={() => setSure(null)} /></View>
     : <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.screens.GroupInfo.make_owner", "Make owner")} onPress={() => setSure(m.id)} />} />)}</>;
 }

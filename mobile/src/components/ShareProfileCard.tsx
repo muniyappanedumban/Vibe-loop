@@ -23,7 +23,7 @@ export function ShareProfileCard({ name, handle, onDone, onForward }: { name: st
       <View style={{ padding: S.sm, backgroundColor: C.white, borderRadius: 12 }}><QRCode value={link} size={160} /></View>
       <MotionArt slot="admin.card_frames" motionKey="admin.card_frames" kind="fade" style={{ width: '100%', height: 64 }} />
       <Text style={T.small} selectable>{link.replace(/^https?:\/\//, '')}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         <Btn small icon="send" title={$t("app.components.ShareProfileCard.share", "Share")} onPress={() => Share.share({ message: shareMessage(name, link) }).catch(() => {})} />
         <Btn small kind="ghost" icon="copy" title={$t("app.components.ShareProfileCard.copy_link", "Copy link")} onPress={() => Clipboard.setStringAsync(link).then(() => onDone?.($t("app.components.ShareProfileCard.link_copied", "Link copied"))).catch(() => {})} />
       </View>

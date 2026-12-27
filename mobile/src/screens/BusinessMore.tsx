@@ -71,8 +71,8 @@ export function BusinessReviews() {
       {r.text ? <Text style={[T.body, { marginTop: S.xs }]}>{r.text}</Text> : null}
       {r.reply ? <View style={{ marginTop: S.sm, paddingLeft: S.sm, borderLeftWidth: 2, borderLeftColor: C.violet }}><Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'your_answer', 'Your answer')}</Text><Text style={T.body}>{r.reply.text}</Text></View> : null}
       {open === r.id ? <><Field label={$t(K + 'answer', 'Answer in public')} value={text} onChangeText={setText} multiline maxLength={600} />
-        <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy || !text.trim()} onPress={() => answer(r.id, text.trim())} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setOpen(null)} /></View></>
-        : <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}><Btn small kind="ghost" title={r.reply ? $t(K + 'change', 'Change answer') : $t(K + 'answer_btn', 'Answer')} onPress={() => { setOpen(r.id); setText(r.reply?.text ?? ''); }} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy || !text.trim()} onPress={() => answer(r.id, text.trim())} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setOpen(null)} /></View></>
+        : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><Btn small kind="ghost" title={r.reply ? $t(K + 'change', 'Change answer') : $t(K + 'answer_btn', 'Answer')} onPress={() => { setOpen(r.id); setText(r.reply?.text ?? ''); }} />
           {r.reply ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove answer')} disabled={busy} onPress={() => answer(r.id, '')} /> : null}</View>}
     </Card>) : <Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'no_reviews', 'No reviews yet.')}</Text>}
   </Screen>{toast}</View>;

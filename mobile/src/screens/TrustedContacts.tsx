@@ -26,7 +26,7 @@ export function TrustedContacts({ navigation }: any) {
       <LoadState loading={(!mine || !friends) && !err} err={err} onRetry={load} />
       <AskRajiBtn about={$t('app.screens.TrustedContacts.raji', 'How do trusted contacts and the safe word work?')} />
       {asks.map(a => <View key={a.rid} style={{ gap: 8 }}><Text style={T.body}>{$t('app.screens.TrustedContacts.ask', 'Support asks: is @{h} really your friend trying to get back into their account? Only answer if you are sure.').replace('{h}', a.handle ?? '')}</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ink" title={$t('app.screens.TrustedContacts.yes', 'Yes, it is them')} onPress={() => answer(a.rid, true)} /><Btn small kind="ghost" title={$t('app.screens.TrustedContacts.no', "I'm not sure")} onPress={() => answer(a.rid, false)} /></View></View>)}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small kind="ink" title={$t('app.screens.TrustedContacts.yes', 'Yes, it is them')} onPress={() => answer(a.rid, true)} /><Btn small kind="ghost" title={$t('app.screens.TrustedContacts.no', "I'm not sure")} onPress={() => answer(a.rid, false)} /></View></View>)}
       <Text style={T.body}>{$t('app.screens.TrustedContacts.how', 'Pick up to {n} friends. If you ever lose your account, support can ask them to confirm it is you. They never see your messages or your password.').replace('{n}', String(most))}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{mine && friends?.map(f => { const on = mine.includes(f.id); return <Chip key={f.id} label={f.name || f.handle || f.id} active={on}
         onPress={() => save(on ? mine.filter(x => x !== f.id) : mine.length >= most ? mine : [...mine, f.id])} />; })}</View>

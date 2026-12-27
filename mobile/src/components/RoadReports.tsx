@@ -24,7 +24,7 @@ export function RoadReports({ side, at, onGo }: { side: string; at: At; onGo: (a
       : <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'none', "No reports within 25 km. That doesn't mean every road is clear.")}</Text>}
     {add ? <View style={{ marginTop: S.sm }}><Text style={T.small}>{$t(K + 'where', "Move the map so its middle is on the road, then choose what is wrong. Don't do this while driving.")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{d.kinds.map(k => <Chip key={k.key} label={$t(K + 'k_' + k.key, k.name)} active={kind === k.key} onPress={() => setKind(k.key)} />)}</View>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}><Btn small title={$t(K + 'send', "Send report")} disabled={!kind || busy} onPress={send} /><Btn small kind="ghost" title={$t(K + 'cancel', "Cancel")} onPress={() => { setAdd(false); setKind(''); }} /></View></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn small title={$t(K + 'send', "Send report")} disabled={!kind || busy} onPress={send} /><Btn small kind="ghost" title={$t(K + 'cancel', "Cancel")} onPress={() => { setAdd(false); setKind(''); }} /></View></View>
       : <Btn small kind="ghost" icon="flag" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'add', "Report a road problem")} onPress={() => setAdd(true)} />}
   </Card>{toast}</>;
 }

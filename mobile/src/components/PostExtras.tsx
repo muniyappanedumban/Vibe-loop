@@ -26,7 +26,7 @@ export function PostExtras({ post }: { post: any }) {
       <Text style={T.small}>{$t(K + 'caps', 'Caption in more languages. Each person sees their own.')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{LANGS.map(([k, n]) => <Chip key={k} label={n} active={lang === k} onPress={() => setLang(k)} />)}</View>
       <Field value={caps[lang] ?? ''} onChangeText={v => setCaps(c => ({ ...c, [lang]: v }))} multiline placeholder={$t(K + 'cap_hint', 'Write the caption, or let RAJI draft it')} />
-      <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small kind="ghost" title={$t(K + 'draft', 'RAJI draft')} onPress={draft} /><Btn small title={$t(K + 'save', 'Save captions')} onPress={() => put({ captions: caps }, $t(K + 'saved', 'Saved'))} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="ghost" title={$t(K + 'draft', 'RAJI draft')} onPress={draft} /><Btn small title={$t(K + 'save', 'Save captions')} onPress={() => put({ captions: caps }, $t(K + 'saved', 'Saved'))} /></View>
     </View> : null}
     {baOn && two ? <ToggleRow label={$t(K + 'ba', 'Show as before and after')} value={post.layout === 'beforeAfter'} onChange={v => put({ layout: v ? 'beforeAfter' : null }, $t(K + 'saved', 'Saved'))} /> : null}
     {frOn ? (fest ? <ToggleRow label={$t(K + 'frame', 'Festival frame: {name}').replace('{name}', fest.name)} value={!!post.frame} onChange={v => put({ frame: v }, $t(K + 'saved', 'Saved'))} />

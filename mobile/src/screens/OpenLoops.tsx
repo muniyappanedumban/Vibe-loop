@@ -27,7 +27,7 @@ export function OpenLoops({ navigation }: any) {
       <Text style={T.h3}>{x.title}</Text><Text style={[T.small, { marginVertical: S.sm }]}>{[x.owner, x.theme, count(x.room, $t("app.screens.OpenLoops.place_left_one", "place left"), $t("app.screens.OpenLoops.place_left_other", "places left"))].filter(Boolean).join(' · ')}</Text>
       {sent.includes(x.id) ? <Text style={T.small}>{$t("app.screens.OpenLoops.sent", "Request sent. The creator decides.")}</Text>
         : ask === x.id ? <View><Field label={$t("app.screens.OpenLoops.note", "Note to the creator (optional)")} value={note} onChangeText={setNote} maxLength={200} multiline />
-          <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.screens.OpenLoops.send", "Send request")} disabled={busy} onPress={() => send(x.id)} /><Btn small kind="ghost" title={$t("app.screens.OpenLoops.cancel", "Cancel")} onPress={() => setAsk(null)} /></View></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t("app.screens.OpenLoops.send", "Send request")} disabled={busy} onPress={() => send(x.id)} /><Btn small kind="ghost" title={$t("app.screens.OpenLoops.cancel", "Cancel")} onPress={() => setAsk(null)} /></View></View>
         : <Btn small kind="ghost" title={$t("app.screens.OpenLoops.ask", "Ask to join")} onPress={() => { setAsk(x.id); setNote(''); }} />}</Card>)}
     {!items.length ? <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? (theme.trim() ? $t("app.screens.OpenLoops.none_theme", "No open Loops with this theme.") : $t("app.screens.OpenLoops.none", "No Loops take new members right now.")) : null} /> : null}
   </Screen>{toast}</View>;

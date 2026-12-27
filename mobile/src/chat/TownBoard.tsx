@@ -35,7 +35,7 @@ export function TownBoardCard({ tid, role, show }: { tid: string; role: string |
         <React.Fragment key={b.id}><View style={{ marginBottom: S.sm }}>
           {editing === b.id ? (
             <View style={{ gap: S.xs }}><CInput value={editText} onChangeText={setEditText} />
-              <View style={{ flexDirection: 'row', gap: S.sm }}><CBtn small title={$t('app.chat.TownBoard.save', 'Save')} onPress={() => act(call('PATCH', `/towns/${tid}/board/posts/${b.id}`, { text: editText.trim() }).then(() => setEditing(null)))} /><CBtn small kind="ghost" title={$t('app.chat.TownBoard.cancel', 'Cancel')} onPress={() => setEditing(null)} /></View></View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={$t('app.chat.TownBoard.save', 'Save')} onPress={() => act(call('PATCH', `/towns/${tid}/board/posts/${b.id}`, { text: editText.trim() }).then(() => setEditing(null)))} /><CBtn small kind="ghost" title={$t('app.chat.TownBoard.cancel', 'Cancel')} onPress={() => setEditing(null)} /></View></View>
           ) : b.product && b.text === b.product.title && !b.pinned ? null : <Text style={{ fontWeight: '600', color: CC.ink }}>{b.pinned ? `${$t('app.chat.TownBoard.pinned', 'Pinned')} · ` : '• '}{b.text}</Text>}
           {b.product && editing !== b.id ? <HoodProductCard p={b.product} onTake={() => act(call('DELETE', `/towns/${tid}/board/products/${b.id}`))} /> : null}
           <Text style={ct.small}>{when(b.at)}{b.editedAt ? ` · ${$t('app.chat.TownBoard.edited', 'edited')}` : ''}</Text>

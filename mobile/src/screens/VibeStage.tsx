@@ -33,7 +33,7 @@ export function VibeStage() {
     {on && d && !ed ? <>
       {d.shows.map(s => <Card key={s.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{s.title}</Text>
         <Text style={T.small}>{s.scenes.map((c, i) => `${i + 1}. ${c.title}`).join(' · ')}</Text>
-        <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}><Btn small kind="ghost" title={$t('app.screens.VibeStage.edit', 'Edit')} onPress={() => setEd(s)} /><Btn small kind="ghost" title={$t('app.screens.VibeStage.delete', 'Delete')} disabled={busy} onPress={() => drop(s)} /></View></Card>)}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><Btn small kind="ghost" title={$t('app.screens.VibeStage.edit', 'Edit')} onPress={() => setEd(s)} /><Btn small kind="ghost" title={$t('app.screens.VibeStage.delete', 'Delete')} disabled={busy} onPress={() => drop(s)} /></View></Card>)}
       {d.shows.length < d.maxShows ? <Btn title={$t('app.screens.VibeStage.new', 'New running order')} onPress={() => setEd({ id: newId(d.shows.map(s => s.id)), title: '', scenes: [{ id: 's1', kind: 'talk', title: '', note: '', options: [] }] })} /> : null}
     </> : null}
     {on && d && ed ? <>
@@ -53,7 +53,7 @@ export function VibeStage() {
           {i < ed.scenes.length - 1 ? <Btn small kind="ghost" title={$t('app.screens.VibeStage.down', 'Move down')} onPress={() => setEd({ ...ed, scenes: move(ed.scenes, i, 1) })} /> : null}
           {ed.scenes.length > 1 ? <Btn small kind="ghost" title={$t('app.screens.VibeStage.remove', 'Remove')} onPress={() => setEd({ ...ed, scenes: tidy(ed.scenes.filter(x => x.id !== s.id)) })} /> : null}</View></Card>)}
       {ed.scenes.length < d.maxScenes ? <Btn kind="ghost" title={$t('app.screens.VibeStage.add_scene', 'Add a scene')} onPress={() => setEd({ ...ed, scenes: [...ed.scenes, { id: newId(ed.scenes.map(x => x.id)), kind: 'talk', title: '', note: '', options: [] }] })} /> : null}
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><Btn title={$t('app.screens.VibeStage.save', 'Save')} disabled={busy} onPress={keep} /><Btn kind="ghost" title={$t('app.screens.VibeStage.cancel', 'Cancel')} onPress={() => setEd(null)} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}><Btn title={$t('app.screens.VibeStage.save', 'Save')} disabled={busy} onPress={keep} /><Btn kind="ghost" title={$t('app.screens.VibeStage.cancel', 'Cancel')} onPress={() => setEd(null)} /></View>
     </> : null}
     {toast}
   </Screen>;
@@ -78,7 +78,7 @@ export function StageCard({ id, host, show }: { id: string; host: boolean; show:
     {host ? <>
       {n.note ? <Text style={[T.body, { marginTop: S.sm }]}>{n.note}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{(n.order ?? []).map((o, i) => <Chip key={o.id} label={`${i + 1}. ${o.title}`} active={o.id === sc.id} onPress={o.id === sc.id ? undefined : () => run('/next', { sceneId: o.id, was: sc.id })} />)}</View>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
         {!n.last ? <Btn small title={sc.kind === 'choose' ? $t('app.screens.VibeStage.go_choice', 'Go to the viewers’ choice') : $t('app.screens.VibeStage.next', 'Next scene')} disabled={busy} onPress={() => run('/next', { was: sc.id })} /> : null}
         <Btn small kind="ghost" title={$t('app.screens.VibeStage.close', 'Close the stage')} disabled={busy} onPress={() => run('/end')} /></View></> : null}
   </Card>;

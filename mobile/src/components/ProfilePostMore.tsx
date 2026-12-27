@@ -43,7 +43,7 @@ export function ProfileMore({ handle, mine, show }: { handle: string; mine?: boo
     </Card> : null}
     {on.gb && d.guestbook ? <Card style={gap}><Text style={T.h3}>{$t(K + 'guestbook', 'Guestbook')}</Text>
       {!d.guestbook.length ? <Text style={T.small}>{$t(K + 'gb_none', 'No notes yet.')}</Text> : d.guestbook.map(g => <Row key={g.id} icon="star" title={'@' + g.by} sub={g.text + (g.ok ? '' : ` · ${$t(K + 'waiting', 'waiting for you')}`)}
-        right={mine ? <View style={{ flexDirection: 'row', gap: 6 }}>{!g.ok ? <Btn small title={$t(K + 'approve', 'Show')} onPress={() => decide('guestbook', g.id, { ok: true })} /> : null}<Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => decide('guestbook', g.id, { remove: true })} /></View> : undefined} />)}
+        right={mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{!g.ok ? <Btn small title={$t(K + 'approve', 'Show')} onPress={() => decide('guestbook', g.id, { ok: true })} /> : null}<Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => decide('guestbook', g.id, { remove: true })} /></View> : undefined} />)}
       {!mine ? <><Field label={$t(K + 'leave_note', 'Leave a note (one a day)')} value={note} onChangeText={setNote} maxLength={120} />
         <Btn small kind="ghost" title={$t(K + 'send', 'Send')} disabled={!note.trim()} style={{ alignSelf: 'flex-start' }} onPress={() => { run(call('POST', `/people/${encodeURIComponent(handle)}/guestbook`, { text: note.trim() }), $t(K + 'gb_sent', 'Sent. It shows once they approve it.')); setNote(''); }} /></> : null}
     </Card> : null}

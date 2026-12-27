@@ -35,7 +35,7 @@ export function BizKit() {
     {card ? <><Text style={T.h3}>{$t(K + 'card', 'Visiting card')}</Text>
       <Text style={T.small}>{[card.name, card.phone, card.address].filter(Boolean).join(' · ')}</Text>
       {qr ? <View style={{ alignItems: 'center', padding: S.md, backgroundColor: '#fff' }}><QRCode value={card.link} size={160} /></View> : null}
-      <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         <Btn small kind="ghost" title={qr ? $t(K + 'hide_qr', 'Hide QR code') : $t(K + 'show_qr', 'Show QR code')} onPress={() => setQr(!qr)} />
         <Btn small kind="ghost" title={$t(K + 'share', 'Share card')} onPress={() => send([card.name, card.phone, card.address, card.link].filter(Boolean).join('\n'))} /></View></> : null}
   </Card>;

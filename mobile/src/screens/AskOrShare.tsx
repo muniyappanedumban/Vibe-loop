@@ -21,7 +21,7 @@ export function AskOrShare({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={mode === 'question' ? 'Ask a question' : 'Share a link'} sub={mode === 'question' ? 'Answers come in as comments — pin the best one' : 'People see the site name and open it outside LoopVib'} />
-      {both ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+      {both ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         <Chip label={$t("app.screens.AskOrShare.question", "Question")} active={mode === 'question'} onPress={() => setMode('question')} />
         <Chip label={$t("app.screens.AskOrShare.link", "Link")} active={mode === 'link'} onPress={() => setMode('link')} />
       </View> : null}

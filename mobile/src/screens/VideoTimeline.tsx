@@ -45,7 +45,7 @@ export function VideoTimeline({ route, navigation }: any) {
   return <Screen><View testID="video-timeline">
     <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} sub={`${Math.round(h.now.duration)} s · ${mode === 'hush' ? 'Hush: private, your own media only' : 'Glow'} · tap an item to edit`} /></Fx>
     {opened ? <>
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.undo", "Undo")} disabled={!h.past.length} onPress={() => setH(undo(h))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.redo", "Redo")} disabled={!h.future.length} onPress={() => setH(redo(h))} /></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.undo", "Undo")} disabled={!h.past.length} onPress={() => setH(undo(h))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.redo", "Redo")} disabled={!h.future.length} onPress={() => setH(redo(h))} /></View>
     <ScrollView horizontal testID="video-timeline-board" style={{ marginBottom: S.md }}><View>
       <View style={{ flexDirection: 'row', marginLeft: 92 }}>{Array.from({ length: Math.ceil(h.now.duration / 5) + 1 }, (_, i) => <Text key={i} style={{ width: 5 * SEC, fontSize: vfs(10), color: C.inkSoft }}>{i * 5}s</Text>)}</View>
       {rowsFor(h.now).map(t => <View key={t} style={{ flexDirection: 'row', alignItems: 'center', height: 36 }}>
@@ -78,7 +78,7 @@ export function VideoTimeline({ route, navigation }: any) {
     {said ? <Text style={[T.small, { marginTop: S.xs }]}>{said}</Text> : null}
     </> : null}
     {id ? <TimelineSync id={id} h={h} setH={setH} ask={ask} onOpen={onOpen} onTeaser={url => navigation?.navigate('NewPost', { fromTeaser: { url } })} /> : mode === 'glow' ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.VideoTimeline.try_out", "This page is for trying out and isn't kept. To put cuts, captions and music on your video, post it, then open Edit post, Timeline.")}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_srt", "Subtitles (SRT)")} onPress={() => setOut(toSrt(cues()))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_vtt", "Subtitles (VTT)")} onPress={() => setOut(toVtt(cues()))} /></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_srt", "Subtitles (SRT)")} onPress={() => setOut(toSrt(cues()))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_vtt", "Subtitles (VTT)")} onPress={() => setOut(toVtt(cues()))} /></View>
     {out != null ? <Ev motionKey="both.r132_screen_filters_captions_enter" kind="rise" style={{ marginTop: S.sm }}>{!out ? <EmptyArt k="both.r132_screen_filters_captions_empty_art" icon="film" /> : null}<Text selectable style={[T.small, { fontFamily: 'monospace' }]}>{out || 'No captions yet.'}</Text>{out ? <Btn small kind="ghost" title={$t("app.screens.VideoTimeline.share_subtitle_file_text", "Share subtitle file text")} onPress={() => Share.share({ message: out }).catch(() => {})} /> : null}</Ev> : null}
   </View></Screen>;
 }

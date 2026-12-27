@@ -291,7 +291,7 @@ function GroupReports({ id, count }: { id: string; count: number }) {
         <View key={r.id} style={{ paddingVertical: vsp(6) }}>
           <Text style={ct.small}>{r.reason.replace('_', ' ')}{r.count > 1 ? ` · ${r.count} reports` : ''}</Text>
           <Text style={{ color: CC.ink }} numberOfLines={3}>{r.message?.deleted ? 'Already removed' : r.message?.text ?? $t('app.chat.screens.GroupInfo.message_no_longer_available', 'Message no longer available')}</Text>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}><CChip label={$t("app.chat.screens.GroupInfo.remove_message", "Remove message")} onPress={() => resolve(r.id, 'remove')} /><CChip label={$t("app.chat.screens.GroupInfo.keep", "Keep")} onPress={() => resolve(r.id, 'dismiss')} /></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}><CChip label={$t("app.chat.screens.GroupInfo.remove_message", "Remove message")} onPress={() => resolve(r.id, 'remove')} /><CChip label={$t("app.chat.screens.GroupInfo.keep", "Keep")} onPress={() => resolve(r.id, 'dismiss')} /></View>
         </View>))}
     </CCard>
   );
@@ -310,7 +310,7 @@ export function GroupWelcome({ id, pinned, onOpenInfo }: { id: string; pinned: n
       {g.purpose ? <Text style={[ct.small, { marginTop: 4 }]}>{g.purpose}</Text> : null}
       {g.rules ? <><Text style={[ct.small, { fontWeight: '700', marginTop: 8 }]}>{$t("app.chat.screens.GroupInfo.house_rules", "House rules")}</Text><Text style={ct.small}>{g.rules}</Text></> : null}
       {pinned ? <Text style={[ct.small, { marginTop: 8 }]}>{many(pinned, $t('app.chat.screens.GroupInfo.n_pinned_1', '{n} pinned message. Tap the pin in the chat to read it.'), $t('app.chat.screens.GroupInfo.n_pinned', '{n} pinned messages. Tap the pin in the chat to read them.'))}</Text> : null}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><CBtn small title={$t("app.chat.screens.GroupInfo.got_it", "Got it")} onPress={done} /><CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.group_info", "Group info")} onPress={onOpenInfo} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}><CBtn small title={$t("app.chat.screens.GroupInfo.got_it", "Got it")} onPress={done} /><CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.group_info", "Group info")} onPress={onOpenInfo} /></View>
     </CCard>
   );
 }

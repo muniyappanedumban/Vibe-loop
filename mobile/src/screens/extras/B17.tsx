@@ -109,7 +109,7 @@ export function SilentCheck({ navigation }: any) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
               {d.friends.map(f => f && <Chip key={f.id} label={f.name} active={editHelpers.includes(f.id)} onPress={() => toggleHelper(f.id)} />)}
             </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
               <Btn small title={$t("app.screens.extras.B17.save_helpers", "Save helpers")} disabled={busy || editHelpers.length > d.maxHelpers}
                 onPress={() => act('PUT', '/addons/b17/silent/helpers', { ids: editHelpers }, 'Helpers saved').then(r => { if (r) setEditHelpers(null); })} />
               <Btn small kind="ghost" title={$t("app.screens.extras.B17.cancel", "Cancel")} onPress={() => setEditHelpers(null)} />
@@ -144,7 +144,7 @@ function SharedNotesPadScreen({ route }: any) {
         <Ev motionKey="hush.r72_hush_messages_collab_cursor_fade" kind="rise" trigger={pad.version}><Text style={T.small}>{pad.editedBy ? `Last edited by ${pad.editedBy.name}${pad.editedAt ? ` · ${ago(pad.editedAt)}` : ''} · v${pad.version}` : 'Nobody has written here yet.'}</Text></Ev>
         <Field value={draft} onChangeText={t => { setDraft(t); setDirty(true); }} multiline maxLength={pad.maxChars} placeholder={$t("app.screens.extras.B17.packing_list_addresses_ideas", "Packing list, addresses, ideas…")} style={{ height: 220, marginTop: 8 }} />
         <Text style={T.tiny}>{draft.length}/{pad.maxChars}{dirty ? ' · unsaved changes' : ''}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
           <Btn small title={busy ? 'Saving…' : 'Save'} icon="check" disabled={busy || !dirty} onPress={save} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B17.discard", "Discard")} disabled={busy || !dirty} onPress={() => { setDraft(pad.text); setDirty(false); }} />
         </View>
@@ -218,7 +218,7 @@ function PollOfPlansScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B17.where_optional", "Where (optional)")} value={place} onChangeText={setPlace} maxLength={120} placeholder={$t("app.screens.extras.B17.aarav_s_place", "Aarav’s place")} />
       {slots.map((s, i) => <Field key={i} label={`Option ${i + 1} (DD-MM-YYYY HH:MM)`} value={s} autoCapitalize="none" placeholder="24-12-2026 19:00"
         onChangeText={t => setSlots(slots.map((x, j) => j === i ? t : x))} />)}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {slots.length < 4 ? <Btn small kind="ghost" title={$t("app.screens.extras.B17.add_a_time", "Add a time")} icon="plus" onPress={() => setSlots([...slots, ''])} /> : null}
         {slots.length > 2 ? <Btn small kind="ghost" title={$t("app.screens.extras.B17.remove_last", "Remove last")} onPress={() => setSlots(slots.slice(0, -1))} /> : null}
       </View>
