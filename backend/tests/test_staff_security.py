@@ -110,7 +110,7 @@ def test_a_zone_limit_covers_people_lists_and_reports_without_naming_a_zone(clie
     """Before, a limit counted only when the request itself said ?zone=; opening a person or a list ignored it."""
     h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
     with SessionLocal() as db:
-        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).limit(2).all(); a.state, b.state = "TN", "KA"; near, far = a.id, b.id
+        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).order_by(M.User.id).limit(2).all(); a.state, b.state = "TN", "KA"; near, far = a.id, b.id
         ra, rb, rc = M.Report(reporter_id=uid, target=near, reason="x"), M.Report(reporter_id=uid, target=far, reason="x"), M.Report(reporter_id=uid, target="somewhere", reason="x")
         db.add_all([ra, rb, rc]); db.flush(); ids = [ra.id, rb.id, rc.id]
         db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
@@ -129,7 +129,7 @@ def test_a_zone_limit_covers_records_and_people_named_in_the_body(client, admin)
     """Money, tickets, appeals and privacy requests name a record, not a person: the record's owner counts."""
     h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
     with SessionLocal() as db:
-        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).limit(2).all(); a.state, b.state = "TN", "KA"; near, far = a.id, b.id
+        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).order_by(M.User.id).limit(2).all(); a.state, b.state = "TN", "KA"; near, far = a.id, b.id
         made = {}
         for who in (near, far):
             o = M.Order(user_id=who, kind="tip", ref_id="z", amount=100, currency="INR", provider="razorpay"); t = M.Ticket(code=f"Z{who[-8:]}"[:12], reporter_id=who, category="other")
@@ -191,7 +191,7 @@ def test_a_zone_limit_covers_the_lists_too(client, admin):
     from app.db import Base
     h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
     with SessionLocal() as db:
-        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).limit(2).all(); a.state, b.state = "TN", "KA"; a.name, b.name = "Zonetest Near", "Zonetest Far"; near, far = a.id, b.id
+        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).order_by(M.User.id).limit(2).all(); a.state, b.state = "TN", "KA"; a.name, b.name = "Zonetest Near", "Zonetest Far"; near, far = a.id, b.id
         for w in (near, far):
             db.add_all([M.Order(id=f"or_z{w}", user_id=w, kind="tip", ref_id="z", amount=100, currency="INR", provider="razorpay"), M.Ticket(id=f"ti_z{w}", code=f"Y{w[-8:]}"[:12], reporter_id=w, category="other"),
                         M.Appeal(id=f"ap_z{w}", user_id=w, kind="ban"), M.PrivacyRequest(id=f"pr_z{w}", user_id=w, kind="access"), M.Payout(id=f"po_z{w}", creator_id=w, amount=1, token_id="z")])
