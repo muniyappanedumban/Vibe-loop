@@ -60,11 +60,12 @@ def _later(items: list, hdr: dict, uid: str | None = None, data: dict | None = N
     except _q.Full: log.warning("push receipts: queue full, receipt skipped")
 
 def _receipt_loop():
+    q = RECEIPT_QUEUE      # its own for good: two threads on one queue could take each other's work
     while True:
-        jobs = [RECEIPT_QUEUE.get()]      # the same delay for all, so first in is first due
+        jobs = [q.get()]      # the same delay for all, so first in is first due
         try:
             time.sleep(max(0, jobs[0][0] - time.monotonic())); n = len(jobs[0][1])
-            while n < RECEIPT_IDS and RECEIPT_QUEUE.queue and RECEIPT_QUEUE.queue[0][0] <= time.monotonic(): jobs.append(RECEIPT_QUEUE.get_nowait()); n += len(jobs[-1][1])      # this thread is the only one that takes
+            while n < RECEIPT_IDS and q.queue and q.queue[0][0] <= time.monotonic(): jobs.append(q.get_nowait()); n += len(jobs[-1][1])      # this thread is the only one that takes
             got = _ask_receipts([tid for j in jobs for _, tid, _ in j[1]], jobs[-1][2])
         except Exception as e: log.warning("push receipts failed (%s)", type(e).__name__); continue
         for _, items, hdr, uid, data in jobs:
