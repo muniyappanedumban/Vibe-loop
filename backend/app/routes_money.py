@@ -70,13 +70,14 @@ def plan_json(db, p: M.Plan, country: str, u: M.User | None = None, mt: dict | N
     from .plan_extras import meta, area_price
     from .plan_slots import names
     from .routes_subs import FEATURE_KEYS, plan_features
+    from .tax_rules import rate_for
     from . import gst
     pr = price_for(db, p.prices or {}, country); mt = mt if mt is not None else meta(db, p.id)
     if u is not None: pr = area_price(db, u, p.id, pr, mt)
-    g = gst.settings(db) if gst.on(db) else None
+    bps = rate_for(db, "subscription") if gst.on(db) else None
     return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": pr, "demo": p.demo, **mt,
             "autoRenew": False, "features": (fs := plan_features(db, p.id)), "included": names(fs), "locked": names(k for k in FEATURE_KEYS if k not in fs),
-            "gst": {"included": True, "rateBps": g.get("rateBps") or g.get("rate")} if g else None}       # R54: shown before purchase
+            "gst": {"included": True, "rateBps": bps} if bps is not None else None}       # R54: shown before purchase
 
 def order_json(o: M.Order, staff: bool = False) -> dict:
     """ONE LIST 684: a person's own view never names the payment gateway (one checkout); staff views do."""
@@ -333,7 +334,8 @@ def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business
     ms = {p.id: _meta(db, p.id) for p in ps}                                                  # one read of each plan's extras
     out = [plan_json(db, p, c, u, ms[p.id]) for p in ps if offered(db, u, p.id, ms[p.id])]   # where-am-I is asked once per request
     from . import gst
-    if gst.on(db) and (bps := gst.settings(db)["rateBps"]):      # the GST that is inside the price, said before paying
+    from .tax_rules import rate_for
+    if gst.on(db) and (bps := rate_for(db, "subscription")):      # the GST that is inside the price, said before paying
         for x in out:
             if x.get("price"): x["price"] = {**x["price"], "gstIncluded": gst.split_inclusive(x["price"]["amount"], bps)[1], "gstPercent": bps / 100}
     from .business_plans import listed

@@ -25,7 +25,7 @@ def test_the_rate_of_a_kind_counts_and_a_refund_takes_the_same_back(client, admi
     from app.ledger import record_refund
     monkeypatch.setitem(BASE["features"], "taxRules", True); u, c = _me(client, riya), "u1"
     with SessionLocal() as db:
-        kv_put(db, "money", "gst", {**gst.DEFAULTS, "enabled": True, "gstin": "33ABCDE1234F1Z5"}); kv_put(db, "money", "tax_rules", {"rateBps": {kind: 500}}); db.flush()
+        kv_put(db, "money", "gst", {**gst.DEFAULTS, "rateBps": 1800, "enabled": True, "gstin": "33ABCDE1234F1Z5"}); kv_put(db, "money", "tax_rules", {"rateBps": {kind: 500}}); db.flush()
         from sqlalchemy import select
         from app import journal, ledger
         o = M.Order(user_id=u, kind=kind, ref_id="r1", creator_id=c, amount=100_000, currency="INR", provider="razorpay", note="", status="paid", paid_at=M.now_ms()); db.add(o)

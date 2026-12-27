@@ -10,7 +10,7 @@ import { ruleForm, ruleOf, ruleProblem, type Rule, type RuleForm } from '../payo
 import { codeWord } from '../plainWords';
 import { RuleFields, TaxHanded } from './PayoutTax';
 
-type Gst = { enabled: boolean; on: boolean; gstin: string; stateCode: string; rateBps: number; legalName: string; gstLegalName: string; address: string };
+type Gst = { enabled: boolean; on: boolean; gstin: string; stateCode: string; rateBps: number | null; noRate?: string[]; legalName: string; gstLegalName: string; address: string };
 type Sum = { gross: number; taxable: number; cgst: number; sgst: number; igst: number; count: number };
 type Report = { shopTax?: number; totals: Sum; bySource: Record<string, Sum>; byPlaceOfSupply: Record<string, Sum> };
 type Inv = { id: string; number: string; kind: string; month: string; gross: number; taxable: number; tax: number; taxInvoice: boolean; buyerGstin: string; at: number };
@@ -25,14 +25,15 @@ function Details() {
   const save = async (g: Gst) => {
     const x = { ...g, ...edit }; const gstin = x.gstin.trim().toUpperCase(); setBusy(true); setMsg('');
     try {
-      await api('/admin/gst/settings', { method: 'PUT', body: { enabled: x.enabled, gstin, stateCode: gstin ? gstin.slice(0, 2) : x.stateCode, rateBps: edit.rate === undefined ? g.rateBps : Math.round(Number(edit.rate) * 100), legalName: x.legalName, gstLegalName: x.gstLegalName.trim(), address: x.address } });
+      await api('/admin/gst/settings', { method: 'PUT', body: { enabled: x.enabled, gstin, stateCode: gstin ? gstin.slice(0, 2) : x.stateCode, rateBps: edit.rate === undefined ? g.rateBps : edit.rate.trim() === '' ? null : Math.round(Number(edit.rate) * 100), legalName: x.legalName, gstLegalName: x.gstLegalName.trim(), address: x.address } });
       setEdit({}); setMsg('Saved successfully.'); r.reload();
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   return <Gate rs={[r]}>{() => {
-    const g = r.data!; const x = { ...g, ...edit }; const rate = edit.rate ?? String(g.rateBps / 100); const n = Number(rate);
-    const bad = (x.gstin.trim() !== '' && !/^\d{2}[A-Z0-9]{13}$/i.test(x.gstin.trim())) || rate.trim() === '' || !(n >= 0 && n <= 40) || x.gstLegalName.trim().length < 2;
+    const g = r.data!; const x = { ...g, ...edit }; const rate = edit.rate ?? (g.rateBps === null ? '' : String(g.rateBps / 100)); const n = Number(rate);
+    const bad = (x.gstin.trim() !== '' && !/^\d{2}[A-Z0-9]{13}$/i.test(x.gstin.trim())) || !(n >= 0 && n <= 40) || x.gstLegalName.trim().length < 2;
     return <Card title="GST details" extra={<Pill tone={g.on ? 'mint' : 'amber'}>{g.on ? 'GST is charged' : 'GST is off'}</Pill>}>
+      {g.on && g.noRate?.length ? <p className="note" role="alert">No GST rate is set for: {g.noRate.join(', ')}. These are sold without a GST line. Type the rate here, or one for each kind under Tax rules.</p> : null}
       <div className="fgrid">
         <label><small>GSTIN</small><input maxLength={15} value={x.gstin} onChange={e => setEdit({ ...edit, gstin: e.target.value })} /></label>
         <label><small>Rate in %</small><input type="number" min={0} max={40} step={0.5} value={rate} onChange={e => setEdit({ ...edit, rate: e.target.value })} /></label>

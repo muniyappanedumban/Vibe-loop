@@ -36,11 +36,27 @@ def get(db: Session) -> dict:
 
 
 def rate_for(db: Session, category: str | None) -> int | None:
-    """The GST rate finance set for this kind (basis points), or None: then the one rate of the GST settings counts. Confirm each with the CA."""
+    """The one reader of our GST rate, before paying and in the books (basis points): the dated change in force, else finance's rate for this kind, else the one rate of the GST settings.
+    None: no rate is set, so there is no GST line; no_rate() tells finance. Confirm each with the CA."""
     from . import money_next
     if (x := money_next.scheduled_rate(db, category)) is not None: return x     # dated change already in force (taxSchedule, OFF)
-    if not category or not on(db): return None
-    v = (get(db).get("rateBps") or {}).get(category); return int(v) if v is not None else None
+    v = (get(db).get("rateBps") or {}).get(category) if category and on(db) else None
+    if v is None:
+        from . import gst
+        v = gst.settings(db)["rateBps"]
+    return int(v) if v is not None else None
+
+
+def no_rate(db: Session) -> list[str]:
+    """GST is on and these kinds of payment have no rate: they are sold without a GST line until finance sets one. Said on the GST page."""
+    from . import gst
+    return [n for k, n in names().items() if rate_for(db, k) is None] if gst.on(db) else []
+
+
+FEE_OF = {"lift_person": "lift_fee", "lift_driver": "lift_fee", "lift_open": "lift_fee", "banner": "shop_banner", "home_fee": "booking", "home_advance": "booking"}
+def fee_kind(rule_kind: str) -> str:
+    """Which kind of payment a fee rule of the shop's table belongs to."""
+    return FEE_OF.get(rule_kind, "shop_fee")
 
 
 def names() -> dict:
@@ -55,7 +71,7 @@ def sac_for(db: Session, category: str) -> str | None:
 
 def shown(db: Session) -> dict:
     from .realtime import feature
-    return {**get(db), "categories": list(CATEGORIES), "names": names(), "payoutOn": feature(db, None, "payoutTax") is True}
+    return {**get(db), "categories": list(CATEGORIES), "names": names(), "noRate": no_rate(db), "payoutOn": feature(db, None, "payoutTax") is True}
 
 
 class RulesIn(BaseModel):

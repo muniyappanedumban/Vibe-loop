@@ -51,7 +51,8 @@ def _n(db: Session, name: str, g: GeoPin) -> int: return B.rule(db, name, place=
 
 def _price(db: Session, u: M.User, g: GeoPin, metres: int, grams: int, size: str = "small") -> tuple[int | None, int]:
     """(what the sender pays, the GST inside)."""
-    x = SM.line(B.fee_rules(db), "delivery", {"person": u.id, "state": g.state_code, "city": g.district_id, "pin": g.pin, "service": "quick", "category": "parcels"}, M.now_ms(), metres=metres, grams=grams)
+    from .shop_pay import zone_at
+    x = SM.line(B.fee_rules(db), "delivery", {"person": u.id, "state": g.state_code, "city": g.district_id, "pin": g.pin, "service": "quick", "category": "parcels", **zone_at(db, g.lat, g.lng)}, M.now_ms(), metres=metres, grams=grams)
     return (None, 0) if not x or x.get("notSet") else (x["gross"] + sum(f(db, u, g, size) for f in EXTRA), x["tax"])
 def _vehicle(grams: int, size: str, two: int) -> str | None: return "three" if size == "large" or grams > two * 1000 else None
 def _by_driver(db: Session, u: M.User, a: GeoPin, b: GeoPin, q: Ask, kind: str = "driver") -> dict:
@@ -124,8 +125,8 @@ def book(b: Book, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
         else: w2 = w; c = _pin(db, b.to.pin)
         price, tax = w2["pricePaise"], w2["tax"]
         if price != b.pricePaise: raise HTTPException(409, "The price has changed. Look at the ways again")
-        from .shop_pay import driver_pay
-        pay = None if b.way == "own" else driver_pay(db, where={"state": a.state_code, "city": a.district_id, "pin": a.pin, "category": "parcels", "service": "quick"}, km=w2["km"], grams=b.grams, goods=price or 0)
+        from .shop_pay import driver_pay, zone_at
+        pay = None if b.way == "own" else driver_pay(db, where={"state": a.state_code, "city": a.district_id, "pin": a.pin, "category": "parcels", "service": "quick", **zone_at(db, a.lat, a.lng)}, km=w2["km"], grams=b.grams, goods=price or 0)
         job = dict(order_ref=pid, pay_paise=pay, work="parcels", from_name=f"Parcel, {a.office}", from_addr="", from_pin=a.pin, from_at=(a.lat, a.lng), to_area=f"{c.office} {c.pin}", to_at=(c.lat, c.lng), store_id=b.storeId if b.way == "own" else None, own_only=b.way == "own", vehicle=w2["vehicle"], sender_id=u.id, buyer_id=u.id, cash_paise=price or 0,
                    to={"name": w["name"] if courier else b.to.name.strip(), "address": b.counter.strip() if courier else f"{b.to.address.strip()}, {b.to.pin}, {b.to.phone}", "from": f"{b.frm.name.strip()}, {b.frm.address.strip()}, {b.frm.pin}, {b.frm.phone}", "wishes": {"call": True}, "counter": courier, "note": ", ".join(x for x in (b.what.strip(), f"{b.grams / 1000:g} kg", "can break" if b.fragile else "") if x)})
     body = {"from": b.frm.model_dump(), "to": b.to.model_dump(), "what": b.what.strip(), "counter": b.counter.strip() if courier else "", "storeId": b.storeId}; now = M.now_ms()

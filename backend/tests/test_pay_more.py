@@ -137,7 +137,7 @@ def test_gst_number_of_a_buyer_then_a_debit_note(client, admin, riya, monkeypatc
     switches(monkeypatch, "buyerGstin", "debitNotes")
     assert client.put(B, headers=riya, json={**body, "gstin": G + "?"}).status_code == 400 and client.put(B, headers=riya, json=body).json()["details"]["gstin"] == gstin()
     with SessionLocal() as db:
-        old = db.get(M.KV, ("money", "gst")); was = dict(old.value) if old else None; db.merge(M.KV(ns="money", key="gst", value={**gst.DEFAULTS, "enabled": True, "gstin": gstin(), "stateCode": "33"})); db.commit()
+        old = db.get(M.KV, ("money", "gst")); was = dict(old.value) if old else None; db.merge(M.KV(ns="money", key="gst", value={**gst.DEFAULTS, "rateBps": 1800, "enabled": True, "gstin": gstin(), "stateCode": "33"})); db.commit()
         o = M.Order(user_id="usr_riya", kind="subscription", ref_id="x", amount=11800, currency="INR", provider="razorpay", status="paid", paid_at=M.now_ms(), test_mode=False); db.add(o); db.flush(); oid = o.id
         assert journal._gst(db, "subscription", f"sale:{oid}", 11800, "usr_riya", False) == 1800; db.commit()
     try:

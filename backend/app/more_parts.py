@@ -169,7 +169,7 @@ def match(sid: str, b: MatchIn, u: M.User = Depends(current_user), db: Session =
     live = [(p.id, p.title, p.price) for p in db.scalars(select(M.Product).join(S.ShopItem, S.ShopItem.product_id == M.Product.id).where(S.ShopItem.store_id == s.id, S.ShopItem.state == "live", M.Product.active.is_(True)).limit(2000))]
     out = []
     for line in b.lines:
-        t = line.strip()[:80]; q = re.search(r"\b(\d{1,3})\b", t); words = {w for w in re.findall(r"[^\W\d_]{3,}", t.lower())} - {"kg", "gram", "grams", "packet", "litre", "pcs"}
+        t = line.strip()[:80]; q = re.search(r"(?<![\d.])\b(\d{1,3})\b(?![\d.]|\s*(?:gm?s?|grams?|ml)\b)", t, re.I); words = {w for w in re.findall(r"[^\W\d_]{3,}", t.lower())} - {"kg", "gram", "grams", "packet", "litre", "pcs"}
         best = max(((len(words & set(re.findall(r"[^\W\d_]{3,}", n.lower()))), i, n, pr) for i, n, pr in live), default=(0, None, None, None))
         out.append({"line": t, "productId": best[1] if best[0] else None, "name": best[2] if best[0] else None, "price": best[3] if best[0] else None, "qty": int(q.group(1)) if q and best[0] else 1})
     return {"items": out, "raji": f"Found {sum(1 for x in out if x['productId'])} of {len(out)}. Check each line before adding."}

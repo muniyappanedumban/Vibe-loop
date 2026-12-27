@@ -9,7 +9,7 @@ from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_stock as K
 from .crypto_store import decrypt, encrypt
-from . import shop_admin as _SA, shop_cook as _CK, shop_slots as _SL
+from . import cancel_rules as CR, shop_admin as _SA, shop_cook as _CK, shop_slots as _SL
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 
@@ -102,7 +102,8 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     from .code_desk import given
     from .shop_cases import must_buy
     from .shop_order_times import rules_for
-    must_buy(db, u); js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way, later_at if later_at else when); js["callOnArrival"] = call
+    from .shop_pay import zone_at
+    must_buy(db, u); js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way, later_at if later_at else when, pay_way); js["callOnArrival"] = call
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise _reply("sold_out" if any((l["problem"] or "").startswith(("Sold out", "Only ")) for p in js["parts"] for l in p["lines"]) else "closed", "Something in your cart changed. Please look again", js)
     if any(p["json"].get("limit") for p in parts.values()): raise _reply("limit", "This order is outside the limits of the shop. Please look again", js)
@@ -129,14 +130,15 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     elif not (w := next((w for w in pay_ways(db, u, stores, q["total"]) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
     online = pay_way in PAY; now = M.now_ms(); number = _number()
     while db.scalar(select(O.id).where(O.number == number)): number = _number()
-    o = O(number=number, buyer_id=u.id, key=key, way=order_way, total=q["total"], costs=[{k: c[k] for k in ("key", "name", "amount", "tax", "bps") if k in c} for c in js["costs"]], pay_way=pay_way, pay_state="waiting" if online else "none", address=B.seal({k: v for k, v in js["address"].items() if k in ("name", "phone", "text")}) if deliver else None,
-          place={"pin": addr.pin, "town": addr.town, "district": addr.district, "state": addr.state_code, "lat": addr.lat, "lng": addr.lng} if deliver else {}, call_on_arrival=call, later_at=later_at, repeat_id=repeat_id, at=now)
+    zone = zone_at(db, addr.lat, addr.lng).get("zone") if deliver else next((z for p in parts.values() if (z := zone_at(db, p["store"].lat, p["store"].lng).get("zone"))), None)      # where it goes, or for collecting where the store is; it stays as it was today
+    o = O(number=number, buyer_id=u.id, key=key, way=order_way, total=q["total"], costs=[{k: c[k] for k in ("key", "name", "amount", "tax", "bps", "kind", "stays") if k in c} for c in js["costs"]], pay_way=pay_way, pay_state="waiting" if online else "none", address=B.seal({k: v for k, v in js["address"].items() if k in ("name", "phone", "text")}) if deliver else None,
+          place={"pin": addr.pin, "town": addr.town, "district": addr.district, "state": addr.state_code, "lat": addr.lat, "lng": addr.lng} if deliver else {}, call_on_arrival=call, later_at=later_at, repeat_id=repeat_id, zone_id=zone, at=now)
     db.add(o); db.flush(); quotes = {p["store"]: p for p in q["parts"]}; taken = []
     for sid, pt in parts.items():
         s, qp = pt["store"], quotes[sid]; way = pt["way"]
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
               collect_code=encrypt(_code(6)) if (rl := _CK.rules(rules_for(db, u, s, way), pt, s))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
-        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
+        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, **({"cancel": cr} if (cr := pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
             db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["name"], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
@@ -205,7 +207,7 @@ def move(db: Session, part_id: str, to: str, by: str, who: str, why: str = "", k
     s = db.get(S.ShopStore, p.store_id)
     if (frm, to) == ("packed", "delivered") and p.service != "collect": raise HTTPException(409, "Say first that it is on the way")
     if (frm, to) == ("packed", "picked_up") and who == "S" and p.service == "collect": raise HTTPException(409, "The buyer collects this one")
-    if (frm, to) == ("accepted", "cancelled") and who == "B" and not (s.settings or {}).get("cancelAfterYes"): raise HTTPException(409, "The store has accepted it. Ask the store to cancel")
+    if (frm, to) == ("accepted", "cancelled") and who == "B" and not may_cancel(o, p, s): raise HTTPException(409, "The store has accepted it. Ask the store to cancel")
     if (to in ("refused", "came_back") or (to == "cancelled" and who in "SA")) and len(why.strip()) < 3: raise HTTPException(422, "Say why")
     now = M.now_ms(); p.state, p.state_at, p.answer_by = to, now, None; p.steps = [*(p.steps or []), {"to": to, "at": now, "who": who, "by": by, **({"why": why.strip()[:300]} if why.strip() else {})}]
     if to in ("refused", "cancelled"):
@@ -232,7 +234,7 @@ def asked(db: Session, pid: str) -> dict | None:
 
 def ask_json(v: dict | None) -> dict | None: return {k: v.get(k) for k in ("state", "at", "why", "answer", "answeredAt")} if v else None
 
-def may_cancel(o: O, p: P, s: S.ShopStore) -> bool: return o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes"))))
+def may_cancel(o: O, p: P, s: S.ShopStore) -> bool: return o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes"))) or CR.part_may(p))
 
 def ask_cancel(db: Session, o: O, pid: str, u: M.User, why: str) -> None:
     """The buyer asks; the store answers. Nothing changes until it does. The caller commits."""
@@ -267,8 +269,8 @@ def _driver(db: Session, o: O, p: P, s: S.ShopStore, frm: str, to: str) -> None:
     except ImportError: return
     if to == "packed" and p.service in ("quick", "standard") and not s.self_delivery and frm == "accepted":
         a = B.unseal(o.address); pl = o.place or {}; first = parts_of(db, o)[0].id == p.id
-        from .shop_pay import driver_pay
-        pay = driver_pay(db, where={"store": s.id, "state": s.state_code, "city": s.district, "pin": s.pin, "category": s.kind, "service": p.service}, km=B.km(s.lat, s.lng, pl.get("lat"), pl.get("lng")), goods=(p.quote or {}).get("goods") or 0)
+        from .shop_pay import driver_pay, zone_at
+        pay = driver_pay(db, where={"store": s.id, "state": s.state_code, "city": s.district, "pin": s.pin, "category": s.kind, "service": p.service, **zone_at(db, s.lat, s.lng)}, km=B.km(s.lat, s.lng, pl.get("lat"), pl.get("lng")), goods=(p.quote or {}).get("goods") or 0)
         D.make_job(db, order_ref=p.id, pay_paise=pay, work="food" if s.kind == "food" else "stores", from_name=s.name, from_addr=s.address, from_at=(s.lat, s.lng), from_pin=s.pin, to_area=" ".join(x for x in (pl.get("town"), pl.get("pin")) if x), to={"name": a.get("name", ""), "address": a.get("text", ""), "wishes": {"call": o.call_on_arrival}},
                    to_at=(pl.get("lat"), pl.get("lng")), store_id=s.id, sender_id=s.owner_id, buyer_id=o.buyer_id, cash_paise=store_total(o, p, first) if o.pay_way == "cash" else 0, code=decrypt(p.door_code) if p.door_code else "")
     elif to in ("cancelled", "refused"): D.cancel_job(db, p.id)
@@ -323,7 +325,7 @@ def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
             "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and (x["who"] in "SA" or (x["who"] == "D" and x["to"] == "came_back" and getattr(a, "fails", False))) else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
             "driver": {"name": d.name.split(" ")[0], "minutes": max(1, round((there - M.now_ms()) / B.MIN)) if there and p.state == "picked_up" else None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
             "missing": dict((p.quote or {}).get("missing") or {}),      # gap part 9 quickStore: lines the store could not find, and a swap to answer
-            "canCancel": o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes")))), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no), "times": tm, "needs": {**needs(p), "handover": False},
+            "canCancel": may_cancel(o, p, s), **({"cancel": CR.preview(db, o, p)} if may_cancel(o, p, s) else {}), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no), "times": tm, "needs": {**needs(p), "handover": False},
             **({"making": {"from": k["from"], "ready": k.get("ready")}} if p.state == "accepted" and s.id in getattr(a, "steps", ()) and (k := a.cook.get(p.id) or {}).get("from") else {}),      # shopCookSteps: the kitchen has started
             "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at, **told(db, pr)} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])],
             **({"refunds": refund_steps(db, p.id)} if getattr(a, "refunds", False) and o.way == "loopvib" else {}),
@@ -428,6 +430,9 @@ def loop(stop) -> None:
             with SessionLocal() as db:
                 sweep(db); n += 1
                 if n % 30 == 1: papers(db); trials(db)      # every 15 minutes
+            if n % 30 == 2:
+                from . import paper_keep, shop_pantry
+                with SessionLocal() as db: shop_pantry.sweep(db); paper_keep.sweep(db); db.commit()
             for f in SWEEPS:
                 try:
                     with SessionLocal() as db: f(db)
@@ -440,6 +445,8 @@ def loop(stop) -> None:
             with SessionLocal() as db: ask_sweep(db)
             from .shop_cart_remind import sweep as cart_sweep
             with SessionLocal() as db: cart_sweep(db)
+            from .city_jobs import sweep as giving_sweep      # vibeloop15: giving deliveries by itself, in rounds, early (all OFF)
+            with SessionLocal() as db: giving_sweep(db)
             from .lift import sweep as lift_sweep
             with SessionLocal() as db: lift_sweep(db)
             from .lift_chat import alerts as lift_alerts

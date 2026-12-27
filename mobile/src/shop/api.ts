@@ -24,7 +24,7 @@ export const shop = {
   bought: (productId: string) => call<Order>('POST', '/shop/orders/outside', { productId }),
   report: (id: string, b: { why: string; text: string }) => call('POST', `/shop/products/${e(id)}/report`, b),
   compare: (ids: string[]) => call<{ items: Product[]; rows: { name: string; values: (string | null)[] }[] }>('GET', `/shop/compare?ids=${ids.map(e).join(',')}`),
-  cart: () => call<Cart>('GET', '/shop/cart'),
+  cart: (pay?: string) => call<Cart>('GET', pay ? `/shop/cart?pay=${e(pay)}` : '/shop/cart'),      // pay: a fee may depend on the way of paying (feeMore, OFF)
   /** gap part 11 (priceHistory OFF): lowest/highest of the real prices in 90 days and my alert */
   alertOf: (id: string) => call<{ now: number; low: number; high: number; days: number; alert: number | null; alertOn: boolean }>('GET', `/shop/products/${id}/alert`),
   priceAlert: (id: string, below: number | null) => below === null ? call<{ ok: boolean }>('DELETE', `/shop/products/${id}/alert`) : call<{ ok: boolean }>('PUT', `/shop/products/${id}/alert`, { below }),
@@ -33,7 +33,7 @@ export const shop = {
   payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),
   checkout: (payWay: string) => call<{ key: string; until: number; cart: Cart }>('POST', '/shop/checkout', { payWay }),
   place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number; ifMissing?: 'similar' | 'call' | 'remove' }) => call<Order & { pay?: Pay | null }>('POST', '/shop/orders', b, 30000),
-  cartAt: (later: number) => call<Cart>('GET', `/shop/cart?later=${later}`),      // the hours, slots and price of the time it is for
+  cartAt: (later: number, pay?: string) => call<Cart>('GET', `/shop/cart?later=${later}${pay ? `&pay=${e(pay)}` : ''}`),      // the hours, slots and price of the time it is for
   slots: (sid: string, way = '') => call<{ slots: { from: number; to: number; left?: number | null }[]; ifMissing: ('similar' | 'call' | 'remove')[] }>('GET', `/shop/stores/${encodeURIComponent(sid)}/slots${way ? `?way=${way}` : ''}`),
   addresses: () => call<Address[]>('GET', '/shop/addresses'),
   addAddress: (b: Omit<Address, 'id'>) => call<Address>('POST', '/shop/addresses', b),

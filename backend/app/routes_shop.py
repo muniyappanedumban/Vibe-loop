@@ -143,9 +143,9 @@ def open_outside(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get
 
 # ---------------------------------------------------------------- cart
 @router.get("/shop/cart")
-def cart(way: Literal["loopvib", "store"] = "loopvib", later: int | None = Query(None, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def cart(way: Literal["loopvib", "store"] = "loopvib", later: int | None = Query(None, ge=0), pay: str | None = Query(None, max_length=12), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """later: the time the order is for, so that the hours and prices of that time count (shopLater)."""
-    B.need(db, u); out = C.view(db, u, order_way=way, when=later if later and later > M.now_ms() and B.on(db, u, "shopLater") else None)[0]; db.commit(); return out
+    B.need(db, u); out = C.view(db, u, order_way=way, when=later if later and later > M.now_ms() and B.on(db, u, "shopLater") else None, pay=pay)[0]; db.commit(); return out
 
 class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999); picks: list[str] | None = Field(None, max_length=20); cake: dict[str, str | bool] | None = Field(None, max_length=3)
 @router.put("/shop/cart/lines")
@@ -198,7 +198,7 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     from . import shop_stock as K
     from .routes_trust import assert_not_restricted
     from .shop_cases import must_buy
-    B.need(db, u); assert_not_restricted(u); must_buy(db, u); C.cart_of(db, u, True); js, q, parts, _ = C.view(db, u)
+    B.need(db, u); assert_not_restricted(u); must_buy(db, u); C.cart_of(db, u, True); js, q, parts, _ = C.view(db, u, pay=b.payWay)
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise OR._reply("sold_out", "Something in your cart changed. Please look again", js)
     if any(p["json"].get("limit") for p in parts.values()): raise OR._reply("limit", "This order is outside the limits of the shop. Please look again", js)

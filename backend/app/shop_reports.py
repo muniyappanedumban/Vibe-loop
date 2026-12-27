@@ -3,7 +3,7 @@ What isn't known stays empty (None), it is never shown as 0. What stores sold is
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_money as MO, shop_papers as PA
+from . import models as M, models_shop as S, shop_money as MO, shop_papers as PA, shop_pay as SP
 
 MOST = 20_000      # rows read for one report
 P, O, SE, U, PL, W, ST = S.ShopOrderPart, S.ShopOrder, S.ShopSettlement, S.ShopPlanUse, S.ShopPlan, S.ShopWalletLine, S.ShopStore
@@ -76,13 +76,13 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             m = x.sums; carry = sum(l["gross"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] not in MO.HOME); tax = sum(l["tax"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] not in MO.HOME)
             recs.append({"service": "Stores", "sold": m["sold"], "fee": m["fee"] - m["feeTax"], "feeTax": m["feeTax"], "cost": m["gift"]})
             if m["forCarrying"]: recs.append({"service": "Delivery", "fee": carry - tax, "feeTax": tax, "cost": pay.get(p.id)})
-            if o.id not in seen and (f := next((c for c in o.costs or [] if c["key"] == "fee" and c["amount"]), None)): recs.append({"service": "Buyers' fee", "fee": f["amount"] - (f.get("tax") or 0), "feeTax": f.get("tax") or 0})
+            if o.id not in seen and (f := SP._fee(o)): recs.append({"service": "Buyers' fee", "fee": f["amount"] - (f.get("tax") or 0), "feeTax": f.get("tax") or 0})
             seen.add(o.id)
         recs += [{"service": "Plans and opening", "fee": r["amount"] - r["tax"], "feeTax": r["tax"], "back": r.get("back")} for n in ("plans", "opening") for r in rows(db, n, a, b, store, near)]
         return PA.by_service(recs)
     if name == "gst": return PA.gst_rows(_papers(db, a, b, store, near))
     if name == "money_back":
-        return [{"at": x["at"], "order": o.number, "store": s.name, "why": x["why"], "amount": x["gross"] + (x.get("buyerFee") or 0), "tax": x["tax"], "paidBy": s.name if p.state == "delivered" else "Nobody: it wasn't delivered", "state": "Asked for" if x["state"] == "asked" else "Paid back" if x.get("paid") else "By hand"} for x, p, o, s in _backs(db, a, b, store, near) if x["state"] != "nothing was paid"]
+        return [{"at": x["at"], "order": o.number, "store": s.name, "why": x["why"], "amount": x["gross"] + (x.get("buyerFee") or 0) - (x.get("kept") or 0), "tax": x["tax"], "paidBy": s.name if p.state == "delivered" else "Nobody: it wasn't delivered", "state": "Asked for" if x["state"] == "asked" else "Paid back" if x.get("paid") else "By hand"} for x, p, o, s in _backs(db, a, b, store, near) if x["state"] != "nothing was paid"]
     if name == "cash_book":
         if not store: raise HTTPException(422, "Choose a store")
         from .shop_pay import cash_rows
