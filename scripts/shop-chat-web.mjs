@@ -29,13 +29,15 @@ try {
   // From the card: the sheet's "Order now" (shopChatCart) or the product page's "Buy now"; then the Shop's own cart and pay page, as any order goes. Cash is the one way that needs no gateway.
   const steps = []; let orders = () => api('GET', '/shop/orders', null, T).then(r => r.items ?? []);
   for (let i = 0; i < 7 && (await orders()).length === before; i++) {
-    const b = pg.getByRole('button', { name: /^(Order now|Buy now|Continue|Cash|Pay on delivery|Place the order)$|^Place the order/ }).filter({ visible: true });
-    if (!(await b.count())) { steps.push(`stop: ${await buttons()}`); break; }
-    const name = await b.first().textContent(); steps.push(name?.trim() || '?'); await b.first().click({ timeout: 12000 }); await pg.waitForTimeout(2200); await noTour();
+    let b = null; for (const re of [/^Place the order/, /^Order now$/, /^Buy now$/, /^Continue$/, /^Cash on delivery(?!.*Chosen)/]) { const c = pg.getByRole('button', { name: re }).filter({ visible: true }); if (await c.count()) { b = c.first(); break; } }      // the step that goes on first; a pay way already chosen is not pressed again
+    if (!b) { steps.push(`stop: ${await buttons()}`); break; }
+    const name = await b.textContent(); steps.push((name || '?').trim().slice(0, 30)); await b.click({ timeout: 12000 }); await pg.waitForTimeout(2200); await noTour();
   }
   const after = await orders(); ok(after.length === before + 1, `the server has one more order for the buyer (${before} -> ${after.length}; tapped: ${steps.join(' > ')})`);
-  await pg.goto(`${base}/?s=ChatRoom&id=${conv}`, { waitUntil: 'networkidle' }).catch(() => {}); await pg.waitForTimeout(2500); await noTour();
-  const t = await text(); ok(/Order \w+|Track order|Open order|My order/.test(t), `the chat shows the order card (page: ${t.slice(-240)})`);
+  // Back in the store's chat (a chat room opens by tapping its line, not by address): the order is a card there, for the buyer and the store.
+  await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await noTour(); await press(new RegExp('^' + (product.store.name === 'Selvi Foods' ? 'Riya' : product.store.name))); await pg.waitForTimeout(2000);
+  const t = await text(); const cards = (await api('GET', `/conv/${conv}/messages`, null, T)); const list = Array.isArray(cards) ? cards : cards.items ?? [];
+  ok(list.some(m => m.ref?.k === 'order') && /Order \w+: |My order/.test(t), `the chat shows the order card (server: ${list.filter(m => m.ref?.k === 'order').length} order card; page: ${t.slice(-200)})`);
   if (after[0]) ok(after[0].parts?.some(p => p.lines?.some(l => l.productId === pid)) ?? JSON.stringify(after[0]).includes(pid), 'the order holds the product that was ordered in the chat');
 } catch (e) { ok(false, `${e.message.split('\n')[0]} Buttons: ${await buttons()} Page: ${(await text()).slice(0, 400)}`); }
 finally { await signOutWeb(pg, API); await b.close(); srv.close(); }
