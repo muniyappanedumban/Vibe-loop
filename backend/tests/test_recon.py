@@ -2,6 +2,7 @@ from app.db import SessionLocal
 from app import models as M
 from app import models_recon as R
 from tests.conftest import login
+from tests.turns import blocked
 
 
 def _order(status="paid", kind="product", provider="razorpay", amount=49900, test_mode=False, fee=0, at=None, ref="prd_zine"):
@@ -96,7 +97,7 @@ def test_settlement_compare(client, admin):
 def test_a_refund_is_settled_once_when_two_settle_it_at_the_same_moment(client, admin):
     """vibeloop5's sweep (LOW): staff settling by hand while the provider's webhook arrives. The second waits for the first's row lock, then finds it
     settled: one 200 and one 409 (never a 500 from the ledger's unique key), one reversal in the ledger."""
-    import threading, time
+    import threading
     import pytest
     from app.db import engine
     if engine.dialect.name != "postgresql": pytest.skip("row locks: Postgres only")
@@ -107,7 +108,7 @@ def test_a_refund_is_settled_once_when_two_settle_it_at_the_same_moment(client, 
     with SessionLocal() as hold:
         RR.locked_refund(hold, rid)                         # the webhook's transaction (order, then refund), stopped while it holds them
         t = threading.Thread(target=lambda: out.append(client.put(f"/admin/money/refunds/{rid}", json={"status": "processed", "providerRef": "rf_hand"}, headers=admin).status_code))
-        t.start(); time.sleep(0.6); assert not out, "the manual settle must wait for the refund's lock"
+        t.start(); assert blocked(t) and not out, "the manual settle must wait for the refund's lock"
         RR.on_refund_event(hold, "razorpay", {"refundId": rid, "status": "processed", "ref": "rf_hook"}); hold.commit()
     t.join(20); assert out == [409], out
     with SessionLocal() as db:

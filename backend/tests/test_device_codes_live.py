@@ -5,6 +5,7 @@ from app import models as M, ratelimit
 from app.db import SessionLocal
 from tests.test_address_lock import only_pg
 from tests.test_signup_proof import V, code, enter, made
+from tests.turns import blocked
 
 UID = "usr_riya"
 def handle():
@@ -62,7 +63,7 @@ def test_it_waits_for_a_sign_out_that_runs(client, riya, way, ends):
         from app.session_end import end
         end(db, UID); u = db.get(M.User, UID)
         if ends == "version": u.token_version = (u.token_version or 0) + 1
-        db.flush(); t = threading.Thread(target=lambda: out.append(go())); t.start(); t.join(0.6); assert not out, "it has to wait"
+        db.flush(); t = threading.Thread(target=lambda: out.append(go())); t.start(); assert blocked(t) and not out, "it has to wait"
         db.commit()
     t.join(30); assert out and shut(out[0])
 @only_pg
@@ -84,7 +85,7 @@ def test_two_at_once_are_one_sign_in(client, riya, way):
 def test_beside_an_erasure_no_circle(client, riya, way):
     go = WAYS[way](client, riya); out = []
     with SessionLocal() as db:
-        u = db.get(M.User, UID, with_for_update=True); t = threading.Thread(target=lambda: out.append(go())); t.start(); t.join(0.6); assert not out
+        u = db.get(M.User, UID, with_for_update=True); t = threading.Thread(target=lambda: out.append(go())); t.start(); assert blocked(t) and not out
         db.query(M.OtpRequest).filter_by(user_id=UID).delete(); u.settings = {**(u.settings or {}), "deletedAt": 1}; db.commit()
     t.join(30); assert out and shut(out[0])
 @pytest.mark.parametrize("mark", [None, "", "Pixel 9", "by", "by:x", "by::x", "by:nobody:0", "by:::0", "BY::0"])
@@ -125,7 +126,7 @@ def test_an_approval_that_waited_through_a_sign_out_is_none(client, riya, token)
     h = old_token() if token == "old" else riya; q = ask(client); out = []; ratelimit.limiter.reset()
     with SessionLocal() as db:
         db.query(M.OtpRequest).filter_by(id=q["requestId"]).with_for_update().one()
-        t = threading.Thread(target=lambda: out.append(client.post(f"/me/device-approvals/{q['requestId']}", headers=h, json={"approve": True}))); t.start(); t.join(0.6); assert not out
+        t = threading.Thread(target=lambda: out.append(client.post(f"/me/device-approvals/{q['requestId']}", headers=h, json={"approve": True}))); t.start(); assert blocked(t) and not out
         version(client, riya); db.rollback()
     t.join(30); assert out and out[0].status_code == 401
     r = collect(client, q).json(); assert r["status"] == "pending" and "token" not in r

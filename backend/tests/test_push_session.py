@@ -6,6 +6,7 @@ from app import models as M, push, session_end
 from app.config import ACCESS_TTL_MIN
 from app.db import SessionLocal, engine
 from tests.conftest import login
+from tests.turns import blocked
 
 APP = pathlib.Path(__file__).resolve().parent.parent / "app"
 T = "ExponentPushToken[ses%s]"
@@ -220,11 +221,11 @@ def test_the_hourly_purge_tells_nobody(client, three, bye):
 
 def _race(client, h, first):
     """A registration with the old sign-in against an ending that has locked or changed the session."""
-    import threading, time
+    import threading
     out = {}
     with SessionLocal() as db:
-        first(db); t = threading.Thread(target=lambda: out.update(r=client.post("/push/token", headers=h, json={"token": T % "race", "platform": "ios"}).status_code)); t.start(); time.sleep(0.6)
-        waiting = t.is_alive(); yield db; db.commit()
+        first(db); t = threading.Thread(target=lambda: out.update(r=client.post("/push/token", headers=h, json={"token": T % "race", "platform": "ios"}).status_code)); t.start()
+        waiting = blocked(t); yield db; db.commit()
     t.join(10); out["waited"] = waiting; yield out
 
 def test_a_registration_during_the_ending_waits_and_is_refused(client, three):
