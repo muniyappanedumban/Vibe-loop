@@ -40,7 +40,7 @@ def street(shop, monkeypatch):      # noqa: F811
 
 @pytest.fixture
 def on(street, monkeypatch):
-    x = street; assert BASE["features"][ST.PART] is False; assert cost(x) == FEE and x.c.get(url(x), headers=x.buyer, params={"addressId": x.homes["buyer"]}).status_code == 404
+    x = street; assert ST.PART == "shopStreetFee" and BASE["features"][ST.PART] is False; assert cost(x) == FEE and x.c.get(url(x), headers=x.buyer, params={"addressId": x.homes["buyer"]}).status_code == 404
     monkeypatch.setitem(BASE["features"], ST.PART, True); join(x, x.buyer, x.homes["buyer"], 404)      # the store doesn't want it yet
     assert x.c.patch(f"/shop/stores/{x.sid}", headers=x.seller, json={"settings": {"streetRun": "yes"}}).status_code == 422; ok(x.c.patch(f"/shop/stores/{x.sid}", headers=x.seller, json={"settings": {"streetRun": True}})); return x
 
@@ -50,7 +50,8 @@ def test_two_homes_one_fee(on):
     shift(x, close=-1000)
     with SessionLocal() as db: assert ST.sweep(db) == 2 and ST.sweep(db) == 0
     p = way(x); assert p["street"]["homes"] == 2 and p["street"]["saved"] == FEE // 2 and next(w["fee"] for w in p["ways"] if w["id"] == "standard") == FEE // 2 and cost(x) == FEE // 2
-    assert next((w["fee"] for w in p["ways"] if w["id"] == "quick"), FEE) == FEE and x.c.delete(url(x), headers=x.buyer).status_code == 409
+    assert next((w["fee"] for w in p["ways"] if w["id"] == "quick"), FEE) == FEE
+    r = x.c.delete(url(x), headers=x.buyer); assert r.status_code == 409
     o = buy(x); put(x, x.dal, 1); assert cost(x) == FEE and look(x, x.buyer, a)["ordered"]      # once
     buy(x, x.other)
     with SessionLocal() as db:
