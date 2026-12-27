@@ -33,12 +33,12 @@ export function CountStep({ value, least, most, less, more, onChange, children }
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginVertical: S.sm }}>{round(less, '−', value <= least, value - 1)}<Text accessibilityLiveRegion="polite" style={{ minWidth: 40, textAlign: 'center', color: C.ink, fontSize: vfs(26), fontWeight: '800' }}>{value}</Text>{round(more, '+', value >= most, value + 1)}</View>;
 }
 /** One of a few kinds as coloured tiles; the chosen one has a frame. */
-export function KindTiles({ kinds, value, icon, onPick, children }: { kinds: { id: string; name: string; note?: string }[]; value: string | null; icon: IconName; onPick: (id: string) => void; children: React.ReactElement }) {
+export function KindTiles({ kinds, value, icon, onPick, children }: { kinds: { id: string; name: string; note?: string }[]; value: string | null; icon: IconName | ((id: string) => IconName); onPick: (id: string) => void; children: React.ReactElement }) {
   if (!useSwitch('loopLook')) return children;
   const wide = PixelRatio.getFontScale() > 1.3;      // large letters: one in a row, so no word is broken
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{kinds.map((k, i) => { const on = k.id === value; return <Pressable key={k.id} onPress={() => onPick(k.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
     style={{ flexGrow: 1, flexBasis: wide ? '100%' : '44%', minHeight: 104, borderRadius: 26, padding: S.md, justifyContent: 'space-between', gap: S.sm, backgroundColor: GROUNDS[i % GROUNDS.length], borderWidth: 4, borderColor: on ? C.violet : 'transparent' }}>
-    <Icon name={on ? 'check' : icon} size={26} color="#14101C" /><Text style={{ color: '#14101C', fontSize: vfs(17), fontWeight: '800' }}>{k.name}</Text>{k.note ? <Text style={{ color: '#14101C', fontSize: vfs(14) }}>{k.note}</Text> : null}</Pressable>; })}</View>;
+    <Icon name={on ? 'check' : typeof icon === 'function' ? icon(k.id) : icon} size={26} color="#14101C" /><Text style={{ color: '#14101C', fontSize: vfs(17), fontWeight: '800' }}>{k.name}</Text>{k.note ? <Text style={{ color: '#14101C', fontSize: vfs(14) }}>{k.note}</Text> : null}</Pressable>; })}</View>;
 }
 /** How far an order is: a ring round its picture. Read as the words beside it, so it says nothing itself. */
 export function PartRing({ done, of, size = 72, children }: { done: number; of: number; size?: number; children: React.ReactElement }) {

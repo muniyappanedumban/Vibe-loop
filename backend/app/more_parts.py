@@ -565,10 +565,11 @@ def checklist_tick(bid: str, i: int, u: M.User = Depends(WRITE), db: Session = D
 @router.get("/home/helpers/{sid}/card")
 def card(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = _helper(db, sid, u); _home(db, u, "homeCard", s)
-    from .home_services import _done, mine
-    h = mine(s); paper_ok = not (s.settings or {}).get("paperEnded")
+    from .home_services import _done, mine, papers_checked
+    h = mine(s); ended = (s.settings or {}).get("paperEnded"); ok = s.state == "open" and papers_checked(db, s)
     return {"name": s.name, "picture": s.logo, "town": s.town, "since": h["since"], "kinds": h["kinds"], "languages": h["languages"], "done": _done(db, [s.id]).get(s.id, 0),
-            "checked": s.state == "open" and paper_ok, "number": s.id[-6:].upper(), "raji": "Checked: LoopVib staff saw this helper's papers before the page opened." if paper_ok else "Papers have ended: book only after they are renewed."}
+            "checked": ok, "number": s.id[-6:].upper(), "raji": "Papers have ended: book only after they are renewed." if ended else "LoopVib checked this helper's papers before the page opened." if ok
+            else "LoopVib staff looked at this page. No papers were asked for: ask for an ID when they come." if s.decided_at else "Our staff haven't looked at this page yet: ask for an ID when they come."}
 
 class GiftIn(BaseModel): what: str = Field(min_length=2, max_length=80); day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
 @router.get("/home/helpers/{sid}/gifts")
