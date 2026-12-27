@@ -10,6 +10,10 @@ payout {bps, noPanBps, fromPaise, whole, section}: tax held back on creators' pa
 Switch taxCare (OFF): every rate of GST, TDS and TCS needs the accountant's reference beside it, and
   GET /admin/finance/with-gst?kind&amount   works out the price with GST from a price without it (all prices here are typed with GST inside)
 
+Switch platformGst (OFF): platformPays {food: {on, bps, kinds}, delivery: {on, bps}}: the GST that LoopVib pays to the government itself, not the store. food: what stores of the ticked kinds cook,
+  with their packing; delivery: what LoopVib's delivery person brings. Switch gstPriceSteps (OFF): priceSteps {kind of product: {upTo, bps, aboveBps}}: one rate up to a price of one piece, another above it.
+  Both start empty, always need the CA's reference, and count for new orders only: the order keeps the rate and who pays it (shop_money.quote).
+
 Read by: receipts and invoice PDFs (SAC of the category when set). TDS/TCS: what is taken off a shop's money
 (shop_pay.tax_rates), only with the switch on."""
 from typing import Literal
@@ -24,12 +28,13 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter()
+for _k in ("platformGst", "gstPriceSteps"): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("money", "vibeloop4", "high", ["taxRules"]))
 BASE["features"].setdefault("taxCare", False); META.setdefault("taxCare", ("money", "vibeloop5", "high", []))
 FIN = perm("finance")
 from .money_pauses import KINDS  # noqa: E402
 from .payout_tax import PayoutRule, says  # noqa: E402
 CATEGORIES = (*(k for k in KINDS if k not in ("ad_topup", "shop_wallet")), "ad_spend")      # every kind of payment; money put into a wallet is taxed when it is spent
-DEFAULTS = {"sac": {}, "rateBps": {}, "tdsBps": None, "tcsBps": None, "promoCredit": "discount", "caReference": "", "payout": {}}
+DEFAULTS = {"sac": {}, "rateBps": {}, "tdsBps": None, "tcsBps": None, "promoCredit": "discount", "caReference": "", "payout": {}, "platformPays": {}, "priceSteps": {}}
 
 
 def on(db: Session) -> bool:
@@ -84,10 +89,52 @@ def sac_for(db: Session, category: str) -> str | None:
     return (get(db)["sac"].get(category) or None) if on(db) else None
 
 
+def shop_rules(db: Session) -> dict:
+    """What a new order of the shop has to know: {food: {bps, kinds}, delivery: bps, steps}. Only what is switched on and filled in. LoopVib can pay GST only while it has its own GST number."""
+    from . import gst
+    from .realtime import feature
+    if not on(db): return {}
+    r = get(db); out: dict = {}; pays = (r.get("platformPays") or {}) if feature(db, None, "platformGst") is True and gst.on(db) else {}; set_ = lambda x: bool(x and x.get("on") and x.get("bps") is not None)      # noqa: E731
+    if set_(f := pays.get("food")) and f.get("kinds"): out["food"] = {"bps": f["bps"], "kinds": f["kinds"]}
+    if set_(d := pays.get("delivery")): out["delivery"] = d["bps"]
+    if feature(db, None, "gstPriceSteps") is True and r.get("priceSteps"): out["steps"] = r["priceSteps"]
+    return out
+
+
+def step_of(db: Session, rules: dict, kind_id: str | None) -> dict | None:
+    """The price rule for this kind of product: its own, else the nearest one above it."""
+    from .models_shop import ShopKind
+    steps = rules.get("steps") or {}; k = kind_id if steps else None
+    for _ in range(8):
+        if not k: return None
+        if k in steps: return steps[k]
+        row = db.get(ShopKind, k); k = row.parent_id if row else None
+    return None
+
+
+def _shop_lists(db: Session) -> dict:
+    """For the admin page: the two parts that are on, with the kinds to choose from."""
+    from .realtime import feature
+    out: dict = {}
+    if feature(db, None, "platformGst") is True:
+        from .shop_kinds_start import STORES
+        out["storeKinds"] = [{"id": x["id"], "name": x["name"]} for x in STORES]
+    if feature(db, None, "gstPriceSteps") is True:
+        from sqlalchemy import select
+        from .models_shop import ShopKind as K
+        out["productKinds"] = [{"id": i, "name": n, "under": p} for i, n, p in db.execute(select(K.id, K.name, K.parent_id).where(K.active.is_(True)).order_by(K.parent_id.nulls_first(), K.pos, K.name).limit(2000))]
+    return out
+
+
 def shown(db: Session) -> dict:
     from .realtime import feature
-    return {**get(db), "categories": list(CATEGORIES), "names": names(), "noRate": no_rate(db), "payoutOn": feature(db, None, "payoutTax") is True, "careful": careful(db)}
+    return {**get(db), **_shop_lists(db), "categories": list(CATEGORIES), "names": names(), "noRate": no_rate(db), "payoutOn": feature(db, None, "payoutTax") is True, "careful": careful(db)}
 
+
+class PaysIn(BaseModel):
+    on: bool = False; bps: int | None = None; kinds: list[str] = Field(default_factory=list, max_length=40)      # kinds: of stores, for food only
+class PlatformIn(BaseModel): food: PaysIn = Field(default_factory=PaysIn); delivery: PaysIn = Field(default_factory=PaysIn)
+class StepIn(BaseModel): upTo: int = Field(gt=0, le=10**9); bps: int; aboveBps: int      # upTo: paise for one piece as the buyer pays it, GST inside, after the discount
 
 class RulesIn(BaseModel):
     sac: dict[str, str] = Field(default_factory=dict)
@@ -97,7 +144,38 @@ class RulesIn(BaseModel):
     promoCredit: Literal["discount", "expense"] = "discount"      # promo credit: a discount on the invoice, or a marketing expense
     caReference: str = Field(default="", max_length=200)
     payout: PayoutRule | None = None      # left out: stays as it is
+    platformPays: PlatformIn | None = None; priceSteps: dict[str, StepIn] | None = Field(default=None, max_length=300)      # left out: stay as they are
     reason: str = Field(min_length=5, max_length=300)
+
+RATES = (0, 500, 1200, 1800, 2800, 4000)
+def _shop_part(db: Session, b: RulesIn, was: dict) -> dict:
+    """The two parts for the shop, checked. A rule that is new or different needs the CA's reference, whatever the switch taxCare says."""
+    out = {k: was.get(k) or {} for k in ("platformPays", "priceSteps")}
+    if b.platformPays is not None:
+        from .shop_kinds_start import STORES
+        known = {x["id"] for x in STORES}; p = b.platformPays
+        for name, x in (("food", p.food), ("delivery", p.delivery)):
+            if x.bps is not None and x.bps not in RATES: raise HTTPException(400, "A GST rate is 0, 5, 12, 18, 28 or 40 per cent")
+            if x.on and x.bps is None: raise HTTPException(400, f"Type the rate for {name} first")
+        if p.food.on and not p.food.kinds: raise HTTPException(400, "Tick which kinds of store this counts for")
+        if set(p.food.kinds) - known: raise HTTPException(400, "Unknown kind of store")
+        out["platformPays"] = {"food": {"on": p.food.on, "bps": p.food.bps, "kinds": sorted(set(p.food.kinds))}, "delivery": {"on": p.delivery.on, "bps": p.delivery.bps}}
+    if b.priceSteps is not None:
+        from sqlalchemy import select
+        from .models_shop import ShopKind
+        if any(x not in RATES for s in b.priceSteps.values() for x in (s.bps, s.aboveBps)): raise HTTPException(400, "A GST rate is 0, 5, 12, 18, 28 or 40 per cent")
+        if set(b.priceSteps) - set(db.scalars(select(ShopKind.id).where(ShopKind.id.in_(list(b.priceSteps))))): raise HTTPException(400, "Unknown kind of product")
+        out["priceSteps"] = {k: s.model_dump() for k, s in b.priceSteps.items()}
+    new_pay = any(x != (was.get("platformPays") or {}).get(k) and (x["on"] or x["bps"] is not None) for k, x in out["platformPays"].items()); new_step = any(s != (was.get("priceSteps") or {}).get(k) for k, s in out["priceSteps"].items())
+    if (new_pay or new_step) and not b.caReference.strip(): raise HTTPException(400, "Write the accountant's reference first: who pays the GST and at which rate comes from them")
+    return out
+
+def _says_shop(b: RulesIn) -> str:
+    """For the second person: what changes, in words."""
+    pc = lambda n: "no rate" if n is None else f"{n / 100:g}%"; out = []      # noqa: E731
+    if b.platformPays: out += [f"LoopVib pays the GST on {n}: {'yes, ' + pc(x.bps) if x.on else 'no'}" for n, x in (("food", b.platformPays.food), ("delivery", b.platformPays.delivery))]
+    if b.priceSteps is not None: out.append(f"GST by price for {len(b.priceSteps)} kinds: " + ", ".join(f"{k} up to Rs {s.upTo / 100:g} {pc(s.bps)}, above {pc(s.aboveBps)}" for k, s in b.priceSteps.items()) if b.priceSteps else "No GST by price")
+    return "".join(f", {x}" for x in out)
 
 
 @router.get("/admin/finance/tax-rules")
@@ -130,8 +208,8 @@ def write(b: RulesIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if b.rateBps is None: val["rateBps"] = get(db).get("rateBps") or {}
     if b.payout is None: val["payout"] = get(db).get("payout") or {}
     elif b.payout.bps is not None and not b.caReference.strip(): raise HTTPException(400, "Write the CA's reference first: a rate for tax on payouts comes from them")
-    was = get(db); need_reference(db, {**(was.get("rateBps") or {}), "tds": was["tdsBps"], "tcs": was["tcsBps"]}, {**(val.get("rateBps") or {}), "tds": b.tdsBps, "tcs": b.tcsBps}, b.caReference)
-    if (r := MC.gate(db, a, "tax", "tax.rules", b.model_dump(), 0, f"Tax rules: TDS {b.tdsBps}, TCS {b.tcsBps}, promo {b.promoCredit}" + (", tax on payouts " + says(b.payout) if b.payout else ""))): return r
+    was = get(db); val |= _shop_part(db, b, was); need_reference(db, {**(was.get("rateBps") or {}), "tds": was["tdsBps"], "tcs": was["tcsBps"]}, {**(val.get("rateBps") or {}), "tds": b.tdsBps, "tcs": b.tcsBps}, b.caReference)
+    if (r := MC.gate(db, a, "tax", "tax.rules", b.model_dump(), 0, f"Tax rules: TDS {b.tdsBps}, TCS {b.tcsBps}, promo {b.promoCredit}" + (", tax on payouts " + says(b.payout) if b.payout else "") + _says_shop(b))): return r
     kv = db.get(M.KV, ("money", "tax_rules"))
     if kv: kv.value = val
     else: db.add(M.KV(ns="money", key="tax_rules", value=val))

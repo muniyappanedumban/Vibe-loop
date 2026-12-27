@@ -5,6 +5,7 @@ import './src/lib/installRandom';   // first: encryption, vault and backup need 
 import './src/lib/crash';   // ENT-2: report uncaught errors to /client-errors
 import './src/lib/openWords';   // a link, UPI or phone app that does not open says so in plain words
 import './src/lib/firstTapOn';   // with the keyboard open, a tap on a chip or a result counts the first time
+import { StartGround } from './src/components/StartGround';   // draws only; reads nothing of the look
 import { loadAppliedTheme, applyTheme } from './src/theme/applyTheme';
 import { loadSkyline, skylineTheme, skylineSoftInk } from './src/theme/skylineTheme';
 import { SKY_TYPE, skylineType } from './src/theme/skyline';
@@ -43,6 +44,6 @@ function Boot() {
     const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance, allowFont, allowDensity } = require('./src/theme/appearance');
     const check = (st: any) => { const f = st.loadedAt ? st.cfg?.features : null; if (f) { allowFont(f.fontChoice === true); allowDensity(f.lookDensity === true); } const so = blackFallback(appearanceMode('social'), f), ch = blackFallback(appearanceMode('chat'), f); if (so || ch) setAppearance({ ...(so ? { social: so } : {}), ...(ch ? { chat: ch } : {}) }); };   // per module (APPEAR-2)
     check(useConfig.getState()); useConfig.subscribe(check); }).catch(e => { try { require('./src/lib/crash').report(e, false, 'start'); } catch {} if (!opened) open(); }); }, []);      // a saved look that can't be put on: the app opens with the usual one, never an empty screen
-  return App ? React.createElement(App) : null;
+  return React.createElement(App ?? StartGround);      // never an empty window: the start picture the phone already shows
 }
 registerRootComponent(Boot);

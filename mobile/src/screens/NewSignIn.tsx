@@ -18,6 +18,8 @@ import { requestOtp, verifyOtp } from '../lib/sync';
 import { goHomeAfterLogin } from '../lib/afterLogin';
 import { refusedByServer } from '../lib/retryId';
 import { t as $t } from '../lib/config';
+import { CountryCode } from '../components/CountryCode';
+import { keepIdent, showsCode } from '../lib/signIdent';
 import { useSkyline } from '../theme/skylineHooks';
 import SkySignIn from './SkySignIn';
 
@@ -68,7 +70,7 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
         <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : sayWith($t('app.screens.NewSignIn.sent_to', 'Sent to {x}'), ident)}</Text></View>
       <View style={authPanel(design(), isDark(), C.surface)}>{step === 'id' ? (<>
         <Text style={st.label}>{$t('app.screens.NewSignIn.id_label', 'Phone number or email')}</Text>
-        <TextInput value={ident} onChangeText={setIdent} placeholder="98765 43210 or you@example.com" placeholderTextColor={C.inkSoft} autoCapitalize="none" autoCorrect={false} autoComplete="username" returnKeyType="send" onSubmitEditing={send} keyboardType="default" style={st.input} accessibilityLabel={$t('app.screens.NewSignIn.id_label', 'Phone number or email')} />
+        <View style={[st.input, { flexDirection: 'row', alignItems: 'center', padding: 0, marginBottom: S.md }]}>{showsCode(ident) ? <CountryCode color={C.ink} style={{ paddingRight: 0 }} /> : null}<TextInput value={ident} onChangeText={v => setIdent(keepIdent(v))} placeholder="98765 43210" placeholderTextColor={C.inkSoft} autoCapitalize="none" autoCorrect={false} autoComplete="username" returnKeyType="send" onSubmitEditing={send} keyboardType="default" style={{ flex: 1, minWidth: 0, color: C.ink, padding: vsp(14), fontSize: vfs(16) }} accessibilityLabel={$t('app.screens.NewSignIn.id_label', 'Phone number or email')} /></View>
         <Btn title={busy ? $t('app.screens.NewSignIn.sending', 'Sending…') : again ?? $t('app.screens.NewSignIn.send', 'Send code')} onPress={send} disabled={busy || wait > 0} />
       </>) : (<>
         <TextInput value={code} onChangeText={v => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); }} keyboardType="number-pad" maxLength={6} autoFocus autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" style={st.code} accessibilityLabel={$t('app.screens.NewSignIn.code_label', '6-digit code')} />

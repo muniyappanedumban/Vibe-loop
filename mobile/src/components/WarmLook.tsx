@@ -64,9 +64,10 @@ export function WarmTiles({ items }: { items: { key: string; name: string; icon:
 
 /** The round + on a card. */
 export function PlusButton({ onPress, label, busy }: { onPress: () => void; label: string; busy?: boolean }) {
-  return <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
-    style={({ pressed }) => ({ position: 'absolute', right: 7, bottom: 7, width: 32, height: 32, borderRadius: 11, backgroundColor: CORAL, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
-    <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(21), lineHeight: 23 }}>+</Text></Pressable>;
+  return <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={label}      /* 44 to the finger, 32 to the eye: a browser knows no hitSlop */
+    style={({ pressed }) => ({ position: 'absolute', right: 1, bottom: 1, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+    <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: CORAL, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(21), lineHeight: 23 }}>+</Text></View></Pressable>;
 }
 
 /** "Buy ₹X more and the delivery costs less": only from what the server said (cart parts' next), never guessed. */

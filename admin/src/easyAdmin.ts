@@ -61,6 +61,8 @@ export const STARTER = ['switchdesk', 'simpleplaces', 'users', 'moderation', 'ap
 
 /** The groups of the Switch desk (owner, 15 Dec: one long list is hard to use). Every switch is in exactly one. */
 export const SWITCH_GROUPS = [['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['raji', 'RAJI'], ['business', 'Business'], ['website', 'Websites'], ['map', 'VibeMap'], ['links', 'Links'], ['shared', 'Whole app']] as const;
+/** Everything in 3D, avatars and moving effects, whatever part of the app it is in. */
+export const is3d = (key: string, name: string): boolean => /3d|avatar|effectsEngine/i.test(key) || /\b3D\b|avatar/i.test(name);
 export type SwitchGroup = (typeof SWITCH_GROUPS)[number][0];
 export function switchGroup(key: string, place?: string | null): Exclude<SwitchGroup, 'all'> {
   const k = key.split('.').pop() ?? key;

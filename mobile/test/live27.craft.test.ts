@@ -100,3 +100,7 @@ test('a choice made inside the picture moves its chip under it; a cut ends only 
   await say({ act: 'own', val: `${own.c}:${own.options![1]}` }); assert.deepEqual(v, { a: 1, [own.c]: own.options![1] }); await say({ act: 'own', val: `${own.c}:nonsense` }); await say({ act: 'own', val: 'other:x' }); assert.equal(Object.keys(v).length, 2); assert.deepEqual(told, []);
   await say({ act: 'way', val: 2 }); assert.deepEqual(told, [['way', 2]]); await say({ cut: true }); assert.equal(freed, 0); doing.current = 'photo'; await say({ cut: true }); assert.equal(freed, 1);
 });
+test('circle and ask says it is closed before a photo is chosen, and never shows the admin\'s words', async () => {
+  const { readFileSync } = await import('node:fs'); const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(read('../src/components/engines/live27/craft.tsx'), /if \(!can\) return <Text[^>]*>\{\$t\(K \+ 'ask_closed'/); assert.match(read('../src/lib/describePicture.ts'), /!\[403, 404, 409\]\.includes\(r\.status\)/);
+});

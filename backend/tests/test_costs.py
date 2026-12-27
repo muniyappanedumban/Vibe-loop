@@ -30,3 +30,8 @@ def test_burn_projects_measured_spend_to_the_month_end():
     assert b["spentSoFar"] == 900 and b["projectedMonth"] >= 900 and b["perService"][0]["service"] == "ai"
     assert b["overBudgetSoon"] == (b["projectedMonth"] > 1000)
     assert burn({**out, "months": []})["budget"] is None and burn({**out, "months": []})["overBudgetSoon"] is False
+    import datetime as dt
+    at = lambda *t: burn(out, dt.datetime(2026, 12, *t))  # noqa: E731
+    assert at(16, 12)["projectedMonth"] == 1800 and at(16, 12)["perService"][0]["projected"] == 1800      # half of the 31 days gone: twice as much
+    assert at(31, 9)["projectedMonth"] > 900 and at(31, 23, 59)["projectedMonth"] == 900                  # the last day never ends below what is spent
+    assert at(1, 0)["projectedMonth"] == 900 * 31                                                       # the first day counts as one whole day

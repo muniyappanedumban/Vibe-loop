@@ -15,6 +15,8 @@ export const placesUsed = (open: Pick<ChatGame, 'game'>[]) => open.filter(g => !
 export const waitsAlready = (open: Startable[], k: string) => open.some(g => g.game === k && (g.mine ? (g.players?.length ?? 9) < (g.minPlayers ?? 2) && g.seats !== 1 && !g.state?.together : (g.players?.length ?? 9) < (g.seats ?? 0)));
 type Startable = Pick<ChatGame, 'game' | 'mine'> & Partial<Pick<ChatGame, 'players' | 'seats' | 'minPlayers' | 'state'>>;
 export const mayStart = (open: Startable[], k: ChatGame['game']) => { if (waitsAlready(open, k)) return false; if (!SIDE.includes(k)) return placesUsed(open) < MAX_OPEN; const same = open.filter(g => g.game === k); return same.length < MAX_OPEN && !same.some(g => g.mine); };
+/** Somebody else may still sit down; Number Hunch is for one person, the others look on. */
+export const hasSeat = (g: Pick<ChatGame, 'players' | 'seats'>) => g.players.length < (g.seats ?? 2);
 /** A move the server will take: line3 0–8 on an empty cell, guess 1–100, chain one word. Never sends what can't be right. */
 export function validMove(g: ChatGame, move: unknown): boolean {
   if (g.game === 'ghostRun' && (move as any)?.drop === true) return true;      // a run can be taken back when it is over, too
