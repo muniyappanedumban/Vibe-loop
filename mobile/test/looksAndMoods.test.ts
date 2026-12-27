@@ -28,3 +28,10 @@ test('a Mood opened on this phone is seen at once, for that account only, also w
   assert.match(read('../src/chat/MoodPeople.tsx'), /moodRows\(withOpened\(list, opened, me\), me\)/); assert.match(read('../src/chat/screens/Mood.tsx'), /!mine\) useMoodsOpened\.getState\(\)\.open\(/);
   assert.doesNotMatch(read('../src/chat/moodsOpened.ts'), /call\(|fetch\(/, 'kept on the phone, never sent');
 });
+test('Lensbox: a camera refused for good leads to the phone settings, not to a button that does nothing', () => {
+  const s = read('../src/chat/screens/Parity.tsx'); const p = s.slice(s.indexOf('if (!perm?.granted) return'), s.indexOf('EM-13-036'));
+  assert.match(p, /canAskAgain === false && Platform\.OS !== 'web' \? \$t\("app\.chat\.screens\.Parity\.open_settings_camera"/); assert.match(p, /Linking\.openSettings\(\)/); assert.match(p, /camera_in_settings/);
+});
+test('a locked look says why on a tap, and is still read as locked', () => {
+  const s = read('../src/components/LookPicker.tsx'); assert.match(s, /if \(x\.locked\) \{ setSaid\(true\)/); assert.match(s, /locked_why/); assert.match(s, /accessibilityState=\{\{ checked: on, disabled: x\.locked \}\}/); assert.doesNotMatch(s, /disabled=\{x\.locked\}/);
+});
