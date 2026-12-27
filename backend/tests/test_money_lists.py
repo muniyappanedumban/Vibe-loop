@@ -33,6 +33,8 @@ def test_the_daily_check_counts_all_of_them(client, admin, riya, monkeypatch):
     b = look(); assert b["unmatched_upi_over_a_day"] == a["unmatched_upi_over_a_day"] + 1 and b["unexpected_status_moves_24h"] == a["unexpected_status_moves_24h"] + 1
     assert oid in [x["orderId"] for x in client.get("/admin/money/order-history/unexpected", headers=admin).json()["items"]]
     assert [x["orderId"] for x in client.get("/admin/money/utr-checks", headers=admin).json()["items"] if x["orderId"] in ("ml6", "ml7")] == ["ml6", "ml7"]
+    j = client.get("/admin/money/utr-checks?limit=1", headers=admin).json(); assert len(j["items"]) == 1 and j["total"] >= 2 and j["total"] == len(client.get("/admin/money/utr-checks", headers=admin).json()["items"])      # the count without the list
+    assert client.get("/admin/money/utr-checks?limit=0", headers=admin).status_code == 422
 
 
 def test_forty_per_cent_can_be_typed():

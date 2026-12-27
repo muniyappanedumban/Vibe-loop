@@ -38,7 +38,7 @@ function UtrRow({ u, later, write, decide, other }: { u: Utr; /** staff had not 
 const UTR_HEAD = <thead><tr><th>Sent</th><th>Who paid</th><th>Order</th><th>Amount</th><th>UTR</th><th>Paid to</th><th /></tr></thead>;
 
 export function UtrChecks({ write }: { write: boolean }) {
-  const { Card } = KIT; const first = useUrgentFirst('upi'); const l = useApi<{ items: Utr[] }>('/admin/money/utr-checks'), old = useApi<{ items: Utr[] }>('/admin/money/utr-checks?state=refused'), odd = useApi<{ items: { kind: string; utr: string; detail: string; at: number }[] }>('/admin/money/utr-statement/alerts'); const [msg, setMsg] = useState('');
+  const { Card } = KIT; const first = useUrgentFirst('upi'); const l = useApi<{ items: Utr[]; total: number }>('/admin/money/utr-checks'), old = useApi<{ items: Utr[]; total: number }>('/admin/money/utr-checks?state=refused'), odd = useApi<{ items: { kind: string; utr: string; detail: string; at: number }[] }>('/admin/money/utr-statement/alerts'); const [msg, setMsg] = useState('');
   const again = () => { l.reload(); old.reload(); odd.reload(); };
   const decide = async (u: Utr, ok: boolean, utr?: string) => {
     setMsg(''); const past = ok && old.data?.items.some(x => x.orderId === u.orderId); if (past && !await sure(`Is ${rs(u.amount)} with the number ${utr} in the bank now? What the person bought opens at once.`)) return;
@@ -57,9 +57,9 @@ export function UtrChecks({ write }: { write: boolean }) {
     {write ? <div className="row wrap"><label className="btn sm">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void statement(f); }} /></label>
       <span className="muted small">When the bank statement shows the same payment reference (UTR) and amount, the order is marked paid.</span></div> : null}
     {l.error ? <Off r={l} /> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">Nothing waiting.</p>
-      : <table>{UTR_HEAD}<tbody>{first(l.data.items, u => u.orderId).map(u => <UtrRow key={u.orderId + u.utr} u={u} write={write} decide={(...x) => void decide(...x)} other={(...x) => void other(...x)} />)}</tbody></table>}
+      : <><table>{UTR_HEAD}<tbody>{first(l.data.items, u => u.orderId).map(u => <UtrRow key={u.orderId + u.utr} u={u} write={write} decide={(...x) => void decide(...x)} other={(...x) => void other(...x)} />)}</tbody></table>{l.data.total > l.data.items.length ? <p className="small muted" role="status">The oldest {l.data.items.length} of {l.data.total} are shown. The rest come as these are done.</p> : null}</>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    {old.data?.items.length ? <details open={old.data.items.some(u => u.inBank)}><summary>Not found before, and still not paid ({old.data.items.length})</summary><p className="small muted">The money can come later, or somebody overlooked it. If you find it now, the payment is completed as usual.</p>
+    {old.data?.items.length ? <details open={old.data.items.some(u => u.inBank)}><summary>Not found before, and still not paid ({old.data.total})</summary><p className="small muted">The money can come later, or somebody overlooked it. If you find it now, the payment is completed as usual.</p>
       <table>{UTR_HEAD}<tbody>{old.data.items.map(u => <UtrRow key={u.orderId + u.utr} later u={u} write={write} decide={(...x) => void decide(...x)} other={(...x) => void other(...x)} />)}</tbody></table></details> : null}
     {odd.data?.items.length ? <details><summary>What needs a look in the bank statements ({odd.data.items.length})</summary><ul className="small">{odd.data.items.slice(0, 30).map((x, i) => <li key={i}>{when(x.at)}: {x.utr}, {x.detail}</li>)}</ul></details> : null}
   </Card>;

@@ -6,7 +6,7 @@
 - Reconciliation: ledger self-checks, plus an optional comparison with a provider settlement export.
 """
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
@@ -376,8 +376,10 @@ def sync_processing(db: Session) -> dict:
     return done
 
 @router.get("/admin/money/refunds")
-def list_refunds(status: str | None = None, orderId: str | None = None, limit: int = 100, a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
+def list_refunds(status: str | None = None, orderId: str | None = None, limit: int = 100, before: int | None = Query(None, ge=1), a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
+    """Newest first, `limit` at a time; `before` (the `at` of the last one shown) gives the older page."""
     q = select(R.Refund).order_by(R.Refund.at.desc()).limit(max(1, min(limit, 500)))
+    if before: q = q.where(R.Refund.at < before)
     if status: q = q.where(R.Refund.status == status)
     if orderId: q = q.where(R.Refund.order_id == orderId)
     from .money_pauses import NAMES
