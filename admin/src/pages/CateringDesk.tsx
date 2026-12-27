@@ -7,11 +7,11 @@ import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
 import { noted } from '../noted';
 import { Quiet, SwitchHere } from '../TurnOn';
-import { FEE_RULES_HREF, JOIN_FEES_HREF, KINDS, LISTS, PLANS_HREF, STATE_WORDS, STEPS, TABS, TIMES_HREF, fromHash, kindQs, kindWord, linesOf, monthNow, namesOf, paperWord, providerWord, rs, slabLines, slabsOf, staffingRows, stateWord, stepsFor, sum, when, withStaffing, type Kind, type Named, type Staffing, type Tab } from '../catering';
+import { FEE_RULES_HREF, FOOTER_MOST, JOIN_FEES_HREF, KINDS, LISTS, MODULES, PAPERS, PAPER_RULES_HREF, PLANS_HREF, STATE_WORDS, STEPS, TABS, TIMES_HREF, footerOf, shown, withFooter, withShown, fromHash, kindQs, kindWord, linesOf, monthNow, namesOf, paperWord, providerWord, rs, slabLines, slabsOf, staffingRows, stateWord, stepsFor, sum, when, withStaffing, type Footer, type Kind, type Licences, type Named, type Staffing, type Tab } from '../catering';
 
 type Overview = { providers: Record<string, number>; bookings: Record<string, number>; month: { fees: number; commission: number; subscriptions: number; owed: number }; open: { disputes: number; outside: number; tickets: number } };
 type Provider = { id: string; name: string; kind: string; type?: string; state: string; reason?: string | null; owner?: string; phone?: string; pin?: string; areas?: string[]; papers?: { kind: string; state: string }[]; fees?: { kind: string; name: string; state: string; paid: boolean }[]; plan?: { name: string; until: string } | null; site?: string; loopvibSite?: string; at?: number };
-type KindsDoc = { [k: string]: Named[] | [number, number | null][] | Staffing | undefined; slabs?: [number, number | null][]; staffing?: Staffing };
+type KindsDoc = { [k: string]: Named[] | [number, number | null][] | Staffing | Licences | Footer | undefined; slabs?: [number, number | null][]; staffing?: Staffing; licences?: Licences; footer?: Footer };
 const list = (d: KindsDoc, k: string): Named[] | undefined => d[k] as Named[] | undefined;
 type Booking = { id: string; kind: string; storeId: string; store?: { name: string }; customer?: { name: string }; event: string; day: string; from?: string; until?: string; guests?: { veg: number; nonveg: number }; state: string; price?: { total: number; fees: number } | null; pay?: { outside?: boolean; said?: { advance?: boolean; final?: boolean }; confirmed?: { advance?: boolean; final?: boolean } }; papers?: Paper[]; at?: number };
 type Paper = { kind: string; no: string; at: number | string; v?: number };
@@ -34,7 +34,7 @@ export function CateringDesk() {
       <label className="small" style={{ marginLeft: 'auto' }}>Kind<br /><select aria-label="Provider kind" value={kind} onChange={e => go(tab, e.target.value as Kind)}>{KINDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
     </div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    {tab === 'overview' ? <OverviewTab r={over} /> : tab === 'providers' ? <Providers kind={kind} /> : tab === 'kinds' ? <Kinds say={setMsg} /> : tab === 'bookings' ? <Bookings kind={kind} say={setMsg} /> : tab === 'money' ? <MoneyTab kind={kind} /> : <AuditTab kind={kind} />}
+    {tab === 'overview' ? <OverviewTab r={over} /> : tab === 'providers' ? <Providers kind={kind} /> : tab === 'kinds' ? <Kinds say={setMsg} /> : tab === 'licences' ? <LicencesTab say={setMsg} /> : tab === 'bookings' ? <Bookings kind={kind} say={setMsg} /> : tab === 'money' ? <MoneyTab kind={kind} /> : <AuditTab kind={kind} />}
   </Card>;
 }
 
@@ -94,6 +94,23 @@ function Kinds({ say }: { say: (m: string) => void }) {
       {staffingRows(d!.staffing, list(d!, 'styles'), list(d!, 'roles')).map(([st, ro, n]) => <tr key={st + ro}><td>{st}</td><td>{ro}</td><td><input type="number" min={0} size={5} aria-label={`${st}, ${ro}: guests per one`} value={n} onChange={e => setDraft({ ...d!, staffing: withStaffing(d!.staffing, st, ro, e.target.value) })} /></td></tr>)}
     </tbody></table></div> : <p className="small">Add serving styles and team roles first.</p>}
     <div className="row mt"><button className="btn sm" disabled={busy || (!draft && slabText == null)} onClick={save}>Save</button>{draft || slabText != null ? <button className="btn sm ghost" disabled={busy} onClick={() => { setDraft(null); setSlabText(null); }}>Undo changes</button> : null}</div>
+  </>}</Gate>;
+}
+
+/** Which paper types each module shows to customers as a badge (never a file or a number), and the footer line under the provider pages of that module. What is asked or needed is the paper rules desk's. */
+function LicencesTab({ say }: { say: (m: string) => void }) {
+  const { Gate } = KIT; const r = useApi<KindsDoc>('/admin/catering/kinds'); const [draft, setDraft] = useState<KindsDoc | null>(null); const [busy, setBusy] = useState(false); const d = draft ?? r.data;
+  const save = async () => { if (!d) return; setBusy(true); say('');
+    try { const reason = await noted('Catering licences: what is shown and the footer lines'); await api('/admin/catering/kinds', { method: 'PUT', body: { ...d, reason } }); setDraft(null); r.reload(); say('Saved.'); } catch (e) { say((e as Error).message); } finally { setBusy(false); } };
+  return <Gate rs={[r]}>{() => <>
+    <p className="small mt">A tick means customers see "checked" for that paper type on a provider's page, only once staff checked it and it has not run out. The file and the number are never shown. Which types a module asks for and which are needed: <a href={PAPER_RULES_HREF}>the paper rules desk</a>.</p>
+    <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>Paper type</th>{MODULES.map(([m, n]) => <th key={m}>{n}</th>)}</tr></thead><tbody>
+      {PAPERS.map(([p, n]) => <tr key={p}><td>{n}</td>{MODULES.map(([m]) => <td key={m}><input type="checkbox" aria-label={`${n}: shown in ${m}`} checked={shown(d!.licences, m, p)} onChange={e => setDraft({ ...d!, licences: withShown(d!.licences, m, p, e.target.checked) })} /></td>)}</tr>)}
+    </tbody></table></div>
+    <h4>Footer line per module</h4><p className="small">One line under the provider pages of a module, for example what the licence badges mean. Off, or empty, shows nothing.</p>
+    {MODULES.map(([m, n]) => { const f = footerOf(d!.footer, m); return <div key={m} className="row" style={{ alignItems: 'flex-start', gap: 8 }}><label className="small" style={{ flex: 1 }}>{n}<br /><textarea rows={2} maxLength={FOOTER_MOST} aria-label={`${n} footer line`} value={f.text} onChange={e => setDraft({ ...d!, footer: withFooter(d!.footer, m, { text: e.target.value }) })} /></label>
+      <label className="small"><input type="checkbox" checked={f.on} disabled={!f.text.trim()} onChange={e => setDraft({ ...d!, footer: withFooter(d!.footer, m, { on: e.target.checked }) })} /> Shown</label></div>; })}
+    <div className="row mt"><button className="btn sm" disabled={busy || !draft} onClick={save}>Save</button>{draft ? <button className="btn sm ghost" disabled={busy} onClick={() => setDraft(null)}>Undo changes</button> : null}</div>
   </>}</Gate>;
 }
 

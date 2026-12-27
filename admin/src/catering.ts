@@ -1,7 +1,7 @@
 // Catering & Events admin tab set (owner 28 Dec; switch `catering`, OFF): the words and small sums the tabs use. Pure, no React, so test/catering.test.ts can hold them.
 // Server routes are vibeloop5's (/admin/catering/*, .coord/CATERING_28DEC.md section C); both provider kinds go through the same routes with `kind`.
 
-export const TABS = [['overview', 'Overview'], ['providers', 'Providers'], ['kinds', 'Kinds'], ['bookings', 'Bookings'], ['money', 'Money'], ['audit', 'Audit']] as const;
+export const TABS = [['overview', 'Overview'], ['providers', 'Providers'], ['kinds', 'Kinds'], ['licences', 'Licences'], ['bookings', 'Bookings'], ['money', 'Money'], ['audit', 'Audit']] as const;
 export type Tab = (typeof TABS)[number][0];
 export const KINDS = [['', 'Caterers and event planners'], ['catering', 'Caterers'], ['event_plan', 'Event planners']] as const;
 export type Kind = '' | 'catering' | 'event_plan';
@@ -93,3 +93,16 @@ export const fromHash = (hash: string): { tab: Tab; kind: Kind } => {
 };
 export const PAPER_WORDS: Record<string, string> = { quotation: 'Quotation', confirmation: 'Confirmation', proforma: 'Pro forma invoice', invoice: 'Tax invoice', receipt_advance: 'Receipt, advance', receipt_final: 'Receipt, final', settlement: 'Settlement', credit_note: 'Credit note', refund: 'Refund note' };
 export const paperWord = (k: string): string => PAPER_WORDS[k] ?? k;
+
+/** Licences tab (owner 13:30): which paper types each module SHOWS to customers (shown yes/no; the papers themselves and what is asked or needed live on the paper rules desk), and one footer line per module. */
+export const MODULES: [string, string][] = [['catering', 'Catering'], ['event_plan', 'Event planners'], ['restaurant', 'Restaurants'], ['shop', 'Shop']];
+export const PAPERS: [string, string][] = [['fssai', 'FSSAI licence or registration'], ['gstin', 'GST number'], ['udyam', 'Udyam'], ['business_reg', 'Business registration'], ['regulator_licence', 'Licence for this kind'], ['professional_licence', 'Professional licence'], ['shop_proof', 'Photo of the shop']];
+export type Licences = Record<string, Record<string, boolean>>;
+export type Footer = Record<string, { text: string; on: boolean }>;
+export const FOOTER_MOST = 600;
+export const shown = (l: Licences | undefined, module: string, paper: string): boolean => l?.[module]?.[paper] === true;
+export const withShown = (l: Licences | undefined, module: string, paper: string, yes: boolean): Licences => ({ ...(l ?? {}), [module]: { ...(l?.[module] ?? {}), [paper]: yes } });
+export const footerOf = (f: Footer | undefined, module: string): { text: string; on: boolean } => f?.[module] ?? { text: '', on: false };
+/** The line is trimmed to its most; switched on with no text is not a footer, so `on` falls back to false. */
+export const withFooter = (f: Footer | undefined, module: string, v: { text?: string; on?: boolean }): Footer => { const was = footerOf(f, module); const text = (v.text ?? was.text).replace(/\s+/g, ' ').trimStart().slice(0, FOOTER_MOST); const on = (v.on ?? was.on) && text.trim().length > 0; return { ...(f ?? {}), [module]: { text, on } }; };
+export const PAPER_RULES_HREF = '#/shop?desk=ask-papers';
