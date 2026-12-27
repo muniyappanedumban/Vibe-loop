@@ -56,6 +56,9 @@ def test_one_switch_changes_nothing_else(client, admin):      # needs a database
     for k in ("relatedPosts", "addons.glow.kudos"): assert client.put(f"/admin/features/center/{k}/switch", headers=admin, json={"on": True, "reason": "a test of one switch"}).status_code == 200
     now = client.get("/admin/config/layers", headers=admin).json(); text = str(now)
     assert "'postVideoMaxSec': 45" in text and "'relatedPosts': True" in text
+    from app.db import SessionLocal
+    db = SessionLocal(); rows = db.query(M.Audit).filter(M.Audit.action == "feature.switch").all(); db.close()      # LV-G04: every switch change is in the audit log, with who and the reason
+    assert len(rows) == 2 and all("a test of one switch" in r.detail and r.actor for r in rows)
     assert client.put("/admin/features/center/nothing/switch", headers=admin, json={"on": True, "reason": "a test of one switch"}).status_code == 404
 
 def test_the_app_gets_core_features_too_and_can_undo_its_choices(client, riya, monkeypatch):      # needs a database
