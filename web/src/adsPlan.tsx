@@ -2,6 +2,7 @@
 import { api } from './api';
 import { PlanPayments } from './payments';
 import { needsPlan, sayOpen, type AdsPlan } from './adsPlanModel';
+import { MorePeople } from './morePeople';
 import { go } from './router';
 import { ErrorBox, FormError, Loading, notThere, useAction, useLoad } from './ui';
 
@@ -12,8 +13,8 @@ const result = (order: string) => `/billing/result?order=${encodeURIComponent(or
 export function AdsPlanPage({ q, pay }: { q: ReturnType<typeof useAdsPlan>; pay: boolean }) {
   const buy = useAction(); const p = q.data;
   const open = (url: string) => { const w = window.open(url, '_blank'); if (!w) { window.location.assign(url); return; } w.opener = null; };
-  const take = (planId: string) => buy.run(async () => {
-    const r = await api<{ orderId: string; payUrl: string | null }>('/money/subscribe', { method: 'POST', body: { planId } });
+  const take = (planId: string, more: { seats?: number; amount?: number } = {}) => buy.run(async () => {
+    const r = await api<{ orderId: string; payUrl: string | null }>('/money/subscribe', { method: 'POST', body: { planId, ...more } });
     if (r.payUrl) { open(r.payUrl); q.reload(); } else go(result(r.orderId));      // paid to our own UPI ID: the code is on the payment's own page
   });
   if (q.loading && !p) return <Loading rows={3} label="Loading your plan" />;
@@ -30,7 +31,8 @@ export function AdsPlanPage({ q, pay }: { q: ReturnType<typeof useAdsPlan>; pay:
       : !pay ? <div className="card"><p>There is nothing to choose here right now. Your campaigns stay as they are.</p></div>
       : <>{p.replaces ? <p className="card">You can have one plan at a time. This one takes the place of {p.replaces}.</p> : null}
         {p.plans.map(o => <div key={o.id} className="card"><h2>{o.name}</h2><p><b>{o.price.display}</b> / {o.period}</p>{o.price.gstIncluded ? <p className="muted small">GST inside: ₹{(o.price.gstIncluded / 100).toFixed(2)} ({o.price.gstPercent}%)</p> : null}
-          {o.perks.length ? <ul>{o.perks.map(x => <li key={x}>{x}</li>)}</ul> : null}<button className="btn btn--primary" disabled={buy.busy} onClick={() => take(o.id)}>{buy.busy ? 'Opening…' : `Pay ${o.price.display}`}</button></div>)}</>}
+          {o.perks.length ? <ul>{o.perks.map(x => <li key={x}>{x}</li>)}</ul> : null}<MorePeople planId={o.id} more={o.moreSeats} busy={buy.busy} buy={x => take(o.id, x)}>
+            <button className="btn btn--primary" disabled={buy.busy} onClick={() => take(o.id)}>{buy.busy ? 'Opening…' : `Pay ${o.price.display}`}</button></MorePeople></div>)}</>}
     <FormError err={buy.err} /><PlanPayments />
     <p className="small"><a href="#/campaigns">Your campaigns, results and bills</a> are always open, and so are pausing and stopping.</p></section>;
 }
