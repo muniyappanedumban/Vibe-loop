@@ -35,6 +35,7 @@ import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
 import { TravelOff } from '../components/TravelOff';
 import { MAP_LICENCE, activeFirst, startLayer } from '../lib/cityMap';
 import { CREDIT_MS, FUEL_NAMES, KM_STEPS, MORE_ICON, MapFilter, PLUG_NAMES, filterFor, filterOn, filterParts, filterQuery, mapName, moreLines, wheelName } from '../lib/cityMap';
+import { DrawnGround } from '../components/DrawnGround';
 import { At, INDIA, LAYER_NAMES, MapInfo, TILT, plane, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, Seen, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
 import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
@@ -213,6 +214,7 @@ export function CityMap({ route, navigation }: any) {
       <View onLayout={e => setW(e.nativeEvent.layout.width)} {...drag.panHandlers} accessibilityLabel={$t("app.screens.CityMap.map", "Map")}
         style={{ height: H, borderRadius: look ? MAP_CORNER : R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: look ? 0 : 1, borderColor: C.line }}>
         <View pointerEvents="box-none" style={{ position: 'absolute', left: pl.left, top: pl.top, width: pl.w, height: pl.h, transform: up ? [{ perspective: TILT.perspective }, { rotateX: `${TILT.deg}deg` }] : undefined }}>
+        {!info.tiles && !off && info.ground === 'drawn' ? <DrawnGround mid={mid} z={z} w={pl.w} h={pl.h} /> : null}
         {tiles.map(t => { const u = src(t); return u ? <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: u }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} /> : null; })}
         <RouteLine pts={way} via={via} mid={mid} z={z} w={w} h={H} />
         {fog && mist.k.on ? <MistLayer seen={mist.k.seen} mid={mid} z={z} w={pl.w} h={pl.h} me={mist.me} pulse={mist.fresh.at} /> : null}
@@ -254,7 +256,7 @@ export function CityMap({ route, navigation }: any) {
       </View> : null}
       {!off && TRANSIT_LAYERS.includes(layer) ? <TransitLines side={side} layer={layer} at={mid} on={info.lines === true && z >= 11}
         onLine={ps => { setWay(ps.map(p => ({ lat: p.lat, lng: p.lng }))); const f = ps.length ? fitWay(ps, w, H) : null; if (f) { setMid(f.mid); setZ(Math.max(11, f.z)); } }} onStop={p => { setMid({ lat: p.lat, lng: p.lng }); if (z < 14) setZ(14); }} /> : null}
-      {!info.tiles && !off && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
+      {!info.tiles && !off && !show3 && info.ground !== 'drawn' ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
       {z < 11 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.zoom_in", "Zoom in, or pick a city, to see places.")}</Text>
         : !pins.length && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}
       {sel ? <Card style={{ marginTop: S.md }}>

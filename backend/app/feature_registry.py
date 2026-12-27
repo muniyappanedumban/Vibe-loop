@@ -74,6 +74,7 @@ META.update({"indicTyping": ("hush", "vibeloop7", "normal", [])})
 META.update({"comparePosts": ("glow", "vibeloop4", "normal", ["creatorAnalytics"])})
 META.update({"soundsNearMe": ("glow", "vibeloop4", "normal", ["sounds"])})
 META.update({"langDrafts": ("core", "vibeloop2", "normal", [])})   # R84 machine-drafted app strings, OFF until native review
+META.update({"mapGround": ("glow", "vibeloop2", "normal", ["travel", "travelMap"])})   # 27 Dec: with no map background the phone draws its own ground (travel.py)
 # R185 item 2 (8 Dec): area masters, parents over the per-feature switches; ON by default (released). Turning one OFF refuses NEW actions (flags_enforce RULES).
 META.update({"messaging": ("core", "vibeloop2", "normal", []), "discovery": ("core", "vibeloop2", "normal", [])})
 # Hush keys that had no META (vibeloop7's admin-switch audit, 5 Dec): owner, module, needs. Defaults unchanged (vibeloop2).

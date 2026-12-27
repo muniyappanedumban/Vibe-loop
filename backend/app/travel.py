@@ -62,6 +62,8 @@ MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSen
 # 16 Dec 2026 (city3d.py): the 3D city and the map video maker. On their own lines so they travel with the other map switches.
 PARTS |= {"travelCity3d": "Cities in 3D on the map (owner 16 Dec; old phones keep the flat map)", "travelMapVideo": "Map videos in Story maker: a short flight over a 3D place with your own words (owner 16 Dec)"}
 for _k in ("travelCity3d", "travelMapVideo"): BASE["features"].setdefault(_k, False)
+# 27 Dec 2026 (owner, via vibeloop1): with no map background set, the phone draws its own ground instead of an empty box. OFF; per person through the switch.
+BASE["features"].setdefault("mapGround", False); PARTS["mapGround"] = "VibeMap ground in the app: when no map background is set, the phone draws its own ground (land, a grid that follows the zoom) under the places instead of an empty box"
 PARTS["travelGo"] = "Ways to go: car, bus, train or flight between two places, with the nearest station and the official site (owner 16 Dec; no key, nothing live)"
 MAP_KEYS = (*MAP_KEYS, "travelCity3d", "travelMapVideo", "travelParking")
 # 16 Dec 2026 evening (travel_lines.py): metro, bus and flight are for looking only.
@@ -333,8 +335,9 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
     """What this person's map may show. The background is the one the admin chose for every map (settings / mapTiles); none chosen = no map."""
     _need(db, u, "travelMap", side)
     from .map_shapes import map_name, map_tiles
+    from .realtime import feature
     # deep test 20 Dec: the middles come from the cached area list (no whole-table scan per open), and only the biggest MAP_CITIES areas are sent
-    return {"tiles": map_tiles(db), "mapName": map_name(db), "cities": [{**c, "lat": m[0], "lng": m[1]} for c in sorted(sorted(areas(db), key=lambda c: -c["places"])[:MAP_CITIES], key=lambda c: c["area"]) if (m := _AREAS.get("mid", {}).get(c["area"]))], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
+    return {"tiles": map_tiles(db), "ground": "tiles" if map_tiles(db) is not None else ("drawn" if feature(db, u, "mapGround") is True else None), "mapName": map_name(db), "cities": [{**c, "lat": m[0], "lng": m[1]} for c in sorted(sorted(areas(db), key=lambda c: -c["places"])[:MAP_CITIES], key=lambda c: c["area"]) if (m := _AREAS.get("mid", {}).get(c["area"]))], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
             "googleLink": may(db, u, "travelGoogleLink", side),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []),
