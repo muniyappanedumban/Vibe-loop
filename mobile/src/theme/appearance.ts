@@ -25,6 +25,7 @@ type Pal = { bg: string; surface: string; ink: string; primary: string; accent: 
 let mine: { glow?: Pal; hush?: Pal } = {};
 let sched = { from: '19:00', to: '07:00' };
 import { sunTimes } from './sunTimes';
+import { DOT } from '../lib/rajiSide';
 export { sunTimes };
 /** "Dark at dusk" (Handy answers, OFF): the person's own town. While it is there the light look turns dark from sunset to sunrise in this town. */
 const DUSK_KEY = 'vl.appearance.dusk'; let dusk: { name: string; lat: number; lon: number } | null = null;
@@ -184,7 +185,7 @@ const DENSITY_KEY = 'vl.density.allowed'; let densityAllowed = false, densitySav
  *  for whoever has not chosen bigger text. Like the spacing choice it is put on when the app starts. */
 const SLIM_KEY = 'vl.slim'; let slim = false, slimSaved: boolean | null = null; export const SLIM = { space: 0.8, text: 0.95, side: 12 };
 export const slimNow = () => slim;
-export const pageSide = (was: number) => (slim ? SLIM.side : was);
+export const pageSide = (was: number) => (slim ? Math.min(was, Math.max(SLIM.side, DOT.w + 4)) : was);   // RAJI's tab rests in this strip: a slim page never makes it narrower than the tab and 4 clear, so the tab covers no control
 export function allowSlim(on: boolean) { if (slimSaved === on) return; slimSaved = on; AsyncStorage.setItem(SLIM_KEY, on ? '1' : '0').catch(() => {}); }
 export function allowDensity(on: boolean) { if (densitySaved === on) return; densitySaved = on; AsyncStorage.setItem(DENSITY_KEY, on ? '1' : '0').catch(() => {}); }
 function wearDensity(d: Density | undefined) {

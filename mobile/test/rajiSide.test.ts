@@ -25,7 +25,7 @@ test('the small button goes to the nearer side and stays whole on the page', asy
 
 test('RAJI\'s button is no wider than the strip every page keeps free at its side, so it covers no control', async () => {
   const { DOT } = await import('../src/lib/rajiSide.ts'); const { S } = await import('../src/theme/tokens.ts'); const { readFileSync } = await import('node:fs'); const read = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
-  assert.match(read('components/UI.tsx'), /paddingHorizontal: pad \? S\.lg \+ 4 : 0/); assert.ok(DOT.w <= S.lg + 4 - 4);
+  assert.match(read('components/UI.tsx'), /paddingHorizontal: pad \? pageSide\(S\.lg \+ 4\) : 0/); assert.ok(DOT.w <= S.lg + 4 - 4); assert.match(read('theme/appearance.ts'), /pageSide = \(was: number\) => \(slim \? Math\.min\(was, Math\.max\(SLIM\.side, DOT\.w \+ 4\)\) : was\)/);      // slim pages (OFF) keep the strip as wide as the button needs
   assert.match(read('screens/Social.tsx'), /rail: \{ position: 'absolute', right: 16,/);
   assert.match(read('components/RajiSide.tsx'), /style=\{\{ width: DOT\.w, height: DOT\.h/); assert.doesNotMatch(read('components/RajiSide.tsx').split('export function RajiDot')[1], /hitSlop/);
 });
