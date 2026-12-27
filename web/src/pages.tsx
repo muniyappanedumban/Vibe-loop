@@ -1,3 +1,4 @@
+import { appendOlder } from './loadGuard';
 import { between, firstFormProblem } from './simpleModel';
 import { CostStats, LiveAd, PickOwn, RulesCard, useSimple } from './simple';
 import { SpecialCard } from './special';
@@ -334,7 +335,12 @@ const tabLabel = (s: string) => s === 'pending' ? 'in review' : s;
 export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
   const [filter, setFilter] = useState('all'); const [kind, setKind] = useState('all');
   const [text, setText] = useState('');
-  const q = useLoad(() => api<Campaign[]>(filter === 'archived' ? '/business/campaigns/archived' : '/business/campaigns'), [filter === 'archived']);
+  // The server sends the newest 200 and, when there are more, the cursor of the next page in X-Next-Cursor (R113 paging): "Show older
+  // campaigns" fetches the page before it and adds it below, so an account with many campaigns reaches every one of them.
+  const [next, setNext] = useState<string | null>(null); const [older, setOlder] = useState<Campaign[]>([]); const moreQ = useAction();
+  const q = useLoad(() => { setNext(null); setOlder([]); return filter === 'archived' ? api<Campaign[]>('/business/campaigns/archived')
+    : api<Campaign[]>('/business/campaigns', { onHeaders: h => setNext(h.get('X-Next-Cursor')) }); }, [filter === 'archived']);
+  const showOlder = () => next && moreQ.run(async () => { let n: string | null = null; const page = await api<Campaign[]>(`/business/campaigns?before=${encodeURIComponent(next)}`, { onHeaders: h => { n = h.get('X-Next-Cursor'); } }); setOlder(o => appendOlder(o, page)); setNext(n); });
   const chips = filterChips(filter, text, tabLabel);
   const bs = useLoad(async () => { const c = await api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null);      // L347 (adworks.brandSwitch, OFF)
     return brandSwitchOn(c?.features) ? api<Brand[]>('/business/brands').then(r => r.filter(b => b.status === 'active')).catch(() => [] as Brand[]) : [] as Brand[]; }, []);
@@ -352,8 +358,8 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
       {bs.data?.length ? <label className="field"><span className="field__label">Working on brand</span><select value={myBrand} onChange={e => { setBrand(e.target.value); saveBrand(e.target.value); }}>
         <option value={ALL}>All brands and {adv?.businessName ?? 'your business'}</option>{bs.data.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <Gate q={q}>{cs => {
-        const rows = filterRows(byKind(byBrand(cs, myBrand), kind), filter, text);
-        return rows.length ? <CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} /> : kind !== 'all' ? <Empty title="No campaigns of this kind"><button className="btn btn--link" onClick={() => { setKind('all'); setFilter('all'); setText(''); }}>Show all campaigns</button></Empty> : filter === 'all' && !text.trim()
+        const rows = filterRows(byKind(byBrand(appendOlder(cs, older), myBrand), kind), filter, text);
+        return rows.length ? <><CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} />{next && filter !== 'archived' ? <p><button className="btn" disabled={moreQ.busy} aria-busy={moreQ.busy} onClick={showOlder}>{moreQ.busy ? 'Loading…' : 'Show older campaigns'}</button>{moreQ.err ? <FormError err={moreQ.err} /> : null}</p> : null}</> : kind !== 'all' ? <Empty title="No campaigns of this kind"><button className="btn btn--link" onClick={() => { setKind('all'); setFilter('all'); setText(''); }}>Show all campaigns</button></Empty> : filter === 'all' && !text.trim()
           ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
           : filter === 'archived' && !text.trim() ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
           : text.trim() ? <Empty title="No campaigns match"><button className="btn btn--link" onClick={() => { setFilter('all'); setText(''); }}>Clear filters</button></Empty>
