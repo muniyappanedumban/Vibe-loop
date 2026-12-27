@@ -58,7 +58,7 @@ def menu_of(db: Session, sid: str) -> dict:
 
 def _own_store(db: Session, sid: str, u: M.User) -> S.ShopStore:
     s = db.get(S.ShopStore, sid)
-    if not s or s.owner_id != u.id or not B.on(db, u, MENU, s): raise HTTPException(404, "Not available")
+    if not s or B.role_in(db, u, s) != "owner" or not B.on(db, u, MENU, s): raise HTTPException(404, "Not available")
     return s
 
 @router.get("/shop/stores/{sid}/chat-menu")

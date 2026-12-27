@@ -198,6 +198,7 @@ NOT_OPENED = {          # routes no id opens in this test: the canary says nothi
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
     "/admin/export/reports/{name}",      # the names are a fixed list, not ids; every one is opened with real rows and a private message in the database in test_report_files
     "/admin/shop/files/{key}.csv", "/admin/shop/reports/{name}",      # the same desks and money reports as a file: the names are a fixed list, opened with real ones in test_shop_admin and test_shop_pay
+    "/admin/catering/bookings/{bid}/papers/{kind}.pdf",      # the second name is one of nine paper kinds, not an id; a booking's own quote or bill on paper: store, venue, sums, never message text. Opened with a real booking in test_catering_routes
     "/admin/shop/desks/{key}", "/admin/shop/desks/{key}/{rid}",      # the sweep's ids aren't desk keys; the desks hold rows of the shop, no chat text. Opened with real keys in test_shop_admin, test_shop_orders (no address, no phone) and test_shop_safe
     "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
     "/admin/match-vibes/{mid}/messages",      # an open fan room of a match: what every fan in it reads, never a private chat. Opened with a real room in test_admin_lists
