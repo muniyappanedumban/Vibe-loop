@@ -29913,5 +29913,6 @@
   "app.shop.packets.cut": "Take one piece out, money back",
   "app.shop.packets.close": "Close",
   "app.shop.Ring.call": "Somebody is calling you",
-  "app.shop.DriverTown.no_duty": "You can't go on duty yet, because places aren't open on LoopVib. Only planned lifts can come."
+  "app.shop.DriverTown.no_duty": "You can't go on duty yet, because places aren't open on LoopVib. Only planned lifts can come.",
+  "app.screens.Social.reaction_not_sent": "Your reaction wasn't sent. Try again."
 }
