@@ -156,6 +156,7 @@ async def lifespan(_app):
     n = cleanup_abandoned()  # abandoned resumable uploads (> 24 h)
     if n: import logging; logging.getLogger("vibeloop").warning("removed %d abandoned upload sessions", n)
     from .routes_app_feedback import blur_at_start; blur_at_start()
+    from .server_bridge import bridge as _bridge; _bridge.start()      # several servers with a Redis of their own (SERVER_BRIDGE=1)
     import threading as _thr
     _stop = _thr.Event(); from .after_restore import when_ready; when_ready(_stop, start_loops)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
     from .route_index import warm as _warm; _warm(_app)      # before the first visitor, not by them

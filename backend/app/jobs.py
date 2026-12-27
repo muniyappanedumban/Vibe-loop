@@ -63,10 +63,16 @@ def each(db, *steps):
 def beat(name: str, interval: float, fails: int = 0):
     d = {"at": time.time(), "interval": float(interval), "pid": os.getpid(), "fails": fails}
     if name in _last: d["err"], d["errAt"] = _last[name]
-    with _lock: _beats[name] = d
+    from .server_bridge import bridge
+    bridge.send("job", name, d); take(name, d)
+
+def take(name: str, d: dict):
+    """Here, or from another server that leads this job (server_bridge): it isn't late there."""
+    with _lock:
+        if d["at"] >= _beats.get(name, {}).get("at", 0): _beats[name] = d
     r = _redis()
     if r:
-        try: r.set(KEY + name, json.dumps(d), ex=int(max(600, interval * 6)))
+        try: r.set(KEY + name, json.dumps(d), ex=int(max(600, d["interval"] * 6)))
         except Exception: pass
 
 def beats() -> dict[str, dict]:
