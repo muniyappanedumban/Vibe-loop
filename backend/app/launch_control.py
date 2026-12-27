@@ -70,6 +70,10 @@ def alone(key: str, seen: tuple = (), money: set | None = None) -> str | None:
 
 BUILT = Path(__file__).parent / "data" / "launch_proofs"
 
+def _said(f: str) -> str:
+    """A test file's name as words: test_abuse_radar.py -> abuse radar, clearSound.test.ts -> clear sound."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", f.split(".")[0].removeprefix("test_").replace("_", " ")).lower()
+
 @lru_cache(maxsize=1)
 def built() -> dict[str, str]:
     """switch -> what its builders can show, in words. One file per session: {switch: {"server": [test files], "app": [test files], "also": [tests of its code that don't name the switch], "seen": "where and when"}}; what isn't there is said."""
@@ -77,7 +81,7 @@ def built() -> dict[str, str]:
     for f in sorted(BUILT.glob("*.json")):
         for k, v in json.loads(f.read_text()).items():
             t = [*v.get("server", []), *v.get("app", [])]
-            out[k] = f"{'Tests: ' + ', '.join(t) if t else 'No test names it'}.{' Its code is also tested in: ' + ', '.join(v['also']) + '.' if v.get('also') else ''} On a screen: {v.get('seen') or 'not tried yet'}."
+            out[k] = f"{'Tests: ' + ', '.join(dict.fromkeys(map(_said, t))) if t else 'No test names it'}.{' Its code is also tested in: ' + ', '.join(map(_said, v['also'])) + '.' if v.get('also') else ''} On a screen: {v.get('seen') or 'not tried yet'}."
     return out
 
 def rows(db: Session) -> list[dict]:

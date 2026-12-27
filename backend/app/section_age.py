@@ -7,7 +7,7 @@ from .route_path import route_path
 from sqlalchemy.orm import Session
 from . import models as M
 
-SECTIONS = (("hush", ("/conv", "/messages", "/hush")), ("blink", ("/blinks",)), ("drift", ("/discovery", "/discover", "/search")),
+SECTIONS = (("hush", ("/conv", "/messages", "/hush")), ("blink", ("/blinks", "/sparks")), ("drift", ("/discovery", "/discover", "/search")),
             ("glow", ("/posts", "/feed")))
 
 
@@ -27,6 +27,12 @@ def too_young(db: Session, u: M.User | None, section: str) -> int | None:
     least = int(setting(db, f"safety.minAge{section.capitalize()}", u) or 0)
     b = birth_of(u); age = age_of(b) if b else None
     return least if age is None or age < least else None
+
+
+def closed(db: Session, u: M.User | None, feats: dict) -> dict[str, int]:
+    """For /app-config: {section: its age} this person can't use, so that the app says it before a post is made and not after. Nothing while the switch is off."""
+    if not u or feats.get("sectionAge") is not True: return {}
+    return {name: least for name, _ in SECTIONS if (least := too_young(db, u, name))}
 
 
 _cache: dict = {"at": 0.0, "on": False}

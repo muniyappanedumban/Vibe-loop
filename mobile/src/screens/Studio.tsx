@@ -97,6 +97,7 @@ import { fileSize, uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { WriteHelp } from '../components/WriteHelp';
 import { useLimit, useDefaults, useFeature, useConfig, useSwitch } from '../lib/config';
+import { AgeClosed, ageWords, useAgeClosed } from '../components/AgeClosed';
 import { TalkCardButton } from '../components/VoiceBits';
 import { loadTags, saveTags } from '../lib/tagMemory';
 import { addTag, offerTags, withTags } from '../lib/tagMemoryList';
@@ -107,7 +108,7 @@ import { TrialToggle, useTrialsOn } from './TrialVideos'; import { canTry } from
 import { Chosen, chosenBody, chosenFrom, chosenOn, chosenStop, NOBODY } from '../lib/chosenRules'; import { ChosenPicker } from '../components/ChosenPicker';
 import { enabledVideoTypes, videoMaxSec, tooLong, fmtDur, type VideoType } from '../lib/videoTypes';
 import * as DocumentPicker from 'expo-document-picker';
-import { useAutosave, listDrafts, useLocalCopy, readLocal, clearLocal, worthOffering, stillHere, COMPOSE, type LocalDraft } from '../lib/drafts';
+import { useAutosave, listDrafts, useLocalCopy, readLocal, clearLocal, worthOffering, stillHere, sameDraft, DEVICE, COMPOSE, type LocalDraft } from '../lib/drafts';
 import { DualPhoto, schedulePresets, fmt } from './PostMedia';
 import { useSoundPick } from '../store/useSoundPick';
 import { useEngineValues } from '../lib/socialEngines';
@@ -182,7 +183,7 @@ export function NewPost({ navigation, route }: any) {
     <Row icon={icon} title={title} sub={list.filter(x => x[2]).map(x => x[1]).join(', ')} onPress={() => { setTool(null); setOpen(o => (o === which ? null : which)); }} />
     {open === which ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{list.filter(x => x[2]).map(([k, label]) => <Chip key={k} label={label} active={tool === k} onPress={() => setTool(x => (x === k ? null : k))} />)}</View> : null}
   </Card>;
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const shutAge = useAgeClosed(mode === 'story');
   const trialsOn = useTrialsOn(), [trial, setTrial] = useState(false);
   const chosenOk = useConfig(s => chosenOn(s.cfg.features as any, mode === 'story' ? 'blink' : first?.file.kind === 'video' || tray.items.some(i => i.file.kind === 'video') ? 'video' : 'drop'));      // all OFF
   // #103: a one-off celebration for someone's very first Drop
@@ -218,12 +219,16 @@ export function NewPost({ navigation, route }: any) {
   const fromGallery = (allow: 'all' | 'videos') => pickMany('gallery', { allow, max: allow === 'videos' ? 1 : mode === 'story' ? 10 : maxPhotos }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'));
   const pickedOnce = React.useRef(false);
   useEffect(() => { if (!simple || !asked || pickedOnce.current) return; const w = opensGallery(route?.params, { media: tray.items.length, text, offer: !!offer }); pickedOnce.current = true; if (w) void fromGallery(w); }, [simple, asked]);
-  const takeOffer = () => { const d = offer; setOffer(null); if (d) bringBack(d.body, d.media ?? []); };
-  const bringBack = (body: any, media: LocalDraft['media']) => { restore(body);
-    const { kept, gone } = stillHere(media); if (kept.length) tray.add(kept.map(m => ({ uri: m.uri, kind: m.kind === 'video' ? 'video' : 'image', mime: m.mime ?? (m.kind === 'video' ? 'video/mp4' : 'image/jpeg'), name: m.uri.split('/').pop() ?? 'media' }) as any));
+  const takeOffer = async () => { const d = offer; setOffer(null); if (!d) return;
+    if (d.draftId && draftsOn && online()) { const r = await Promise.race([listDrafts().catch(() => null), new Promise<null>(ok => setTimeout(() => ok(null), 1500))]); const was = r ? sameDraft(d, r.items, DEVICE) : null; if (was) draft.adopt(was.id, was.version); }      // the same draft goes on, not a second one
+    await bringBack(d.body, d.media ?? []); };
+  const bringBack = async (body: any, media: LocalDraft['media']) => { const { kept, gone } = await stillHere(media); restore(body);
+    if (kept.length) tray.add(kept.map(m => ({ uri: m.uri, kind: m.kind === 'video' ? 'video' : 'image', mime: m.mime ?? (m.kind === 'video' ? 'video/mp4' : 'image/jpeg'), name: m.uri.split('/').pop() ?? 'media' }) as any));
     if (gone) show(gone === 1 ? 'One photo or video is no longer on this phone, so it was left out' : `${gone} photos or videos are no longer on this phone, so they were left out`, 'err'); };
   const loadDraft = () => { const id = route?.params?.draftId; if (!id) return; if (!online()) { setDraftLoad('failed'); return; } setDraftLoad('loading');
-    listDrafts().then(r => { const d = r.items.find(x => x.id === id); if (d) { restore(d.body); draft.setVersion(d.version); } setDraftLoad('idle'); })
+    listDrafts().then(async r => { const d = r.items.find(x => x.id === id); if (d) { const own = localOn ? await readLocal(COMPOSE) : null; draft.setVersion(d.version);
+      if (own && own.draftId === id && own.media?.length) await bringBack(d.body, own.media); else restore(d.body); }      // its photos are still on this phone: they come back too
+      setDraftLoad('idle'); })
       .catch((e: any) => { setDraftLoad('failed'); show(`Couldn't open your draft: ${e?.message ?? 'try again'}`, 'err'); }); };
   useEffect(loadDraft, [route?.params?.draftId]);
   useEffect(() => { const it = route?.params?.queued && useOutbox.getState().items.find(x => x.id === route.params.queued && x.account === useSession.getState().activeId); if (!it) return;
@@ -481,6 +486,7 @@ export function NewPost({ navigation, route }: any) {
         {swipeOn || simple ? null : <><Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} /></>}
         {mode === 'story' && cardsOn ? <Btn small kind="ghost" icon="layers" title={$t("app.screens.Studio.post_card", "Post card")} onPress={() => navigation.navigate('StoryMaker', { card: {} })} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
+        {shutAge ? <AgeClosed age={shutAge} show={show} /> : null}
         {offer ? <Card style={{ marginBottom: S.sm }}>
           <Text style={T.body}>{$t("app.r187.continue_draft", "Continue where you left off?")}</Text>
           <Text style={T.small}>{$t("app.r187.continue_draft_sub", "Your last unposted Drop or Blink was kept on this phone.")}</Text>
@@ -732,7 +738,7 @@ export function NewPost({ navigation, route }: any) {
           <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && (!simple || !!tool) ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share story · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={finalOn ? () => setCheckOpen(true) : publishChecked} /></Ev></>)}</FixedFooter>
+      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && (!simple || !!tool) ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share story · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={shutAge ? () => show(ageWords(shutAge), 'err') : finalOn ? () => setCheckOpen(true) : publishChecked} /></Ev></>)}</FixedFooter>
       {finalOn ? <PublishCheck open={checkOpen} facts={checkFacts()} busy={busy} progress={prog} onPost={() => { void postChecked(); }} onClose={() => setCheckOpen(false)} /> : null}
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}

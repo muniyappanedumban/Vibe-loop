@@ -45,3 +45,6 @@ test('pages with a switch of their own are on the one list that Gate reads', () 
   for (const [route, key] of [['Badges', 'profileBadges'], ['Memory', 'brainMap'], ['LoveTrail', 'loveTrail'], ['SaveStack', 'saveStack']]) assert.equal(SECTION_SWITCH[route], key);
   assert.ok(OPT_IN_ROUTES.PhoneVideos.includes('playerOpenWith')); assert.ok(src('lib/meGate.ts').includes("['Features', 'trendcheck']")); assert.match(src('lib/meGate.ts'), /OPT_IN = new Set\(\[[^\]]*'trendcheck'/);
 });
+test('swipeWorlds: off = the Glow and Hush switch changes sides with a tap only', () => {
+  const s = src('components/ModuleSwitch.tsx'); assert.match(s, /swipeOn = useConfig\(x => \(x\.cfg\.features as any\)\?\.swipeWorlds === true\)/); assert.ok(s.includes('=> swipe.current && Math.abs(g.dx) > 8'));
+});

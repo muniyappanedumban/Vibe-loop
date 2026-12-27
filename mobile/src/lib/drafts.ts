@@ -10,7 +10,7 @@ import { uid } from './util';
 import { signChange } from '../handy/lib/core';
 import { handyOn } from '../handy/store';
 import { LOCAL_KEY, FORM_KEY, FORMS, formWorth, type LocalDraft } from './draftLocal';
-export { worthOffering, RECOVER_FOR_MS, type LocalDraft } from './draftLocal';
+export { worthOffering, sameDraft, RECOVER_FOR_MS, type LocalDraft } from './draftLocal'; import { browserFiles, dropFiles, keepFiles, openFiles } from './draftFiles'; const WEB = Platform.OS === 'web';
 
 export type DraftBody = Record<string, any>;
 export type Draft = { id: string; kind: 'post' | 'thought' | 'story'; title: string; body: DraftBody; view?: Record<string, string>; version: number; device: string; createdAt: number; updatedAt: number };
@@ -65,7 +65,7 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
   }, [key, kind, worthSaving, on]);
   /** Save now (the header's Save draft): flushes the pending autosave at once and returns what happened. */
   const saveNow = async () => { clearTimeout(timer.current); return push(); };
-  return { draftId: id, state, saveNow, setVersion: (v: number) => { version.current = v; sent.current = null; }, discard: async () => { clearTimeout(timer.current); clearLocal(COMPOSE); if (id) await deleteDraft(id).catch(() => {}); } };      // posted or thrown away: the device copy goes too
+  return { draftId: id, state, saveNow, /** go on with a draft that is already saved, before anything new was */ adopt: (did: string, v: number) => { if (idRef.current) return; idRef.current = did; version.current = v; sent.current = null; setId(did); }, setVersion: (v: number) => { version.current = v; sent.current = null; }, discard: async () => { clearTimeout(timer.current); clearLocal(COMPOSE); if (id) await deleteDraft(id).catch(() => {}); } };      // posted or thrown away: the device copy goes too
 }
 
 
@@ -79,8 +79,8 @@ export async function readLocal(kind: string): Promise<LocalDraft | null> {
 export const COMPOSE = 'compose';      // one device copy for the composer, whatever its mode (the mode is in the body)
 const me = () => useSession.getState().activeId;
 let stopped = 0;      // a discard after the last change: a pending copy must not write the posted draft back (editor engine LOW 2)
-export const clearLocal = (kind: string) => { stopped = Date.now(); return AsyncStorage.removeItem(LOCAL_KEY(kind, me())).catch(() => {}); };
-onForgetAccount(id => { AsyncStorage.removeItem(LOCAL_KEY(COMPOSE, id)).catch(() => {}); for (const f of FORMS) AsyncStorage.removeItem(FORM_KEY(f, id)).catch(() => {}); });      // the account is gone from this phone: so are its copies
+export const clearLocal = (kind: string) => { stopped = Date.now(); if (WEB) dropFiles(browserFiles, me()).catch(() => {}); return AsyncStorage.removeItem(LOCAL_KEY(kind, me())).catch(() => {}); };
+onForgetAccount(id => { if (WEB) dropFiles(browserFiles, id).catch(() => {}); AsyncStorage.removeItem(LOCAL_KEY(COMPOSE, id)).catch(() => {}); for (const f of FORMS) AsyncStorage.removeItem(FORM_KEY(f, id)).catch(() => {}); });      // the account is gone from this phone: so are its copies
 
 /** Keep the composer on the device while it is worth saving; nothing while the switch is off. */
 export function useLocalCopy(kind: string, body: DraftBody, media: LocalDraft['media'], worthSaving: boolean, draftId?: string) {
@@ -90,16 +90,18 @@ export function useLocalCopy(kind: string, body: DraftBody, media: LocalDraft['m
     if (!on || !worthSaving) return;
     clearTimeout(timer.current);
     const changed = Date.now(), who = me();      // the account as it was when the words changed: a switch within 400 ms can't move them to another account
-    timer.current = setTimeout(() => { if (stopped >= changed || me() !== who) return; AsyncStorage.setItem(LOCAL_KEY(kind, who), JSON.stringify({ kind, body, media, draftId, at: Date.now() } satisfies LocalDraft)).catch(() => {}); }, 400);
+    timer.current = setTimeout(() => { if (stopped >= changed || me() !== who) return; AsyncStorage.setItem(LOCAL_KEY(kind, who), JSON.stringify({ kind, body, media, draftId, at: Date.now() } satisfies LocalDraft)).catch(() => {});
+      if (WEB) keepFiles(browserFiles, who, media.map(m => m.uri), async u => (await fetch(u)).blob(), () => stopped < changed).catch(() => {}); }, 400);
     return () => clearTimeout(timer.current);
   }, [key, kind, worthSaving, on]);
   return on;
 }
 
-/** The media of a device copy that is still on this phone, and how many are gone (said plainly to the person). */
-export function stillHere(media: LocalDraft['media']): { kept: LocalDraft['media']; gone: number } {
-  let FileCls: any = null; try { FileCls = require('expo-file-system').File; } catch { /* web: keep the addresses as they are */ }
-  const kept = media.filter(m => { if (!FileCls) return true; try { return new FileCls(m.uri).exists === true; } catch { return false; } });
+/** The media of a device copy that is still on this phone (in a browser: kept by draftFiles), and how many are gone (said plainly to the person). */
+export async function stillHere(media: LocalDraft['media']): Promise<{ kept: LocalDraft['media']; gone: number }> {
+  if (WEB) return openFiles(browserFiles, me(), media, b => URL.createObjectURL(b), u => fetch(u)).catch(() => ({ kept: [], gone: media.length }));
+  const FileCls: any = require('expo-file-system').File;
+  const kept = media.filter(m => { try { return new FileCls(m.uri).exists === true; } catch { return false; } });
   return { kept, gone: media.length - kept.length };
 }
 
