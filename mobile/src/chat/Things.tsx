@@ -53,5 +53,5 @@ export function ThingCard({ t, me, note, onLong }: { t: Thing; me: boolean; note
       {to ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.aqua }}>{$t(K + 'open', 'Open')}</Text> : null}</>}
     {note ? <Text style={{ color: ink }}>{note}</Text> : null}</>;
   const box = { gap: S.xs, minWidth: 180, minHeight: 44 } as const;
-  return to ? <Pressable accessibilityRole="button" onPress={() => nav.navigate(to.name, to.params)} onLongPress={onLong} style={box}>{inside}</Pressable> : <View style={box}>{inside}</View>;
+  return to ? <Pressable accessibilityRole="button" accessibilityLabel={[kindName(t.kind), t.title, line, now, $t(K + 'open', 'Open')].filter(Boolean).join(', ')} onPress={() => nav.navigate(to.name, to.params)} onLongPress={onLong} style={box}>{inside}</Pressable> : <View style={box}>{inside}</View>;
 }
