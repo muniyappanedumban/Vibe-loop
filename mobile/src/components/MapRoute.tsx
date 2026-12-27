@@ -26,9 +26,9 @@ export function RouteLine({ pts, mid, z, w, h, via }: { via?: At[]; pts: At[]; m
     <Circle cx={a.left} cy={a.top} r={7} fill="#fff" stroke={C.violet} strokeWidth={4} /><Circle cx={b.left} cy={b.top} r={8} fill={C.pink} stroke="#fff" strokeWidth={3} /></Svg></View>;
 }
 
-export function RoutePanel({ side, to, middle, myPlace, onWay, onCost, stopsOn, places }: { side: string; to: { name: string; lat: number; lng: number }; middle: At; myPlace: () => Promise<At | null>; onWay: (w: Way | null, via?: At[]) => void; stopsOn?: boolean; places?: MyPlace[]; onCost?: (km: number, by: By) => void }) {
+export function RoutePanel({ side, to, middle, myPlace, onWay, onCost, stopsOn, places, onKeep }: { /** opened from a booking: keep this way with it */ onKeep?: (w: Way, by: By) => Promise<void>; side: string; to: { name: string; lat: number; lng: number }; middle: At; myPlace: () => Promise<At | null>; onWay: (w: Way | null, via?: At[]) => void; stopsOn?: boolean; places?: MyPlace[]; onCost?: (km: number, by: By) => void }) {
   const [from, setFrom] = useState<{ at: At; mine: boolean } | null>(null); const [by, setBy] = useState<By>('car'); const [ways, setWays] = useState<Way[] | null>(null); const [n, setN] = useState(0);
-  const [noToll, setNoToll] = useState(false); const [via, setVia] = useState<(At & { name: string })[]>([]); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [all, setAll] = useState(false); const live = useRef(0);
+  const [noToll, setNoToll] = useState(false); const [via, setVia] = useState<(At & { name: string })[]>([]); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [all, setAll] = useState(false); const [kept, setKept] = useState<Way | null>(null); const live = useRef(0);
   useEffect(() => () => { live.current = -1; onWay(null); }, []);
   useEffect(() => { if (!from) return; const me = ++live.current; setBusy(true); setErr(''); setAll(false);
     call<{ ways: Way[] }>('POST', '/travel/route', { start: from.at, to: { lat: to.lat, lng: to.lng }, by, avoidTolls: noToll, side, ...(via.length ? { via: via.map(s => ({ lat: s.lat, lng: s.lng })) } : {}) })
@@ -38,6 +38,7 @@ export function RoutePanel({ side, to, middle, myPlace, onWay, onCost, stopsOn, 
   const add = (p: At & { name: string }) => { if (via.length < MOST_STOPS) setVia([...via, { lat: p.lat, lng: p.lng, name: p.name }]); };
   const mine = async () => { setBusy(true); const at = await myPlace(); setBusy(false); if (at) setFrom({ at, mine: true }); };
   const w = ways?.[n], look = useMapLook();
+  const keep = async () => { if (!w || !onKeep || busy) return; setBusy(true); setErr(''); try { await onKeep(w, by); if (live.current >= 0) setKept(w); } catch (e: any) { if (live.current >= 0) setErr(e?.message ?? $t(K + 'not_kept', 'Not kept. Try again.')); } finally { if (live.current >= 0) setBusy(false); } };
   return <Card style={{ marginTop: S.md }}>
     <Text style={T.h3}>{$t(K + 'title', "Directions")}</Text>
     <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'from', "Start from")}</Text>
@@ -65,7 +66,8 @@ export function RoutePanel({ side, to, middle, myPlace, onWay, onCost, stopsOn, 
         <Text accessible={false} style={[T.h3, { width: 22, textAlign: 'center', color: C.violet }]}>{SIGN[s.turn] ?? '↑'}</Text><Text style={[T.body, { flex: 1 }]}>{s.text}</Text>{s.m ? <Text style={T.small}>{metres(s.m)}</Text> : null}</View>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
         {w.steps.length > 6 ? <Btn small kind="ghost" title={all ? $t(K + 'less', "Show fewer turns") : `${$t(K + 'more', "Show all turns")} (${w.steps.length})`} onPress={() => setAll(!all)} /> : null}
-        {onCost && by !== 'walk' ? <Btn small kind="ghost" icon="cash" title={$t(K + 'cost', "Trip cost")} onPress={() => onCost(w.km, by)} /> : null}</View><WayDoors to={to} by={by} side={side} />
+        {onCost && by !== 'walk' ? <Btn small kind="ghost" icon="cash" title={$t(K + 'cost', "Trip cost")} onPress={() => onCost(w.km, by)} /> : null}</View>
+      {onKeep ? kept === w ? <Text style={[T.small, { marginTop: S.sm }]} accessibilityLiveRegion="polite">{$t(K + 'kept', 'Kept. Your booking says when to leave.')}</Text> : <Btn small icon="check" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'keep', 'Keep with my booking')} onPress={keep} /> : null}<WayDoors to={to} by={by} side={side} />
       <Text style={[T.small, { marginTop: S.sm, color: C.inkSoft }]}>{$t(K + 'note', "From open map data. It doesn't know traffic, road work or weather. Follow the signs on the road.")}</Text></View> : null}
   </Card>;
 }
