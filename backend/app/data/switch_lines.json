@@ -6223,8 +6223,8 @@
     "name": "Website: search",
     "line": "A search on the website that finds its pages and answers; what people type stays in their browser"
   },
-  "chatMoodSet": {"name": "Mood emoji in chats", "line": "Our own 5,376 drawn mood emoji: inside messages, big on their own, as reactions, and in the picker beside normal emoji."},
-  "chatSendFx": {"name": "Send effects", "line": "People can send a message with an effect such as ember, paper plane or foggy window. Each of the 37 effects has its own switch."},
+  "chatMoodSet": {"name": "Mood emoji in chats", "line": "Our own 5,376 drawn mood emoji: in messages, big, as reactions and in the picker. A person can turn them off in Hush settings, Chats."},
+  "chatSendFx": {"name": "Send effects", "line": "Messages can carry one of 37 effects, each with its own switch. A person turns off effects sent to them in Hush settings, Chats."},
   "chatRoomMood": {"name": "Chat mood", "line": "A person picks a mood for a chat and that chat takes its colours, wallpaper pattern and picture, for them only."},
   "chatMenuList": {"name": "Message menu as a list", "line": "A long press on a chat message opens one list beside it, with the emoji row on top and every rarer choice under More."},
   "chatAskRaji": {"name": "Ask RAJI about a message", "line": "Ask RAJI in the message menu opens RAJI with that message as the question. In an encrypted chat the person agrees first."},
