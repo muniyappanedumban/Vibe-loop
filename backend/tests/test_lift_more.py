@@ -77,9 +77,9 @@ def test_the_driver_reads_what_the_passenger_wrote(lift):      # noqa: F811
 def test_an_order_names_only_the_extras_open_in_its_place(lift):      # noqa: F811
     from app import lift as F, more_parts as MP
     from tests.test_lift import see
-    o = want(lift); assert "liftPets" not in see(lift, o)["parts"]
-    with SessionLocal() as db: kv_put(db, "lift", "area", {"TN": {p: True for p in (*F.PARTS, "liftPets")}}); db.commit()
-    assert "liftPets" in see(lift, o)["parts"] and set(see(lift, o)["parts"]) <= set(MP.ASKED)
+    o = want(lift); assert set(see(lift, o)["parts"]) == set(MP.ASKED)
+    with SessionLocal() as db: kv_put(db, "lift", "area", {"TN": {p: p != "liftPets" for p in F.PARTS}}); db.commit()
+    assert set(see(lift, o)["parts"]) == set(MP.ASKED) - {"liftPets"}
 
 def test_nobody_chooses_a_rule_away(lift):      # noqa: F811
     """A driver can't switch off the fake-place check, the daily rest or the busy-hours note for themselves, not even with an old saved choice."""
