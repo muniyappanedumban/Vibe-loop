@@ -25,7 +25,7 @@ export function Constellation({ navigation }: any) {
       : <LoadState offline={!online()} loading={!g && !err} err={g ? null : err} onRetry={load} empty={g && !list.length ? $t("app.screens.Constellation.empty", "Pick some interests to see your constellation.") : null} {...nextStep({ route: 'FeedPrefs', title: $t('app.next.interests', 'Choose interests') })} />}
     {on ? list.map(s => <Mo key={s.id} motionKey="glow.interest_chips" trigger={s.people.length}><Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{s.label}</Text>
-      {s.people.length ? <View>{s.people.map(p => <Row key={p.id} icon="user" title={p.name} sub={`@${p.handle}`} onPress={() => navigation.navigate('VibeId', { id: p.id })} />)}</View>
+      {s.people.length ? <View>{s.people.map(p => <Row key={p.id} icon="user" title={p.name} sub={'@' + p.handle.replace(/^@/, '')} onPress={() => navigation.navigate('VibeId', { id: p.id })} />)}</View>
         : <Text style={T.small}>{$t("app.screens.Constellation.nobody_yet", "Nobody else here yet.")}</Text>}
     </Card></Mo>) : null}
     {on && g?.moreMayExist === true ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Constellation.more", "More people may share these interests.")}</Text> : null}

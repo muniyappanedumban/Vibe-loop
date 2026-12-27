@@ -8,7 +8,7 @@ Prices, limits and rates are admin settings; confirm tax wording with the CA.
 import csv, io, re, zipfile
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import Response
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -68,6 +68,12 @@ def _month(m: str) -> tuple[int, int]:
     y, mo = map(int, m.split("-")); z = ZoneInfo("Asia/Kolkata")
     s = dt.datetime(y, mo, 1, tzinfo=z); e = dt.datetime(y + (mo == 12), mo % 12 + 1, 1, tzinfo=z)
     return int(s.timestamp() * 1000), int(e.timestamp() * 1000)
+
+def _int(v, top: int, what: str) -> int:
+    """A whole number from 0 to top, or a plain refusal: never a server error for something typed."""
+    if v in (None, ""): return 0
+    if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= top: raise HTTPException(422, what)
+    return v
 
 def _rs(p) -> str: return f"{int(p or 0) / 100:.2f}"
 
@@ -207,7 +213,7 @@ def put_codes(b: dict = Body(...), a: M.User = Depends(FIN), db: Session = Depen
     out = []
     for x in xs:
         if not isinstance(x, dict) or not re.fullmatch(r"\d{4,8}", str(x.get("code"))): raise HTTPException(422, "each code is {code: 4-8 digits, words, rateBps}")
-        out.append({"code": x["code"], "words": str(x.get("words") or "")[:200], "rateBps": int(x.get("rateBps") or 0)})
+        out.append({"code": x["code"], "words": str(x.get("words") or "")[:200], "rateBps": _int(x.get("rateBps"), 4000, "Type a GST rate from 0 to 40 per cent")})
     _put(db, "hsn", out); audit(db, a.handle, "gst.codes", f"{len(out)} codes ({why_})"); db.commit(); return {"count": len(out)}
 
 # 14: e-invoice ready pack: B2B lines (buyer has a GSTIN) shaped for the IRP upload; LoopVib never calls the IRP
@@ -275,7 +281,7 @@ def supply_split(buyerState: str = Query(max_length=30), amount: int = Query(ge=
     _on(db, u, "supplySplit")
     from .gst import STATE_BY_NAME, settings as G, split_inclusive
     from .tax_rules import rate_for
-    g = G(db); home = g.get("stateCode"); pos = STATE_BY_NAME.get(buyerState.upper(), buyerState if buyerState.isdigit() else None)
+    g = G(db); home = g.get("stateCode"); pos = STATE_BY_NAME.get(buyerState.upper(), buyerState if buyerState in STATE_BY_NAME.values() else None)
     if not pos: raise HTTPException(422, "Unknown state")
     rate = rate_for(db, "service")
     if rate is None: raise HTTPException(409, "No GST rate is set yet")
@@ -391,8 +397,8 @@ def fee_explorer(month: str, a: M.User = Depends(READ), db: Session = Depends(ge
 def seller_statement(month: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "sellerStatement"); s, e = _month(month)
     from .gst import TaxSnapshot as T
-    sales = int(db.scalar(select(func.coalesce(func.sum(T.gross), 0)).where(T.party_id == u.id, T.at >= s, T.at < e, T.gross > 0)) or 0)
-    back = -int(db.scalar(select(func.coalesce(func.sum(T.gross), 0)).where(T.party_id == u.id, T.at >= s, T.at < e, T.gross < 0)) or 0)
+    sales = int(db.scalar(select(func.coalesce(func.sum(T.gross), 0)).where(T.party_id == u.id, T.test_mode.is_(False), T.at >= s, T.at < e, T.gross > 0)) or 0)
+    back = -int(db.scalar(select(func.coalesce(func.sum(T.gross), 0)).where(T.party_id == u.id, T.test_mode.is_(False), T.at >= s, T.at < e, T.gross < 0)) or 0)
     paid = int(db.scalar(select(func.coalesce(func.sum(M.Payout.amount_paise), 0)).where(M.Payout.creator_id == u.id, M.Payout.at >= s, M.Payout.at < e, M.Payout.status == "paid")) or 0)
     return {"month": month, "sales": sales, "refunds": back, "paidOut": paid}
 
@@ -420,32 +426,47 @@ def finance_health(a: M.User = Depends(READ), db: Session = Depends(get_db)):
 # 34: goals: a label and a target; the person marks what they put aside (no money moves)
 @router.get("/me/wallet/goals")
 def goals(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u, "walletGoals"); return {"items": _kv(db, f"goals:{u.id}", [])}
+    _on(db, u, "walletGoals"); v = _kv(db, f"goals:{u.id}", []); return {"items": v.get("items", []) if isinstance(v, dict) else v}
 
 @router.put("/me/wallet/goals")
 def put_goals(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "walletGoals"); xs = b.get("items")
     if not isinstance(xs, list) or len(xs) > 20: raise HTTPException(422, "items is a list (at most 20)")
-    out = [{"name": str(x.get("name") or "")[:40], "target": int(x.get("target") or 0), "saved": int(x.get("saved") or 0)} for x in xs if isinstance(x, dict)]
-    _put(db, f"goals:{u.id}", out); db.commit(); return {"items": out}
+    out = [{"name": str(x.get("name") or "")[:40], "target": _int(x.get("target"), 10**12, "Type the amount in numbers"), "saved": _int(x.get("saved"), 10**12, "Type the amount in numbers")} for x in xs if isinstance(x, dict)]
+    _put(db, f"goals:{u.id}", {"items": out}); db.commit(); return {"items": out}
 
+FAMILY_MOST = 20
 # 35: a parent sees a teen's spends only after the teen says yes (and can take it back)
 @router.post("/me/wallet/family/share")
 def family_share(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u, "familySpends"); to = db.scalar(select(M.User).where(M.User.handle == str(b.get("handle") or "").lstrip("@")))
-    if not to or to.id == u.id: raise HTTPException(404, "No such person")
+    _on(db, u, "familySpends"); to = db.scalar(select(M.User).where(M.User.handle == "@" + str(b.get("handle") or "").strip().lstrip("@").lower()))
+    from .leaving import blocked_between
+    on = b.get("on", True) is True      # anything else stops it: stopping always works, also with somebody blocked or gone
+    if not to or to.id == u.id or (on and blocked_between(db, u.id, to.id)): raise HTTPException(404, "No such person")
     r = kv_lock(db, NS, f"famshare:{to.id}", []); v = [x for x in (r.value or []) if x != u.id]
-    if b.get("on", True): v.append(u.id)
-    r.value = v[:20]; audit(db, u.handle, "money.family_share", f"{to.handle} {bool(b.get('on', True))}"); db.commit(); return {"shared": bool(b.get("on", True))}
+    if on:
+        if len(v) >= FAMILY_MOST: raise HTTPException(409, "This person already sees the spending of the most people we allow")      # said, not dropped silently
+        v.append(u.id)
+    r.value = v; audit(db, u.handle, "money.family_share", f"{to.handle} {on}"); db.commit(); return {"shared": on}
+
+def _shares(db: Session, uid: str):
+    """The lists of others that this person is on."""
+    return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith("famshare:", autoescape=True), cast(M.KV.value, String).contains(f'"{uid}"', autoescape=True)).order_by(M.KV.key))]
+
+def erase(db: Session, uid: str) -> None:
+    """The account goes: off every list of others (the person's own rows go with erase_extra.BY_PERSON)."""
+    for x in _shares(db, uid): r = kv_lock(db, NS, x.key, []); r.value = [i for i in (r.value or []) if i != uid]
 
 @router.get("/me/wallet/family")
 def family(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "familySpends"); since = M.now_ms() - 30 * DAY; out = []
+    from .leaving import blocked_between
     for uid in _kv(db, f"famshare:{u.id}", []):
         p = db.get(M.User, uid)
-        if not p: continue
+        if not p or blocked_between(db, u.id, uid): continue
         out.append({"handle": p.handle, "spent30d": sum(_spent(db, uid, since).values())})
-    return {"items": out}
+    mine = [db.get(M.User, x.key.split(":", 1)[1]) for x in _shares(db, u.id)]
+    return {"items": out, "sharedWith": [p.handle for p in mine if p]}      # whom this person shows their own total, to stop it
 
 # 36: the person's own daily / weekly limit; create_order refuses above it
 @router.get("/me/wallet/limit")
