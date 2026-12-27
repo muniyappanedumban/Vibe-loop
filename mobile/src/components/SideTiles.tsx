@@ -15,8 +15,8 @@ export function SideTiles({ navigation }: { navigation: any }) {
   const on = useSwitch('homeSides'); const feats = useConfig(x => (x.cfg.features ?? {}) as Record<string, unknown>);
   if (!on) return null;
   const list = sidesOpen(feats).filter(s => s.key !== 'social');
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.row} accessibilityRole="list">
-    {list.map(s => <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={s.name} onPress={() => (s.key === 'chat' ? switchModule(navigation, 'chat') : s.route ? navigation.navigate(s.route) : null)}>
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.row}>
+    {list.map(s => <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={['', '_line'].map(x => $t(`app.splash.${s.key === 'chat' ? 'hush' : s.key}${x}`, x ? s.line : s.name)).join('. ')} onPress={() => (s.key === 'chat' ? switchModule(navigation, 'chat') : s.route ? navigation.navigate(s.route) : null)}>
       <LinearGradient colors={s.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.tile}>
         <View style={st.blob} /><BrandRing size={28} />
         <Text style={st.name}>{$t(`app.splash.${s.key === 'chat' ? 'hush' : s.key}`, s.name)}</Text>

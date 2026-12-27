@@ -3,6 +3,7 @@
 // Usage: (cd mobile && npx expo export -p web) && node scripts/shoot-mobile.mjs [folderPrefix]
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
+import { signInWeb } from './web-sign-in.mjs';
 import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,22 +29,15 @@ for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true });
 const apiJ = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b && JSON.stringify(b) })).json();
 const ADM = (await apiJ('POST', '/auth/login', { email: 'admin@vibeloop.app', password: process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })() })).token;
 const moneyBefore = await apiJ('GET', '/admin/money/settings', null, ADM);
-await apiJ('PUT', '/admin/money/settings', { ...moneyBefore, money: true, subscriptions: true, store: true, tips: true, ads: true, platformFees: true }, ADM);
+const SWITCH = process.env.KEEP_SWITCHES !== '1';      // on a copy that others use too, no switch is touched
+if (SWITCH) await apiJ('PUT', '/admin/money/settings', { ...moneyBefore, money: true, subscriptions: true, store: true, tips: true, ads: true, platformFees: true }, ADM);
 const browser = await chromium.launch({ channel: 'chrome' });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 const lock = await lockToLocal(ctx); const page = await ctx.newPage(); let errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push(e.message));
 const base = `http://localhost:${PORT}`;
 // sign in once through the UI (session token lives in this tab's sessionStorage)
-await page.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
-await page.evaluate(api => { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state.apiUrl = api; localStorage.setItem(k, JSON.stringify(s)); }, API);
-await page.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
-await page.getByPlaceholder('@riya.makes').fill('@riya.makes');
-await page.getByRole('button', { name: 'Send login code' }).click();
-await page.getByText('Demo mode', { exact: false }).waitFor({ timeout: 10000 });
-await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, '01b-otp-code.png') });
-await page.getByRole('button', { name: 'Use', exact: true }).click();
-await page.getByText('Hub', { exact: true }).first().waitFor({ timeout: 15000 });
+await signInWeb(page, base, API, { wrong: () => page.screenshot({ path: path.join(out, '01b-otp-code.png') }) });      // the page that asks for the code
 console.log('✓ signed in against', API);
 let failures = 0;
 for (const s of SCREENS.filter(x => !only || x.folder.startsWith(only))) {
@@ -72,5 +66,5 @@ if (!only) {
   }
   await api('PATCH', '/me/profile', { country: 'IN' }, T);
 }
-await apiJ('PUT', '/admin/money/settings', moneyBefore, ADM);
+if (SWITCH) await apiJ('PUT', '/admin/money/settings', moneyBefore, ADM);
 await browser.close(); server.close(); process.exit(!lock.check() ? 2 : failures ? 1 : 0);

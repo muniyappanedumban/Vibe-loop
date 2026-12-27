@@ -16,7 +16,7 @@ import { ContinueRow } from './ContinueRow';
 
 export function DropGrid({ posts, navigation, onRemove }: { posts: Post[]; navigation: any; onRemove?: (p: Post) => void }) {
   const blocked = useSocial(s => s.blocked);
-  return <View accessibilityRole="list" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'space-between' }}>
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'space-between' }}>
     {posts.filter(p => !isGone(blocked, p)).map(p => { const uri = mediaUri(p.mediaUrl ?? p.media?.[0]?.url ?? null); const who = creator(p.by, p.authors).name;
       return <View key={p.id} style={{ width: '48%' }}>
         <Pressable onPress={() => navigation.navigate('PostDetail', { id: p.id })} accessibilityRole="button" accessibilityLabel={`${who}: ${p.text ?? ''}`} style={{ aspectRatio: 0.8, borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>

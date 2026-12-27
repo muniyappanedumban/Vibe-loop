@@ -10,3 +10,8 @@ export function ariaState(s: State, role?: string | null): Record<string, unknow
   for (const k of ['expanded', 'busy', 'disabled'] as const) if (s[k] != null) out[`aria-${k}`] = s[k];
   return out;
 }
+/** The same for accessibilityValue: how far a slider or a bar is. A slider must have a number; one that only has words says them. */
+export function ariaValue(v: { min?: number; max?: number; now?: number; text?: string } | null | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {}; for (const k of ['min', 'max', 'now', 'text'] as const) if (v?.[k] != null) out[`aria-value${k}`] = v[k];
+  return out;
+}
