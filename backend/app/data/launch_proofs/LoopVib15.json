@@ -118,6 +118,7 @@
   "livingTicket": {"server": ["test_live_engines_alone.py"], "app": ["liveEngineDoors.test.ts", "live27.alone.test.ts"], "seen": ""},
   "livingWindow": {"server": ["test_live_engines_alone.py", "test_live27_facts.py"], "app": ["liveEngineDoors.test.ts", "live27.alone.test.ts", "live27.server.test.ts"], "seen": "27 Dec on a web copy at 320 light and 412 dark, with a real live, store, order, sale and home visit (LoopVib15); not on a phone"},
   "longExposure": {"server": ["test_live_engines_alone.py"], "app": ["liveEngineDoors.test.ts", "live27.alone.test.ts"], "seen": ""},
+  "me3d": {"server": ["test_me3d_page.py"], "app": ["me3d.test.ts"], "seen": ""},
   "materialMe": {"server": ["test_live_engines_alone.py"], "app": ["liveEngineDoors.test.ts", "live27.alone.test.ts"], "seen": ""},
   "mindFloor": {"server": ["test_live_engines_alone.py"], "app": ["liveEngineDoors.test.ts", "live27.alone.test.ts"], "seen": ""},
   "moreRewards": {"server": ["test_shop_rewards.py"], "seen": "in an automatic browser run at 390 and 320 with a sample store, 27 Dec; no person has looked"},

@@ -13,6 +13,7 @@ import { FourSolo } from '../components/engines/FourRow';
 import { FriendOrbit } from '../components/engines/FriendOrbit';
 import { LoopScan } from '../components/engines/LoopCode';
 import { LivePhoto } from '../components/engines/LivePhoto';
+import { Me3d } from '../components/engines/Me3d';
 import { LivingTicket, WeekAura } from '../components/engines/LiveReal';
 import { MirrorLens } from '../components/engines/MirrorLens';
 import { PhotoBooth } from '../components/engines/PhotoBooth';
@@ -61,6 +62,7 @@ export const enginePages = (): EnginePage[] => [
   { key: 'weekAura', title: $t(K + 'live_weekAura', 'Your week as a glow'), sub: $t(K + 'live_weekAura_sub', 'Loud days burn, calm days breathe'), icon: 'spark', page: WeekAura },
   { key: 'livingTicket', title: $t(K + 'live_livingTicket', 'Shiny travel keepsake'), sub: $t(K + 'live_livingTicket_sub', 'A ticket you saved, to tilt and tear'), icon: 'bookmark', page: LivingTicket },
   ...crowdPages(), ...shopPages(), ...roadPages(), ...craftPages(), ...festPages(), ...homePages(), ...cityPages(), ...movePages(),
+  { key: 'me3d', title: $t(K + 'me3d', 'My 3D person'), sub: $t(K + 'me3d_sub', 'One of our 36 people: a move, a mood, your words, their clothes'), icon: 'user', page: Me3d, own: true },
 ];
 const useOn = (e: EnginePage) => useConfig(c => [e.key, ...(e.needs ?? [])].every(k => (c.cfg.features as any)?.[k] === true));      // with every switch it stands on, as the server asks
 function Page({ e, ...p }: any) { const on = useOn(e); const Body = e.page; return <Screen scroll={!e.own}><Header title={e.title} />{on ? <Body {...p} engine={e.key} /> : <OffNote text={$t(K + 'off', 'It opens here when it is switched on.')} />}</Screen>; }
