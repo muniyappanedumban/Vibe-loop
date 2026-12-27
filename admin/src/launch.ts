@@ -1,7 +1,7 @@
 // Launch control: the words and the picking, apart from the page so they can be tested.
 export type LaunchState = 'on' | 'ready' | 'needs' | 'no';
 export type LaunchMark = 'verified' | 'modified' | 'new' | 'pending';
-export type LaunchRow = { id: string; name: string; line: string | null; module: string; state: LaunchState; why: string; proof: string | null; by?: string | null; at?: number | null; alone: boolean; mark: LaunchMark; built?: string | null };
+export type LaunchRow = { id: string; name: string; line: string | null; module: string; state: LaunchState; why: string; proof: string | null; by?: string | null; at?: number | null; alone: boolean; mark: LaunchMark; built?: string | null; /** it would not work now, also when pressed: what is missing */ blocks?: string | null; /** the page where that is put right */ page?: string | null };
 export const LAUNCH_TABS: [string, string][] = [['all', 'All'], ['ready', 'Ready'], ['needs', 'Needs something'], ['no', 'Not yet'], ['on', 'On']];
 export const LAUNCH_WORD: Record<LaunchState, [string, string]> = { on: ['On', 'mint'], ready: ['Ready', 'mint'], needs: ['Needs something', 'amber'], no: ['Not yet', 'rose'] };
 /** The completion report: a mark stands only on a recorded proof. */

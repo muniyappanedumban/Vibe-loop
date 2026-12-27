@@ -55,18 +55,34 @@ def server(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 def _kv(db: Session, key: str) -> dict:
     r = db.get(M.KV, ("appcfg", key), populate_existing=True); return dict(r.value) if r and isinstance(r.value, dict) else {}
 
+def own_risk(key: str, money: set) -> str | None:
+    """Money, ads, a licence or protection in this switch itself; what it needs is not looked at."""
+    side, _, risk, _n = (*FR.META.get(key, ("core", "", "normal", [])), None, None, None, None)[:4]
+    if key in money or risk == "money" or side in ("money", "reach", "ads") or ALONE_NAME.search(key.split(".")[-1]) or key.startswith("adworks"): return "Money or ads: switched on alone, on its own page"
+    if LICENCE.search(key): return "Needs a licence: switched on alone"
+    if FC.essential(key) or key in FC.QUIET or risk in ALONE_RISK or side in ALONE_SIDE: return "Protects people or data: switched on alone"
+    return None
+
 def alone(key: str, seen: tuple = (), money: set | None = None) -> str | None:
     """Why this one is never part of the button, or None. What it needs counts too. A list of switches passes the money switches once (money)."""
     if money is None:
         from .settings_guard import money_switches
         money = money_switches()
-    side, _, risk, needs = (*FR.META.get(key, ("core", "", "normal", [])), None, None, None, None)[:4]
-    if key in money or risk == "money" or side in ("money", "reach", "ads") or ALONE_NAME.search(key.split(".")[-1]) or key.startswith("adworks"): return "Money or ads: switched on alone, on its own page"
-    if LICENCE.search(key): return "Needs a licence: switched on alone"
-    if FC.essential(key) or key in FC.QUIET or risk in ALONE_RISK or side in ALONE_SIDE: return "Protects people or data: switched on alone"
-    for n in needs or []:
+    if w := own_risk(key, money): return w
+    for n in (*FR.META.get(key, ("", "", "", [])), [])[3] or []:
         if n not in seen and (w := alone(n, (*seen, key), money)): return f"Works only with {FC.about(n)['name']}. {w}"
     return None
+
+@lru_cache(maxsize=1)
+def _hold() -> dict: return json.loads((Path(__file__).parent / "data" / "launch_hold.json").read_text())
+
+def held(key: str) -> str | None:
+    """Kept out of every button that turns on many (data/launch_hold.json, the one list). hold: why it waits. go: the engines that were tried and may go on."""
+    from .engines26 import NEW_KEYS as E26
+    from .engines27 import NEW_KEYS as E27
+    from .social_engines import NEW_KEYS as SE
+    h = _hold()
+    return h["hold"].get(key) or ("An engine that nobody has tried on a phone yet" if key in {*E26, *E27, *SE} and key not in h["go"] else None)
 
 BUILT = Path(__file__).parent / "data" / "launch_proofs"
 
@@ -97,19 +113,24 @@ def rows(db: Session) -> list[dict]:
         a = FC.about(k); p = proof.get(k) if isinstance(proof.get(k), dict) else {}; why = alone(k, money=money)
         r = {"id": k, "name": a["name"], "line": a["purpose"], "module": FC.side(k) or "core", "proof": p.get("words") if p.get("state") == "ready" else None, "by": p.get("by"), "at": p.get("at"), "alone": bool(why),
              "mark": p["mark"] if p.get("state") == "ready" and p.get("mark") in MARKS else "pending", "built": built().get(k)}
-        if is_on(k): s, w = "on", "On"
+        blocks = True      # it would not work now, also when somebody presses the switch: the sign on the switch pages stands only then
+        if is_on(k): s, w, blocks = "on", "On", False
         elif a.get("notReady"): s, w = "no", "Not built yet, or no screen uses it"
         elif k in holds: s, w = "no", "Held by staff"
-        elif (modes.get(k) or {}).get("mode") in ("off", "maintenance"): s, w = "no", "Closed in All switches"
+        elif (modes.get(k) or {}).get("mode") in ("off", "maintenance"): s, w, blocks = "no", "Closed in All switches", False      # pressing it on opens that too
         elif p.get("state") in ("needs", "no"): s, w = p["state"], p["words"]
         elif k in SHOP and (open_ := shop_waits(db, k)): s, w = "needs", f"Before the shop opens: {', '.join(open_)}"
-        elif why: s, w = "needs", why
-        elif p.get("state") != "ready": s, w = "needs", "No test recorded yet"
+        elif why: s, w, blocks = "needs", why, False
+        elif p.get("state") != "ready": s, w, blocks = "needs", "No test recorded yet", False
         else:
-            s, w = "ready", p["words"]
+            s, w, blocks = "ready", p["words"], False
             for n in (*FR.META.get(k, ("", "", "", [])), [])[3] or []:
                 if n in ids and n not in seen and one(n, (*seen, k))["state"] not in ("on", "ready"): s, w = "needs", f"Works only with {FC.about(n)['name']}, which is not ready"; break
-        out[k] = {**r, "state": s, "why": w}; return out[k]
+        if not blocks and s != "on":      # one press brings what it needs; a needed part that can't work itself is a real stop
+            for n in (*FR.META.get(k, ("", "", "", [])), [])[3] or []:
+                if n in ids and n not in seen and (x := one(n, (*seen, k)))["blocks"]: blocks = f"It needs {x['name']}: {x['blocks']}"; break
+        blocks = w if blocks is True else blocks or None
+        out[k] = {**r, "state": s, "why": w, "blocks": blocks, "page": "shop" if blocks and w.startswith("Before the shop") else None}; return out[k]
     return [one(k) for k in sorted(ids)]
 
 @router.get("/admin/launch")
