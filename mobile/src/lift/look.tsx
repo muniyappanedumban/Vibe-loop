@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // app's tokens (C), so light, dark and glass follow the person's appearance; only the sky and the route keep their own colours.
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { C, S } from '../theme/tokens';
 import { DUR } from '../theme/motionTokens';
@@ -12,6 +12,8 @@ import { Icon, type IconName } from '../components/Icon';
 import { BrandMark } from '../components/BrandMark';
 import { useReduceMotion } from '../lib/motion';
 import { useSkyline } from '../theme/skylineHooks';
+import { loopWorn } from '../theme/skyline';
+import { LoopPrint } from '../engines/LoopPrint';
 import { OwnBar } from '../navigation/SkylineTabBar';
 import { useNavigation } from '@react-navigation/native';
 import { t as $t } from '../lib/config';
@@ -19,7 +21,7 @@ import { t as $t } from '../lib/config';
 export const SKY = { night: '#2A1F5C', plum: '#6A3C8F', dusk: '#FF8A5B', sun: '#FFB21E', coral: '#FF6A4D', violet: '#6A4DFF', blue: '#2F6BFF', driver: ['#1D1446', '#3B2A7A', '#6A4DFF'] } as const;
 export const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, "Times New Roman", serif' });
 export const serif = (size: number, color?: string) => ({ fontFamily: SERIF, fontWeight: '700' as const, fontSize: size, letterSpacing: -0.3, color: color ?? C.ink });
-const W = { color: '#fff' };
+const W = { color: '#fff' }, LOOP_TOP = '#1F52E0';      // the pattern's blue, a step darker: white words stand on it with the print behind them
 
 /** The gradient sky with two soft hills and a setting sun. driver: the violet night of the driver's side. */
 export function Sky({ h, driver, round = true, children, style }: { h: number; driver?: boolean; round?: boolean; children?: React.ReactNode; style?: ViewStyle }) {
@@ -99,8 +101,15 @@ export function LiftSplash({ onDone }: { onDone: () => void }) {
 }
 
 /** The sky header for a whole page (C/D redesign): back when there is a page to go back to. */
-export function SkyTop({ title, sub, right, children, h = 150 }: { title: string; sub?: string; right?: React.ReactNode; children?: React.ReactNode; h?: number }) {
+export function SkyTop({ title, sub, right, children, h = 150, lift }: { /** a page of Lift keeps its evening sky */ lift?: boolean; title: string; sub?: string; right?: React.ReactNode; children?: React.ReactNode; h?: number }) {
   const nav = useNavigation<any>(); const back = nav?.canGoBack?.() ? () => nav.goBack() : undefined;
   const ins = useSafeAreaInsets();   // owner 20 Dec: the band runs up under the status bar, like the warm header
+  // the newest pattern (27 Dec, features.loopLook): Settings, Pings and Search wear the blue with the loop print, not Lift's evening sky
+  if (loopWorn() && !lift) return <View style={{ marginHorizontal: -(S.lg + 4), marginTop: -(ins.top + 8), marginBottom: S.lg, minHeight: Math.min(h, 170) + ins.top, paddingTop: ins.top + vsp(14), paddingBottom: S.lg, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden', backgroundColor: LOOP_TOP, justifyContent: 'space-between', gap: S.md }}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.16 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><LoopPrint who={title} cols={9} rows={4} /></View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: vsp(20) }}>
+      {back ? <Pressable onPress={back} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={$t('app.common.back', 'Back')}><Icon name="back" color="#fff" /></Pressable> : null}
+      <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(27), fontWeight: '800', letterSpacing: -0.4 }}>{title}</Text>{sub ? <Text style={{ color: '#fff', fontSize: vfs(14), marginTop: 2 }}>{sub}</Text> : null}</View>{right}</View>
+    {children}</View>;
   return <View style={{ marginHorizontal: -(S.lg + 4), marginTop: -(ins.top + 8), marginBottom: S.lg }}><SkyHead title={title} sub={sub} right={right} onBack={back} h={h} top={ins.top}>{children}</SkyHead></View>;
 }
