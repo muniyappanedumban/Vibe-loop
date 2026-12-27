@@ -11,7 +11,7 @@ type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 
 export function SkylineButton({ sky, title, onPress, outline, disabled, flex = 1 }: { sky: Sky; title: string; onPress: () => void; outline?: boolean; disabled?: boolean; flex?: number }) {
   const c = sky.c;
-  const box = { flex, minWidth: 96, height: 50, borderRadius: 25, overflow: 'hidden' as const, opacity: disabled ? 0.5 : 1 };      // a pill, never a squeezed circle (vibeloop9, 360 px)
+  const box = { flex, minWidth: 96, minHeight: 50, height: 50, borderRadius: 25, overflow: 'hidden' as const, opacity: disabled ? 0.5 : 1 };      // a pill, never a squeezed circle (vibeloop9, 360 px)
   return outline
     ? <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }}
         style={[box, { borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' }]}>
