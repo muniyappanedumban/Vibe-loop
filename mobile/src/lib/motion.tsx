@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, PressableProps, Text, TextStyle, useWindowDimensions, View, ViewStyle, StyleProp } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { C } from '../theme/tokens';
+import { CC } from '../chat/theme';
 import { buzz, isPlain, isStill, onPlainChange } from './comfort';
 import { useKeyboardLift } from './useKeyboardLift';
 import { sheetRoom } from './sheetRoom';
@@ -89,18 +90,18 @@ export function CountUp({ value, format = (n: number) => String(Math.round(n)), 
 }
 
 /** Skeleton block with a soft pulse — use instead of spinners while content loads. */
-export function Skeleton({ w = '100%', h = 16, r = 10, style }: { w?: number | `${number}%`; h?: number; r?: number; style?: StyleProp<ViewStyle> }) {
+export function Skeleton({ w = '100%', h = 16, r = 10, hush, style }: { /** Hush's own colours: the two sides can be light and dark apart */ hush?: boolean; w?: number | `${number}%`; h?: number; r?: number; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(0.55)).current;
   useEffect(() => { if (rm) return; const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: DUR.gentle, useNativeDriver: ND }), Animated.timing(v, { toValue: 0.55, duration: DUR.gentle, useNativeDriver: ND })]), { iterations: 8 }); loop.start(); return () => loop.stop(); }, [rm]);   // owner 20 Dec: a few beats, never endless (battery, and the phone can rest)
-  return <Animated.View accessibilityLabel={$t("app.lib.motion.loading", "Loading")} style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: '#E3E7F0', opacity: v }, style]} />;
+  return <Animated.View accessibilityLabel={$t("app.lib.motion.loading", "Loading")} style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: hush ? CC.line : C.line, opacity: v }, style]} />;
 }
 /** A card-shaped skeleton for feeds and lists. */
-export function SkeletonCard({ media = true }: { media?: boolean }) {
+export function SkeletonCard({ media = true, hush }: { media?: boolean; hush?: boolean }) {
   return (
-    <View style={{ backgroundColor: C.surface, borderRadius: 22, padding: vsp(14), marginBottom: 14, gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Skeleton w={40} h={40} r={20} /><View style={{ flex: 1, gap: 6 }}><Skeleton w="50%" h={12} /><Skeleton w="30%" h={10} /></View></View>
-      {media ? <Skeleton h={220} r={18} /> : null}
-      <Skeleton w="80%" h={12} />
+    <View style={{ backgroundColor: hush ? CC.surface : C.surface, borderRadius: 22, padding: vsp(14), marginBottom: 14, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Skeleton w={40} h={40} r={20} hush={hush} /><View style={{ flex: 1, gap: 6 }}><Skeleton w="50%" h={12} hush={hush} /><Skeleton w="30%" h={10} hush={hush} /></View></View>
+      {media ? <Skeleton h={220} r={18} hush={hush} /> : null}
+      <Skeleton w="80%" h={12} hush={hush} />
     </View>
   );
 }
@@ -142,9 +143,9 @@ export function Celebrate({ show, onDone }: { show: boolean; onDone?: () => void
 
 /** List loading placeholder (owner 1 Dec design pass): rows shaped like the list that is coming, instead of a spinner.
  *  Announced once to screen readers; shimmer follows Reduce Motion through Skeleton. */
-export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; label?: string }) {
+export function ListSkeleton({ rows = 4, label = 'Loading', hush }: { rows?: number; label?: string; hush?: boolean }) {
   return <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={{ marginTop: 8 }}>
-    {Array.from({ length: Math.min(8, rows) }).map((_, i) => <SkeletonCard key={i} media={false} />)}
+    {Array.from({ length: Math.min(8, rows) }).map((_, i) => <SkeletonCard key={i} media={false} hush={hush} />)}
   </View>;
 }
 

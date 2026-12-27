@@ -38,7 +38,7 @@ function GroupThreadScreen({ route }: any) {
     <View style={{ flex: 1 }}><CScreen onRefresh={() => load()}>
       <CHeader title={head} sub={title} />
       {err ? <View style={{ gap: 6, alignItems: 'flex-start', marginBottom: 8 }}><Text style={ct.small} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={() => { setErr(null); return load(); }} /></View> : null}
-      {!loaded && !err ? <ListSkeleton rows={3} /> : null}
+      {!loaded && !err ? <ListSkeleton hush rows={3} /> : null}
       {root ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>{root.deleted ? $t('app.chat.thread.deleted', 'Message deleted') : root.text}</Text>
         <Text style={ct.small}>{root.replies ?? 0} {root.replies === 1 ? $t('app.chat.thread.reply_one', 'reply') : $t('app.chat.thread.replies', 'replies')}</Text></CCard> : null}
       {!rootId && more ? <CChip label={$t('app.chat.thread.earlier', 'Earlier')} onPress={() => load(more)} /> : null}

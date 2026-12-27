@@ -78,7 +78,7 @@ export function Channels({ navigation }: any) {
         </CCard>
       ) : null}
       {err ? <View style={{ marginBottom: 8, gap: 6, alignItems: 'flex-start' }}><Text style={{ color: '#C2334A' }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></View> : null}
-      {!mine && !err ? <ListSkeleton rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
+      {!mine && !err ? <ListSkeleton hush rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
       {mine?.owned.length ? <><Text style={[ct.tiny, { marginBottom: 8 }]}>{$t("app.chat.screens.Channels.your_channels", "YOUR CHANNELS")}</Text>{mine.owned.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
       {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.subscribed", "SUBSCRIBED")}</Text><Fx on={moCh} kind="rise" changesOnly trigger={mine.subscribed.length}>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</Fx></> : null}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "Discover")}</Text>
