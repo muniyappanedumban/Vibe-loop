@@ -14,7 +14,7 @@ KV shop_street, one row for each store, locked when it changes: {runs: [{id, lat
 import copy, hashlib
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_base as B
 from .config_resolver import BASE
@@ -49,6 +49,11 @@ def _free(db: Session, order: str | None) -> bool:
     """The home hasn't used its share: nothing ordered, or that order was called off or not paid."""
     if not order: return True
     rows = db.scalars(select(S.ShopOrderPart.state).where(S.ShopOrderPart.order_id == order)).all(); return all(x in ("cancelled", "refused") for x in rows)
+
+def tag(db: Session, sid: str | None, run: str) -> dict:
+    """For who packs and who drives: a short name of the run and how many of its orders are still to be brought or were brought. One that was called off isn't waited for."""
+    P = S.ShopOrderPart; n = db.scalar(select(func.count()).select_from(P).where(P.store_id == sid, P.quote["street"]["run"].as_string() == run, P.state.not_in(("cancelled", "refused")))) or 0
+    return {"run": run[-4:].upper(), "orders": n}
 
 def for_cart(db: Session, u: M.User, s: S.ShopStore, a: S.ShopAddress | None, now: int) -> dict | None:
     """The run this person is in with this address: {run, phase, homes, at}, homes only when they are counted. None: the fee is as always."""

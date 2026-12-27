@@ -11,6 +11,7 @@ from tests.test_shop_pickup import notices
 
 @pytest.fixture
 def cook(shop, monkeypatch):  # noqa: F811
+    assert set(CK.PARTS) == {"shopDishTimes", "shopBigOrders", "shopCookSteps", "shopCookFirst"}      # the names an admin's choices are stored under
     for p in (*CK.PARTS, "shopKitchen", "shopTimesShown", "shopSlots", "shopSlotPlan"): monkeypatch.setitem(BASE["features"], p, True)
     x = shop; [ok(x.c.patch(f"/shop/stores/{x.sid}/products/{p}", headers=x.seller, json={"offeredLater": True})) for p in (x.dal, x.rice)]; x.on = monkeypatch; return x
 def more(x, pid, code=200, h=None, **v): return ok(x.c.put(f"/shop/stores/{x.sid}/products/{pid}/more", headers=h or x.seller, json=v), code)
