@@ -15,3 +15,8 @@ test('games, text drawn on photos, shared T styles (scaled by applyA11y) and oth
   for (const p of ['/x/src/screens/games16/Ludo.tsx', '/x/src/screens/Games5c.tsx', '/x/src/components/CanvasText.tsx', '/x/src/theme/tokens.ts', '/x/node_modules/p/src/a.tsx'])
     assert.deepEqual(run('module.exports = { fontSize: 13 }', p)(big), { fontSize: 13 }, p);
 });
+test('sizes that go through the size dial, vfs(13) and fs(13), follow the text size too; normal size is exactly as written', () => {
+  const f = run('const vfs = n => n * 0.9, fs = vfs; module.exports = { a: { fontSize: vfs(10) }, b: { fontSize: fs(20), lineHeight: vfs(40) }, c: { fontSize: vfs(x) } }'.replace('vfs(x)', 'vfs(30)'));
+  assert.deepEqual(f(), { a: { fontSize: 9 }, b: { fontSize: 18, lineHeight: 36 }, c: { fontSize: 27 } });
+  assert.deepEqual(f(big), { a: { fontSize: 12 }, b: { fontSize: 23, lineHeight: 36 }, c: { fontSize: 27 } });
+});
