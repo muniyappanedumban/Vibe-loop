@@ -62,6 +62,7 @@ function HushPersonPage({ route, navigation }: any) {
       {tab === 'groups' ? groups.length ? <CCard>{groups.filter(g => shown(g.id)).map(g => <CRow key={g.id} icon="friends" title={g.title} onPress={() => navigation.navigate('ChatRoom', { id: g.id })} />)}</CCard> : <Text style={ct.small}>{$t(K + 'no_groups', 'No groups together.')}</Text>
         : !conv ? <Text style={ct.small}>{$t(K + 'no_chat', 'Nothing shared yet.')}</Text> : conv.locked ? <Text style={ct.small}>{$t(K + 'locked', 'This chat is locked. Open the chat to see what is in it.')}</Text>
         : <ChatMedia key={conv.id} navigation={navigation} route={{ ...route, params: { id: conv.id, title: u.name, inside: tab } }} />}</> : null}
+    {d.me || d.request ? null : <CCard style={{ marginTop: S.md }}><CRow icon="shield" title={$t('app.chat.ChatSafety.report_or_block', 'Report or block')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'user', id: u.id } })} /></CCard>}
     {d.glow ? <CCard style={{ marginTop: S.md }}><CRow icon="star" title={$t(K + 'glow', 'Glow profile')} sub={$t(K + 'glow_by', 'Linked by {who}').replace('{who}', u.name.split(' ')[0])} onPress={() => navigation.navigate('CreatorProfile', { id: u.id })} /></CCard> : null}
   </CScreen>{toast}</View>;
 }

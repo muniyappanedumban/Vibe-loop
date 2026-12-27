@@ -239,6 +239,9 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
         elif place == "lift_parcel":        # a photo of a parcel: who sent it and the chosen driver
             from .lift_parcels import may_see
             if may_see(db, me, ref): return True
+        elif place == "lift_spot":          # the photo of where somebody waits: the two people of that lift, until it is over
+            from .more_parts import spot_seen
+            if spot_seen(db, me, ref): return True
         elif place == "rental_record":      # how a rented vehicle went out and came back: the customer and the business
             from .mobility import may_see
             if may_see(db, me, ref): return True

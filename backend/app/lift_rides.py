@@ -40,6 +40,7 @@ def _note(db: Session, oid: str) -> dict: r = db.get(M.KV, (NS, oid)); return di
 def _put(db: Session, oid: str, **kw) -> None: r = kv_lock(db, NS, oid, {}); r.value = {**(r.value or {}), **kw}
 def rides_json(db: Session, o, me: M.User) -> dict:
     n = _note(db, o.id); out = {}
+    if o.state in F.L.OVER and me.id != o.person_id: n = {k: x for k, x in n.items() if k == "package"}      # over: the driver keeps no places and no names
     if n.get("package") and F.on(db, me, "liftHourly"): out["package"] = n["package"]
     if n.get("stops") and F.on(db, me, "liftStops"):
         door = me.id == o.person_id or me.id == o.driver_id
@@ -51,6 +52,7 @@ F.EXTRA.append(rides_json)
 def _open(db: Session, u: M.User, oid: str, part: str, states=("asking", "booked")):
     if not F.on(db, u, part): raise HTTPException(404, "Not available")
     o = F._of(db, u, oid, "person")
+    if o.service == "parcel": raise HTTPException(409, "Not for parcels")
     if not F.open_at(db, part, o.state_code, o.district): raise HTTPException(409, "Not available here")
     if o.state not in states: raise HTTPException(409, "This can't be changed now")
     return o

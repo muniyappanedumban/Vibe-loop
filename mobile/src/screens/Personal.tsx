@@ -169,7 +169,7 @@ export function Calendar() {
               <Row icon={e.kind === 'event' ? 'clock' : 'spark'} title={e.title}
                 sub={[dateTime(new Date(e.at), e.kind === 'event' ? { dateStyle: 'medium', timeStyle: 'short' } : { day: 'numeric', month: 'long' }), e.kind !== 'event' ? 'every year' : null, e.location, e.countdownMs ? `in ${Math.ceil(e.countdownMs / 86400000)} days` : null, e.owner ? `invited · ${e.myRsvp ?? 'no answer yet'}` : null].filter(Boolean).join(' · ')}
                 right={sure === e.id ? <Tag label={$t("app.screens.Personal.tap_again_remove", "Tap again to remove")} /> : undefined} onPress={e.owner ? undefined : () => { if (sure === e.id) { setSure(''); del(e); } else setSure(e.id); }} />
-              {e.owner ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{['yes', 'maybe', 'no'].map(a => <Chip key={a} label={a} active={e.myRsvp === a} onPress={() => rsvp(e, a)} />)}</View> : null}
+              {e.owner ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{['yes', 'maybe', 'no'].map(a => <Chip key={a} label={a} active={e.myRsvp === a} onPress={() => rsvp(e, a)} />)}</View> : null}
             </View>))}<Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Personal.tap_to_remove", "Tap your own event twice to remove it.")}</Text>
             {outOn ? <Btn small kind="ghost" title={$t("app.screens.Personal.other_calendar", "Put them in my phone's calendar")} onPress={file} style={{ marginTop: 8 }} /> : null}</Card>)}
       </Screen>
