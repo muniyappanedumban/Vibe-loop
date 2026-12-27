@@ -19,7 +19,7 @@ def ok(r, code=200): assert r.status_code == code, (r.status_code, r.text[:400])
 def lift(client, people, monkeypatch):      # noqa: F811
     """[0] drives a bike (one seat) and a car (three), [1] another bike, [2] and [3] want to go."""
     for p in (F.MASTER, *F.PARTS): monkeypatch.setitem(BASE["features"], p, True)
-    m = types.SimpleNamespace(fee={"amount": 500, "gst": 76}, why=None); m.person_fee = lambda db, u, s, price, st, di: m.fee; m.driver_why = lambda db, uid, v: m.why; m.start_pay = lambda db, u, o: {"order": o.id}
+    m = types.SimpleNamespace(fee={"amount": 500, "gst": 76}, why=None); m.person_fee = lambda db, u, s, price, st, di, **k: m.fee; m.driver_why = lambda db, uid, v: m.why; m.start_pay = lambda db, u, o: {"order": o.id}
     monkeypatch.setattr(F, "money", lambda: m); monkeypatch.setattr(F, "where", lambda db, a, b: PLACE); monkeypatch.setattr(F, "_parcels_ready", lambda db: True); papers = {"TN": True}; monkeypatch.setattr(F, "paper_ok", lambda db, s, st: s not in L.VEHICLES or papers.get(st) is True)
     with SessionLocal() as db:
         for t in (L.LiftStar, L.LiftTip, L.LiftFee, L.LiftAnswer, L.LiftOrder, L.LiftTrip, L.LiftVehicle): db.execute(delete(t))

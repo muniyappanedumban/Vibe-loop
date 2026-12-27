@@ -50,7 +50,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     from . import ad_people as PPL
     if PPL.has_place(t) and not PPL.pins_of(db, t): problems.append("LoopVib doesn't know the PIN codes near this place yet, so this ad may reach nobody. Choose PIN codes instead")
     pr = price(pol, clean(t), db, b.placements, account_types(db, u)); problems += pr["closed"]
-    out = {"surface": pr["surface"], "adjust": pr["adjust"], "pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
+    out = {"surface": pr["surface"], "adjust": pr["adjust"], "pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget, "ad_spend"), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
            "notes": [], "lines": []}
     cpm = pr["cpm"]
     if b.pricing == "cpm" and cpm <= 0:
@@ -88,7 +88,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         else:
             total = amt * days if t == "day" else amt if t == "dur" else None
             if total is not None and total > b.budget: problems.append(f"{UNITS[t]} over {days} days comes to {_rs(total)}, more than the budget")
-            out["bid"] = {"type": t, "amount": amt, "label": UNITS[t], "total": total, "gst": _gst(db, total if total is not None else amt)}
+            out["bid"] = {"type": t, "amount": amt, "label": UNITS[t], "total": total, "gst": _gst(db, total if total is not None else amt, "ad_spend")}
             out["lines"].append({"label": UNITS[t], "amount": amt})
             if total is not None: out["lines"].append({"label": "Total for the run", "amount": total})
     out |= {"ok": not problems, "problems": problems}
@@ -124,7 +124,7 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
         from .ad_pricing import account_types
         pr = price(policy(db), c.targeting, db, c.placements, account_types(db, u))
         lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": pr["base"], "unit": UNIT["cpm"][0]}, *({"code": f"ads.fee.{f['id']}", "label": f["name"], "amount": f["amount"], "unit": UNIT["cpm"][0]} for f in pr["fees"])]
-    most = c.budget if kind == "fixed" or not c.daily_cap else min(c.budget, c.daily_cap * days); g = _gst(db, most)
+    most = c.budget if kind == "fixed" or not c.daily_cap else min(c.budget, c.daily_cap * days); g = _gst(db, most, "ad_spend")
     left = max(0, most - c.spent); out = {"type": kind, "targeting": c.targeting, "days": days, "lines": lines, "taxPct": g["rateBps"] / 100, "tax": g["tax"], "taxIncluded": True, "totalMax": most,
            "paymentNeeded": max(0, left - wallet(db, adv.id)) if c.status not in ("completed", "cancelled") else 0,
            "refundTerms": "The whole price is taken from your ad wallet when the campaign starts. Staff decide about refunds after that." if kind == "fixed" else "Only what was delivered is taken from your ad wallet. The rest stays there."}

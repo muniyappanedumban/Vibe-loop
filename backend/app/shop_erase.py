@@ -15,8 +15,9 @@ def erase(db: Session, uid: str) -> None:
     db.execute(update(S.ShopOrder).where(S.ShopOrder.buyer_id == uid).values(address=None, place={}, call_on_arrival=False, url=None))
     from .money_sending import erase as sending; sending(db, uid)      # their questions about payments, and a hold
     db.execute(update(S.ShopProblem).where(S.ShopProblem.buyer_id == uid).values(text="", media=[]))
+    from .shop_book_more import leaving; leaving(db, uid)      # their tables, booking fees and places in a waiting line
     for who, why in ((S.ShopBooking.user_id == uid, None), (S.ShopBooking.store_id.in_(select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)), "The store closed")):      # the place is free again
-        db.execute(update(S.ShopBooking).where(who, S.ShopBooking.state.in_(("asked", "yes", "search")), S.ShopBooking.from_at > now_ms()).values(state="cancelled", state_at=now_ms(), why=why, code=None), execution_options={"synchronize_session": False})
+        db.execute(update(S.ShopBooking).where(who, S.ShopBooking.state.in_(("asked", "pay", "yes", "search")), S.ShopBooking.from_at > now_ms()).values(state="cancelled", state_at=now_ms(), why=why, code=None), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopBooking).where(S.ShopBooking.user_id == uid).values(code=None, note="", data={}))
     db.execute(update(S.ShopPrint).where(S.ShopPrint.user_id == uid, S.ShopPrint.state.in_(("asked", "accepted", "printed"))).values(state="cancelled", state_at=now_ms()))
     db.execute(update(S.ShopPrint).where(S.ShopPrint.user_id == uid).values(files=[], code=None, note="", data={}, ticket_hash=None, ticket_until=None, gone_at=now_ms()))      # the files themselves go with the person's other files
@@ -36,6 +37,8 @@ def erase(db: Session, uid: str) -> None:
     from .shop_trial import left; left(db, uid)      # test stores they could use, and the test of their own store
     db.execute(update(S.ShopItem).where(S.ShopItem.store_id.in_(stores), S.ShopItem.state != "blocked").values(state="hidden"), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopStore).where(S.ShopStore.owner_id == uid).values(state="closed", about="", logo=None, banner=None, address="", pin="", town="", district="", lat=None, lng=None, hours={}, site_url=None, app_url=None, settings={}))
+    from .shop_supply import erase as supply; supply(db, uid)      # a store's suppliers, their papers and files
+    from .shop_pantry import erase as pantry; pantry(db, uid)
     from .models_food import SpecialDay as Day
     db.execute(update(Day).where(Day.store_id.in_(stores)).values(state="gone", name="", data={}, by_id=None), execution_options={"synchronize_session": False}); db.execute(update(Day).where(Day.by_id == uid).values(by_id=None), execution_options={"synchronize_session": False})      # special days of their stores, and who wrote one
     from .shop_brands import erase as brands; brands(db, uid)      # papers of a brand

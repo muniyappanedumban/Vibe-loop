@@ -28,7 +28,7 @@ def test_every_kind_is_classified():
 def test_walk(client, riya, kind, monkeypatch):
     from app import routes_money as RM, routes_recon as RR, models_recon as R, gst
     from app.journal import JournalEntry as JE
-    monkeypatch.setattr(gst, "on", lambda db: True)
+    monkeypatch.setattr(gst, "on", lambda db: True); was = gst.settings; monkeypatch.setattr(gst, "settings", lambda db: {**was(db), "rateBps": 1800})      # a rate that finance typed; without one there is no GST line (test_zone_and_gst.py)
     oid = f"ord_walk_{kind}"[:40]
     with SessionLocal() as db:
         db.merge(M.Order(id=oid, user_id="usr_riya", kind=kind, ref_id=f"ref_{kind}", creator_id="u2" if kind in ("tip", "gift", "membership", "product", "coaching") else None, amount=10000,

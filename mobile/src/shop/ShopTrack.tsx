@@ -8,6 +8,7 @@ import { rupeeText } from '../lib/applyFee';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { TrackLinks } from './TrackLinks';
+import { StepsCard } from './DoorSteps';
 import { BUYER, WHY, WISH, far, wishLines, type Track, type Wishes } from './driver';
 import { clockTime } from '../lib/locale';
 
@@ -29,6 +30,7 @@ export function ShopTrack({ route }: any) {
       {d.live && d.map ? <View style={{ marginTop: S.sm }}><Map at={d.live} you={d.to === 'store' ? d.store : d.home} youName={d.to === 'store' ? $t(K + 'store', 'Store') : $t(K + 'home', 'Home')} bg={d.map} letter={(d.driver?.name ?? '?').charAt(0).toUpperCase()} tall={tall} /><Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={tall ? $t(K + 'smaller', 'Smaller map') : $t(K + 'bigger', 'Bigger map')} onPress={() => setTall(!tall)} /><Text style={T.small}>{$t(K + 'seen', 'Updated {t}. Gone when it is delivered.').replace('{t}', time(d.live.at))}</Text></View> : null}
       {d.driver ? <Row icon="user" title={d.driver.name} sub={d.driver.vehicle === 'four' ? $t('app.shop.Driver.four', 'Car or van') : d.driver.vehicle === 'three' ? $t(K + 'three', 'Three-wheeler') : $t(K + 'two', 'Two-wheeler')} /> : null}</Card>
     {d.code ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t(K + 'code', 'Your delivery code. Say it only when you hold the order.')}</Text><Text style={[T.h1, { letterSpacing: 6 }]} accessibilityLabel={d.code.split('').join(' ')}>{d.code}</Text>{d.cashPaise ? <Text style={T.small}>{$t(K + 'cash', 'Keep {a} ready').replace('{a}', rupeeText(d.cashPaise))}</Text> : null}</Card> : null}
+    <StepsCard of={ref} state={d.state} code={d.code} act={act} busy={busy} got={d.got} />
     {d.neighbour === 'asked' ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t(K + 'neighbour', 'Leave it with a neighbour?')}</Text><Text style={T.small}>{$t(K + 'neighbour_note', 'Your driver is at the door and nobody answers.')}</Text><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}><Btn small title={$t(K + 'yes', 'Yes')} disabled={busy} onPress={() => act(() => call('POST', `${url}/neighbour`, { yes: true }))} /><Btn small kind="ghost" title={$t(K + 'no', 'No')} disabled={busy} onPress={() => act(() => call('POST', `${url}/neighbour`, { yes: false }))} /></View></Card> : null}
     {open && d.wishes ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t(K + 'how', 'How to deliver')}</Text>
       {edit ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.sm }}>{WISH.filter(([k]) => k !== 'openBox' || openBox).map(([k, n]) => <Chip key={k} label={$t(K + 'wish_' + k, n)} active={edit[k]} onPress={() => setEdit({ ...edit, [k]: !edit[k] })} />)}</View><Field label={$t(K + 'landmark', 'Gate code or something to look for')} value={edit.landmark} onChangeText={v => setEdit({ ...edit, landmark: v })} maxLength={120} /><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => act(() => call('PUT', `${url}/wishes`, edit)).then(ok => { if (ok) setEdit(null); })} /></>

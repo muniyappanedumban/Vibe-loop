@@ -53,7 +53,10 @@ def test_a_driver_brings_it(x):
 def test_to_a_counter_then_the_slip(x):
     price(); online(x); far = {**FAR, "pin": x.far}; book(x, 422, way="post", to=far, pickUp=True); p = book(x, way="post", to=far, pickUp=True, counter="Head Post Office", counterPin=x.here)
     j = x.c.post("/me/driver/jobs", headers=x.d, json={}).json()["free"][0]["id"]; x.c.post(f"/shop-jobs/{j}/take", headers=x.d); s = f"/shop/parcels/{p['id']}/sent"; assert x.c.post(s, headers=x.me, json={"number": "EA123456785IN"}).status_code == 409
-    go(x.c, x.d, j, "picked", cashPaise=4000); go(x.c, x.d, j, "at_door"); go(x.c, x.d, j, "delivered")      # no code at a counter
+    go(x.c, x.d, j, "picked", cashPaise=4000); go(x.c, x.d, j, "at_door"); go(x.c, x.d, j, "delivered", 422)      # no code at a counter: a photo of the hand-over
+    from tests.test_shop_proof import photo
+    with SessionLocal() as db: did = db.get(ShopJob, j).driver_id
+    assert x.c.post(f"/shop-jobs/{j}/photo", headers=x.d, json={"photo": photo(did)}).status_code == 200; go(x.c, x.d, j, "delivered")
     assert x.c.post(s, headers=x.me, json={"number": "12345"}).status_code == 422; g = x.c.post(s, headers=x.me, json={"number": "ea 123456785 in"}).json(); assert g["state"] == "sent" and g["page"].endswith("EA123456785IN") and g["canGot"]
     assert x.c.post(f"/shop/parcels/{p['id']}/got", headers=x.me).json()["state"] == "got"
 

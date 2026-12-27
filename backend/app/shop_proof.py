@@ -132,7 +132,13 @@ def job_photo(jid: str, b: JobPhotoIn, u: M.User = Depends(write_limit("shop_dri
     from .realtime import feature
     from .shop_orders import proof
     j = db.get(ShopJob, jid[:40], with_for_update=True)
-    if not j or j.driver_id != u.id or not feature(db, u, "orderProof") or not db.get(S.ShopOrderPart, j.order_ref): raise HTTPException(404, "Not found")
+    from .shop_drivers import needs_photo
+    must = bool(j) and j.driver_id == u.id and j.state == "at_door" and needs_photo(j); part = db.get(S.ShopOrderPart, j.order_ref) if j else None      # no code is asked at this door: then the photo is the proof, whatever the switch says
+    if not j or j.driver_id != u.id or not must and not (feature(db, u, "orderProof") and part): raise HTTPException(404, "Not found")
+    if not part:      # a parcel at a courier's counter: the photo stays with its job
+        from .shop_base import private_files
+        if (j.home or {}).get("photo") != b.photo: private_files(db, u, _photos(db, u, {"at": j.at}, [b.photo]), 1, j.order_ref); j.home = {**(j.home or {}), "photo": b.photo}; audit(db, u.handle, "shop.proof.delivered", j.order_ref)
+        db.commit(); return {"ok": True, "step": "delivered"}
     step = {"taken": "picked_up", "picked": "picked_up", "at_door": "delivered"}.get(j.state)
     if not step: raise HTTPException(409, "Not now")
     had = db.query(S.ShopProof).filter(S.ShopProof.part_id == j.order_ref, S.ShopProof.by_id == u.id).all()

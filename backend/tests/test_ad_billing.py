@@ -108,7 +108,7 @@ def test_low_balance_alert_and_recharge_link(client, admin, riya):
 
 def test_monthly_tax_invoice_numbering_journal_and_credit_note(client, admin, riya):
     setup(client, admin)
-    client.put("/admin/gst/settings", json={"enabled": True, "gstin": "33ABCDE1234F1Z5", "stateCode": "33"}, headers=admin)
+    client.put("/admin/gst/settings", json={"enabled": True, "gstin": "33ABCDE1234F1Z5", "stateCode": "33", "rateBps": 1800}, headers=admin)
     a = advertiser(client, admin, riya)
     client.put("/business/billing", json={"gstin": "29ABCDE1234F1Z5"}, headers=riya)
     client.put("/admin/ads/policy", json={"floorCpm": 1180000}, headers=admin)  # sole bidder pays the floor: ₹11.80 per impression

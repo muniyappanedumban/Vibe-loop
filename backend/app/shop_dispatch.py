@@ -74,6 +74,7 @@ def _lock(db: Session, jid: str, a: M.User) -> ShopJob:
 def _give(db: Session, j: ShopJob, uid: str, room: int | None = None):
     if j.state != "open": raise HTTPException(409, "This job is not open any more")
     if not _takes(db, uid): raise HTTPException(409, "This driver takes only jobs they choose")
+    db.scalar(select(ShopDriver.user_id).where(ShopDriver.user_id == uid).with_for_update())      # the same row as the driver's own tap and as a ride
     if uid not in S._free(db, j, 500): raise HTTPException(409, "This driver can't take this job now")      # papers, work, vehicle, distance, blocks, at once
     j.driver_id = uid; S._step(db, j, "taken", "admin")
     S._tell(db, uid, "A delivery for you", f"{j.from_name} to {j.to_area}", j.id, "DriverWork")

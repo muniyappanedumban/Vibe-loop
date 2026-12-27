@@ -35,21 +35,30 @@ _BASE["features"].setdefault("liftDriverDesk", False); _META.setdefault("liftDri
 
 
 # ---------------------------------------------------------------- the fees
-def _line(db: Session, kind: str, uid: str | None, service: str, state: str | None, district: str | None, base: int = 0, km: int = 0, plan: str | None = None) -> dict | None:
-    """{amount, gst}, or None: not set, or switched off for these people by a rule (then it isn't taken: 0)."""
-    w = {k: v for k, v in {"person": uid, "service": service, "state": state, "city": district, "plan": plan}.items() if v}; now = M.now_ms()
-    rs = [r for r in SP.rules(db) if r["kind"] == KEYS[kind]]; l = MO.line(rs, KEYS[kind], w, now, base=base, metres=km * 1000)
+def _fare_lines(o: LO) -> list[dict]:
+    from .city_fare import lines
+    return lines(o)
+def _account(db: Session, uid: str | None) -> list[str] | None:
+    """Kind of account, only when a rule asks for it (fee_more.py)."""
+    from .fee_more import accounts
+    return accounts(db, db.get(M.User, uid)) if uid else None
+
+def _line(db: Session, kind: str, uid: str | None, service: str, state: str | None, district: str | None, base: int = 0, km: int = 0, plan: str | None = None, at: tuple | None = None) -> dict | None:
+    """at: (lat, lng) where the lift begins, for fees of a zone. {amount, gst}, or None: not set, or switched off for these people by a rule (then it isn't taken: 0)."""
+    w = {k: v for k, v in {"person": uid, "service": service, "state": state, "city": district, "plan": plan, "account": _account(db, uid), **SP.zone_at(db, *(at or (None, None)))}.items() if v}; now = M.now_ms()
+    rs = [r for r in SP.rules(db) if r["kind"] == KEYS[kind]]; l = MO.line(rs, KEYS[kind], w, now, base=base, metres=round(km * 1000))
     if (not l or l.get("notSet") or l["gross"]) and not SP.sold(db, uid, KIND): return {"amount": 0, "gst": 0}      # our fee is not seen, not taken and needs no price while its payment is off: the lift goes on without it
     if l: return None if l.get("notSet") else {"amount": l["gross"], "gst": l["tax"]}
     return {"amount": 0, "gst": 0} if any(MO.fits(r.get("scope"), w) and MO._live(r, now) for r in rs) else None      # a rule is there and says: not for them
 
-def person_fee(db: Session, u: M.User, service: str, price: int | None, state: str | None, district: str | None) -> dict | None:
-    return _line(db, "person", u.id, service, state, district, base=price or 0)
+def person_fee(db: Session, u: M.User, service: str, price: int | None, state: str | None, district: str | None, at: tuple | None = None, km: float | None = None) -> dict | None:
+    from .fee_more import on
+    return _line(db, "person", u.id, service, state, district, base=price or 0, km=km if km and on(db) else 0, at=at)      # the distance counts here only with feeMore: before, a price for each km did nothing in this fee
 
-def less(db: Session, u: M.User, f: dict, service: str, state: str | None, district: str | None, code: str | None = None, hold: bool = False) -> dict:
+def less(db: Session, u: M.User, f: dict, service: str, state: str | None, district: str | None, code: str | None = None, hold: bool = False, at: tuple | None = None) -> dict:
     """The fee with the best offer or the typed code on it (code_desk): {amount, gst, offer, off}. The GST goes down with it. Never the fare."""
     from .code_desk import lift_off
-    off, oid = lift_off(db, u, service, state, district, f["amount"], code, hold) if f["amount"] else (0, None); n = f["amount"] - off
+    off, oid = lift_off(db, u, service, state, district, f["amount"], code, hold, at) if f["amount"] else (0, None); n = f["amount"] - off
     return {"amount": n, "gst": MO.half_up(f["gst"] * n, f["amount"]) if f["amount"] else 0, "offer": oid, "off": off}
 
 def _plan(db: Session, uid: str, vehicle: str | None = None):
@@ -121,6 +130,8 @@ def returned(db: Session, o: M.Order) -> None:
 # ---------------------------------------------------------------- an order moves (lift.ON_STEP, in the same transaction)
 def fee_back(db: Session, o: LO, who: str) -> bool:
     """Shown before somebody cancels: does the person's fee go back?"""
+    from .cancel_rules import lift_back
+    if o.fee and (n := lift_back(db, o, o.fee, who, "cancelled")) is not None: return n == o.fee
     return not (who == "P" and SP.settings(db)["liftKeepFee"])
 
 def _back(db: Session, o: LO) -> str | None:
@@ -133,16 +144,23 @@ def _back(db: Session, o: LO) -> str | None:
     return "The driver cancelled" if who == "D" else "LoopVib cancelled the lift"
 
 def on_step(db: Session, o: LO, old: str) -> None:
+    from . import cancel_rules as CR
+    if o.state in ("paying", "booked") and old == "asking": CR.keep_lift(db, o)
     if o.state in ("cancelled", "ended", "not_there"):
         f = db.scalar(select(F).where(F.once == f"person:{o.id}").with_for_update().execution_options(populate_existing=True))
         if not f: return
         if f.state == "due": _set(f, "ended", "The lift wasn't booked"); return      # a payment that still comes goes back by itself (on_paid)
         if f.state == "paid" and not f.amount: _set(f, "back", "The lift was cancelled") if _back(db, o) else None; return      # an offer paid all of it: nothing to send, the offer is free again
-        if f.state == "paid" and (why := _back(db, o)):
+        part = CR.lift_back(db, o, f.amount, (o.steps or [{}])[-1].get("who"), o.state) if f.state == "paid" else None      # the rule of this lift (cancel_rules.py)
+        if part is not None and part < f.amount:
+            f.why = f"₹{PA.rupees(part)} of ₹{PA.rupees(f.amount)} went back, by the rule of this lift"[:300]
+            if part: SP.start_refund(db, f.ref, part, "The lift was cancelled"); db.add(M.Notice(user_id=f.who_id, kind="payment", title="Part of your lift fee goes back", body=f"{f.why}.", route="LiftOrder", params={"id": o.id})) if f.who_id else None
+            return
+        if f.state == "paid" and (why := "You cancelled the lift" if part is not None else _back(db, o)):
             _set(f, "back", why); SP.start_refund(db, f.ref, f.amount, why)
             db.add(M.Notice(user_id=f.who_id, kind="payment", title="Your lift fee goes back", body=f"{why}. ₹{PA.rupees(f.amount)} goes back the way it was paid.", route="LiftOrder", params={"id": o.id})) if f.who_id else None
     elif o.state == "done" and o.driver_id:
-        v = db.get(V, o.vehicle_id) if o.vehicle_id else None; pl = _plan(db, o.driver_id, v.kind if v else None); n = _line(db, "driver", o.driver_id, o.service, o.state_code, o.district, o.price or 0, o.km, pl.id if pl else None)
+        v = db.get(V, o.vehicle_id) if o.vehicle_id else None; pl = _plan(db, o.driver_id, v.kind if v else None); n = _line(db, "driver", o.driver_id, o.service, o.state_code, o.district, o.price or 0, o.km, pl.id if pl else None, (o.from_lat, o.from_lng))
         if not n or not n["amount"] or not insert_once(db, F, once=f"driver:{o.id}", kind="driver", who_id=o.driver_id, order_id=o.id, vehicle_id=o.vehicle_id, amount=n["amount"], gst=n["gst"]): return
         f = db.scalar(select(F).where(F.once == f"driver:{o.id}")); o.driver_fee = n["amount"]; ls = SP.wallet(db, o.driver_id, "driver")
         if ls and ls[-1]["kind"] == "leave": return      # the wallet is closed: the fee stays open and is paid on a page; no new lift until then
@@ -194,12 +212,12 @@ def receipt(oid: str, format: Literal["json", "pdf"] = "json", u: M.User = Depen
     o = _mine(db, u, oid); person = o.person_id == u.id
     if o.state != "done" and not o.fee and not o.driver_fee: raise HTTPException(404, "There is no receipt yet")
     f = db.scalar(select(F).where(F.once == f"{'person' if person else 'driver'}:{o.id}")); t = _tip(db, "parcel" if o.service == "parcel" else "lift", o.id)
-    out = {"number": o.number, "at": o.state_at, "from": o.from_name, "to": o.to_name, "km": o.km, "fare": o.price if o.state == "done" else None, "fee": {"amount": f.amount, "gst": f.gst, "state": STATE.get(f.state, f.state)} if f else None, "tip": t.amount if t else None,
+    out = {"number": o.number, "at": o.state_at, "from": o.from_name, "to": o.to_name, "km": o.km, "fare": o.price if o.state == "done" else None, **({"fareParts": ls} if o.state == "done" and (ls := _fare_lines(o)) else {}), "fee": {"amount": f.amount, "gst": f.gst, "state": STATE.get(f.state, f.state)} if f else None, "tip": t.amount if t else None,
            "note": "The fare and any thank-you go straight from the person to the driver. LoopVib's own part is only the fee."}
     if format == "json": return out
     from fastapi.responses import Response
     from .invoice_pdf import render_table
-    rows = [["Fare", "To the driver", PA.rupees(out["fare"])] if out["fare"] is not None else None, ["LoopVib fee, GST inside " + PA.rupees(f.gst), STATE.get(f.state, f.state), PA.rupees(f.amount)] if f else None, ["Thank-you", "To the driver" if person else "From the person", PA.rupees(t.amount)] if t else None]
+    rows = [["Fare", "To the driver", PA.rupees(out["fare"])] if out["fare"] is not None else None, *(["  " + x["name"], "", PA.rupees(x["amount"])] for x in out.get("fareParts") or []), ["LoopVib fee, GST inside " + PA.rupees(f.gst), STATE.get(f.state, f.state), PA.rupees(f.amount)] if f else None, ["Thank-you", "To the driver" if person else "From the person", PA.rupees(t.amount)] if t else None]
     return Response(render_table({"title": f"Lift {o.number}", "header": ["What", "", "Amount (₹)"], "rows": [r for r in rows if r], "total": ["", "", ""], "above": [PA.day_of(o.state_at), f"{o.from_name} to {o.to_name}, {o.km} km"], "below": [out["note"]]}), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{o.number}.pdf"', "Cache-Control": "no-store"})
 
 def rows(db: Session, a: int, b: int, uid: str | None = None) -> list[dict]:

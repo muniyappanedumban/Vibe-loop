@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 from . import makerchecker as MC, money_sending as MS, models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_money as MO, shop_papers as PA, shop_pay as SP
+from . import fee_more as FM
 from .db import get_db
 from .kvutil import kv_lock
 from .perms import perm
@@ -47,7 +48,7 @@ def _int(v, name: str):
     except ValueError: raise HTTPException(422, f"{name}: a whole number") from None
 def _words(r: dict) -> str:
     out = [f"₹{PA.rupees(r['amount'])}" if r.get("amount") is not None else "", f"{r['bps'] / 100:g}%" if r.get("bps") is not None else "", f"₹{PA.rupees(r['perKm'])} a km" if r.get("perKm") is not None else "", f"₹{PA.rupees(r['perKg'])} a kg" if r.get("perKg") is not None else "",
-           f"{len(r['steps'])} steps" if r.get("steps") else "", "limits" if any(r.get(k) is not None for k in MO.LIMITS) else ""]
+           f"{len(r['steps'])} steps" if r.get("steps") else "", *(f"₹{PA.rupees(r[k])} a {n}" for k, n in (("perMinute", "minute"), ("perGuest", "guest"), ("perItem", "piece")) if r.get(k) is not None), "limits" if any(r.get(k) is not None for k in MO.LIMITS) else ""]
     return " + ".join(x for x in out if x)
 def _scope(sc: dict) -> str: return " · ".join(f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in (sc or {}).items()) or "Everyone, all India"
 
@@ -62,13 +63,13 @@ def _fees(db: Session, side: str, q: SA.Ask) -> dict:
     return {"head": ["Fee", "How much", "For whom", "From", "Until"], "rows": rows[:q.limit], "next": None}
 
 def _fee_one(db: Session, side: str, rid: str) -> dict | None:
-    kinds = [[k, PA.FEES[k]] for k in MO.KINDS if k != "banner" and (k in MO.LIFT) == (side == "lift") and (k != "driver_pay" or side == "driver")]
+    kinds = [[k, PA.FEES[k]] for k in MO.KINDS if k != "banner" and (k in MO.LIFT) == (side == "lift") and (k != "driver_pay" or side == "driver") and (k not in FM.NEW or side == "store" and FM.on(db))]
     fields = [{"key": "kind", "name": "Which fee", "kind": "choice", "choices": kinds, "value": None}, {"key": "on", "name": "This fee is taken", "note": "Off: the fee is not taken for these people, also when a wider rule takes it", "kind": "switch", "value": True},
-              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": k, "name": n, "note": t, "kind": "text", "value": None} for k, n, t in TEXTS if side == "store"), *([{"key": "payer", "name": "Who pays it", "note": "Only night, festival, weather and demand. Empty: the store in Quick, the buyer elsewhere", "kind": "choice", "choices": PAYER, "value": None}] if side == "store" else []), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From which day", "note": "Like 2026-12-20. Empty: now", "kind": "text", "value": None}]
+              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": k, "name": n, "note": t, "kind": "text", "value": None} for k, n, t in TEXTS if side == "store"), *([{"key": "payer", "name": "Who pays it", "note": "Only night, festival, weather and demand. Empty: the store in Quick, the buyer elsewhere", "kind": "choice", "choices": PAYER, "value": None}] if side == "store" else []), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), *FM.fields(db, side, TEXTS), {"key": "from", "name": "From which day", "note": "Like 2026-12-20. Empty: now", "kind": "text", "value": None}]
     if rid == "new": return {"title": "A new fee", "tags": [], "place": {}, "facts": [], "actions": [{"key": "add", "name": "Add this fee", "fields": fields}]}
     x = db.get(R, rid)
     if not x or x.kind == "banner" or _side_of(x) != side: return None
-    facts = [["How much", "", _words(x.rule) or {"unset": True}], ["For whom", "", _scope(x.rule.get("scope"))], *([n, "", money(x.rule[k]) if t == "paise" else x.rule[k]] for k, (n, t) in EVERY.items() if x.rule.get(k) is not None and k != "bps"), *([["Steps", "", say_steps(x.rule["steps"])]] if x.rule.get("steps") else []), *([["Hours", "", say_hours(x.rule["hours"])]] if x.rule.get("hours") else []), *([["Days", "", ", ".join(x.rule["days"])]] if x.rule.get("days") else []), *([["Who pays", "", dict(PAYER)[x.rule["payer"]]]] if x.rule.get("payer") else []), ["From", "", {"at": x.from_at}], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"]]
+    facts = [["How much", "", _words(x.rule) or {"unset": True}], ["For whom", "", _scope(x.rule.get("scope"))], *([n, "", money(x.rule[k]) if t == "paise" else x.rule[k]] for k, (n, t) in EVERY.items() if x.rule.get(k) is not None and k != "bps"), *FM.facts(x.rule, money), *([["Steps", "", say_steps(x.rule["steps"])]] if x.rule.get("steps") else []), *([["Hours", "", say_hours(x.rule["hours"])]] if x.rule.get("hours") else []), *([["Days", "", ", ".join(x.rule["days"])]] if x.rule.get("days") else []), *([["Who pays", "", dict(PAYER)[x.rule["payer"]]]] if x.rule.get("payer") else []), ["From", "", {"at": x.from_at}], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"]]
     return {"title": PA.FEES.get(x.kind, x.kind), "tags": ["On" if x.rule.get("on") else "Off"], "place": {}, "facts": facts, "actions": [] if x.until_at else [{"key": "end", "name": "End this fee now"}]}
 FOR = (("state", "States (TN, KL)"), ("city", "Districts (TN:dharmapuri)"), ("zone", "Zones"), ("pin", "PIN codes"), ("store", "Stores"), ("person", "People"), ("brand", "Brands"), ("plan", "Plans"), ("category", "Kinds"), ("service", "Ways it comes (quick, standard, courier, collect), or kinds of lift (bike, auto, car, way, parcel)"), ("way", "Ways to order (loopvib, outside, store)"))
 
@@ -80,7 +81,8 @@ def _fee_act(db: Session, a: M.User, side: str, rid: str, action: str, reason: s
         if not x or x.until_at: raise HTTPException(409, "It has ended already")
         x.until_at, x.ended_by = now, a.id; return {"said": "Ended. Orders made before keep it"}
     sc = {k: [y.strip() for y in str(v[f"for_{k}"]).split(",") if y.strip()] for k, _ in FOR if v.get(f"for_{k}")} | ({"side": "driver"} if side == "driver" else {})
-    rule = {k: (v.get(k) is True if EVERY[k][1] == "switch" else _int(v.get(k), EVERY[k][0])) for k in EVERY}; rule = {k: x for k, x in rule.items() if x is not None and x is not False} | (_read_more(v) if side == "store" else {}) | {"on": v.get("on") is not False, "scope": sc}
+    more, for_ = FM.read(db, side, v, _int); sc |= for_
+    rule = {k: (v.get(k) is True if EVERY[k][1] == "switch" else _int(v.get(k), EVERY[k][0])) for k in EVERY}; rule = {k: x for k, x in rule.items() if x is not None and x is not False} | (_read_more(v) if side == "store" or FM.on(db) else {}) | more | {"on": v.get("on") is not False, "scope": sc}
     at = PA.period("day", str(v["from"]).strip())[0] if v.get("from") else now
     if v.get("from") and at < now and at + SP.DAY > now: at = now      # today
     if at < now - 60_000: raise HTTPException(422, "A fee can't begin in the past")
@@ -88,6 +90,7 @@ def _fee_act(db: Session, a: M.User, side: str, rid: str, action: str, reason: s
     if v.get("kind") == "driver_pay":
         if side != "driver": raise HTTPException(422, "Set this under Delivery people's fees")
         if set(sc) & {"person", "plan", "brand", "way"}: raise HTTPException(422, "This pay is set before somebody takes the job, so it can't be for one person, plan, brand or way to order")
+    if v.get("kind") in FM.NEW and not FM.on(db): raise HTTPException(422, "Unknown fee")
     MO.check_rule({**rule, "kind": v.get("kind"), "from": at}); x = R(kind=v["kind"], rule=rule, from_at=at, by_id=a.id); db.add(x); db.flush(); return {"said": "Added", "id": x.id}
 
 @MC.register("shop.fee")

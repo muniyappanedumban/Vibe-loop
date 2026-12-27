@@ -347,9 +347,10 @@ def count_ad(db: Session, viewer: M.User, after: str, cost: int, event: str) -> 
     from .ai_search import AI_HASH_KEY
     from .leaving import gone_for
     from .routes_feed import can_see
+    from .tax_rules import rate_for
     p = db.get(M.Post, after) if after and cost > 0 else None; c = db.get(M.User, p.author_id) if p and not p.hidden else None
     if not c or c.id == viewer.id or p.media_kind != "video" or p.audience != "public" or gone_for(viewer, c) or said_yes(db, c.id, "ads").get("on") is not True or not can_see(db, p, viewer): return
     now = M.now_ms(); v = "view:" + hmac.new(AI_HASH_KEY.encode(), f"income:{p.id}:{viewer.id}:{today(now)}".encode(), hashlib.sha256).hexdigest()      # nobody can read from a row who watched
     if rules(db)["first"] == "views" and said_yes(db, c.id, "views").get("on") is True and not may(db, c, "views") and rate_at(db, c, "views", "video", now, p.interest or ""): return
-    net = gst.split_inclusive(cost, gst.settings(db)["rateBps"])[0] if gst.on(db) else cost
+    net = gst.split_inclusive(cost, rate_for(db, "ad_spend") or 0)[0] if gst.on(db) else cost
     count(db, "ads", [{"event": f"ad:{event}", "creator": c.id, "kind": "video", "ref": p.id, "at": now, "base": net, "also": [v]}])

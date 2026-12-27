@@ -130,7 +130,9 @@ def private_files(db: Session, u: M.User, urls: list[str], most: int, part_id: s
 def may_see_proof(db: Session, me: M.User, ref: str) -> bool:
     """The buyer, the people of that store, and the driver while the job runs."""
     p = db.get(S.ShopOrderPart, ref); o = db.get(S.ShopOrder, p.order_id) if p else None
-    if not p:      # a receipt or a photo of a visit at home
+    if not p:      # a receipt or a photo of a visit at home, or of a parcel at a counter
+        from .models_shop_drivers import ShopJob as J
+        if (j := db.scalar(select(J).where(J.order_ref == ref))): return me.id in (j.buyer_id, j.driver_id if j.over_at is None else None)
         r = db.get(S.ShopBooking, ref); return bool(r) and r.state != "search" and (me.id == r.user_id or role_in(db, me, db.get(S.ShopStore, r.store_id)) is not None)
     from .models_shop_drivers import LIVE, ShopJob
     return me.id == o.buyer_id or role_in(db, me, db.get(S.ShopStore, p.store_id)) is not None or db.scalar(select(ShopJob.id).where(ShopJob.order_ref == p.id, ShopJob.driver_id == me.id, ShopJob.state.in_(LIVE))) is not None
@@ -153,8 +155,11 @@ def live_rows(db: Session, model, kind_at=("from_at", "until_at")) -> list:
 def fee_rules(db: Session) -> list[dict]:
     """The admin's rules as shop_money reads them. While our GST is off (no number, or the switch), no fee has GST in it: the bill says "No GST was taken", so the price, the books and the bill must agree."""
     from . import gst
-    has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rate = {"gstBps": int(gst.settings(db)["rateBps"] or 0)} if has else {}      # a rule of ours that says no rate has our own one, as the books have
-    return [{**(rate if r.kind not in ("packing", "pickup", "delivery", "courier", "driver_pay") else {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in live_rows(db, S.ShopFeeRule)]
+    has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rows = live_rows(db, S.ShopFeeRule)
+    from .tax_rules import fee_kind, rate_for
+    rate = {k: {"gstBps": rate_for(db, fee_kind(k)) or 0} for k in {r.kind for r in rows} - {"packing", "pickup", "delivery", "courier", "driver_pay", "table_fee"}} if has else {}      # a rule of ours that says no rate has our own one, as the books have
+    from .fee_more import plain
+    return [{**rate.get(r.kind, {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in plain(db, rows)]
 
 def per_person(rule: dict, code: str | None) -> int | None:
     """How often one person may use an offer. A code that says nothing: once. An offer without a code: no limit."""
@@ -173,7 +178,7 @@ def offers(db: Session, what: str = "shop") -> list[dict]:
     from .code_desk import _lift_rows, given
     out = []; rows = [o for o in live_rows(db, S.ShopOffer) if o.state == "live" and ((o.rule or {}).get("for") or "shop") == what]; gone = given(db, [o.id for o in rows if o.rule.get("budget")])
     for o in rows:
-        room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what == "shop" else len(_lift_rows(db, [o.id]))
+        room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what != "lift" else len(_lift_rows(db, [o.id]))
         sc = {**((o.rule or {}).get("scope") or {}), **({"store": o.store_id} if o.store_id else {})}
         out.append({**o.rule, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "room": room, "left": 0 if room == 0 else None if o.most_uses is None else o.most_uses - used, "by": "store" if o.store_id else "loopvib"})
     return out

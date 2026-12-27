@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
 from . import models as M
 
-DEFAULTS = {"enabled": False, "gstin": "", "stateCode": "33", "rateBps": 1800, "legalName": "LoopVib", "address": ""}  # 33 = Tamil Nadu
+DEFAULTS = {"enabled": False, "gstin": "", "stateCode": "33", "rateBps": None, "legalName": "LoopVib", "address": ""}  # 33 = Tamil Nadu. rateBps: finance types it; None = no GST line, and no_rate() tells finance
 DEFAULTS["gstLegalName"] = "DENDO"   # gstLegalName (owner R111b): the GST-registered seller name on invoices; finance-only, maker-checker (PUT /admin/gst/settings)
 def _states() -> dict[str, str]:
     """GST state codes for all 28 states and 8 UTs, from the ONE list in geo_india.STATES (ONE LIST 1481; was 12 states here,
@@ -98,7 +98,8 @@ def snapshot(db: Session, source: str, ref: str, gross: int, party_id: str | Non
     s = settings(db)
     pos = (buyer_gstin[:2] if buyer_gstin and len(buyer_gstin) == 15 else None) or buyer_state or s["stateCode"]
     from .tax_rules import rate_for
-    rate = rate_for(db, category); rate = s["rateBps"] if rate is None else rate      # finance's rate for this kind (tax rules), else the one GST rate
+    rate = rate_for(db, category)      # the one reader: finance's rate for this kind, else the one rate of the GST settings
+    if rate is None: return None      # nobody set a rate: no GST line, never a guessed one
     taxable, tax = split_inclusive(gross, rate)
     if pos == s["stateCode"]: cgst = tax // 2; sgst = tax - cgst; igst = 0
     else: cgst = sgst = 0; igst = tax

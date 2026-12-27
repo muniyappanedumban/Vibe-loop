@@ -107,7 +107,7 @@ def test_gst_off_changes_nothing(client, admin):
 
 def test_tax_settings_go_through_maker_checker(client, admin):
     client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin)
-    r = client.put("/admin/gst/settings", json={"enabled": True, "gstin": GSTIN_TN, "stateCode": "33"}, headers=admin)
+    r = client.put("/admin/gst/settings", json={"enabled": True, "gstin": GSTIN_TN, "stateCode": "33", "rateBps": 1800}, headers=admin)
     assert r.status_code == 202 and r.json()["approvalRequired"]
     assert client.get("/admin/gst/settings", headers=admin).json()["on"] is False
 

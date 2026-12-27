@@ -213,8 +213,9 @@ def state(db: Session, u: M.User) -> str:
 
 def _tax(db: Session, n: int) -> tuple[int | None, float | None]:
     from . import gst
-    if not gst.on(db): return None, None
-    bps = gst.settings(db)["rateBps"]; return gst.split_inclusive(n, bps)[1], bps / 100
+    from .tax_rules import rate_for
+    if not gst.on(db) or (bps := rate_for(db, "join_fee")) is None: return None, None
+    return gst.split_inclusive(n, bps)[1], bps / 100
 
 def _last(db: Session, u: M.User, v: dict) -> M.Order | None:
     ids = list(v.get("orders") or {}); return db.scalar(select(M.Order).where(M.Order.id.in_(ids), M.Order.user_id == u.id).order_by(M.Order.at.desc()).limit(1)) if ids else None

@@ -300,6 +300,7 @@ def check_zones(z: dict) -> None:
         for f in ("states", "districts", "pins"):
             if not isinstance(v.get(f, []), list) or len(v.get(f, [])) > 5000: raise HTTPException(400, f"Zone {k}: {f} must be a list (≤ 5000)")
         if any(not _re.match(r"^[1-9][0-9]{5}$", str(p)) for p in v.get("pins", [])): raise HTTPException(400, f"Zone {k}: PIN codes are 6 digits")
+        from .city_zone import check_zone; check_zone(k, v)      # on, services, vehicles, hours (vibeloop15, zoneRules)
     for k in z:  # no parent loops
         cur, seen = k, set()
         while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
@@ -307,14 +308,18 @@ def check_zones(z: dict) -> None:
 @router.put("/admin/zones")
 def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     check_zones(z)
-    from sqlalchemy.orm.attributes import flag_modified
     from .kvutil import kv_lock
-    kv_lock(db, "appcfg", "zones", {}); old = R.zones(db)
-    if was and was != zones_tag(old): db.rollback(); raise HTTPException(409, "Somebody changed the zones since. Load them again")
+    kv_lock(db, "appcfg", "zones", {})
+    if was and was != zones_tag(R.zones(db)): db.rollback(); raise HTTPException(409, "Somebody changed the zones since. Load them again")
+    keep_zones(db, a, z); db.commit(); return z
+def keep_zones(db: Session, a: M.User, z: dict) -> None:
+    """The one place that writes the zones: the list before is kept, every cache hears of it. The caller holds the lock and commits."""
+    from sqlalchemy.orm.attributes import flag_modified
+    old = R.zones(db)
     past = (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []
     if list(old.items()) != list(z.items()): db.merge(M.KV(ns="appcfg", key="zonesPast", value={"items": [{"at": M.now_ms(), "by": a.handle, "zones": old}, *past][:10]}))
     flag_modified(db.merge(M.KV(ns="appcfg", key="zones", value=z)), "value")      # the order counts: the same zones in another order are a change
-    bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
+    bump(db); audit(db, a.handle, "config.zones", ",".join(z))
 @router.get("/admin/zones/history")
 def zones_history(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """The last 10 lists that were replaced, newest first. Put one back by saving it. `tag` names today's list: PUT /admin/zones?was=<tag> refuses when it was changed since."""

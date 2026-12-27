@@ -14,7 +14,7 @@ export type MyStore = { id: string; name: string; kind: string; about: string; l
   parentId: string | null; settings: { days?: number; holidays?: Holiday[]; busyMin?: number; quickPins?: string[]; quickHours?: string[] } & Record<string, unknown>; role: Role };
 export type StoreKind = { id: string; name: string; note: string; icon: string; papers: string[]; ifHave: string[]; asks: Step[]; services: Service[]; kinds: string[] };
 export type Step = 'place' | 'hours' | 'ways' | 'site';
-export type Today = { role: Role; new?: number; toPack?: number; ready?: number; onTheWay?: number; cameBack?: number; problems?: number; orders?: number; sold?: number; low?: { productId: string; variantId: string | null; name: string; left: number }[];
+export type Today = { role: Role; booking?: { today: number; people: number; ask: number; next: { id: string; at: number; people: number; what: string } | null; free: number | null }; new?: number; toPack?: number; ready?: number; onTheWay?: number; cameBack?: number; problems?: number; orders?: number; sold?: number; low?: { productId: string; variantId: string | null; name: string; left: number }[];
   products?: Record<string, number>; tools: string[];
   /** shopStoreStars, shopHomeBookings (OFF) */ stars?: { stars: number; count: number }; bookings?: { asked: number; today: number; next: { id: string; what: string; at: number; people: number } | null } };
 export type Ask = { name: string; kind?: 'text' | 'number' | 'date' | 'choice'; must?: boolean; unit?: string; options?: string[] };
