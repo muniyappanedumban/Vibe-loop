@@ -66,6 +66,7 @@ import { useBlinkShot } from '../lib/useBlinkShot';
 import { MotionArt } from '../components/MotionArt';
 import { FestivalDay } from '../components/FestivalDay';
 import { lensOf } from '../lib/config';
+import { askSetup } from '../lib/setupLeft';
 import { PostDoors } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { tabAlias } from '../lib/tabs';
 import { WhatNext } from '../components/WhatNext';
@@ -555,7 +556,7 @@ export function Home({ navigation }: any) {
   const [feed, setFeed] = useState<(typeof FEEDS)[number]>('For You');
   // Audit-A G9 catch-up line (OFF by default): previous visit time for this account, read once per screen visit.
   const acctId = useSession(x => x.activeId) ?? ''; const arrangeOn = useSwitch('homeArrange'); const homeLayout = useHomeLayout(acctId); const [since, setSince] = useState<number | null>(null); const [cuOff, setCuOff] = useState(true);
-  useEffect(() => { if (!acctId) return; takeLastVisit(acctId).then(setSince); catchUpUserOff(acctId).then(setCuOff); }, [acctId]);
+  useEffect(() => { if (!acctId) return; void askSetup(); takeLastVisit(acctId).then(setSince); catchUpUserOff(acctId).then(setCuOff); }, [acctId]);
   const cuFeature = useConfig(c => (c.cfg.features as any).catchUp === true);
   const [moodPicked, setMood] = useState('Funny'); const moods = useMoods(), mood = moodFor(moods, moodPicked); const [interest, setInterest] = useState('Food');
   const { toast: topicToast, show } = useToast();
