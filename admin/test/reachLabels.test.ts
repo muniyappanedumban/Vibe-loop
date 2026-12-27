@@ -7,11 +7,11 @@ const dir = new URL('../src/', import.meta.url);
 const files = [...readdirSync(new URL('pages/', dir)).filter(f => f.endsWith('.tsx')).map(f => 'pages/' + f), ...readdirSync(dir).filter(f => f.endsWith('.tsx'))];
 const tagEnd = (s: string, from: number): number => { let d = 0, q = ''; for (let i = from; i < s.length; i++) { const c = s[i]; if (q) { if (c === q) q = ''; } else if (d === 0 && (c === '"' || c === "'")) q = c; else if (c === '{') d++; else if (c === '}') d--; else if (c === '>' && d === 0) return i; } return -1; };
 
-test('no field is named by its grey hint alone', () => {
+test('every field has a name for the screen reader: a label around it, aria-label or an id', () => {
   const bad: string[] = [];
   for (const f of files) { const s = readFileSync(new URL(f, dir), 'utf8');
     for (const m of s.matchAll(/<(input|select|textarea)\b/g)) { const e = tagEnd(s, m.index! + m[0].length); if (e < 0) continue; const t = s.slice(m.index!, e + 1);
-      if (!/placeholder="[^"]+"/.test(t) || /aria-label|aria-labelledby|\bid=|\{\.\.\./.test(t)) continue;
+      if (/aria-label|aria-labelledby|\bid=|\{\.\.\.|type="(checkbox|radio|hidden|file|range|color)"/.test(t)) continue;
       const before = s.slice(Math.max(0, m.index! - 400), m.index!), lo = before.lastIndexOf('<label'); if (lo >= 0 && !before.slice(lo).includes('</label>')) continue;
       bad.push(`${f}: ${t.slice(0, 80)}`); } }
   assert.deepEqual(bad, []);

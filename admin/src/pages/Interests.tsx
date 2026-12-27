@@ -32,9 +32,9 @@ export function Interests({ module }: { module: 'glow' | 'hush' }) {
           <input aria-label="English name" placeholder="English name" value={f.en} onChange={e => setF({ ...f, en: e.target.value })} />
           <input aria-label="தமிழ்" placeholder="தமிழ்" value={f.ta} onChange={e => setF({ ...f, ta: e.target.value })} />
           <input aria-label="हिन्दी" placeholder="हिन्दी" value={f.hi} onChange={e => setF({ ...f, hi: e.target.value })} />
-          <select value={f.parent} onChange={e => setF({ ...f, parent: e.target.value })}><option value="">Top-level category</option>
+          <select aria-label="Parent" value={f.parent} onChange={e => setF({ ...f, parent: e.target.value })}><option value="">Top-level category</option>
             {tops.map(t => <option key={t.id} value={t.id}>under {t.names.en}</option>)}</select>
-          <select value={f.module} onChange={e => setF({ ...f, module: e.target.value })}><option value="both">Glow + Hush</option><option value="glow">Glow only</option><option value="hush">Hush only</option></select>
+          <select aria-label="Module" value={f.module} onChange={e => setF({ ...f, module: e.target.value })}><option value="both">Glow + Hush</option><option value="glow">Glow only</option><option value="hush">Hush only</option></select>
           <input aria-label="States (TN, KA…) — empty = everywhere" placeholder="States (TN, KA…) — empty = everywhere" value={f.states} onChange={e => setF({ ...f, states: e.target.value })} />
           <input aria-label="icon" placeholder="icon" value={f.icon} onChange={e => setF({ ...f, icon: e.target.value })} style={{ width: 90 }} />
           <label className="row"><input type="checkbox" checked={f.default} onChange={e => setF({ ...f, default: e.target.checked })} />Suggest in onboarding</label>
@@ -52,7 +52,7 @@ export function Interests({ module }: { module: 'glow' | 'hush' }) {
             <td>{x.module === 'both' ? 'Glow + Hush' : x.module}{x.states.length ? ` · ${x.states.join(', ')}` : ''}</td>
             <td>{x.users}</td>
             <td><Toggle on={x.active} label={`${x.names.en} on`} onClick={() => go(() => api(`/admin/interests/${x.id}`, { method: 'PUT', body: body(x, { active: !x.active }) }), 'Saved successfully.')} /></td>
-            <td><select value="" onChange={async e => { const into = e.target.value; if (into && await sure(`Merge “${x.names.en}” into “${into}”? People who picked it move over.`))
+            <td><select aria-label="Move under" value="" onChange={async e => { const into = e.target.value; if (into && await sure(`Merge “${x.names.en}” into “${into}”? People who picked it move over.`))
               go(() => api(`/admin/interests/${x.id}/merge`, { method: 'POST', body: { into } }), 'Merged'); }}>
               <option value="">Merge into…</option>{live.filter(o => o.id !== x.id && o.active).map(o => <option key={o.id} value={o.id}>{o.names.en}</option>)}</select></td>
           </tr>)}

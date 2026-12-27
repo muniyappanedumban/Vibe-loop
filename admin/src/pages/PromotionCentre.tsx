@@ -126,7 +126,7 @@ function BrandsTab({ go }: { go: Go }) {
     <Card title="New brand">
       <div className="row wrap">
         <input aria-label="Name" placeholder="Name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
-        <select value={f.ownership} onChange={e => setF({ ...f, ownership: e.target.value })}><option value="own">Own (From LoopVib)</option><option value="partner">Partner</option><option value="external">External (advertiser)</option></select>
+        <select aria-label="Ownership" value={f.ownership} onChange={e => setF({ ...f, ownership: e.target.value })}><option value="own">Own (From LoopVib)</option><option value="partner">Partner</option><option value="external">External (advertiser)</option></select>
         {f.ownership === 'external' && <input aria-label="Adworks advertiser id" placeholder="Adworks advertiser id" value={f.advertiserId} onChange={e => setF({ ...f, advertiserId: e.target.value })} />}
         <input aria-label="https://website" placeholder="https://website" value={f.website} onChange={e => setF({ ...f, website: e.target.value })} />
         <label className="row"><input type="checkbox" checked={f.verified} onChange={e => setF({ ...f, verified: e.target.checked })} />Verified</label>
@@ -161,12 +161,12 @@ function PromotionsTab({ go }: { go: Go }) {
   return <>
     <Card title="New promotion (saved as a draft)">
       <div className="row wrap">
-        <select value={f.brandId} onChange={e => setF({ ...f, brandId: e.target.value, klass: brands.data?.find(b => b.id === e.target.value)?.ownership === 'own' ? 'official' : 'external' })}>
+        <select aria-label="Brand" value={f.brandId} onChange={e => setF({ ...f, brandId: e.target.value, klass: brands.data?.find(b => b.id === e.target.value)?.ownership === 'own' ? 'official' : 'external' })}>
           <option value="">Brand…</option>{brands.data?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-        <select value={f.klass} onChange={e => setF({ ...f, klass: e.target.value })}>
+        <select aria-label="Kind" value={f.klass} onChange={e => setF({ ...f, klass: e.target.value })}>
           {(own ? ['essential', 'official', 'internal'] : ['external', 'commercial']).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
-        <select value={f.channel} onChange={e => setF({ ...f, channel: e.target.value, format: e.target.value === 'card' ? 'card' : 'toast_top' })}><option value="card">Card</option><option value="inapp">In-app message</option></select>
-        <select value={f.format} onChange={e => setF({ ...f, format: e.target.value })}>
+        <select aria-label="Channel" value={f.channel} onChange={e => setF({ ...f, channel: e.target.value, format: e.target.value === 'card' ? 'card' : 'toast_top' })}><option value="card">Card</option><option value="inapp">In-app message</option></select>
+        <select aria-label="Format" value={f.format} onChange={e => setF({ ...f, format: e.target.value })}>
           {(f.channel === 'card' ? ['image', 'video', 'banner', 'card', 'text', 'fullscreen'] : ['toast_top', 'toast_bottom', 'banner', 'card', 'popup', 'fullscreen']).map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
         <input aria-label="Title" placeholder="Title" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
         <input aria-label="Text" placeholder="Text" value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />
