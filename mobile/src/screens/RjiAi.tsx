@@ -597,7 +597,7 @@ function DoIt({ text, busy }: { text: string; busy: boolean }) {
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind="ghost" title={$t('app.screens.RjiDoIt.plan', 'Change this setting')} disabled={busy || state === 'working' || text.length < 3} onPress={plan} /></View>
     {p ? <View style={{ marginTop: 8 }}><Text style={[T.body, { color: k.ink }]}>{state === 'done' ? `${$t('app.screens.RjiDoIt.done', 'Changed.')} ${p.name ?? ''}: ${word(p.to)}` : state === 'undone' ? `${$t('app.screens.RjiDoIt.undone', 'Put back as it was.')} ${p.name ?? ''}: ${word(p.from)}` : p.say}</Text>
       {state !== 'done' && state !== 'undone' && optionNames(p).length ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{optionNames(p).join(' · ')}</Text> : null}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {s === 'confirm' && state !== 'done' && state !== 'undone' ? <Btn small title={$t('app.screens.RjiDoIt.confirm', 'Confirm')} disabled={state === 'working'} onPress={() => send('do')} /> : null}
         {state === 'done' && canUndo(p) ? <Btn small kind="ghost" title={$t('app.screens.RjiDoIt.undo', 'Undo')} onPress={() => send('undo')} /> : null}
         {s === 'open' && p.open ? <Btn small kind="ghost" title={$t('app.screens.RjiDoIt.open', 'Open settings')} onPress={() => navigation.navigate(p.open as string)} /> : null}
@@ -634,7 +634,7 @@ export function RjiSupport({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.help_by_rji_ai", "Help by RAJI")} sub={$t('app.screens.RjiSupport.sub', 'Ask in your language, by text or voice.')} />
     <Card><Field placeholder={$t('app.screens.RjiSupport.ph', 'What do you need help with?')} value={q} onChangeText={setQ} multiline />
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small title={$t('app.screens.RjiSupport.ask', 'Ask')} disabled={busy || q.trim().length < 2} onPress={() => ask(q.trim())} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}><Btn small title={$t('app.screens.RjiSupport.ask', 'Ask')} disabled={busy || q.trim().length < 2} onPress={() => ask(q.trim())} />
         <Btn small kind={rec.on ? 'danger' : 'ghost'} title={rec.on ? $t('app.screens.RjiSupport.stop', 'Stop') : $t('app.screens.RjiSupport.speak', 'Speak')} disabled={busy} onPress={() => rec.on ? rec.stop() : rec.start()} /></View></Card>
     {doIt ? <DoIt text={q.trim()} busy={busy} /> : null}
     {a ? <Card><Text style={[T.tiny, { color: k.soft }]}>{a.label}</Text><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{a.say}</Text>
@@ -685,13 +685,13 @@ export function RjiStudio() {
         {cap.limits.map(l => <Text key={l} style={[T.small, { color: k.soft, marginTop: 2 }]}>• {l}</Text>)}</Card>
       {cap.voiceClone || cap.hasVoiceSample ? <Card><Head soft={k.soft}>{$t('app.screens.RjiStudio.voice', 'MY VOICE')}</Head>
         <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{cap.voiceClone ? $t('app.screens.RjiStudio.cloneon', 'Voice clone is on.') : $t('app.screens.RjiStudio.cloneoff', 'Copying your voice is not available yet. You may keep a 20–90 s sample of your own voice now; you are asked again before it is ever used.')}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind={recSample.on ? 'danger' : 'ghost'} title={recSample.on ? $t('app.screens.RjiStudio.stop', 'Stop') : cap.hasVoiceSample ? $t('app.screens.RjiStudio.rerecord', 'Record again') : $t('app.screens.RjiStudio.record', 'Record my sample')} disabled={busy} onPress={() => recSample.on ? recSample.stop() : recSample.start()} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}><Btn small kind={recSample.on ? 'danger' : 'ghost'} title={recSample.on ? $t('app.screens.RjiStudio.stop', 'Stop') : cap.hasVoiceSample ? $t('app.screens.RjiStudio.rerecord', 'Record again') : $t('app.screens.RjiStudio.record', 'Record my sample')} disabled={busy} onPress={() => recSample.on ? recSample.stop() : recSample.start()} />
           {cap.hasVoiceSample ? <Btn small kind="ghost" title={$t('app.screens.RjiStudio.delsample', 'Delete sample')} disabled={busy} onPress={() => call('DELETE', '/rji/studio/voice-sample').then(load).catch(e => setErr(e?.message))} /> : null}</View>
         {cap.voiceClone && cap.hasVoiceSample ? <Btn small kind="ghost" style={{ marginTop: 6 }} disabled={busy} title={cap.cloneAllowed ? $t('app.screens.RjiStudio.clone_off', 'Stop using my cloned voice') : $t('app.screens.RjiStudio.clone_on', 'Use my own cloned voice in my clips')}
           onPress={() => call<{ note: string }>('POST', '/rji/studio/voice-sample/allow-clone', { allow: !cap.cloneAllowed, consentText: 'This is my own voice and I allow RAJI to clone it for my clips.' }).then(r => { show(r.note); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb35', 'Not done')))} /> : null}
         <Text style={[T.tiny, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiStudio.consent', 'Say: “This is my own voice and I allow RAJI to clone it for my clips.”')}</Text></Card> : null}
       {(clips ?? []).map(c => <Card key={c.id}><Row title={`${clipState($t, c.status)} · ${c.sec} s`} sub={`${c.label} · ${when(c.at)}${c.error ? ' · ' + c.error : ''}`} tint={c.status === 'done' ? k.accent : k.soft}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}>{c.out ? <Chip label={$t('app.screens.RjiStudio.post', 'Post')} color={k.accent} onPress={() => navigation.navigate('NewPost', { mediaUrl: c.out, aiMade: true })} /> : null}{c.out && fx ? <Chip label={$t('app.screens.RjiStudio.edit', 'Edit')} color={k.accent} onPress={() => navigation.navigate('StudioFx', { mediaUrl: c.out })} /> : null}<Chip label={$t('app.screens.RjiStudio.delete', 'Delete')} color={k.accent} onPress={() => call('DELETE', `/rji/studio/jobs/${c.id}`).then(load).catch(e => setErr(e?.message))} /></View>} /></Card>)}
+        right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{c.out ? <Chip label={$t('app.screens.RjiStudio.post', 'Post')} color={k.accent} onPress={() => navigation.navigate('NewPost', { mediaUrl: c.out, aiMade: true })} /> : null}{c.out && fx ? <Chip label={$t('app.screens.RjiStudio.edit', 'Edit')} color={k.accent} onPress={() => navigation.navigate('StudioFx', { mediaUrl: c.out })} /> : null}<Chip label={$t('app.screens.RjiStudio.delete', 'Delete')} color={k.accent} onPress={() => call('DELETE', `/rji/studio/jobs/${c.id}`).then(load).catch(e => setErr(e?.message))} /></View>} /></Card>)}
     </> : null}
   </Screen>{toast}</View>;
 }

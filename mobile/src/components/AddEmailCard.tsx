@@ -18,7 +18,7 @@ export function AddEmailCard({ navigation }: { navigation: any }) {
   return <Card style={{ marginTop: S.md }}>
     <Text accessibilityRole="header" style={T.h3}>{$t("app.components.AddEmailCard.title", "Add your email")}</Text>
     <Text style={[T.small, { marginTop: 4 }]}>{$t("app.components.AddEmailCard.why", "Your account has only a mobile number. An email gives you a second way back in if you change your number.")}</Text>
-    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
       <Btn small title={$t("app.components.AddEmailCard.add", "Add email")} onPress={() => navigation.navigate('ChangeEmail')} />
       <Btn small kind="ghost" title={$t("app.components.AddEmailCard.later", "Later")} onPress={() => { later.add(account); setShow(false); }} />
     </View>

@@ -47,6 +47,6 @@ function Editor({ id, start, done }: { id: string; start: Choice[]; done: (n?: N
     {next !== null ? <Btn small kind="ghost" disabled={busy} title={$t("app.components.WhatNext.more", "More videos")} onPress={more} /> : null}
     {items.map((c, i) => <Field key={c.post} label={`${$t("app.components.WhatNext.choice", "Choice")} ${i + 1}`} value={c.label} maxLength={40} onChangeText={v => setItems(items.map(x => (x.post === c.post ? { ...x, label: v } : x)))} />)}
     {err ? <Text accessibilityRole="alert" style={{ color: C.danger }}>{err}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.components.WhatNext.save", "Save")} disabled={busy || items.some(c => !c.label.trim())} onPress={save} /><Btn small kind="ghost" title={$t("app.components.WhatNext.cancel", "Cancel")} onPress={() => done()} /></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t("app.components.WhatNext.save", "Save")} disabled={busy || items.some(c => !c.label.trim())} onPress={save} /><Btn small kind="ghost" title={$t("app.components.WhatNext.cancel", "Cancel")} onPress={() => done()} /></View>
   </View>;
 }

@@ -130,5 +130,5 @@ export function useElderVoice(id: string, quiet: boolean) {
 export function ElderOffer({ navigation }: any) {
   const on = useSwitch('elderMode'); const d = useElder(s => s.d); if (!on || !d?.offer) return null;
   return <CCard style={{ marginBottom: 12, gap: 10 }}><Text style={ct.h3}>{$t('app.chat.ElderMode.offer', 'Want bigger buttons?')}</Text><Text style={ct.small}>{$t('app.chat.ElderMode.what', 'Four big buttons when you open LoopVib: Call, Messages, Photos and Help. Nothing is deleted.')}</Text>
-    <View style={{ flexDirection: 'row', gap: 8 }}><CBtn small title={$t('app.chat.ElderMode.look', 'Have a look')} onPress={() => navigation.navigate('ElderMode', { page: 'settings' })} /><CBtn small kind="ghost" title={$t('app.chat.ElderMode.no_thanks', 'No, thank you')} onPress={() => saveElder({ later: true }).catch(() => {})} /></View></CCard>;
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><CBtn small title={$t('app.chat.ElderMode.look', 'Have a look')} onPress={() => navigation.navigate('ElderMode', { page: 'settings' })} /><CBtn small kind="ghost" title={$t('app.chat.ElderMode.no_thanks', 'No, thank you')} onPress={() => saveElder({ later: true }).catch(() => {})} /></View></CCard>;
 }

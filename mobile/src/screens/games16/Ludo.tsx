@@ -79,7 +79,7 @@ export function GameLudo({ route, navigation }: any = {}) {
         <Rect width={size} height={72} fill="url(#lb)" />{COL.map((c, i) => <Circle key={i} cx={size - 110 + i * 26} cy={36} r={10} fill={c} stroke="#fff" strokeWidth={2} />)}
         <SText fontFamily={svgFace() ?? 'sans-serif'} x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">{$t("app.screens.games16.Ludo.ludo", "Ludo")}</SText><SText fontFamily={svgFace() ?? 'sans-serif'} x={16} y={54} fontSize={12} fill="#fff">{$t("app.screens.games16.Ludo.race_all_four_home", "Race all four home")}</SText></Svg>
     </View>
-    {matchId ? null : <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}><Chip label="2 players" active={!four} onPress={() => restart(false)} /><Chip label="4 players" active={four} onPress={() => restart(true)} /></View>}
+    {matchId ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}><Chip label="2 players" active={!four} onPress={() => restart(false)} /><Chip label="4 players" active={four} onPress={() => restart(true)} /></View>}
     {matchId ? null : <GameOpponent computer={vs} onChange={x => { setVs(x); restart(four); }} />}
     <View testID="game-ludo-board" style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 3, borderColor: '#2B2D6E' }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>

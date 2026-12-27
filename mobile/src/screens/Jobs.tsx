@@ -53,13 +53,13 @@ export function Jobs({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       {warm ? <WarmHeader kind="jobs" label={$t('app.warm.jobs', 'Jobs · work near you')} title={$t("app.screens.Jobs.jobs", "Jobs")} sub={$t("app.screens.Jobs.verified_employers_never_pay_to_apply", "Verified employers · never pay to apply")} /> : <Header title={$t("app.screens.Jobs.jobs", "Jobs")} sub={$t("app.screens.Jobs.verified_employers_never_pay_to_apply", "Verified employers · never pay to apply")} />}
       <Field placeholder={$t("app.screens.Jobs.search_jobs", "Search jobs")} value={q} onChangeText={setQ} onEndEditing={load} returnKeyType="search" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}><View style={{ flexDirection: 'row', gap: 6 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {cat ? <Chip key="cat" icon="close" label={String(route?.params?.label ?? cat)} active onPress={() => setCat(null)} /> : null}
         {Object.entries(MODES).map(([k, v]) => <Chip key={k} label={v} active={mode === k} onPress={() => setMode(mode === k ? null : k)} />)}
         {Object.entries(TYPES).map(([k, v]) => <Chip key={k} label={v} active={type === k} onPress={() => setType(type === k ? null : k)} />)}
       </View></ScrollView>
       <Field placeholder={$t("app.screens.Jobs.state_e_g_tn", "State (e.g. TN)")} value={state} onChangeText={setState} onEndEditing={load} autoCapitalize="characters" maxLength={40} />
-      <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>
         <Btn small kind="ghost" title={$t("app.screens.Jobs.my_applications", "My applications")} onPress={() => navigation.navigate('MyApplications')} />
         <Btn small kind="ghost" title={$t("app.screens.Jobs.interviews", "Interviews")} onPress={() => navigation.navigate('MyMeetings')} />
       </View>
@@ -150,7 +150,7 @@ export function MyMeetings({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Jobs.interviews_meetings", "Interviews & meetings")} />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}><Chip label={$t("app.screens.Jobs.upcoming", "Upcoming")} active={tab === 'upcoming'} onPress={() => setTab('upcoming')} /><Chip label={$t("app.screens.Jobs.past", "Past")} active={tab === 'past'} onPress={() => setTab('past')} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}><Chip label={$t("app.screens.Jobs.upcoming", "Upcoming")} active={tab === 'upcoming'} onPress={() => setTab('upcoming')} /><Chip label={$t("app.screens.Jobs.past", "Past")} active={tab === 'past'} onPress={() => setTab('past')} /></View>
       {pages && host ? <Btn small title={$t("app.screens.Meetings.new", "New meeting")} icon="plus" onPress={() => navigation.navigate('MeetingNew')} style={{ marginBottom: 8 }} /> : null}
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"Nothing scheduled."} /> :
         rows.map(m => <Card key={m.id} holds style={{ marginBottom: 8 }} onPress={pages ? () => navigation.navigate('MeetingView', { id: m.id }) : undefined}>

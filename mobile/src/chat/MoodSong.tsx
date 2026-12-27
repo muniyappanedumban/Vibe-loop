@@ -21,7 +21,7 @@ export function MoodSong({ id, song, mine, onChange }: { id: string; song?: Song
   return (
     <View style={{ gap: 6 }}>
       {song ? <AudioPlayer url={song.url} title={song.title} sub={song.artist} durationSec={song.durationSec} /> : null}
-      {mine ? <View style={{ flexDirection: 'row', gap: 8 }}>
+      {mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <CBtn small kind="ghost" title={song ? $t('app.chat.MoodSong.change', 'Change song') : $t('app.chat.MoodSong.add', 'Add a song')} onPress={() => { setOpen(!open); if (!hits) find(); }} />
         {song ? <CBtn small kind="ghost" title={$t('app.chat.MoodSong.remove', 'Remove song')} onPress={() => put(null)} /> : null}
       </View> : null}

@@ -185,7 +185,7 @@ export function Comments({ route, navigation }: any) {
         <Pressable hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityRole="button" onPress={reset} accessibilityLabel={$t("app.screens.Micro.cancel", "Cancel")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" f={mf} onPick={m => send(stickerToken('vibe', m))} />
       {tapOn && !commentsOff && !editing && !txt ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>{quickPicks().slice(0, 5).map(x => <Pressable key={x.key} onPress={() => send(stickerToken('vibe', x.id))} accessibilityRole="button" accessibilityLabel={$t('app.screens.Micro.answer_with', 'Answer with {name}').replace('{name}', x.label)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><VibeMoji id={x.id} size={32} /></Pressable>)}</View> : null}
-      {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
+      {richOn && !editing ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
         <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo / video'} onPress={busyPhoto ? undefined : pickPhoto} />
         <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />
         {gifOn ? <Chip icon="image" label={$t("app.screens.Micro.gif", "GIF")} active={gifOpen} onPress={() => setGifOpen(!gifOpen)} /> : null}

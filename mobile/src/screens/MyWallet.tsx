@@ -39,7 +39,7 @@ function Unpaid({ show }: { show: (m: string, k?: any) => void }) {
   if (!on) return null;
   return <Part title={$t('app.wallet.unpaid', 'Not paid yet')} err={e} retry={load} loading={!d}>
     {d && !d.items.length ? <EmptyNote text={$t('app.wallet.unpaid_none', 'Nothing waiting to be paid.')} /> : d?.items.map(o => <View key={o.id}>
-      <Row icon="clock" title={`${money(o.amount)} · ${plainKind(o.kind, $t)}`} sub={date(o.at)} onPress={() => openPaymentResult(o.id)} right={<View style={{ flexDirection: 'row', gap: 6 }}>
+      <Row icon="clock" title={`${money(o.amount)} · ${plainKind(o.kind, $t)}`} sub={date(o.at)} onPress={() => openPaymentResult(o.id)} right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {doc ? <Btn small kind="ghost" title={$t('app.wallet.why', 'Why?')} onPress={() => call<any>('GET', `/me/orders/${o.id}/why`).then(w => setWhy(x => ({ ...x, [o.id]: w }))).catch(x => show(x.message, 'err'))} /> : null}
         <Btn small kind="ghost" title={$t('app.wallet.not_now', 'Not now')} onPress={() => call('POST', `/me/wallet/unpaid/${o.id}/later`).then(load).catch(x => show(x.message, 'err'))} /></View>} />
       {why[o.id] ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginLeft: S.lg, marginBottom: 6 }]}>{why[o.id].phase ? paySay({ ...o, phase: why[o.id].phase }, $t, money) : why[o.id].reason}</Text> : null}

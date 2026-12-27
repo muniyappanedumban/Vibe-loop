@@ -44,7 +44,7 @@ export function BizGrowth() {
     {ref ? <><Text style={T.h3}>{$t(K + 'ref', 'Friend offer')}</Text>
       <Field label={$t(K + 'offer', 'What the friend gets')} value={ref.offer} onChangeText={v => setRef({ ...ref, offer: v })} maxLength={200} />
       <Field label={$t(K + 'reward', 'What the customer who brings them gets')} value={ref.reward} onChangeText={v => setRef({ ...ref, reward: v })} maxLength={200} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Chip label={$t(K + 'on', 'Offer is on')} active={ref.on} onPress={() => setRef({ ...ref, on: !ref.on })} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm }}><Chip label={$t(K + 'on', 'Offer is on')} active={ref.on} onPress={() => setRef({ ...ref, on: !ref.on })} />
         <Btn small title={$t(K + 'save', 'Save')} onPress={() => run(call('PUT', '/org/referral', { on: ref.on, offer: ref.offer, reward: ref.reward }))} /></View>
       <Text style={T.small}>{$t(K + 'by_hand', 'You give the reward yourself. Nothing is paid by LoopVib.')}</Text>
       {(ref.people ?? []).map((p: any) => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
@@ -66,7 +66,7 @@ export function BizGrowth() {
           <Chip label={$t(K + 'r_on', 'On')} active={r.on} onPress={() => setRules(rules.map((x, j) => j === i ? { ...x, on: !x.on } : x))} />
           <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => setRules(rules.filter((_, j) => j !== i))} /></View>
         <Field label={$t(K + 'text', 'Message')} value={r.text} onChangeText={v => setRules(rules.map((x, j) => j === i ? { ...x, text: v } : x))} maxLength={300} /></View>)}
-      <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         {rules.length < 10 ? <Btn small kind="ghost" title={$t(K + 'add', 'Add a rule')} onPress={() => setRules([...rules, { id: 'r' + Date.now().toString(36).slice(-6), when: 'order_delivered', text: '', on: true }])} /> : null}
         <Btn small title={$t(K + 'save', 'Save')} disabled={rules.some(r => r.text.trim().length < 3)} onPress={() => run(call('PUT', '/org/automations', { rules }))} /></View></> : null}
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}

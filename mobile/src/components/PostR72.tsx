@@ -51,7 +51,7 @@ export function PhotoTags({ p, navigation, show }: { p: Post; navigation: any; s
           {mine || t.userId === me ? <Pressable onPress={() => act(t.userId, 'remove')} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }}><Text style={T.tiny}>{$t("app.components.PostR72.remove", "Remove")}</Text></Pressable> : null}
         </View>)}
       </Mo>
-      {mineWaiting ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title={$t("app.components.PostR72.approve", "Show me tagged")} onPress={() => act(mineWaiting.userId, 'approve')} /><Btn small kind="ghost" title={$t("app.components.PostR72.decline", "No thanks")} onPress={() => act(mineWaiting.userId, 'remove')} /></View> : null}
+      {mineWaiting ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small title={$t("app.components.PostR72.approve", "Show me tagged")} onPress={() => act(mineWaiting.userId, 'approve')} /><Btn small kind="ghost" title={$t("app.components.PostR72.decline", "No thanks")} onPress={() => act(mineWaiting.userId, 'remove')} /></View> : null}
     </Card>
   );
 }

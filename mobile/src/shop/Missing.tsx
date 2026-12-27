@@ -33,6 +33,6 @@ export function SwapAnswer({ part, line, missing, onDone }: { part: string; line
   const answer = (a: 'yes' | 'no') => call('POST', `/shop/parts/${part}/lines/${line}/swap/${a}`).then(onDone).catch(e => setErr(e?.message ?? null));
   if (m.swap?.state !== 'asked') return <Text style={[T.small, { color: C.inkSoft }]}>{m.swap?.state === 'yes' ? $t('app.shop.miss.you_yes', 'Swapped for {n}').replace('{n}', m.swap.name) : $t('app.shop.miss.you_gone', 'The store didn\u2019t have it; the money for it comes back')}</Text>;
   return <View style={{ marginTop: 4 }}><Text style={T.small}>{$t('app.shop.miss.offer', 'Not there. The store offers {n} for the price you paid.').replace('{n}', m.swap.name)}</Text>
-    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 4 }}><Btn small title={$t('app.shop.miss.ok', 'OK, swap')} onPress={() => answer('yes')} /><Btn small kind="ghost" title={$t('app.shop.miss.no', 'No, money back')} onPress={() => answer('no')} /></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 4 }}><Btn small title={$t('app.shop.miss.ok', 'OK, swap')} onPress={() => answer('yes')} /><Btn small kind="ghost" title={$t('app.shop.miss.no', 'No, money back')} onPress={() => answer('no')} /></View>
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}</View>;
 }

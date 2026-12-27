@@ -73,7 +73,7 @@ export function GameMaze() {
     </View>
     <View style={{ alignItems: 'center', gap: 6 }}>
       <Btn small title={$t("app.screens.Games5.up", "Up")} onPress={() => setM(mzMove(m, 'up'))} />
-      <View style={{ flexDirection: 'row', gap: 6 }}><Btn small title={$t("app.screens.Games5.left", "Left")} onPress={() => setM(mzMove(m, 'left'))} /><Btn small title={$t("app.screens.Games5.down", "Down")} onPress={() => setM(mzMove(m, 'down'))} /><Btn small title={$t("app.screens.Games5.right", "Right")} onPress={() => setM(mzMove(m, 'right'))} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Btn small title={$t("app.screens.Games5.left", "Left")} onPress={() => setM(mzMove(m, 'left'))} /><Btn small title={$t("app.screens.Games5.down", "Down")} onPress={() => setM(mzMove(m, 'down'))} /><Btn small title={$t("app.screens.Games5.right", "Right")} onPress={() => setM(mzMove(m, 'right'))} /></View>
     </View>
     {out ? <Btn title={$t("app.screens.Games5.next_level", "Next level")} onPress={() => setLvl(l => Math.min(l + 1, 10))} style={{ marginTop: S.md }} /> : null}
   </View></Screen>;

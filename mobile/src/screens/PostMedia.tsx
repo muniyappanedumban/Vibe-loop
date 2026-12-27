@@ -235,7 +235,7 @@ function CaptionsCard({ postId }: { postId: string }) {
           <Btn small kind="ghost" iconOnly icon="close" title={$t('app.common.remove', 'Remove')} onPress={() => edit(x => x.filter((_, j) => j !== i))} />
         </FieldRow>))}
       {moves && rows.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }} accessibilityRole="radiogroup" accessibilityLabel={$t('app.screens.PostMedia.cap_look', 'How the words come')}>{['clean', ...MOVING.filter(k => capStyles.includes(k))].map(k => <Chip key={k} active={look === k} label={k === 'clean' ? $t('app.screens.PostMedia.cap_plain', 'Plain') : moveName(k as Moving)} onPress={() => setKind(k)} />)}</View> : null}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => edit(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
         <Btn small icon="check" title={busy ? 'Saving…' : 'Save captions'} disabled={busy} onPress={save} />
       </View>
@@ -359,7 +359,7 @@ export function EditPost({ navigation, route }: any) {
           {askVersion ? null : <Mo motionKey="glow.r72_glow_feed_edit_saved_shimmer" trigger={savedN}><Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={() => save()} style={{ marginTop: S.xl }} /></Mo>}{/* the question takes the button's place: below it, its answers were off the screen */}
           {askVersion ? <Card style={{ marginTop: S.md }}>
             <Text style={T.body} accessibilityLiveRegion="polite">{$t("app.r187.version_notice", "Changing the photos or videos makes a new version of this Drop. Its likes, comments and link stay; people will see “Media updated”. You can see earlier versions later.")}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <Btn small title={$t("app.r187.save_new_version", "Save as a new version")} disabled={busy} onPress={() => save(true)} />
               <Btn small kind="ghost" title={$t("app.r187.keep_editing", "Keep editing")} disabled={busy} onPress={() => setAskVersion(false)} />
             </View>

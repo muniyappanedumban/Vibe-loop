@@ -58,7 +58,7 @@ export function DeviceApprovals() {
           <Card key={r.id} style={{ marginBottom: 10 }}>
             <Row icon="shield" title={r.device || 'New device'} sub={`${r.ip ? r.ip + ' · ' : ''}${ago(r.at)} · expires in ${Math.max(0, Math.round((r.expiresAt - Date.now()) / 1000))}s`} />
             <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.DeviceSignIn.is_this_you_signing_in_right_now_only_ap", "Is this you signing in right now? Only approve if you just asked for it on that device.")}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
               <Btn small title={$t("app.screens.DeviceSignIn.approve", "Approve")} icon="check" disabled={busy === r.id} onPress={() => act(r.id, true)} />
               <Btn small kind="danger" title={$t("app.screens.DeviceSignIn.deny", "Deny")} icon="close" disabled={busy === r.id} onPress={() => act(r.id, false)} />
             </View>

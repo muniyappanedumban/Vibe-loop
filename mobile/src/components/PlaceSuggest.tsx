@@ -24,7 +24,7 @@ export function AddPlace({ side, kinds, at, where }: { side: string; kinds: Sugg
     <Field placeholder={$t('app.components.PlaceSuggest.name', 'Name of the place')} value={name} onChangeText={setName} maxLength={120} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{kinds.map(k => <Chip key={k.kind} label={k.name} active={kind === k.kind} onPress={() => setKind(k.kind)} />)}</View>
     {msg ? <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}><Btn small title={busy ? '…' : $t('app.components.PlaceSuggest.send', 'Send')} disabled={busy || !addReady(name, kind)} onPress={send} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn small title={busy ? '…' : $t('app.components.PlaceSuggest.send', 'Send')} disabled={busy || !addReady(name, kind)} onPress={send} />
       <Btn small kind="ghost" title={$t('app.components.PlaceSuggest.cancel', 'Cancel')} onPress={() => setOpen(false)} /></View>
   </Card>;
 }
@@ -36,7 +36,7 @@ export function ReportPlace({ side, place }: { side: string; place: { id: string
       .then(() => { setMsg($t('app.components.PlaceSuggest.fix_sent', 'Sent to our team. Thank you.')); setNote(''); setOpen(false); }).catch(e => setMsg(e?.message ?? 'Not sent. Please try again.')).finally(() => setBusy(false)); };
   return <View style={{ marginTop: S.sm }}>
     {open ? <><Field placeholder={$t('app.components.PlaceSuggest.wrong', 'What is wrong? (closed, moved, wrong name)')} value={note} onChangeText={setNote} maxLength={300} />
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small title={busy ? '…' : $t('app.components.PlaceSuggest.send', 'Send')} disabled={busy || !fixReady(note)} onPress={send} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}><Btn small title={busy ? '…' : $t('app.components.PlaceSuggest.send', 'Send')} disabled={busy || !fixReady(note)} onPress={send} />
         <Btn small kind="ghost" title={$t('app.components.PlaceSuggest.cancel', 'Cancel')} onPress={() => setOpen(false)} /></View></>
       : <Btn small kind="ghost" icon="flag" style={{ alignSelf: 'flex-start' }} title={$t('app.components.PlaceSuggest.fix', 'Report a mistake')} onPress={() => { setOpen(true); setMsg(null); }} />}
     {msg ? <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}

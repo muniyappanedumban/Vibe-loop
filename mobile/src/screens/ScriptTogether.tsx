@@ -34,7 +34,7 @@ export function ScriptTogether() {
       {clash ? <View style={{ gap: S.sm }}>
         <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{$t('app.screens.ScriptTogether.clash', 'Someone saved a newer version. Keep yours or take theirs.')}</Text>
         <Text style={T.small} numberOfLines={6}>{clash.text}</Text>
-        <View style={{ flexDirection: 'row', gap: S.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
           <Btn small title={$t('app.screens.ScriptTogether.keep_mine', 'Keep mine')} disabled={busy} onPress={() => save(clash.version)} />
           <Btn small kind="ghost" title={$t('app.screens.ScriptTogether.take_theirs', 'Take theirs')} onPress={() => { setText(clash.text); setOpen({ ...open, text: clash.text, version: clash.version }); setClash(null); }} />
         </View>

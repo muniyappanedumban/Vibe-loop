@@ -133,7 +133,7 @@ export function Capsules() {
       <Text style={T.tiny}>{$t("app.screens.Addons.opens_in", "OPENS IN")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{SEAL.map(s => <Chip key={s.d} label={s.l} active={f.days === s.d} onPress={() => setF({ ...f, days: s.d })} />)}</View>
       <Text style={T.tiny}>{$t("app.screens.Addons.who_can_open_it", "WHO CAN OPEN IT")}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}><Chip label={$t("app.screens.Addons.only_me", "Only me")} active={f.audience === 'me'} onPress={() => setF({ ...f, audience: 'me' })} /><Chip label={$t("app.screens.Addons.my_squad", "My Squad")} active={f.audience === 'friends'} onPress={() => setF({ ...f, audience: 'friends' })} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}><Chip label={$t("app.screens.Addons.only_me", "Only me")} active={f.audience === 'me'} onPress={() => setF({ ...f, audience: 'me' })} /><Chip label={$t("app.screens.Addons.my_squad", "My Squad")} active={f.audience === 'friends'} onPress={() => setF({ ...f, audience: 'friends' })} /></View>
       <Btn title={busy ? 'Sealing…' : 'Seal capsule'} icon="lock" disabled={busy || !f.title.trim() || !f.text.trim()} onPress={make} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>

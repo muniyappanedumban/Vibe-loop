@@ -58,7 +58,7 @@ export function WorthAsk({ postId, mine }: { postId: string; mine: boolean }) {
   if (done) return <Text style={[T.small, { margin: S.sm }]}>{$t("app.screens.GlowCreator.thanks", "Thanks. This helps what you see next.")}</Text>;
   const answer = (yes: boolean) => call('POST', `/posts/${postId}/worth`, { yes }).then(() => setDone(true)).catch(() => setDone(true));
   return <Card style={{ marginTop: S.sm }}><Text style={T.body}>{$t("app.screens.GlowCreator.worth_q", "Was this worth your time?")}</Text>
-    <View style={{ flexDirection: 'row', marginTop: S.xs }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: S.xs }}>
       <Chip label={$t("app.screens.GlowCreator.yes", "Yes")} onPress={() => answer(true)} /><Chip label={$t("app.screens.GlowCreator.no", "No")} onPress={() => answer(false)} />
     </View></Card>;
 }

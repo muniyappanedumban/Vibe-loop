@@ -123,7 +123,7 @@ function HistoryTab({ show }: P) {
   };
   if (!on) return <Off />;
   const top = <View><Field label={$t('app.screens.RjiPanel.conv_search', 'Search conversations')} value={q} onChangeText={setQ} onSubmitEditing={load} returnKeyType="search" />
-    <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}><Chip label={$t('app.screens.RjiPanel.conv_all', 'Conversations')} active={!arch} onPress={() => setArch(false)} /><Chip label={$t('app.screens.RjiPanel.conv_archived', 'Archived')} active={arch} onPress={() => setArch(true)} /></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}><Chip label={$t('app.screens.RjiPanel.conv_all', 'Conversations')} active={!arch} onPress={() => setArch(false)} /><Chip label={$t('app.screens.RjiPanel.conv_archived', 'Archived')} active={arch} onPress={() => setArch(true)} /></View>
     {ren ? <Card><Field label={$t('app.screens.RjiPanel.conv_rename', 'Rename')} value={ren.title} onChangeText={t => setRen({ ...ren, title: t })} maxLength={60} />
       <Btn small title={$t('app.screens.RjiPanel.save', 'Save')} disabled={!ren.title.trim()} onPress={() => edit({ id: ren.id } as Conv, { title: ren.title.trim() })} /></Card> : null}</View>;
   if (!items || err) return <View>{top}<LoadState loading={!items && !err} err={err} onRetry={load} /></View>;

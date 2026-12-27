@@ -201,7 +201,7 @@ function DecisionDiceScreen({ route }: any) {
         <View style={{ flexDirection: 'row' }}><Text style={[T.body, { flex: 1, fontWeight: x.myVote === o.i || x.result === o.i ? '800' : '400' }]}>{x.myVote === o.i ? '● ' : '○ '}{o.text}</Text><Text style={T.small}>{o.votes}</Text></View>
         <Bar pct={total ? (100 * o.votes) / total : 0} color={x.result === o.i ? C.money : C.violet} />
       </Pressable>)}
-      {x.mine && x.result === null ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+      {x.mine && x.result === null ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
         <Btn small kind="ink" title={$t("app.screens.extras.B6.settle_by_votes", "Settle by votes")} disabled={!total} onPress={() => act('POST', `/addons/b6/dice/${x.id}/settle`, { method: 'vote' }, 'Decided')} />
         <Btn small title={$t("app.screens.extras.B6.roll_the_dice", "Roll the dice")} onPress={() => act('POST', `/addons/b6/dice/${x.id}/settle`, { method: 'roll' }, 'Rolled!')} />
       </View> : null}

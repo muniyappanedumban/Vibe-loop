@@ -81,7 +81,7 @@ export function LoopSessions({ navigation, route }: any) {
         : at === 'glow' && !o.mayPublish ? <Text style={[T.small, { marginBottom: S.md }]}>{o.orgOnly ? $t(K + 'orgs', 'Only verified organisations can publish here.') : $t(K + 'verified', 'Only verified people can publish sessions here.')}</Text>
         : form ? <NewSession module={module} side={at} o={o} busy={busy} run={run} say={show} done={(s: Session) => { setForm(false); navigation.navigate('LoopSession', { id: s.id }); }} close={() => setForm(false)} />
         : <Btn title={$t(K + 'plan', 'Plan a session')} icon="calendar" onPress={() => setForm(true)} />}
-      {at === 'glow' ? <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}><Chip label={$t(K + 'find', 'Find')} active={view === 'open'} onPress={() => { setItems(null); setView('open'); }} /><Chip label={$t(K + 'mine', 'Mine')} active={view === 'mine'} onPress={() => { setItems(null); setView('mine'); }} /></View> : <View style={{ height: S.md }} />}
+      {at === 'glow' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.md }}><Chip label={$t(K + 'find', 'Find')} active={view === 'open'} onPress={() => { setItems(null); setView('open'); }} /><Chip label={$t(K + 'mine', 'Mine')} active={view === 'mine'} onPress={() => { setItems(null); setView('mine'); }} /></View> : <View style={{ height: S.md }} />}
       {!items ? <ListLoading /> : !items.length ? <LoadState empty={shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')} />
         : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `${s.host.handle}${teacher && s.host.teacherChecked ? ` · ${$t('app.teacher.checked', 'Checked by us')}` : ''}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
       {shown === 'open' && next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
@@ -112,7 +112,7 @@ function NewSession({ module, side, o, busy, run, say, done, close }: { module: 
     <Field label={`${$t(K + 'minutes', 'Minutes')} (15–${o.maxMinutes})`} value={f.minutes} onChangeText={v => set('minutes')(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={3} />
     <Field label={`${$t(K + 'seats', 'People who can join')} (1–${o.maxPeople})`} value={f.seats} onChangeText={v => set('seats')(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={3} />
     <Field label={side === 'hush' ? $t(K + 'invite', 'Invite') : $t(K + 'invite_opt', 'Invite (optional)')} value={f.invite} onChangeText={set('invite')} placeholder="@name, @name" autoCapitalize="none" maxLength={1000} />
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       <Btn small title={$t(K + 'save', 'Plan session')} disabled={busy || f.title.trim().length < 3 || !f.when.trim() || (side === 'hush' && !f.invite.trim())} onPress={save} />
       <Btn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={close} />
     </View>
@@ -158,7 +158,7 @@ function QuizCard({ s }: { s: Session }) {
           ? <Btn key={n} small kind="ghost" title={o} disabled={busy} onPress={() => run(() => call('POST', `${url}/${i.id}/answer`, { choice: n }))} style={{ marginBottom: 6 }} />
           : <Text key={n} style={[T.body, { marginBottom: 4 }]}>{[o, i.counts && i.status !== 'draft' ? String(i.counts[n]) : '', i.correct === n ? $t(K + 'quiz_right', 'Right answer') : '', i.my === n ? $t(K + 'quiz_mine', 'Your answer') : ''].filter(Boolean).join(' · ')}</Text>)}
         <Text style={T.small}>{i.status === 'draft' ? $t(K + 'quiz_draft', 'Not asked yet') : `${$t(K + 'quiz_answered', 'Answered')}: ${i.answered}`}</Text>
-        {s.isHost ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+        {s.isHost ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
           {live && i.status === 'draft' ? <Btn small title={$t(K + 'quiz_ask', 'Ask now')} disabled={busy} onPress={() => run(() => call('POST', `${url}/${i.id}`, { action: 'ask' }))} /> : null}
           {live && i.status === 'open' ? <Btn small title={$t(K + 'quiz_close', 'Show the answer')} disabled={busy} onPress={() => run(() => call('POST', `${url}/${i.id}`, { action: 'close' }))} /> : null}
           <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => run(() => call('DELETE', `${url}/${i.id}`))} /></View> : null}</View>)}
@@ -217,7 +217,7 @@ export function LoopSession({ navigation, route }: any) {
       <Row icon="clock" title={$t(K + 'safe_arrival', 'Safe Arrival')} onPress={() => navigation.navigate('SafeArrival')} /></Card> : null}
     {waiting.length && (s.status === 'open' || s.status === 'live') ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'requests', 'Requests and invitations')}</Text>{waiting.map(p => <View key={p.user.id} style={{ marginBottom: 10 }}>
       <Text style={T.body}>{p.user.name} ({p.user.handle})</Text>{p.note ? <Text style={T.small}>{p.note}</Text> : null}
-      {p.status === 'asked' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+      {p.status === 'asked' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         <Btn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'accept' }))} />
         <Btn small kind="ghost" title={$t(K + 'decline', 'Decline')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'decline' }))} /></View> : <Text style={T.small}>{$t(K + 'invited', 'Invited')}</Text>}</View>)}</Card> : null}
     {joined.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'people', 'People')}</Text>{joined.map(p => <Row key={p.user.id} icon="users" title={p.user.name} sub={`${p.user.handle}`}
@@ -230,7 +230,7 @@ export function LoopSession({ navigation, route }: any) {
     {s.quizzes && (s.isHost || s.my === 'accepted') ? <QuizCard s={s} /> : null}
     {s.items && (s.items.length || s.isHost) ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'tasks', 'Tasks and materials')}</Text>
       {s.items.map(i => { const p = joined.find(x => x.user.id === i.who); return <Row key={i.id} icon={i.done ? 'check' : 'bulb'} title={i.text} sub={i.mine ? $t(K + 'yours', 'For you') : p ? `${p.user.handle}` : undefined}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}>{i.mine || s.isHost ? <Chip label={i.done ? $t(K + 'task_done', 'Done') : $t(K + 'task_do', 'Mark done')} active={i.done} onPress={() => run(() => post(`items/${i.id}`, { done: !i.done }))} /> : null}
+        right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{i.mine || s.isHost ? <Chip label={i.done ? $t(K + 'task_done', 'Done') : $t(K + 'task_do', 'Mark done')} active={i.done} onPress={() => run(() => post(`items/${i.id}`, { done: !i.done }))} /> : null}
           {s.isHost ? <Chip label={$t(K + 'delete', 'Delete')} onPress={() => run(() => call('DELETE', `/loop-sessions/${encodeURIComponent(id)}/items/${i.id}`))} /> : null}</View>} />; })}
       {s.isHost && (s.status === 'open' || s.status === 'live') ? <>
         <Field value={task} onChangeText={setTask} maxLength={300} placeholder={$t(K + 'task_new', 'Add a task or note')} />

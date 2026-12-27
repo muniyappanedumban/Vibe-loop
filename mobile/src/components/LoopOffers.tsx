@@ -20,6 +20,6 @@ export function LoopOffers({ only, onJoin }: { only?: string; onJoin: (id: strin
     {items.map(o => <Card key={o.id} style={{ marginTop: S.md }}>
       <Text style={T.h3}>{o.title}</Text>
       <Text style={[T.small, { marginVertical: S.sm }]}>{`${o.from.name} (${o.from.handle}) offers you access for ${o.hours} hours, counted from when you accept.`}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.components.LoopOffers.accept", "Accept")} disabled={busy} onPress={() => answer(o, true)} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t("app.components.LoopOffers.accept", "Accept")} disabled={busy} onPress={() => answer(o, true)} />
         <Btn small kind="ghost" title={$t("app.components.LoopOffers.no", "No thanks")} disabled={busy} onPress={() => answer(o, false)} /></View></Card>)}{toast}</View>;
 }
