@@ -134,6 +134,11 @@ test('a game that waits for a player is joined, not started a second time', asyn
   assert.equal(mayStart(g({ players: ['a', 'b'] }), 'lightHockey'), true); assert.equal(waitsAlready(g({ game: 'guess', seats: 1, minPlayers: 1 }), 'guess'), false); assert.equal(waitsAlready(g({ game: 'chess' }), 'chess'), true);
   assert.equal(mayStart(g({ game: 'ghostRun', seats: 12, minPlayers: 1 }), 'ghostRun'), false);
 });
+test('a game without a free seat offers no Join', async () => {
+  const { hasSeat } = await import('../src/lib/chatGames'); const { readFileSync } = await import('node:fs');
+  assert.equal(hasSeat({ players: ['a'], seats: 1 }), false); assert.equal(hasSeat({ players: ['a'], seats: 2 }), true); assert.equal(hasSeat({ players: ['a', 'b'] }), false);
+  assert.match(readFileSync(new URL('../src/chat/screens/ChatGames.tsx', import.meta.url), 'utf8'), /!g\.mine && g\.status === 'open' && hasSeat\(g\) \? <CBtn/);
+});
 test('games of a chat: places, a door begun with others, taking a run back', async () => {
   const { mayStart, placesUsed } = await import('../src/lib/chatGames'); const o = (...k: string[]) => k.map(game => ({ game, mine: false })) as any[];
   assert.equal(placesUsed(o('ghostRun', 'laserLine', 'chain')), 1); assert.equal(mayStart(o('ghostRun', 'laserLine', 'chain'), 'line3'), true); assert.equal(mayStart(o('chain', 'chain', 'four'), 'line3'), false); assert.equal(mayStart(o('chain', 'chain', 'four'), 'ghostRun'), true);

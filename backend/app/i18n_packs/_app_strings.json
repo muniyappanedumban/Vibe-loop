@@ -29974,5 +29974,10 @@
   "app.lib.avatarPeople.blue_tips": "Dark hair with blue tips, white headphones and a violet hoodie",
   "app.lib.avatarPeople.white_shirt": "Layered brown hair and an open cream shirt over a black T-shirt",
   "app.lib.avatarPeople.blue_turban": "A blue turban, a full dark beard and a cream T-shirt",
-  "app.chat.screens.ChatGames.no_room": "There is no room for another game now. Finish one to start another."
+  "app.chat.screens.ChatGames.no_room": "There is no room for another game now. Finish one to start another.",
+  "app.components.engines.live27.craft.ask_closed": "RAJI can’t look at pictures right now. Try again later.",
+  "app.components.engines.live27.city.hour_of": "Hour",
+  "app.components.engines.live27.road.touch_seconds": "Seconds",
+  "app.components.engines.live27.road.hour_of": "Hour",
+  "app.components.engines.live27.road.day_seconds": "Seconds a day"
 }
