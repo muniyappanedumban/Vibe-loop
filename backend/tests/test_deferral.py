@@ -57,6 +57,8 @@ def test_switch_off_and_reports(client, admin):
     rep = client.get("/admin/finance/deferred", headers=admin).json()
     assert 14900 <= rep["balance"] <= 15100 and rep["schedules"][0]["orderId"] == o.id and rep["releasedByMonth"]
     import datetime as dt
-    m = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
-    pos = client.get(f"/admin/finance/position?from={m}&to={m}", headers=admin).json()
+    from app.activity import IST
+    m = dt.datetime.now(IST).strftime("%Y-%m")
+    a = (dt.datetime.now(IST) - dt.timedelta(days=15)).strftime("%Y-%m")      # the month it was paid in: until the 15th that is the month before
+    pos = client.get(f"/admin/finance/position?from={a}&to={m}", headers=admin).json()
     assert pos["atEnd"]["deferred"]["subscriptions"] == rep["balance"] and pos["period"]["deferredBilled"] == 30000

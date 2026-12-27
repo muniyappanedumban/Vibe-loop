@@ -105,7 +105,7 @@ export function LiveCard({ sid, until, me, show, conv }: { sid: string; until: n
   const look = useCallback(() => { if (AppState.currentState !== 'active') return; setNow(Date.now()); call<Look>('GET', `/live-location/${encodeURIComponent(sid)}`).then(setD).catch((e: any) => { if (e?.status === 404) setD(null); }); }, [sid]);
   const live = on && until > now && d?.live !== false;
   useEffect(() => { if (!on) return; look(); }, [on, look]); useEffect(() => { if (!live) return; const t = setInterval(look, LOOK_MS); return () => clearInterval(t); }, [live, look]);
-  const box = { gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280 } as const;
+  const box = { gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280, maxWidth: '100%' } as const;
   if (!on || !d) return null;
   if (!live || d.lat == null || d.lng == null) return <CCard style={box}><Text style={ct.small}>{$t(K + 'ended', 'Live location ended')}</Text>{me ? <Openers list={d.seen} /> : null}</CCard>;
   const at = { lat: d.lat, lng: d.lng }, a = ageOf(d.at ?? now, now), km = !me && last ? kmBetween(last, at) : null;

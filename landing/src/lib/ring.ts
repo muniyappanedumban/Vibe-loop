@@ -36,3 +36,8 @@ export const FLOOR: [string, number, number][] = [['Dev', 18, 26], ['Riya', 80, 
 export const walk = (at: [number, number], dx: number, dy: number): [number, number] => [Math.max(8, Math.min(92, at[0] + dx)), Math.max(12, Math.min(90, at[1] + dy))];
 /** How loud each one is from here: 1 beside you, 0 on the other side. */
 export const hear = (at: [number, number]) => FLOOR.map(([who, x, y]) => ({ who, loud: Math.max(0, Math.min(1, 1.25 - Math.hypot(x - at[0], y - at[1]) / 45)) }));
+/** The drawn map of the VibeMap demo, with the app's own groups. */
+export const PINS: [group: string, x: number, y: number][] = [['Food', 22, 30], ['Food', 62, 66], ['Food', 78, 34], ['Shops', 34, 56], ['Shops', 70, 20], ['Fuel', 88, 60], ['Fuel', 14, 78], ['Hospital and pharmacy', 48, 26], ['Hospital and pharmacy', 40, 82], ['Hills and views', 84, 84], ['Hills and views', 10, 14]];
+export const GROUPS = [...new Set(PINS.map(p => p[0]))];
+export const and = (l: readonly string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

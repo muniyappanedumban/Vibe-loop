@@ -88,7 +88,7 @@ export function OrderCard({ oid, me, show }: { oid: string; me: boolean; show: S
   const buyer = o.role === 'buyer'; const early = ['new', 'accepted'].includes(o.status); const canAddress = ship && o.kind !== 'booking' && d && buyer && early && (!d.state || d.state === 'address'); const canShip = ship && o.kind !== 'booking' && d && !buyer && d.state === 'address' && ['accepted', 'ready'].includes(o.status);
   const proof = o.kind === 'booking' ? null : <ProofStrip key={o.status} oid={oid} me={me} show={show} />;      // a new status: what can be added is asked again
   if (!o.moves.length && !d?.state) return proof;
-  return <>{proof}<CCard style={{ gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280 }}>
+  return <>{proof}<CCard style={{ gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280, maxWidth: '100%' }}>
     {d?.state ? <Text style={{ color: CC.ink }}>{d.state === 'address' ? $t('app.chat.Order.to', 'Deliver to: {a}').replace('{a}', `${d.name}, ${d.phone}, ${d.address}`) : `${d.state === 'received' ? $t('app.chat.Order.got', 'Received') : $t('app.chat.Order.sent', 'Shipped')} · ${d.courier} · ${d.tracking}`}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       {o.moves.map(m => <CChip key={m} label={WORDS[m] ?? m} onPress={() => run(call('POST', `/biz-orders/${oid}/status`, { status: m }))} />)}

@@ -58,7 +58,8 @@ def _now(db: Session) -> tuple:
     """What plan() reads, once for a whole list."""
     from . import feature_registry as FR
     from .config_resolver import resolve
-    return resolve(db, None, narrow=False)["features"], FR.holds(db), FR.modes(db)
+    cfg = resolve(db, None, narrow=False); extra = {f"addons.{side}.{k}": v for side, box in (cfg.get("addons") or {}).items() if isinstance(box, dict) for k, v in box.items()}
+    return {**extra, **cfg["features"]}, FR.holds(db), FR.modes(db)      # an add-on that a part needs (Chat Flame) is kept under addons, not under features
 
 def plan(db: Session, key: str, now: tuple | None = None) -> dict:
     """What has to come on for this one to work: itself, its section's switches and everything it depends on, that is OFF now."""
@@ -108,7 +109,9 @@ def turn_on(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db))
     if p["stop"]: raise HTTPException(409, p["stop"])
     r = db.get(M.KV, ("config", "base"), populate_existing=True); base = copy.deepcopy(r.value) if r and isinstance(r.value, dict) else {}
     box = base.setdefault("features", {})
-    for k in p["all"]: box[k] = True
+    for k in p["all"]:
+        if k.startswith("addons.") and k not in FR._known(): _, side, name = k.split(".", 2); base.setdefault("addons", {}).setdefault(side, {})[name] = True
+        else: box[k] = True
     for k in p["limited"]: FR._set_mode(db, k, "on", None, None, a, "Turned on from the page that needs it")
     audit(db, a.handle, "feature.switch", f"asked: {', '.join(p['all'])} on: from the page that needs it"[:300])
     done = save_layer(db, a, "base", base)

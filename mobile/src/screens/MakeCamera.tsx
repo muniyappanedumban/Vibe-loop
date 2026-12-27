@@ -3,6 +3,7 @@
    limits.shortVideoMaxSec). What you take goes back to Make (route param `captured`), into the same media tray as the Gallery.
    The looks carousel is tab vibeloop5's ONE filter catalog (features.filterCatalog): drawn live with LensOverlay, the pick goes back as `lens`.
    Reduce Motion: no animation here. Needs a development build (expo-camera). */
+import { useLowEdge } from '../lib/lowEdge';
 import { topEdge } from '../lib/topEdge';
 import { vfs } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
@@ -28,6 +29,7 @@ import { cameraModesOn, DESTS, shotKind, routeFor, type Dest } from '../lib/came
 import { useCameraPrefs } from '../lib/cameraPrefs';
 
 export function MakeCamera({ navigation }: any) {
+  const low = useLowEdge(36);
   const on = useConfig(s => makeCameraOn(s.cfg.features)); const focused = useIsFocused(); const { width, height } = useWindowDimensions();
   const max = useLimit('shortVideoMaxSec', 60);
   const [perm, ask] = Cam?.useCameraPermissions?.() ?? [null, async () => null];
@@ -100,7 +102,7 @@ export function MakeCamera({ navigation }: any) {
     </View>
     {mode === 'video' ? <ScriptOnScreen recording={recording} secs={allowedSecs(secs, max)} top={92} /> : null}
     {count ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: vfs(96), fontWeight: '900' }}>{count}</Text></View> : null}
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: S.md }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: low, alignItems: 'center', gap: S.md }}>
       {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: S.sm, paddingVertical: S.xs, borderRadius: 8 }}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: vfs(12) }}>{$t("app.screens.MakeCamera.guide", "Guide")}</Text>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
       {mode === 'video' ? <View style={{ flexDirection: 'row', gap: S.sm }}>{VIDEO_SECS.filter(s => s <= max || s === VIDEO_SECS[0]).map(s => <Chip key={s} label={`${s}s`} active={secs === s} onPress={() => setSecs(s)} />)}</View> : null}

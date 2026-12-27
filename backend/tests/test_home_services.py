@@ -340,3 +340,22 @@ def test_the_way_back_and_a_receipt_that_does_not_fit_need_a_yes(client, riya, m
     assert client.get(f"/home/bookings/{i}", headers=me).json()["bill"]["total"] == 40_000      # a new fee never changes a booked visit
     v = go(client, riya, i, "cost", what="travel", amount=9_000, note="The way back").json(); assert v["bill"]["total"] == 40_000 and go(client, me, i, "costNo", n=1).json()["bill"]["total"] == 40_000
     go(client, riya, i, "cost", what="goods", amount=30_000, note="Rice", photos=pic); v = go(client, me, i, "costNo", n=2).json(); assert v["bill"]["total"] == 40_000 and v["budgetLeft"] == 50_000 and v["costs"][1]["photos"] == pic      # the customer sees the photo and says no: not added
+
+def test_a_page_says_papers_were_checked_only_when_that_is_so(client, me, home, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "homeCard", True); from app.cache import cache; cache.clear()
+    row = lambda: next(x for x in client.get("/home/helpers?kind=cleaning&pin=636701", headers=me).json()["items"] if x["id"] == A)      # noqa: E731
+    card = lambda: client.get(f"/home/helpers/{A}/card", headers=me).json()      # noqa: E731
+    assert row()["checked"] is False and card()["checked"] is False and "No papers were asked for" in card()["raji"]      # a helper needs no paper unless the admin says so
+    with SessionLocal() as db: old = db.get(S.ShopKind, "home_help"); had = old is not None; k = old or S.ShopKind(id="home_help", name="Home helper"); was = k.needs; k.needs = [{"paper": "idcard", "how": "needed"}]; db.add(k); db.commit()
+    try:
+        assert row()["checked"] is True and "checked this helper's papers" in card()["raji"]
+        with SessionLocal() as db: s = db.get(S.ShopStore, A); s.settings = {**(s.settings or {}), "paperEnded": True}; db.commit()
+        assert client.get(f"/home/helpers/{A}/card", headers=me).json().get("checked") is not True
+        with SessionLocal() as db: s = db.get(S.ShopStore, A); s.settings = {x: y for x, y in s.settings.items() if x != "paperEnded"}; s.decided_at = None; db.commit()
+        assert row()["checked"] is False and "haven't looked" in card()["raji"]
+    finally:
+        with SessionLocal() as db:
+            k = db.get(S.ShopKind, "home_help")
+            if had: k.needs = was
+            else: db.delete(k)
+            db.commit()

@@ -19,13 +19,16 @@ def _seed(rid, n, tag):
 
 def _count(client, h, params):
     assert client.get("/search/all", headers=h, params=params).status_code == 200      # warm: the config and switches are read and cached by this one
-    n = [0]
-    def c(*a, **k): n[0] += 1
-    event.listen(engine, "before_cursor_execute", c)
-    try: r = client.get("/search/all", headers=h, params=params)
-    finally: event.remove(engine, "before_cursor_execute", c)
-    assert r.status_code == 200, r.text
-    return n[0], r.json()
+    least = None      # the engine's listener also hears a background thread of this process: the least of three is the search itself, and one more read per Blink would be in all three
+    for _ in range(3):
+        n = [0]
+        def c(*a, **k): n[0] += 1
+        event.listen(engine, "before_cursor_execute", c)
+        try: r = client.get("/search/all", headers=h, params=params)
+        finally: event.remove(engine, "before_cursor_execute", c)
+        assert r.status_code == 200, r.text
+        least = n[0] if least is None else min(least, n[0])
+    return least, r.json()
 
 
 def test_trigram_indexes_exist():
