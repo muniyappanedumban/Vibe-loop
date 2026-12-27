@@ -4601,7 +4601,6 @@
     "name": "Pay: Joining fee",
     "line": "With payments on, people can see and pay this: joining fee. Off: it is hidden and refused; a payment under way is finished."
   },
-  "pay_cater_fee": {"name": "Pay: Catering & Events fees", "line": "With payments on, people can see and pay this: a caterer's registration or a booking's LoopVib fees. Off: hidden and refused."},
   "pay_join_second": {
     "name": "Pay: Another account",
     "line": "With payments on, people can see and pay this: another account. Off: it is hidden and refused; a payment under way is finished."

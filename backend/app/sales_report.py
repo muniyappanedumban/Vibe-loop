@@ -69,7 +69,7 @@ PRICE_AT = {"subscription": ("LoopVib", "plans"), "membership": ("The creator", 
             "gift": ("LoopVib", "earn"), "ad_topup": ("LoopVib", "adspricing"), "coaching": ("The creator", "commission"), "service": ("LoopVib", "workpricing"), "ticket": ("The creator", "commission"), "shop_order": ("The store", "shop"),
             "shop_fee": ("LoopVib", "shop"), "shop_wallet": ("The store adds what it needs", "shop"), "shop_banner": ("LoopVib", "shop"), "lift_fee": ("LoopVib", "shop"), "booking": ("The professional", "commission"),
             "brief": ("The business", "commission"), "rji": ("LoopVib", "rjiai"), "myday": ("LoopVib", "myday"), "early": ("LoopVib", "earlyaccess"), "apply_fee": ("The business", "leads"), "join_fee": ("LoopVib", "joinfees"),
-            "join_second": ("LoopVib", "joinfees"), "edition_fee": ("LoopVib", "joinfees"), "cater_fee": ("LoopVib", "catering")}
+            "join_second": ("LoopVib", "joinfees"), "edition_fee": ("LoopVib", "joinfees")}
 
 
 @router.get("/admin/money/collected")

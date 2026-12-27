@@ -9,9 +9,8 @@ from . import models as M
 # the part a kind belongs to: without these switches nobody gets as far as paying
 PART = {"membership": ("earn",), "gift": ("earn",), "product": ("store",), "shop": ("ads", "bizPay"), "tip": ("tips",), "ad_topup": ("ads",), "coaching": ("creatorSales", "tips"), "ticket": ("live", "scheduledLive", "liveTickets", "tips"),
         "shop_order": ("shop", "shopUpi"), "shop_fee": ("shop",), "shop_wallet": ("shopWallet",), "shop_banner": ("shopFeatured",), "lift_fee": ("lift",), "booking": ("servicePay",), "brief": ("ads", "partnerships"), "rji": ("rji",),
-        "myday": ("myDay",), "early": ("earlyAccess", "tips"), "apply_fee": ("leadForms",), "join_fee": ("joinFee",), "join_second": ("joinSecond",), "edition_fee": ("joinEditions",), "cater_fee": ("shop", "catering", "cateringFees")}
+        "myday": ("myDay",), "early": ("earlyAccess", "tips"), "apply_fee": ("leadForms",), "join_fee": ("joinFee",), "join_second": ("joinSecond",), "edition_fee": ("joinEditions",)}
 JOIN = {"join_fee": ("join",), "join_second": ("second",), "edition_fee": ("creator", "brand")}
-CATER = ("cater_join_business", "cater_join_owner", "cater_join_staff", "cater_join_chef", "cater_join_server", "cater_join_temp", "cater_renew", "cater_verify")      # catering_money.py: a price in the join section, or a cater_* fee rule
 
 
 KEPT = (("rji", "plans"), ("myday", "config"), ("leads", "settings"), ("money", "early_access"))
@@ -39,9 +38,8 @@ def priced(db: Session) -> dict[str, bool]:
             "rji": any((v or {}).get("on") is not False and ((v or {}).get("month") or (v or {}).get("quarter") or (v or {}).get("year")) for v in raji.values()),
             "myday": bool(day["plan"]["on"] and (day["plan"]["month"] or day["plan"].get("quarter") or day["plan"]["year"])) or any(x["access"] == "paid" and x["price"] for x in day["parts"].values()),
             "early": bool(EA.settings(at)["pricePaise"]) or "early:drop" in own, "apply_fee": bool(bill["applyFeeOn"] and bill["applyFeePaise"]),
-            "shop_fee": "#plan" in book, "shop_banner": fees.get("banner", False), "lift_fee": any(fees.get(k) for k in ("lift_person", "lift_driver", "lift_open")),
-            **{k: any(J.CODE[x] in book or J.CODE[x] in own for x in v) for k, v in JOIN.items()},
-            "cater_fee": any(J.CODE.get(x) in book or J.CODE.get(x) in own for x in CATER) or any(v for k, v in fees.items() if k.startswith("cater_"))}
+            "shop_fee": "#plan" in book or any(c.startswith("join.catering_") for c in book),      # catering_money.py: registration fees are shop fees too "shop_banner": fees.get("banner", False), "lift_fee": any(fees.get(k) for k in ("lift_person", "lift_driver", "lift_open")),
+            **{k: any(J.CODE[x] in book or J.CODE[x] in own for x in v) for k, v in JOIN.items()}}
 
 def hidden(db: Session) -> set[str]:
     """Kinds without a price: no person is shown them."""
