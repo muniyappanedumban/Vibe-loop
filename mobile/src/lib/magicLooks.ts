@@ -18,9 +18,9 @@ export const MAGIC: readonly Magic[] = [
   m('mood', 'dreamy', 'aurora', ['star', 'cat'], 'fade', '#FFFFFF', 'stars'), m('mood', 'proud', 'rosegold', ['star'], 'pop', '#FFD24A', 'confetti'),
   m('season', 'firstrain', 'cool', ['rain'], 'fade', '#FFFFFF', 'rain'), m('season', 'lamps', 'diwali', ['diya'], 'rise', '#FFD24A', 'diyas'),
   m('season', 'harvest', 'pongal', ['kolam', 'sun'], 'rise', '#FFFFFF'), m('season', 'flowers', 'onam', ['marigold'], 'fade', '#FFFFFF', 'petals'),
-  m('place', 'hillstation', 'cool', ['hills', 'parrot'], 'fade', '#FFFFFF'), m('place', 'seaside', 'ocean', ['palm', 'boat'], 'wave', '#FFFFFF'), m('place', 'templetown', 'festival', ['diya', 'lotus'], 'rise', '#FFD24A', 'diyas'),
-  m('place', 'oldcity', 'vintage', ['auto', 'chai'], 'type', '#FFFFFF', 'grain'), m('place', 'teagarden', 'matcha', ['hills', 'rain'], 'fade', '#FFFFFF'), m('place', 'backwater', 'mint', ['boat', 'palm'], 'wave', '#FFFFFF'),
-  m('place', 'desertfort', 'ember', ['sun', 'elephant'], 'rise', '#FFD24A'), m('place', 'citynight', 'neon', ['auto', 'star'], 'pop', '#FFFFFF', 'stars'),
+  m('place', 'hillstation', 'cool', ['hills', 'bridge'], 'fade', '#FFFFFF'), m('place', 'seaside', 'ocean', ['lighthouse', 'boat'], 'wave', '#FFFFFF'), m('place', 'templetown', 'festival', ['gopuram', 'diya'], 'rise', '#FFD24A', 'diyas'),
+  m('place', 'oldcity', 'vintage', ['arch', 'auto'], 'type', '#FFFFFF', 'grain'), m('place', 'teagarden', 'matcha', ['hills', 'rain'], 'fade', '#FFFFFF'), m('place', 'backwater', 'mint', ['houseboat', 'palm'], 'wave', '#FFFFFF'),
+  m('place', 'desertfort', 'ember', ['fort', 'sun'], 'rise', '#FFD24A'), m('place', 'citynight', 'neon', ['auto', 'star'], 'pop', '#FFFFFF', 'stars'),
 ];
 /** Drawings in the top corners, the words low in the middle, the place under them: faces stay free. */
 export function magicLayers(k: Magic, words: string, place: string | null): Layer[] {
