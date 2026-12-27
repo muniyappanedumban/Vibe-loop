@@ -179,9 +179,10 @@ def used_up(db: Session, uid: str, rows: list[dict], but: str | None = None) -> 
 def offers(db: Session, what: str = "shop") -> list[dict]:
     """What runs now, for the shop or for the fee of a lift. left: uses; room: rupees of the budget that are still there, None: no limit."""
     from .code_desk import _lift_rows, given
-    two = SA.live(db, "shopTwoOffers")      # off: no offer is joined with another one
+    two, more = SA.live(db, "shopTwoOffers"), SA.live(db, "shopOfferMore")      # off: no offer is joined with another one; none in steps or with free pieces
     out = []; rows = [o for o in live_rows(db, S.ShopOffer) if o.state == "live" and ((o.rule or {}).get("for") or "shop") == what]; gone = given(db, [o.id for o in rows if o.rule.get("budget")])
     for o in rows:
+        if not more and (o.rule.get("tiers") or o.rule.get("buy")): continue
         room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what != "lift" else len(_lift_rows(db, [o.id]))
         sc = {**((o.rule or {}).get("scope") or {}), **({"store": o.store_id} if o.store_id else {})}
         if o.rule.get("storeBps"):      # shared: only at the stores that said yes to their part
