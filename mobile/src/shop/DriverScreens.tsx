@@ -28,6 +28,7 @@ import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
 import { PaperTiles, type Paper as Tile, type PaperSend } from './PaperTiles';
 import { RingSetup, ReadAloudRow, useRingOn } from './Ring';
+import { DriverRules } from './DriverRules';
 import { useOwnQuestions } from './OwnQuestions';
 import { Pic, guidesFirst, photosUp } from './storeKit';
 import { DoorScan } from './DoorSteps';
@@ -150,6 +151,7 @@ export function DriverWork({ navigation }: any) {
   const free = (jobs?.free ?? []).filter(j => !only || j.work === only), offer = jobs?.online && !jobs.running.length && navigation.isFocused?.() !== false ? nextOffer(free, away) : null, kinds = [...new Set((jobs?.free ?? []).map(j => j.work))];
   return <Screen><Header title={title} sub={me?.town || undefined} />
     <Card style={gap}><Row icon="motion" title={jobs?.online ? $t(K + 'online', 'You are online') : $t(K + 'offline', 'You are offline')} sub={me?.cannot ?? (me && !me.places ? $t(K + 'no_places', "Places aren't open on LoopVib yet, so no job can come.") : $t(K + 'place_note', 'Your place is shared only while you bring something.'))} right={<Toggle value={!!jobs?.online} onChange={turn} label={$t(K + 'online_label', 'Online for jobs')} />} /></Card>
+    {on ? <DriverRules onSince={jobs?.online ? me?.onSince : null} /> : null}
     {jobs?.running.map(j => <Card key={j.id} style={gap}><Row icon="pin" title={arrows(`${j.from} → ${j.area}`)} sub={[$t(K + 'state_' + j.state, STATE[j.state]), j.dueAt ? $t(K + 'by', 'by {t}').replace('{t}', time(j.dueAt)) : ''].filter(Boolean).join(', ')} right={<Tag label={$t(K + 'now', 'Now')} />} onPress={() => navigation.navigate('DriverJob', { id: j.id })} /></Card>)}
     {jobs?.online ? <><Text style={[T.h3, { marginTop: S.sm, marginBottom: 6 }]}>{$t(K + 'near', 'Near you')}</Text>
       {kinds.length > 1 ? <View style={[wrap, gap]}><Chip label={$t(K + 'all', 'All')} active={!only} onPress={() => setOnly('')} />{WORKS.filter(([k]) => kinds.includes(k)).map(([k, n]) => <Chip key={k} label={$t(K + 'work_' + k, n)} active={only === k} onPress={() => setOnly(k)} />)}</View> : null}

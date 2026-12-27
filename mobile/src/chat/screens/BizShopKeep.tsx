@@ -19,6 +19,8 @@ import { SendItem } from '../ChatParts';
 import { ShareProducts } from '../ShopCards';
 import { CartBar, RajiSheet, StoreMenuSheet, useChatStore, type StoreInChat } from '../ChatOrder';
 import { dateTime } from '../../lib/locale';
+import { doorOf } from '../../shop/growRules';
+import { doorWord } from '../../shop/StoreFrom';
 
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any)[k] === true);
 const failed = (e: any) => e?.message ?? $t('app.chat.BizShopKeep.failed', 'That didn’t work. Try again.');
@@ -140,6 +142,8 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
   const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(x => { setD(x); useChatStore.setState({ [convId]: x.shop?.store ?? undefined }); }).catch(() => setD(null)), [convId]);
   const [raji, setRaji] = useState(false); const [menu, setMenu] = useState(false); const menuOn = useOn('shopChatMenu');
   useEffect(() => { if (on) load(); else setD(null); return navigation?.addListener?.('focus', () => { if (on) load(); }); }, [on, load, navigation]);
+  const doors = useOn('leadDoors'); const [door, setDoor] = useState<string | null>(null); const owns = !!d?.mine?.storeCards;      // the store's owner: how this buyer first came to the store (server: shop_doors.py; leadDoors OFF)
+  useEffect(() => { if (doors && owns) call<{ door: unknown }>('GET', `/conv/${convId}/door`).then(x => { const w = doorOf(x.door); setDoor(w ? doorWord(w) : null); }).catch(() => setDoor(null)); else setDoor(null); }, [doors, owns, convId]);
   if (!on || !d || (!d.shop && !d.mine)) return null;
   const put = async (path: string, body: object) => { setErr(''); try { await call('PUT', path, body); } catch (e) { setErr(failed(e)); } load(); };
   const { mine, shop } = d; const found = mine ? repliesFor(draft, mine.replies) : []; const tags = mine?.labels.filter(l => mine.picked.includes(l.id)) ?? [];
@@ -161,6 +165,7 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
       {mine && items ? <CChip label={$t('app.chat.ChatParts.send_item', 'Send an item')} active={item} onPress={() => setItem(v => !v)} /> : null}
       {mine?.storeCards ? <CChip label={$t('app.chat.BizBar.send_products', 'Send products')} active={cards} onPress={() => setCards(v => !v)} /> : null}
       {mine?.storeCards && menuOn ? <CChip label={$t('app.chat.BizBar.store_menu', 'Menu on hello')} active={menu} onPress={() => setMenu(true)} /> : null}
+      {door ? <CChip label={`${$t('app.chat.BizBar.came_from', 'Came from:')} ${door}`} /> : null}
     </ScrollView>
     {quote && mine && quotes ? <BizQuote cid={convId} onClose={() => setQuote(false)} /> : null}
     {item && mine && items ? <SendItem cid={convId} onClose={() => setItem(false)} show={m => setErr(m)} /> : null}
