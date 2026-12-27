@@ -9,7 +9,7 @@ from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_stock as K
 from .crypto_store import decrypt, encrypt
-from . import cancel_rules as CR, shop_admin as _SA, shop_cook as _CK, shop_slots as _SL
+from . import cancel_rules as CR, shop_admin as _SA, shop_cook as _CK, shop_slots as _SL, shop_money as MO
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 
