@@ -8,7 +8,7 @@ import { whoLine, type Rule } from '../newParts';
 type Row = { id: string; name: string; job: string; licence: string; source: string; group: string; switch: string; page: string; place: string; present: boolean; on: boolean;
   waits: string | null; rule: Rule | null; chosen?: boolean; size?: string; business?: boolean | null; studioOn?: boolean | null };
 type Data = { at: number; present: number; total: number; paidOpen: boolean; servers: number; items: Row[] };
-const GROUPS: [string, string][] = [['talk', 'RAJI talking models'], ['captions', 'Speech to words'], ['search', 'Search by meaning'], ['studio', 'Studio programs'], ['render', 'Video and sound'], ['magic', 'Magic tools'], ['phone', 'Files inside the app']];
+const GROUPS: [string, string][] = [['talk', 'RAJI talking models'], ['captions', 'Speech to words'], ['search', 'Search by meaning'], ['studio', 'Studio programs'], ['render', 'Video and sound'], ['magic', 'Magic tools'], ['phone', 'Files inside the app'], ['camera', 'Files for the camera'], ['indian', 'Indian languages'], ['voices', 'Voices']];
 const PLACE: Record<string, string> = { server: 'server', phone: 'phone' };
 
 export function ModelsEngines() {
