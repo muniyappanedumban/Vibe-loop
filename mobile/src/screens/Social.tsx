@@ -34,7 +34,7 @@ import { useWatchSheet, WatchSound } from '../components/SoundControls';
 import { KeptSpeaker } from '../components/SpeakerBtn';
 import { useRajiMine } from '../lib/rajiMine';
 import { useInboxUnread } from '../chat/useInboxUnread';
-import { toBox, fromBox } from '../lib/mojiText';
+import { toBox, fromBox, mojiToText } from '../lib/mojiText'; import { dmWith, mayGoPlain } from '../chat/sealGate';
 import { FlickSound, SwipeHint, useSwipeHint } from '../components/FlickParts';
 import { liveSheet } from '../theme/liveSheet';
 import { Lx } from '../lib/lexicon';
@@ -126,7 +126,7 @@ import { LoadState } from '../components/UI';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow, NO_SHADOW, ctl } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
-import { quickPicks, reactionMoji, REACTIONS } from '../lib/vibemoji';
+import { quickPicks, reactionMoji, reactionName, REACTIONS, VIBEMOJI } from '../lib/vibemoji';
 import { useSocial, creator, compact, Post, followLabel } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { useBoostOn } from '../lib/boostOn';
@@ -174,7 +174,7 @@ import { DuetPlayer, DuetScore } from './Duet';
 import { LoveBurst, NextLine, snapRate, type LoveRef } from '../components/engines/ClipFeed';
 import { BrandDropsRail } from './BrandDrops';
 import { Linking } from 'react-native';
-import { chat } from '../chat/useChat'; import { hopChat } from '../chat/starRules'; import { vaultNow, useVaultForCounts } from '../chat/vault'; import { shownChat } from '../lib/vaultRules'; import { hushIsOpen } from '../components/HushLock';
+import { chat, useChat } from '../chat/useChat'; import { hopChat } from '../chat/starRules'; import { vaultNow, useVaultForCounts } from '../chat/vault'; import { shownChat } from '../lib/vaultRules'; import { hushIsOpen } from '../components/HushLock';
 import { online, useSession } from '../lib/api';
 import { hushShown } from '../lib/sides';
 import { switchModule, DSwitch, usePulse } from '../components/ModuleSwitch';
@@ -947,10 +947,17 @@ function SparksScreen({ navigation, start }: any) {
   const boostOpen = useConfig(x => screenSectionOn('BoostCreate', x.cfg.features as any));      // boosting closed: no "Boost" on one's own Story
   const st = useSocial(); const ins = useSafeAreaInsets(); const simple = useSimple(); const pull = usePullDown(simple, () => navigation.goBack());   // swipe down closes; the Close button stays
   const [paused, setPaused] = useState(false);   // simple mode: the visible Pause button; holding still pauses too
+  const reacting = useRef(false);
+  /** A reaction goes to the author as a reply to the Story, with our emoji in it. "Sent" is said only after the server took it. */
+  const reactTo = async (sid: string, by: string, id: number) => {
+    if (reacting.current || sent) return; reacting.current = true; setHeld(true);
+    try { await mayGoPlain(dmWith(useChat.getState().convs, by), 'share'); await apiCall('POST', `/sparks/${sid}/reply`, { text: mojiToText('vibe', id, VIBEMOJI[id - 1]?.category), ...(simple ? { module: 'glow' } : {}) }); if (openId.current === sid) setSent(id); }
+    catch (e: any) { flash(e?.message || $t('app.screens.Social.reaction_not_sent', "Your reaction wasn't sent. Try again."), 'err'); } finally { reacting.current = false; setHeld(false); }
+  };
   const viewersOn = useFeature('storyViewers');   // the reply box comes with it
   const repostOn = useSwitch('blinkReposts');   // R187 s21: a repost draws its original (agreed with vibeloop6); OFF = today exactly
   const [i, setI] = useState<number>(start); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
-  const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null;
+  const sp = st.sparks[i]; const openId = useRef(''); openId.current = sp?.id ?? ''; const c = sp ? creator(sp.by, (sp as any).authors) : null;
   // R187 s21: a repost Blink has no media of its own; with blinkReposts on and the server's `repost` card present it draws the ORIGINAL
   // (media, lens, place, layers) through the same calls; otherwise exactly today's Blink.
   const rp: any = sp && repostOn && !sp.mediaUrl ? (sp as any).repost : null;   // only the drawing fields: the Blink stays the reposter's (author, id, text)
@@ -1019,11 +1026,11 @@ function SparksScreen({ navigation, start }: any) {
         <AddYoursCard spark={sp} />
         <BlinkStickers sparkId={sp.id} mine={sp.by === 'me'} />
       </View></View>
-      <Ev motionKey="glow.quick_reactions" kind="rise" style={[s.sparkReact, { bottom: ins.bottom + 20 }]}>
+      {online() && viewersOn && sp.by !== 'me' ? <Ev motionKey="glow.quick_reactions" kind="rise" style={[s.sparkReact, { bottom: ins.bottom + 20 }]}>
         {useSocial.getState().reactionPack.slice(0, 6).map(id => (
-          <Pressable accessibilityRole="button" key={id} onPress={() => setSent(id)} style={[s.sparkMoji, sent === id && { backgroundColor: 'rgba(200,244,90,0.3)' }]} accessibilityLabel={`React ${id}`}><VibeMoji id={id} size={34} /></Pressable>
+          <Pressable accessibilityRole="button" key={id} disabled={sent !== null} accessibilityState={{ selected: sent === id, disabled: sent !== null }} onPress={() => reactTo(sp.id, String(sp.by), id)} style={[s.sparkMoji, sent === id && { backgroundColor: 'rgba(200,244,90,0.3)' }]} accessibilityLabel={`${$t('app.chat.SendFx.react', 'React')} ${reactionName(id)}`}><VibeMoji id={id} size={34} /></Pressable>
         ))}
-      </Ev>
+      </Ev> : null}
       {closed && !looking ? <ClosedBlink key={sp.id} id={sp.id} left={closed.left} sec={closed.sec} onOpen={o => { useSocial.setState(s => ({ sparks: s.sparks.map(x => (x.id === sp.id ? { ...x, limit: { ...(x as any).limit, left: o.left } } : x)) })); setOpened({ id: sp.id, mediaUrl: o.mediaUrl }); }} /> : null}
       <SparkExtras id={sp.id} to={String(sp.by)} mine={sp.by === 'me'} bottom={rowsAt} glow={simple} tight={tight} onHeight={h => { if (!held) setRows(h); }} onSent={m => setSentMsg(m)} onTyping={setHeld} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
