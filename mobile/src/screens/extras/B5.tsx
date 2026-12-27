@@ -246,7 +246,7 @@ export function ThankYouStories() {
     {!d ? <Wait err={err} retry={reload} /> : <>
       {d.inbox.length ? <CollapsibleSection screen="ThankYouStories" id="waiting-ok" index={0} title={`Waiting for your OK · ${d.inbox.length}`}><Card>{d.inbox.map(t => <View key={t.id} style={{ marginBottom: 10 }}>
         <Row icon="gift" title={`From ${t.author?.name}`} sub={t.text} right={<ReportFlag id={`thanks:${t.id}`} />} />
-        <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t("app.screens.extras.B5.show_publicly", "Show publicly")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: true }), 'Now on your profile')} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={$t("app.screens.extras.B5.show_publicly", "Show publicly")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: true }), 'Now on your profile')} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B5.keep_private", "Keep private")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: false }), 'Declined')} /></View>
       </View>)}</Card></CollapsibleSection> : null}
       <CollapsibleSection screen="ThankYouStories" id="thanks-about-you" index={1} title={$t("app.screens.extras.B5.thanks_about_you", "Thanks about you")}><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} right={<ReportFlag id={`thanks:${t.id}`} />} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></CollapsibleSection>

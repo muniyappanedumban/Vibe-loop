@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { Hours, ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, KitchenLimits, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
+import type { Hours, ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, KitchenLimits, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanLimit, SharedOffer, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -108,7 +108,8 @@ export const keep = {
   addCash: (id: string, b: { kind: string; amount: number; who: string; note: string; key: string }) => call<CashLine>('POST', at(id, '/cash'), b),
   feePapers: (id: string) => call<{ items: FeeMonth[] }>('GET', at(id, '/fee-papers')),
   reportPath: (id: string, name: string, day: string, kind: string, format: string, to?: string) => at(id, `/reports/${name}${ask({ day, kind, format, to })}`),
-  offers: (id: string) => call<{ items: StoreOffer[] }>('GET', at(id, '/offers')),
+  offers: (id: string) => call<{ items: StoreOffer[]; asked?: SharedOffer[] }>('GET', at(id, '/offers')),
+  shareOffer: (id: string, oid: string, yes: boolean) => call<{ asked: SharedOffer[] }>('POST', at(id, `/offers/${e(oid)}/share`), { yes }),
   addOffer: (id: string, b: Record<string, unknown>) => call<StoreOffer>('POST', at(id, '/offers'), b),
   stopOffer: (id: string, oid: string) => call<StoreOffer>('POST', at(id, `/offers/${e(oid)}/stop`), {}),
   readPaper: (id: string, what: string, file: string) => call<PaperRead>('POST', at(id, '/papers/read'), { what, file }, 60000),
@@ -119,7 +120,7 @@ export const keep = {
   setAlerts: (id: string, b: Record<string, unknown>) => call<StoreAlerts>('PUT', at(id, '/alerts'), b),
   plans: (side: string, storeId: string) => call<{ items: PlanOffer[]; now: PlanUse | null; wallet: number; mayOpen: string | null }>('GET', `/shop/plans${ask({ side, storeId })}`),
   takePlan: (pid: string, b: { key: string; storeId: string | null; pay: 'online' | 'wallet'; total: number | null }) => call<{ use: PlanUse; payUrl: string | null; orderId?: string; testMode?: boolean }>('POST', `/shop/plans/${e(pid)}/take`, b),
-  level: (id: string) => call<{ level: string | null; until: number | null; gives: string[]; bannerDays: number; bannerDaysLeft: number; newDaysAt: number | null }>('GET', at(id, '/level')),
+  level: (id: string) => call<{ level: string | null; until: number | null; gives: string[]; bannerDays: number; bannerDaysLeft: number; newDaysAt: number | null; limits?: PlanLimit[] }>('GET', at(id, '/level')),
   wallet: (side: string) => call<{ left: number; closed: boolean; canAdd: boolean; smallest: number | null; needed: boolean; lines: { id: string; what: string; why: string; amount: number; at: number }[] }>('GET', `/shop/wallet?side=${e(side)}`),
   addToWallet: (b: { side: string; amount: number; key: string }) => call<{ payUrl: string; orderId: string; testMode: boolean }>('POST', '/shop/wallet/add', b),
   leaveWallet: (side: string) => call<{ goesBack: number }>('POST', '/shop/wallet/leave', { side }),

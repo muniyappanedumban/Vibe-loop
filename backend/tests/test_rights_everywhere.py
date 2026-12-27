@@ -22,7 +22,9 @@ INSIDE = {("post", "/admin/bookings/tell"),      # needs the write right of the 
           ("get", "/admin/shop/desks/key"), ("get", "/admin/shop/desks/key/rid"), ("post", "/admin/shop/desks/key/rid"), ("put", "/admin/shop/desks/key"), ("post", "/admin/shop/desk-cards/key"), ("get", "/admin/shop/files/key.csv"), ("get", "/admin/exact"), ("post", "/admin/reach/stop"), ("post", "/admin/reach/resume")}      # reach: promo_settings._kill_perm after the body is read
 # The auditor may also try a word, ask the Lift helper, try a fee rule on a sample order, ask where a setting is and fix the audit log's own seal: none of them changes anything about a person.
 AUDITOR = {("post", "/admin/shop/agreements/rid/file"),      # opens one agreement's file; needs shop_stores.read, the reason is written down, nothing changes
-           ("post", "/admin/safety/words/test"), ("post", "/admin/shop/fee-rules/try"), ("post", "/admin/audit/chain/anchor"), ("post", "/admin/lift/raji"), ("post", "/admin/helper/find")}
+           ("post", "/admin/safety/words/test"), ("post", "/admin/shop/fee-rules/try"),
+           ("post", "/admin/shop/order-try"),      # the trial calculator: a POST only for its long form, needs config.read, saves nothing (order_try.py; test_order_try counts the rules before and after)
+           ("post", "/admin/audit/chain/anchor"), ("post", "/admin/lift/raji"), ("post", "/admin/helper/find")}
 
 def staff(client, admin, role):
     cfg(client, admin, {"security": {"granularRoles": True, "staffMfaRequired": False}}); h = login(client, "u1@demo.vibeloop.app")

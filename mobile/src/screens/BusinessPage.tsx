@@ -90,7 +90,7 @@ export function BusinessPageEdit({ navigation }: any) {
   };
   const pic = (k: 'logo' | 'cover', label: string) => <Card style={{ marginBottom: 8 }}><Text style={T.h3}>{label}</Text>
     {f[k] ? <Image source={{ uri: mediaUri(f[k]!) ?? f[k]! }} style={k === 'logo' ? { width: 72, height: 72, borderRadius: 36, marginVertical: 6 } : { width: '100%', height: 110, borderRadius: 12, marginVertical: 6 }} accessibilityLabel={label} /> : null}
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small disabled={busy} title={f[k] ? $t('app.screens.BusinessPage.change', 'Change') : $t('app.screens.BusinessPage.add_picture', 'Add a picture')} onPress={pick(k)} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}><Btn small disabled={busy} title={f[k] ? $t('app.screens.BusinessPage.change', 'Change') : $t('app.screens.BusinessPage.add_picture', 'Add a picture')} onPress={pick(k)} />
       {f[k] ? <Btn small kind="ghost" disabled={busy} title={$t('app.screens.BusinessPage.remove', 'Remove')} onPress={() => setF({ ...f, [k]: null })} /> : null}</View></Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={title} sub={b.name} />

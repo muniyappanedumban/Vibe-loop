@@ -11,7 +11,7 @@ import Contact from './pages/Contact';
 import { Enterprise } from './pages/Enterprise';
 import { StatePage, StatesIndex } from './pages/States';
 import { Find } from './pages/Find';
-import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
+import { Cookies, Delivery, Grievance, HouseRules, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ChildSafety, DeleteAccount, Licences } from './pages/PlayPages';
 import { Download } from './pages/Download';
@@ -55,6 +55,8 @@ export function AppRoutes() {
         <Route path="stories" element={<Stories />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
+        <Route path="house-rules" element={<HouseRules />} />
+        <Route path="grievance" element={<Grievance />} />
         <Route path="cookies" element={<Cookies />} />
         <Route path="refund" element={<Refunds />} />
         <Route path="shipping" element={<Delivery />} />

@@ -108,6 +108,7 @@ GIVEN = {
     "calmtime": (["{u}"], some("until")), "duofeed": (["{u}:*", "*:{u}"], some("on", "at")),      # quiet time from strangers; that they share a video feed (not with whom)
     "shareGroups": (["{u}"], each("items", "name")),   # the names of their saved groups, not who is in them
     "read_hours": (["{u}"], some("h")), "filterhide": (["{u}"], some("ids")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
+    "moneynext": (["goals:{u}", "limit:{u}", "freeze:{u}", "upiapp:{u}"], some("items", "day", "week", "on", "app", "at")),      # their goals, spending limit, freeze and UPI app
     "rji": (["settings:{u}", "memory:{u}", "reminders:{u}", "sites:{u}", "topiclines:{u}", "plans:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
     "questci": (["{u}:*"], some("name", "at")),   # R167.11 the places one checked in at
     "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
@@ -162,6 +163,7 @@ GIVEN = {
     "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)
     "towncover": (["=by"], some("url", "at")), "townmedia": (["=by"], some("town", "url", "kind", "caption", "at")),   # L120: a Hood cover they set, what they shared into Hood media tabs
     "townfile": (["=by"], some("town", "url", "name", "size", "mime", "at")),   # L1246: files they shared into Hood libraries
+    "shopbidin": (["*:{u}"], some("most", "at")), "shopbidno": (["{u}"], some("at")),      # live bids: the most they would pay, and wins they did not order
     "shoptrial": (["=by"], some("number", "state", "way", "lines", "total", "note", "at", "steps")),      # test orders they made at a store that was being tested (no order, no money)
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }

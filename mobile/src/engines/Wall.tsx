@@ -1,7 +1,8 @@
 // Town wall (features.townWall, OFF; owner yes 26 Dec 2026): one picture that a whole town makes, a few tiles for each person each day. The big picture on top, a magnifier under it to choose the exact tile.
 // No name is shown on a tile. Server: backend/app/town_mural.py; the sums: wallRules.ts.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { usePageWindow } from '../lib/pageWidth';
+import { Animated, AppState, Easing, Pressable, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { call, online, useSession } from '../lib/api';
@@ -37,7 +38,7 @@ export function TownWall({ route, navigation }: any) {
 }
 
 function Board({ w }: { w: Wall }) {
-  const { width } = useWindowDimensions(), size = Math.min(width - 2 * S.lg, 520), n = w.size, rm = useReduceMotion(), here = useIsFocused(), me = useSession(s => s.activeId); const { run, busy, toast, show } = useDo(); const svg = useRef<any>(null);
+  const { width } = usePageWindow(), size = Math.min(width - 2 * S.lg, 520), n = w.size, rm = useReduceMotion(), here = useIsFocused(), me = useSession(s => s.activeId); const { run, busy, toast, show } = useDo(); const svg = useRef<any>(null);
   const [tiles, setTiles] = useState(w.tiles), [left, setLeft] = useState(w.left), [at, setAt] = useState<[number, number]>([n >> 1, n >> 1]), [c, setC] = useState('c' <= String.fromCharCode(96 + w.colours.length) ? 'c' : 'a'), [fresh, setFresh] = useState<Tile[]>([]); const seen = useRef(w.at), glow = useRef(new Animated.Value(0)).current;
   const flash = (list: Tile[]) => { if (rm || !list.length) return; setFresh(list); glow.setValue(1); Animated.timing(glow, { toValue: 0, duration: DUR.longer, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(); };
   // others draw at the same time: what is new comes every five seconds while the page is in front, and lights up for a moment

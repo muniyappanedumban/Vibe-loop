@@ -1,0 +1,11 @@
+{
+  "priceJump": {"server": ["test_shop_checks.py", "test_shop_price_many.py"], "seen": ""},
+  "shopContact": {"server": ["test_shop_checks.py"], "seen": ""},
+  "shopDineKinds": {"server": ["test_shop_place.py"], "seen": ""},
+  "shopGallery": {"server": ["test_shop_place.py"], "seen": ""},
+  "shopHomeBookings": {"server": ["test_shop_place.py"], "seen": ""},
+  "shopStoreArea": {"server": ["test_shop_place.py"], "seen": ""},
+  "shopStoreStars": {"server": ["test_shop_place.py"], "seen": ""},
+  "storeJoinStop": {"server": ["test_shop_checks.py"], "seen": ""},
+  "storeTrial": {"server": ["test_shop_checks.py"], "seen": ""}
+}

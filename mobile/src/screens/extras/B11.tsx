@@ -44,7 +44,7 @@ function useAct(show: Show, after: () => void) {
 }
 const src = (u: string) => ({ uri: u.startsWith('/') ? useSession.getState().apiUrl + u : u });
 const Act = ({ label, onPress, color = C.violet, bg = C.violetSoft, a11y }: { label: string; onPress: () => void; color?: string; bg?: string; a11y?: string }) =>
-  <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? label} onPress={onPress} hitSlop={6}><Tag label={label} color={color} bg={bg} /></Pressable>;
+  <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? label} onPress={onPress} style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}><Tag label={label} color={color} bg={bg} /></Pressable>;
 const nameOf = (u: U) => u?.name ?? 'Someone';
 const open = (url: string, show: Show) => Linking.openURL(url).catch(() => show('Could not open that link', 'err'));
 
@@ -172,7 +172,7 @@ export function BucketBoard({ navigation }: any) {
   const person = (u: U) => u && navigation.navigate('BucketBoardPerson', { uid: u.id });
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B11.bucket_board", "Bucket Board")} sub={$t("app.screens.extras.B11.your_public_bucket_list_friends_can_say_", "Your public bucket list · friends can say me too")} />
-    <View style={{ flexDirection: 'row', gap: 6 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       <Chip label={$t("app.screens.extras.B11.my_board", "My board")} active={tab === 'mine'} onPress={() => setTab('mine')} /><Chip label={$t("app.screens.extras.B11.friends", "Friends")} icon="users" active={tab === 'friends'} onPress={() => setTab('friends')} />
     </View>
     {tab === 'mine' ? <>

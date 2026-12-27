@@ -26,3 +26,23 @@ def test_a_gst_rate_per_kind(client, admin, monkeypatch):
         kv_put(db, "money", "tax_rules", {"rateBps": {"tip": 500}}); kv_put(db, "money", "gst", {**gst.DEFAULTS, "rateBps": 1800, "enabled": True, "gstin": "33ABCDE1234F1Z5"}); db.commit()
         a = gst.snapshot(db, "platform", "rk:1", 10500, None, category="tip"); b = gst.snapshot(db, "platform", "rk:2", 11800, None, category="gift")
         assert (a.rate_bps, a.taxable, a.cgst + a.sgst) == (500, 10000, 500) and (b.rate_bps, b.taxable) == (1800, 10000); db.rollback()
+
+def test_every_rate_needs_the_accountant(client, admin, monkeypatch):
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.kvutil import kv_put
+    from app import gst, models as M
+    U, W = "/admin/finance/tax-rules", "/admin/finance/with-gst?kind=subscription&amount=10000"; monkeypatch.setitem(BASE["features"], "taxRules", True); cache.clear()
+    assert BASE["features"]["taxCare"] is False and client.get(W, headers=admin).status_code == 404
+    monkeypatch.setitem(BASE["features"], "taxCare", True); cache.clear()
+    with SessionLocal() as db: kv_put(db, "money", "tax_rules", {"rateBps": {"tip": 500}}); kv_put(db, "money", "gst", {**gst.DEFAULTS, "rateBps": 1800, "enabled": True, "gstin": "33ABCDE1234F1Z5"}); db.commit()
+    try:
+        for b in ({"rateBps": {"tip": 1800}}, {"rateBps": {"tip": 500}, "tdsBps": 100}, {"rateBps": {"tip": 500}, "tcsBps": 0}): r = client.put(U, headers=admin, json={**b, "reason": "a new rate"}); assert r.status_code == 400 and "reference" in r.json()["detail"]
+        assert client.put(U, headers=admin, json={"rateBps": {}, "reason": "take it away"}).status_code in (200, 202) and client.put(U, headers=admin, json={"rateBps": {"tip": 1800}, "caReference": "CA letter 7", "reason": "a new rate"}).status_code in (200, 202)
+        g = {"enabled": True, "gstin": "33ABCDE1234F1Z5", "stateCode": "33", "rateBps": 500}; assert client.put("/admin/gst/settings", headers=admin, json=g).status_code == 400 and client.put("/admin/gst/settings", headers=admin, json={**g, "rateBps": 1800}).status_code in (200, 202)
+        assert client.get(W, headers=admin).json() == {"before": 10000, "tax": 1800, "total": 11800, "bps": 1800}
+    finally:
+        with SessionLocal() as db:
+            for k in ("tax_rules", "gst"): db.delete(db.get(M.KV, ("money", k)))
+            db.commit()
+        cache.clear()

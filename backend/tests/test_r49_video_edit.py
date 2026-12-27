@@ -80,3 +80,9 @@ def test_vtt_escapes_tags_and_cues_follow_time():
     assert "&lt;b&gt;hi &amp; bye&lt;/b&gt;" in vtt([{"text": "<b>hi & bye</b>", "at": 0, "until": 1}])
     c = cues([{"text": "b", "at": 5}, {"text": "a", "at": 1}])
     assert [x[2][0] for x in c] == ["a", "b"] and c[0][1] == 5.0      # a ends where b begins
+
+
+def test_how_far_the_music_goes_down_asks_its_own_switch(client, riya, vid, monkeypatch):
+    p = f"/posts/{vid}/timeline/duck"; monkeypatch.setitem(BASE["features"], "videoTimeline", True); assert client.get(p, headers=riya).status_code == 403
+    monkeypatch.setitem(BASE["features"], "duckCurve", True)      # the subtitle files (captionExport) stay off: another part
+    assert client.put(p, headers=riya, json={"level": "strong"}).status_code == 200 and client.get(p, headers=riya).json() == {"level": "strong"}

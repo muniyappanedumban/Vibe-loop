@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Live bids (shop_bids.py, vl14, 27 Dec, shopBids OFF): products and stores through shop_view.many (visible, away_sql); a bidder is never named, only 'mine' or not": ["GET /shop/bids"],
+    "What waits for a home helper (home_more.requests): the store's own people only (store_of); what, when, postcode and price, never the customer's name; the discounts it reads are rules, no person": ["GET /home/requests"],
     "Agreements with stores and delivery people (shop_agreements.py, vl10, 27 Dec, shopAgreements OFF): shop_admin._names gives the name of a state or a district, never of a person; the answers hold only the caller's own agreement": [
         "GET /shop/agreements", "GET /shop/agreements/{rid}", "POST /shop/agreements/{rid}/no", "POST /shop/agreements/{rid}/yes"],
     "Tables, waiting list and booking rules (shop_tables.py, shop_wait.py, shop_book_more.py, vl15, 27 Dec, all OFF). For the store's people only after shop_base.store_of: a guest is named by shop_wait.shape and shop_book.view, both ask gone_for first; a name typed at the door is the store's own. _row and drawing name days and tables. look, again, quote and pay answer a customer about the store and their own place or booking (shop_book._mine)": [
@@ -589,4 +591,6 @@ KEPT = {
     "Ways to pay and what opening a vehicle costs, read by vibeloop4 (17 Dec): shop_pay.sold and cash_ok only fetch the caller's own account to ask their switches; nobody is named": ["GET /shop/pay-ways", "GET /lift/vehicles/{vid}/fee", "GET /home/helpers/{sid}/times", "POST /home/helpers/{sid}/price"],
     "Shop UX lane 3 (vibeloop8, 26 Dec): a store's own people only (shop_base.store_of, the same 404 for everybody else): in or out of stock and the set-up list answer with the store's own products and data; its yes or no to a cancel request goes through move() like any step. The address check answers the buyer with their own addresses and the stores already in their cart (shop_cart.build, as GET /shop/cart)": [
         "GET /shop/addresses/reach", "PUT /shop/stores/{sid}/products/{pid}/in-stock", "POST /shop/stores/{sid}/cancel-ask/{pid}", "GET /shop/stores/{sid}/setup"],
+    "A discount of LoopVib that a store shares (code_desk.py, vibeloop5, 27 Dec; nobody else read it yet): the owner of the store only (shop_base.store_of, the same 404 for everybody else); the answer has offers and the store's own yes or no, nobody is named": [
+        "POST /shop/stores/{sid}/offers/{oid}/share"],
 }

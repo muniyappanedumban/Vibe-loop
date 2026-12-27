@@ -74,7 +74,7 @@ def test_what_drivers_earned(two):
 # No place in them: settings for everyone, or lists of names.
 FREE = {"/admin/shop/parts": "names of the parts and whether each is on", "/admin/shop/staff": "who of our staff has which role (right: roles)", "/admin/shop/staff/{uid}": "the owner gives a role",
         "/admin/shop/fee-rules/clashes": "fee rules for everyone", "/admin/shop/fee-rules/try": "a fee rule on a made-up order", "/admin/shop/starter-list": "a list of products for new stores",
-        "/admin/shop/loyalty": "the rule of the points", "/admin/shop/rewards": "more rules for the points, for everyone", "/admin/shop/parcel-rules": "the rules for parcels"}
+        "/admin/shop/loyalty": "the rule of the points", "/admin/shop/order-try": "what can be chosen in the trial calculator and the names of new fees that wait; no store is shown (the trial itself asks where_of)", "/admin/shop/rewards": "more rules for the points, for everyone", "/admin/shop/parcel-rules": "the rules for parcels"}
 CHECKS = ("where_of(", "_find(", "_here(", "_lock(")
 
 def doors(routes):

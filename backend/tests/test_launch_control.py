@@ -66,3 +66,26 @@ def test_the_completion_report_marks_only_what_has_a_proof(client, admin, riya):
     assert client.get("/admin/launch/report.csv", headers=riya).status_code == 403
     r = client.get("/admin/launch/report.csv", headers=admin); line = [x for x in r.text.splitlines() if ",voiceOnce," in x][0]; assert "Modified and tested" in line and PROOF["words"] in line
     assert put(client, admin, "voiceOnce", state="needs").json()["mark"] == "pending"
+
+
+def test_what_the_builders_show_is_true_and_marks_nothing(client, admin):
+    """Every named test file is there and names the switch; every switch is known; one switch stands in one file only."""
+    import json, re
+    from pathlib import Path
+    root = Path(__file__).parents[2]; have = {"server": {f.name: f for f in (root / "backend/tests").glob("test_*.py")}, "app": {f.name: f for d in ("mobile/test", "admin/test") for f in (root / d).rglob("*.test.ts*")}}
+    got = items(client, admin); bad, seen, words = [], {}, {}
+    for f in sorted(L.BUILT.glob("*.json")):
+        for k, v in json.loads(f.read_text()).items():
+            if k in seen: bad.append(f"{k}: in {seen[k]} and {f.name}")
+            seen[k] = f.name
+            if k not in got: bad.append(f"{f.name}: {k} is not a switch")
+            if set(v) - {"server", "app", "also", "seen"}: bad.append(f"{f.name}: {k} has a field nobody reads")
+            bad += [f"{f.name}: {k}: there is no {t}" for t in v.get("also", []) if t not in have["server"] and t not in have["app"]]
+            for kind in ("server", "app"):
+                for t in v.get(kind, []):
+                    if t not in have[kind]: bad.append(f"{f.name}: {k}: there is no {t}"); continue
+                    w = words.setdefault((kind, t), {x for y in re.findall(r"[A-Za-z][A-Za-z0-9_.]*", have[kind][t].read_text()) for x in (y, *y.split("."))})
+                    if not {k, k.removeprefix("addons.").split(".")[-1] if k.startswith("addons.") else k} & w: bad.append(f"{f.name}: {t} does not name {k}")
+    assert not bad, "\n".join(bad[:40])
+    k = next(iter(seen)); assert got[k]["built"] and got[k]["mark"] == "pending" and got[k]["state"] != "ready"
+    assert "What the builders can show" in client.get("/admin/launch/report.csv", headers=admin).text

@@ -34,7 +34,7 @@ export function ForgeTeam({ route }: any) {
             <Text style={[T.body, { flex: 1 }]}>{e.name} (@{e.handle}) · {e.status === 'accepted' ? $t("app.screens.ForgeTeam.editing", "editing") : $t("app.screens.ForgeTeam.waiting", "waiting for a yes")}</Text>
             {a?.canRemove(e) ? <Btn small kind="ghost" title={$t("app.screens.ForgeTeam.remove", "Remove")} disabled={busy} onPress={() => go(call('DELETE', `/posts/${pid}/forge/${e.userId}`), $t("app.screens.ForgeTeam.removed", "Removed"))} /> : null}
           </View>)}
-        {a?.canAccept ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>
+        {a?.canAccept ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
           <Btn title={$t("app.screens.ForgeTeam.yes", "Yes, edit together")} disabled={busy} onPress={() => go(call('POST', `/posts/${pid}/forge/accept`), $t("app.screens.ForgeTeam.joined", "You can edit this Drop now"))} />
           <Btn kind="ghost" title={$t("app.screens.ForgeTeam.no", "No thanks")} disabled={busy} onPress={() => go(call('DELETE', `/posts/${pid}/forge/${me}`), $t("app.screens.ForgeTeam.said_no", "Said no. They can't ask again for this Drop."))} />
         </View> : null}

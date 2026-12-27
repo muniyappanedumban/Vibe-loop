@@ -126,7 +126,7 @@ export function RemixRelayChain({ route, navigation }: any) {
         <Field label={$t("app.screens.extras.B10.continue_from_the_last_line", "Continue from the last line")} value={line} onChangeText={setLine} maxLength={200} multiline placeholder={$t("app.screens.extras.B10.and_then", "And then…")} />
         <Btn title={busy ? 'Adding…' : 'Add my line'} disabled={busy || line.trim().length < 2} onPress={() => run(() => call('POST', `/addons/b10/relays/${id}/links`, { line: line.trim() }).then(() => setLine('')), 'Line added')} />
       </Card> : <Card style={{ marginTop: S.md }}><Empty text={d.status === 'closed' ? 'This relay is finished.' : d.joined ? 'You\'ve added your line — watch it grow.' : 'This relay is full.'} /></Card>}
-      {d.mineRelay ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
+      {d.mineRelay ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {d.status === 'open' ? <Btn kind="ghost" title={$t("app.screens.extras.B10.close_relay", "Close relay")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b10/relays/${id}/close`), 'Closed')} /> : null}
         <Btn kind="danger" title={$t("app.screens.extras.B10.delete", "Delete")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b10/relays/${id}`).then(() => navigation.goBack()), 'Deleted')} />
       </View> : null}
@@ -145,7 +145,7 @@ export function NeighbourNod() {
       <Card>
         <Row icon="pin" title={d.area ? `Your area: ${d.area}` : 'No area set'} sub={$t("app.screens.extras.B10.area_shows_your_name", "People who set the same area see your name. Leave it any time.")} />
         <Field label={d.area ? 'Change area' : 'Your area'} value={area} onChangeText={setArea} maxLength={60} placeholder={$t("app.screens.extras.B10.indiranagar", "Indiranagar")} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn title={$t("app.screens.extras.B10.save_area", "Save area")} disabled={busy || area.trim().length < 2} onPress={() => run(() => call('PUT', '/addons/b10/nod/area', { area: area.trim() }).then(() => setArea('')), 'Area saved')} />
           {d.area ? <Btn kind="ghost" title={$t("app.screens.extras.B10.leave_area", "Leave area")} disabled={busy} onPress={() => run(() => call('DELETE', '/addons/b10/nod/area'), 'Left area')} /> : null}
         </View>
@@ -183,7 +183,7 @@ function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () 
     <ReportFlag id={`poll:${p.id}`} mine={p.mine} />{p.outcome ? <Card style={{ marginTop: 10, backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B10.outcome", "OUTCOME")}</Text><Text style={T.body}>{p.outcome}</Text></Card> : null}
     {p.mine && p.status === 'open' ? <View style={{ marginTop: 10 }}>
       <Field label={$t("app.screens.extras.B10.outcome_note_closes_voting", "Outcome note (closes voting)")} value={note} onChangeText={setNote} maxLength={300} placeholder={$t("app.screens.extras.B10.you_voted_here_s_what_happens_next", "You voted — here's what happens next")} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Btn small title={$t("app.screens.extras.B10.post_outcome", "Post outcome")} disabled={busy || note.trim().length < 3} onPress={() => run(() => call('POST', `/addons/b10/polls/${p.id}/outcome`, { note: note.trim() }).then(() => setNote('')), 'Outcome posted')} />
         <Btn small kind="danger" title={$t("app.screens.extras.B10.remove", "Remove")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b10/polls/${p.id}`), 'Removed')} />
       </View>
@@ -200,7 +200,7 @@ export function CreatorPollsBoard({ navigation }: any) {
     <Card>
       <Field label={$t("app.screens.extras.B10.question", "Question")} value={q} onChangeText={setQ} maxLength={200} placeholder={$t("app.screens.extras.B10.what_should_my_next_series_be_about", "What should my next series be about?")} />
       {opts.map((o, i) => <Field key={i} label={`Option ${i + 1}`} value={o} maxLength={40} onChangeText={v => setOpts(opts.map((x, j) => j === i ? v : x))} />)}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {opts.length < 4 ? <Btn small kind="ghost" title={$t("app.screens.extras.B10.add_option", "Add option")} onPress={() => setOpts([...opts, ''])} /> : null}
         {opts.length > 2 ? <Btn small kind="ghost" title={$t("app.screens.extras.B10.remove_option", "Remove option")} onPress={() => setOpts(opts.slice(0, -1))} /> : null}
       </View>

@@ -33,7 +33,7 @@ export function QrPairApprove({ navigation, route }: any) {
           <Text style={T.h3}>{ask.device}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>{[ask.city, ask.ip].filter(Boolean).join(' · ')}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>{$t('app.screens.QrPairApprove.warn', 'It will be signed in to your account as you. If you did not just show this code yourself, tap Deny.')}</Text>
-          <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
             <Btn kind="ghost" title={$t('app.screens.QrPairApprove.deny', 'Deny')} disabled={busy} onPress={() => decide(false)} />
             <Btn title={$t('app.screens.QrPairApprove.approve', 'Approve')} icon="lock" disabled={busy} onPress={() => decide(true)} />
           </View>

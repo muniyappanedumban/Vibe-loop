@@ -23,3 +23,15 @@ test('real facts: a week of shares, months in India time, only photos of a chat'
   assert.deepEqual(monthsOf([Date.UTC(2026, 10, 30, 20)], 'en'), ['December 2026']);
   assert.deepEqual(photosOf([{ kind: 'snap', at: 1, attachment: { url: 'a' } }, { kind: 'file', at: 2, attachment: { url: 'b', mime: 'video/mp4' } }, { kind: 'file', at: 3, attachment: { url: 'c', mime: 'image/png' } }, { at: 4 }]), [{ url: 'c', at: 3 }]);
 });
+
+// 27 Dec: "Flame dial" was shown as "Chain dial" and "Drop curtain" as "Post curtain", because the plain-names list also reads the names of the engines.
+test('the plain-names list leaves the names of the engines as they are written', async () => {
+  const { skyCopy } = await import('../src/lib/skyCopy.ts'); const { readFileSync, readdirSync } = await import('node:fs'); const dir = new URL('../src/components/engines/live27/', import.meta.url);
+  const from = [new URL('../src/screens/Engines.tsx', import.meta.url), ...readdirSync(dir).filter(f => f.endsWith('.tsx')).map(f => new URL(f, dir))]; let n = 0;
+  for (const f of from) for (const m of readFileSync(f, 'utf8').matchAll(/title: \$t\(K \+ '\w+', '([^'\\]+)'\)/g)) { n++; assert.equal(skyCopy(m[1]), m[1]); }
+  assert.ok(n >= 80, `${n} names read`);
+});
+test('less motion: only a real finger keeps a standing picture moving', async () => {
+  const { readFileSync } = await import('node:fs'); const read = (n: string) => readFileSync(new URL(`../../backend/app/assets/live/${n}`, import.meta.url), 'utf8');
+  assert.match(read('host.js'), /LV\.run==='still'&&v\.t>1\.2&&!\(v\.p\.d&&v\.p\.real\)/); assert.match(read('core.js'), /LV\.run==='still'&&this\.t>1\.2\)\{if\(this\.p\.d&&!this\.p\.real\)/);
+});

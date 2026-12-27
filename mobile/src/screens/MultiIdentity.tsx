@@ -40,7 +40,7 @@ export function MultiIdentity({ show }: { show: (msg: string, kind?: 'err') => v
   return (
     <Section title={$t("app.screens.MultiIdentity.title", "Profile people see")}><Card>
       <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.MultiIdentity.about", "One account, two profiles. Followers, privacy and blocks stay the same; people see the one you pick.")}</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Chip label={$t("app.screens.MultiIdentity.personal", "Personal")} active={shown === 'personal'} onPress={() => shown !== 'personal' && send('/me/identity/active', { active: 'personal' }, $t("app.screens.MultiIdentity.now_personal", "People now see your personal profile"))} />
         <Chip label={$t("app.screens.MultiIdentity.creator", "Creator")} active={shown === 'creator'} onPress={() => id.creatorAvailable && id.creator && shown !== 'creator' ? send('/me/identity/active', { active: 'creator' }, $t("app.screens.MultiIdentity.now_creator", "People now see your creator profile")) : undefined} />
       </View>
@@ -58,7 +58,7 @@ export function MultiIdentity({ show }: { show: (msg: string, kind?: 'err') => v
         <Field label={$t("app.screens.MultiIdentity.links", "Links, one per line")} value={links} onChangeText={setLinks} multiline autoCapitalize="none" />
         <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.MultiIdentity.category", "Category")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{CREATOR_CATEGORIES.map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</View>
-        <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t("app.screens.MultiIdentity.save", "Save")} disabled={busy} onPress={saveCreator} /><Btn small kind="ghost" title={$t("app.screens.AccountMode.cancel", "Cancel")} onPress={() => setEditing(false)} /></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={$t("app.screens.MultiIdentity.save", "Save")} disabled={busy} onPress={saveCreator} /><Btn small kind="ghost" title={$t("app.screens.AccountMode.cancel", "Cancel")} onPress={() => setEditing(false)} /></View>
       </View> : null}
     </Card></Section>
   );

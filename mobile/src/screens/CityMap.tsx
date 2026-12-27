@@ -41,6 +41,7 @@ import { word } from './Travel';
 import { City3dView, useFlatWhy } from '../components/City3dView';
 import { LookPrefs, cityAt, middleOf } from '../lib/city3d';
 import { openMapApp, type Goal } from '../lib/openMapApp';
+import { keepWay } from '../shop/Arrive';
 import { loadLook } from '../lib/city3dKeep';
 
 const H = 420;
@@ -105,7 +106,7 @@ export function CityMap({ route, navigation }: any) {
   useEffect(() => { setDir(goWay.current); goWay.current = false; }, [sel?.id]);
   // "Show me the way" (WayButton, RAJI) opens this map on one place: its card is there at once, with the way when the map can draw it. It can be a person's home, so it is not
   // kept in the places looked at, and its card offers only the way there.
-  const goal = route?.params?.routeTo as Goal | undefined; const isGoal = !!sel?.id.startsWith('goal:');
+  const goal = route?.params?.routeTo as Goal | undefined; const isGoal = !!sel?.id.startsWith('goal:'); const forVisit = route?.params?.booking as string | undefined, keepOn = useSwitch('bookingWay');
   useEffect(() => { if (!info || goal?.lat == null || goal?.lng == null) return; const at = { lat: Number(goal.lat), lng: Number(goal.lng) }; goWay.current = !!info.route && !off;
     setMid(at); setZ(15); setSel({ id: `goal:${at.lat},${at.lng}`, name: goal.name || $t('app.screens.CityMap.goal', 'Where you are going'), kind: '', hours: '', phone: '', site: '', ...at }); }, [!!info, goal?.lat, goal?.lng]);
   const onWay = (x: Way | null, v?: At[]) => { setVia(x ? v ?? [] : []); const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
@@ -260,7 +261,7 @@ export function CityMap({ route, navigation }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={2}>{sel.name}</Text>
           <Text style={T.small}>{[word(sel.kind), sel.hours, far(sel.km)].filter(Boolean).join(' · ')}</Text>
           {info.streets && !off && !isGoal ? <PlaceWords id={sel.id} side={side} /> : null}
-          {sel.id.startsWith('mark:') ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.xs }}><Btn small kind="ink" title={$t('app.screens.CityMap.still_there', 'Still there')} onPress={() => voteMark(sel.id.slice(5), true)} /><Btn small kind="ghost" title={$t('app.screens.CityMap.not_there', 'Not there')} onPress={() => voteMark(sel.id.slice(5), false)} /></View> : null}
+          {sel.id.startsWith('mark:') ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.xs }}><Btn small kind="ink" title={$t('app.screens.CityMap.still_there', 'Still there')} onPress={() => voteMark(sel.id.slice(5), true)} /><Btn small kind="ghost" title={$t('app.screens.CityMap.not_there', 'Not there')} onPress={() => voteMark(sel.id.slice(5), false)} /></View> : null}
           {moreLines(sel.kind, sel.more).map(l => <Text key={l} style={[T.small, { color: C.inkSoft }]}>{l}</Text>)}</View>
           <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel={$t("app.screens.CityMap.close", "Close")} hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
@@ -271,7 +272,7 @@ export function CityMap({ route, navigation }: any) {
           {canSave && !isGoal ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View>
         {own && !isGoal && !/^(mark|post):/.test(sel.id) ? <View style={{ marginTop: S.sm }}><KeepPlace name={sel.name} at={{ lat: sel.lat, lng: sel.lng }} onErr={m => show(m, 'err')} /></View> : null}
-        {dir && info.route && !off ? <RoutePanel key={`way-${sel.id}`} side={side} to={sel} middle={mid} myPlace={myPlace} onWay={onWay} stopsOn={info.stops === true} places={own?.items} onCost={info.cost ? (km, by) => navigation.navigate('TripCost', { side, km, by }) : undefined} /> : null}
+        {dir && info.route && !off ? <RoutePanel key={`way-${sel.id}`} side={side} to={sel} middle={mid} myPlace={myPlace} onWay={onWay} stopsOn={info.stops === true} places={own?.items} onKeep={isGoal && forVisit && keepOn ? (x, by) => keepWay(forVisit, x, by) : undefined} onCost={info.cost ? (km, by) => navigation.navigate('TripCost', { side, km, by }) : undefined} /> : null}
         {info.reviews && !isGoal ? <PlaceReviews placeId={sel.id} side={side} /> : null}
         {info.suggest?.length && !off && !isGoal ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
       {look ? <MapMore onGo={a => { setMid(a); setZ(16); setSel(null); }} onErr={m => show(m, 'err')} /> : null}

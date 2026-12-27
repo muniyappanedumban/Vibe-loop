@@ -175,7 +175,7 @@ export function Devices({ navigation }: any) {
           </Card>
           {naming ? <Card style={{ marginTop: S.md }}>
             <Field label={$t("app.screens.Security.device_name", "Device name (only you see it)")} value={naming.name} maxLength={60} onChangeText={t => setNaming({ ...naming, name: t })} />
-            <View style={{ flexDirection: 'row', gap: 8 }}><Btn title={$t("app.screens.Security.save", "Save")} disabled={busy || !naming.name.trim()} onPress={rename} /><Btn kind="ghost" title={$t("app.screens.Security.cancel", "Cancel")} onPress={() => setNaming(null)} /></View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn title={$t("app.screens.Security.save", "Save")} disabled={busy || !naming.name.trim()} onPress={rename} /><Btn kind="ghost" title={$t("app.screens.Security.cancel", "Cancel")} onPress={() => setNaming(null)} /></View>
           </Card> : null}
           {d.items.some(s => s.trusted !== undefined) ? <Card style={{ marginTop: S.md }}>
             <Text style={T.small}>{$t("app.screens.Security.trust_what", "Trust the devices you use every day. Then you can sign out all the others with one tap.")}</Text>
@@ -238,7 +238,7 @@ export function AccountActivity() {
   return (
     <Screen>
       <Header title={$t("app.screens.Security.account_activity", "Account activity")} sub={changesOn ? $t('app.screens.Security.activity_sub_changes', 'Sign-ins and changes to your account') : $t("app.screens.Security.last_50_security_events", "Last 50 security events")} />
-      {changesOn ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>{([['all', $t('app.screens.Security.f_all', 'All')], ['signin', $t('app.screens.Security.f_signin', 'Sign-ins and safety')], ['change', $t('app.screens.Security.f_change', 'Changes')]] as const).map(([k, l]) => <Chip key={k} label={l} active={only === k} onPress={() => setOnly(k)} />)}</View> : null}
+      {changesOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>{([['all', $t('app.screens.Security.f_all', 'All')], ['signin', $t('app.screens.Security.f_signin', 'Sign-ins and safety')], ['change', $t('app.screens.Security.f_change', 'Changes')]] as const).map(([k, l]) => <Chip key={k} label={l} active={only === k} onPress={() => setOnly(k)} />)}</View> : null}
       {!d ? <Loading err={err} retry={reload} /> : (
         <Card>
           <Mo motionKey="both.r72_shared_activity_timeline_dots">{shown.map(e => { const k = EV[e.kind] ?? { label: e.kind, icon: 'clock', tint: C.inkSoft }; const what = isChange(e.kind) ? e.detail.split(',').filter(Boolean).map(CHANGE).join(', ') : e.detail; return <Row key={e.id} icon={k.icon} tint={tintOf(k.tint)} title={e.kind === 'profile_change' ? $t('app.screens.Security.ev_profile_change', 'Profile changed') : e.kind === 'settings_change' ? $t('app.screens.Security.ev_settings_change', 'Settings changed') : k.label} sub={[what, e.ip, ago(e.at)].filter(Boolean).join(' · ')} />; })}</Mo>
@@ -267,7 +267,7 @@ function TwoStepPin() {
         <Text style={T.small}>{st.on ? $t("app.screens.Security.pin_on_sub", "On: a new sign-in asks for your six-digit PIN after your password.") : $t("app.screens.Security.pin_off_sub", "Add a six-digit PIN that a new sign-in asks for after your password.")}</Text>
         {st.available ? <Field label={st.on ? $t("app.screens.Security.new_pin", "New PIN (6 digits)") : $t("app.screens.Security.pin", "PIN (6 digits)")} value={pin} keyboardType="number-pad" secureTextEntry maxLength={6} onChangeText={t => setPin(t.replace(/\D/g, ''))} /> : null}
         <Field label={$t("app.screens.Security.your_password", "Your password")} value={pw} secureTextEntry onChangeText={setPw} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {st.available ? <Btn title={$t("app.screens.Security.save_pin", "Save PIN")} disabled={busy || pin.length !== 6 || !pw} onPress={() => go('PUT')} /> : null}
           {st.on ? <Btn kind="danger" title={$t("app.screens.Security.remove_pin", "Remove PIN")} disabled={busy || !pw} onPress={() => go('DELETE')} /> : null}
         </View>

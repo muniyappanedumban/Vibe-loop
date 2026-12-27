@@ -15,6 +15,10 @@ test('anything else keeps the import as written: a function that is called, a va
 test('a piece inside a page is marked as a piece: nothing is drawn while it comes; a call above all pages is a page', () => {
   assert.match(make("import { CityMap } from './CityMap';\nexport const A = () => <CityMap />;", 'src/screens/Travel.tsx'), /true\)/);
   assert.match(make("import { HostedCall } from './screens/Parity';\nexport const A = () => <HostedCall />;", 'src/chat/CallHost.tsx'), /false\)/); });
+test('what App draws beside the pages is a piece: a pile of wheels must not push the page away', () => {
+  const code = (body: string) => `import { PlayerHost } from './src/components/PlayerHost';\n${body}`;
+  assert.match(make(code('export default function App() { return <PlayerHost />; }')), /true\)/);
+  assert.match(make(code('const Tab = () => <PlayerHost />;')), /false\)/); assert.match(make(code('export default function App() { return <Stack.Screen component={PlayerHost} />; }')), /false\)/); });
 test('only the website does this', () => { const conf = req('../babel.config.js'); const of = (platform: string) => conf({ cache() {}, caller: (f: any) => f({ platform }) }).plugins;
   assert.equal(of('web')[0], './scripts/babel-lazy-pages.js'); for (const p of ['ios', 'android']) assert.ok(!of(p).includes('./scripts/babel-lazy-pages.js')); });
 test('a page out of a fetched file', () => { assert.equal(pick({ A: 1 }, 'A'), 1); assert.equal(pick({ a: { B: 2 } }, 'a.B'), 2); assert.equal(pick({}, 'a.B'), null); });

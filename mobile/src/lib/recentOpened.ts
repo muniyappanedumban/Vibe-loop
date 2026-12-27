@@ -12,7 +12,7 @@ export const nice = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').r
 
 export function titleFor(name: string, params?: Record<string, any>): string {
   const p = params ?? {};
-  const t = [p.title, p.name, p.handle && '@' + p.handle].find(x => typeof x === 'string' && x.trim());
+  const t = [p.title, p.name, p.handle && '@' + String(p.handle).replace(/^@/, '')].find(x => typeof x === 'string' && x.trim());
   return t ? String(t).trim().slice(0, 60) : nice(name);
 }
 

@@ -1,7 +1,8 @@
 // Live engines: the shop and the food (owner 26 Dec 2026, all OFF; backend app/live27/shop.py). Their pages and the doors to them.
 // Everything shown is what the app has already: products, the cart, an order, a checked recipe, the shares of a bill. Nothing here orders or pays; money comes from the server.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { usePageWindow } from '../../../lib/pageWidth';
+import { ScrollView, Text, View } from 'react-native';
 import { ApiError, call, useSession } from '../../../lib/api';
 import { paiseOf } from '../../../lib/chatToolRules';
 import { t as $t, useConfig, useSwitch } from '../../../lib/config';
@@ -127,7 +128,7 @@ export function ShopDoor({ kind, params, navigation }: { kind: 'shopAisle' | 'ca
 type Group = { id: string; productId: string; need: number; have: number; people: number; state: 'open' | 'full' | 'ended'; mine: number };
 /** The group buys of a store as a street, on the store's own page. Joining is the button that is there already. */
 export function StreetDeal({ groups, name, onJoin }: { groups: Group[]; name: (id: string) => string; onJoin: (g: any, out: boolean) => void }) {
-  const on = useSwitch('groupStreet'), wide = useWindowDimensions().width - 80; const [id, setId] = useState<string | null>(null); if (!on || !groups.length) return null; const g = groups.find(x => x.id === id);
+  const on = useSwitch('groupStreet'), wide = usePageWindow().width - 80; const [id, setId] = useState<string | null>(null); if (!on || !groups.length) return null; const g = groups.find(x => x.id === id);
   return <View style={{ gap: S.sm, marginTop: S.sm }}><Text style={soft()}>{$t(K + 'as_street', 'See it as a street')}</Text><View style={wrap}>{groups.slice(0, 8).map(x => <Chip key={x.id} icon="users" label={name(x.productId)} active={x.id === id} onPress={() => setId(x.id === id ? null : x.id)} />)}</View>
     {g ? <LivePhoto key={g.id} engine="groupStreet" navigation={null} wide={wide} onAct={(n, v) => { if (n === 'join' && g.state === 'open' && v === !g.mine) onJoin(g, !!g.mine); }} real={{ data: { name: name(g.productId), need: g.need, have: g.have, people: g.people, mine: !!g.mine, open: g.state === 'open', note: $t(K + 'no_pay', 'Joining costs nothing. Each orders on their own.') }, look: true }} /> : null}</View>;
 }
@@ -200,7 +201,7 @@ function Dial({ d, l, picks, onPick }: { d: { name: string; picture: string | nu
 
 /* ---- the shared bill of a group chat: inside the chat, so what locks the chat locks it too ---- */
 export function DishTable({ cid, members, onClose, show }: { cid: string; members: { id: string; name: string }[]; onClose: () => void; show: (m: string, err?: boolean) => void }) {
-  const win = useWindowDimensions(), on = useSwitch('dishTable'), covered = useCovered(), me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const [L, setL] = useState<Dish[]>([]), [name, setName] = useState(''), [price, setPrice] = useState(''), [who, setWho] = useState<string[]>([]), [vpa, setVpa] = useState<string | null | undefined>(undefined), [typed, setTyped] = useState(''), [busy, setBusy] = useState(false);
+  const win = usePageWindow(), on = useSwitch('dishTable'), covered = useCovered(), me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const [L, setL] = useState<Dish[]>([]), [name, setName] = useState(''), [price, setPrice] = useState(''), [who, setWho] = useState<string[]>([]), [vpa, setVpa] = useState<string | null | undefined>(undefined), [typed, setTyped] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { if (!on) return; let live = true; call<{ upiId: string | null }>('GET', '/me/upi-id').then(r => { if (live) setVpa(r.upiId); }).catch(e => { if (live) show(e.message, true); }); return () => { live = false; }; }, [on]);      // eslint-disable-line react-hooks/exhaustive-deps
   if (!on || covered || !me) return null; const others = members.filter(m => m.id !== me.id), at = [{ id: me.id, name: $t(K + 'me', 'Me') }, ...others.filter(m => who.includes(m.id))], ids = at.map(p => p.id), sum = tableShares(L, ids), ask = othersShares(sum.of, me.id), paise = paiseOf(price), n = Object.keys(ask.shares).length;
   const run = (p: Promise<any>, then: (r: any) => void) => { if (busy) return; setBusy(true); p.then(then).catch(e => show(e?.message ?? '', true)).finally(() => setBusy(false)); }, flip = (d: number, p: string) => setL(l => l.map((x, i) => (i === d ? { ...x, who: x.who.includes(p) ? x.who.filter(y => y !== p) : [...x.who, p] } : x)));
@@ -220,7 +221,8 @@ export function TableChip({ onPress }: { onPress: () => void }) { const on = use
 
 /* ---- style and shop shows ---- */
 const priced = (n: number | null) => (n === null ? '' : inr(n)), still = (p: { pictures?: string[]; picture: string | null }) => [...new Set([...(p.pictures ?? []), p.picture].filter((u): u is string => !!u && !isVideo(u)))];
-const fromShop = (navigation: any, text: string) => <Start text={text} title={lookShop()} go={() => navigation.navigate('ShopHome')} />;
+const FromShop = ({ navigation, text }: { navigation: any; text: string }) => { const on = useSwitch('shop'); return on ? <Start text={text} title={lookShop()} go={() => navigation.navigate('ShopHome')} /> : <Text style={T.body}>{text}</Text>; };
+const fromShop = (navigation: any, text: string) => <FromShop navigation={navigation} text={text} />;
 const toProduct = (navigation: any, p: { id: string; name: string; price: number | null }) => <Row key={p.id} icon="shop" title={p.name} sub={priced(p.price)} onPress={() => navigation.push('ShopProduct', { id: p.id })} />;
 function Fit({ navigation, route }: any) {
   const id = route?.params?.id as string | undefined; const [at, setAt] = useState(0), [pick, setPick] = useState([0, 0]); const l = useLoad(async () => { if (!id) return null; const d = await shop.product(id); if (!still(d).length || !isCloth(d)) return { d, looks: [] };
@@ -286,7 +288,7 @@ export function AdGame({ game, by, name, picture }: { game?: string | null; by: 
   return <View style={{ gap: S.sm, padding: S.md }}><View style={wrap}><Chip icon={open ? 'close' : 'spark'} label={open ? $t(K + 'ad_close', 'Close the game') : $t(K + 'ad_play', 'Play with this ad')} active={open} onPress={() => setOpen(!open)} /></View>{open ? <GameNow game={game} by={by} name={name ?? ''} picture={picture} /> : null}</View>;
 }
 function GameNow({ game, by, name, picture }: { game: string; by: string; name: string; picture: string }) {
-  const [rub, setRub] = useState(0), [won, setWon] = useState(false); const pics = usePictures([picture], 1, 480), wide = useWindowDimensions().width - 96; if (!pics) return <ListLoading />; if (pics.at[0] < 0) return <Say text={$t(K + 'no_picture', 'The picture did not load.')} />;
+  const [rub, setRub] = useState(0), [won, setWon] = useState(false); const pics = usePictures([picture], 1, 480), wide = usePageWindow().width - 96; if (!pics) return <ListLoading />; if (pics.at[0] < 0) return <Say text={$t(K + 'no_picture', 'The picture did not load.')} />;
   return <><LivePhoto engine="playableAd" navigation={null} onAct={(n, v) => { if (n === 'done') setWon(v === true); }} bare wide={Math.min(360, wide)} real={{ data: { close: 1, game, by, name, p: pics.at[0], rub }, album: pics.album, look: true }} /><View style={wrap}><Chip label={won ? $t(K + 'ad_again', 'Play again') : game === 'cold' ? $t(K + 'ad_rub', 'Rub one place') : $t(K + 'ad_wipe', 'Wipe one place')} onPress={() => setRub(n => n + 1)} /></View><Say text={won ? (game === 'cold' ? $t(K + 'ad_cold', 'Ice cold') : $t(K + 'ad_clear', 'All clear')) : ''} /><Text style={soft()}>{$t(K + 'ad_say', 'This is an ad. The game is only for fun: nothing to win, nothing to pay.')}</Text></>;
 }
 
@@ -303,12 +305,12 @@ export const shopPages = (): EnginePage[] => [
   { key: 'surpriseDish', title: $t(K + 't_surpriseDish', 'Lift the lid'), sub: $t(K + 's_surpriseDish', 'A dish from a kitchen near you'), icon: 'spark', page: Surprise },
   { key: 'warmClock', title: $t(K + 't_warmClock', 'Since the kitchen'), sub: $t(K + 's_warmClock', 'How long ago your food was packed'), icon: 'flame', page: WarmClock },
   { key: 'kitchenCity', title: $t(K + 't_kitchenCity', 'Kitchen city'), sub: $t(K + 's_kitchenCity', 'Fly over the kitchens open now'), icon: 'pin', page: City },
-  { key: 'flameDial', title: $t(K + 't_flameDial', 'Flame dial'), sub: $t(K + 's_flameDial', 'How hot do you dare?'), icon: 'flame', page: Flame },
+  { key: 'flameDial', title: $t(K + 't_flameDial', 'Spice dial'), sub: $t(K + 's_flameDial', 'How hot do you dare?'), icon: 'flame', page: Flame },
   { key: 'pauseShop', title: $t(K + 't_pauseShop', 'Pause and look'), sub: $t(K + 's_pauseShop', 'The products on a video, one at a time'), icon: 'shop', page: Paused },
   { key: 'hourMenu', title: $t(K + 't_hourMenu', 'Hour menu'), sub: $t(K + 's_hourMenu', 'Turn the clock and the dish changes'), icon: 'clock', page: Hours },
   { key: 'fitFilm', title: $t(K + 't_fitFilm', 'Fit film'), sub: $t(K + 's_fitFilm', 'The cloth of a shop on your own photo'), icon: 'user', page: Fit },
   { key: 'clothTouch', title: $t(K + 't_clothTouch', 'Cloth touch'), sub: $t(K + 's_clothTouch', 'Press the cloth and see it move'), icon: 'spark', page: ClothTouch },
   { key: 'jewelLight', title: $t(K + 't_jewelLight', 'Jewel light'), sub: $t(K + 's_jewelLight', 'Turn a stone in the light'), icon: 'spark', page: JewelLight },
   { key: 'livingWindow', title: $t(K + 't_livingWindow', 'Living shopfront'), sub: $t(K + 's_livingWindow', 'Look into the window of a store'), icon: 'shop', page: Window },
-  { key: 'dropCurtain', title: $t(K + 't_dropCurtain', 'Drop curtain'), sub: $t(K + 's_dropCurtain', 'Wait at the curtain and pull it up at the start'), icon: 'bell', page: Curtain },
+  { key: 'dropCurtain', title: $t(K + 't_dropCurtain', 'Curtain before the start'), sub: $t(K + 's_dropCurtain', 'Wait at the curtain and pull it up at the start'), icon: 'bell', page: Curtain },
 ];

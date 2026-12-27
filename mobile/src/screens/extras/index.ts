@@ -572,6 +572,8 @@ import { PostChoices } from '../../components/PostPaths';      // loop_paths.py,
 Object.assign(ADDON_SCREENS, { PostChoices });
 import { ShopFlash } from '../../engines/Room';      // a store's flash sale and its waiting room (shop_flash.py, fair_queue.py, OFF)
 Object.assign(ADDON_SCREENS, { ShopFlash });
+import { ShopBids, ShopBidSetup } from '../../shop/LiveBids';      // live bids (shop_bids.py, OFF)
+Object.assign(ADDON_SCREENS, { ShopBids, ShopBidSetup });
 import { ShopPlans } from '../../shop/StorePlans';
 import { ShopStorePrices } from '../../shop/StorePrices';
 import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
@@ -610,10 +612,11 @@ import { MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook } from '../MoneyBil
 import { MyWallet } from '../MyWallet';      // vl5 next phase money tools, every part its own switch (OFF)      // features.bizBills, OFF
 Object.assign(ADDON_SCREENS, { MyWallet, OwnApp, MyBills, Transaction, BillSend, MyMoney, MoneyBook, MoneySetup, MoneyPeople, MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
+import { DriverStars } from '../../shop/DriverStars';      // what people say about the driver (driver_stars.py, OFF)
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
 import { ShopParcel, ShopParcelNew, ShopParcels } from '../../shop/ShopParcels';      // parcels (shop_parcels.py, OFF)
 import { ShopTrack } from '../../shop/ShopTrack';
-Object.assign(ADDON_SCREENS, { DriverCard, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
+Object.assign(ADDON_SCREENS, { DriverCard, DriverStars, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
 import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
 import { ShopAgreement, ShopAgreements } from '../shop/Agreements';      // agreements with stores, delivery people and partners (shop_agreements.py); reading and answering stay open while shopAgreements is off

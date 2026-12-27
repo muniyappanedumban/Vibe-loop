@@ -74,7 +74,7 @@ export function GroupQrPanel({ cid }: { cid: string }) {
   return (
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.QrJoin.qr_invites", "QR invites")}</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}><CBtn small title={$t("app.chat.screens.QrJoin.join_code", "Join code")} icon="qr" onPress={() => make('join')} /><CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.request_code", "Request code")} icon="qr" onPress={() => make('request')} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><CBtn small title={$t("app.chat.screens.QrJoin.join_code", "Join code")} icon="qr" onPress={() => make('join')} /><CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.request_code", "Request code")} icon="qr" onPress={() => make('request')} /></View>
       {fresh ? <View style={{ alignItems: 'center', marginTop: 10, gap: 6 }}><Ev key={fresh.link} motionKey="hush.invite_qr" kind="pop"><View style={{ backgroundColor: '#fff', padding: vsp(10), borderRadius: 12 }}><QRCode value={fresh.link} size={170} /></View></Ev>
         <Text style={ct.small} selectable>{fresh.web}</Text><Text style={ct.tiny}>{$t("app.chat.screens.QrJoin.shown_once_valid_7_days", "Shown once — valid 7 days.")} {fresh.kind === 'join' ? 'Scanning adds people.' : 'Scanning sends you a request.'}</Text></View> : null}
       {codes.filter(c => c.state === 'active').map(c => <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>

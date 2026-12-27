@@ -39,7 +39,7 @@ export function AudioStudio() {
     <View style={{ flex: 1 }}>
       <Screen>
         <Ev motionKey="both.r132_screen_audio_library_enter" kind="rise"><Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} sub={$t("app.screens.AudioStudio.record_browse_sounds_post_audio", "Record, browse sounds, post audio")} /></Ev>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
           {feature('sounds') ? <Chip label={$t("app.screens.AudioStudio.sound_library", "Sound library")} icon="search" active={tab === 'library'} onPress={() => setTab('library')} /> : null}
           <Chip label={$t("app.screens.AudioStudio.record", "Record")} icon="mic" active={tab === 'record'} onPress={() => setTab('record')} />
         </View>

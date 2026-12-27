@@ -15,7 +15,7 @@ import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { Frame, Wait, failed, useLoad, wrap } from './storeKit';
 import { newKey, toPaise } from './storeRules';
-import type { PlanCost, PlanOffer } from './storeTypes';
+import type { PlanCost, PlanLimit, PlanOffer } from './storeTypes';
 
 const K = 'app.shop.store.';
 const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'long', year: 'numeric' });
@@ -37,6 +37,12 @@ const Cost = ({ c }: { c: PlanCost }) => <View style={{ marginTop: S.sm }}>{c.li
   <Pair strong name={$t(K + 'p_total', 'You pay')} n={c.total} />{c.tax ? <Text style={T.small}>{$t(K + 'p_gst', 'GST of {n} is inside.').replace('{n}', inr(c.tax))}</Text> : null}{c.backIfNo ? <Text style={T.small}>{$t(K + 'p_back', 'If we say no, {n} comes back to you.').replace('{n}', inr(c.backIfNo))}</Text> : null}</View>;
 const Pair = ({ name, n, strong }: { name: string; n: number; strong?: boolean }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={[strong ? T.h3 : T.small, { flex: 1 }]}>{name}</Text><Text style={[strong ? T.h3 : T.small, { color: C.ink, fontVariant: ['tabular-nums'] }]}>{inr(n)}</Text></View>;
 
+/** The limits of a plan in plain words; with what is used when it is the plan that runs. */
+const LIMIT = (x: PlanLimit): string => { const run = x.used != null;
+  const s = x.what === 'orders' ? (run ? $t(K + 'p_lo', 'Orders: {u} of {m}') : $t(K + 'p_lom', '{m} orders each 30 days'))
+    : x.what === 'bookings' ? (run ? $t(K + 'p_lb', 'Bookings: {u} of {m}') : $t(K + 'p_lbm', '{m} bookings each 30 days'))
+    : run ? $t(K + 'p_ls', 'People in the store: {u} of {m}') : $t(K + 'p_lsm', '{m} people in the store');
+  return s.replace('{u}', String(x.used ?? 0)).replace('{m}', String(x.most)) + (run && x.newAt ? `, ${$t(K + 'p_lnew', 'from the start on {d}').replace('{d}', day(x.newAt))}` : ''); };
 /** Started without paying: free days, or a whole sum of nothing. */
 const free = (o: PlanOffer): boolean => !!o.trialDays || (!o.cost.notSet.includes('plan') && o.cost.total === 0);
 function Plans({ side, storeId, service }: { side: 'store' | 'driver'; storeId: string; service?: boolean }) {
@@ -61,11 +67,12 @@ function Plans({ side, storeId, service }: { side: 'store' | 'driver'; storeId: 
       {now ? <Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'p_until', 'Until {d}').replace('{d}', day(now.until))}</Text> : null}
       {lv.v?.level ? <Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'p_level', 'Level: {x}').replace('{x}', lv.v.level)}</Text> : null}
       {lv.v?.bannerDays ? <Text style={T.small}>{$t(K + 'p_bdays', 'Banner days left: {n} of {m}').replace('{n}', String(lv.v.bannerDaysLeft)).replace('{m}', String(lv.v.bannerDays))}{lv.v.newDaysAt ? `, ${$t(K + 'p_bnew', 'new ones on {d}').replace('{d}', day(lv.v.newDaysAt))}` : ''}</Text> : null}
+      {(lv.v?.limits ?? []).map(x => <Text key={x.what} style={[T.small, { marginTop: 2 }, (x.used ?? 0) >= x.most && { color: C.warn }]}>{LIMIT(x)}</Text>)}
       {(mine?.what.lines ?? []).map(x => <Text key={x} style={[T.small, { marginTop: 2 }]}>{`•  ${x}`}</Text>)}
       {mine && sold && now?.state !== 'trial' ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Btn small title={$t(K + 'p_renew', 'Renew')} onPress={() => setOpen(mine.id)} /></View> : null}</Card>
     <Section title={now ? $t(K + 'p_all', 'All plans') : $t(K + 'p_choose', 'Choose a plan')}>{v.items.some(o => sold || free(o)) ? v.items.filter(o => sold || free(o)).map(o => { const priced = !o.cost.notSet.includes('plan'), shown = open === o.id; return <Card key={o.id} style={{ marginBottom: S.sm }}>
       <Row title={o.name} sub={[$t(K + 'p_days', '{n} days').replace('{n}', String(o.days)), o.what.level].filter(Boolean).join(', ')} onPress={() => setOpen(shown ? null : o.id)} right={sold && <Text style={[T.h3, { fontVariant: ['tabular-nums'] }]}>{priced && o.price != null ? inr(o.price) : $t(K + 'p_noprice', 'No price yet')}</Text>} />
-      {shown ? <View style={{ marginTop: S.sm }}>{(o.what.lines ?? []).map(x => <Text key={x} style={[T.body, { marginTop: 2 }]}>{`•  ${x}`}</Text>)}
+      {shown ? <View style={{ marginTop: S.sm }}>{(o.what.lines ?? []).map(x => <Text key={x} style={[T.body, { marginTop: 2 }]}>{`•  ${x}`}</Text>)}{(o.limits ?? []).map(x => <Text key={x.what} style={[T.body, { marginTop: 2 }]}>{`•  ${LIMIT(x)}`}</Text>)}
         {o.trialDays ? <><Text style={[T.body, { marginTop: S.sm }]}>{$t(K + 'p_trial', 'Try it for {n} days. You pay nothing now.').replace('{n}', String(o.trialDays))}</Text><View style={{ marginTop: S.md }}><Btn title={$t(K + 'p_try', 'Start')} disabled={busy} onPress={() => take(o, 'online')} /></View></>
           : priced ? <><Cost c={o.cost} /><View style={[wrap, { marginTop: S.md }]}>{o.cost.total ? <><Btn title={$t(K + 'p_paynow', 'Pay {n}').replace('{n}', inr(o.cost.total))} disabled={busy} onPress={() => take(o, 'online')} />{wallet && v.wallet >= o.cost.total ? <Btn kind="ghost" title={$t(K + 'p_wallet', 'Pay from the wallet')} disabled={busy} onPress={() => take(o, 'wallet')} /> : null}</> : <Btn title={$t(K + 'p_try', 'Start')} disabled={busy} onPress={() => take(o, 'online')} />}</View></>
             : <Text style={[T.body, { marginTop: S.sm }]}>{$t(K + 'p_wait', 'This plan can be chosen when its price is set.')}</Text>}</View> : null}</Card>; }) : <Text style={T.body}>{$t(K + 'p_empty', 'There are no plans to choose from right now.')}</Text>}</Section>

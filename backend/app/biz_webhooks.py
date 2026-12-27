@@ -5,6 +5,7 @@ The business owner (biz_access: "owner" only, it holds a secret) sets one https 
   PUT  /business/webhook            {url, on, events}                          audited; a public https address only
   POST /business/webhook/secret     a new signing secret, shown ONCE (the old one stops at once); kept encrypted
   POST /business/webhook/test       queues a "ping"
+Staff (App settings right): GET /admin/biz-api/hooks: who has messages that wait or were given up; POST /admin/biz-api/hooks/{org}/again {reason} sends the given-up ones once more.
 Events: lead.created {leadId, campaignId, creativeId, at}. The body never carries the person's answers: the business reads the lead
 through the Ads Manager (or its export), where access, step-up and the leaving rules already apply.
 Signature: header X-VibeLoop-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>; X-VibeLoop-Event, X-VibeLoop-Delivery.
@@ -16,10 +17,11 @@ import hashlib, hmac, json, secrets, time
 from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
+from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["business-webhooks"])
@@ -28,6 +30,8 @@ EVENTS = ("lead.created", "message.sent", "consent.yes", "consent.stopped",     
           "shop.order.placed", "shop.order.moved", "shop.stock.low")      # the shop (features.shop): ids, numbers and states, never the buyer
 BACKOFF = (60, 300, 1800, 7200, 21600)      # seconds before try 2…6
 LEASE = 60
+GIVEN = 2_100_000_000      # "next" of a given-up row: never due; kept KEEP seconds so staff can send it once more
+KEEP, KEPT = 14 * 86400, 200      # and at most so many of one business
 BUDGET_S, PER_ADV = 15.0, 5      # per round of the shared schedule loop: one slow host never holds the other jobs (vibeloop4)
 
 
@@ -84,6 +88,7 @@ def send_due(db: Session, post=None, now: int | None = None, budget_s: float = B
     if not on(db): return 0
     from .crypto_store import decrypt
     post = post or _post; n = 0; start = time.monotonic(); per: dict[str, int] = {}
+    db.execute(delete(M.KV).where(M.KV.ns == QNS, M.KV.value["next"].as_integer() == GIVEN, M.KV.value["given"].as_integer() < (now or int(time.time())) - KEEP)); db.commit()
     for _ in range(100):
         if time.monotonic() - start >= budget_s: break
         t0 = now or int(time.time()); full = [k for k, x in per.items() if x >= PER_ADV]
@@ -102,13 +107,19 @@ def send_due(db: Session, post=None, now: int | None = None, budget_s: float = B
             if r: db.delete(r)
             _log(db, v["adv"], {"id": row.key, "event": v["event"], "at": t0, "try": v["tries"] + 1, "result": f"delivered ({why})"}); n += 1
         elif v["tries"] + 1 >= len(BACKOFF) + 1:
-            if r: db.delete(r)
+            if r: r.value = {**v, "tries": v["tries"] + 1, "next": GIVEN, "given": t0, "why": why}
+            db.flush()
+            for old in _given(db, v["adv"])[KEPT:]: db.delete(old)
             _log(db, v["adv"], {"id": row.key, "event": v["event"], "at": t0, "try": v["tries"] + 1, "result": f"given up ({why})"})
         else:
             if r: r.value = {**v, "tries": v["tries"] + 1, "next": t0 + BACKOFF[v["tries"]]}
             _log(db, v["adv"], {"id": row.key, "event": v["event"], "at": t0, "try": v["tries"] + 1, "result": f"failed ({why}), tried again later"})
         db.commit()
     return n
+
+
+def _given(db: Session, adv_id: str):
+    return db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.value["adv"].as_string() == adv_id, M.KV.value["next"].as_integer() == GIVEN).order_by(M.KV.value["given"].as_integer().desc(), M.KV.key)).all()
 
 
 def _mine(db: Session, u: M.User):
@@ -157,3 +168,29 @@ def test_hook(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         raise HTTPException(429, "A test is already on its way")      # one queued ping at a time (vibeloop4 LOW)
     db.add(M.KV(ns=QNS, key="dlv_" + secrets.token_hex(8), value={"adv": a.id, "event": "ping", "data": {}, "tries": 0, "next": int(time.time()), "at": int(time.time())}))
     db.commit(); return {"queued": True}
+
+
+# ---------- staff: what does not arrive ----------
+class AgainIn(BaseModel): reason: str = Field(min_length=5, max_length=200)
+
+@router.get("/admin/biz-api/hooks")
+def staff_hooks(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    """Businesses with messages that wait for another try or were given up. No address and no content: only the host, numbers and the last reason."""
+    if not on(db): raise HTTPException(404, "Not found")
+    from .models_ads import Advertiser
+    adv, nxt = M.KV.value["adv"].as_string(), M.KV.value["next"].as_integer(); out = []
+    q = select(adv, func.count().filter(nxt < GIVEN), gone := func.count().filter(nxt == GIVEN), func.max(M.KV.value["given"].as_integer())).where(M.KV.ns == QNS).group_by(adv).order_by(gone.desc(), adv).limit(200)
+    for oid, wait, bad, last in db.execute(q).all():
+        o = db.get(Advertiser, oid); c = _cfg(db, oid)
+        out.append({"org": oid, "name": o.business_name if o else "Left LoopVib", "host": urlsplit(c.get("url") or "").hostname or "", "on": bool(c.get("on")), "waiting": wait, "given": bad,
+                    "lastAt": last * 1000 if last else None, "why": _given(db, oid)[0].value.get("why") if bad else None})
+    return {"items": out, "keptDays": KEEP // 86400}
+
+@router.post("/admin/biz-api/hooks/{oid}/again")
+def staff_again(oid: str, b: AgainIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    if not on(db): raise HTTPException(404, "Not found")
+    if not _cfg(db, oid).get("on"): raise HTTPException(409, "This business has switched its address off")
+    rows = _given(db, oid); now = int(time.time())
+    if not rows: raise HTTPException(409, "Nothing was given up here")
+    for r in rows: r.value = {**{k: x for k, x in r.value.items() if k not in ("given", "why")}, "tries": 0, "next": now}
+    audit(db, a.handle, "bizapi.hooks_again", f"{oid}: {len(rows)} ({b.reason})"); db.commit(); return {"org": oid, "again": len(rows)}

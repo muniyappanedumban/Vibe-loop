@@ -29,7 +29,7 @@ export function SlowMagic({ route }: any) {
   return <Screen>
     <Header title={$t("app.screens.SlowMagic.title", "Slow Magic")} sub={$t("app.screens.SlowMagic.sub", "Slow down one moment of your video")} />
     {!on ? <Text style={T.small}>{$t("app.screens.SlowMagic.off", "Slow Magic isn't available right now.")}</Text> : <Card>
-      {lineOn ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}><Chip label={$t("app.screens.SlowMagic.by_line", "Speed curve")} active={!part} onPress={() => setPart(false)} /><Chip label={$t("app.screens.SlowMagic.by_part", "One part")} active={part} onPress={() => setPart(true)} /></View> : null}
+      {lineOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}><Chip label={$t("app.screens.SlowMagic.by_line", "Speed curve")} active={!part} onPress={() => setPart(false)} /><Chip label={$t("app.screens.SlowMagic.by_part", "One part")} active={part} onPress={() => setPart(true)} /></View> : null}
       {lineOn && !part ? <SpeedLine busy={busy} onApply={c => run('PUT', c)} /> : <>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.SlowMagic.from", "From (seconds)")} value={start} onChangeText={setStart} keyboardType="decimal-pad" /></View>
@@ -49,7 +49,7 @@ export function SlowMagic({ route }: any) {
     {loopOn ? <Card style={{ marginTop: S.md }}>
       <Text style={T.h3}>{$t("app.screens.SlowMagic.loop_title", "Seamless loop")}</Text>
       <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.SlowMagic.loop_how", "The start fades into the end, so the video plays round without a jump. It gets half a second shorter.")}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
         <Btn small title={$t("app.screens.SlowMagic.loop_apply", "Make it loop")} disabled={busy} onPress={() => { if (!online()) return; setBusy(true); setMsg(null); call('PUT', `/posts/${pid}/loop-magic`, { fade: 0.5 }).then(() => setMsg({ ok: true, t: $t("app.screens.SlowMagic.loop_queued", "Your video is being made to loop. It updates in a few minutes.") })).catch((e: any) => setMsg({ ok: false, t: e?.message ?? 'Not saved' })).finally(() => setBusy(false)); }} />
         <Btn small kind="ghost" title={$t("app.screens.SlowMagic.loop_remove", "Remove loop")} disabled={busy} onPress={() => { if (!online()) return; setBusy(true); setMsg(null); call<any>('DELETE', `/posts/${pid}/loop-magic`).then((r: any) => setMsg({ ok: true, t: r?.pending ? $t("app.screens.SlowMagic.pending", "Removed. The video changes when videos can be made again.") : $t("app.screens.SlowMagic.loop_removed", "Loop removed.") })).catch((e: any) => setMsg({ ok: false, t: e?.message ?? 'Not saved' })).finally(() => setBusy(false)); }} />
       </View>

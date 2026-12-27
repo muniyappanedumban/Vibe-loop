@@ -8,7 +8,7 @@ import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/U
 import { call } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
 import { t as $t, useSwitch } from '../lib/config';
-import { dateTime } from '../lib/locale';
+import { clockTime, dateTime } from '../lib/locale';
 import { pickMedia, uploadPicked } from '../lib/media';
 import { S, T } from '../theme/tokens';
 import { shop } from './api';
@@ -34,12 +34,30 @@ const Head = ({ t }: { t: string }) => <Text style={T.h3}>{t}</Text>;
 /** One plain line when a list has nothing yet, so no card stands empty. */
 const Nothing = ({ n }: { n: number | undefined }) => (n !== 0 ? null : <Text style={T.small}>{$t(K + 'nothing_yet', 'Nothing here yet.')}</Text>);
 
+// ---------------------------------------------------------------- one delivery fee for a street (shopStreetFee, OFF)
+type Street = { needsPlace: boolean; phase: 'none' | 'gather' | 'order' | 'alone'; homes: number; until: number | null; joined: boolean; ordered: boolean; otherAddress?: boolean; gatherMin: number; orderMin: number; most: number };
+function StreetRun({ id, show }: { id: string; show: Show }) {
+  const list = useGet<{ id: string; label: string }[]>(true, '/shop/addresses'); const [chosen, setChosen] = useState<string | null>(null); const aid = chosen ?? list.v?.[0]?.id ?? null; const u = `/shop/stores/${enc(id)}/street`;
+  const r = useGet<Street>(!!aid, aid ? `${u}?addressId=${enc(aid)}` : null); const { busy, run } = useRun(show); const v = r.v;
+  if (!list.v || (list.v.length && !v)) return r.no ? <Card style={gap}><Text style={T.small}>{r.no}</Text></Card> : null;      // the store doesn't offer it
+  const time = v?.until ? clockTime(v.until) : ''; const n = String(v?.homes ?? 0);
+  const line = !v ? $t(K + 'st_address', 'Save an address with its place on the map first.') : v.needsPlace ? $t(K + 'st_place', 'This address has no place on the map yet.') : v.phase === 'alone' ? $t(K + 'st_alone', 'Nobody else joined. You can order as always.') : v.ordered ? $t(K + 'st_done', 'You ordered with this run.')
+    : v.phase === 'order' ? $t(K + 'st_order', '{n} homes share the delivery. Order before {t}.').replace('{n}', n).replace('{t}', time) : v.phase === 'gather' ? $t(K + 'st_gather', 'Homes so far: {n}. They are counted at {t}, then everybody orders.').replace('{n}', n).replace('{t}', time)
+      : $t(K + 'st_start', 'Neighbours can join for {a} minutes. Then you have {b} minutes to order, and the homes share one delivery fee.').replace('{a}', String(v.gatherMin)).replace('{b}', String(v.orderMin));
+  return <Card style={gap}><Head t={$t(K + 'st_title', 'Share the delivery with your street')} />
+    {list.v.length > 1 ? <View style={[wrap, gap]}>{list.v.map(a => <Chip key={a.id} label={a.label} active={a.id === aid} onPress={() => setChosen(a.id)} />)}</View> : null}
+    <Text accessibilityLiveRegion="polite" style={[T.small, gap]}>{line}</Text>{v?.otherAddress ? <Text style={T.small}>{$t(K + 'st_other', 'You joined with another address. Order to that one.')}</Text> : null}
+    {v && !v.needsPlace && !v.joined && (v.phase === 'none' || v.phase === 'gather') ? <Btn small style={gap} title={v.phase === 'none' ? $t(K + 'st_open', 'Ask my street') : $t(K + 'st_join', 'Join')} disabled={busy} onPress={() => run(async () => r.set(await call<Street>('POST', u, { addressId: aid })))} /> : null}
+    {v?.joined && v.phase === 'gather' ? <Btn small kind="ghost" style={gap} title={$t(K + 'st_leave', 'Leave')} disabled={busy} onPress={() => run(async () => { await call('DELETE', u); r.load(); })} /> : null}
+    <Text style={[T.small, gap]}>{$t(K + 'st_seen', 'Neighbours see only the number of homes. Each one pays for their own order.')}</Text></Card>;
+}
+
 // ---------------------------------------------------------------- the store page, for a buyer
 type Story = { story: { text: string; productId?: string | null } | null }; type Badge = { level: string; why: string };
 type Live = { live: { at: number; minutes: number; title: string } | null }; type Book = { open: number; rows: { amount: number; note: string; at: number }[] };
 type Match = { items: { line: string; productId: string | null; name: string | null; price: number | null; qty: number }[]; raji: string };
 export function StoreMore({ id, show, products }: { id: string; show: Show; products: { id: string; name: string }[] }) {
-  const on = { story: useSwitch('shopStory'), badge: useSwitch('storeLevel'), live: useSwitch('storeLive'), khata: useSwitch('shopKhata'), bottles: useSwitch('shopBottles'), pool: useSwitch('shopPool'), match: useSwitch('shopListMatch'), tryOn: useSwitch('storeTryHome') };
+  const on = { story: useSwitch('shopStory'), badge: useSwitch('storeLevel'), live: useSwitch('storeLive'), khata: useSwitch('shopKhata'), bottles: useSwitch('shopBottles'), pool: useSwitch('shopPool'), street: useSwitch('shopStreetFee'), match: useSwitch('shopListMatch'), tryOn: useSwitch('storeTryHome') };
   const u = `/shop/stores/${enc(id)}`; const story = useGet<Story>(on.story, `${u}/story`).v, badge = useGet<Badge>(on.badge, `${u}/badge`).v, live = useGet<Live>(on.live, `${u}/live-hour`).v;
   const khata = useGet<Book>(on.khata, `${u}/khata/mine`).v, bottles = useGet<Book>(on.bottles, `${u}/bottles/mine`).v;
   const [pin, setPin] = useState(''); const [pool, setPool] = useState<{ count: number; joined: boolean; raji?: string | null } | null>(null);
@@ -55,6 +73,7 @@ export function StoreMore({ id, show, products }: { id: string; show: Show; prod
       {live?.live ? <Row icon="play" title={live.live.title} sub={$t(K + 'live_at', 'Live {t}').replace('{t}', dateTime(live.live.at))} /> : null}</Card> : null}
     {khata && khata.open ? <Card style={gap}><Row icon="book" title={$t(K + 'khata_open', 'In the store’s credit book: {a}').replace('{a}', rupeeText(khata.open))} sub={$t(K + 'notes_only', 'The store’s notes. Nothing is paid here.')} /></Card> : null}
     {bottles && bottles.open ? <Card style={gap}><Row icon="undo" title={$t(K + 'bottles_open', '{n} bottles or cans to bring back').replace('{n}', String(bottles.open))} /></Card> : null}
+    {on.street ? <StreetRun id={id} show={show} /> : null}
     {on.pool ? <Card style={gap}><Head t={$t(K + 'pool', 'Street delivery run')} /><View style={[wrap, { alignItems: 'center' }]}><Field label={$t(K + 'pin', 'Your PIN')} value={pin} maxLength={6} keyboardType="number-pad" onChangeText={setPin} />
       <Btn small title={pool?.joined ? $t(K + 'joined', 'Joined') : $t(K + 'join_run', 'Join the run')} disabled={busy || !/^\d{6}$/.test(pin) || !!pool?.joined} onPress={() => run(async () => setPool(await call('POST', `${u}/pool`, { pin })))} /></View>
       {pool ? <Text style={[T.small, gap]}>{$t(K + 'pool_n', '{n} neighbours on this run').replace('{n}', String(pool.count))}</Text> : null}<Raji t={pool?.raji} /></Card> : null}

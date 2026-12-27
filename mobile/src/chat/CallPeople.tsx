@@ -9,6 +9,8 @@ import { useChat } from './useChat';
 import { usePart } from './PartEnd';
 import { CAvatar } from './ui';
 import { ChatIcon, type ChatIconName } from './ChatIcon';
+import { loopWorn } from '../theme/skyline';
+import { roomShapes, SHEET_SHAPES } from './loopRoom';
 
 export type Seat = { id: string; name: string; hue?: number; note: string; muted?: boolean; camOff?: boolean; video?: boolean };
 const Small = ({ title, onPress, main, busy }: { title: string; onPress: () => void; main?: boolean; busy?: boolean }) => <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={[st.small, main && { backgroundColor: '#fff' }]}>{busy ? <ActivityIndicator color={main ? '#1F5CFF' : '#fff'} /> : <Text style={{ color: main ? '#1F5CFF' : '#fff', fontWeight: '800' }}>{title}</Text>}</Pressable>;
@@ -48,9 +50,9 @@ export function CallPeople({ seats, waiting, away, host, locked, rooms, onAdd, o
     {host && rooms ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><Small title={$t('app.chat.CallPeople.mute_all', 'Mute all')} onPress={onMuteAll} /><Small main={locked} title={locked ? $t('app.chat.CallPeople.unlock', 'Unlock the call') : $t('app.chat.CallPeople.lock', 'Lock the call')} onPress={onLock} /></View> : null}
   </Sheet>;
 }
-const st = liveSheet(() => StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create(roomShapes({
   sheet: { position: 'absolute', left: 10, right: 10, bottom: 18, zIndex: 8, maxHeight: '78%', borderRadius: 26, padding: vsp(16), backgroundColor: '#14276E', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 }, name: { color: '#fff', fontWeight: '700', fontSize: vfs(16), flexGrow: 1, flexShrink: 1 }, note: { color: 'rgba(255,255,255,.82)', fontSize: vfs(14) }, head: { color: '#fff', fontWeight: '800', marginTop: 10 }, err: { color: '#FFC9C9', fontWeight: '700', marginBottom: 6 },
   small: { minHeight: 44, minWidth: 64, borderRadius: 22, paddingHorizontal: vsp(16), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.2)' }, icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.2)' },
   find: { minHeight: 46, borderRadius: 16, paddingHorizontal: vsp(14), marginBottom: 8, color: '#fff', backgroundColor: 'rgba(255,255,255,.16)', fontSize: vfs(16) },
-}));
+}, loopWorn(), SHEET_SHAPES)));

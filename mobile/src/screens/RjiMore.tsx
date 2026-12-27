@@ -80,7 +80,7 @@ export function RjiTeam({ navigation }: any) {
     {t?.memberOf ? <Card><Row title={sayWith($t('app.screens.RjiTeam.in', 'You are in the team of {x}'), who(t.memberOf))} sub={t.memberOf.active ? `RAJI plan: ${t.memberOf.tier}` : $t('app.screens.RjiTeam.inactive', 'This seat is not active right now.')} />
       <Btn small kind="danger" title={$t('app.screens.RjiTeam.leave', 'Leave this team')} onPress={() => act(call('POST', '/rji/team/leave'), 'You left the team')} /></Card> : null}
     {(t?.invites ?? []).map(p => <Card key={p.id}><Row title={`${who(p)} ${$t('app.screens.RjiTeam.invited_you', 'invited you to their team')}`} />
-      <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t('app.screens.RjiTeam.accept', 'Accept')} onPress={() => act(call('POST', '/rji/team/accept', { ownerId: p.id }), 'You joined the team')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={$t('app.screens.RjiTeam.accept', 'Accept')} onPress={() => act(call('POST', '/rji/team/accept', { ownerId: p.id }), 'You joined the team')} />
         <Btn small kind="ghost" title={$t('app.screens.RjiTeam.decline', 'Decline')} onPress={() => act(call('POST', '/rji/team/decline', { ownerId: p.id }), 'Declined')} /></View></Card>)}
     {t && t.seats > 0 ? <Card><Text style={[T.tiny, { color: k.soft }]}>{`${t.used} / ${t.seats} ${$t('app.screens.RjiTeam.used', 'SEATS USED')}`}</Text>
       {t.members.map(m => <Row key={m.id} title={who(m)} sub={m.status === 'active' ? $t('app.screens.RjiTeam.active', 'Joined') : $t('app.screens.RjiTeam.pending', 'Invited, waiting for their answer')}

@@ -7,7 +7,7 @@
 import datetime as dt
 from fastapi import HTTPException
 from . import csv_safe
-from .shop_money import HOME, by_state
+from .shop_money import HOME, by_state, used_offers, who_gives
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"packing": "Packing", "pickup": "Collecting at the store", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders", "convenience": "Convenience fee", "cancel_fee": "Cancellation fee"}
@@ -55,6 +55,7 @@ def bills(q: dict, order: str, at: int, sellers: dict[str, dict], buyer: dict, n
             if l["kind"] in HOME or p["selfDelivery"]: rows.append(_row(l))
             else: ours.append({**_row(l), "id": f"{l['kind']}:{p['store']}"})
         add(p["store"], rows, n)
+        if p.get("offer2"): out[-1]["offers"] = [{"name": o["name"], "off": o["off"], "who": who_gives(o, sellers[p["store"]]["name"], lambda n: f"Rs {rupees(n)}")} for o in used_offers(p)]      # two on one bill: which, how much, who pays it
     if q["buyerFee"] and q["buyerFee"]["gross"]: ours += [_row(l) for l in q["buyerFee"].get("lines") or [q["buyerFee"]]]
     if ours: add("loopvib", ours, None)
     return out
@@ -78,6 +79,7 @@ def words(d: dict) -> list[str]:
     out = [f"LoopVib's fees of {d['order']}" if d.get("month") else f"Order {d['order']}" + (f", part {d['part']}" if d.get("part") else "")]
     if d["kind"] == "credit": out += [f"For {d['against']}. Why: {d['reason']}", "Less: our fee on what went back to buyers." if d.get("month") else "Less: what went back to the buyer."]
     elif not d["seller"].get("gstin"): out.append("This seller has no GST number. No GST was taken.")
+    out += [f"Offer {o['name']}: Rs {rupees(o['off'])} less, {o['who']}." for o in d.get("offers") or []]
     if d.get("noReturn"): out.append("No return, unless it came damaged, wrong, spoilt or not at all: " + ", ".join(d["noReturn"]))
     return [*out, "TEST: no real payment."] if d["test"] else out
 

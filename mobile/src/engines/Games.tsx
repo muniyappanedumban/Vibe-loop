@@ -1,8 +1,9 @@
 // Game maker (features.gameMaker with chatGames, OFF; owner yes 26 Dec 2026): a person makes a small game without code and shares it. Rules: play.ts, pictures: figures.tsx, server: backend/app/made_games.py.
 // The game runs on the phone alone; nothing is won with points. The movement is the game, so it also runs for people who asked for less motion; the decorations around it don't.
 import { inkOn } from '../lib/contrast';
+import { usePageWindow } from '../lib/pageWidth';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Easing, Pressable, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
 import { buzz } from '../lib/comfort';
@@ -147,7 +148,7 @@ function MyGames({ navigation, convId }: any) {
 }
 
 function OneGame({ id, navigation, convId }: { id: string; navigation: any; convId?: string }) {
-  const p = `/games/made/${encodeURIComponent(id)}`, read = useRead<Made>(p), g = read.d, me = useSession(s => s.activeId); const { run, busy, toast, show } = useDo(); const { width } = useWindowDimensions(), size = Math.min(width - 2 * S.lg, 420); const [ask, setAsk] = useState<'' | 'send' | 'post' | 'gone'>(''), [best, setBest] = useState<number | null>(null);
+  const p = `/games/made/${encodeURIComponent(id)}`, read = useRead<Made>(p), g = read.d, me = useSession(s => s.activeId); const { run, busy, toast, show } = useDo(); const { width } = usePageWindow(), size = Math.min(width - 2 * S.lg, 420); const [ask, setAsk] = useState<'' | 'send' | 'post' | 'gone'>(''), [best, setBest] = useState<number | null>(null);
   const over = (points: number) => run(() => call<{ best: number; new: boolean; table: Line[] }>('POST', `${p}/score`, { points: Math.min(9999, points) }), undefined, r => { if (g) read.setD({ ...g, table: r.table, plays: g.plays + 1 }); if (r.new) setBest(r.best); });
   const post = (audience: 'circle' | 'public') => run(() => call<{ id: string | null; waits: boolean }>('POST', `${p}/post`, { audience }), undefined, r => { setAsk(''); if (r.waits) { show($t(K + 'post_waits', 'Our staff look at it first. We tell you when everybody can play it.')); void read.load(); } else if (r.id) navigation.push('PostDetail', { id: r.id }); });
   const toChat = () => run(() => chat.sendWords(convId!, gameToken(id)), undefined, () => navigation.pop(2));
@@ -168,7 +169,7 @@ type Slot = 'hero' | 'thing' | 'bad'; const isPhoto = (f: string) => !(FIGURES a
 const FIRST: Record<Kind, Pick<Game, 'hero' | 'thing' | 'bad' | 'look'>> = { catch: { hero: 'elephant', thing: 'mango', bad: 'stone', look: 'field' }, jump: { hero: 'auto', thing: 'star', bad: 'cactus', look: 'city' }, tap: { hero: 'cat', thing: 'fish', bad: 'ghost', look: 'night' }, quiz: { hero: 'peacock', thing: 'star', bad: 'cloud', look: 'dawn' } };
 /** Making a game: the game itself stays on top and changes with every tap, so a person sees what it becomes. */
 function Maker({ navigation, convId }: any) {
-  const read = useRead<Mine>('/games/made'), d = read.d; const { run, busy, toast, show } = useDo(); const { width } = useWindowDimensions(), size = Math.min(width - 2 * S.lg, 300);
+  const read = useRead<Mine>('/games/made'), d = read.d; const { run, busy, toast, show } = useDo(); const { width } = usePageWindow(), size = Math.min(width - 2 * S.lg, 300);
   const [g, setG] = useState<Game>({ id: '', title: '', kind: 'catch', ...FIRST.catch, speed: 2, secs: 30, asks: [] }), [tab, setTab] = useState<'game' | 'pics' | 'look'>('game'), [slot, setSlot] = useState<Slot>('hero'), [yes, setYes] = useState(false); const put = (x: Partial<Game>) => setG(v => ({ ...v, ...x })), quiz = g.kind === 'quiz', shown = quiz ? { ...g, asks: cleanAsks(g.asks) } : g;
   const photos = [g.hero, g.thing, g.bad].some(isPhoto), no = lacks(g); const LACK = { title: $t(K + 'l_title', 'Give it a name'), asks: $t(K + 'l_asks', 'Write three questions or more'), answers: $t(K + 'l_answers', 'Each question needs two different answers, and one of them right'), '': '' }[no];
   const slots: [Slot, string][] = quiz ? [['hero', $t(K + 's_hero', 'Who plays')]] : g.kind === 'tap' ? [['thing', $t(K + 's_tap', 'Tap this')], ['bad', $t(K + 's_leave', 'Leave this')]] : [['hero', $t(K + 's_hero', 'Who plays')], ['thing', $t(K + 's_good', 'Good')], ['bad', $t(K + 's_bad', 'Watch out')]]; const now: Slot = slots.some(x => x[0] === slot) ? slot : slots[0][0];

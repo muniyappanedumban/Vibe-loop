@@ -17,13 +17,13 @@ export function CreatorMemory() {
   const ok = text.trim().length >= 5 && (kind === 'worked' || reason.trim().length >= 5);
   return <View style={{ flex: 1 }}><Screen><Header title={$t(K + 'title', 'What worked for me')} sub={$t(K + 'sub', 'Your own notes. Only you see them')} />
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
-      <Card style={{ marginBottom: S.md }}><View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}><Chip label={$t(K + 'worked', 'It worked')} active={kind === 'worked'} onPress={() => setKind('worked')} /><Chip label={$t(K + 'failed', "It didn't work")} active={kind === 'failed'} onPress={() => setKind('failed')} /></View>
+      <Card style={{ marginBottom: S.md }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}><Chip label={$t(K + 'worked', 'It worked')} active={kind === 'worked'} onPress={() => setKind('worked')} /><Chip label={$t(K + 'failed', "It didn't work")} active={kind === 'failed'} onPress={() => setKind('failed')} /></View>
         <Field label={$t(K + 'what', 'What did you try?')} value={text} onChangeText={setText} multiline maxLength={500} />
         <Field label={kind === 'failed' ? $t(K + 'why_not', "Why didn't it work?") : $t(K + 'why', 'Why did it work? (optional)')} value={reason} onChangeText={setReason} multiline maxLength={500} />
         {kind === 'failed' ? <ToggleRow label={$t(K + 'never', 'Warn me if I try it again')} value={never} onChange={setNever} /> : null}
         <Btn small icon="check" title={$t(K + 'save', 'Save')} disabled={!ok || busy} onPress={add} style={{ alignSelf: 'flex-start', marginTop: S.sm }} /></Card>
       {d.items.length ? d.items.map(m => <Card key={m.id} style={{ marginBottom: S.sm }}><Text style={T.small}>{m.kind === 'worked' ? $t(K + 'worked', 'It worked') : $t(K + 'failed', "It didn't work")}{m.neverRepeat ? ` · ${$t(K + 'warns', 'warns me')}` : ''}</Text><Text style={T.body}>{m.text}</Text>{m.reason ? <Text style={T.small}>{m.reason}</Text> : null}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>{sure === m.id ? <><Btn small kind="danger" disabled={busy} title={$t(K + 'delete', 'Delete')} onPress={() => act(async () => { await call('DELETE', `/me/creator-memory/${m.id}`); setD({ items: d.items.filter(x => x.id !== m.id) }); setSure(null); })} /><Btn small kind="ghost" title={$t(K + 'keep', 'Keep')} onPress={() => setSure(null)} /></>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{sure === m.id ? <><Btn small kind="danger" disabled={busy} title={$t(K + 'delete', 'Delete')} onPress={() => act(async () => { await call('DELETE', `/me/creator-memory/${m.id}`); setD({ items: d.items.filter(x => x.id !== m.id) }); setSure(null); })} /><Btn small kind="ghost" title={$t(K + 'keep', 'Keep')} onPress={() => setSure(null)} /></>
           : <Btn small kind="ghost" icon="trash" title={$t(K + 'delete', 'Delete')} onPress={() => setSure(m.id)} />}</View></Card>) : <Text style={T.small}>{$t(K + 'none', 'Nothing here yet.')}</Text>}</>}
   </Screen>{toast}</View>;
 }

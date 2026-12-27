@@ -10,6 +10,9 @@ import { useChat } from './useChat';
 import { PartEnd } from './PartEnd';
 import { CCard, CBtn, CAvatar, CIconBtn, CInput, CRow, ct } from './ui';
 import { CC } from './theme';
+import { useSkyline } from '../theme/skylineHooks';
+import { mainOf } from '../theme/skyline';
+import { LOOP_ROW } from './loopRoom';
 import { ChatIcon, type ChatIconName } from './ChatIcon';
 import { useShown, useVaultView } from './vault';
 import { shownChat } from '../lib/vaultRules';
@@ -26,9 +29,10 @@ export function CallsTop({ navigation }: { navigation: any }) {
   const calOn = [useCatalogOn(itemId(35, 1, 1), 'hush'), useConfig(c => pageOpen(c.cfg as any, 'Calendar'))].every(Boolean);      // the Calendar's own switch (planner M035 "event"), and its page
   const vault = useVaultView(); const convs = useChat(s => s.convs), friends = useChat(s => s.friends); const favs = favourites(convs, vault);      // a vaulted chat never shows while the vault is shut
   const [pick, setPick] = useState<'audio' | 'video' | null>(null); const [q, setQ] = useState('');
+  const sky = useSkyline('hush'), look = sky && mainOf(sky.c).loop ? { fill: mainOf(sky.c).fill, ink: mainOf(sky.c).ink, rest: sky.c.surface2 } : null;
   if (!on) return null;
   const cell = (icon: ChatIconName, word: string, label: string, onPress: () => void, sel = false) => <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: sel }} onPress={onPress}
-    style={{ flex: 1, minHeight: 72, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: sel ? CC.teal : CC.tealSoft }}><ChatIcon name={icon} size={24} color={sel ? '#fff' : CC.teal} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontWeight: '700', fontSize: vfs(13), color: sel ? '#fff' : CC.ink }}>{word}</Text></Pressable>;
+    style={{ flex: 1, minHeight: 72, borderRadius: look ? 26 : 18, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: sel ? look?.fill ?? CC.teal : look?.rest ?? CC.tealSoft }}><ChatIcon name={icon} size={24} color={sel ? look?.ink ?? '#fff' : look ? CC.ink : CC.teal} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontWeight: '700', fontSize: vfs(13), color: sel ? look?.ink ?? '#fff' : CC.ink }}>{word}</Text></Pressable>;
   const start = (m: 'audio' | 'video') => setPick(p => (p === m ? null : m)); const s = q.trim().toLowerCase();
   const list = friends.filter(f => `${f.name} ${f.handle}`.toLowerCase().includes(s) && !convs.some(c => !c.group && c.members?.[0]?.id === f.id && !shownChat(vault, c.id))).slice(0, 40);
   return (
@@ -50,7 +54,7 @@ export function CallsTop({ navigation }: { navigation: any }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {favs.map(c => { const p = c.members[0];
             return <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallsTop.call', 'Call')} ${p.name}`} onPress={() => navigation.navigate('Call', { peer: p, media: 'audio' })} style={{ alignItems: 'center', width: 64 }}>
-              <CAvatar name={p.name ?? '?'} h={p.hue ?? 180} size={44} /><Text style={ct.tiny} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.name}</Text></Pressable>; })}
+              <CAvatar name={p.name ?? '?'} h={p.hue ?? 180} size={look ? LOOP_ROW.face : 44} uri={p.avatar} /><Text style={ct.tiny} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.name}</Text></Pressable>; })}
         </View></> : null}
     </CCard>
   );

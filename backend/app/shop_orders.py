@@ -9,7 +9,7 @@ from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_stock as K
 from .crypto_store import decrypt, encrypt
-from . import cancel_rules as CR, shop_admin as _SA, shop_cook as _CK, shop_slots as _SL
+from . import cancel_rules as CR, shop_admin as _SA, shop_cook as _CK, shop_slots as _SL, shop_money as MO
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 
@@ -99,6 +99,7 @@ def slots(db: Session, s: S.ShopStore, days: int | None = None, way: str = "", l
 def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None, if_missing: str | None = None) -> O:
     """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
+    from . import shop_plan_limits as PLIM
     from .code_desk import given
     from .shop_cases import must_buy
     from .shop_order_times import rules_for
@@ -109,6 +110,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     if any(p["json"].get("limit") for p in parts.values()): raise _reply("limit", "This order is outside the limits of the shop. Please look again", js)
     for sid in sorted(parts):
         _room(db, parts[sid], js)
+        if order_way == "loopvib" and not PLIM.take(db, parts[sid]["store"], "orders"): raise _reply("closed", "The store can't take new orders now", js)
         if order_way == "loopvib" and not repeat_id: _CK.check(db, parts[sid], later_at, js)      # an order that comes every week is known to the store
     if mark is not None and mark != q["seen"]: raise _reply("changed", "A price changed. Please look again", js)
     if not no_return_ok and any(p["noReturn"] for p in js["parts"]): raise _reply("no_return", "Confirm that you know which products have no return", js)
@@ -138,16 +140,19 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         s, qp = pt["store"], quotes[sid]; way = pt["way"]
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
               collect_code=encrypt(_code(6)) if (rl := _CK.rules(rules_for(db, u, s, way), pt, s))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
+        if qp.get("street"): from . import shop_street as _ST; _ST.used(db, u.id, sid, qp["street"]["run"], o.id)
         ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, **({"cancel": cr} if (cr := pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
             db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["name"], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
             from . import shop_flash as _F; _F.sold(db, i.product_id, l["qty"])      # a flash sale counts its pieces down
             from . import fair_queue as _Q; _Q.used(db, u.id, i.product_id)      # and the turn in its waiting room is over
+            from . import shop_bids as _BD; _BD.used(db, u.id, i.product_id, o.id)      # won in live bids
             taken += [(c["productId"], c["variantId"] or "", c["qty"] * l["qty"]) for c in inside] if inside else [(i.product_id, v.id if v else "", l["qty"])]
-        if qp["offer"] and not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == qp["offer"]["id"], or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
-        if qp["offer"] and (ru := db.scalar(select(S.ShopOffer.rule).where(S.ShopOffer.id == qp["offer"]["id"]))) and ru.get("budget") and given(db, [qp["offer"]["id"]]).get(qp["offer"]["id"], 0) > ru["budget"]: raise _reply("changed", "This offer has just ended", js)      # this order is in the sum; the row is locked
-        if qp["offer"] and B.used_up(db, u.id, [x for x in B.offers(db) if x["id"] == qp["offer"]["id"]], but=o.id): raise _reply("changed", "You have already used this offer", js)      # counted again behind the lock of the line above: a second order at the same moment waits there
+    for f in sorted((f["id"] for qp in quotes.values() for f in MO.used_offers(qp))):      # always in one order, so two orders never wait for each other
+        if not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f, or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
+        if (ru := db.scalar(select(S.ShopOffer.rule).where(S.ShopOffer.id == f))) and ru.get("budget") and given(db, [f]).get(f, 0) > ru["budget"]: raise _reply("changed", "This offer has just ended", js)      # this order is in the sum; the row is locked
+        if B.used_up(db, u.id, [x for x in B.offers(db) if x["id"] == f], but=o.id): raise _reply("changed", "You have already used this offer", js)      # counted again behind the lock of the line above: a second order at the same moment waits there
     h = K.key_of(u.id, key)
     try: K.hold(db, u, h, taken, B.setting(db, "holdMin"))
     except HTTPException as e: raise _reply("sold_out", e.detail["message"], js) from None
@@ -182,7 +187,7 @@ def paid(db: Session, order_id: str, pay_order_id: str) -> bool:
         o.pay_state = "back_all"
         for p in ps:
             p.state, p.state_at, p.door_code, p.collect_code = "cancelled", M.now_ms(), None, None
-            if (f := (p.quote or {}).get("offer")): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
+            for f in MO.used_offers(p.quote): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
         B.tell(db, o.buyer_id, "Sold out while you paid", "All of your money goes back.", "ShopOrder", o.id); db.flush(); return False
     o.pay_state = "paid"; _begin(db, o, h); return True
 
@@ -192,7 +197,7 @@ def failed(db: Session, order_id: str) -> None:
     o.pay_state = "failed"; K.free(db, K.key_of(o.buyer_id, o.key))
     for p in parts_of(db, o):
         p.state, p.state_at = "cancelled", M.now_ms()
-        if (f := (p.quote or {}).get("offer")): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
+        for f in MO.used_offers(p.quote): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
     db.flush()
 
 
@@ -212,7 +217,7 @@ def move(db: Session, part_id: str, to: str, by: str, who: str, why: str = "", k
     now = M.now_ms(); p.state, p.state_at, p.answer_by = to, now, None; p.steps = [*(p.steps or []), {"to": to, "at": now, "who": who, "by": by, **({"why": why.strip()[:300]} if why.strip() else {})}]
     if to in ("refused", "cancelled"):
         K.give_back(db, o.id, p.store_id)
-        if (f := (p.quote or {}).get("offer")) and frm == "placed": db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
+        for f in MO.used_offers(p.quote) if frm == "placed" else []: db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
     if to == "delivered":
         for l in db.scalars(select(LN).where(LN.part_id == p.id)): db.execute(update(S.ShopItem).where(S.ShopItem.product_id == l.product_id).values(sold=S.ShopItem.sold + l.qty))
     if to in S.OVER: p.door_code = p.collect_code = None
@@ -420,6 +425,8 @@ def sweep(db: Session) -> dict:
     return n
 
 SWEEPS.append(_CK.sweep)
+from .shop_street import sweep as _street_sweep  # noqa: E402
+SWEEPS.append(_street_sweep)
 def loop(stop) -> None:
     from .db import SessionLocal
     from .shop_needs import sweep as papers

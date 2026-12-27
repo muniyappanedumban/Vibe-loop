@@ -16,7 +16,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["shop-store"]); I, ST, O, P, LN = S.ShopItem, S.ShopStore, S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
 WRITE = write_limit("shop"); KEY = r"^[A-Za-z0-9_-]{8,60}$"; Price = Field(None, ge=1, le=10_000_000_00)
 Service = Literal["quick", "standard", "courier", "collect"]; OrderWay = Literal["loopvib", "outside", "store"]
-CHECKED = ("name", "kind", "address", "pin", "siteUrl", "appUrl"); OWN = ("days", "holidays", "busyMin", "cancelAfterYes", "print", "booking", "quickPins", "quickHours")      # what staff said yes to; the store's own settings
+CHECKED = ("name", "kind", "address", "pin", "siteUrl", "appUrl"); OWN = ("days", "holidays", "busyMin", "cancelAfterYes", "print", "booking", "quickPins", "quickHours", "streetRun")      # what staff said yes to; the store's own settings
 
 def link(url: str | None) -> str | None:
     """The store's own page or app: plain https. Our list of stores is asked when a buyer opens it (shop_links.opens), because a new store isn't open yet here."""
@@ -54,11 +54,12 @@ def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:
     if "quickKm" in d: s.quick_km = d["quickKm"]
     if d.get("selfDelivery") is not None: s.self_delivery = d["selfDelivery"]
     if d.get("settings") is not None:
-        if set(d["settings"]) - {"days", "cancelAfterYes", "busyMin", "holidays", "quickPins", "quickHours"} or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
+        if set(d["settings"]) - {"days", "cancelAfterYes", "busyMin", "holidays", "quickPins", "quickHours", "streetRun"} or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
         n = d["settings"].get("days")
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 30): raise HTTPException(422, "Days to deliver: 1 to 30")
         n = d["settings"].get("busyMin")
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 0 <= n <= 120): raise HTTPException(422, "Busy: 0 to 120 minutes")
+        if not isinstance(d["settings"].get("streetRun", False), bool): raise HTTPException(422, "Yes or no")
         if d["settings"].get("holidays") is not None: B.check_holidays(d["settings"]["holidays"])
         from .shop_zones import check
         check(d["settings"]); s.settings = {**(s.settings or {}), **d["settings"]}
@@ -169,6 +170,8 @@ def put_staff(sid: str, uid: str, b: RoleIn, u: M.User = Depends(WRITE), db: Ses
     if r: r.role = b.role
     else:
         if db.scalar(select(func.count()).select_from(S.ShopStaff).where(S.ShopStaff.store_id == sid)) >= 50: raise HTTPException(409, "At most 50 people")
+        from .shop_plan_limits import take
+        if not take(db, s, "staff"): raise HTTPException(409, "Your plan has no more places for people in the store")
         db.add(S.ShopStaff(store_id=sid, user_id=uid, role=b.role)); B.tell(db, uid, "You work in a store now", s.name, "ShopStoreHome", sid)
     audit(db, u.handle, "shop.staff", f"{sid} {uid} {b.role}"); db.commit(); return {"ok": True}
 @router.delete("/shop/stores/{sid}/staff/{uid}")
@@ -384,6 +387,7 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
     who = None if gone_for(me, b) else {"id": b.id, "name": b.name} if not off else {"id": b.id, "name": b.name.split(" ")[0]}; calls = s.self_delivery or o.call_on_arrival or p.service == "courier"; pl = o.place or {}
     out = {"id": p.id, "orderId": o.id, "number": o.number, "at": p.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "state": p.state, "stateAt": p.state_at, "service": p.service, "answerBy": p.answer_by, "laterAt": o.later_at, "total": p.total or 0, "buyer": who, "town": pl.get("town") or None if p.service != "collect" else None,
            "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "missing": dict((p.quote or {}).get("missing") or {}), "ifMissing": (p.quote or {}).get("ifMissing"), "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
+    if st := (p.quote or {}).get("street"): out["street"] = {"run": st["run"][-4:].upper(), "homes": st["homes"]}      # what is brought in one trip
     if B.on(db, me, "shopCancelAsk", s) and (v := OR.asked(db, p.id)): out["cancelAsk"] = OR.ask_json(v)
     if full:
         from .shop_order_times import for_store
