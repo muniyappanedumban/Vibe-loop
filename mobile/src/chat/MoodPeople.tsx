@@ -1,6 +1,6 @@
 // The people whose Moods I can see, one small row each: the ring has a part for every Mood (new ones in colour, opened ones grey), then the name, what the
 // newest one is, when, and a small picture of it. Both looks of the Moods page draw this (UpdatesSimple, Vibes), so there is one list.
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { t as $t } from '../lib/config';
@@ -13,8 +13,8 @@ import { inkOn } from '../lib/contrast';
 import { moodRows, withOpened, type MoodRow } from './inbox';
 import { useMoodsOpened } from './moodsOpened';
 import { left } from '../lib/moodView';
-import { chat, type CUser, type Status } from './useChat';
-import { CAvatar, CIconBtn, ct, when } from './ui';
+import { chat, useChat, type CUser, type Status } from './useChat';
+import { CAvatar, CBtn, CIconBtn, ct, when } from './ui';
 
 const K = 'app.chat.MoodPeople.';
 /** `n` parts round the face; the first `seen` of them are grey. */
@@ -60,7 +60,8 @@ function PersonRow({ r, onOpen }: { r: MoodRow<Status>; onOpen: (s: Status) => v
 }
 /** Everybody else: first who has something new, then who I have already seen. */
 export function MoodPeople({ list, me, onOpen }: { list: readonly Status[]; me?: string | null; onOpen: (s: Status) => void }) {
-  const opened = useMoodsOpened(s => s.ids); const rows = moodRows(withOpened(list, opened, me), me), fresh = rows.filter(r => r.fresh), old = rows.filter(r => !r.fresh);
+  const opened = useMoodsOpened(s => s.ids); const all = useChat(s => s.statuses.length); const [more, setMore] = useState(true); const [busy, setBusy] = useState(false);   // the server gives 100 at a time: a page of older ones on a tap
+  const older = () => { if (busy) return; setBusy(true); chat.loadOlderStatuses().then(n => setMore(n >= 100)).catch(() => {}).finally(() => setBusy(false)); }; const rows = moodRows(withOpened(list, opened, me), me), fresh = rows.filter(r => r.fresh), old = rows.filter(r => !r.fresh);
   const part = (t: string, l: MoodRow<Status>[]) => l.length ? <><Text style={[ct.tiny, { marginTop: S.md, marginBottom: S.xs }]} accessibilityRole="header">{t}</Text>{l.map(r => <PersonRow key={r.id} r={r} onOpen={onOpen} />)}</> : null;
-  return <>{part($t(K + 'new', 'New'), fresh)}{part($t(K + 'seen', 'Seen'), old)}</>;
+  return <>{part($t(K + 'new', 'New'), fresh)}{part($t(K + 'seen', 'Seen'), old)}{all >= 100 && more ? <CBtn small kind="ghost" title={busy ? '…' : $t(K + 'older', 'Older Moods')} disabled={busy} style={{ alignSelf: 'center', marginTop: S.sm }} onPress={older} /> : null}</>;
 }
