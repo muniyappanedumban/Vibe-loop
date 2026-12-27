@@ -6625,5 +6625,8 @@
   "shopOfferMore": {
     "name": "Offers in steps, free pieces",
     "line": "A store's offer can give more from a higher order value, or a piece free: buy 2, get 1."
-  }
+  },
+  "phonePermissions": {"name": "Phone permissions page", "line": "One page in Control Room shows what the phone lets LoopVib use (camera, microphone, notifications, location, photos, contacts), why each is used, and the way to the phone's settings. It only reads; nothing is asked."},
+  "brandVoice": {"name": "Voice of the brand", "line": "The brand kit keeps a tone and words the brand never uses; the writing helper follows them and says when one of those words slipped into its text."},
+  "lookVersions": {"name": "Versions of a website's look", "line": "Staff keep drafts of a website's look, set one live, go back to an earlier one, and see who changed what and when."}
 }
