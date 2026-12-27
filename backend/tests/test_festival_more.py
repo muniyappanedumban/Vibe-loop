@@ -161,7 +161,7 @@ def test_raji_says_one_line_and_pages_move_only_when_on(client, riya, monkeypatc
     assert client.put("/me/festivals", headers=riya, json={"raji": None}).json()["now"]["raji"]
 
 def test_raji_writes_with_the_festival_as_a_fact(client, riya, monkeypatch):
-    _state("KL"); _save(dates=[{"id": "onam", "date": "2027-09-12", "states": [], "by": "a", "by2": "b", "at": 1, "source": "x"}]); _on(monkeypatch, "festivalMaker"); _at(monkeypatch, "2027-09-01" + NINE)
+    _state("KL"); _save(dates=[{"id": "onam", "date": "2027-09-12", "states": [], "by": "a", "by2": "b", "at": 1, "source": "x"}]); _on(monkeypatch, "festivalMaker", "rji", "rjiChat"); _at(monkeypatch, "2027-09-01" + NINE)
     from app import rji_ai, rji_content; seen = []; monkeypatch.setattr(rji_ai, "gate", lambda *a, **k: {"tier": "free"}); monkeypatch.setattr(rji_content, "_lang_for", lambda *a: "en")
     monkeypatch.setattr(rji_content, "draft", lambda db, u, tier, kind, idea, lang, how="": seen.append((kind, idea, how)) or {"text": "x", "source": "rules", "model": None}); do = lambda k, i="onam", **b: client.post("/me/festivals/make", headers=riya, json={"id": i, "kind": k, **b})      # noqa: E731
     assert "Onam" in do("post", about="my shop is open").json()["text"] and "12 September" in seen[0][1] and "Kerala" in seen[0][1] and "my shop is open" in seen[0][1]
@@ -171,7 +171,7 @@ def test_raji_writes_with_the_festival_as_a_fact(client, riya, monkeypatch):
     with SessionLocal() as db: assert not db.scalar(select(M.Post).where(M.Post.text.like("%Happy Onam%")))
 
 def test_drafts_in_another_language_use_only_an_approved_greeting(client, riya, monkeypatch):
-    _state("TN"); _save(); _on(monkeypatch, "festivalMaker"); _at(monkeypatch, "2027-01-10" + NINE); from app import rji_ai, rji_content; ideas = []; said = {"source": "model", "text": "Vanakkam"}; ta = F.book()["by"]["pongal"]["greet"]["ta"]; en = F.book()["by"]["pongal"]["greet"]["en"]
+    _state("TN"); _save(); _on(monkeypatch, "festivalMaker", "rji", "rjiChat"); _at(monkeypatch, "2027-01-10" + NINE); from app import rji_ai, rji_content; ideas = []; said = {"source": "model", "text": "Vanakkam"}; ta = F.book()["by"]["pongal"]["greet"]["ta"]; en = F.book()["by"]["pongal"]["greet"]["en"]
     monkeypatch.setattr(rji_ai, "gate", lambda *a, **k: {"tier": "free"}); monkeypatch.setattr(rji_content, "draft", lambda db, u, tier, kind, idea, lang, how="": ideas.append(idea) or {"model": None, **said}); do = lambda k="post": client.post("/me/festivals/make", headers=riya, json={"id": "pongal", "kind": k, "lang": "ta"}).json()      # noqa: E731
     r = do(); assert r["lang"] == "ta" and r["left"] == "greeting" and r["aiMade"] and ta not in ideas[-1] and en not in ideas[-1] and "no greeting" in ideas[-1] and "nobody has approved" in r["note"]
     said["source"] = "rules"; r = do("carousel"); assert r["lang"] == "en" and r["left"] == "lang" and en in r["text"] and "this is English" in r["note"]
@@ -187,7 +187,7 @@ def test_checks_have_the_one_shape(client, admin, monkeypatch):
     assert not next(x for x in client.get("/admin/festivals/checks?id=eid-al-fitr", headers=admin).json()["checks"] if x["key"] == "day")["ok"]
 
 def test_a_long_talk_comes_in_parts_and_makes_nothing_up(client, riya, monkeypatch):
-    _state("TN"); _save(); _on(monkeypatch, "festivalMaker"); _at(monkeypatch, "2027-01-10" + NINE); from app import rji_ai, rji_content; how_ = []; ideas = []; said = {"source": "rules", "text": "x"}
+    _state("TN"); _save(); _on(monkeypatch, "festivalMaker", "rji", "rjiChat"); _at(monkeypatch, "2027-01-10" + NINE); from app import rji_ai, rji_content; how_ = []; ideas = []; said = {"source": "rules", "text": "x"}
     monkeypatch.setattr(rji_ai, "gate", lambda *a, **k: {"tier": "free"}); monkeypatch.setattr(rji_content, "_lang_for", lambda db, u, t, lang: lang or "en"); monkeypatch.setattr(rji_content, "draft", lambda db, u, tier, kind, idea, lang, how="": (how_.append(how), ideas.append(idea)) and {"model": None, **said})
     do = lambda **b: client.post("/me/festivals/make", headers=riya, json={"id": "pongal", "kind": "long", **b})      # noqa: E731
     r = [do(seconds=600, part=n).json() for n in range(1, 6)]; assert all(x["parts"] == 5 and x["part"] == i + 1 and x["seconds"] == 120 for i, x in enumerate(r)) and F.book()["by"]["pongal"]["greet"]["en"] in r[0]["text"] and r[4]["text"].endswith("below.") and all("[" in x["text"] for x in r) and "greet, say" in how_[0] and "Do not greet again" in how_[2] and "friendly question" in how_[4]
