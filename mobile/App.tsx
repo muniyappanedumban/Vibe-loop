@@ -408,6 +408,9 @@ export default function App() {
   const desk = useDesk();   // owner 15 Dec: on a wide browser pages opened on top keep the left rail (webDesk, OFF)
   const col = webCol(Platform.OS, useWindowDimensions().width, desk);   // owner 20 Dec: wide browser without the rail, one centred column for header, page and tab bar
   const [ready, setReady] = useState(false); const [drawn, setDrawn] = useState(false);      // drawn: the first page stands, the start picture may go
+  // later (vibeloop13, 28 Dec): the helpers that are not part of the first picture mount a moment after it stands, so the first screen asks the server only for what it shows
+  const [later, setLater] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLater(true), drawn ? 900 : 6000); return () => clearTimeout(t); }, [drawn]);
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
   useEffect(() => () => linkSub.current?.remove(), []);
@@ -487,31 +490,32 @@ export default function App() {
         <RajiDot navRef={navRef} />
       </NavigationContainer>
       <WebExtras />
-      <TourNow />
+      {later ? <TourNow /> : null}
       </AppErrorBoundary>
       <ConsentGate />
-      <LocationConsentHost />
-      <SnapShotHost />
-      <AdsAboutHost />
-      <WellbeingNudge />
+      {later ? <LocationConsentHost /> : null}
+      {later ? <SnapShotHost /> : null}
+      {later ? <AdsAboutHost /> : null}
+      {later ? <WellbeingNudge /> : null}
       <PlayerHost />
-      <KindNudge /><LowBatteryHost /><LightSignalHost /><PictureWordsHost /><HomeWidgetHost /><ButtonTipHost />
+      {later ? <><KindNudge /><LowBatteryHost /><LightSignalHost /><PictureWordsHost /><HomeWidgetHost /><ButtonTipHost /></> : null}
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
-      <AnnouncementHost />
-      <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><WalkHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
-      <InAppHost />
+      {later ? <AnnouncementHost /> : null}
+      <KeyHost />
+      {later ? <><LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><WalkHost navRef={navRef} /><RingHost navRef={navRef} /></> : null}
+      {later ? <InAppHost /> : null}
       <LinkSheetHost />
       <FlashHost />
       <LeaveDialog />
       <DialogHost hush={chatRoot} />
-      <PromoInterstitial />
+      {later ? <PromoInterstitial /> : null}
       <StepUpHost />
-      <AskQuality />
+      {later ? <AskQuality /> : null}
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
-      <SlowNetworkPill />
-      <UpdateNote />
-      <MaintenanceSoon navigate={r => { try { (navRef as any).navigate(r); } catch {} }} />
-      <PartyWindow />
+      {later ? <SlowNetworkPill /> : null}
+      {later ? <UpdateNote /> : null}
+      {later ? <MaintenanceSoon navigate={r => { try { (navRef as any).navigate(r); } catch {} }} /> : null}
+      {later ? <PartyWindow /> : null}
       <CallHost nav={navRef} />
       <GateOverlay />
       <PrivacyCover />
