@@ -71,7 +71,8 @@ class RuleIn(BaseModel):
     id: str | None = Field(default=None, max_length=40); kind: Literal["dm", "comment", "lead", "ticket"] = "dm"; mode: Literal["suggest", "approve", "auto"] = "approve"
     when: Literal["always", "away", "keywords"] = "always"; keywords: list[str] = Field(default_factory=list, max_length=20)
     hours: dict | None = None; text: str = Field(default="", max_length=600); on: bool = True
-    then: Literal["reply", "remind", "notify"] = "reply"; inMin: int = Field(default=60, ge=5, le=10080)      # remind: a reminder to myself after inMin minutes; notify: one notice. Neither sends anything to anybody
+    then: Literal["reply", "remind", "notify"] = "reply"; inMin: int = Field(default=60, ge=5, le=10080)
+    toChat: bool = False      # comment rules only, features.rajiCommentToChat: the answer also goes to the commenter's chat with a link to the post (vibeloop10, 28 Dec)      # remind: a reminder to myself after inMin minutes; notify: one notice. Neither sends anything to anybody
 
 def rules_of(db: Session, uid: str) -> list: return _items(db, f"rules:{uid}")
 
@@ -158,6 +159,28 @@ META["rjiBusinessFacts"] = ("rji", "vibeloop10", "medium", ["rji"])
 
 BASE["features"].setdefault("rajiTicketRules", False)      # a rule that reminds or tells a shop owner when a buyer asks for a refund (vibeloop10, 22 Dec)
 META["rajiTicketRules"] = ("rji", "vibeloop10", "low", ["rji"])
+
+BASE["features"].setdefault("rajiCommentToChat", False)      # a comment that matches a keyword rule also gets a private answer with a link to the post in the commenter's chat (vibeloop10, 28 Dec)
+META["rajiCommentToChat"] = ("rji", "vibeloop10", "medium", ["rji", "rjiSocial"])
+
+def _chat_after_comment(db: Session, owner: M.User, rule: dict, p: M.Post, cm: M.Comment | None, text: str, lang: str | None) -> str | None:
+    """After RAJI answered under a comment: the same answer, with a link to the post, in the commenter's chat, the way the big apps do it.
+    Only when the rule asks for it (toChat) and the owner has features.rajiCommentToChat; never to the owner's own comment, never over a block,
+    never past the commenter's "nobody can message me", once per post and person. A failure is logged and changes nothing: the comment reply stands."""
+    try:
+        from .realtime import feature
+        if not rule.get("toChat") or feature(db, owner, "rajiCommentToChat") is not True or not cm or not cm.by or cm.by == owner.id: return None
+        t = db.get(M.User, cm.by)
+        if not t or t.suspended or db.get(M.KV, (NS, f"chatted:{owner.id}:{p.id}:{t.id}")) is not None: return None
+        from .routes_chat import add_message, one_to_one_ok, open_dm, publish_msg
+        from .public_site import site_base
+        one_to_one_ok(db, owner, t.id)
+        conv = open_dm(db, owner, t)
+        if _private_chat(db, owner.id, conv.id): return None
+        with db.begin_nested(): m = add_message(db, conv, owner, "text", f"{text}\n{site_base()}/p/{p.id}", meta={"auto": "rji", "lang": lang, "post": p.id})
+        kv_put(db, NS, f"chatted:{owner.id}:{p.id}:{t.id}", {"at": M.now_ms()}); db.commit(); publish_msg(db, conv, m); return m.id
+    except Exception:
+        log.exception("rji comment-to-chat failed"); return None
 
 def on_ticket(db: Session, o: M.Order, code: str) -> None:
     """A buyer asked for a refund on a shop owner's order: the owner's matching rule reminds or tells them. Nothing is sent to the buyer. The caller commits."""
@@ -317,9 +340,10 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
         with db.begin_nested(): r = add_message(db, place, owner, "text", text, meta={"auto": "rji", "lang": lang})
         audit(db, owner.handle, "rji.act", f"autoReply dm {place.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, place.id, n.get("from"), "sent"); db.commit(); publish_msg(db, place, r); return
     if alone:
-        _comment_as(db, owner, place, cm, text); audit(db, owner.handle, "rji.act", f"comments {place.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, place.id, n.get("from"), "sent"); db.commit(); return
+        _comment_as(db, owner, place, cm, text); audit(db, owner.handle, "rji.act", f"comments {place.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, place.id, n.get("from"), "sent"); db.commit()
+        _chat_after_comment(db, owner, rule, place, cm, text, lang); return
     where = {"kind": "dm", "convId": place.id, "msgId": n.get("msgId")} if dm else {"kind": "comment", "postId": place.id, "commentId": cm.id}
-    _queue(db, owner, {**where, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, place.id, n.get("from"), "draft")
+    _queue(db, owner, {**where, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"], "ruleId": rule.get("id")}); _ran(db, owner, rule, place.id, n.get("from"), "draft")
 
 def _alone(db: Session, owner: M.User, g: dict, rule: dict, place, dm: bool) -> bool:
     """May it go out without a tap? A reply accepts a message request: only the person's own tap may do that, so a stranger's message waits in the inbox."""
@@ -435,8 +459,11 @@ def send(iid: str, b: SendIn | None = None, u: M.User = Depends(current_user), d
     else:
         p = db.get(M.Post, it["postId"])
         if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
-        r = _comment_as(db, u, p, db.get(M.Comment, it["commentId"]) if it.get("commentId") else None, it["draft"])
+        cm = db.get(M.Comment, it["commentId"]) if it.get("commentId") else None
+        r = _comment_as(db, u, p, cm, it["draft"])
         it["status"], it["sentId"] = "sent", r.id; row.value = {"items": items}; db.commit()
+        rule = next((x for x in rules_of(db, u.id) if x.get("id") == it.get("ruleId")), None) or next((x for x in rules_of(db, u.id) if x.get("kind") == "comment" and x.get("toChat")), None)
+        if rule: it["chatId"] = _chat_after_comment(db, u, rule, p, cm, it["draft"], it.get("lang")); row.value = {"items": items}; db.commit()
     audit(db, u.handle, "rji.inbox.send", f"{it['kind']} {it['id']} tier={g['tier']}"); return it
 
 @router.delete("/rji/inbox/{iid}")
