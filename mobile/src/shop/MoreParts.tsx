@@ -123,7 +123,7 @@ export function StoreOwnerMore({ id, show }: { id: string; show: Show }) {
 export function MakersCorner({ navigation }: { navigation: any }) {
   const on = useSwitch('makerCorner'); const r = useGet<{ items: { id: string; name: string; town: string | null; craft: string }[] }>(on, '/shop/makers'); const [all, setAll] = useState(false);
   if (!on || !r.v?.items.length) return null; const l = r.v.items;
-  return <Section title={$t(K + 'maker', 'Handmade corner')}><Card>{(all ? l : l.slice(0, 4)).map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.craft, s.town].filter(Boolean).join(', ')} onPress={() => navigation.navigate('ShopStore', { id: s.id })} />)}
+  return <Section title={$t(K + 'maker', 'Handmade corner')}><Card>{(all ? l : l.slice(0, 4)).map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.craft, s.town].filter(Boolean).join(', ')} onPress={() => navigation.navigate('ShopStorePage', { id: s.id })} />)}
     {l.length > 4 && !all ? <Chip label={$t(K + 'see_all_n', 'See all {n}').replace('{n}', String(l.length))} onPress={() => setAll(true)} /> : null}</Card></Section>;
 }
 

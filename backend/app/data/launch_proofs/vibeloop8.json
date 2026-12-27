@@ -65,7 +65,7 @@
   "lookDensity": {"app": ["uxLane1.test.ts"], "seen": ""},
   "loopPaths": {"server": ["test_old_wishes.py"], "seen": ""},
   "maintenanceHeadsUp": {"server": ["test_ux_lane2.py"], "seen": ""},
-  "makerCorner": {"server": ["test_vl8_doors.py"], "also": ["test_vl8_parts.py"], "seen": ""},
+  "makerCorner": {"server": ["test_vl8_doors.py"], "also": ["test_vl8_parts.py"], "seen": "the list and See all at 390 in a browser on a local copy, 27 Dec; opening a store from it was repaired after that"},
   "marketingPlans": {"server": ["test_marketing_plans.py"], "seen": ""},
   "meetingPages": {"server": ["test_meetings.py"], "app": ["meetings.test.ts"], "seen": ""},
   "moduleRules": {"server": ["test_module_rules.py"], "seen": ""},

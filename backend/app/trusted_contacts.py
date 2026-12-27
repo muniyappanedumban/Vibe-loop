@@ -36,6 +36,9 @@ def _put(db, ns, key, value):
 
 
 def mutual(db, a: str, b: str) -> bool:
+    """Both said yes to each other: friends (whom the page offers), or each follows the other."""
+    from .v2common import are_friends
+    if are_friends(db, a, b): return True
     got = set(db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "follow", ((M.Edge.user_id == a) & (M.Edge.target == b)) | ((M.Edge.user_id == b) & (M.Edge.target == a)))).all())
     return (a, b) in got and (b, a) in got
 
@@ -61,8 +64,9 @@ class IdsIn(BaseModel):
 @router.put("/me/trusted-contacts")
 def set_mine(b: IdsIn, db: Session = Depends(get_db), u=Depends(current_user)):
     _on(db, u); ids = list(dict.fromkeys(i for i in b.ids if i != u.id))
-    bad = [i for i in ids if not mutual(db, u.id, i)]
-    if bad: raise HTTPException(400, "Trusted contacts must be people you follow who follow you back")
+    had = _kv(db, "trusted", u.id, {"ids": []})[1].get("ids") or []
+    bad = [i for i in ids if i not in had and not mutual(db, u.id, i)]      # somebody chosen before who isn't a friend any more doesn't stop the others from being saved
+    if bad: raise HTTPException(400, "A trusted contact must be your friend, or follow you as you follow them")
     _put(db, "trusted", u.id, {"ids": ids, "at": int(time.time() * 1000)}); db.commit(); return mine(db, u)
 
 
