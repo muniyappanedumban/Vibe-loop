@@ -8,6 +8,7 @@
 import { ownLabel, ownOrTranslated } from './ownLook';
 export const LEXICON: Record<string, string> = {
   "Account activity": "Footprint",
+  "Home services": "Home Helper",      // owner 28 Dec (LV-G21): the own name of the part
   "Account standing": "Standing",
   "Ad preferences": "Adwise",
   "Ads Manager": "Adforge",
