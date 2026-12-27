@@ -5,7 +5,7 @@
   GET /me/rings                                              what rings for me now; the app asks when it opens
   POST /me/rings/{rid}/quiet                                 Not now: only my phones
 
-what: "order" (a store), "job" (a driver) or "lift" (a driver; features.liftRing under lift, OFF, without the shop). Nothing of the order leaves with the push: no name, no address, no amount; the app fetches the rest after it is opened. Quiet hours, the notification
+what: "order" (a store), "job" (a driver), "lift" (a driver; features.liftRing under lift, OFF, without the shop) or "call" (a 1:1 call to a phone that is away: calls.py; features.callRinging under calls, OFF, and the person's own switch). Nothing of the order leaves with the push: no name, no address, no amount; the app fetches the rest after it is opened. Quiet hours, the notification
 switches and a pause of the person hold (push._gate): then it doesn't ring. Android: plugins/withOrderRing (full screen when the person allowed it, else a loud notice that repeats its sound).
 iPhone: a loud notice with a long tone, sent again every half minute until the end. A phone with an older app gets one usual notice."""
 from fastapi import APIRouter, Depends
@@ -21,10 +21,13 @@ from .security import current_user
 
 BASE["features"].setdefault("shopRing", False); META.setdefault("shopRing", ("glow", "vibeloop6", "normal", ["shop"]))
 router = APIRouter(tags=["ring"])
-NS, WHAT, LONGEST, AGAIN = "ring", {"order": "store_order", "job": "driver_job", "lift": "driver_job"}, 900, 30_000      # what -> the kind of the push
+NS, WHAT, LONGEST, AGAIN = "ring", {"order": "store_order", "job": "driver_job", "lift": "driver_job", "call": "call_invite"}, 900, 30_000      # what -> the kind of the push
 
 BASE["features"].setdefault("liftRing", False); META.setdefault("liftRing", ("core", "vibeloop6", "normal", ["lift"]))
 def on(db: Session, u: M.User | None, what: str = "job") -> bool:
+    if what == "call":
+        from .call_parts import on as part
+        return u is not None and part(db, u, "callRinging")
     from .realtime import feature
     a, b = ("lift", "liftRing") if what == "lift" else ("shop", "shopRing"); return feature(db, u, a) is True and feature(db, u, b) is True
 
@@ -32,22 +35,23 @@ def _rows(db: Session, rid: str): return db.scalars(select(M.KV).where(M.KV.ns =
 def _data(rid: str, v: dict) -> dict: return {"kind": WHAT[v["what"]], "route": v["route"], "params": v["params"], "ringId": rid, "ringSecs": max(1, (v["until"] - M.now_ms()) // 1000)}
 def view(rid: str, v: dict) -> dict: return {"id": rid, "what": v["what"], "route": v["route"], "params": v["params"], "until": v["until"]}
 
-def start(db: Session, rid: str, uids: list[str], what: str, route: str, params: dict, seconds: int) -> int:
-    """How many people are rung. The same ring again: nobody is rung twice. The caller commits; closed stores and quiet stores are the caller's question."""
+def start(db: Session, rid: str, uids: list[str], what: str, route: str, params: dict, seconds: int, words: tuple[str, str] = ("LoopVib", "")) -> int:
+    """How many people are rung. The same ring again: nobody is rung twice. The caller commits; closed stores and quiet stores are the caller's question.
+    words: the usual notice of a phone that can't ring; never kept here."""
     from .session_end import after_commit
     if what not in WHAT or ":" in rid: raise ValueError("what or rid")
     now = M.now_ms(); n = 0
     for uid in dict.fromkeys(uids[:200]):
         if not on(db, db.get(M.User, uid), what) or db.get(M.KV, (NS, f"{uid}:{rid}")): continue
         v = {"what": what, "route": route, "params": params, "at": now, "sent": now, "until": now + min(max(seconds, 5), LONGEST) * 1000}
-        db.add(M.KV(ns=NS, key=f"{uid}:{rid}", value=v)); after_commit(db, _go, uid, rid, v); n += 1
+        db.add(M.KV(ns=NS, key=f"{uid}:{rid}", value=v)); after_commit(db, _go, uid, rid, v, False, words); n += 1
     return n
 
-def _go(uid: str, rid: str, v: dict, again: bool = False):
+def _go(uid: str, rid: str, v: dict, again: bool = False, words: tuple[str, str] = ("LoopVib", "")):
     from . import push
     from .realtime import publish
     if not again: publish([uid], {"type": "ring.start", "ring": view(rid, v)})
-    push.queue(uid, WHAT[v["what"]], "LoopVib", "", {**_data(rid, v), **({"ringAgain": True} if again else {})})
+    push.queue(uid, WHAT[v["what"]], words[0], words[1] or ("Incoming call" if v["what"] == "call" else ""), {**_data(rid, v), **({"ringAgain": True} if again else {})})
 
 def _over(uids: list[str], rid: str):
     from . import push

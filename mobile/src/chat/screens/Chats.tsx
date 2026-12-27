@@ -92,6 +92,7 @@ import { mentionAbove } from '../../lib/mentionJump';
 import { forEach, outcome, stillThere, toggle } from '../../lib/multiSelect';
 import { TheirSnapScore } from '../SnapScore';
 import { FarRow, RowPlace, StillRow } from '../FarRow';
+import { useRoomFoot } from '../../lib/rajiSide';
 import { retry as retrySend, useOutbox } from '../../lib/outbox';
 import { currentUploadMax } from '../../lib/uploads';
 import { sizeLabel } from '../../lib/uploadLoop';
@@ -242,7 +243,9 @@ export function SignInNeeded({ navigation }: any) {
 const FOLDERS = [['all', 'All'], ['unread', 'Unread'], ['pinnedf', 'Pinned'], ['mutedf', 'Muted'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
 const noteRing = () => faceR(48) + (faceR(48) > 4 ? 4.5 : 0);   // the note picture's own corner plus the ring around it, so it fits in every design
 export function ChatList(props: any) {
-  if (useDesk()) return <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} New={NewChat} />;   // owner 15 Dec: desktop-chat layout on a wide browser (webDesk, OFF)
+  const desk = useDesk(), open = useRef<any>(null);
+  useEffect(() => { const p = open.current; if (desk || !p) return; open.current = null; if (props.navigation.isFocused?.() !== false) props.navigation.navigate(p.name, p.params); }, [desk]);      // the window became narrow: the open chat stays open, as a page
+  if (desk) return <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} New={NewChat} onPane={p => { open.current = p; }} />;   // owner 15 Dec: desktop-chat layout on a wide browser (webDesk, OFF)
   return <ChatListInner {...props} />;
 }
 function ChatListInner(props: any) {
@@ -424,7 +427,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const trayAcct = useSession(x => x.activeId) ?? ''; useEffect(() => { let live = true; loadHidden(trayAcct).then(h => { if (live) setTrayHidden(h); }); return () => { live = false; }; }, [trayAcct]);
   const secOn = (k: string) => sectionOn(k, { grid: gridOn, picked: trayPick, hidden: trayHidden });
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const night = useNight(); const [sheet, setSheet] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null); const [hist, setHist] = useState<string | null>(null); const infoOn = useConfig(x => (x.cfg.features as any).messageInfo === true && x.cfg.features.readReceipts !== false); const [infoId, setInfoId] = useState<string | null>(null); const infoOf = infoId ? msgs.find(x => x.id === infoId && !x.deleted) : undefined; const histOf = hist ? msgs.find(x => x.id === hist) : undefined;
-  const [compH, setCompH] = useState(0); const { toast, show } = useCToast(compH || undefined); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');   // owner 13 Dec: notices sit above the composer
+  const [compH, setCompH] = useState(0); useEffect(() => { useRoomFoot.setState({ foot: compH }); return () => useRoomFoot.setState({ foot: 0 }); }, [compH]); const { toast, show } = useCToast(compH || undefined); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');   // owner 13 Dec: notices sit above the composer
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const billsOn = useSwitch('transactions'), photoCol = useSwitch('photoColours'); const sealedMediaOn = useFlag('e2eeMedia'); const groupCallsOn = useFlag('groupCalls'); const threadsOn = useConfig(x => (x.cfg.features as any).groupThreads === true); /* R164 (OFF) */ const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
   const skySt = useSkyline('hush'); const skyRoom = !!skySt; const leanRoom = [useFeature('lookCompact'), isSimple()].some(Boolean); const roomGlass = skySt?.glass ? skySt : null;   // Skyline: at 360 four round buttons squeezed the name, so search moves into the chat menu
   const callTypes = useDefaults()?.hush?.callTypes; const audioOk = !Array.isArray(callTypes) || callTypes.includes('audio'); const videoOk = !Array.isArray(callTypes) || callTypes.includes('video');
@@ -827,7 +830,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
         {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} />{sealedOn ? null : <PollPics options={pollO.split(',').map(x => x.trim()).filter(Boolean)} pics={pollPics} onChange={setPollPics} onError={m => show(m, true)} />}<QuizPick options={pollO.split(',').map(x => x.trim()).filter(Boolean)} right={quizRight} why={quizWhy} onRight={setQuizRight} onWhy={setQuizWhy} /></View>) : null}
         {wayAsk && wayOn ? <PlaceAsk one={!!cards.placeDrop} send={sendCard} show={show} onClose={() => setWayAsk(false)} /> : null}
-        {thingAsk && thingsOn && !sealed ? <ThingsPick cid={id} show={show} onClose={() => setThingAsk(false)} /> : null}
+        {thingAsk && thingsOn && !sealed && !sealedOn ? <ThingsPick cid={id} show={show} onClose={() => setThingAsk(false)} /> : null}
         {liveAsk && liveHere && !v3 ? <LiveAsk coded={sealed} cid={id} show={show} onClose={() => setLiveAsk(false)} /> : null}
         {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {tableOpen && upiOn && !sealed && c.group ? <DishTable cid={id} members={c.members} show={show} onClose={() => setTableOpen(false)} /> : null}
@@ -869,9 +872,9 @@ function ChatRoomScreen({ navigation, route }: any) {
             {listenOn && !c.request ? <CChip icon="speaker" label={$t("app.chat.MoreChat.together", "Listen together")} active={songAsk} onPress={() => setSongAsk(!songAsk)} /> : null}
             {songAsk && listenOn ? <View style={{ width: '100%' }}><ListenStart c={c} show={show} onClose={() => { setSongAsk(false); setAttach(false); }} /></View> : null}
             {boardOn && !c.request ? <CChip icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => { setAttach(false); navigation.navigate('SharedBoard', { convId: id }); }} /> : null}
-            {wayOn ? <CChip icon="pin" label={$t("app.chat.PlaceAsk.title", "Send a place or a way")} onPress={() => { setAttach(false); setWayAsk(true); }} /> : null}
-            {thingsOn && !sealed && !toApp ? <CChip icon="share" label={$t("app.chat.Things.title", "Send something of mine")} onPress={() => { setAttach(false); setThingAsk(true); }} /> : null}
-            {billOn && !toApp ? <CChip icon="board" label={$t("app.chat.Things.bill", "Send a bill")} onPress={() => { setAttach(false); navigation.navigate('Transactions'); }} /> : null}
+            {wayOn && !sealedOn ? <CChip icon="pin" label={$t("app.chat.PlaceAsk.title", "Send a place or a way")} onPress={() => { setAttach(false); setWayAsk(true); }} /> : null}
+            {thingsOn && !sealed && !sealedOn && !toApp ? <CChip icon="share" label={$t("app.chat.Things.title", "Send something of mine")} onPress={() => { setAttach(false); setThingAsk(true); }} /> : null}
+            {billOn && !toApp ? <CChip icon="copy" label={$t("app.chat.Things.bill", "Send a bill")} onPress={() => { setAttach(false); navigation.navigate('Transactions'); }} /> : null}
             {!c.request && !toApp ? <GoChips people={c.members.length + 1} one={!c.group && c.members.length === 1 ? c.title : null} close={() => setAttach(false)} /> : null}
             {liveHere && !v3 ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
             {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}

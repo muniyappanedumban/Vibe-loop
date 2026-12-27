@@ -69,10 +69,24 @@ function States() {
     <p className="fine">Festivals only few states share come first. Days can differ from place to place.</p></div>;
 }
 
-export const DEMOS = ['glow', 'hush', 'hangout', 'passport', 'vibe-studio', 'festcraft'];
+/** Pages of our own app, photographed with nothing filled in: no sample people, no prices. New ones: see landing/scripts/app-pages.md. */
+export const PAGES: Record<string, [title: string, lead: string, pages: [file: string, name: string, alt: string][]]> = {
+  shop: ['Look inside the shop.', 'Food, print, parcels, a visit: one door for each.', [['shop-home', 'Start', 'The start page of the shop with a search and coloured doors: food near me, collect near me, gift cards, print, parcels and more']]],
+  lift: ['Ask for a seat.', 'Where from, where to, how many. Then see who goes your way.', [['lift-find', 'Find a lift', 'The page to find a lift: from, to and the number of seats'], ['lift-go', 'Every way to go', 'The page with every way to go: lifts, stores, my lifts and parcels, drive with LoopVib']]],
+  travel: ['Everything around the trip.', 'Pick what you need: a map, petrol, food, a hospital, a place to stay the night.', [['travel-home', 'Start', 'The start page of Travel with a search and doors for map, petrol, hospital and pharmacy, food, tourist spots and more']]],
+};
+function Phone({ pages }: { pages: [string, string, string][] }) {
+  const [at, setAt] = useState(0), [file, , alt] = pages[at];
+  return <div className="rphone"><div className="rphone__case"><img src={`/screens/ring/${file}.webp`} alt={alt} loading="lazy" width="390" height="844" /></div>
+    {pages.length > 1 ? <div className="rphone__tabs" role="group" aria-label="Choose a page">{pages.map(([f, name], i) => <button key={f} type="button" className={i === at ? 'btn btn--prism' : 'btn'} aria-pressed={i === at} onClick={() => setAt(i)}>{name}</button>)}</div> : null}</div>;
+}
+
+export const DEMOS = ['glow', 'hush', 'hangout', 'passport', 'vibe-studio', 'festcraft', ...Object.keys(PAGES)];
 export function FeatureDemo({ slug, look }: { slug: string; look: SiteLook | null }) {
   if (!DEMOS.includes(slug)) return null; const live = (k: string) => look?.live?.[k] === true;
-  const [title, lead, show] = slug === 'glow' ? ['Pull the sun.', 'Your friends stand at the hour when they posted.', <><DayRing /><Soon on={live('dayArc')} /></>] as const
+  const pages = PAGES[slug], sw = ({ shop: 'shop', lift: 'lift', travel: 'travel' } as Record<string, string>)[slug];
+  const [title, lead, show] = pages ? [pages[0], pages[1], <><Phone key={slug} pages={pages[2]} /><Soon on={live(sw)} /></>] as const
+    : slug === 'glow' ? ['Pull the sun.', 'Your friends stand at the hour when they posted.', <><DayRing /><Soon on={live('dayArc')} /></>] as const
     : slug === 'hush' ? ['Say something.', 'The ring at the end of your line is closed: it was seen.', <Chat key="chat" on={live('msgMarksLoop')} />] as const
     : slug === 'hangout' ? ['Walk through the room.', 'Pull yourself across the floor, or tap a person. Near is loud, far is quiet.', <Floor key="floor" />] as const
     : slug === 'vibe-studio' ? ['Change the light, not the person.', 'Pull from evening to night. The face stays, the night comes.', <><Light /><Soon on={live('studioLight')} /></>] as const

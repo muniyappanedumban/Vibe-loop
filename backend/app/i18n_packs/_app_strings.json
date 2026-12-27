@@ -11937,7 +11937,7 @@
   "app.chat.Things.parcel": "Parcel",
   "app.chat.Things.people": "{n} people",
   "app.chat.Things.title": "Send something of mine",
-  "app.chat.Things.why": "Everyone in this chat sees how it stands now. No codes, prices or addresses are on it.",
+  "app.chat.Things.why": "Everyone in this chat sees how it stands now. No codes, prices or home addresses are on it.",
   "app.chat.Things.failed": "This didn't load.",
   "app.chat.Things.again": "Try again",
   "app.chat.Things.loading": "Loading…",
@@ -17773,6 +17773,7 @@
   "app.chat.lastLine.ping": "Nudge",
   "app.chat.lastLine.call": "Call",
   "app.chat.lastLine.post": "Shared a post",
+  "app.chat.lastLine.thing": "Shared a card",
   "app.chat.LiveLocation.not_coded": "Your place goes through LoopVib's server: it isn't end-to-end encrypted like your words here.",
   "app.components.PostTerms.no_end": "No end",
   "app.components.PostTerms.d30": "30 days",
@@ -29910,5 +29911,7 @@
   "app.shop.packets.days": "In how many days does it come? (1 to 30)",
   "app.shop.packets.send_later": "Send these later",
   "app.shop.packets.cut": "Take one piece out, money back",
-  "app.shop.packets.close": "Close"
+  "app.shop.packets.close": "Close",
+  "app.shop.Ring.call": "Somebody is calling you",
+  "app.shop.DriverTown.no_duty": "You can't go on duty yet, because places aren't open on LoopVib. Only planned lifts can come."
 }
