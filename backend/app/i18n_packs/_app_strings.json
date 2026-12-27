@@ -30111,5 +30111,7 @@
   "app.chat.screens.GroupCall.sharing_screen": "sharing screen",
   "app.components.UI.on": "On",
   "app.components.UI.off": "Off",
-  "app.chat.screens.GroupCall.host_controls": "Host controls"
+  "app.chat.screens.GroupCall.host_controls": "Host controls",
+  "app.chat.screens.HushSettings.fx_play": "Play effects sent to me",
+  "app.chat.screens.HushSettings.fx_play_sub": "Off: a message with an effect arrives as plain text on this phone. You can still send effects."
 }
