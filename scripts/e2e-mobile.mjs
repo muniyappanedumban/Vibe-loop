@@ -1,6 +1,6 @@
 // End-to-end: drive the mobile web build against the live API and assert the server state changed.
 import { assertLocal, lockToLocal } from './local-only.mjs';
-import { signInWeb } from './web-sign-in.mjs';
+import { signInWeb, signOutWeb } from './web-sign-in.mjs';
 import { reachable } from './web-target.mjs';
 import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ const part = async (name, query, go) => { if (!reachable(name, query)) return mi
 await tap('fan reaction', async () => {
 const before = (await api('GET', '/loops/l1', null, T)); const n = before.reactions.length;
 await pg.goto(`${base}/?s=Spaces`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^(Loops|Posts, Releases)/); await press(new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'))); await press('See the fan view');
+if (await pg.getByText(/This is what your members see/).filter({ visible: true }).count()) { missed.push('fan reaction (the sample person made this Loop, and only a member reacts: nobody can react for them)'); return; }
 await pg.getByLabel('Would share').click({ timeout: 12000 }); await pg.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
 await pg.getByLabel('Send reaction').click(); await pg.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
 ok((await api('GET', '/loops/l1', null, T)).reactions.length === n + 1, 'fan reaction stored on server');
@@ -57,9 +58,11 @@ await pg.goto(`${base}/?s=Home`, { waitUntil: 'networkidle' }); await pg.waitFor
 await pg.getByRole('tab', { name: /^(Chat module|Hush)/ }).first().click(); await pg.getByText('Chats').first().waitFor({ timeout: 8000 }); ok(true, 'D-Switch opens the Chat module');
 });
 const chats = async () => { const r = await api('GET', '/conv/cv_u1/messages', null, T); return Array.isArray(r) ? r : r.items ?? r.messages ?? []; }; const newest = l => l.filter(m => m.from === 'me').reduce((a, m) => (m.at > (a?.at ?? 0) ? m : a), null);
+let noChat = false;
 await tap('chat', async () => {
 await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^Aanya Rao/);
-const old = newest(await chats()), words = `E2E chat hello ${Date.now() % 1e6}`; await pg.getByLabel('Message', { exact: true }).fill(words, { timeout: 12000 }); await pg.getByLabel('Send', { exact: true }).click(); await pg.waitForTimeout(1800);
+const old = newest(await chats()), words = `E2E chat hello ${Date.now() % 1e6}`; await pg.getByLabel('Message', { exact: true }).fill(words, { timeout: 12000 }); await pg.getByLabel('Send', { exact: true }).click(); const refused = await pg.getByText(/this wasn't sent/).first().waitFor({ timeout: 4000 }).then(() => true, () => false); await pg.waitForTimeout(1800);
+if (refused) { noChat = true; missed.push('a chat message (Sealed is on and the other person has no device on this copy, so the app rightly sends nothing unsealed)'); return; }
 const sent = newest(await chats()); ok(!!sent && sent.id !== old?.id && (sent.text === words || (!!sent.enc && !JSON.stringify(sent).includes(words))), sent?.enc ? 'chat message saved via Chat module, sealed: the server has no words of it' : 'chat message saved via Chat module');
 const n = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length; await press(/^Attach$/); await press(/^Photos & files/);
 if (await pg.getByText(/only text is sealed for now/).filter({ visible: true }).count()) { missed.push('a picture in a chat (this chat is sealed, and the page says that pictures wait)'); return; }
@@ -69,7 +72,8 @@ ok((await chats()).filter(m => m.kind === 'image' && m.from === 'me').length ===
 });
 await tap('share to a chat', async () => {
 if (!post) throw new Error('there is no post to share');
-await pg.goto(`${base}/?s=PostDetail&id=${post.id}`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^(Share|Send)/); 
+if (noChat) { missed.push('a post shared into a chat (the same sealed chat)'); return; }
+await pg.goto(`${base}/?s=PostDetail&id=${post.id}`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^Send to chat/); 
 if (await pg.getByRole('button', { name: /^Forward in Hush/ }).filter({ visible: true }).count()) await press(/^Forward in Hush/);
 await press(/^Aanya Rao/); await pg.waitForTimeout(1500);
 ok((await chats()).some(m => m.kind === 'post' && m.ref?.id === post.id), 'Post2Chat shares a Social post into a chat');
@@ -80,4 +84,4 @@ const inc = (await api('GET', '/friends', null, T)).incoming.length; if (!inc) r
 ok((await api('GET', '/friends', null, T)).incoming.length === inc - 1, 'accepting a friend request saved on server');
 });
 if (missed.length) console.log(`NOT COVERED, these can't be opened by address: ${missed.join(', ')}`);
-const local = lock.check(); await b.close(); srv.close(); process.exit(!local ? 2 : fail ? 1 : missed.length && process.env.REACHABLE_ONLY !== '1' ? 2 : 0);
+const local = lock.check(); await signOutWeb(pg, API); await b.close(); srv.close(); process.exit(!local ? 2 : fail ? 1 : missed.length && process.env.REACHABLE_ONLY !== '1' ? 2 : 0);

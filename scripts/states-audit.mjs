@@ -8,7 +8,7 @@
 //   API_URL=http://127.0.0.1:8793 node scripts/states-audit.mjs [report.json]     (SCREENS=Home,Chats to limit; WIDTH=320 TEXT=xl: narrow phone, large text)
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
-import { goByTapping, phone, signInWeb, tappedPages, wearText } from './web-sign-in.mjs';
+import { goByTapping, phone, signInWeb, signOutWeb, tappedPages, wearText } from './web-sign-in.mjs';
 import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
@@ -50,7 +50,7 @@ try {
     }
     mode = 'pass'; out[s.name] = r;
   }
-} finally { if (!lock.check()) { await b.close(); process.exit(2); } await b.close(); srv.close(); }
+} finally { if (!lock.check()) { await b.close(); process.exit(2); } await signOutWeb(pg, API); await b.close(); srv.close(); }
 const n = Object.keys(out).length;
 console.log(`checked ${n} screens x 2 modes; ${fails.length} problems; ${Object.values(out).filter(r => r.error === 'ok' && r.slow === 'ok').length} screens fine in both`);
 for (const f of fails) console.log('  ' + f);

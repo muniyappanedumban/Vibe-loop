@@ -5,7 +5,7 @@
 //   API_URL=http://127.0.0.1:8000 node scripts/a11y-app.mjs [report.json]     (WIDTH=320 TEXT=xl: narrow phone, large text)
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
-import { pastTheEdge, goByTapping, phone, signInWeb, tappedPages, wearText } from './web-sign-in.mjs';
+import { pastTheEdge, goByTapping, phone, signInWeb, signOutWeb, tappedPages, wearText } from './web-sign-in.mjs';
 import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
@@ -36,7 +36,7 @@ try {
       for (const v of r.violations) { const e = byRule[v.id] ??= { impact: v.impact, help: v.help, screens: new Set(), nodes: 0 }; e.screens.add(s.name); e.nodes += v.nodes.length; (e.samples ??= []).length < 40 && e.samples.push(...v.nodes.slice(0, 3).map(n => ({ screen: s.name, html: n.html.slice(0, Number(process.env.HTML_LEN || 200)), why: (n.failureSummary || '').split('\n').slice(1, 2).join('').trim().slice(0, 140) }))); }
     } catch (e) { perScreen[s.name] = [`could not open: ${e.message.split('\n')[0].slice(0, 80)}`]; }
   }
-} finally { if (!lock.check()) { await b.close(); process.exit(2); } await b.close(); srv.close(); }
+} finally { if (!lock.check()) { await b.close(); process.exit(2); } await signOutWeb(pg, API); await b.close(); srv.close(); }
 const rules = Object.entries(byRule).sort((a, c) => c[1].screens.size - a[1].screens.size);
 console.log(`scanned ${scanned}/${screens.length} screens; ${rules.length} distinct WCAG rules violated; ${Object.values(perScreen).filter(v => !v.length).length} screens with no violations`);
 for (const [id, e] of rules) console.log(`${e.impact?.padEnd(8)} ${id.padEnd(28)} ${String(e.screens.size).padStart(3)} screens ${String(e.nodes).padStart(5)} elements — ${e.help}`);
