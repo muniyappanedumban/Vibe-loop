@@ -2,7 +2,7 @@
 import base64
 from typing import Literal
 from .perms import perm
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, delete
 from sqlalchemy.orm import Session
@@ -92,10 +92,11 @@ def looks_unseen(u: M.User) -> bool:
     return ((u.settings or {}).get("hush") or {}).get("blinkUnseen") is True
 
 @router.post("/sparks/{sid}/view")
-def view_spark(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def view_spark(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):      # type: ignore[assignment]  # tests call this as a function
     need(db, u, "storyViewers"); s = live_spark(db, sid, u)
     if looks_unseen(u): return {"ok": True}   # nothing is kept, also not for later
-    if s.author_id != u.id and not db.get(M.SparkView, (s.id, u.id)): db.add(M.SparkView(spark_id=s.id, viewer_id=u.id)); db.commit()
+    if s.author_id != u.id and not db.get(M.SparkView, (s.id, u.id)): db.add(M.SparkView(spark_id=s.id, viewer_id=u.id))
+    from .view_quality import story_seen; from .ratelimit import client_ip; story_seen(db, s, u, client_ip(req) if req is not None else ""); db.commit()      # which Blink views count for income (qualifiedViews, OFF)
     return {"ok": True}
 
 @router.post("/sparks/{sid}/screenshot")
