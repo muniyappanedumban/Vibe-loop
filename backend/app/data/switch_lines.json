@@ -4087,6 +4087,10 @@
     "name": "Why a shop code fails",
     "line": "A real code that takes nothing off says why: order too small, other place or store, ended. A guessed code hears only no."
   },
+  "shopTwoOffers": {
+    "name": "Two offers on one order",
+    "line": "One of the store and one of LoopVib count together when staff marked both. The bill names each and who gives it."
+  },
   "shopPlanLimits": {
     "name": "Limits of a plan",
     "line": "How many orders, bookings and people in the store a plan carries. Empty in the plan: no limit."

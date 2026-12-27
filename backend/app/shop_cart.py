@@ -31,7 +31,7 @@ def _why(db: Session, u: M.User, code: str | None, q: dict | None, ask: list[dic
     """A typed code took nothing off: why (switch shopCodeWhy, OFF: nothing is said, as before)."""
     from .realtime import feature
     if not code or not q or feature(db, u, "shopCodeWhy") is not True: return None
-    if any(p["offer"] and p["offer"]["id"] == db.scalar(select(S.ShopOffer.id).where(S.ShopOffer.code == code)) for p in q["parts"]): return None
+    if (cid := db.scalar(select(S.ShopOffer.id).where(S.ShopOffer.code == code))) and any(o["id"] == cid for p in q["parts"] for o in MO.used_offers(p)): return None
     from .code_desk import why_not
     w = why_not(db, u.id, code, [{"goods": p["goods"], "where": {k: a[k] for k in ("store", "service", "brand", "category") if a.get(k)}} for p, a in zip(q["parts"], ask)], where, at); return w["text"] if w else None
 
@@ -94,7 +94,9 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
     q = MO.quote(ask, rules, where, L.now, offers, code) if ask and not bad else None; CR.in_cart(db, u, {}, q, parts, where) if q and order_way == "loopvib" else None; goods = sum(l["price"] * l["qty"] for p in parts.values() for l in p["json"]["lines"] if not l["problem"])
     costs = [{"key": "goods", "name": "Products", "amount": q["goods"] if q else goods}]
     if q:
-        if q["off"]: costs.append({"key": "offer", "name": "Offer", "amount": -q["off"]})
+        two = [(p, o) for p in q["parts"] if p.get("offer2") for o in MO.used_offers(p)]; rest = q["off"] - sum(o["off"] for _, o in two)      # shopTwoOffers: each on its own line, with who gives it
+        if two: from .shop_papers import rupees; costs += [{"key": "offer", "name": f"{o['name']}, {MO.who_gives(o, parts[p['store']]['json']['store']['name'], lambda n: f'₹{rupees(n)}')}", "amount": -o["off"]} for p, o in two]
+        if rest: costs.append({"key": "offer", "name": "Offer", "amount": -rest})
         for k, n in COSTS.items():
             if ls := [l for p in q["parts"] for l in p["extra"] if l["kind"] == k]: costs.append({"key": k, "name": next((l["name"] for l in ls if l.get("name")), n), "amount": sum(l["gross"] for l in ls), **FM.stays(ls)})
         for l in (q["buyerFee"].get("lines") or [q["buyerFee"]]) if q["buyerFee"] else []: costs.append({"key": "fee", "name": l.get("name") or ("Convenience fee" if l["kind"] == "convenience" else "LoopVib fee"), "amount": l["gross"], "tax": l["tax"], "bps": l["bps"], **({"kind": l["kind"]} if l["kind"] != "buyer_fee" else {}), **FM.stays([l])})

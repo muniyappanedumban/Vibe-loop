@@ -169,13 +169,17 @@ def used_up(db: Session, uid: str, rows: list[dict], but: str | None = None) -> 
     """The offers this person has no use left of. One order is one use, however many stores it has; a refused, cancelled or unpaid order is none. but: the order being made now."""
     most = {o["id"]: n for o in rows if (n := per_person(o, o.get("code")))}
     if not most: return set()
-    which = S.ShopOrderPart.quote["offer"]["id"].as_string(); s = select(which, func.count(func.distinct(S.ShopOrder.id))).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(S.ShopOrder.buyer_id == uid, S.ShopOrderPart.state.not_in(("refused", "cancelled")), which.in_(list(most)))
-    if but: s = s.where(S.ShopOrder.id != but)
-    return {i for i, n in db.execute(s.group_by(which)) if n >= most[i]}
+    had: dict[str, set] = {}
+    for key in ("offer", "offer2"):      # offer2: joined with a store's offer (shopTwoOffers)
+        which = S.ShopOrderPart.quote[key]["id"].as_string(); s = select(which, S.ShopOrder.id).distinct().join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(S.ShopOrder.buyer_id == uid, S.ShopOrderPart.state.not_in(("refused", "cancelled")), which.in_(list(most)))
+        if but: s = s.where(S.ShopOrder.id != but)
+        for i, oid in db.execute(s): had.setdefault(i, set()).add(oid)
+    return {i for i, x in had.items() if len(x) >= most[i]}
 
 def offers(db: Session, what: str = "shop") -> list[dict]:
     """What runs now, for the shop or for the fee of a lift. left: uses; room: rupees of the budget that are still there, None: no limit."""
     from .code_desk import _lift_rows, given
+    two = SA.live(db, "shopTwoOffers")      # off: no offer is joined with another one
     out = []; rows = [o for o in live_rows(db, S.ShopOffer) if o.state == "live" and ((o.rule or {}).get("for") or "shop") == what]; gone = given(db, [o.id for o in rows if o.rule.get("budget")])
     for o in rows:
         room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what != "lift" else len(_lift_rows(db, [o.id]))
@@ -183,5 +187,5 @@ def offers(db: Session, what: str = "shop") -> list[dict]:
         if o.rule.get("storeBps"):      # shared: only at the stores that said yes to their part
             sc["store"] = [i for i in sc.get("store") or [] if ((o.rule.get("said") or {}).get(i) or [False])[0]]
             if not sc["store"]: continue
-        out.append({**o.rule, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "room": room, "left": 0 if room == 0 else None if o.most_uses is None else o.most_uses - used, "by": "store" if o.store_id else "loopvib"})
+        out.append({**{k: v for k, v in o.rule.items() if k != "joins" or two}, "name": o.name, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "room": room, "left": 0 if room == 0 else None if o.most_uses is None else o.most_uses - used, "by": "store" if o.store_id else "loopvib"})
     return out

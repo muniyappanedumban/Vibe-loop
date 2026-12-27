@@ -212,9 +212,32 @@ def _offer(offers: list[dict], goods: int, delivery: int, where: dict, at: int, 
         if n + free > best[1] + best[2]: best = (o, n, free)
     return best
 
-def of_store(o: dict | None, off: int) -> int:
-    """The part of a discount that the store itself gives: all of its own offer, the agreed part of a shared one, nothing of LoopVib's."""
-    return 0 if not o else off if (o.get("by") or "store") != "loopvib" else half_up(off * (o.get("storeBps") or 0), 10_000)
+def _pair(offers: list[dict], goods: int, where: dict, at: int, code: str | None) -> tuple[dict, int, dict, int] | None:
+    """Two offers on one part (switch shopTwoOffers): one of the store and one of LoopVib, both marked as joinable, money off only. LoopVib's is counted on what is left after the store's."""
+    js = [o for o in offers if o.get("joins") and not o.get("freeDelivery")]; mine = [o for o in js if (o.get("by") or "store") != "loopvib"]; ours = [o for o in js if o.get("by") == "loopvib"]; best = None
+    for s in mine:
+        _, n, _ = _offer([s], goods, 0, where, at, code)
+        if not n: continue
+        l, m, _ = _offer(ours, goods - n, 0, where, at, code)
+        if m and (best is None or n + m > best[1] + best[3]): best = (s, n, l, m)
+    return best
+
+def _kept(o: dict) -> dict: return {"id": o["id"], "by": o.get("by") or "store", **({"storeBps": o["storeBps"]} if o.get("storeBps") else {})}
+def used_offers(q: dict | None) -> list[dict]:
+    """The offers of one part of an order: none, one, or the store's and LoopVib's together."""
+    return [x for x in ((q or {}).get("offer"), (q or {}).get("offer2")) if x]
+
+def of_store(part: dict, left: int) -> int:
+    """How much of `left` paise of this part's discount the store itself gives: all of its own offer, the agreed part of a shared one, nothing of LoopVib's. Money back lowers two offers alike."""
+    one = lambda o, n: n if o["by"] != "loopvib" else half_up(n * (o.get("storeBps") or 0), 10_000)      # noqa: E731
+    xs = used_offers(part)
+    if len(xs) < 2: return one(xs[0], left) if xs else left
+    return half_up(left * sum(one(o, o["off"]) for o in xs), part["off"]) if part["off"] else 0
+
+def who_gives(o: dict, store: str, rupees) -> str:
+    """Who pays one of two offers, in words for the cart and the bill."""
+    if o["by"] != "loopvib": return f"given by {store}"
+    n = half_up(o["off"] * (o.get("storeBps") or 0), 10_000); return "given by LoopVib" if not n else f"{rupees(o['off'] - n)} given by LoopVib, {rupees(n)} by {store}"
 
 # ---- the whole price ----
 def quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: list[dict] = (), code: str | None = None) -> dict:
@@ -263,10 +286,15 @@ def _quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: l
                 if c.get("notSet"): missing.add("quick_cost")
                 elif (n := c["gross"] - carried) > 0: ours_pays = [{**c, "gross": n, "tax": half_up(c["tax"] * n, c["gross"])}, *ours_pays]
         o, off, free = _offer(list(offers), goods, carried, w, at, code)
+        two = _pair(list(offers), goods, w, at, code)
+        if two and two[1] + two[3] > off + free: o, off, free = two[0], two[1] + two[3], 0
+        else: two = None
+        gave = {"off": off, "offer": _kept(o) if o else None}
+        if two: gave = {"off": off, "offer": {**_kept(two[0]), "off": two[1], "name": two[0].get("name") or "Offer"}, "offer2": {**_kept(two[2]), "off": two[3], "name": two[2].get("name") or "Offer"}}
         for i, cut in zip(items, share(off, [i["gross"] for i in items])): i["off"] = cut; i["pay"] = i["gross"] - cut; i["tax"] = tax_in(i["pay"], i["bps"])
         if free: extra[carry] = {**extra[carry], "full": carried, "gross": 0, "tax": 0}
-        sale = None if p.get("ours") else line(rules, "sale_fee", w, at, base=goods - (of_store(o, off) if o else off))
-        out.append({"store": p["store"], "service": p["service"], "way": w["way"], "gst": gst, "selfDelivery": own, "items": items, "goods": goods, "off": off, "freeDelivery": free, "offer": {"id": o["id"], "by": o.get("by") or "store", **({"storeBps": o["storeBps"]} if o.get("storeBps") else {})} if o else None,
+        sale = None if p.get("ours") else line(rules, "sale_fee", w, at, base=goods - of_store(gave, off))
+        out.append({"store": p["store"], "service": p["service"], "way": w["way"], "gst": gst, "selfDelivery": own, "items": items, "goods": goods, "freeDelivery": free, **gave,
                     "extra": list(extra.values()), "saleFee": sale, **({"storePays": ours_pays} if ours_pays else {}), **({"street": {"run": st["run"], "homes": st["homes"]}} if st else {}), "total": goods - off + sum(l["gross"] for l in extra.values())})
     ways = [p["way"] for p in out]; paid = [p for p in out if p["way"] == "loopvib"] or out; buyer = line(rules, "buyer_fee", {**where, "way": ways}, at, base=sum(p["goods"] for p in paid))
     if buyer and buyer.get("notSet"): missing.add("buyer_fee")
@@ -320,10 +348,10 @@ def settle(part: dict, *, self_delivery: bool | None = None, cash_with: str = "g
     if cash_with not in ("gateway", "driver", "store"): raise HTTPException(422, "Who has the money?")
     if self_delivery is None: self_delivery = part["selfDelivery"]
     ours = bool(part["offer"] and part["offer"]["by"] == "loopvib"); lines = [l for r in refunds for l in r["lines"]]; gone = [x for r in refunds for x in r["extra"]]
-    goods = sum(i["pay"] for i in part["items"]) - sum(l["gross"] for l in lines); left_off = part["off"] - sum(l["off"] for l in lines); gift = left_off - of_store(part["offer"], left_off) if ours else 0; sold = goods + gift
+    goods = sum(i["pay"] for i in part["items"]) - sum(l["gross"] for l in lines); left_off = part["off"] - sum(l["off"] for l in lines); gift = left_off - of_store(part, left_off); sold = goods + gift
     tax = sum(i["tax"] for i in part["items"]) - sum(l["tax"] for l in lines)
     ex = {l["kind"]: l["gross"] - sum(g["gross"] for g in gone if g["kind"] == l["kind"]) for l in part["extra"]}; packing = ex.pop("packing", 0) + ex.pop("pickup", 0); carry = sum(ex.values())
-    f, base = part["saleFee"], part["goods"] - (of_store(part["offer"], part["off"]) if part["offer"] else part["off"]); fee_, fee_tax = (half_up(f["gross"] * sold, base), half_up(f["tax"] * sold, base)) if f and base else (0, 0)
+    f, base = part["saleFee"], part["goods"] - of_store(part, part["off"]); fee_, fee_tax = (half_up(f["gross"] * sold, base), half_up(f["tax"] * sold, base)) if f and base else (0, 0)
     pays = sum(l["gross"] for l in part.get("storePays") or [])      # the delivery of a Quick order that the buyer did not pay
     free = part["freeDelivery"]      # the store's own free delivery is its cost when we carry; ours is paid to a store that carries itself
     carried = carry + (free if ours else 0) if self_delivery else (0 if ours else -free)

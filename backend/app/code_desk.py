@@ -32,9 +32,11 @@ def _lift_rows(db: Session, ids: list[str], *more) -> list[tuple[str, int]]:
 def given(db: Session, ids: list[str], but: str | None = None) -> dict[str, int]:
     """Paise each offer gave away until now. but: the order being made."""
     if not ids: return {}
-    which = P.quote["offer"]["id"].as_string(); s = select(which, func.sum(P.quote["off"].as_integer() + func.coalesce(P.quote["freeDelivery"].as_integer(), 0))).where(which.in_(ids), P.state.not_in(GONE))
-    if but: s = s.where(P.order_id != but)
-    out = {i: int(n or 0) for i, n in db.execute(s.group_by(which))}
+    out: dict[str, int] = {}
+    for k in ("offer", "offer2"):      # two offers on one part (shopTwoOffers) each carry their own sum
+        which = P.quote[k]["id"].as_string(); s = select(which, func.sum(func.coalesce(P.quote[k]["off"].as_integer(), P.quote["off"].as_integer()) + func.coalesce(P.quote["freeDelivery"].as_integer(), 0))).where(which.in_(ids), P.state.not_in(GONE))
+        if but: s = s.where(P.order_id != but)
+        for i, n in db.execute(s.group_by(which)): out[i] = out.get(i, 0) + int(n or 0)
     for i, n in _lift_rows(db, ids): out[i] = out.get(i, 0) + n
     t = S.ShopBooking; tw = t.data["fee"]["offer"].as_string()      # a store's offer on its booking fee
     for i, n in db.execute(select(tw, func.sum(t.data["fee"]["off"].as_integer())).where(tw.in_(ids), t.state.not_in(("no", "cancelled"))).group_by(tw)): out[i] = out.get(i, 0) + int(n or 0)
@@ -135,7 +137,7 @@ def tell_shared(db: Session, o) -> None:
 # ---------------------------------------------------------------- uses a person should look at. Nothing is blocked by itself
 def signs(db: Session, oid: str) -> list[list]:
     """What looks strange in the newest 500 orders with this offer, as [what, "", how many or who]. No address and no number is shown."""
-    which = P.quote["offer"]["id"].as_string(); rows = list(db.execute(select(P.id, P.state, P.store_id, P.seller_id, O.id, O.buyer_id, O.place).join(O, O.id == P.order_id).where(which == oid).order_by(P.at.desc()).limit(500)))
+    rows = list(db.execute(select(P.id, P.state, P.store_id, P.seller_id, O.id, O.buyer_id, O.place).join(O, O.id == P.order_id).where((P.quote["offer"]["id"].as_string() == oid) | (P.quote["offer2"]["id"].as_string() == oid)).order_by(P.at.desc()).limit(500)))
     good = [r for r in rows if r[1] not in GONE and r[5]]; out = []
     if not rows: return out
     team = {(s, i) for s, i in db.execute(select(S.ShopStaff.store_id, S.ShopStaff.user_id).where(S.ShopStaff.store_id.in_({r[2] for r in rows})))} | {(r[2], r[3]) for r in rows}
