@@ -4,6 +4,7 @@ and counts with the step prices there are (slabs.py). No price is in here: staff
 graduated   each step's price holds for the people inside that step
 volume      the price of the step the number falls in holds for all of them
 Whoever has bought seats keeps the steps they bought at: a renewal costs those or today's, whichever is less, also when the switch is off again. From a day named under plan_terms "plan-moves" today's count.
+By place: the rules there are (place_prices), for `seats:<plan>` or the group: a percentage changes each step, a price is one price for every person, or the place has steps of its own.
 The number changes with the next payment, never inside a period that is paid. A code counts for a plan without extra seats.
 
   GET  /money/plans/{pid}/seats?extra=     what this many more people cost, before anything is paid
@@ -32,6 +33,24 @@ CLOSED = "This plan has no more places to buy"
 def on(db: Session, u: M.User | None = None) -> bool: return feature(db, u, "planSeatSteps") is True
 def _kv(db: Session, key: str) -> dict: r = db.get(M.KV, ("plans", key)); return dict(r.value) if r and isinstance(r.value, dict) else {}
 def _slab(db: Session, pid: str) -> dict | None: return _kv(db, f"seatsteps:{pid}").get("slab")
+def here(db: Session, u: M.User, pid: str) -> dict | None:
+    """The steps of today for this person: the plan's, or those of the nearest rule for where they live."""
+    sl = _slab(db, pid)
+    if not sl: return None
+    from . import price_book as PB
+    code = f"seats:{pid}"; k = ("price_rules", code); has = db.info.get(k)
+    if has is None: has = db.info[k] = PB.any_rules(db, code)
+    r = PB.rule_for(db, code, PB._where(db, u), sl["tiers"][0]["unit"]) if has else None
+    if not r: return sl
+    if r.get("slab"):      # a last step without an end goes as far as the plan's own steps
+        *ts, z = r["slab"]["tiers"]; return {**r["slab"], "tiers": [*ts, {**z, "to": z.get("to") or max(z["from"], _most(sl))}]}
+    if r.get("pct") is not None: return {**sl, "tiers": [{**t, "unit": max(100, PB.by_pct(t["unit"], r["pct"]))} for t in sl["tiers"]]}
+    return {**sl, "tiers": [{**t, "unit": max(100, r["price"])} for t in sl["tiers"]]}
+def check_rule(slab: dict) -> str | None:
+    """Steps for one place, beside slabs.validate: what is wrong with them, in words."""
+    if slab.get("type") not in ("graduated", "volume"): return "Prices for more people are steps"
+    if max(t.get("to") or t["from"] for t in slab["tiers"]) > MOST: return f"At most {MOST} people can be on one plan"
+    return "The price is at least ₹1" if any(t["unit"] < 100 for t in slab["tiers"]) else None
 def of_sub(db: Session, sid: str) -> dict: return _kv(db, f"seatsub:{sid}")
 def _most(slab: dict | None) -> int: return slab["tiers"][-1]["to"] if slab else 0
 def _cost(slab: dict, n: int) -> int: return compute(slab, n)["total"] if n else 0
@@ -44,13 +63,13 @@ def room(db: Session, s: M.Subscription, m: dict | None = None) -> int:
 def sells(db: Session, u: M.User, pid: str, m: dict) -> dict | None:
     """For the list of plans: up to how many, and each step as staff typed it."""
     from .routes_money import inr
-    sl = _slab(db, pid)
-    return {"included": int(m.get("seats") or 0), "most": _most(sl), "kind": sl["type"], "steps": [{"from": t["from"], "to": t["to"], "price": inr(t["unit"])} for t in sl["tiers"]]} if sl and on(db, u) else None
+    sl = here(db, u, pid) if on(db, u) else None
+    return {"included": int(m.get("seats") or 0), "most": _most(sl), "kind": sl["type"], "steps": [{"from": t["from"], "to": t["to"], "price": inr(t["unit"])} for t in sl["tiers"]]} if sl else None
 
 def first(db: Session, u: M.User, pid: str, n: int) -> dict | None:
     """What goes with a first purchase: None without extra seats."""
     if not n: return None
-    sl = _slab(db, pid) if on(db, u) else None
+    sl = here(db, u, pid) if on(db, u) else None
     if not sl: raise HTTPException(409, CLOSED)
     if n > _most(sl): raise HTTPException(409, f"Up to {_most(sl)} more people can be added to this plan")
     return {"extra": n, "slab": sl, "cost": _cost(sl, n)}
@@ -59,7 +78,7 @@ def again(db: Session, s: M.Subscription, p: M.Plan, u: M.User) -> dict | None:
     """What goes with the next payment. The same plan: the steps bought at or today's, whichever is less. Another plan: its own steps of today; when it sells none, no extra seats."""
     r = of_sub(db, s.id); n = r["next"] if r.get("next") is not None else r.get("extra") or 0
     if not n: return None
-    today = _slab(db, p.id) if on(db, u) else None; can = [today] if n <= _most(today) else []; had = r.get("slab") if p.id == s.plan_id == r.get("plan") else None
+    today = here(db, u, p.id) if on(db, u) else None; can = [today] if n <= _most(today) else []; had = r.get("slab") if p.id == s.plan_id == r.get("plan") else None
     if had and n <= _most(had):
         from .plan_terms import _move
         mv = _move(db, p.id)
@@ -90,6 +109,15 @@ def paid(db: Session, s: M.Subscription, o: M.Order) -> None:
     for uid in ids[n:]:
         if db.get(M.User, uid): db.add(M.Notice(user_id=uid, kind="system", title="Your place in a plan has ended", body="The plan has fewer places now.", route="Payments"))
 
+def ahead(db: Session, w) -> list[tuple[M.Subscription, int]]:
+    """For the forecast (sales_split.outlook): (subscription, what the places cost at its next payment), of the subscriptions w asks for."""
+    S, K = M.Subscription, M.KV; out = []
+    from .routes_subs import life_read
+    for s, u in db.execute(w.add_columns(M.User).join(M.User, M.User.id == S.user_id).join(K, (K.ns == "plans") & (K.key == func.concat("seatsub:", S.id)))):
+        p = db.get(M.Plan, life_read(db, s).pending_plan_id or s.plan_id)
+        if p and (x := again(db, s, p, u)): out.append((s, x["cost"]))
+    return out
+
 def handed_over(db: Session, sid: str) -> None:
     """plan_give: what was paid stays for this period; the next payment is without extra seats until the new owner chooses some, at today's steps."""
     if (r := db.get(M.KV, ("plans", f"seatsub:{sid}"))): r.value = {**r.value, "slab": None, "next": 0}
@@ -109,7 +137,7 @@ def quote(pid: str, extra: int = Query(ge=0, le=MOST), u: M.User = Depends(curre
 
 def view(db: Session, u: M.User, s: M.Subscription, m: dict) -> dict:
     """Beside the list of people on the plan: what was bought, what is chosen for the next payment, and up to how many can be chosen."""
-    r = of_sub(db, s.id); most = max(_most(_slab(db, s.plan_id)) if on(db, u) else 0, _most(r.get("slab")))
+    r = of_sub(db, s.id); most = max(_most(here(db, u, s.plan_id)) if on(db, u) else 0, _most(r.get("slab")))
     return {"included": int(m["seats"] or 0), "extra": int(r.get("extra") or 0), "next": r.get("next"), "most": most} if most or r else {}
 
 class NextIn(BaseModel): extra: int = Field(ge=0, le=MOST)

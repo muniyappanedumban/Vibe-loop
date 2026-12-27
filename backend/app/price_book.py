@@ -578,9 +578,12 @@ def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), d
     if i.section == "join" and b.pct is not None: raise HTTPException(400, "The joining fee takes a price, not a percentage")
     if b.slab:
         from .slabs import SlabError, validate
-        if other or i.section == "join" or b.pct is not None: raise HTTPException(400, "Tiers go with a price of the price book, not with a percentage")
+        if (other and i.section != "seats") or i.section == "join" or b.pct is not None: raise HTTPException(400, "Tiers go with a price of the price book, not with a percentage")
         try: validate(b.slab)
         except SlabError as e: raise HTTPException(400, str(e))
+        if i.section == "seats":
+            from .plan_seats import check_rule
+            if (no := check_rule(b.slab)): raise HTTPException(400, no)
     if own and (len(own) > 1 or b.states or b.zones): raise HTTPException(400, "Pick one: people, PIN codes, cities, districts, states or zones")
     if any(not re.fullmatch(r"[1-9][0-9]{5}", x) for x in own.get("areas", [])): raise HTTPException(400, "A PIN code has six digits")
     if any(len(x) > 60 for xs in own.values() for x in xs): raise HTTPException(400, "A name is too long")

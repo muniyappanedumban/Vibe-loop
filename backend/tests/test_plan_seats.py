@@ -71,3 +71,41 @@ def test_fewer_places_take_the_last_people_off(client, admin, riya):
         o = M.Order(user_id="usr_riya", kind="subscription", ref_id=P, amount=9900, provider="razorpay", test_mode=True, note=f"renewal:{sid}"); db.add(o); db.commit(); pay(o.id); db.expire_all()
         from app.plan_extras import seats_of
         assert seats_of(db, sid) == [] and db.query(M.Notice).filter_by(user_id="u5", title="Your place in a plan has ended").count() == 1
+
+def _rule(c, admin, code, body, want=202):
+    r = c.post(f"/admin/prices/{code}/rules", headers=admin, json={"note": "seats by place", **body}); assert r.status_code == want, r.text
+    if want == 202: plan_approved(c, r)
+
+def test_a_place_has_its_own_steps(client, admin, riya):
+    ready(client, admin); ask = lambda n: client.get(f"/money/plans/{P}/seats?extra={n}", headers=riya).json()["seats"]["amount"]; code = f"seats:{P}"      # noqa: E731
+    try:
+        assert ask(6) == 5 * 5000 + 4000 and code in {i["code"] for i in client.get("/admin/prices/by-place", headers=admin).json()["items"]}
+        _rule(client, admin, "all:seats", {"pct": -20, "people": ["usr_riya"]}); assert ask(6) == 5 * 4000 + 3200
+        steps = next(p for p in client.get("/money/plans", headers=riya).json() if p["id"] == P)["moreSeats"]["steps"]; assert [s["price"]["amount"] for s in steps] == [4000, 3200]
+        _rule(client, admin, code, {"price": 3000}); assert ask(6) == 6 * 3000      # its own rule is nearer: one price for each person
+        t = lambda *x: {"type": "graduated", "tiers": [{"from": a, "to": b, "unit": u} for a, b, u in x]}      # noqa: E731
+        _rule(client, admin, code, {"price": 2000, "people": ["usr_riya"], "slab": t((1, 2, 2000), (3, None, 1000))}); assert ask(6) == 2 * 2000 + 4 * 1000
+        assert client.get(f"/money/plans/{P}/seats?extra=21", headers=riya).status_code == 409      # an open end goes as far as the plan's own steps
+        for bad in ({"price": 2000, "slab": t((1, 501, 2000))}, {"price": 2000, "slab": t((1, None, 50))}, {"price": 2000, "slab": {"type": "flat", "amount": 5000}}): _rule(client, admin, code, bad, 400)
+        sid, q = begin(client, riya, 6); assert q["seats"]["amount"] == 8000
+    finally:
+        with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == "priceRules").delete(); db.commit()
+    soon(sid); assert renewal(client, riya) == q["amount"]      # the rule is gone: whoever bought at it keeps it
+
+def test_the_forecast_counts_the_places(client, admin, riya):
+    from app import sales_split as SP
+    ready(client, admin); sid, _ = begin(client, riya, 6)
+    def money(test=True):
+        with SessionLocal() as db: d = SP.outlook(db, 3, test); return sum(x["money"] for x in d["ahead"]), sum(p["money"] for x in d["ahead"] for p in x["plans"])
+    a = money(); assert a[0] == a[1]
+    assert nxt(client, riya, 0).status_code == 200; b = money(); assert a[0] - b[0] == 5 * 5000 + 4000 == a[1] - b[1]      # chosen for the next payment: none
+    assert nxt(client, riya, 1).status_code == 200 and money()[0] - b[0] == 5000 and money(False)[0] <= b[0]
+
+def test_the_page_of_the_ads_plan_offers_them_too(client, admin, riya, monkeypatch):
+    from app import ads_plan as AP
+    ready(client, admin)
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); p = db.get(M.Plan, P); monkeypatch.setattr(AP, "_plans", lambda d, x: [(9900, p, {"seats": 0})])
+        assert AP.offers(db, u)[0]["moreSeats"]["most"] == 20
+    set_features(client, admin, planSeatSteps=False)
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); assert "moreSeats" not in AP.offers(db, u)[0]

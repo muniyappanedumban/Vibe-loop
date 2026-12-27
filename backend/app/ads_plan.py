@@ -64,7 +64,8 @@ def _plans(db: Session, u: M.User) -> list[tuple[int, M.Plan, dict]]:
 
 def offers(db: Session, u: M.User) -> list[dict]:
     from .routes_money import country_of, plan_json
-    return [plan_json(db, p, country_of(u), u, m) for _, p, m in _plans(db, u)]
+    from .plan_seats import sells
+    return [{**plan_json(db, p, country_of(u), u, m), **({"moreSeats": x} if (x := sells(db, u, p.id, m)) else {})} for _, p, m in _plans(db, u)]
 
 def _until(db: Session, u: M.User) -> int | None:
     from .routes_subs import current_sub, entitled, plan_features

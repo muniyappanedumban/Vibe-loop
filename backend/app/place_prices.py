@@ -1,7 +1,7 @@
 """Prices by place for everything LoopVib itself prices (owner, 26 Dec): one rule engine, the price book's own (price_book.add_rule: state, zone, district, city, PIN code, person, dates;
 a second person approves every rule). This file only names the prices that live outside the price book, and rules for a whole group.
 
-  plan:<id> · rji:<tier>:<period> · myday:plan:<period> · myday:part:<part> · gift:<id> · early:drop      one price
+  plan:<id> · seats:<plan> (more people on it, plan_seats) · rji:<tier>:<period> · myday:plan:<period> · myday:part:<part> · gift:<id> · early:drop      one price
   all:<group> · all:everything                                                                         each price of a group, by a percentage
 
 A price's own rule comes before its group's, a group's before "everything". Creators', stores' and businesses' own prices are never touched; ads, leads, the Shop's fees and Lift have their own
@@ -18,7 +18,7 @@ from .perms import perm
 
 router = APIRouter()
 NEVER = ("join", "credit_packs")      # no group rule: the joining fee has its own places; a credit pack is money put aside, not a price
-GROUPS = {"plan": "LoopVib plans", "rji": "RAJI plans", "myday": "My Day", "gift": "Gifts", "early": "Early access"}
+GROUPS = {"plan": "LoopVib plans", "seats": "More people on a plan", "rji": "RAJI plans", "myday": "My Day", "gift": "Gifts", "early": "Early access"}
 WHERE = {"subscription": "here", "rji": "here", "myday": "here", "early": "here", "gift": "here", "service": "here", "join_fee": "here", "join_second": "here", "edition_fee": "here",      # kind of payment -> where its place price is set
          "ad_topup": "adspricing", "apply_fee": "leads", "shop_fee": "shop", "shop_order": "shop", "shop_banner": "shop", "lift_fee": "shop"}      # everything else: the seller's own price
 
@@ -31,6 +31,8 @@ def others(db: Session) -> list[SimpleNamespace]:
     def add(code: str, name: str, price, on: bool = True):
         if price: out.append(SimpleNamespace(code=code, section=code.split(":")[0], name=name, price=int(price), active=bool(on)))
     for p in db.scalars(select(M.Plan).order_by(M.Plan.sort, M.Plan.id)): add(f"plan:{p.id}", f"{p.name}, {p.period}", (price_for(db, p.prices or {}, "IN") or {}).get("amount"), p.active)
+    steps = {r.key.split(":", 1)[1]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "plans", M.KV.key.like("seatsteps:%")))}
+    for p in db.scalars(select(M.Plan).where(M.Plan.id.in_(steps)).order_by(M.Plan.sort, M.Plan.id)): add(f"seats:{p.id}", f"{p.name}, {p.period}: one more person", steps[p.id]["slab"]["tiers"][0]["unit"], p.active)
     for t, x in RP.plans(db).items():
         if t != "free" and not x["custom"]:
             for k in ("month", "quarter", "year"): add(f"rji:{t}:{k}", f"{x['name']}, {k}", x.get(k), x["on"])
