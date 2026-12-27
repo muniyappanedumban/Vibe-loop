@@ -3,6 +3,7 @@
 // Usage: (cd mobile && npx expo export -p web) && node scripts/shoot-mobile.mjs [folderPrefix]
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
+import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'mobile', 'dist');
@@ -17,8 +18,7 @@ const SCREENS = onlyReachable([...src.matchAll(/name: '(\w+)', folder: '([\w-]+)
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf' };
 const PORT = 4175;
 const server = http.createServer((req, res) => {
-  let p = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
-  if (!p.startsWith(dist) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
+  const p = distFile(dist, req.url);
   res.writeHead(200, { 'content-type': TYPES[path.extname(p)] ?? 'application/octet-stream' }); fs.createReadStream(p).pipe(res);
 }).listen(PORT);
 const only = process.argv[2];

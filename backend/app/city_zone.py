@@ -103,7 +103,7 @@ OR.ON_MOVE.append(stamp)
 def place_of(db: Session, text: str) -> dict | None:
     """"11.66, 78.14", a PIN code, or an address with a PIN code in it. Nothing is sent anywhere and nothing is kept."""
     from .geo_india import GeoPin
-    if m := re.fullmatch(r"\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(\d{2,3}(?:\.\d+)?)\s*", text):
+    if m := re.fullmatch(r"\s*(-?\d{1,2}(?:\.\d+)?)(?:\s*,\s*|\s+)(\d{2,3}(?:\.\d+)?)\s*", text):
         lat, lng = float(m[1]), float(m[2])
         if not MS.in_india(lat, lng): return None
         st, di = F.where(db, lat, lng); return {"lat": lat, "lng": lng, "state": st or "", "district": di or "", "pin": "", "how": "This exact point"}

@@ -1,6 +1,7 @@
 // Screenshots every admin page against the live backend (default http://localhost:8787, baked in at build time via VITE_API_URL).
 // Usage: node scripts/shoot-admin.mjs (after `npm run build` in admin/). Logs in through the real login page first.
 // All PNGs land flat in screenshots/admin/<NN>-<name>.png
+import { distFile } from './dist-file.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,8 +25,7 @@ const PORT = 4174;
 
 if (!fs.existsSync(path.join(dist, 'index.html'))) { console.error('admin/dist missing — run npm run build in admin/'); process.exit(1); }
 const server = http.createServer((req, res) => {
-  let p = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
-  if (!p.startsWith(dist) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
+  const p = distFile(dist, req.url);
   res.writeHead(200, { 'content-type': TYPES[path.extname(p)] ?? 'application/octet-stream' });
   fs.createReadStream(p).pipe(res);
 }).listen(PORT);
