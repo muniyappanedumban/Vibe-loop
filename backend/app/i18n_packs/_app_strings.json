@@ -30364,5 +30364,6 @@
   "app.components.engines.Me3d.hide": "Take this out of my list",
   "app.screens.Engines.me3d": "My 3D person",
   "app.screens.Engines.me3d_sub": "One of our 36 people: a move, a mood, your words, their clothes",
-  "app.chat.OldChats.none": "No messages in this old chat."
+  "app.chat.OldChats.none": "No messages in this old chat.",
+  "app.components.RajiScreen.send_fresh": "Ask about the screenshot you just took"
 }
