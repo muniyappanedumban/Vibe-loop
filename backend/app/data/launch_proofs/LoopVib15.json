@@ -83,7 +83,7 @@
   "fitsRide": {"seen": ""},
   "flameDial": {"seen": ""},
   "foleyPads": {"seen": ""},
-  "fridgeLight": {"seen": ""},
+  "fridgeLight": {"server": ["test_live27_shop.py"], "seen": ""},
   "friendRewards": {"server": ["test_shop_rewards.py"], "seen": "in an automatic browser run at 390 and 320 with the invite page, 27 Dec; no person has looked"},
   "frontRow": {"seen": ""},
   "ghostRun": {"server": ["test_live_games.py"], "app": ["live27.crowd.test.ts"], "seen": ""},
