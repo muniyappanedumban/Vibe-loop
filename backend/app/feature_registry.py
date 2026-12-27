@@ -448,6 +448,7 @@ META.update({"fontChoice": ("core", "vibeloop5", "normal", [])})   # owner: user
 META.update({"videoControls": ("core", "vibeloop5", "normal", [])})   # owner media spec 3
 META.update({"ghostSchedule": ("hush", "vibeloop5", "normal", [])})   # owner row 643
 META.update({"callFilters": ("hush", "vibeloop5", "normal", ["calls"])})   # owner row 670
+META.update({"groupCallLog": ("hush", "vibeloop6", "normal", ["groupCalls"])})   # group calls in the call list
 META.update({"homeDistrict": ("core", "vibeloop5", "normal", [])})   # one's own district
 META.update({"watchHistory": ("core", "vibeloop5", "normal", ["library"])})   # the Drops one watched
 META.update({"notifTypes": ("core", "vibeloop5", "normal", [])})   # single notifications, one by one

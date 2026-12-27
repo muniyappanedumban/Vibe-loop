@@ -16,6 +16,7 @@ import { useConfig } from '../../lib/config';
 import { gamesOn } from '../../lib/games';
 import { useChat } from '../useChat';
 import { KindRematch } from '../../handy/live/Play';
+import { useHandy } from '../../handy/store';
 import { PHONE_SCREEN, boardOf, boardStep, phonesFor, switchOf } from '../../lib/phoneGames';
 import { Disc, FourBoard } from '../../components/engines/FourRow';
 import { GAME_NAMES, MAX_OPEN, STALE, mayStart, offered, placesUsed, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
@@ -59,7 +60,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
 function ChatGameRoomScreen({ route, navigation }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const id: string = route?.params?.id ?? '', cid: string = route?.params?.convId ?? ''; const me = useSession(s => s.activeId); const { toast, show } = useCToast(); const win = useWindowDimensions();
   const [g, setG] = useState<ChatGame | null>(null); const [word, setWord] = useState(''); const [guess, setGuess] = useState(''); const conv = useChat(x => x.convs.find(c => c.id === g?.convId));
-  const [no, setNo] = useState<string | null>(null); const switchOn = useConfig(x => !!g && (x.cfg.features as Record<string, unknown>)[g.game] === true);
+  const [no, setNo] = useState<string | null>(null); const kindOn = useHandy('play-kind-rematch'); const switchOn = useConfig(x => !!g && (x.cfg.features as Record<string, unknown>)[g.game] === true);
   const load = () => { setNo(null); return call<ChatGame>('GET', `/games/${id}`).then(x => { if (cid !== x.convId) navigation.setParams({ convId: x.convId }); setG(x); }).catch(e => { if (e?.status === 404 || e?.status === 403) setG(null); setNo(e?.message ?? $t('app.chat.screens.ChatGames.could_not_load', 'Could not load')); show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_load', 'Could not load'), true); }); };
   usePulled(() => { if (on && id) load(); });
   useEffect(() => { if (on && id) { load(); const off = onEvent('game.updated', ev => { if (ev?.gameId === id) load(); }), out = onEvent('conv.removed', ev => { if (cid && ev?.convId === cid) load(); }); return () => { off(); out(); }; } }, [on, id, cid]);      // out of the group: the server says no, and nothing of the game stays on the page
@@ -69,6 +70,10 @@ function ChatGameRoomScreen({ route, navigation }: any) {
     .catch(e => { if (e?.status === 409) { show(e?.message || STALE); load(); }   /* the server's own words: stale, not your turn, square taken, game over */ else show(e?.message ?? $t('app.chat.screens.ChatGames.not_played', 'Not played'), true); }); };
   const join = () => call<ChatGame>('POST', `/games/${g.id}/join`).then(setG).catch(e => show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_join', 'Could not join'), true));
   const turn = myTurn(g, me); const s = g.state ?? {}; const nameOf = (p?: string) => (!p ? '…' : p === me ? $t('app.chat.screens.ChatGames.you', 'You') : conv?.members.find(m => m.id === p)?.name ?? $t('app.chat.screens.ChatGames.the_other_player', 'The other player'));
+  const outcome = s.winner ? (s.winner === me ? $t('app.chat.screens.ChatGames.you_win', 'You win') : $t('app.chat.screens.ChatGames.x_wins', '{a} wins').replace('{a}', nameOf(s.winner))) : (s.cells ?? []).length && (s.cells ?? []).every((v: any) => v != null) ? $t('app.chat.screens.ChatGames.a_draw', 'A draw') : $t('app.chat.screens.ChatGames.ended', 'The game ended');
+  const open = (game: ChatGame['game']) => call<ChatGame>('POST', `/conv/${g.convId}/games`, { game }).then(x => navigation.replace('ChatGameRoom', { id: x.id, convId: g.convId })).catch(e => show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_start', 'Could not start'), true));
+  /** The other one may have asked first: then their new game opens instead of a second one. */
+  const again = () => call<any>('GET', `/conv/${g.convId}/games`).then(r => { const theirs = ((Array.isArray(r) ? r : r?.items ?? []) as ChatGame[]).find(x => x.game === g.game && x.status === 'open' && x.id !== g.id); if (theirs) navigation.replace('ChatGameRoom', { id: theirs.id, convId: g.convId }); else return open(g.game); }).catch(e => show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_start', 'Could not start'), true));
   return <View style={{ flex: 1 }}><CScreen><View testID={`chat-game-${g.game}`}>
     <CHeader title={GAME_NAMES[g.game]} sub={g.status === 'done' ? 'Finished' : g.status === 'expired' ? (g.game === 'laserLine' ? $t('app.chat.screens.ChatGames.day_over', 'The day of this puzzle is over') : 'Ended after 24 hours') : waitingForPlayers(g) ? `Waiting for ${count(minPlayers(g) - g.players.length, $t("app.chat.screens.ChatGames.more_player_one", "more player"), $t("app.chat.screens.ChatGames.more_player_other", "more players"))} · they join from this chat's Games` : isLight(g.game) ? undefined : turn ? 'Your turn' : 'Waiting for the others'} />
     {!g.mine && g.status === 'open' ? <CBtn title={$t("app.chat.screens.ChatGames.join_this_game", "Join this game")} onPress={join} /> : null}
@@ -77,22 +82,24 @@ function ChatGameRoomScreen({ route, navigation }: any) {
     {g.game === 'line3' ? <View testID="chat-game-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 268, alignSelf: 'center', marginVertical: 16 }}>
       {(s.cells ?? Array(9).fill(null)).map((v: number | null, i: number) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Square ${i + 1}${v == null ? '' : v === 0 ? ', X' : ', O'}`} disabled={!turn || v != null} onPress={() => move(i)}
         style={{ width: 84, height: 84, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 36, fontWeight: '800', color: CC.ink }}>{v == null ? '' : v === 0 ? 'X' : 'O'}</Text></Pressable>)}
-      {g.status === 'done' && (s.winner || (s.cells ?? []).every((v: any) => v != null)) ? <Text style={ct.h3}>{s.winner ? `${s.winner === g.players[0] ? 'X' : 'O'} wins` : 'A draw'}</Text> : null}
+      {g.status === 'done' && (s.winner || (s.cells ?? []).every((v: any) => v != null)) ? <Text style={[ct.h3, { width: '100%', textAlign: 'center' }]}>{outcome}</Text> : null}
     </View> : null}
     {g.game === 'four' ? <View style={{ marginVertical: 14, gap: 12 }}>
       <FourBoard key={g.id} cells={s.cells ?? []} turn={turn} onDrop={move} width={Math.min(win.width - 32, 420)} names={g.players.map(nameOf)} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{[0, 1].map(i => <View key={i} style={{ flexDirection: i ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, opacity: g.status === 'open' && g.turn !== g.players[i] ? 0.55 : 1 }}><Disc who={i} size={28} /><Text style={ct.small}>{nameOf(g.players[i])}</Text></View>)}</View>
-      {g.status === 'done' ? <Text style={[ct.h3, { textAlign: 'center' }]}>{s.winner ? (s.winner === me ? $t('app.chat.screens.ChatGames.you_win', 'You win') : $t('app.chat.screens.ChatGames.x_wins', '{a} wins').replace('{a}', nameOf(s.winner))) : (s.cells ?? []).every((v: any) => v != null) ? $t('app.chat.screens.ChatGames.a_draw', 'A draw') : $t('app.chat.screens.ChatGames.ended', 'The game ended')}</Text> : null}
+      {g.status === 'done' ? <Text style={[ct.h3, { textAlign: 'center' }]}>{outcome}</Text> : null}
     </View> : null}
-    <KindRematch g={g} me={me} navigation={navigation} start={game => call<ChatGame>('POST', `/conv/${g.convId}/games`, { game }).then(x => navigation.replace('ChatGameRoom', { id: x.id, convId: g.convId })).catch(e => show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_start', 'Could not start'), true))} />
+    <KindRematch g={g} me={me} navigation={navigation} start={open} />
     {g.game === 'guess' ? <View testID="chat-game-board" style={{ marginVertical: 12 }}>
-      <Text style={ct.small}>{(s.tries ?? []).length} {$t("app.chat.screens.ChatGames.tries", "tries")}{s.hint ? ` · last guess: ${s.hint === 'right' ? 'right!' : `go ${s.hint}`}` : ''}{s.answer != null ? ` · it was ${s.answer}` : ''}</Text>
+      {s.hint ? <Text style={[ct.h3, { textAlign: 'center', marginBottom: 6 }]} accessibilityLiveRegion="polite">{s.hint === 'right' ? $t('app.chat.screens.ChatGames.found_it', 'Found: {n}').replace('{n}', String(s.answer ?? '')) : s.hint === 'higher' ? $t('app.chat.screens.ChatGames.go_higher', 'Go higher') : $t('app.chat.screens.ChatGames.go_lower', 'Go lower')}</Text> : null}
+      <Text style={[ct.small, { textAlign: 'center' }]}>{(s.tries ?? []).length} {$t("app.chat.screens.ChatGames.tries", "tries")}{s.tries?.length ? `: ${s.tries.join(', ')}` : ''}</Text>
       {g.status === 'open' ? <><CInput label={$t("app.chat.screens.ChatGames.your_guess_1_100", "Your guess (1–100)")} value={guess} onChangeText={t => setGuess(t.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" /><CBtn title={$t("app.chat.screens.ChatGames.guess", "Guess")} disabled={!turn} onPress={() => { move(Number(guess)); setGuess(''); }} /></> : null}
     </View> : null}
     {g.game === 'chain' ? <View testID="chat-game-board" style={{ marginVertical: 12 }}>
-      <Text style={ct.small}>{(s.words ?? []).map((w: any) => w.w).join(' → ') || 'No words yet'}</Text>
+      <Text style={[(s.words ?? []).length ? ct.h3 : ct.small, { marginBottom: 10 }]}>{(s.words ?? []).map((w: any) => w.w).join(', ') || $t('app.chat.screens.ChatGames.no_words', 'No words yet')}</Text>
       {g.status === 'open' ? <><CInput label={$t("app.chat.screens.ChatGames.next_word", "Next word")} value={word} onChangeText={setWord} maxLength={30} /><CBtn title={$t("app.chat.screens.ChatGames.add_word", "Add word")} disabled={!turn} onPress={() => { move(word.trim()); setWord(''); }} /></> : null}
     </View> : null}
+    {g.status !== 'open' && g.mine && !isLight(g.game) && !(kindOn && g.game === 'line3' && s.winner) ? <CBtn title={$t('app.chat.screens.ChatGames.again', 'Play again')} onPress={again} style={{ marginTop: 12 }} /> : null}
   </View></CScreen>{toast}</View>;
 }
 export const ChatGamesList = withVault('ChatGamesList', ChatGamesListScreen);
