@@ -18,7 +18,7 @@ import { Btn, Card, Chip, Choices, Field, LoadState, Row, useToast } from '../..
 import { Icon } from '../../components/Icon';
 import { confirm } from '../../lib/dialog';
 import { PaperFiles, billOf } from '../../shop/PaperFiles';
-import { date, dateTime, inr } from '../../lib/locale';
+import { clockTime, date, dateTime, inr } from '../../lib/locale';
 import { openLinkSafely } from '../../lib/linkSafety';
 import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onetapRules';
 import { pickMedia } from '../../lib/media';
@@ -65,7 +65,7 @@ function Steps({ p }: { p: OrderPart }) {
   const loop = useSwitch('loopLook'), all = stepsOf(p), now = all.reduce((k, s, i) => (s.at ? i : k), -1), d = loop ? 38 : 22;      // LoopVib look: bigger rounds, the step it stands at in yellow
   return <View style={gap}>{all.map((s, i) => <View key={`${s.state}${i}`} accessible accessibilityLabel={`${stepWord(s, $t, !!p.collect)}${s.at ? `, ${dateTime(s.at)}` : `, ${$t('app.shop.not_yet', 'not yet')}`}`} style={{ flexDirection: 'row', gap: S.md }}>
     <View style={{ alignItems: 'center' }}><View style={{ width: d, height: d, borderRadius: d / 2, borderWidth: loop ? 0 : 2, borderColor: C.violet, backgroundColor: loop && i === now && i < all.length - 1 && !LEFT.includes(s.state) ? '#FFB21E' : s.at ? C.violet : loop ? C.line : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{loop && !LEFT.includes(s.state) && (!s.at || i === now && i < all.length - 1) ? <Text style={{ color: s.at ? '#1C1200' : C.ink, fontWeight: '800' }}>{i + 1}</Text> : s.at ? <Icon name={LEFT.includes(s.state) ? 'close' : 'check'} size={loop ? 18 : 12} color={C.bg} /> : null}</View>{i < all.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 16, backgroundColor: all[i + 1].at ? C.violet : C.line }} /> : null}</View>
-    <View style={{ paddingBottom: S.md, flex: 1 }}><Text style={{ color: s.at ? C.ink : C.inkSoft, fontWeight: s.at ? '700' : '500' }}>{stepWord(s, $t, !!p.collect)}</Text>{s.at ? <Text style={T.small}>{dateTime(s.at)}{s.why ? `. ${s.why}` : ''}</Text> : null}</View></View>)}</View>;
+    <View style={{ paddingBottom: S.md, flex: 1 }}><Text style={{ color: s.at ? C.ink : C.inkSoft, fontWeight: s.at ? '700' : '500' }}>{stepWord(s, $t, !!p.collect)}</Text>{s.at ? <Text style={T.small}>{dateTime(s.at)}{s.why ? `. ${s.why}` : ''}</Text> : null}{s.state === 'accepted' && p.making ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: C.ink }]}>{(p.making.ready ? $t('app.shop.made_ready', 'The kitchen is ready, {t}') : $t('app.shop.being_made', 'Being made since {t}')).replace('{t}', clockTime(new Date(p.making.ready ?? p.making.from)))}</Text> : null}</View></View>)}</View>;
 }
 /** shopRefundSteps (OFF): each money back of a part, step by step, from the server's own refund state. */
 function RefundSteps({ rs }: { rs: RefundStep[] }) {

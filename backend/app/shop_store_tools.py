@@ -16,13 +16,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_kinds_start as KS, shop_stock as K
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_cook as CK, shop_kinds_start as KS, shop_stock as K
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
 from .ratelimit import write_limit
-from .security import current_user
+from .security import audit, current_user
 
 router = APIRouter(tags=["shop-store-tools"]); I, ST, O, P, LN = S.ShopItem, S.ShopStore, S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
 WRITE = write_limit("shop")
@@ -322,10 +322,10 @@ def _kitchen(db: Session, u: M.User, s: S.ShopStore) -> dict:
     rows = db.execute(select(P, O).join(O, O.id == P.order_id).where(P.store_id == s.id, P.state == "accepted", O.pay_state.in_(("none", "paid", "back_part"))).order_by(P.state_at, P.id).limit(60)).all(); ids = [p.id for p, _ in rows]
     cook = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == COOK, M.KV.key.in_(ids)))} if ids else {}; lines: dict[str, list] = {}
     for l in db.scalars(select(LN).where(LN.part_id.in_(ids)).order_by(LN.id)) if ids else (): lines.setdefault(l.part_id, []).append({"name": l.name, "variant": l.variant or None, "qty": l.qty})
-    items = [{"partId": p.id, "number": o.number, "at": p.state_at, "laterAt": o.later_at, "service": p.service, "lines": lines.get(p.id, []), "from": (c := cook.get(p.id) or {}).get("from"), "minutes": c.get("minutes"), "ready": c.get("ready")} for p, o in rows]
-    items.sort(key=lambda x: (2 if x["ready"] else 1 if x["laterAt"] and x["laterAt"] > M.now_ms() + 2 * B.HOUR else 0, x["laterAt"] or x["at"]))
+    items = [{"partId": p.id, "number": o.number, "at": p.state_at, "laterAt": o.later_at, "service": p.service, "lines": lines.get(p.id, []), "from": (c := cook.get(p.id) or {}).get("from"), "minutes": c.get("minutes"), "ready": c.get("ready"), "make": ((p.quote or {}).get("rules") or {}).get("make"), "first": bool(c.get("first"))} for p, o in rows]
+    items.sort(key=lambda x: (2 if x["ready"] else -1 if x["first"] else 1 if x["laterAt"] and x["laterAt"] > M.now_ms() + 2 * B.HOUR else 0, x["laterAt"] or x["at"]))
     menu = [{"productId": i.product_id, "name": t, "finished": st is not None and st.on_hand - st.held <= 0} for i, t, st in db.execute(select(I, M.Product.title, S.ShopStock).join(M.Product, M.Product.id == I.product_id).outerjoin(S.ShopStock, (S.ShopStock.product_id == I.product_id) & (S.ShopStock.variant_id == "")).where(I.store_id == s.id, I.state == "live").order_by(M.Product.title).limit(60))]
-    return {"items": items, "busyMin": int((s.settings or {}).get("busyMin") or 0), "menu": menu}
+    return {"items": items, "busyMin": int((s.settings or {}).get("busyMin") or 0), "menu": menu, "canFirst": B.on(db, u, CK.FIRST, s), "limits": {**{k: CK.own(s).get(k) for k in ("most", "bigFrom", "bigHours")}, "times": t, "big": g, "making": CK._making(db, s.id) if t else 0} if (t := B.on(db, u, CK.TIME, s)) | (g := B.on(db, u, CK.BIG, s)) else None}
 
 def _cook_store(db: Session, u: M.User, sid: str) -> S.ShopStore: s = B.store_of(db, u, sid, ("orders", "products")); B.need(db, u, "shopKitchen", s); return s
 @router.get("/shop/stores/{sid}/kitchen")
@@ -337,11 +337,29 @@ def cook(sid: str, b: CookIn, u: M.User = Depends(WRITE), db: Session = Depends(
     s = _cook_store(db, u, sid); p = db.get(P, b.partId); now = M.now_ms()
     if not p or p.store_id != s.id: raise HTTPException(404, "Not found")
     if p.state != "accepted": raise HTTPException(409, "This order is not in the kitchen any more")
-    r = kv_lock(db, COOK, p.id, {}); v = dict(r.value or {})
-    if b.do == "start": v = {"from": v.get("from") or now, "minutes": b.minutes or v.get("minutes")}
+    r = kv_lock(db, COOK, p.id, {}); v = dict(r.value or {}); keep = {k: v[k] for k in ("first", "late") if v.get(k)}
+    if b.do == "start": v = {**keep, "from": v.get("from") or now, "minutes": b.minutes or v.get("minutes")}
     elif b.do == "ready": v = {**v, "from": v.get("from") or now, "ready": v.get("ready") or now}
-    elif v.pop("ready", None) is None: v = {}
+    elif v.pop("ready", None) is None: v = keep
     r.value = v; db.flush(); out = _kitchen(db, u, s); db.commit(); return out
+
+class FirstIn(BaseModel): partId: str = Field(max_length=40); first: bool
+@router.post("/shop/stores/{sid}/kitchen/first")
+def first(sid: str, b: FirstIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """This order before the others. Who did it is in the log, not on the screen."""
+    s = _cook_store(db, u, sid); B.need(db, u, CK.FIRST, s); p = db.get(P, b.partId)
+    if not p or p.store_id != s.id: raise HTTPException(404, "Not found")
+    if p.state != "accepted": raise HTTPException(409, "This order is not in the kitchen any more")
+    r = kv_lock(db, COOK, p.id, {}); v = {k: x for k, x in (r.value or {}).items() if k != "first"}; r.value = {**v, **({"first": M.now_ms()} if b.first else {})}
+    audit(db, u.handle, "shop.kitchen.first" if b.first else "shop.kitchen.not_first", p.id); db.flush(); out = _kitchen(db, u, s); db.commit(); return out
+
+class LimitsIn(BaseModel): most: int | None = Field(None, ge=1, le=100_000); bigFrom: int | None = Field(None, ge=2, le=100_000); bigHours: int | None = Field(None, ge=1, le=720)
+@router.put("/shop/stores/{sid}/kitchen/limits")
+def limits(sid: str, b: LimitsIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """The store's own numbers; empty = the admin's, or none. For new orders only."""
+    s = _cook_store(db, u, sid); t, g = B.on(db, u, CK.TIME, s), B.on(db, u, CK.BIG, s); d = b.model_dump(exclude_unset=True)
+    if not (t or g) or ("most" in d and not t) or (d.keys() - {"most"} and not g): raise HTTPException(404, "Not available")
+    s = db.get(ST, s.id, with_for_update=True, populate_existing=True); s.settings = {**(s.settings or {}), "kitchen": {k: v for k, v in {**CK.own(s), **d}.items() if v}}; db.flush(); out = _kitchen(db, u, s); db.commit(); return out
 
 class BusyIn(BaseModel): minutes: Literal[0, 15, 30, 45, 60]
 @router.put("/shop/stores/{sid}/kitchen/busy")

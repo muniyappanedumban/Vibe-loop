@@ -587,13 +587,14 @@ import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
 import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
 import { ShopBrandList, ShopBrand, ShopBrandChoice } from '../shop/Brands';
 import { OwnApp } from '../OwnApp';
+import { MyBookings } from '../MyBookings';      // everything a person booked (myBookings OFF)
 import { OwnFamily, OwnLost, OwnNotes, OwnTogether } from '../OwnPeople';
 import { LiftChoice, LiftFind, LiftGo, LiftMine, LiftOrder, LiftTip } from '../Lift';      // going with people on the way (lift OFF)
 import { LiftJob, LiftTrips, LiftVehicles, LiftWork } from '../LiftDrive';      // the driver's side of lifts (lift_drive.py, OFF)
-Object.assign(ADDON_SCREENS, { LiftJob, LiftTrips, LiftVehicles, LiftWork, LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+Object.assign(ADDON_SCREENS, { LiftJob, LiftTrips, LiftVehicles, LiftWork, LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, MyBookings, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { HelpNow } from '../HelpNow';      // help in danger (help_now.py, OFF)
 import { DriverCard, DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
-Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, MyBookings, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { BillSend, Transaction } from '../Transactions';
 import { MyBills } from '../MyBills';      // features.ownBills, OFF
 import { FamilyPeople } from '../FamilyPeople';      // features.familyPeople, OFF

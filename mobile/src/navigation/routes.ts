@@ -121,6 +121,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ShopCheckout', folder: '64i-shop-checkout' },
   { name: 'ShopGifts', folder: '64i2-shop-gifts' },
   { name: 'ShopOrders', folder: '64j-shop-orders' },
+  { name: 'MyBookings', folder: '64j2-my-bookings' },
   { name: 'ShopOrder', folder: '64k-shop-order' },
   { name: 'ShopProblem', folder: '64l-shop-problem' },
   { name: 'ShopBill', folder: '64m-shop-bill' },

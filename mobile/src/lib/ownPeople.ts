@@ -6,7 +6,14 @@ export type PartKey = 'together' | 'family' | 'lost' | 'notes';
 export type Me = { parts: Record<PartKey, { allowed: boolean; on: boolean }>; notes: Notes | null };
 export type Who = { id: string; name: string; handle: string; state: 'asked' | 'yes'; notes?: Notes | null };
 export type Family = { people: Who[]; asks: Who[]; most: number };
-export type Together = { id: string; app: string; place: string; ends: number | null; open: boolean; by: { id: string; name: string }; mine: boolean; fee: number | null; share: number | null; typed: number | null; missing: number; rows: { id: string; name: string; mine: boolean; text: string; amount: number | null }[] };
+export type Together = { id: string; app: string; place: string; ends: number | null; open: boolean; by: { id: string; name: string }; mine: boolean; fee: number | null; share: number | null; typed: number | null; missing: number; /** shopGroupCart (OFF): a list of a LoopVib store holds real products; done = it is ordered */ store?: { id: string; name: string }; done?: number | null; rows: { id: string; name: string; mine: boolean; text: string; amount: number | null; items?: GroupItem[] }[] };
+export type GroupItem = { productId: string; variantId: string; qty: number; picks: string[]; name: string; price: number };
+const sameItem = (a: Pick<GroupItem, 'productId' | 'variantId' | 'picks'>, b: typeof a) => a.productId === b.productId && a.variantId === b.variantId && [...a.picks].sort().join() === [...b.picks].sort().join();
+/** My line with one more of this, or with n of it; 0 takes it off. The same product with other wishes stays a line of its own. */
+export function withItem<X extends Pick<GroupItem, 'productId' | 'variantId' | 'picks' | 'qty'>>(items: X[], x: X, n?: number): X[] {
+  const had = items.find(i => sameItem(i, x)); const qty = Math.min(99, n ?? (had?.qty ?? 0) + x.qty);
+  return had ? items.map(i => (i === had ? { ...i, qty } : i)).filter(i => i.qty > 0) : qty > 0 ? [...items, { ...x, qty }] : items;
+}
 export const PART: Record<PartKey, string> = { together: 'ownTogether', family: 'ownFamily', lost: 'ownLost', notes: 'ownNotes' };
 export const NONE: Notes = { food: { eats: '', no: [], spice: '', text: '' }, ride: '', gate: { text: '', photo: null } };
 

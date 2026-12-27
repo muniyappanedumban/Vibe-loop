@@ -6,8 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_desks as SD, shop_finding as FF, shop_links as L, shop_orders as OR, shop_view as V
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_cart as C, shop_desks as SD, shop_finding as FF, shop_links as L, shop_orders as OR, shop_view as V
+from .config_resolver import BASE
 from .db import get_db
+from .feature_registry import META
 from .ratelimit import write_limit
 from .security import current_user
 
@@ -168,9 +170,25 @@ def put_cart(b: CartIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db
         c.offer = code
     db.flush(); out = C.view(db, u, c)[0]; db.commit(); return out
 
+QUICK = "shopQuickCheckout"
+SA.PARTS.setdefault(QUICK, ("Quick checkout", "Somebody who ordered before goes from the cart to one page: address, way and payment as last time, and one button.", "Ways to buy"))
+BASE["features"].setdefault(QUICK, False); META.setdefault(QUICK, ("core", "vibeloop4", "normal", [SA.MASTER]))
+@router.get("/shop/quick")
+def quick(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """As last time, when all of it is still possible: {ready, payWay}. It chooses nothing new and orders nothing; the order is made and checked by POST /shop/orders as always."""
+    B.need(db, u, QUICK); no = {"ready": False, "payWay": None}; last = db.scalar(select(O).where(O.buyer_id == u.id, O.way == "loopvib", O.pay_state.in_(("none", "paid", "back_part"))).order_by(O.at.desc()).limit(1))
+    js, q, parts, a = C.view(db, u)
+    if not last or q is None or any(p["json"].get("limit") or p["json"]["noReturn"] or p.get("big") for p in parts.values()) or (not a and any(p["way"] != "collect" for p in parts.values())): return no
+    stores = [p["store"] for p in parts.values()]; way = next((w for w in OR.pay_ways(db, u, stores, q["total"]) if w["id"] == last.pay_way and w["open"]), None); return {"ready": True, "payWay": way["id"]} if way else no
+
+@router.delete("/shop/cart/group")
+def group_out(u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """The list of a chat out of the cart again; the list itself stays in its chat."""
+    B.need(db, u); C.SG.empty(db, u); out = C.view(db, u)[0]; db.commit(); return out
+
 @router.get("/shop/pay-ways")
 def pay_ways(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    B.need(db, u); ids = {s for s in db.scalars(select(I.store_id).join(S.ShopCartLine, S.ShopCartLine.product_id == I.product_id).where(S.ShopCartLine.user_id == u.id))}; c = C.cart_of(db, u); js = C.view(db, u, c)[0] if c else None; return OR.pay_ways(db, u, [db.get(ST, i) for i in ids], js["total"] if js else 0)
+    B.need(db, u); c = C.cart_of(db, u); ids = {s for s in db.scalars(select(I.store_id).join(S.ShopCartLine, S.ShopCartLine.product_id == I.product_id).where(S.ShopCartLine.user_id == u.id))} | ({g["store"]} if (g := C.SG.group_of(c.ways)) else set()); js = C.view(db, u, c)[0] if c else None; return OR.pay_ways(db, u, [db.get(ST, i) for i in ids], js["total"] if js else 0)
 
 class CheckIn(BaseModel): payWay: str = Field(max_length=12)
 @router.post("/shop/checkout")
@@ -194,7 +212,7 @@ def store_slots(sid: str, way: Literal["", "quick", "standard", "courier", "coll
     """The next delivery slots of a store (shopSlots, OFF)."""
     s = db.get(S.ShopStore, sid)
     if not s or not (B.on(db, u, "shopSlots", s) or B.on(db, u, "shopIfMissing", s)): raise HTTPException(404, "Not available")
-    return {"slots": OR.slots(db, s, way=way) if B.on(db, u, "shopSlots", s) else [], "ifMissing": [k for k in OR.IF_MISSING if OR.miss_ok(db, u, s, k)]}
+    return {"slots": OR.slots(db, s, way=way, lead=OR._CK.lead(db, u, s)) if B.on(db, u, "shopSlots", s) else [], "ifMissing": [k for k in OR.IF_MISSING if OR.miss_ok(db, u, s, k)]}
 
 class OrderIn(BaseModel):
     key: str = Field(pattern=KEY); payWay: str = Field(max_length=12); mark: str = Field(max_length=64); noReturnOk: bool = False; laterAt: int | None = None; way: Literal["loopvib", "store"] = "loopvib"; ifMissing: Literal["similar", "call", "remove"] | None = None
@@ -206,7 +224,7 @@ def order(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db))
     B.need(db, u); assert_not_restricted(u); lines = C.lines_of(db, u)
     o = OR.make(db, u, key=b.key, lines=lines, ways=c.ways or {}, addr=C.address_of(db, u, c.address_id), offer=c.offer, pay_way=b.payWay, mark=b.mark, no_return_ok=b.noReturnOk, order_way=b.way, later_at=b.laterAt, call=c.call_on_arrival, if_missing=b.ifMissing)
     from sqlalchemy import delete
-    db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None; C.MR.empty(c)
+    db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None; C.MR.empty(c); C.SG.ordered(db, u, c)
     pay = OR.PAY[b.payWay](db, u, o) if b.payWay in OR.PAY and b.way == "loopvib" else None; out = OR.order_json(db, o, u); db.commit(); return {**out, "pay": pay}
 
 

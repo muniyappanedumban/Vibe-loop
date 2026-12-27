@@ -1151,7 +1151,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const lockOn = useFeature('chatLock'); const pageOn = useConfig(x => (x.cfg.features as any).hushPerson === true);
   const safetyOn = useChatSafety();   // P11
   const modules = useChatModules();   // R155
-  const ownOn = useSwitch('ownApps'), listOn = useSwitch('ownTogether'); const togetherOn = ownOn && listOn && !c.request; const photoCol = useSwitch('photoColours'), photoNow = readBubble(c.theme);
+  const ownOn = useSwitch('ownApps'), listOn = useSwitch('ownTogether'); const groupOn = useSwitch('shopGroupCart'), togetherOn = ((ownOn && listOn) || groupOn) && !c.request; const photoCol = useSwitch('photoColours'), photoNow = readBubble(c.theme);
   const convs = useChat(x => x.convs); const shown = useShown(); const sortPrefs = useChatPrefs(); const noSort = !!sortPrefs.noSort?.includes(c.id);
   const sorts = smartOn(useConfig(x => x.cfg.features) as any, sortPrefs.smartFolders); const fell = sorts && !c.folder ? autoFolders(convs.filter(x => shown(x.id)), sortPrefs.noSort)[c.id] : undefined;
   const safetyNumOn = useFeature('safetyNumbers'); const skyOnly = !!useSkyline('hush'); const skyMenu = [skyOnly, useFeature('lookCompact'), isSimple()].some(Boolean); const skyCalls = useFlag('calls'); const skyGroupCalls = useFlag('groupCalls'); const skyVideo = skyCalls && skyGroupCalls;

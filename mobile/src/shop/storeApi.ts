@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { Hours, ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
+import type { Hours, ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, KitchenLimits, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -58,7 +58,7 @@ export const keep = {
   many: (id: string, items: ItemBody[], key: string) => call<{ items: { ok: boolean; id?: string; why?: string }[] }>('POST', at(id, '/products/many'), { items, key }, 60000),
   edit: (id: string, pid: string, b: ItemBody) => call<Item>('PATCH', at(id, `/products/${e(pid)}`), b),
   more: (id: string, pid: string) => call<ProductMore>('GET', at(id, `/products/${e(pid)}/more`)),
-  setMore: (id: string, pid: string, b: Partial<Pick<ProductMore, 'choices' | 'hours' | 'from' | 'pieces' | 'only'>>) => call<ProductMore>('PUT', at(id, `/products/${e(pid)}/more`), b),
+  setMore: (id: string, pid: string, b: Partial<Pick<ProductMore, 'choices' | 'hours' | 'from' | 'pieces' | 'only' | 'makeMin'>>) => call<ProductMore>('PUT', at(id, `/products/${e(pid)}/more`), b),
   sizes: (id: string, pid: string, variants: Partial<Size>[], sure?: boolean) => call<Item>('PUT', at(id, `/products/${e(pid)}/variants`), { variants, ...(sure ? { sure } : {}) }),
   stock: (id: string, low: boolean, q: string, cursor?: string | null) => call<{ items: StockRow[]; next: string | null }>('GET', at(id, `/stock${ask({ low: low ? '1' : null, q: q.trim(), cursor })}`)),
   inStock: (id: string, pid: string, b: { on: boolean; qty?: number; key: string }) => call<Item>('PUT', at(id, `/products/${e(pid)}/in-stock`), b),      // shopQuickStock (OFF)
@@ -84,6 +84,8 @@ export const keep = {
   names: (id: string, words: string, kind: string) => call<{ ideas: { name: string; taken: boolean }[] }>('GET', at(id, `/names${ask({ words, kind })}`)),
   kitchen: (id: string) => call<Cooking>('GET', at(id, '/kitchen')),
   cook: (id: string, b: { partId: string; do: 'start' | 'ready' | 'undo'; minutes?: number }) => call<Cooking>('POST', at(id, '/kitchen'), b),
+  cookFirst: (id: string, partId: string, first: boolean) => call<Cooking>('POST', at(id, '/kitchen/first'), { partId, first }),
+  kitchenLimits: (id: string, b: KitchenLimits) => call<Cooking>('PUT', at(id, '/kitchen/limits'), b),
   busy: (id: string, minutes: number) => call<Cooking>('PUT', at(id, '/kitchen/busy'), { minutes }),
   finished: (id: string, b: { productId: string; finished: boolean; qty?: number; key: string }) => call<Cooking>('PUT', at(id, '/kitchen/finished'), b),
   money: (id: string, cursor?: number | null) => call<{ coming: number; ready: number; next: number | null; items: MoneyRow[] }>('GET', at(id, `/money${cursor ? `?cursor=${cursor}` : ''}`)),
