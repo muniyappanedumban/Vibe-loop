@@ -556,6 +556,9 @@
     "place": "Glow",
     "status": "development"
   },
+  "catering": {"name": "Food, Catering & Events", "purpose": "Caterers and event planners take bookings; the customer pays them directly and LoopVib takes only its own fees.", "category": "future", "place": "Shop", "status": "development"},
+  "cateringFees": {"name": "Catering: fees to LoopVib", "purpose": "Booking fee, platform fee on both sides, commission and registration fees, each a rule the admin typed.", "category": "future", "place": "Shop", "status": "development"},
+  "cateringPlans": {"name": "Catering: plans", "purpose": "Monthly, six-month and yearly plans for caterers and event planners, priced by the admin.", "category": "future", "place": "Shop", "status": "development"},
   "creatorAgency": {
     "name": "Agency for creators",
     "purpose": "One person looks after several creators",
