@@ -1,7 +1,7 @@
 /* Lead forms: how a form is doing, notes on an answer, asking for a check of a charged one, and deleting one. Rules: leadInbox.ts. */
 import { useState } from 'react';
 import { api, fromIstInput, num, when } from './api';
-import { FormError, Gate, useAction, useLoad } from './ui';
+import { ErrorBox, FormError, Gate, notThere, useAction, useLoad } from './ui';
 import { beingChecked, canReport, deleteAsk, funnelText, ownNote, placeName, places, reasonOk, STEPS, type Funnel } from './leadInbox';
 import { ask } from './ask';
 
@@ -69,7 +69,8 @@ export function LeadMore({ form, id, x, done }: { form: string; id: string; x?: 
 type OpenTask = { id: string; text: string; due: number | null; form: string; formName: string; answer: string; late: boolean };
 /** Everything that still has to be done, the soonest first, over all forms. Nothing while leadMore is off or the list is empty. */
 export function OpenTasks({ show }: { show: (form: string) => void }) {
-  const q = useLoad(() => api<{ items: OpenTask[] }>('/lead-tasks').catch(() => null), []); const a = useAction(); const items = q.data?.items ?? [];
+  const q = useLoad(() => api<{ items: OpenTask[] }>('/lead-tasks').catch(e => { if (notThere(e)) return null; throw e; }), []); const a = useAction(); const items = q.data?.items ?? [];
+  if (q.error) return <div className="card"><h2 style={{ marginTop: 0 }}>To do</h2><ErrorBox error={q.error} retry={q.reload} /></div>;      // a list that did not come is not an empty list
   if (!items.length) return null;
   const tick = (t: OpenTask) => a.run(async () => { await api(`/lead-forms/${t.form}/responses/${t.answer}/tasks/${t.id}`, { method: 'PATCH', body: { done: true } }); q.reload(); });
   return <div className="card"><h2 style={{ marginTop: 0 }}>To do</h2>{items.map(t => <div key={t.answer + t.id} className="row"><label className="check"><input type="checkbox" checked={false} disabled={a.busy} onChange={() => tick(t)} /> {t.text}</label>
