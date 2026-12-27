@@ -106,6 +106,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     t0 = int(c.get("t0") or M.now_ms()); off = int(c.get("off") or 0)
     window = cfg["trendingWindowHours"] * 3_600_000 if mode == "trending" else cfg["windowDays"] * 86_400_000
     q = q.where(M.Post.at > t0 - window, M.Post.at <= t0)
+    if mode == "trending" and tag: from .routes_feed import tagged; q = q.where(tagged(tag))      # Explore's tapped tag
     if mode == "circle":
         q = q.where(M.Post.author_id.in_(ctx["follows"] | set(ctx["friends"]) | {u.id}))
     cands = db.scalars(q.order_by(M.Post.at.desc(), M.Post.id).limit(int(cfg["candidateLimit"]))).all()

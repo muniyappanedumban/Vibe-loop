@@ -25595,6 +25595,7 @@
   "app.components.engines.LivePhoto.picture": "Your picture. Touch and drag it.",
   "app.components.engines.LivePhoto.no_net": "The page did not open. Check your connection.",
   "app.components.engines.LivePhoto.example": "This is an example with drawn pictures. Choose your own and it becomes yours.",
+  "app.components.engines.LivePhoto.drawn": "The people here are drawings, not real people.",
   "app.components.engines.LivePhoto.retry": "Try again",
   "app.components.engines.LivePhoto.cutting": "Looking at your photo on this phone…",
   "app.components.engines.LivePhoto.filming": "Saving the clip…",
@@ -26298,7 +26299,6 @@
   "app.components.engines.live27.road.mood": "Mood",
   "app.components.engines.live27.road.fly_lights": "Lights that fly by",
   "app.components.engines.live27.road.shine": "How fast it shines",
-  "app.components.engines.live27.road.sound": "Sound",
   "app.components.engines.live27.road.roll": "How fast it rolls in",
   "app.components.engines.live27.road.dry_min": "Minutes when it is dry",
   "app.components.engines.live27.road.rain_now": "Rain now",
@@ -30103,5 +30103,9 @@
   "app.components.LookPicker.cinema": "Cinema",
   "app.components.LookPicker.modern": "Modern",
   "app.screens.Social.open_profile": "Open the profile of {name}",
-  "app.components.SnapCamera.photo": "Photo"
+  "app.components.SnapCamera.photo": "Photo",
+  "app.components.engines.live27.craft.p_mark": "{n} mark",
+  "app.components.engines.live27.crowd.p_1_vote": "1 vote",
+  "app.components.engines.live27.road.sound_quick": "A sound that quickens",
+  "app.components.engines.live27.road.ride_sounds": "Ride sounds"
 }
