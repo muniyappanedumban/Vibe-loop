@@ -167,7 +167,7 @@ export default function CreatorHub({ navigation }: any) {
 
       {st.insights.length ? <Section title={$t("app.screens.CreatorHub.brain_map_nudge", "Brain Map nudge")}>
         <Card style={{ flexDirection: 'row', gap: 12 }} onPress={on('Memory') ? () => navigation.navigate('Memory') : undefined}>
-          <LinearGradient colors={PRISM as any} style={s.ai}><Icon name="spark" size={20} color="#fff" /></LinearGradient>
+          <LinearGradient colors={skyHero(PRISM as any)} style={s.ai}><Icon name="spark" size={20} color="#fff" /></LinearGradient>
           <View style={{ flex: 1 }}>
             <Text style={[T.body, { lineHeight: 20 }]}>{st.insights[0]?.text}</Text>
             <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorHub.from_your_own_loop_history", "From your own Loop history ·")} {st.insights[0]?.source}</Text>
