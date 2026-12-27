@@ -125,7 +125,8 @@ export function usePartyWords(convId: string, on: boolean): Say[] {
 /** Words beside the video. Passed on to the people here and not kept: they are gone when you close the party. */
 export function PartyTalk({ convId, me, muted, says }: { convId: string; me: string | null; muted: boolean; says: Say[] }) {
   const [txt, setTxt] = useState(''); const [re, setRe] = useState<Say | null>(null);
-  const send = () => { const text = txt.trim(); if (!text) return; rtSend({ type: 'party.say', convId, text, ...(re ? { re: { name: re.name, text: re.text } } : {}) }); setTxt(''); setRe(null); };
+  const send = () => { const text = txt.trim(); if (!text) return; if (!rtSend({ type: 'party.say', convId, text, ...(re ? { re: { name: re.name, text: re.text } } : {}) })) return flash($t('app.CallExtras.not_sent', 'Not sent. Try again in a moment.'), 'err');      // no line: the words stay in the box
+    setTxt(''); setRe(null); };
   return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'chat', 'Party chat')}</Text>
     {!says.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'chat_note', 'Only people in this party see it. It is gone when you close the party.')}</Text> : null}
     {says.slice(-30).map(s => { const mine = s.userId === me; return <Pressable key={s.id} accessibilityRole="button" accessibilityHint={$t(K + 'reply_hint', 'Tap to reply')} onPress={() => setRe(s)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', marginTop: S.sm, padding: S.sm, borderRadius: R.md, backgroundColor: mine ? C.violetSoft : C.line, borderWidth: 1, borderColor: C.line }}>
