@@ -29,7 +29,7 @@ function Play({ engine, data, album, pad, onAct, navigation, bare }: { engine: L
   return <View style={{ gap: S.sm }}>
     <LivePhoto engine={engine} navigation={navigation} bare={bare} real={{ data: { ...data, cmd }, album, look: true }} onAct={(a, v) => (a === 'said' ? setSaid(String(v)) : onAct?.(a, v))} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'center' }}>{pad.map(([k, title]) => <Btn key={k} small kind="ghost" title={title} onPress={() => setCmd(c => [c[0] + 1, k])} />)}</View>
-    {said ? <Text style={[T.small, { textAlign: 'center' }]} accessibilityLiveRegion="polite">{said}</Text> : null}
+    {said && pad.length ? <Text style={[T.small, { textAlign: 'center' }]} accessibilityLiveRegion="polite">{said}</Text> : null}
   </View>;
 }
 const left = () => $t(K + 'left', 'Left'), right = () => $t(K + 'right', 'Right'), start = () => $t(K + 'start', 'Start');
@@ -86,12 +86,16 @@ function DoorRoom({ g, me, nameOf, move, navigation }: Rooms) {
   const s = g.state ?? {}, at: number[] = s.at ?? [0, 0, 0, 0], [live, setLive] = useState<Record<number, number>>({}), [say, setSay] = useState(''); const seq = useRef(0), two = g.players.length > 1, open = !!s.open;
   useEffect(() => { setLive({}); }, [g.version]);
   useEffect(() => onEvent('game.tick', (ev: any) => { const p = ev?.gid === g.id ? ev.m?.p : null, t = Array.isArray(p) ? turnOf(p.join()) : null; if (t && ringOwner(g.players, t.ring) === ev.from) setLive(x => ({ ...x, [t.ring]: t.at })); }) as any, [g.id, g.players]);
+  /* the buttons turn a ring ten degrees at a time: only where it stops goes to the server, not each tap */
+  const last = useRef<{ t: { ring: number; at: number }; h: ReturnType<typeof setTimeout> } | null>(null), send = useRef(move); send.current = move;
+  const flush = useCallback(() => { const l = last.current; if (!l) return; clearTimeout(l.h); last.current = null; send.current(l.t); }, []); useEffect(() => flush, [flush]);
+  const put = (t: { ring: number; at: number }) => { if (last.current && last.current.t.ring !== t.ring) flush(); if (last.current) clearTimeout(last.current.h); last.current = { t, h: setTimeout(flush, 450) }; };
   const mine = [0, 1, 2, 3].map(i => !!me && ringOwner(g.players, i) === me), who = [0, 1, 2, 3].map(i => nameOf(ringOwner(g.players, i)));
   return <View style={{ gap: S.sm }}>
     {!!me && s.maker === me && !open && g.status === 'open' ? <View style={{ gap: S.sm }}><Field label={$t(K + 'behind', 'What is behind the door')} value={say} maxLength={26} onChangeText={setSay} /><Btn small kind="ghost" title={$t(K + 'put_behind', 'Put it behind the door')} disabled={!say.trim()} onPress={() => { move({ say: say.trim() }); setSay(''); }} /></View> : null}
     {s.said && !open ? <Note s={$t(K + 'something', 'Something is written behind this door.')} /> : null}
     {open || two || s.together ? <Play engine="secretDoor" navigation={navigation} bare data={{ at: at.map((a, i) => (mine[i] ? a : live[i] ?? a)), mine, who, open, found: s.found ?? '' }} pad={open ? [] : [['left', $t(K + 'ring_left', 'Turn my ring left')], ['right', $t(K + 'ring_right', 'Turn my ring right')]]}
-      onAct={(a, v) => { const t = turnOf(v); if (!t || !mine[t.ring] || g.status !== 'open') return; if (a === 'set') move(t); if (a === 'turn' && two) call('POST', `/games/${encodeURIComponent(g.id)}/tick`, { seq: ++seq.current, m: { p: [t.ring, t.at] } }).catch(() => {}); }} /> : null}
+      onAct={(a, v) => { const t = turnOf(v); if (!t || !mine[t.ring] || g.status !== 'open') return; if (a === 'set') put(t); if (a === 'turn' && two) call('POST', `/games/${encodeURIComponent(g.id)}/tick`, { seq: ++seq.current, m: { p: [t.ring, t.at] } }).catch(() => {}); }} /> : null}
     {!two && s.together && !open && g.status === 'open' ? <Text style={T.small} accessibilityLiveRegion="polite">{$t(K + 'alone', 'The others have left. All four rings are yours now.')}</Text> : null}
     {open && s.found ? <Text style={[T.h3, { textAlign: 'center' }]}>{s.found}</Text> : null}
   </View>;

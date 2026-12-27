@@ -5,7 +5,7 @@ const K = 'app.components.engines.live27.city.';
 export const cityWords = (): LiveWords => ({
   label: {
     windowFog: $t(K + 'fog', 'How fast it gets foggy'), stageFilm: $t(K + 'film', 'Film'), stageSecs: $t(K + 'cam_secs', 'Seconds until the next camera'), streetFade: $t(K + 'fade', 'How fast the light fades'), walkFriends: $t(K + 'friends', 'Friends'), walkAskSecs: $t(K + 'ask_secs', 'Seconds to answer'),
-    walkLostSecs: $t(K + 'lost_secs', 'Seconds of silence'), walkRestSecs: $t(K + 'rest_secs', 'Seconds of rest'), fanLights: $t(K + 'lights', 'Lights shown'), reelSecs: $t(K + 'shot_secs', 'Seconds for each shot'), keyHour: $t(K + 'hour10', 'Hour, in tenths'),
+    walkLostSecs: $t(K + 'lost_secs', 'Seconds of silence'), walkRestSecs: $t(K + 'rest_secs', 'Seconds of rest'), fanLights: $t(K + 'lights', 'Lights shown'), reelSecs: $t(K + 'shot_secs', 'Seconds for each shot'), keyHour: $t(K + 'hour_of', 'Hour'),
   },
   typed: { craft: $t(K + 'craft', 'Your craft, like Painter') },
   drawn: {
