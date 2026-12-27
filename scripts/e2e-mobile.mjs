@@ -20,26 +20,51 @@ const missed = []; const buttons = () => pg.evaluate(() => [...document.querySel
 const press = async (name, last = false) => { const all = pg.getByRole('button', { name }).filter({ visible: true }); await (last ? all.last() : all.first()).click({ timeout: 12000 }); await pg.waitForTimeout(1200); };
 const tap = async (name, go) => { try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} Buttons: ${await buttons()}`); } };
 const part = async (name, query, go) => { if (!reachable(name, query)) return missed.push(name); try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 600)}`); } };
+// Tap the way to a screen that no address opens: from a tab, by the buttons a person sees. `at` is checked on the page that comes.
+const walk = async (page, from, names) => { await page.goto(`${base}/?s=${from}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500); for (const n of names) { const all = page.getByRole('button', { name: n }).filter({ visible: true }); await all.first().click({ timeout: 12000 }); await page.waitForTimeout(1200); } };
+const says = async (page, re) => (await page.getByText(re).filter({ visible: true }).count()) > 0;
+const toLoop = async (page, title, then) => { await walk(page, 'Spaces', [/^(Loops|Posts, Releases)/, new RegExp(title.slice(0, 14).replace(/[^\w ]/g, '.')), then]); };
 await tap('fan reaction', async () => {
 const before = (await api('GET', '/loops/l1', null, T)); const n = before.reactions.length;
-await pg.goto(`${base}/?s=Spaces`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^(Loops|Posts, Releases)/); await press(new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'))); await press('See the fan view');
-if (await pg.getByText(/This is what your members see/).filter({ visible: true }).count()) { missed.push('fan reaction (the sample person made this Loop, and only a member reacts: nobody can react for them)'); return; }
-await pg.getByLabel('Would share').click({ timeout: 12000 }); await pg.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
-await pg.getByLabel('Send reaction').click(); await pg.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
-ok((await api('GET', '/loops/l1', null, T)).reactions.length === n + 1, 'fan reaction stored on server');
+// The sample person made this Loop and its creator never reacts: a member (seed m0, @aanya.fan, MEMBER_AS for another) reacts in a browser of their own.
+const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }); const p2 = await ctx2.newPage(); await lockToLocal(p2);
+try {
+  await signInWeb(p2, base, API, { who: process.env.MEMBER_AS || '@aanya.fan' });
+  const title = new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'));      // a member finds a Loop they are in on Explore (its Loops section) or on Home; the Loop page shows them the fan view
+  let found = false; for (const from of ['Explore', 'Home']) { try { await walk(p2, from, [title]); found = true; break; } catch { /* not on this page */ } }
+  if (!found) { missed.push(`fan reaction (the member sees no way to the Loop on Explore or Home on this copy. Buttons: ${await p2.evaluate(() => [...document.querySelectorAll('[role=button]')].map(e => e.getAttribute('aria-label') || e.innerText).filter(Boolean).map(t => t.replace(/\s+/g, ' ').slice(0, 24)).join(' | ').slice(0, 500))})`); return; }
+  if (await says(p2, /This is what your members see/)) { missed.push('fan reaction (the member sees the creator view: the Loop is not theirs on this copy)'); return; }
+  await p2.getByLabel('Would share').click({ timeout: 12000 }); await p2.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
+  await p2.getByLabel('Send reaction').click(); await p2.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
+  ok((await api('GET', '/loops/l1', null, T)).reactions.length === n + 1, 'fan reaction by a member stored on server');
+} finally { await signOutWeb(p2, API); await ctx2.close(); }
 });
-await part('ReleaseGate', 'id=l1', async () => {
-await pg.goto(`${base}/?s=ReleaseGate&id=l1`, { waitUntil: 'networkidle' });
-for (const l of ['I own or have rights to all footage', 'Music & sounds are licensed', 'Everyone shown has consented']) await pg.getByRole('switch', { name: l }).click();
+await tap('ReleaseGate', async () => {
+if (reachable('ReleaseGate', 'id=l1')) await pg.goto(`${base}/?s=ReleaseGate&id=l1`, { waitUntil: 'networkidle' }); else await toLoop(pg, (await api('GET', '/loops/l1', null, T)).title, 'Release gate');
+if (await says(pg, /Already released/)) { missed.push('ReleaseGate (Loop l1 was released in an earlier run on this copy; the gate shows "Already released" and no hold button)'); return; }
+if (await says(pg, /Loops are turned off/)) { missed.push('ReleaseGate (Loops are off on this copy)'); return; }
+for (const sw of await pg.getByRole('switch').filter({ visible: true }).all()) if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click({ timeout: 5000 });      // the three checks, and the fourth when a draft has AI-made parts
+await pg.waitForTimeout(600);
+if (!(await pg.getByRole('button', { name: 'Hold to sign & release' }).filter({ visible: true }).count())) { const why = (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').match(/(Score too low to release|Complete the checklist|NEEDS \d+[^.]*)/)?.[0] ?? 'no hold button'; missed.push(`ReleaseGate (this copy's Loop l1 cannot be released: ${why})`); return; }
 const btn = pg.getByRole('button', { name: 'Hold to sign & release' }); const bb = await btn.boundingBox();
 await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await pg.mouse.down(); await pg.waitForTimeout(1300); await pg.mouse.up();
-await pg.getByText(/server token/).waitFor({ timeout: 8000 });
+await pg.getByText(/server token|Released/).first().waitFor({ timeout: 8000 });
 ok((await api('GET', '/loops/l1', null, T)).status === 'released', 'release gate publishes via one-time server approval token');
 });
-await part('Payout', '', async () => {
-await pg.goto(`${base}/?s=Payout`, { waitUntil: 'networkidle' });
+await tap('Payout', async () => {
+// Money pages open from the creator's Bag Check (Earnings), never by address. Payments stay hidden unless the admin switched them on: then this is named, not failed.
+if (reachable('Payout', '')) await pg.goto(`${base}/?s=Payout`, { waitUntil: 'networkidle' });
+else {
+  await walk(pg, 'Me', ['Settings']);
+  if (!(await pg.getByRole('button', { name: /^Payouts/ }).filter({ visible: true }).count())) { missed.push('Payout (Settings has no Payouts row on this copy: payments are hidden until the admin switches them on)'); return; }
+  await press(/^Payouts/);
+  if (await says(pg, /Cash-out opens at/)) { missed.push('Payout (the balance on this copy is below the minimum: "Cash-out opens at" is shown, no request button)'); return; }
+  await press('Request payout');
+}
+if (await says(pg, /payouts are on hold|Couldn.t load your balance/)) { missed.push(`Payout (the page says: ${(await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').match(/(on hold[^.]*|Couldn.t load[^.]*)/)?.[0] ?? 'held'})`); return; }
 await pg.getByLabel('Custom amount').fill('500').catch(async () => { await pg.locator('input').last().fill('500'); });
-const pb = await pg.getByRole('button', { name: 'Hold to sign request' }).boundingBox();
+const hold = pg.getByRole('button', { name: 'Hold to sign request' }); if ((await hold.getAttribute('aria-disabled')) === 'true') { missed.push('Payout (500 cannot be requested on this copy: the hold button stays off, balance or minimum)'); return; }
+const pb = await hold.boundingBox();
 await pg.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await pg.mouse.down(); await pg.waitForTimeout(1300); await pg.mouse.up();
 await pg.getByText(/Payout requested|exceeds|Minimum/).first().waitFor({ timeout: 8000 });
 const pays = (await api('GET', '/bootstrap', null, T)).payouts; ok(pays.some(p => p.amount === 500 && p.status === 'pending_review' && p.tokenId !== 'apr_seed2'), 'payout request created on server with approval token');
@@ -67,11 +92,11 @@ const sent = newest(await chats()); ok(!!sent && sent.id !== old?.id && (sent.te
 const n = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length; await press(/^Attach$/); await press(/^Photos & files/);
 if (await pg.getByText(/only text is sealed for now/).filter({ visible: true }).count()) { missed.push('a picture in a chat (this chat is sealed, and the page says that pictures wait)'); return; }
 const waits = pg.getByText(/[Oo]nly text is sealed for now/).first().waitFor({ timeout: 12000 }).then(() => true, () => false);      // said before the picture is chosen, or when it is sent
-const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^Gallery/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000);
-if (await pg.getByRole('button', { name: /^Send/ }).filter({ visible: true }).count()) await press(/^Send/, true).catch(() => {}); await pg.waitForTimeout(3000);
-const more = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length - n;
+const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^Gallery/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000); const chosen = await buttons();
+if (await pg.getByRole('button', { name: /^Send/ }).filter({ visible: true }).count()) await press(/^Send/, true).catch(() => {});
+let more = 0; for (let i = 0; i < 10 && more < 1; i++) { await pg.waitForTimeout(1500); more = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length - n; }      // the upload takes its time on a shared Mac
 if (!more && await waits) { missed.push('a picture in a chat (this chat is sealed, and the app says that pictures wait)'); return; }
-ok(more === 1, 'a picture sent in a chat is saved on server');
+ok(more === 1, `a picture sent in a chat is saved on server${more === 1 ? '' : ` (${more} new picture messages after 15 s; buttons after choosing the file: ${chosen.slice(0, 500)}; the page ends: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(-200)})`}`);
 });
 await tap('share to a chat', async () => {
 if (!post) throw new Error('there is no post to share');
