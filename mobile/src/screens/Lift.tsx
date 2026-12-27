@@ -45,7 +45,7 @@ import { HandyRow } from '../handy/Row';
 const e = encodeURIComponent; const when = (at: number) => (sameDay(at, Date.now()) ? clockTime(at) : `${date(at, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clockTime(at)}`);
 const api = {
   home: (p?: Place | null) => call<Home>('GET', p ? `/lift?lat=${p.lat}&lng=${p.lng}` : '/lift'), mine: (off: string[]) => call<Home>('PUT', '/lift/me', { off }),
-  search: (b: object) => call<Found>('POST', '/lift/search', b), ask: (b: object) => call<Order>('POST', '/lift/orders', b), one: (id: string) => call<Order>('GET', `/lift/orders/${e(id)}`),
+  search: (b: object) => call<Found>('POST', '/lift/search', b), ask: (b: object) => call<Order>('POST', '/lift/orders', { ...b, cancelOk: true /* the price card shows the rule for cancelling */ }), one: (id: string) => call<Order>('GET', `/lift/orders/${e(id)}`),
   list: (over: boolean, cursor = '') => call<{ items: Order[]; next: string | null }>('GET', `/lift/orders?side=person&over=${over}${cursor ? `&cursor=${e(cursor)}` : ''}`),
   pick: (id: string, answerId?: string, code?: string) => call<Order & { pay: Pay }>('POST', `/lift/orders/${e(id)}/pick`, { ...(answerId ? { answerId } : {}), ...(code?.trim() ? { code: code.trim() } : {}) }), cancel: (id: string, why: string) => call<Order>('POST', `/lift/orders/${e(id)}/cancel`, { why }), notThere: (id: string) => call<Order>('POST', `/lift/orders/${e(id)}/not-there`, {}),
 };

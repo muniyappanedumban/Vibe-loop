@@ -8,6 +8,7 @@ from app.providers import razorpayx
 from tests.test_admin_roles import as_role
 from tests.test_ledger import _order, _pay
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+from tests.turns import blocked
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 C = "usr_riya"; H = "/admin/ledger/holds"
 
@@ -69,7 +70,7 @@ def test_a_second_persons_approval_given_before_the_hold_sends_nothing_after_it(
     assert q["status"] == ("failed" if before else "executed") and len(sent) == int(not before) and st(pid) == ("approved" if before else "processing")
 def test_a_hold_put_on_meanwhile_is_seen(client, admin, pid, sent):
     approve(client, admin, pid); a, out = SessionLocal(), []; L.set_hold(a, C, True, "staff", "t")
-    t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); t.join(0.8); assert t.is_alive()
+    t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); assert blocked(t)
     a.commit(); a.close(); t.join(10); assert out == [409] and sent == [] and st(pid) == "approved"
 @pytest.mark.parametrize("first", ["dispute", "send"])
 def test_a_dispute_opened_during_a_send(client, admin, pid, sent, monkeypatch, first):
@@ -77,7 +78,7 @@ def test_a_dispute_opened_during_a_send(client, admin, pid, sent, monkeypatch, f
     approve(client, admin, pid)
     if first == "dispute":
         with SessionLocal() as db: o = M.Order(user_id="u3", kind="tip", ref_id="", creator_id=C, amount=10000, provider="razorpay", provider_ref="pl_x", status="paid", note=""); db.add(o); db.commit(); oid = o.id
-        a, out = SessionLocal(), []; D.open_dispute(a, "razorpay", "d1", oid, 4000, "card", "t"); t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); t.join(0.8); assert t.is_alive()
+        a, out = SessionLocal(), []; D.open_dispute(a, "razorpay", "d1", oid, 4000, "card", "t"); t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); assert blocked(t)
         a.commit(); a.close(); t.join(10); assert out == [409] and sent == [] and st(pid) == "approved"
     else:
         def f(cfg, **k): dispute(); sent.append(k["payout_id"]); return {"ref": "pout_1", "status": "processing"}

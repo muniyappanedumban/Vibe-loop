@@ -3,6 +3,7 @@ import pytest
 from app import models as M
 from app.db import SessionLocal
 from tests.conftest import login
+from tests.counted import count_on, count_off
 
 ME, HER, DM, GROUP = "usr_riya", "u1", "cv_u1", "cv_weekend"
 
@@ -66,13 +67,12 @@ def test_reading_clears_it(client, me):
 
 
 def test_a_fixed_number_of_queries(client, me):
-    from sqlalchemy import event
     from app.db import engine
     n = []; f = lambda *a: n.append(1)   # noqa: E731
     def count():
-        n.clear(); event.listen(engine, "before_cursor_execute", f)
+        n.clear(); count_on(engine, f)
         try: pulse(client, me)
-        finally: event.remove(engine, "before_cursor_execute", f)
+        finally: count_off(engine, f)
         return len(n)
     best = lambda: min(count() for _ in range(3))      # noqa: E731  a settings cache of a few seconds may run out in between and ask once more
     pulse(client, me); a = best()

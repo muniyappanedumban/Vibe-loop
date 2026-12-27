@@ -5,6 +5,8 @@ import pathlib
 import pytest
 from app import ai_stop as A_stop
 from app import main, models as M, private_account as PA, push, focus_modes as FM, notif_rules as NR, privacy_rules as PR, routes_duet as D, routes_hush_settings as HS, routes_onboarding as N, routes_ranking as RR, routes_signals as SG, routes_trust as T, safe_search as SS, storage_tools as ST
+from tests.turns import blocked
+from tests.counted import count_on, count_off
 
 U, STAFF = "sl_u", "usr_admin"
 OTHERS = {"deleteAt": 8_888_888_888_888, "deleteRequestedAt": 1, "restrictedUntil": 8_888_888_888_888, "suspendedAt": 5, "nominee": {"name": "n"}, "allowDuets": False, "safeSearch": True, "notifRules": {"priority": ["x"]}, "privacyRules": {"hideOnlineFrom": ["x"]},
@@ -195,12 +197,12 @@ def staff_carry_out_only_what_still_stands(S):
         with S() as db: db.get(M.User, U).suspended = False; db.commit()
         assert both() == (202, 200)
         setup(); no(); assert next(x for x in _q(S, lambda db: main.admin_privacy(50, 0, db.get(M.User, STAFF), db)) if x["id"] == "sl_pr")["first"]["reason"] == "The documents are missing."
-        from sqlalchemy import event as ev; setup()
+        setup()
         with S() as db:      # the list's questions don't grow with it
             a = db.get(M.User, STAFF); [db.add(M.PrivacyRequest(id=f"sl_many{n}", user_id=U, kind="access", at=n)) for n in range(30)]; db.commit(); n = []
-            hook = lambda *x: n.append(1); ev.listen(db.get_bind(), "before_cursor_execute", hook)
+            hook = lambda *x: n.append(1); count_on(db.get_bind(), hook)
             try: main.admin_privacy(50, 0, a, db)
-            finally: ev.remove(db.get_bind(), "before_cursor_execute", hook)
+            finally: count_off(db.get_bind(), hook)
             assert len(n) <= 8, len(n); [db.delete(db.get(M.PrivacyRequest, f"sl_many{i}")) for i in range(30)]; db.commit()
         setup(); go(); info = next(x for x in _q(S, lambda db: main.admin_privacy(50, 0, db.get(M.User, STAFF), db)) if x["id"] == "sl_pr"); assert info["first"]["action"] == "fulfil" and info["first"]["by"] and info["first"]["until"] > now and "held" not in info
         for odd in ([], "x", 5):      # a note nobody can read counts for nothing
@@ -377,7 +379,7 @@ def test_two_connections_at_once(client, name):
     with open_doors():
         with S() as db:
             u = db.get(M.User, U); PA.fresh_settings(db, u); u.settings = {**u.settings, "deleteAt": 9}; db.flush()
-            t = threading.Thread(target=other); t.start(); assert not done.wait(0.7), "it didn't wait"
+            t = threading.Thread(target=other); t.start(); assert blocked(t) and not done.is_set(), "it didn't wait"
             db.commit()
         t.join(20)
     with S() as db: assert done.is_set() and err == [] and db.get(M.User, U).settings["deleteAt"] == 9
@@ -398,7 +400,7 @@ def test_a_cancelled_deletion_is_not_carried_out(client):
     with S() as db:
         u = db.get(M.User, U); commit, db.commit = db.commit, db.flush
         with open_doors(): T.cancel_delete(None, u, db)
-        t = threading.Thread(target=staff); t.start(); assert not done.wait(0.7), "it didn't wait"
+        t = threading.Thread(target=staff); t.start(); assert blocked(t) and not done.is_set(), "it didn't wait"
         db.commit = commit; db.commit()
     t.join(20)
     with S() as db: u = db.get(M.User, U); assert out == [409] and u.handle == "@sl_u" and not (u.settings or {}).get("deletedAt")
@@ -416,7 +418,7 @@ def test_a_save_waits_for_the_erasure_and_writes_nothing(client):
     ready, go = threading.Event(), threading.Event()
     with open_doors():
         t = threading.Thread(target=save); t.start(); assert ready.wait(10)
-        with S() as db: T.purge_user(db, db.get(M.User, U), "self"); db.flush(); go.set(); assert not done.wait(0.7); db.commit()
+        with S() as db: T.purge_user(db, db.get(M.User, U), "self"); db.flush(); go.set(); assert blocked(t) and not done.is_set(); db.commit()
         t.join(20)
     with S() as db: st = db.get(M.User, U).settings; assert out == [401] and set(st) == {"deletedAt", "deletedBy"}
 
@@ -514,7 +516,7 @@ def test_the_hourly_purge_in_the_same_second(client):
     try:
         with S() as db:
             commit, db.commit = db.commit, db.flush; main.admin_user(U, {"suspended": False}, db.get(M.User, STAFF), db, None)
-            t = threading.Thread(target=purge); t.start(); assert not done.wait(0.7), "it didn't wait"
+            t = threading.Thread(target=purge); t.start(); assert blocked(t) and not done.is_set(), "it didn't wait"
             db.commit = commit; db.commit()
         t.join(30)
     finally: T.notify = keep

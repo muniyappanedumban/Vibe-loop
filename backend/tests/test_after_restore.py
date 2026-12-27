@@ -5,6 +5,7 @@ from sqlalchemy import create_engine, text
 from app import after_restore as R, models as M, storage
 from app.db import SessionLocal, engine
 from app.leaving import LIST
+from tests.turns import until
 
 
 @pytest.fixture
@@ -89,7 +90,7 @@ def test_no_background_job_before_that(db, monkeypatch):
     real = stop.wait; monkeypatch.setattr(stop, "wait", lambda n=None: real(0.05))
     R._write(L, M.now_ms(), {}, {}); back(db)
     R.when_ready(stop, began.append); time.sleep(0.5); assert not began
-    R.run(); time.sleep(0.5); stop.set(); assert len(began) == 1
+    R.run(); until(lambda: began); time.sleep(0.3); stop.set(); assert len(began) == 1
 
 
 @pytest.mark.skipif(engine.dialect.name != "postgresql" or not shutil.which("pg_dump"), reason="needs Postgres and its tools")

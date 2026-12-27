@@ -55,7 +55,7 @@ export function SwitchDesk() {
   const list = useApi<Reg[] | { items?: Reg[] }>('/admin/features/registry'), reg = useMemo(() => (Array.isArray(list.data) ? list.data : list.data ? list.data.items ?? [] : null), [list.data]); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('q'));      // the admin's search opens one switch
   const [v, setV] = useState<View | null>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
-  const [many, setMany] = useState<string[] | null>(null); const [why, setWhy] = useState(''); const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const [many, setMany] = useState<string[] | null>(null); const [why, setWhy] = useState('');
   const [mode, setMode] = useState<string>('on'); const [pl, setPl] = useState<string[]>([]); const [minV, setMinV] = useState('');
   const load = useCallback(async (k: string) => {
     try { const x = await api<View>(`/admin/features/switch/${encodeURIComponent(k)}`); setV(x); setMode(x.mode.mode); setPl(x.mode.platforms ?? []); setMinV(x.mode.minAppVersion ?? ''); setErr(null); }
@@ -130,15 +130,14 @@ export function SwitchDesk() {
             </li>; })}
         </ul>
         {found.length > shown.length ? <button className="btn sm ghost" onClick={() => setMore(more + PAGE)}>Show {Math.min(PAGE, found.length - shown.length)} more ({found.length - shown.length} left)</button> : null}
-        <div className="row mt"><button className="btn sm ghost" onClick={() => { setMany(many ? null : []); setBulkMsg(null); }}>{many ? 'Stop choosing' : 'Change several at once'}</button>
+        <div className="row mt"><button className="btn sm ghost" onClick={() => setMany(many ? null : [])}>{many ? 'Stop choosing' : 'Change several at once'}</button>
           {many ? <><span className="small">{many.length} chosen</span>
             <input aria-label="Reason for changing several switches" placeholder="Reason (5–300 characters)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
             <button className="btn sm" disabled={busy || !many.length || why.trim().length < 5} onClick={() => setTurnMany('off')}>Turn off for everyone</button>
             <button className="btn sm ghost" disabled={busy || !many.length || why.trim().length < 5} onClick={() => setTurnMany('on')}>Remove the off</button></> : null}</div>
         {many ? <p className="muted small">Removing the off returns a switch to its normal setting. It doesn't turn on what is normally off.</p> : null}
-        {bulkMsg ? <p className="small" role="status">{bulkMsg}</p> : null}
         {turnMany && many ? <BulkPanel verb={turnMany === 'off' ? 'Turn off for everyone:' : 'Remove the off:'} rows={many.map(k => ({ id: k, label: words(k).name }))} send={sendMany(turnMany)} note="Each change is kept in the history with your reason."
-          onClose={changed => { setTurnMany(null); if (changed) { setMany([]); setWhy(''); setBulkMsg('Done. Each change is in the history.'); void loadAbout(); reloadSigns(); if (key) void load(key); } }} /> : null}
+          onClose={changed => { setTurnMany(null); if (changed) { setMany([]); setWhy(''); void loadAbout(); reloadSigns(); if (key) void load(key); } }} /> : null}
       </Card>
       {v ? <>
         <Card title={words(v.key).name} extra={<span className="row">

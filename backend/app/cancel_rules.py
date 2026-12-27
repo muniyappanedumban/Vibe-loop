@@ -108,7 +108,9 @@ def book(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, n: int) -> None:
 
 # ---------------------------------------------------------------- LoopVib's fee of a lift. The fare is between the two people
 def keep_lift(db: Session, o) -> None:
-    """When the person says yes: the rule of that moment stays with this lift."""
+    """When the person says yes: the rule of that moment stays with this lift, if the app they asked with showed it (cancelOk; apps from before 27 Dec don't)."""
+    from .lift_times import kept
+    if not kept(o).get("cancelOk"): return
     u = db.get(M.User, o.person_id) if o.person_id else None
     if o.fee and (r := rule_of(db, u, (o.service,), o.state_code, o.district, {"person": o.person_id, "service": o.service}, o.fee)): insert_once(db, M.KV, ns=LIFT_NS, key=o.id, value=r)
 

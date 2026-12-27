@@ -209,10 +209,10 @@ def my_invoice_pdf(oid: str, u: M.User = Depends(current_user), db: Session = De
 
 
 def receipt_pdf(db: Session, d: dict, u: M.User) -> bytes:
-    from .gst import settings
+    from .gst import seller_now
     from . import invoice_pdf
     from .tax_rules import sac_for
-    return invoice_pdf.render({**d, "sac": sac_for(db, d.get("kind") or "")}, settings(db), u.name or u.handle)      # owner decision 2: only the SAC finance set, never a guess
+    return invoice_pdf.render({**d, "sac": sac_for(db, d.get("kind") or "")}, seller_now(db), u.name or u.handle)      # owner decision 2: only the SAC finance set, never a guess
 
 
 # ---- a file the phone can open: a 15-minute link, because a browser can't send the sign-in. Paid: the receipt above. Not paid yet: a proforma invoice (proformaInvoice, OFF).
@@ -259,10 +259,10 @@ def my_refund_pdf(rid: str, u: M.User = Depends(current_user), db: Session = Dep
     r = db.get(Refund, rid); o = db.get(M.Order, r.order_id) if r else None
     if not r or not o or o.user_id != u.id or r.status != "processed": raise HTTPException(404, "Not found")
     from fastapi.responses import Response
-    from .gst import settings
+    from .gst import seller_now
     from .gst_series import number_for
     from . import invoice_pdf
     d = {"id": r.id, "orderId": o.id, "amount": r.amount, "reason": r.reason, "providerRef": r.provider_ref, "processedAt": r.processed_at,
          "number": number_for(db, f"refund:{r.id}"), "invoiceNo": number_for(db, f"sale:{o.id}")}
-    pdf = invoice_pdf.render_refund(d, settings(db), u.name or u.handle)
+    pdf = invoice_pdf.render_refund(d, seller_now(db), u.name or u.handle)
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{r.id}.pdf"', "Cache-Control": "private, no-store"})

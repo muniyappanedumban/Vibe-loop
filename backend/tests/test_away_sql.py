@@ -7,6 +7,7 @@ from app.db import SessionLocal
 from app import models as M
 from app.leaving import away_ids, away_sql, LIST, DEACT
 from app.security import make_access
+from tests.counted import count_on, count_off
 
 ME, GONE, DEAD, BLK, BLKME, OPEN = "usr_awme", "usr_awgone", "usr_awdead", "usr_awblk", "usr_awblkme", "usr_awopen"
 WORD = "zqawayword"
@@ -200,15 +201,14 @@ def test_search_people_survive_the_preload(client, world2):
 
 def test_pre_loads_once_and_keeps_rows(world2):
     from app.leaving import Away, pre
-    from sqlalchemy import event
     from app.db import engine
     with SessionLocal() as db:
         posts = list(db.scalars(select(M.Post).where(M.Post.id.in_([f"p_{x}" for x in (OPEN, DEAD, BLK, SCHED)]))))
         a = Away(db, ME); got = pre(a, iter(posts), "author_id"); assert got == posts
         n = [0]; hook = lambda *x: n.__setitem__(0, n[0] + 1)
-        event.listen(engine, "before_cursor_execute", hook)
+        count_on(engine, hook)
         try: hidden = [p.author_id for p in got if p.author_id in a]
-        finally: event.remove(engine, "before_cursor_execute", hook)
+        finally: count_off(engine, hook)
         assert n[0] == 0 and set(hidden) == {DEAD, BLK, SCHED}, (n[0], hidden)
 
 

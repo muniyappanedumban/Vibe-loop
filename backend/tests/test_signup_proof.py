@@ -4,6 +4,7 @@ import pytest
 from app import main, models as M, ratelimit, seed, signup_proof as SP
 from app.db import SessionLocal
 from app.security import verify_password
+from tests.turns import blocked
 
 V, PW = "victim@example.com", "Strong1pass"
 ME, HIM = {"x-device-id": "phone-of-the-owner"}, {"x-device-id": "phone-of-a-stranger"}
@@ -220,10 +221,10 @@ def test_two_finishes_at_once_dont_pass_the_limit(client):
     def go(c): gate.wait(10); out.append(client.post("/auth/otp/verify", json={"identifier": V, "code": c}, headers=ME).status_code)
     ts = [threading.Thread(target=go, args=(c,)) for c in cs]; [t.start() for t in ts]; [t.join(30) for t in ts]; assert sorted(out) == [200, 409] and sum(v for v, *_ in users().values()) == 1
 def test_a_finish_beside_an_erasure_makes_no_circle(client):
-    import threading, time
+    import threading
     r = register(client, ME); uid = next(iter(users())); out = []; ratelimit.limiter.reset()
     with SessionLocal() as db:
-        db.get(M.User, uid, with_for_update=True); t = threading.Thread(target=lambda: out.append(client.post("/auth/otp/verify", json={"identifier": V, "code": r["demoCode"]}, headers=ME).status_code)); t.start(); time.sleep(0.6)
+        db.get(M.User, uid, with_for_update=True); t = threading.Thread(target=lambda: out.append(client.post("/auth/otp/verify", json={"identifier": V, "code": r["demoCode"]}, headers=ME).status_code)); t.start(); assert blocked(t)
         for x in db.query(M.OtpRequest).filter_by(user_id=uid).with_for_update(): db.delete(x)
         db.commit()
     t.join(30); assert out == [400]

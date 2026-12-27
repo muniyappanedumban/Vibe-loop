@@ -195,7 +195,7 @@ export function LanguageRegion() {
       </CCard>
       {talkOn ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.talk_mode", "CONVERSATION STYLE")}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{TALK_MODES.map(([k, label]) => <CChip key={k} label={label} active={talkMode === k} onPress={() => { useStore.getState().setSetting('talkMode' as any, k as any); show(`${label} saved`); }} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{TALK_MODES.map(([k, label]) => <CChip key={k} label={label} active={talkMode === k} onPress={() => { useStore.getState().setSetting('talkMode' as any, k as any); }} />)}</View>
         <Text style={ct.tiny}>{(cfg.features as any)?.rji === true ? $t("app.chat.screens.Me.talk_mode_help", "How RAJI and the help assistant write to you. Auto follows the language you write in. The app's own words stay in your app language.") : $t("app.chat.screens.Me.talk_mode_help_plain", "How the help assistant writes to you. Auto follows the language you write in. The app's own words stay in your app language.")}</Text>
       </CCard> : null}
       {true ? <CCard style={{ marginTop: S.md }}>

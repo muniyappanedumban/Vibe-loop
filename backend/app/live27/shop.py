@@ -35,6 +35,7 @@ OPTIONS = [
     ("partyBox", "partyPeople", "n", "Party in a box: people it starts with", "int", 8, _YOU, {"min": 2, "max": 30}, 1),
     ("partyBox", "partyDrinks", "dr", "Party in a box: drinks for ten people", "int", 15, _YOU, {"min": 5, "max": 30}, 10),
     ("partyBox", "partySnacks", "sn", "Party in a box: snacks (%)", "int", 100, _YOU, {"min": 50, "max": 200}, 100),
+    ("partyBox", "partyWeight", "w", "Party in a box: weight of the things that fly out (%)", "int", 100, "", {"min": 60, "max": 160}, 100),
     ("shopAisle", "aisleDrift", "sp", "Endless aisle: walking by itself (%)", "int", 50, _YOU, {"min": 0, "max": 150}, 100),
     ("shopAisle", "aisleNeon", "c", "Endless aisle: colour of the neon", "enum", "Pink", _YOU, {"options": ["Pink", "Blue", "Lime"]}, 0),
     ("groupStreet", "streetSpeed", "sp", "Street deal: how fast the windows light (%)", "int", 100, _YOU, {"min": 30, "max": 300}, 100),

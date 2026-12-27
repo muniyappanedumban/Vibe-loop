@@ -1,9 +1,9 @@
 """PERF-2: the chat list uses a fixed number of queries however many chats someone has, and returns exactly what the
 per-conversation path returns (members, last message, unread counts, encryption flag)."""
-from sqlalchemy import event
 from app import models as M, routes_chat as RC
 from app.db import SessionLocal, engine
 from app.security import make_access
+from tests.counted import count_on, count_off
 
 def person(uid):
     with SessionLocal() as db:
@@ -13,9 +13,9 @@ def person(uid):
 def count_queries(fn):
     n = [0]
     def hook(*a): n[0] += 1
-    event.listen(engine, "before_cursor_execute", hook)
+    count_on(engine, hook)
     try: fn()
-    finally: event.remove(engine, "before_cursor_execute", hook)
+    finally: count_off(engine, hook)
     return n[0]
 
 def least(fn) -> int:

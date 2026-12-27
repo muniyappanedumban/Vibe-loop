@@ -3,6 +3,7 @@ import pytest
 from app import indic_search as I, models as M
 from app.db import SessionLocal, engine
 from tests.conftest import login
+from tests.turns import blocked
 
 
 @pytest.fixture(autouse=True)
@@ -95,12 +96,12 @@ def test_loops_and_hoods_by_a_nearly_right_title(client, riya):
 
 @pytest.mark.skipif(engine.dialect.name != "postgresql", reason="row locks")
 def test_one_name_changed_twice_at_the_same_moment(client):
-    import threading, time
+    import threading
     _people(("tw1", "ரவி", {})); went = []
     def second():
         with SessionLocal() as db: db.get(M.User, "tw1").name = "ரவி முரளி"; db.commit(); went.append(1)
     with SessionLocal() as db:
         db.get(M.User, "tw1").name = "ரவி குமார்"; db.flush()
-        t = threading.Thread(target=second); t.start(); time.sleep(0.5); assert not went; db.commit()
+        t = threading.Thread(target=second); t.start(); assert blocked(t) and not went; db.commit()
     t.join(20); assert went
     with SessionLocal() as db: assert {r.word for r in db.query(I.SearchName).filter_by(user_id="tw1")} == I.keys("ரவி முரளி")

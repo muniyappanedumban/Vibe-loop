@@ -1,6 +1,5 @@
 """What holds an erasure, and what doesn't: each state of each kind, for the payer, the creator and somebody else."""
 import pytest
-from sqlalchemy import event
 from app import models as M, money_settled as S
 from app.db import SessionLocal, engine
 from app.models_recon import Refund
@@ -35,9 +34,9 @@ def test_it_only_reads_and_locks_nothing(db):
     order(db, "unknown"); db.commit(); seen = []
     u = db.get(M.User, BUYER); u.name = "not flushed"
     def see(conn, cur, sql, *a): seen.append(sql)
-    event.listen(engine, "before_cursor_execute", see)
+    count_on(engine, see)
     try: S.unsettled(db, BUYER); S.owed(db, BUYER)
-    finally: event.remove(engine, "before_cursor_execute", see)
+    finally: count_off(engine, see)
     assert seen and all(q.lstrip().upper().startswith("SELECT") and not any(w in q.upper() for w in ("FOR UPDATE", "FOR SHARE", "FOR KEY", "FOR NO KEY")) for q in seen)
     with SessionLocal() as other: assert other.get(M.User, BUYER, with_for_update={"nowait": True})
 def test_what_is_owed_holds_nothing(db):
@@ -51,6 +50,8 @@ def test_what_is_owed_holds_nothing(db):
 
 # ---- nothing new with money of somebody who is leaving
 from fastapi import HTTPException  # noqa: E402
+from tests.turns import blocked
+from tests.counted import count_on, count_off
 def mark(uid, **kw):
     with SessionLocal() as s: u = s.get(M.User, uid); u.settings = {**(u.settings or {}), **kw}; s.commit()
 def begin(*a, **k):
@@ -77,7 +78,7 @@ def test_the_erasure_waits_for_a_payment_under_way_and_then_sees_it(client):
     def erase():
         with SessionLocal() as s: at.set(); s.get(M.User, SELLER, with_for_update=True); out.append(S.unsettled(s, SELLER))
     with SessionLocal() as pay:
-        S.may_begin(pay, BUYER, SELLER); t = threading.Thread(target=erase); t.start(); at.wait(5); t.join(0.5); assert t.is_alive() and out == []
+        S.may_begin(pay, BUYER, SELLER); t = threading.Thread(target=erase); t.start(); at.wait(5); assert blocked(t) and out == []
         order(pay, "creating"); pay.commit()
     t.join(10); assert out and "payment:ord_t" in out[0]
 def test_a_save_of_settings_under_way_doesnt_refuse_anybody(client):
@@ -95,7 +96,7 @@ def test_every_place_that_begins_something_asks():
     bad = {g[:2] for g in got if not g[2]} - free; assert not bad, bad
 
 def test_a_moments_holder_is_let_pass(client):
-    import threading, time
+    import threading
     with SessionLocal() as hold:
         hold.get(M.User, SELLER, with_for_update=True); t = threading.Timer(0.2, hold.rollback); t.start(); assert begin(BUYER, SELLER) == "ok"; t.join()
 def test_busy_is_try_again_and_leaves_no_order(client, admin):

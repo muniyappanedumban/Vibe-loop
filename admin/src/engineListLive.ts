@@ -56,7 +56,7 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "towerOfUs", "n": 0, "needs": ["chatGames"], "own": ["towerSwing"]},
     {"k": "laserLine", "n": 0, "needs": ["chatGames"], "own": ["laserLight"]},
     {"k": "doorClock", "n": 0, "needs": ["shop"], "own": ["doorClockCount"]},
-    {"k": "partyBox", "n": 0, "needs": [], "own": ["partyNight", "partyPeople", "partyDrinks", "partySnacks"]},
+    {"k": "partyBox", "n": 0, "needs": [], "own": ["partyNight", "partyPeople", "partyDrinks", "partySnacks", "partyWeight"]},
     {"k": "shopAisle", "n": 0, "needs": ["shop"], "own": ["aisleDrift", "aisleNeon"]},
     {"k": "groupStreet", "n": 0, "needs": ["shop", "groupBuy"], "own": ["streetSpeed"]},
     {"k": "fridgeLight", "n": 0, "needs": ["myDayRecipes"], "own": ["fridgeSpeed", "fridgeMissing"]},

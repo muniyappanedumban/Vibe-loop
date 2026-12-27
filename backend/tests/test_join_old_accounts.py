@@ -2,10 +2,11 @@
 turning the switch off again locks nobody out, and nobody who was let in is closed later."""
 import secrets
 import pytest
-from sqlalchemy import event, func, select
+from sqlalchemy import func, select
 from app import models as M
 from app.db import SessionLocal, engine
 from tests.conftest import login
+from tests.counted import count_on, count_off
 
 JF = pytest.importorskip("app.join_fee")
 DOORS = ("/feed", "/bootstrap", "/me/trust/docs", "/notifications")      # signed-in pages outside the free list
@@ -92,9 +93,9 @@ def test_old_accounts_in_a_large_number(client, admin, ready):
     with SessionLocal() as db:
         us = list(db.scalars(select(M.User).where(M.User.id.startswith(f"old{t}")))); assert len(us) == 2000; assert {JF.view(db, u)["state"] for u in us[:200]} == {"open"}
         JF.closed(db, us[0], "/feed")      # reads once when the switch went on; kept for 5 seconds
-        seen = []; spy = lambda *a: seen.append(a[2]); event.listen(engine, "before_cursor_execute", spy)      # noqa: E731
+        seen = []; spy = lambda *a: seen.append(a[2]); count_on(engine, spy)      # noqa: E731
         try: assert not any(JF.closed(db, u, "/feed") for u in us)
-        finally: event.remove(engine, "before_cursor_execute", spy)
+        finally: count_off(engine, spy)
         assert len(seen) <= 2, f"{len(seen)} reads for 2,000 old accounts"
         db.expunge_all()
         for i in range(0, 2000, 100):      # in parts: every table that names a person is looked at for each row, and one statement may take 15 seconds
