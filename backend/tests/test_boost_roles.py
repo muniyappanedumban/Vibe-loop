@@ -273,7 +273,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
         "shop_supply.py:cancel /shop/stores/{sid}/supply-orders/{poid}/cancel", "shop_supply.py:order /shop/stores/{sid}/supply-orders", "shop_supply.py:pickup /shop/stores/{sid}/orders/{pid}/problem/{rid}/pickup", "shop_supply.py:receive /shop/stores/{sid}/supply-orders/{poid}/receive", "shop_supply.py:received /shop/stores/{sid}/orders/{pid}/problem/{rid}/received", "shop_supply.py:set_suppliers /shop/stores/{sid}/suppliers", "shop_supply.py:supply /shop/stores/{sid}/supply", "spark_boost.py:buy /boosts",
-        "spark_boost.py:mine /boosts",
+        "spark_boost.py:buy_many /boosts/many", "spark_boost.py:mine /boosts",
         # public video website (vl9, 21 Dec): each page shows one ad from the ad engine (next_ads.web_serve / house ads), never business data, and asks no role
         "public_discover.py:communities /communities", "public_discover.py:flicks /flicks", "public_discover.py:trending /trending", "public_discover.py:watch /watch",
         "site_extras.py:calm /calm", "site_extras.py:festival /festival/{name}", "site_extras.py:playlist /l/{cid}",      # vl9 website ideas: the same public shelves (public_discover._show), public posts only; no business is reached
