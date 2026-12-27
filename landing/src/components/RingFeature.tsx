@@ -1,0 +1,64 @@
+// The new look's feature pages (features.landingRing, OFF): picture tiles for the Features page, a picture beside a feature that has no screen of its own, and something to touch where we have it. Loaded only while the switch is on.
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { DayRing, NamePattern, Soon } from './RingHome';
+import { Icon } from './Icon';
+import type { Feature } from '../content/features';
+import type { SiteLook } from '../lib/siteLook';
+import { FLOOR, hear, walk } from '../lib/ring';
+
+/** Who stands where. People and places are drawn by us in 3D; nobody real. */
+export const SCENE: Record<string, [who: string, back: string]> = {
+  glow: ['riya', 'neon'], hush: ['nila', 'night'], blinks: ['tara', 'dusk'], loops: ['kabir', 'neon'], raji: ['dev', 'loft'], 'my-day': ['ishaan', 'camp'], travel: ['riya', 'camp'], hoods: ['zoya', 'dusk'], moods: ['ayesha', 'room'], 'vibe-studio': ['ayesha', 'loft'], festcraft: ['tara', 'neon'],
+  vault: ['kabir', 'loft'], echo: ['nila', 'room'], 'feed-dial': ['dev', 'room'], personas: ['zoya', 'loft'], wellbeing: ['nila', 'camp'], shop: ['zoya', 'dusk'], 'home-services': ['ayesha', 'room'], lift: ['ishaan', 'dusk'], 'vibe-map': ['riya', 'dusk'], 'watch-together': ['kabir', 'room'],
+  games: ['dev', 'neon'], 'shared-board': ['tara', 'loft'], colleges: ['ishaan', 'room'], pets: ['riya', 'room'], 'circuit-mode': ['zoya', 'night'], 'scam-shield': ['kabir', 'night'], 'elder-mode': ['nila', 'dusk'], passport: ['tara', 'camp'], bills: ['ayesha', 'dusk'], 'creator-campaigns': ['zoya', 'neon'],
+  'business-api': ['dev', 'dusk'], hangout: ['tara', 'night'], jobs: ['ishaan', 'loft'], deliver: ['kabir', 'dusk'], 'post-planner': ['ayesha', 'neon'],
+};
+const css = (v: Record<string, string | number>) => v as CSSProperties;
+const face = (who: string) => `/ring/p_${who.toLowerCase()}.webp`;
+
+export function Scene({ slug, eager }: { slug: string; eager?: boolean }) {
+  const [who, back] = SCENE[slug] ?? SCENE.glow;
+  return <span className="scene" aria-hidden="true"><img src={`/ring/b_${back}.webp`} alt="" loading={eager ? 'eager' : 'lazy'} width="540" height="720" /><img className="scene__who" src={face(who)} alt="" loading={eager ? 'eager' : 'lazy'} width="450" height="600" /></span>;
+}
+export function RingTiles({ items }: { items: Feature[] }) {
+  return <div className="stiles">{items.map(f => <Link key={f.slug} to={`/features/${f.slug}`} className="stile"><Scene slug={f.slug} />
+    <span className="stile__say"><strong><Icon name={f.icon} size={18} /> {f.name}</strong><span>{f.tagline}</span>{f.soon ? <em>Not for everyone yet</em> : null}</span></Link>)}</div>;
+}
+
+const REPLIES = ['On my way. Keep one for me.', 'Yes. Same place, seven?', 'Ha. Send the photo.'];
+function Chat({ on }: { on: boolean }) {
+  const [said, setSaid] = useState<{ me: boolean; t: string }[]>([{ me: false, t: 'Hot samosas at the corner. Coming?' }]); const [t, setT] = useState(''); const n = useRef(0);
+  const send = () => { const x = t.trim(); if (!x) return; setT(''); const back = REPLIES[n.current++ % REPLIES.length]; setSaid(s => [...s, { me: true, t: x }, { me: false, t: back }].slice(-7)); };
+  return <div className="rchat"><p className="rchat__who"><img src={face('nila')} alt="" width="450" height="600" /><strong>Nila</strong><span>An example</span></p>
+    <ul aria-live="polite">{said.map((m, i) => <li key={`${i}-${m.t}`} className={m.me ? 'me' : ''}><span className="visually-hidden">{m.me ? 'You: ' : 'Nila: '}</span>{m.t}{m.me ? <svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Seen"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="3.4" /><circle cx="12" cy="12" r="3.2" fill="#ffb21e" /></svg> : null}</li>)}</ul>
+    <form onSubmit={e => { e.preventDefault(); send(); }}><input value={t} maxLength={80} aria-label="Write a message" placeholder="Write something" autoComplete="off" onChange={e => setT(e.target.value)} /><button className="btn btn--prism" disabled={!t.trim()}>Send</button></form>
+    <p className="fine">What you type stays on this page. {on ? '' : 'The closing ring is not on for everyone yet.'}</p></div>;
+}
+
+function Floor() {
+  const [at, setAt] = useState<[number, number]>([50, 60]); const box = useRef<HTMLDivElement>(null); const drag = useRef(false); const heard = hear(at);
+  const move = (e: PointerEvent) => { const r = box.current!.getBoundingClientRect(); setAt(walk([(e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100], 0, 0)); };
+  const keys = (e: KeyboardEvent) => { const d = ({ ArrowRight: [6, 0], ArrowLeft: [-6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] } as Record<string, [number, number]>)[e.key]; if (d) { e.preventDefault(); setAt(a => walk(a, d[0], d[1])); } };
+  const near = heard.filter(x => x.loud >= 0.55).map(x => x.who), far = heard.filter(x => x.loud > 0.15 && x.loud < 0.55).map(x => x.who);
+  return <div><div className="rfloor" ref={box} role="group" aria-label="A room you walk through">
+    {FLOOR.map(([who, x, y], i) => <button key={who} type="button" className="rfloor__who" aria-label={`Walk to ${who}`} style={css({ left: `${x}%`, top: `${y}%`, '--loud': heard[i].loud })} onClick={() => setAt(walk([x, y + 13], 0, 0))}><img src={face(who)} alt="" width="450" height="600" /></button>)}
+    <button type="button" className="rfloor__me" aria-label="You. Move with the arrow keys" style={{ left: `${at[0]}%`, top: `${at[1]}%` }} onKeyDown={keys}
+      onPointerDown={e => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (drag.current) move(e); }} onPointerUp={() => { drag.current = false; }} onPointerCancel={() => { drag.current = false; }}>You</button></div>
+    <p aria-live="polite" className="rfloor__say">{near.length ? `You hear ${near.join(' and ')} well.` : 'It is quiet here.'}{far.length ? ` A little of ${far.join(' and ')}.` : ''}</p></div>;
+}
+
+function Print() {
+  const [name, setName] = useState(''); const who = name.trim() || 'Meera';
+  return <div><div className="rdemo__print"><NamePattern who={who} /><strong>{who}</strong></div><label className="rdemo__name">Your name<input value={name} maxLength={18} placeholder="Meera" autoComplete="off" onChange={e => setName(e.target.value)} /></label><p className="fine">What you type stays on this page.</p></div>;
+}
+
+export const DEMOS = ['glow', 'hush', 'hangout', 'passport'];
+export function FeatureDemo({ slug, look }: { slug: string; look: SiteLook | null }) {
+  if (!DEMOS.includes(slug)) return null; const live = (k: string) => look?.live?.[k] === true;
+  const [title, lead, show] = slug === 'glow' ? ['Pull the sun.', 'Your friends stand at the hour when they posted.', <><DayRing /><Soon on={live('dayArc')} /></>] as const
+    : slug === 'hush' ? ['Say something.', 'The ring at the end of your line is closed: it was seen.', <Chat on={live('msgMarksLoop')} />] as const
+    : slug === 'hangout' ? ['Walk through the room.', 'Pull yourself across the floor, or tap a person. Near is loud, far is quiet.', <Floor />] as const
+    : ['Your name is a pattern.', 'Type it. Every name draws its own.', <><Print /><Soon on={live('loopPrint')} /></>] as const;
+  return <section className="section rdemo" aria-labelledby="touch-title"><div className="container"><div className="rdemo__pair rdemo__pair--turn"><div><h2 id="touch-title">{title}</h2><p className="lead">{lead}</p></div><div>{show}</div></div></div></section>;
+}

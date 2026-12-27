@@ -30,3 +30,9 @@ export function tiles(who: string, cols: number, rows: number): Tile[] {
   return out;
 }
 export const FEELINGS: [string, string][] = [['Obsessed', '#ff4d6d'], ['Iconic', '#ffb21e'], ['Crying', '#36a2ff'], ['Calm', '#17b890'], ['Unreal', '#a06bff']];
+
+/** The room of the Hangout demo: who stands where, in per cent of the floor. */
+export const FLOOR: [string, number, number][] = [['Dev', 18, 26], ['Riya', 80, 24], ['Kabir', 24, 74], ['Tara', 78, 72]];
+export const walk = (at: [number, number], dx: number, dy: number): [number, number] => [Math.max(8, Math.min(92, at[0] + dx)), Math.max(12, Math.min(90, at[1] + dy))];
+/** How loud each one is from here: 1 beside you, 0 on the other side. */
+export const hear = (at: [number, number]) => FLOOR.map(([who, x, y]) => ({ who, loud: Math.max(0, Math.min(1, 1.25 - Math.hypot(x - at[0], y - at[1]) / 45)) }));
