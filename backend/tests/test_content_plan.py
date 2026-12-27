@@ -41,4 +41,6 @@ def test_raji_keeps_to_the_facts(shop, monkeypatch):      # noqa: F811
 
 def test_their_copy_and_leaving(shop, monkeypatch):      # noqa: F811
     x = shop; monkeypatch.setitem(BASE["features"], X.PART, True); get(x); from app import erase_extra      # noqa: E702
-    with SessionLocal() as db: assert X.NS in str(export_kv.export(db, "usr_riya")[0])
+    with SessionLocal() as db:
+        assert X.NS in str(export_kv.export(db, "usr_riya")[0]) and db.get(M.KV, (X.NS, "usr_riya"))
+        erase_extra.run(db, "usr_riya"); db.flush(); db.expire_all(); assert db.get(M.KV, (X.NS, "usr_riya")) is None; db.rollback()

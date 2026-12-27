@@ -91,7 +91,8 @@ def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> None:
         ids = ids_for(db, sender, s, cfg["products"])
         from .routes_chat import add_message, publish_msg
         with db.begin_nested():
-            out = [add_message(db, c, owner, "text", (cfg["greeting"] or GREETING.format(store=s.name))[:300], meta={"auto": "shopMenu"})]
+            hello = db.scalar(select(M.ChatMsg.id).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == owner.id, M.ChatMsg.at >= m.at, M.ChatMsg.meta["auto"].as_string() == "greeting").limit(1))      # the business greeting (biz_tools) just came: only the products follow it
+            out = [] if hello else [add_message(db, c, owner, "text", (cfg["greeting"] or GREETING.format(store=s.name))[:300], meta={"auto": "shopMenu"})]
             if ids: out.append(add_message(db, c, owner, "text", (f"{s.name}: " + ", ".join(db.scalars(select(M.Product.title).where(M.Product.id.in_(ids)))))[:500], ref={"type": "shop", "k": "row", "by": owner.id, "store": s.id, "ids": ids}, meta={"auto": "shopMenu"}))
             row.value = {"at": M.now_ms()}
         db.commit()
@@ -101,6 +102,7 @@ def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> None:
 
 
 def erase(db: Session, uid: str) -> None:
-    mine = select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)
+    mine = list(db.scalars(select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)))
     db.execute(delete(M.KV).where(M.KV.ns == MENU_NS, M.KV.key.in_(mine)))
+    for sid in mine: db.execute(delete(M.KV).where(M.KV.ns == SENT_NS, M.KV.key.startswith(sid + ":", autoescape=True)))
     db.execute(delete(M.KV).where(M.KV.ns == SENT_NS, M.KV.key.endswith(":" + uid, autoescape=True)))

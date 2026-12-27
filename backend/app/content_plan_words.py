@@ -38,3 +38,4 @@ READY = {"en": {"teach": "{t}. This is what we have learnt at {n}. Ask us anythi
          "ta": {"teach": "{t}. {n}-ல நாங்க கத்துக்கிட்டது இது. எதுவா இருந்தாலும் கமெண்ட்ல கேளுங்க.", "prove": "{t}. {n}-ல இப்படித்தான். அடுத்து என்ன பார்க்கணும்னு சொல்லுங்க.", "invite": "{t}. ஆர்டர் பண்ண, இல்ல எதாவது கேக்க, Hush-ல {n}-க்கு எழுதுங்க."},
          "ml": {"teach": "{t}. {n}-ൽ ഞങ്ങൾ പഠിച്ചത് ഇതാണ്. എന്തും കമന്റിൽ ചോദിക്കൂ.", "prove": "{t}. {n}-ൽ ഇങ്ങനെയാണ്. അടുത്തതായി എന്തു കാണണമെന്ന് പറയൂ.", "invite": "{t}. ഓർഡർ ചെയ്യാനോ ചോദിക്കാനോ Hush-ൽ {n}-ന് എഴുതൂ."}}
 NAME = {"en": "English", "ta": "Tamil in Tamil script", "ml": "Malayalam in Malayalam script"}
+TODAY = {"en": "Post today: {t}", "ta": "இன்று போட வேண்டியது: {t}", "ml": "ഇന്ന് പോസ്റ്റ് ചെയ്യാൻ: {t}"}      # the reminder

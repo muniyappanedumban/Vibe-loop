@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
-from .content_plan_words import IDEAS, NAME, PHASE, READY
+from .content_plan_words import IDEAS, NAME, PHASE, READY, TODAY
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
@@ -125,7 +125,7 @@ def remind(week: int, slot: int, b: RemindIn, u: M.User = Depends(write_limit("p
     if not M.now_ms() < b.at <= M.now_ms() + 120 * DAY: raise HTTPException(422, "Choose a time in the next 120 days")
     x = _slot(_row(db, u).value, week, slot); title = title_of(x, "teach" if week <= 4 else "prove" if week <= 8 else "invite", lang_of(u), _name(db, u))
     from .rji_auto import plan_reminder
-    t = plan_reminder(db, u, {"id": f"cp-{u.id}-{x['id']}"[:80], "text": f"Post today: {title}", "dueAt": b.at})
+    t = plan_reminder(db, u, {"id": f"cp-{u.id}-{x['id']}"[:80], "text": TODAY[lang_of(u)].replace("{t}", title), "dueAt": b.at})
     db.commit(); return {"planned": bool(t), "at": b.at}
 
 @router.delete("/me/content-plan")

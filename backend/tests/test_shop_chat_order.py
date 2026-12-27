@@ -39,3 +39,10 @@ def test_the_menu_comes_once_a_day_when_the_store_turned_it_on(room, monkeypatch
 
 def test_no_menu_in_a_friends_chat(shop, monkeypatch):      # noqa: F811
     x = shop; on(monkeypatch, "shopInHush", X.MENU); ok(menu(x, on=True)); x.cid = ok(x.c.post("/conv", headers=x.buyer, json={"members": ["usr_riya"]}))["id"]; ok(say(x, "hi")); assert not cards(x, x.buyer, "row")      # never opened from the store
+
+def test_one_greeting_when_the_business_greets_too(room, monkeypatch):      # noqa: F811
+    from app.routes_chat import add_message
+    def hello(db, c, m, u): add_message(db, c, db.get(M.User, "usr_riya"), "text", "Welcome!", meta={"auto": "greeting"}); db.commit()
+    x = room; on(monkeypatch, X.MENU); ok(menu(x, on=True, greeting="Vanakkam!", products=[x.rice])); monkeypatch.setattr("app.biz_tools.after_message", hello); ok(say(x, "hi"))
+    t = [m["text"] for m in msgs(x, x.buyer)]; assert "Welcome!" in t and "Vanakkam!" not in t and len(cards(x, x.buyer, "row")) == 1
+    with SessionLocal() as db: shop_erase.erase(db, "usr_riya"); db.flush(); assert not db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == X.SENT_NS)); db.rollback()      # the store's owner leaves: no row of its chats stays
