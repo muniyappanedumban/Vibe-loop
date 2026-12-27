@@ -140,5 +140,9 @@ def test_the_name_in_the_upi_link_is_the_seller_when_none_is_typed(client, admin
     ok(client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", "payee": "", **R}))
     with SessionLocal() as db: name = gst.seller_now(db)["legalName"]; assert PD.seller(db) == name
     d = _order("pd8", 400)["direct"]; assert d["payee"] == name and f"pn={name.replace(' ', '+')}" in d["intent"] and ok(client.get("/admin/money/upis", headers=admin))["seller"] == name
+    from app import transactions as T
+    with SessionLocal() as db:      # the receipt names the same seller, also without a GST line
+        o = db.scalars(__import__("sqlalchemy").select(M.Order).where(M.Order.ref_id == "pd8")).first(); o.status, o.paid_at = "paid", M.now_ms(); u = db.get(M.User, "usr_riya"); db.flush()
+        assert T.lines(db, u, {"id": o.id, "test": False}, False)["left"][0] == name; db.rollback()
     monkeypatch.setattr(gst, "seller_now", lambda db: {"legalName": " "})
     with SessionLocal() as db: assert PD.seller(db) == "LoopVib"
