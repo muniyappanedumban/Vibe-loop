@@ -4,13 +4,14 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
-import { play, playerCfg } from '../lib/playingNow';
+import { play } from '../lib/playingNow';
 import { flash } from '../lib/flash';
 import { siteBase } from '../lib/links';
 import { openRoute } from '../lib/guard';
 import { mediaUri } from '../lib/mediaUri';
 import { clock } from '../lib/playerState';
 import { Btn } from './UI';
+import { VideoClip } from './VideoClip';
 import { RajiHelpRow } from './RajiHelpRow';
 import { T } from '../theme/tokens';
 
@@ -61,8 +62,9 @@ export function VideoOwnerTools({ post, show }: { post: any; show: (m: string, k
 }
 /** A channel's trailer at the top of its profile (vidTrailer). */
 export function ChannelTrailer({ handle }: { handle: string }) {
-  const on = useConfig(s => (s.cfg.features as any).vidTrailer === true); const [c, setC] = useState<Card | null>(null);
-  useEffect(() => { setC(null); if (!on || !handle) return; call<{ trailer: Card | null }>('GET', `/people/${encodeURIComponent(handle)}/trailer`).then(r => setC(r.trailer)).catch(() => {}); }, [on, handle]);
+  const on = useConfig(s => (s.cfg.features as any).vidTrailer === true); const [c, setC] = useState<Card | null>(null); const [inline, setInline] = useState(false);      // the app's player is off: it plays here
+  useEffect(() => { setC(null); setInline(false); if (!on || !handle) return; call<{ trailer: Card | null }>('GET', `/people/${encodeURIComponent(handle)}/trailer`).then(r => setC(r.trailer)).catch(() => {}); }, [on, handle]);
   if (!c) return null;
-  return <Btn small kind="ghost" icon="play" title={$t(K + 'watch_trailer', 'Watch the channel trailer')} onPress={() => { if (playerCfg()?.everywhere) play({ key: `post:${c.id}`, uri: mediaUri(c.mediaUrl)!, title: c.text || '', kind: 'video', post: c.id } as any); else openRoute('PostDetail', { id: c.id }); }} />;      // without the app's own player: the post itself
+  return <><Btn small kind="ghost" icon="play" title={$t(K + 'watch_trailer', 'Watch the channel trailer')} onPress={() => { if (!play({ key: `post:${c.id}`, uri: mediaUri(c.mediaUrl)!, title: c.text || '', kind: 'video', post: c.id })) setInline(x => !x); }} />
+    {inline ? <VideoClip uri={mediaUri(c.mediaUrl)!} h={320} fit="contain" sound seek /> : null}</>;
 }

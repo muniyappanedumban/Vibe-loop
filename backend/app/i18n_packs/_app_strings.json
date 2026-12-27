@@ -29879,5 +29879,12 @@
   "app.chat.guestTime.h1": "1 hour",
   "app.chat.guestTime.d1": "1 day",
   "app.chat.guestTime.d3": "3 days",
-  "app.chat.guestTime.d7": "7 days"
+  "app.chat.guestTime.d7": "7 days",
+  "app.components.OwnLooks.failed": "That did not work. Try again.",
+  "app.components.OwnLooks.again": "My looks did not load. Try again",
+  "app.components.OwnLooks.title": "My looks",
+  "app.components.OwnLooks.remove": "Remove this look from my looks",
+  "app.components.OwnLooks.keep": "Keep this as my look",
+  "app.components.OwnLooks.name": "Name of the look",
+  "app.components.OwnLooks.save": "Save the look"
 }

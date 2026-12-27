@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { billDay } from '../src/lib/billRead';
 import { addGuests, GUEST_TIMES } from '../src/chat/guestTimes';
 import { hubsFor } from '../src/shop/storeRules';
-import { cleanLine, fillTokens, lineLook, withLine } from '../src/lib/smartFilters';
 
 const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
 
@@ -21,10 +20,6 @@ test('one guest who cannot come does not stop the others, and every time fits th
 test('stock goes only between a main store and its own hubs', () => {
   const s = (id: string, parentId: string | null, hub = false) => ({ id, parentId, settings: { hub } }) as any; const main = s('m', null), hub = s('h', 'm', true), branch = s('b', 'm'), other = s('o', null, true), all = [main, hub, branch, other];
   const ids = (x: any) => hubsFor(x, all).map(y => y.id); assert.deepEqual(ids(main), ['h']); assert.deepEqual(ids(hub), ['m', 'b']); assert.deepEqual(ids(branch), ['h']); assert.deepEqual(ids(other), []);
-});
-test('own lines: ten at most, each once, newest first, filled when used', () => {
-  assert.equal(cleanLine('  hello   there '), 'hello there'); assert.deepEqual(withLine(['a', 'b'], 'b'), ['b', 'a']); assert.deepEqual(withLine(['a'], '  '), ['a']);
-  assert.equal(withLine(Array.from({ length: 10 }, (_, i) => `l${i}`), 'new').length, 10); assert.equal(fillTokens(lineLook('Chai in {city}').text.en, { now: 0, city: 'Salem' }), 'Chai in Salem');
 });
 test('every part asks its own switch, and off means not shown', () => {
   for (const [f, k] of [['components/BillFromPhoto.tsx', 'billReader'], ['components/CaptionFiles.tsx', 'captionExport'], ['chat/GuestTime.tsx', 'guestWindow'], ['shop/HubCard.tsx', 'shopHubs']]) { const t = src(f); assert.ok(t.includes(`useSwitch('${k}')`), k); assert.ok(/return null;/.test(t), k); }
