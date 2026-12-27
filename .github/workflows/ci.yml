@@ -118,7 +118,7 @@ jobs:
           get() { sudo timeout -k 10 150 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
           # 27 Dec: the nearby copy of Ubuntu's list sent 90 KB a second and four tries ran out; from the third try on Ubuntu's own server is asked
           for n in 1 2 3 4; do
-            [ "$n" != 3 ] || sudo sed -i 's|azure.archive.ubuntu.com|archive.ubuntu.com|g' $(sudo grep -rl azure.archive.ubuntu.com /etc/apt) || true
+            if [ "$n" = 3 ]; then sudo grep -rlZ azure.archive.ubuntu.com /etc/apt | sudo xargs -0 -r sed -i 's|azure.archive.ubuntu.com|archive.ubuntu.com|g' || true; fi
             get update && get install -y ffmpeg && break; sudo dpkg --configure -a; sleep 10
           done
           ffmpeg -version > /tmp/ff.txt; head -1 /tmp/ff.txt      # no ffmpeg: this step is red at once, not ten minutes later in the tests

@@ -18,6 +18,7 @@ import { START, StartGround } from './StartGround';
 import { BrandRing } from './BrandMark';
 import { FestOpen } from './FestivalDay';
 import { wornFestival } from '../theme/festivalWear';
+import { DUR } from '../theme/motionTokens';
 
 /** Each side's name on the one start picture (StartGround). Owner 27 Dec: the coloured page per side came after two other pages and looked like
  *  three starts, so the ground and the ring are now the same from the tap on, and only the words come in, softly. Admin splashes still win. */
@@ -32,7 +33,7 @@ export function ModuleSplash({ module }: { module: string }) {
   const k = LOOKS[module] ? module : 'social'; const l = LOOKS[k]; const mo = useMotion('both.launch_logo');
   const f = wornFestival(k === 'chat' ? 'hush' : 'glow');      // features.festivalLooks: the festival kept on this phone, also before the settings came
   const v = useRef(new Animated.Value(mo ? 0 : 1)).current;
-  useEffect(() => { if (mo) Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start(); else v.setValue(1); }, [mo]);
+  useEffect(() => { if (mo) Animated.timing(v, { toValue: 1, duration: DUR.quick, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start(); else v.setValue(1); }, [mo]);
   return <StartGround><Animated.View style={[StyleSheet.absoluteFill, { opacity: v }]}>
     {f?.pic ? <><FestOpen words /><View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><BrandRing size={START.ring} /></View></> : null}
     {/* the words hang under the ring, so the ring stays in the exact middle */}
