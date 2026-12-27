@@ -283,6 +283,55 @@
     "place": "The shop",
     "status": "development"
   },
+  "catering": {
+    "name": "Food, Catering & Events",
+    "purpose": "Caterers and event planners take bookings for weddings, functions, parties and offices: menus, packages, guest-count prices, staff, travel, quotes and papers. The customer pays the provider directly; LoopVib's own fees are rules here.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringQuotes": {
+    "name": "Catering quotes",
+    "purpose": "A customer asks for a quote, the provider sends it, either side may ask for changes; every version is kept and quotes of several providers are compared side by side.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringStaff": {
+    "name": "Catering staff",
+    "purpose": "Servers, chefs, supervisors and set-up people with the provider's own hourly rates; LoopVib suggests how many from the guests and the style, the provider confirms.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringTravel": {
+    "name": "Catering travel",
+    "purpose": "Distance, per-km and vehicle charges, outstation days and the team's stay, inside the admin's frame (free distance, smallest and biggest). An estimated distance is marked so.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringFees": {
+    "name": "Catering fees to LoopVib",
+    "purpose": "Booking fee, platform fee on each side and commission (fixed, percent, guest or value slabs) go to the company account; registration fees too. Nothing is taken until a rule has an amount.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringPlans": {
+    "name": "Catering plans",
+    "purpose": "Monthly, six-month and yearly plans for providers, with what each plan allows; no plan renews by itself.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringPdfs": {
+    "name": "Catering papers",
+    "purpose": "Quotation, confirmation, pro forma, tax invoice, receipts, settlement, credit note and refund papers, numbered and never changed once made.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
   "driverWomenOnly": {
     "name": "Only women may book me",
     "purpose": "A delivery person takes only orders of buyers who said in their profile that they are a woman. The word is optional, never asked at sign-up, cleared at will.",
