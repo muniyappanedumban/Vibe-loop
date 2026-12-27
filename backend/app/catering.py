@@ -66,7 +66,13 @@ GALLERY = ("logo", "owner", "chefs", "team", "kitchen", "veg", "nonveg", "buffet
 CUISINES = ("South Indian", "North Indian", "Chettinad", "Andhra", "Kerala", "Hyderabadi", "Bengali", "Gujarati", "Rajasthani", "Punjabi", "Chinese", "Continental", "Arabic", "Sweets and snacks")
 SLABS = [[1, 25], [26, 50], [51, 100], [101, 200], [201, 500], [501, 1000], [1001, None]]      # the bands a provider prices; the admin changes the bands
 STAFFING = {"buffet": {"server": 25, "chef": 100, "supervisor": 150}, "served": {"server": 15, "chef": 100, "supervisor": 100}, "counters": {"server": 30, "chef": 60, "supervisor": 150}, "full": {"server": 15, "chef": 80, "supervisor": 100, "setup": 100, "cleanup": 100}, "delivery": {"delivery": 200}}      # one of this role for every N guests
-KINDS_BASE = {"events": EVENTS, "styles": STYLES, "diets": DIETS, "services": SERVICES, "roles": ROLES, "galleryKinds": list(GALLERY), "aspects": list(ASPECTS), "cuisines": list(CUISINES), "types": list(TYPES), "slabs": SLABS, "staffing": STAFFING, "kinds": KINDS}
+TIMES_KEYS = tuple(k for k in TIMES if k.startswith("cater"))
+from . import shop_needs as _N  # noqa: E402
+_N.START.setdefault("catering", {"papers": {"fssai": "optional", "gstin": "optional"}, "by": "raji", "closed": False}); _N.START.setdefault("event_plan", {"papers": {"gstin": "optional", "business_reg": "optional"}, "by": "raji", "closed": False})      # owner 28 Dec 13:55: nothing mandatory by default; the admin makes a paper needed per type on the paper rules desk
+# owner 28 Dec 13:30: which checked papers a provider page shows (per module), and the admin-typed footer line under its own on/off. The papers themselves: the Trust vault + shop_needs; which are asked and needed: shop_paper_rules (who = kind:<store kind>)
+LICENCES = {"catering": {"fssai": True, "gstin": True, "business_reg": False, "udyam": False}, "event_plan": {"gstin": True, "business_reg": True, "udyam": False}, "restaurant": {"fssai": True, "gstin": True}, "shop": {"fssai": True, "gstin": True}}
+FOOTER = {m: {"text": "", "on": False} for m in LICENCES}
+KINDS_BASE = {"licences": LICENCES, "footer": FOOTER, "events": EVENTS, "styles": STYLES, "diets": DIETS, "services": SERVICES, "roles": ROLES, "galleryKinds": list(GALLERY), "aspects": list(ASPECTS), "cuisines": list(CUISINES), "types": list(TYPES), "slabs": SLABS, "staffing": STAFFING, "kinds": KINDS}
 # the admin's own keys on a fee rule of these kinds. guestSteps: commission by guest count; cancelSteps: what stays when called off, by hours before the event
 _check_rule = MO.check_rule
 def check_rule(r: dict) -> dict:
@@ -169,6 +175,10 @@ def price(setup: dict, need: dict, rules: list[dict], where: dict, at: int, now:
             if r and r.get("least") is not None: n = max(n, r["least"])
             if r and r.get("most") is not None: n = min(n, r["most"])
         to_p(key, n, "; ".join(f"{nm} × {q if p != 'guest' else billed}" for nm, _, q, p in xs))
+    if xs := [(x.get("name") or "Extra", int(x.get("amount") or 0)) for x in need.get("extras") or [] if int(x.get("amount") or 0) > 0]:      # agreed between the two in a quote: named, never a bare number
+        old = next((l for l in lines if l["key"] == "extra_items"), None); n = sum(a for _, a in xs); by = "; ".join(f"{nm} {rupees(a)}" for nm, a in xs)
+        if old: old["amount"] += n; old["basis"] += "; " + by
+        else: to_p("extra_items", n, by)
     chosen = []
     if parts.get("staff"):
         rates = setup.get("staffRates") or {}

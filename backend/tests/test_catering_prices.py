@@ -109,6 +109,7 @@ def test_gst_only_with_a_number_and_on_top_when_the_provider_says_so():
 def test_a_discount_an_offer_and_an_event_planner_without_food():
     L = by(price(discount=100_000)); assert L["discount"]["amount"] == -100_000 and L["discount"]["basis"] == "Agreed with the provider"
     L = by(price(discount=100_000, offer={"off": 50_000, "name": "Winter"})); assert L["discount"]["amount"] == -150_000 and L["discount"]["basis"] == "Winter"
+    L = by(price({**NEED, "extras": [{"name": "Ice cream counter", "amount": 400_000}, {"name": "Nothing", "amount": 0}]})); assert L["extra_items"]["amount"] == 400_000 and L["extra_items"]["basis"] == "Ice cream counter ₹4,000" and L["extra_items"]["to"] == "provider"
     planner = {"kind": "event_plan", "items": [{"id": "d1", "name": "Mandap and flowers", "group": "decoration", "amount": 2_000_000, "per": "event"}, {"id": "p1", "name": "Photo and video team", "group": "photo", "amount": 1_500_000, "per": "event"},
                                                {"id": "c1", "name": "Guest cars", "group": "transport", "amount": 250_000, "per": "unit"}, {"id": "x1", "name": "Return gifts", "group": "other", "amount": 15_000, "per": "guest"}]}
     q = C.price(planner, {"event": "wedding", "guests": {"veg": 180}, "items": [{"id": "d1"}, {"id": "p1"}, {"id": "c1", "qty": 3}, {"id": "x1"}]}, RULES, WHERE, WED, NOW, km=None, gst_bps=None, parts=ALL); L = by(q)
