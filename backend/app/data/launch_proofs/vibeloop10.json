@@ -42,7 +42,7 @@
   "fileTransfers": {"server": ["test_transfers.py", "test_big_uploads_r96.py"], "seen": ""},
   "flamePage": {"server": ["test_chat_engines.py"], "app": ["socialEngines.test.ts"], "seen": "", "also": ["chatParts.test.ts"]},
   "flipCountdown": {"app": ["doorsStudio.test.ts"], "seen": ""},
-  "fourInRow": {"server": ["test_chat_engines.py"], "app": ["chatParts.test.ts"], "seen": ""},
+  "fourInRow": {"server": ["test_chat_engines.py"], "app": ["chatParts.test.ts"], "seen": "27 Dec, 390 wide, web copy, two people, played to the end by taps"},
   "friendMapAreas": {"server": ["test_friend_engines.py"], "seen": "", "also": ["friendParts.test.ts"]},
   "friendOrbit": {"server": ["test_friend_engines.py"], "app": ["socialEngines.test.ts"], "seen": "", "also": ["friendParts.test.ts"]},
   "helpSpelling": {"server": ["test_rji_support_more.py"], "seen": ""},

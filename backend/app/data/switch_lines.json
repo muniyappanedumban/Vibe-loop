@@ -794,6 +794,10 @@
     "name": "Swipe to call back",
     "line": "People can swipe a row in the call list to the left to call back."
   },
+  "groupCallLog": {
+    "name": "Group calls in the call list",
+    "line": "The call list also shows group calls: who called, how long, and the ones that were missed."
+  },
   "callMissedLabel": {
     "name": "Missed call label",
     "line": "Missed incoming calls show a \"Missed\" label in the call list."

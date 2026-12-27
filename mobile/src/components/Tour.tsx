@@ -59,7 +59,7 @@ export function TourHost({ module }: { module: string }) {
         <Text accessibilityRole="header" style={[T.h3 ?? T.body, { color: C.ink, fontWeight: '800', marginTop: 2 }]}>{s.title}</Text>
         <Text style={[T.body, { color: C.ink, marginTop: 4 }]}>{s.text}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: LOOK.rowGap, marginTop: 12 }}>
-          <Pressable accessibilityRole="button" onPress={() => end(true)} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'never', 'Don’t show again')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => end(true)} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6, marginLeft: -6 }}><Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'never', 'Don’t show again')}</Text></Pressable>
           <View style={{ flex: 1 }} />
           <Pressable accessibilityRole="button" onPress={() => end()} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}><Text style={[T.small, { color: C.ink, fontWeight: '700' }]}>{$t(K + 'skip', 'Skip')}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => (i + 1 < steps.length ? setI(i + 1) : end())} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#2F6BFF' }}>
