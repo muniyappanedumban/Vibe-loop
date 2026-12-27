@@ -181,8 +181,9 @@ def test_hello_is_greeted_and_a_general_question_never_gets_a_help_page(client, 
         r = client.post("/raji/ask", headers=riya, json={"text": t}).json(); assert r["kind"] == "hello" and r["say"].startswith("Hello, I'm RAJI"), (t, r)
     r = client.post("/raji/ask", headers=riya, json={"text": "what is the capital of India?"}).json()
     assert r["kind"] == "unknown" and r["say"] == "I don't know." and seen == []          # no model here: an honest "I don't know", not an unrelated page
-    r = client.post("/raji/ask", headers=riya, json={"text": "how do I change my password?"}).json()
-    assert r["kind"] == "app" and seen == ["how do I change my password?"]
+    r = client.post("/raji/ask", headers=riya, json={"text": "how do I block somebody?"}).json()
+    assert r["kind"] == "app" and seen == ["how do I block somebody?"]
+    assert client.post("/raji/ask", headers=riya, json={"text": "how do I change my password?"}).json()["open"] == "Settings" and len(seen) == 1      # the app's own steps, no page needed
 
 
 def test_ev_charging_and_emergency_answers_are_plain_and_honest(client, riya, admin, raji, on):
