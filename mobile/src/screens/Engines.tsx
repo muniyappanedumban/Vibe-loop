@@ -7,6 +7,7 @@ import type { LiveKey } from '../lib/liveEngines';
 import { C, T } from '../theme/tokens';
 import { Card, Header, Row, Screen } from '../components/UI';
 import { OffNote } from '../components/OffNote';
+import { EmptyNote } from '../components/ListStates';
 import { AutoCollage } from '../components/engines/AutoCollage';
 import { DailyMoment } from '../components/engines/DailyMoment';
 import { FourSolo } from '../components/engines/FourRow';
@@ -65,7 +66,9 @@ export const enginePages = (): EnginePage[] => [
 const useOn = (e: EnginePage) => useConfig(c => [e.key, ...(e.needs ?? [])].every(k => (c.cfg.features as any)?.[k] === true));      // with every switch it stands on, as the server asks
 function Page({ e, ...p }: any) { const on = useOn(e); const Body = e.page; return <Screen scroll={!e.own}><Header title={e.title} />{on ? <Body {...p} engine={e.key} /> : <OffNote text={$t(K + 'off', 'It opens here when it is switched on.')} />}</Screen>; }
 function Line({ e, navigation }: { e: EnginePage; navigation: any }) { return useOn(e) ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
+/** The pages whose every switch is on: the list shows these, and says so plainly when there is none (LV-G15). */
+export const openEngines = (all: EnginePage[], f: Record<string, unknown> | undefined) => all.filter(x => [x.key, ...(x.needs ?? [])].every(k => f?.[k] === true));
 export function Engines({ navigation, route }: any) {
-  const all = enginePages(); const e = all.find(x => x.key === route?.params?.kind); if (e) return <Page key={e.key} e={e} navigation={navigation} route={route} />;
-  return <Screen><Header title={$t(K + 'title', 'Fun with photos and friends')} /><Text style={[T.small, { color: C.inkSoft, marginBottom: 8 }]}>{$t(K + 'why', 'Small things to make and play. Nothing is posted until you say so.')}</Text><Card>{all.map(x => <Line key={x.key} e={x} navigation={navigation} />)}</Card></Screen>;
+  const all = enginePages(); const e = all.find(x => x.key === route?.params?.kind); const f = useConfig(c => c.cfg.features as any); const none = openEngines(all, f).length === 0; if (e) return <Page key={e.key} e={e} navigation={navigation} route={route} />;
+  return <Screen><Header title={$t(K + 'title', 'Fun with photos and friends')} /><Text style={[T.small, { color: C.inkSoft, marginBottom: 8 }]}>{$t(K + 'why', 'Small things to make and play. Nothing is posted until you say so.')}</Text><Card>{none ? <EmptyNote text={$t(K + 'none', 'Nothing here yet. LoopVib turns these on one by one.')} /> : all.map(x => <Line key={x.key} e={x} navigation={navigation} />)}</Card></Screen>;
 }

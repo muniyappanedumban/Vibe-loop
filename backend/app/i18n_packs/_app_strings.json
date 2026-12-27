@@ -30163,5 +30163,6 @@
   "app.screens.StudioExtras.voice": "How your brand speaks. The writing helper follows it and tells you when a word you avoid slipped in.",
   "app.screens.StudioExtras.tone": "Tone, in your words",
   "app.screens.StudioExtras.tone_eg": "Tone, in your words: warm and short",
-  "app.screens.StudioExtras.never_word": "A word your brand never uses"
+  "app.screens.StudioExtras.never_word": "A word your brand never uses",
+  "app.screens.Engines.none": "Nothing here yet. LoopVib turns these on one by one."
 }
