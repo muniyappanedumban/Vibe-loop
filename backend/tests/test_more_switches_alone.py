@@ -137,3 +137,48 @@ def test_a_picture_tool_that_waits_says_so(client, riya, sw, tool, key):
     """There is no engine for these two yet: switched on they are listed as not ready, and never as working."""
     sw("magicEdit", True); see = lambda: client.get("/media/magic-edit/tools?use=post", headers=riya).json()["tools"].get(tool)      # noqa: E731
     sw(key, False); assert see() is None; sw(key, True); assert see()["ready"] is False
+
+
+def test_two_who_teach_each_other_and_a_capsule_for_two(client, folk, sw):      # noqa: F811
+    a, teen = folk["usr_riya"], folk["u5"]
+    for own, main, at in (("skillPairs", "skillSwap", "/skills/pairs"), ("capsulePair", "vibeCapsule", "/me/capsule-pairs")):
+        for k in ("skillPairs", "skillSwap", "capsulePair", "vibeCapsule"): sw(k, k != own)
+        assert client.get(at, headers=a).status_code == 404 and client.get(at).status_code == 401, own
+        for k in ("skillPairs", "skillSwap", "capsulePair", "vibeCapsule"): sw(k, k in (own, main))
+        assert client.get(at, headers=a).status_code == 200, own
+    sw("skillSwap", True); sw("skillPairs", True); assert client.get("/skills/pairs", headers=teen).status_code == 403      # adults only
+
+
+def test_the_dates_of_a_version_and_more_days_of_an_ad(client, admin, riya, sw):      # noqa: F811
+    from tests.test_ad_creatives import setup
+    _, cp = setup(client, admin, riya); more = lambda h: client.post(f"/admin/campaigns/{cp['id']}/more-days", headers=h, json={"days": 2, "reason": "Rain on two days"}).status_code      # noqa: E731
+    seen = lambda: (client.get("/ads/allowed", headers=riya).json()["versionDates"], client.get("/admin/ad-review/meta", headers=admin).json()["moreDays"])      # noqa: E731
+    sw("adsManager", True); sw("adsVersionDates", True); sw("adsMoreDays", False); assert seen() == (True, False) and more(admin) == 404
+    sw("adsVersionDates", False); sw("adsMoreDays", True); assert seen() == (False, True) and more(admin) == 409 and more(riya) == 403      # a draft gets no days, and only staff give them
+
+
+def test_shops_beside_a_product(client, riya, sw, monkeypatch):      # noqa: F811
+    from app import routes_app_family as AF
+    monkeypatch.setattr(AF, "live", lambda db: {"shops": {"a": {"name": "Sample", "search": "https://shop.example/search?q={q}", "enabled": True, "order": 1}}}); monkeypatch.setattr(AF, "_shown_here", lambda s, u: True)
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "birthDate": "1990-01-01", "teen": False}; db.commit()
+    pid = _post(); at = f"/posts/{pid}/worthit"; sw("worthit", True); sw("worthitReviews", True); sw("worthitShops", False)
+    with SessionLocal() as db: db.get(M.Post, pid).author_id = "usr_riya"; db.commit()
+    r = client.put(at, headers=riya, json={"name": "Sample body trimmer", "url": "https://shop.example/a"}); assert r.status_code == 200, r.text
+    assert client.get(f"{at}/shops", headers=riya).json()["shops"] == []
+    sw("worthitReviews", False); sw("worthitShops", True); assert [s["id"] for s in client.get(f"{at}/shops", headers=riya).json()["shops"]] == ["a"] and client.get(f"{at}/shops").status_code == 401
+
+
+def test_food_orders_in_one_tap(client, riya, sw, monkeypatch):      # noqa: F811
+    from app import routes_onetap_orders as R
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "birthDate": "1990-01-01", "teen": False}; db.commit()
+    monkeypatch.setattr(R, "in_area", lambda *a: True); apps = lambda: [x["app"] for x in client.get("/onetap/status", headers=riya).json()["apps"]]      # noqa: E731
+    for k in ("oneTap", "oneTapOrders", "oneTapRide"): sw(k, True)
+    sw("oneTapFood", False); assert apps() == ["ride"]
+    sw("oneTapRide", False); sw("oneTapFood", True); assert apps() == ["food"] and client.get("/onetap/status").status_code == 401
+
+
+@pytest.mark.parametrize("key,method,path", [("catalog", "GET", "/catalog10k/public"), ("loops", "POST", "/loops"), ("places", "GET", "/places/search?q=Salem")])
+def test_a_first_part_can_be_closed(client, riya, sw, key, method, path):      # noqa: F811
+    go = lambda: client.request(method, path, headers=riya, **({"json": {}} if method == "POST" else {}))      # noqa: E731
+    sw(key, False); r = go(); assert r.status_code == 403 and r.json()["feature"] == key
+    sw(key, True); r = go(); assert r.status_code < 500 and "feature" not in (r.json() if isinstance(r.json(), dict) else {})

@@ -20,7 +20,7 @@
   "adworks.adLibraryPublic": {"server": ["test_ad_measure.py"], "seen": ""},
   "adworks.advertiserType": {"app": ["trustModel.test.ts"], "also": ["test_advertiser_types.py"], "seen": ""},
   "adworks.ai": {"server": ["test_r71_ads_suggestions.py"], "app": ["adsRead.test.ts"], "seen": ""},
-  "adworks.appeals": {"also": ["adSame.test.ts"], "seen": ""},
+  "adworks.appeals": {"app": ["appSwitches.test.ts"], "also": ["adSame.test.ts"], "seen": ""},
   "adworks.audienceReport": {"server": ["test_ad_measure.py", "test_ad_numbers.py", "test_ads_parts_closed.py"], "seen": ""},
   "adworks.audiences": {"server": ["test_ads_page_switches.py"], "app": ["adSame.test.ts"], "seen": ""},
   "adworks.autosave": {"app": ["draft.test.ts"], "seen": ""},
