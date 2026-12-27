@@ -31,9 +31,7 @@ SWITCH, FEES_SW, PLANS_SW = "catering", "cateringFees", "cateringPlans"
 for _k in (SWITCH, FEES_SW, PLANS_SW): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("shop", "vibeloop5", "normal", ["shop", "shopBookings"] if _k == SWITCH else [SWITCH]))
 GROUP, SIDE, KIND = "Catering & Events", "catering", "cater_fee"      # the admin's desk group; the plan side; the order kind of every LoopVib payment of this part
 if GROUP not in SA.GROUPS: SA.GROUPS.insert(SA.GROUPS.index("Plans and fees") + 1, GROUP)
-SA.PARTS.setdefault(SWITCH, ("Food, Catering & Events", "Caterers and event planners take bookings; the customer pays them directly, LoopVib takes only its own fees.", GROUP))
-SA.PARTS.setdefault(FEES_SW, ("Catering: fees to LoopVib", "Booking fee, platform fee on both sides, commission and registration fees, each a rule the admin typed.", GROUP))
-SA.PARTS.setdefault(PLANS_SW, ("Catering: plans", "Monthly, six-month and yearly plans for caterers and event planners, priced by the admin.", GROUP))
+# the three switches are shop parts with their plain lines in catering.py (vibeloop5, vl5-catering-1); only pay_cater_fee is written here
 OWED, OUTSIDE, PAID_JOIN = "cater_owed", "cater_outside", "cater_join"      # KV: receivables by booking; evidence of payments outside; registration fees paid, by store
 US, PROVIDER = "loopvib", "provider"
 WALLET_TAG = {"fee_store": "fee", "commission": "share"}      # the wallet key of each of the provider's lines: cater:{bid}:fee / :share
