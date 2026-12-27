@@ -139,7 +139,7 @@ function Desk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) =>
   const d = useApi<{ items: Sent[]; waiting: number }>('/admin/travel/suggestions');
   const decide = async (n: Sent, ok: boolean) => { await run(() => api(`/admin/travel/suggestions/${n.id}`, { method: 'PUT', body: { ok } }), ok ? `${n.name}: accepted` : `${n.name}: refused`); d.reload(); };
   const { Card, Pill } = KIT; const first = useUrgentFirst('places');
-  if (!d.data) return null;
+  if (!d.data) return d.error ? <Off r={d} /> : <p className="muted" role="status">Loading…</p>;
   return <Card title="Places people sent" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
     <p className="note">Nothing here shows on the map until you accept it. Accepting a new place adds it to the map. Accepting a mistake only marks it as dealt with: correct the place in its city file.</p>
     {d.data.items.length ? <table><thead><tr><th>What</th><th>Place</th><th>Note</th><th>Where</th><th></th></tr></thead><tbody>
@@ -179,7 +179,7 @@ function Picks({ run, busy, areas }: { run: (f: () => Promise<unknown>, done: st
   const { Card, Pill } = KIT;
   const d = useApi<{ picks: Pick[]; max: number }>('/admin/travel/picks'); const [f, setF] = useState({ name: '', area: '', line: '' });
   const add = async () => { await run(() => api('/admin/travel/picks', { method: 'POST', body: { ...f, area: f.area || areas[0] } }), `${f.name}: pinned`); setF({ name: '', area: f.area, line: '' }); d.reload(); };
-  if (!d.data) return null;
+  if (!d.data) return d.error ? <Off r={d} /> : <p className="muted" role="status">Loading…</p>;
   return <Card title="Picked by our team" extra={<Pill tone="gray">{d.data.picks.length} of {d.data.max}</Pill>}>
     <p className="note">Pin a place from a city file by its exact name. People see it as a card when their map is near it, marked as picked by your team. Nobody pays to be here; advertisements are made in Ads Manager.</p>
     <div className="row">
@@ -200,7 +200,7 @@ function StateNumbers({ run, busy }: { run: (f: () => Promise<unknown>, done: st
   const { Card, Pill } = KIT;
   const d = useApi<{ numbers: Num[]; states: Record<string, Num[]> }>('/admin/travel/emergency'); const g = useApi<{ code: string; name: string }[]>('/geo/states');
   const [st, setSt] = useState(''); const [rows, setRows] = useState<Num[]>([]);
-  if (!d.data) return null;
+  if (!d.data) return d.error ? <Off r={d} /> : <p className="muted" role="status">Loading…</p>;
   const saved = d.data.states, name = (c: string) => g.data?.find(x => x.code === c)?.name ?? c;
   const pick = (c: string) => { setSt(c); setRows((saved[c] ?? []).map(x => ({ ...x }))); };
   const change = (i: number, x: Partial<Num>) => setRows(rows.map((r, j) => j === i ? { ...r, ...x } : r));

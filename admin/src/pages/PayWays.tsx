@@ -20,7 +20,7 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'A
 /** Bank account for transfers, and the kinds a seller is paid for directly. */
 export function SellerWays({ write }: { write: boolean }) {
   const { Card } = KIT; const m = useApi<Modes>('/admin/money/pay-modes'); const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [open, setOpen] = useState(false), [f, setF] = useState({ accountNo: '', ifsc: '', bank: '' });
-  if (!m.data) return null; const d = m.data, sellers = d.kinds.filter(k => ['shop', 'shop_order'].includes(k.kind) || k.mode === 'seller');
+  if (!m.data) return m.error ? <Off r={m} /> : <p className="muted" role="status">Loading…</p>; const d = m.data, sellers = d.kinds.filter(k => ['shop', 'shop_order'].includes(k.kind) || k.mode === 'seller');
   const save = async (body: Record<string, unknown>) => { setBusy(true); setMsg(''); try { await api('/admin/money/pay-modes', { method: 'PUT', body: { ...body, reason: 'Changed on the Payments page' } }); m.reload(); setMsg('Saved.'); setOpen(false); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="By hand"><ul className="payways">
     <li><div className="grow"><b>Bank transfer</b><small>{d.direct.accountSet ? `Account ending ${d.direct.accountEnd}, ${d.direct.ifsc}${d.direct.bank ? `, ${d.direct.bank}` : ''}` : 'No bank account is set.'} Shown only to people who may pay by bank transfer.</small></div>{write ? <button className="btn sm ghost" aria-expanded={open} onClick={() => { setOpen(!open); setF({ accountNo: '', ifsc: d.direct.ifsc || '', bank: d.direct.bank || '' }); }}>{d.direct.accountSet ? 'Change' : 'Add account'}</button> : null}</li>
