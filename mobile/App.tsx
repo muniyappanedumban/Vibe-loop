@@ -370,7 +370,7 @@ function SocialTabsOpen() {
   const onlyVideo = useVideoBars(x => x.hidden) && !desk;   // Videos without its buttons (videosClean, OFF)
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (onlyVideo ? null : desk ? <SimpleGlowBar {...p} rail /> : own ? <OwnGlowBar {...p} /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), freezeOnBlur: true, headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (onlyVideo ? null : desk ? <SimpleGlowBar {...p} rail /> : own ? <OwnGlowBar {...p} /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), freezeOnBlur: true, headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={GLOW_PAGES[i.key]} />)}
       </SocialTab.Navigator>
       <BottomPromo />
@@ -388,15 +388,16 @@ function ChatTabsOpen() {
   const desk = useDesk();   // owner 15 Dec: wide browser, sections in a rail on the left (webDesk, OFF)
   // Simple: its four tabs are real tabs (vibeloop9: Calls opened as a pushed page and the bar vanished); every listed tab stays behind them
   const items = simple ? [...SIMPLE_HUSH.filter(t => CHAT_TABS[t.route]).map(t => ({ key: t.route })), ...listedChat.map(i => ({ key: i.key }))].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listedChat;
-  useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
+  useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; hushPulses = true; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => { clearInterval(t); hushPulses = false; }; }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (desk ? <HushTabBar {...p} simple={simple} rail /> : own ? <OwnHushBar {...p} /> : simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), freezeOnBlur: true, headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (desk ? <HushTabBar {...p} simple={simple} rail /> : own ? <OwnHushBar {...p} /> : simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), freezeOnBlur: true, headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={HUSH_PAGES[i.key]} />)}
     </ChatTab.Navigator>
   );
 }
 
+let hushPulses = false;      // true while the Hush tabs run their own /pulse timer (ChatTabsOpen)
 const GlowSide = sideGate('social', SocialTabs), HushSide = sideGate('chat', ChatTabs);   // the owner's Glow and Hush main switches
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
@@ -427,12 +428,12 @@ export default function App() {
     registerEngine();      // RAJI on the phone: only says the engine is there, nothing is opened or downloaded
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     import('./src/lib/safeWord').then(m => m.sendAlarm()).catch(() => {});      // an alarm that still waits for a connection
-    const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); if (Date.now() - (useSession.getState().lastSync ?? 0) > 15_000) refresh(); } });      // the whole /bootstrap only when the last one is older than 15 s (useLiveSync's rule): a quick switch to another app and back asked for 100 posts again
     // After sign-in, token restore or an account switch, fetch the signed-in config at once (the profile's language,
     // per-person switches): otherwise the pre-login config stays until the next refresh or a reload.
     const stopAuth = useSession.subscribe((n, p) => { if (n.token && (n.token !== p.token || n.activeId !== p.activeId)) loadConfig(); });
     const stopConfig = startConfigRefresh({ minutes: () => limit('configRefreshMin', REFRESH_MIN), open: () => AppState.currentState === 'active', ageMs: () => Date.now() - (useConfig.getState().loadedAt ?? 0), load: loadConfig });
-    const pulse = setInterval(() => { if (online() && AppState.currentState !== 'background') chat.pulse().catch(() => {}); }, 15000);
+    const pulse = setInterval(() => { if (online() && AppState.currentState !== 'background' && !hushPulses) chat.pulse().catch(() => {}); }, 15000);      // the Hush tabs ask /pulse themselves while they are open: one asker, not two
     return () => { sub.remove(); stopAuth(); stopConfig(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
