@@ -5,6 +5,8 @@ from sqlalchemy import select
 from app import follow_lists as FL, leaving as LV, main, models as M, privacy_act as PA, public_site as PS, routes_feed as F, routes_leadforms as LF, routes_search2 as S2, routes_signature as SIG, routes_store as ST, routes_trust as T, routes_v6 as V6, spark_boost as SB
 from app import private_account as PA_fresh
 from app.blink_rule import Viewer, removed
+from tests.counted import count_on, count_off
+from tests.turns import blocked
 
 U, ME, OK = "ew_u", "ew_me", "ew_ok"      # leaving · looks at them · an ordinary person beside them
 def setup(S, at=8_888_888_888_888, **more):
@@ -135,12 +137,11 @@ def the_list_is_written_with_the_date(S):
     with S() as db: assert LV.repair(db) == 2 and LV.repair(db) == 0
     assert ids() and "nobody" not in q(S, LV.leaving_ids)
 def no_question_reads_all_people(S):
-    from sqlalchemy import event as ev
     setup(S)
     with S() as db:
-        me, seen = get(db, ME), []; hook = lambda c, cur, st, *a: seen.append(st); ev.listen(db.get_bind(), "before_cursor_execute", hook)
+        me, seen = get(db, ME), []; hook = lambda c, cur, st, *a: seen.append(st); count_on(db.get_bind(), hook)
         try: LV.leaving_ids(db); LV.away_ids(db, me)
-        finally: ev.remove(db.get_bind(), "before_cursor_execute", hook)
+        finally: count_off(db.get_bind(), hook)
         assert seen and not any("users" in s.split("FROM", 1)[1] for s in seen)
 def no_word_of_theirs_under_posts(S):
     from app.serial import posts_json
@@ -213,10 +214,10 @@ def no_circle(S):
     def other():
         with S() as db:
             db.execute(select(M.User.id).where(M.User.id == U).with_for_update(read=True, key_share=True)); go.set()
-            import time; time.sleep(0.7)
+            blocked(threading.main_thread())
             try: db.execute(select(M.User.id).where(M.User.id == U).with_for_update(key_share=True)); db.commit(); out.append("other")
             except Exception as e: db.rollback(); out.append(type(e).__name__)
-    t = threading.Thread(target=other); t.start(); go.wait(5)
+    t = threading.Thread(target=other); t.start(); assert go.wait(30)
     try:
         with S() as db: assert T.request_delete(T.DeleteIn(confirm=U), None, get(db, U), db) == {"deleted": True}
     finally: T.ua = keep; t.join(10)

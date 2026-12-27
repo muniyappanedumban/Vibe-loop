@@ -4,6 +4,7 @@ import threading
 import pytest
 from fastapi import HTTPException
 from app import models as M, call_links as CL, notif_rules as NR, push, ranking as RK, realtime, routes_chat as C, routes_search2 as S2, routes_wellbeing as W, search_v3 as S3, service_status as SS
+from tests.counted import count_on, count_off
 
 A, F, X = "la_author", "la_close", "la_other"      # the author · their Inner Circle · somebody else in the same chat
 
@@ -87,7 +88,6 @@ def what_a_function_is_given_it_does_not_overwrite(S):
 
 def fifty_cost_as_much_as_one(S):
     """A page of shared Drops, of different authors: the same number of questions for 1 and for 50. And the same answers as one by one."""
-    from sqlalchemy import event
     from app.routes_feed import viewable_post, viewable_posts
     world(S)
     with S() as db:
@@ -98,10 +98,10 @@ def fifty_cost_as_much_as_one(S):
         db.commit()
     def cost(n):
         with S() as db:
-            u = db.get(M.User, X); asked = []; e = db.get_bind(); f = lambda *a: asked.append(1); event.listen(e, "before_cursor_execute", f)
+            u = db.get(M.User, X); asked = []; e = db.get_bind(); f = lambda *a: asked.append(1); count_on(e, f)
             msgs = [M.ChatMsg(id=f"m{i}", conv_id="la_conv", sender=A, text="", kind="post", deleted=False, ref={"type": "post", "id": f"la_p{i}", "title": "t"}) for i in range(n)]
             try: C.shared_posts(db, msgs, u)
-            finally: event.remove(e, "before_cursor_execute", f)
+            finally: count_off(e, f)
             return len(asked)
     assert cost(50) == cost(1) <= 8    # integ's blocked_ids also reads the pending-deletion list, and viewable_posts the circles: fixed, not per Drop
     ids = [f"la_p{i}" for i in range(50)] + ["la_public", "la_circle", "la_hidden", "la_later", "la_nothing"]

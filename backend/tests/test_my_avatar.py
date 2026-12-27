@@ -1,11 +1,12 @@
 """My own avatar (myAvatar, OFF): only a recipe is kept, only for its person, only with their agreement; gone with one tap, with the agreement and with the account. No photo and no real face is used here."""
-import json, pathlib, re, threading, time
+import json, pathlib, re, threading
 import pytest
 from app import avatar_keys as K, models as M, my_avatar as A
 from app.db import SessionLocal
 from app.rji_chat import take_me
 from tests.test_friend_engines import born
 from tests.test_v5 import set_features
+from tests.turns import blocked
 
 ME, HERE = "usr_riya", pathlib.Path(__file__).resolve().parents[1]
 RECIPE = {"shape": {"wide": 2, "noseL": -3}, "skin": "#C98A5E", "hair": "Curls", "hairColour": "#17120F", "lips": "#A8505A", "eyes": "#4A2F1D", "beard": "None", "glasses": "Round", "brows": 1, "extra": "None", "style": "Soft"}
@@ -124,7 +125,7 @@ def test_what_is_deleted_stays_deleted_in_a_race(client, riya, on, how):
     agree(client, riya); put(client, riya, PHOTO); at = row()["at"]; got = []
     late = lambda: got.append(client.post("/me/avatar/used", headers=riya) if how == "used" else client.put("/me/avatar", headers=riya, json={**PHOTO, "was": at}))
     with SessionLocal() as db:
-        A.avatar_turn(db, ME); t = threading.Thread(target=late); t.start(); time.sleep(0.8); assert not got, "it waits"
+        A.avatar_turn(db, ME); t = threading.Thread(target=late); t.start(); assert blocked(t) and not got, "it waits"
         if how == "taken back":
             from app.consents import ConsentRecord, versions
             db.add(ConsentRecord(user_id=ME, document="face", version=versions(db)["face"], accepted=False)); A.withdrawn(db, ME)

@@ -3,6 +3,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 from app import main, models as M, routes_loop_extras as X
+from tests.turns import blocked
 
 pytestmark = pytest.mark.usefixtures("dated")      # only known adults come into a Loop
 OWNER, FAN = "usr_riya", "m1"
@@ -236,7 +237,7 @@ def test_an_expired_gift_and_an_erasure_make_no_circle(client):
     with S() as db: db.get(M.Loop, "lc1").members = [{"id": "m2", "name": "m", "hue": 1, "giftUntil": 1}]; db.merge(M.KV(ns="loopx", key="join:lc1", value={"open": True, "theme": "", "requests": [{"uid": FAN, "note": "", "status": "pending", "at": 1}]})); db.commit()
     def erase():
         try:
-            with S() as db: db.get(M.User, FAN, with_for_update=True); held.set(); time.sleep(0.6); db.get(M.Loop, "lc1", with_for_update=True); db.commit()
+            with S() as db: db.get(M.User, FAN, with_for_update=True); held.set(); blocked(b); db.get(M.Loop, "lc1", with_for_update=True); db.commit()
         except Exception as e: err.append(repr(e)); held.set()
     def decide():
         try:

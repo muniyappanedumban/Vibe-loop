@@ -5,6 +5,7 @@ import pytest
 from app import models as M, ratelimit, refresh_tokens as RT, seed
 from app.db import SessionLocal
 from app.logsafe import redact
+from tests.turns import blocked
 
 EMAIL, UID = "riya@vibeloop.app", "usr_riya"
 OK = {"ok": True}
@@ -99,7 +100,7 @@ def _both(first, second):
         except Exception as e: out.append(repr(e))
         done.set()
     with SessionLocal() as db:
-        first(db); t = threading.Thread(target=go); t.start(); waited = not done.wait(0.7); db.commit()
+        first(db); t = threading.Thread(target=go); t.start(); waited = blocked(t); db.commit()
     t.join(30); return waited, out[0]
 def test_a_renewal_under_way_dies_with_the_session(client):
     a = enter(client); sid = RT.sid_of(a["token"]); pair = {}
@@ -179,11 +180,10 @@ def test_a_theft_ends_the_session_also_when_nobody_can_be_told(client, monkeypat
 def test_a_theft_and_an_erasure_make_no_circle(client):
     a = enter(client); q = renew(client, a["refreshToken"]).json(); sid = RT.sid_of(a["token"])
     with SessionLocal() as db: r = db.get(M.KV, (RT.NS, sid)); r.value = {**r.value, "rotAt": 1}; db.commit()
-    import time
     out = []
     def steal(): out.append(renew(client, a["refreshToken"]).status_code)
     with SessionLocal() as db:
-        db.get(M.User, UID, with_for_update=True); t = threading.Thread(target=steal); t.start(); time.sleep(0.6)
+        db.get(M.User, UID, with_for_update=True); t = threading.Thread(target=steal); t.start(); assert blocked(t)
         if k := db.get(M.KV, (RT.NS, sid), with_for_update=True, populate_existing=True): db.delete(k)
         db.commit()
     t.join(30); assert out == [401] and not alive(client, q)

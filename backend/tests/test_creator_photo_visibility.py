@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from app.db import SessionLocal
 from app import models as M
 from tests.test_v6 import u
+from tests.counted import count_on, count_off
 
 HUSH, GLOW = "/media/hushonly1.png", "/media/glowone1.png"
 T, FRIEND, STRANGER = "u3", "usr_riya", "u5"
@@ -59,19 +60,18 @@ def test_friendship_is_checked_from_the_owners_side(client, riya):
         s = u(client, STRANGER); assert profile(client, s) is None and bootstrap(client, s) is None
 
 def test_a_list_costs_at_most_one_extra_query(client, riya):
-    from sqlalchemy import event
     from app import v2common as V, serial
     db = SessionLocal(); us = [M.User(id=f"cp_{i}", email=f"cp{i}@t.test", handle=f"@cp_{i}", name=f"CP {i}", password_hash="x", avatar_chat=HUSH, settings={"hush": {"photoVisibility": "friends"}}) for i in range(50)]
     db.add_all(us); db.flush(); db.add_all([M.Friend(user_id=x.id, friend_id=FRIEND) for x in us[:25]]); db.commit()
     ids = [x.id for x in us]
     try:
         for x in us: db.refresh(x)      # "blocks": the viewer's block list, read once per request for last seen; here only the photo rule is counted
-        n = []; hook = lambda *a: n.append(a[2]); eng = db.get_bind(); tok = V.VIEWER.set({"id": FRIEND, "lsv": True, "blocks": set()}); event.listen(eng, "before_cursor_execute", hook)
+        n = []; hook = lambda *a: n.append(a[2]); eng = db.get_bind(); tok = V.VIEWER.set({"id": FRIEND, "lsv": True, "blocks": set()}); count_on(eng, hook)
         try:
             out = [serial.creator_json(x, 0, pf)["avatar"] for pf in [V.photo_friends(db, us)] for x in us]; q = len(n)
             n.clear(); V.photo_friends(db, [])
             none = len(n)
-        finally: event.remove(eng, "before_cursor_execute", hook); V.VIEWER.reset(tok)
+        finally: count_off(eng, hook); V.VIEWER.reset(tok)
         assert out == [HUSH] * 25 + [None] * 25 and q == 1 and none == 0
     finally:
         db.query(M.Friend).filter(M.Friend.user_id.in_(ids)).delete(); db.query(M.User).filter(M.User.id.in_(ids)).delete(); db.commit(); db.close()

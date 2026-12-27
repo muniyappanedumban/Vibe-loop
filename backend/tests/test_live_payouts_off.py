@@ -6,6 +6,7 @@ from app.db import SessionLocal
 from app.providers import cashfree_payouts, razorpayx
 from tests.test_admin_roles import as_role
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+from tests.turns import blocked
 U = "/admin/payouts/live"
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for adults (adult.need_adult); the seed's people have no date, as in test_payouts_kyc
 
@@ -54,6 +55,6 @@ def test_removed_content_between_the_request_and_the_approval(client, admin, pid
     assert q["status"] == ("failed" if removed_content else "executed") and len(sent) == int(not removed_content)
 def test_removed_content_while_the_send_waits_for_the_row(client, admin, pid, sent):
     config(client, admin, "razorpayx", True); allow(client, admin); a, out = SessionLocal(), []; a.get(M.Payout, pid, with_for_update=True)
-    t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); t.join(0.8); assert t.is_alive()
+    t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); assert blocked(t)
     with SessionLocal() as db: db.merge(M.KV(ns="money", key="livePayouts", value={"on": False})); db.commit()
     a.rollback(); a.close(); t.join(10); assert out == [409] and sent == []

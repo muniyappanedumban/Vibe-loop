@@ -4,6 +4,7 @@ import threading
 import pytest
 from fastapi import HTTPException
 from app import models as M, notes as N, notif_rules as NR, planner as P, privacy_rules as PR, shared_items as SI, v2common
+from tests.turns import blocked
 
 O, G, X = "si_owner", "si_guest", "si_other"
 def world(S, who="everyone", friends=False, block=None, gone=None, **more):
@@ -364,8 +365,8 @@ def test_an_erasure_of_a_guest_beside_it(client, k):
         world(S); i = KINDS[k][0](S, [G])["id"]; out = []
         with S() as o:
             if erasure_first: o.get(M.User, G, with_for_update=True)
-            t = threading.Thread(target=lambda: out.append(KINDS[k][5](S, i))); t.start(); t.join(0.6)
-            if erasure_first: assert t.is_alive() and not out
+            t = threading.Thread(target=lambda: out.append(KINDS[k][5](S, i))); t.start()
+            if erasure_first: assert blocked(t) and not out
             else: t.join(20); o.get(M.User, G, with_for_update=True)
             if r := o.get(M.KV, (ns, G), with_for_update=True): o.delete(r)
             o.get(M.KV, ("notes" if k == "note" else "planner", O), with_for_update=True); o.commit()

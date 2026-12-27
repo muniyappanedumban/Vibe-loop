@@ -5,6 +5,7 @@ from app import models as M, routes_subs as R
 from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_subs_lifecycle import DAY, buy, get, setup, shift, pay, fake_provider  # noqa: F401
+from tests.turns import blocked
 
 @pytest.fixture()
 def sid(client, admin, riya): setup(client, admin); return buy()
@@ -37,7 +38,7 @@ def test_cancel_beside_a_renewal_keeps_what_was_paid(client, riya, sid):
     with SessionLocal() as pay_db:
         s = pay_db.get(M.Subscription, sid, with_for_update=True)
         t = threading.Thread(target=lambda: out.append(client.post("/me/subscription/cancel", headers=riya).json())); t.start()
-        t.join(1); assert t.is_alive()                          # it waits for the payment
+        assert blocked(t)                          # it waits for the payment
         s.status = "active"; s.renews_at = M.now_ms() + 30 * DAY; R.life(pay_db, s).grace_until = None; pay_db.commit()
     t.join(20)
     assert get(sid)[0] == "active" and out[0]["status"] == "active" and out[0]["cancelAtPeriodEnd"] is True

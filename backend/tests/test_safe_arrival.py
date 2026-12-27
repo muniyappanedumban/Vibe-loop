@@ -3,6 +3,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 from app import main, models as M, push, routes_addons as R, safe_arrival as SA
+from tests.turns import blocked
 
 A, B, X, A2 = "ss_a", "ss_b", "ss_x", "ss_a2"
 def people(S):
@@ -624,7 +625,7 @@ def two_connections(S, first, second):
     err, inside = [], threading.Event()
     def one():
         try:
-            with S() as db: first(db); inside.set(); time.sleep(0.6); db.commit()
+            with S() as db: first(db); inside.set(); blocked(b); db.commit()
         except Exception as e: err.append(repr(e)); inside.set()
     def two():
         try:
@@ -681,7 +682,7 @@ def test_an_answer_and_the_erasure_of_a_watcher_make_no_circle(client, what):
     people(S); arrival(S); raise_(S); keep = R.need, R.on; R.need, R.on = (lambda *a, **k: None), (lambda *a: 24); held, err = threading.Event(), []
     def erase():
         try:
-            with S() as db: db.get(M.User, B, with_for_update=True); held.set(); import time; time.sleep(0.6); assert SA.forget_first(db, B); db.commit()
+            with S() as db: db.get(M.User, B, with_for_update=True); held.set(); blocked(b); assert SA.forget_first(db, B); db.commit()
         except Exception as e: err.append(repr(e)); held.set()
     def answer():
         try:

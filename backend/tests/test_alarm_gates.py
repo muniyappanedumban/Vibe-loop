@@ -3,6 +3,7 @@ that the same gate does hold (else the case proves nothing)."""
 import pytest
 from app import models as M, push, safe_arrival as SA, notif_rules as NR, focus_modes as FM, realtime
 from app.addons import routes_addons_b17 as b17
+from tests.turns import blocked
 
 U, A = "ag_watcher", "ag_person"
 ALARMS = {"late": ("X hasn't checked in", SA.ALARM_WORDS, SA.data_of("sa", "watcher", "g")), "nobody": ("Nobody will be alerted", SA.LATE, SA.data_of("sa", "owner", "g")),
@@ -524,7 +525,7 @@ def test_it_waits_for_the_one_who_holds_the_row(client, act):
             try: b17.silent_reply("ag_c", b17.ReplyIn(answer="need_help"), u, db) if act == "reply" else b17.silent_cancel("ag_c", u, db); out.append(200)
             except HTTPException as e: db.rollback(); out.append(e.status_code)
     with S() as o:
-        x = o.get(b17.B17SilentCheck, "ag_c", with_for_update=True); t = threading.Thread(target=other); t.start(); assert go.wait(10); t.join(0.7); assert t.is_alive() and out == []
+        x = o.get(b17.B17SilentCheck, "ag_c", with_for_update=True); t = threading.Thread(target=other); t.start(); assert go.wait(10); assert blocked(t) and out == []
         x.answer, x.answered_at = "need_help", M.now_ms(); o.commit()
     t.join(20); assert out == [409] and fetch(S, "ag_c") is not None
 

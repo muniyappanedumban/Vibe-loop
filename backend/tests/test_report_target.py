@@ -4,6 +4,7 @@ from types import SimpleNamespace as N
 from fastapi import HTTPException
 from sqlalchemy import select, func
 from app import main, models as M, report_target as RT, ads_auction as A
+from tests.counted import count_on, count_off
 
 def fetch(S, m, k):
     with S() as db: return db.get(m, k)
@@ -46,13 +47,12 @@ def tapped_again_is_one_ticket(S):
     with S() as db: t = db.scalar(select(M.Ticket).where(M.Ticket.code == x[0])); assert len(t.history) == 4 and t.priority == "high"; t.status = "closed"; db.commit()
     assert send(S, "general", reason="Harassment", full=True)["ticket"] != x[0] and send(S, "general", "u4", full=True)["ticket"] != x[0] and send(S, "general", reason="Spam", full=True)["ticket"] != x[0]
 def the_staffs_list_asks_few_questions(S):
-    from sqlalchemy import event as ev
     things(S)
     for i in range(40): send(S, f"nobody{i}"); send(S, "status:rt_st"); send(S, "u1")
     with S() as db:
-        a = db.get(M.User, "usr_admin"); n = []; hook = lambda *x: n.append(1); ev.listen(db.get_bind(), "before_cursor_execute", hook)
+        a = db.get(M.User, "usr_admin"); n = []; hook = lambda *x: n.append(1); count_on(db.get_bind(), hook)
         try: rows = main.admin_reports(100, 0, a, db)
-        finally: ev.remove(db.get_bind(), "before_cursor_execute", hook)
+        finally: count_off(db.get_bind(), hook)
         assert len(rows) == 100 and len(n) <= 8, len(n)
 def what_app_206_sends_elsewhere(S):
     things(S)
@@ -77,11 +77,10 @@ def who_counts_against_an_ad(S):
     assert n() == 4
     for odd in (0, None, -3, 1, "x", "5", [], {}, 2.5, True, 10**9): assert A.report_min({"reportMinPeople": odd}) == 5 and q(odd) == clean, odd      # never an error in an ad slot
     assert A.report_min({}) == 5 and A.report_min({"reportMinPeople": 2}) == 2 and A.report_min({"reportMinPeople": 100_000}) == 100_000
-    from sqlalchemy import event as ev
     with S() as db:      # the questions don't grow with the reporters
-        n = []; hook = lambda *x: n.append(1); ev.listen(db.get_bind(), "before_cursor_execute", hook)
+        n = []; hook = lambda *x: n.append(1); count_on(db.get_bind(), hook)
         try: A.reporters(db, c); one = len(n); [db.add(M.Report(reporter_id=w, target="ad:cmp_1", reason="x")) for w in ("u1", "u2", "u3", "u4", "m1") * 5]; db.flush(); n.clear(); A.reporters(db, c); assert 0 < len(n) <= one + 1, (len(n), one)
-        finally: ev.remove(db.get_bind(), "before_cursor_execute", hook); db.rollback()
+        finally: count_off(db.get_bind(), hook); db.rollback()
     assert A.AUCTION_DEFAULTS["reportMinPeople"] == 5 and ask_db(S, lambda db: A.reporters(db, N(id="nope", targeting={}))) == 0
 def a_post_is_still_hidden_after_enough_reports(S):
     from app import user_app

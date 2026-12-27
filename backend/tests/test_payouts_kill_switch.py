@@ -5,6 +5,7 @@ from app import models as M, payouts as P, makerchecker as MC
 from app.db import SessionLocal
 from app.providers import razorpayx
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+from tests.turns import blocked
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 @pytest.fixture()
@@ -45,7 +46,7 @@ def test_an_approval_given_before_the_stop_sends_nothing_after_it(client, admin,
 def test_thrown_while_the_request_waits_for_the_row(client, admin, pid, sent, what):
     if what == "send": approve(client, admin, pid)
     before = st(pid); a, out = SessionLocal(), []; a.get(M.Payout, pid, with_for_update=True)
-    t = threading.Thread(target=lambda: out.append((decide(client, admin, pid, "approved") if what == "approve" else send(client, admin, pid)).status_code)); t.start(); t.join(0.8); assert t.is_alive()
+    t = threading.Thread(target=lambda: out.append((decide(client, admin, pid, "approved") if what == "approve" else send(client, admin, pid)).status_code)); t.start(); assert blocked(t)
     stop(True); a.rollback(); a.close(); t.join(10); assert out == [503] and sent == [] and st(pid) == before
 @pytest.mark.parametrize("on", [True, False])
 def test_what_the_provider_already_has_goes_on(client, admin, pid, sent, on):

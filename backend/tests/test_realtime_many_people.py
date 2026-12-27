@@ -2,6 +2,7 @@
 import shutil, socket, subprocess, time
 import pytest
 from app import realtime as RT
+from tests.counted import count_on, count_off
 
 
 @pytest.fixture
@@ -50,7 +51,6 @@ def test_phones_on_other_processes_reload_after_a_redis_failure(redis_url, monke
 
 
 def test_a_group_message_costs_the_same_however_many_read_it(client, monkeypatch):
-    from sqlalchemy import event
     from app import models as M, routes_chat as C
     from app.db import SessionLocal, engine
     sent = []; monkeypatch.setattr(RT.hub, "publish", lambda uids, evt: sent.append(sorted(uids)))
@@ -63,9 +63,9 @@ def test_a_group_message_costs_the_same_however_many_read_it(client, monkeypatch
         sent.clear(); q = []
         with SessionLocal() as db:
             c, m = db.get(M.Conv, cid), db.get(M.ChatMsg, mid); hear = lambda *a: q.append(1)      # noqa: E731
-            event.listen(engine, "before_cursor_execute", hear)
+            count_on(engine, hear)
             try: C.publish_msg(db, c, m)
-            finally: event.remove(engine, "before_cursor_execute", hear)
+            finally: count_off(engine, hear)
         assert sorted(x for s in sent for x in s) == sorted(ids) and len(sent) == 2      # the sender's own phones, and everybody else
         return len(q)
     few, many = run(5), run(60)

@@ -1,15 +1,16 @@
 """Speed, 17 Dec: the media repair costs nothing for posts without files, and the public counts of the ranking are shared for two seconds, reports never."""
 import threading
-from sqlalchemy import event, func, select
+from sqlalchemy import func, select
 from app import media_scope as MS, models as M, ranking as RK
 from app.db import SessionLocal, engine
+from tests.counted import count_on, count_off
 
 
 def _sql(f):
     seen = []; hear = lambda c, cur, st, *a: seen.append(st)
-    event.listen(engine, "before_cursor_execute", hear)
+    count_on(engine, hear)
     try: return f(), seen
-    finally: event.remove(engine, "before_cursor_execute", hear)
+    finally: count_off(engine, hear)
 
 
 def _author(db): return db.scalar(select(M.User.id).where(M.User.role == "creator").limit(1)) or db.scalar(select(M.User.id).limit(1))
