@@ -50,9 +50,9 @@ export function EntBranchMap({ items, bg }: { items: Branch[]; bg?: MapBg | null
         <span className="small muted" style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline' }}><b>{mapNameOf(bg)}</b>{bgOk(bg) && bg.credit ? <span>{bg.credit}</span> : null}</span>
       </div>
       {!shown.length ? <p className="small muted">No branch matches this filter.</p> : null}
-      {sel ? <table><thead><tr><th>Branch</th><th>Brand</th><th>Zone</th><th>City</th><th>Status</th><th>Radius</th></tr></thead><tbody>
+      {sel ? <div className="table-wrap"><table><thead><tr><th>Branch</th><th>Brand</th><th>Zone</th><th>City</th><th>Status</th><th>Radius</th></tr></thead><tbody>
         {sel.map(b => <tr key={b.id}><td><b>{b.name}</b>{b.code ? <span className="muted"> {b.code}</span> : null}</td><td>{b.brand ?? ''}</td><td>{b.zone ?? ''}</td><td>{[b.city, b.state, b.pincode].filter(Boolean).join(', ')}</td>
-          <td>{statusOf(b).label}</td><td>{radiusKm(b) ? `${radiusKm(b)} km` : ''}</td></tr>)}</tbody></table> : null}
+          <td>{statusOf(b).label}</td><td>{radiusKm(b) ? `${radiusKm(b)} km` : ''}</td></tr>)}</tbody></table></div> : null}
     </div>
   );
 }

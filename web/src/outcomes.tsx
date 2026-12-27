@@ -4,7 +4,7 @@
 import { FULL_BID_NOTE } from './outcomeModel';
 import { useState } from 'react';
 import { api, ApiError, rupees, type Report } from './api';
-import { Empty, Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
+import { Empty, ErrorBox, Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
 import { BID_LABEL, KIND_TEXT, STATUS_PILL, bidMinimum, DUP_TEXT, canDispute, disputeDays, dupReason, possibleDuplicates, shownTotals, isOutcomeBid, mergeEvents, offeredBids, isMoreBid, moreBidsOn, MORE_NOTE, outcomeBillingOn, outcomesOf, reasonProblem,
   type BidType, type BillingEvent } from './outcomeModel';
 
@@ -39,6 +39,7 @@ function OutcomeBid({ id, cfg }: { id: string; cfg: Cfg }) {
   const [type, setType] = useState<BidType | null>(null); const [price, setPrice] = useState('');
   const a = useAction(); const [saved, setSaved] = useState(false);
   if (q.loading && !q.data) return <Loading rows={1} label="Loading the price setting" />;
+  if (q.error) return <ErrorBox error={q.error} retry={q.reload} />;
   if (!q.data) return null;
   const b = q.data; const t = type ?? b.bidType;
   const min = isOutcomeBid(t) ? bidMinimum(t, b.bidMin, cfg?.prices) : null;
