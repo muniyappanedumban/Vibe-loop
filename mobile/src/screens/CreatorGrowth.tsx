@@ -46,7 +46,7 @@ export function GuideList({ navigation, route }: any) {
     {err ? <LoadState err={err} onRetry={load} /> : null}
     {items && !items.length ? <LoadState empty={$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")} /> : null}
     <SectionCertificate section={marks.d?.sections.find(s => s.key === key)} mode={mode} />
-    {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{marks.d && i.slug in marks.d.done ? '✓ ' : ''}{i.title}</Text><Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
+    {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text>{marks.d && i.slug in marks.d.done ? <Chip label={$t('app.screens.GuideDone.finished', 'Finished')} icon="check" active /> : null}<Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
   </View></Screen>;
 }
 

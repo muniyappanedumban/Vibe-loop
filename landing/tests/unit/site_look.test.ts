@@ -1,4 +1,4 @@
-import { HOME_PARTS, LANG_KEY, homeParts, markLang, pageHidden, pageWords, questionsFor, readLook, safeLink, say, sectionOff, shownFeatures, siteOpen, withText } from '../../src/lib/siteLook';
+import { HOME_PARTS, LANG_KEY, NAV_WORDS, homeParts, markLang, navKey, pageHidden, pageWords, questionsFor, readLook, safeLink, say, sectionOff, shownFeatures, siteOpen, withText, word } from '../../src/lib/siteLook';
 import { HELP_FAQ_TEXT, HOME_FAQ_TEXT } from '../../src/content/faqText';
 const EQ = (a: unknown, b: unknown) => expect(a).toEqual(b);
 
@@ -98,5 +98,12 @@ describe('landingLanguages: a picked language marks only its own words', () => {
       localStorage.setItem(LANG_KEY, code); const said = say(l, 'home.heroTitle', 'Built title'); EQ(said, 'Built title');
       document.body.innerHTML = `<h1>ஒரே செயலி</h1><h2>${said}</h2>`; markLang(document.body, l); EQ(document.querySelectorAll('[lang]').length, 0);
     }
+  });
+  it('menu and footer words: each English label has its own key; a reviewed language gives its word, English stays as built', () => {
+    EQ([navKey('Safety & privacy'), navKey('Is LoopVib working?'), navKey('Our other apps')], ['nav.safety_and_privacy', 'nav.is_loopvib_working', 'nav.our_other_apps']);
+    EQ(new Set(NAV_WORDS.map(navKey)).size, NAV_WORDS.length);
+    const l = { ...look, texts: { ...look.texts, 'ta:nav.features': 'அம்சங்கள்', 'nav.help': 'Staff English' } };
+    localStorage.setItem(LANG_KEY, 'ta'); EQ([word(l, 'Features'), word(l, 'Help'), word(l, 'Contact')], ['அம்சங்கள்', 'Staff English', 'Contact']);
+    localStorage.setItem(LANG_KEY, 'en'); EQ(word(l, 'Features'), 'Features');
   });
 });

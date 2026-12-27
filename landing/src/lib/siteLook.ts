@@ -182,6 +182,12 @@ export const say = (look: SiteLook | null, key: string, built: string): string =
   if (own) { if (told.lang !== l) { told.lang = l; told.words.clear(); } told.words.add(own.trim()); }
   return own || look?.texts?.[key] || built;
 };
+/** Menu and footer words (landingLanguages, OFF): every English label has the key "nav.<label>", so a reviewed language can give its own word for it. English stays as built. */
+export const navKey = (label: string): string => 'nav.' + label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+export const NAV_WORDS = ['Home', 'Features', 'Creators', 'Business', 'Safety', 'Our other apps', 'About', 'Advertisers', 'Help', 'Contact', 'Privacy', 'Search', 'Product', 'Download the app', 'All features', 'Glow', 'Hush', 'Videos',
+  'Local groups', 'Stories', 'RAJI', 'My Day', 'For you', 'Safety & privacy', 'Wellbeing', 'Enterprise', 'NXA Ride', 'NXA Ride Partner', 'All our apps', 'Company', 'About LoopVib', 'Legal', 'Terms', 'House rules', 'Grievance Officer',
+  'Refunds & cancellation', 'Shipping & delivery', 'Cookies', 'Delete your account', 'Child safety standards', 'Why LoopVib', 'Creator stories', 'Partner with us', 'Press kit', 'Accessibility', 'Is LoopVib working?', 'Get LoopVib for Android', 'Get LoopVib for iPhone'];
+export const word = (look: SiteLook | null, label: string): string => say(look, navKey(label), label);
 /** The page stays lang="en": only some of its words are in the picked language. Each element whose whole text is one of those words gets that language, so a screen reader
  *  reads it with the right voice and the English around it as English. An element with other words beside it, or with a language of its own, is left alone. */
 export function markLang(root: ParentNode, look: SiteLook | null): void {
