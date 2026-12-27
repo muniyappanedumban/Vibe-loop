@@ -1822,6 +1822,7 @@ from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
 from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
+from . import look_versions; app.include_router(look_versions.router)  # 27 Dec: versions of a website's look (lookVersions, OFF)
 from . import call_extras; app.include_router(call_extras.router)  # messages and emoji during a call: switches (OFF), the admin's emoji
 from . import call_summary; app.include_router(call_summary.router)  # the summary of a call: chat, PDF, Word, picture, link (OFF)
 from . import clear_sound, media_checks as _media_checks; app.include_router(clear_sound.router); app.include_router(_media_checks.router)  # Clear sound and picture: switches (OFF), the admin's range
