@@ -4300,6 +4300,7 @@
     "name": "RAJI: one paper, three drafts",
     "line": "What RAJI read on a paper becomes a Hush message, a Glow post and the words of an ad. Nothing is sent, posted or paid by itself."
   },
+  "rajiCatering": {"name": "RAJI help for catering and events", "line": "RAJI answers catering and event-planner questions from real rows: providers, estimates, quotes, fees, bookings. Never books or pays."},
   "rajiPictures": {
     "name": "RAJI pictures from words",
     "line": "People write what they want to see and RAJI draws it. Your staff look at each picture first. Needs your own picture server."
