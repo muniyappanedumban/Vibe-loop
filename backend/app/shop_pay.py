@@ -36,11 +36,12 @@ from .config_resolver import BASE
 from .feature_registry import META
 
 log = logging.getLogger("vibeloop.shop"); router = APIRouter(tags=["shop-money"])
-DAY = 86_400_000; SIDES = ("store", "driver"); Side = Literal["store", "driver"]
+DAY = 86_400_000; SIDES = ("store", "driver", "catering"); Side = Literal["store", "driver", "catering"]      # catering: plans of a caterer or event planner (catering_money.py, 28 Dec), paid like a store's
 W, U, PL, SE, P, O = S.ShopWalletLine, S.ShopPlanUse, S.ShopPlan, S.ShopSettlement, S.ShopOrderPart, S.ShopOrder
 HELD, OWED_TO, CARRY = "shop_held", "shop_payable", "shop_delivery_cost"      # buyers' money until delivery; what a store is to get; what delivery people earn
 # The admin's numbers (desk "plans"). None = not set: nothing is asked and nothing is taken.
 SET = {"needPlanStore": (False, "Stores need a plan"), "needPlanDriver": (False, "Delivery people need a plan"), "needWalletStore": (False, "Stores need money in the wallet"), "needWalletDriver": (False, "Delivery people need money in the wallet"),
+       "needPlanCatering": (False, "Caterers and event planners need a plan"), "needWalletCatering": (False, "Caterers and event planners need money in the wallet"), "smallestCatering": (None, "Smallest amount in a caterer's wallet"),
        "smallestStore": (None, "Smallest amount in a store's wallet"), "smallestDriver": (None, "Smallest amount in a delivery person's wallet"), "graceDays": (0, "Days a plan still works after its end"), "tellDays": (3, "Days before the end to tell the person"),
        "lostChargeback": ("hand", "Who bears a lost chargeback on a shop order: hand (finance books it), store (taken off the store's share) or loopvib (LoopVib's loss)"),
        "settleFor": ("", "Other days for some: kind:food=1, plan:ID=1, store:ID=3 (the store counts first, then its plan, then its kind)"),
