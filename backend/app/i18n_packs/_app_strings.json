@@ -30160,5 +30160,8 @@
   "app.components.engines.LivePhoto.drawing": "Drawing…",
   "app.shop.driver.offline": "Offline · showing the last list",
   "app.components.engines.LivePhoto.use_hint": "Takes the drawing as it is now, as a picture for your post",
-  "app.components.engines.LivePhoto.clip_hint": "Records the drawing for a few seconds, as a clip for your post"
+  "app.components.engines.LivePhoto.clip_hint": "Records the drawing for a few seconds, as a clip for your post",
+  "app.screens.Chains.personas_saved": "Personas saved",
+  "app.screens.StudioFx.needs_a_connection": "Needs a connection",
+  "app.screens.StudioFx.posted": "Posted"
 }
