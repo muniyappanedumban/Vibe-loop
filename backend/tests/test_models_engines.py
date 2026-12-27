@@ -19,3 +19,5 @@ def test_every_row_is_free_with_licence_switch_and_waits(client, admin):
     lips = next(x for x in items if x["id"] == "lipSync"); assert lips["business"] is False and lips["present"] is False and "prohibited" in lips["waits"]
     pic = next(x for x in items if x["id"] == "magic-picture"); assert pic["switch"] == "magicPicture" and "paid lock stays closed" in pic["waits"]
     assert "api.openai.com" not in r.text and "anthropic" not in r.text.lower()
+    from app import feature_registry as FR
+    assert {x["switch"] for x in items} <= FR._known(), {x["switch"] for x in items} - FR._known()      # every switch named is a registered one
