@@ -30003,5 +30003,6 @@
   "app.shop.store.tr_no_store": "You have no test store right now.",
   "app.components.OffNote.staff": "Staff only: off in admin: {x}",
   "app.screens.Games5c.good": "Well done.",
-  "app.screens.Games5c.missed": "Missed this time."
+  "app.screens.Games5c.missed": "Missed this time.",
+  "app.chat.screens.Parity.calls_loading": "Loading calls"
 }
