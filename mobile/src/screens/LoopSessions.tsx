@@ -168,7 +168,7 @@ function QuizCard({ s }: { s: Session }) {
         <Field label={$t(K + 'quiz_new', 'New question')} value={q} onChangeText={setQ} maxLength={200} />
         {opts.map((o, n) => <Field key={n} label={`${$t(K + 'quiz_option', 'Answer')} ${n + 1}${n > 1 ? ` ${$t(K + 'quiz_opt', '(optional)')}` : ''}`} value={o} onChangeText={v => setOpts(opts.map((x, j) => j === n ? v : x))} maxLength={80} />)}
         <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'quiz_right', 'Right answer')}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{opts.map((o, n) => o.trim() ? <Chip key={n} label={String(n + 1)} active={right === n} onPress={() => setRight(n)} /> : null)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{opts.map((o, n) => o.trim() ? <Chip key={n} label={String(n + 1)} active={right === n} onPress={() => setRight(n)} /> : null)}</View>
         <Btn small title={$t(K + 'quiz_add', 'Add question')} disabled={busy || q.trim().length < 3 || filled.length < 2 || !opts[right].trim()} onPress={add} /><Btn small kind="ghost" title={$t(K + 'close', 'Close')} disabled={busy} onPress={() => setAdding(false)} style={{ marginTop: 8 }} /></View> : null}</>}{toast}</Card>;
 }
 
@@ -240,7 +240,7 @@ export function LoopSession({ navigation, route }: any) {
       <Field label={$t(K + 'news', 'Message to everyone who joined')} value={news} onChangeText={setNews} maxLength={300} multiline />
       <Btn small title={$t(K + 'send', 'Send')} disabled={busy || news.trim().length < 2} onPress={() => run(async () => { await post('update', { text: news.trim() }); setNews(''); }, $t(K + 'sent_news', 'Sent'))} /></Card> : null}
     {s.status === 'done' && s.my === 'accepted' ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{s.myRating ? $t(K + 'rated', 'Thanks for your feedback') : $t(K + 'rate', 'How was it?')}</Text>
-      {s.myRating ? null : <><RateRing value={stars} onPick={setStars}><View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={stars === n} onPress={() => setStars(n)} />)}</View></RateRing>
+      {s.myRating ? null : <><RateRing value={stars} onPick={setStars}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={stars === n} onPress={() => setStars(n)} />)}</View></RateRing>
         <Field label={$t(K + 'feedback', 'Feedback for the host (optional)')} value={text} onChangeText={setText} maxLength={400} multiline />
         <Btn small title={$t(K + 'send', 'Send')} disabled={busy || !stars} onPress={() => run(() => post('feedback', { rating: stars, text: text.trim() }))} /></>}</Card> : null}
     {s.feedback ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'fb', 'Feedback')} · {s.feedback.average}/5 ({s.feedback.count})</Text>{s.feedback.texts.map((x, i) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{x}</Text>)}</Card> : null}

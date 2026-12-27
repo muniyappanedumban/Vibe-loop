@@ -36,7 +36,7 @@ export function SlowMagic({ route }: any) {
         <View style={{ flex: 1 }}><Field label={$t("app.screens.SlowMagic.to", "To (seconds)")} value={end} onChangeText={setEnd} keyboardType="decimal-pad" /></View>
       </View>
       <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.SlowMagic.how_slow", "Speed")}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
         {FACTORS.map(f => <Chip key={f} label={f === 0.5 ? $t("app.screens.SlowMagic.half", "Half speed") : f === 0.25 ? $t("app.screens.SlowMagic.quarter", "Quarter speed") : `${f}x ${$t("app.screens.SlowMagic.faster", "faster")}`} active={factor === f} onPress={() => setFactor(f)} />)}
       </View>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
