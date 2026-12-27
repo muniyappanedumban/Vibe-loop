@@ -144,7 +144,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         <Fx on={rise} kind="rise" trigger={step}><View style={{ gap: S.md }}>
           {step === 'phone' ? <View style={st.phoneRow}><CountryCode color={c.ink} style={[st.cc, { backgroundColor: c.surface2, borderColor: c.line }]} />
             <TextInput value={spaced(digits(phone))} onChangeText={t => setPhone(digits(t))} {...fp} keyboardType="number-pad" maxLength={20 /* a pasted +91 98765 43210 fits */} placeholder="98765 43210" autoComplete="tel" textContentType="telephoneNumber"
-              accessibilityLabel={$t('app.screens.PhoneFirst.t_phone', 'Your mobile number')} onSubmitEditing={sendCode} style={[field, { flex: 1 }]} /></View> : null}
+              accessibilityLabel={$t('app.screens.PhoneFirst.t_phone', 'Your mobile number')} onSubmitEditing={sendCode} style={[field, { flex: 1, minWidth: 0 }]} /></View> : null}
           {step === 'code' ? boxes(code, onCode) : null}
           {step === 'dob' ? <Ev motionKey="both.signin_date_wheel" kind="drop"><TextInput value={dob} onChangeText={t => setDob(maskBirth(t))} {...fp} keyboardType="number-pad" maxLength={10} placeholder={$t("app.screens.PhoneFirst.dd_mm_yyyy", "DD-MM-YYYY")} accessibilityLabel={$t('app.screens.PhoneFirst.t_dob', 'Your date of birth')} onSubmitEditing={afterDob} style={field} /></Ev> : null}
           {step === 'name' ? <TextInput value={name} onChangeText={setName} {...fp} maxLength={60} autoComplete="name" placeholder={$t('app.screens.PhoneFirst.p_name', 'Your name')} accessibilityLabel={$t('app.screens.PhoneFirst.t_name', 'Your name')} onSubmitEditing={afterName} style={field} /> : null}
