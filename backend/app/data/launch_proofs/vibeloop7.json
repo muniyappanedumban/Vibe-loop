@@ -254,7 +254,7 @@
   "stickerStudio": {"server": ["test_festival_looks.py"], "seen": ""},
   "storyViewers": {"server": ["test_blink_reposts.py", "test_v6.py"], "seen": ""},
   "strongClean": {"server": ["test_doors_player_sound.py"], "seen": ""},
-  "swipeWorlds": {"seen": ""},
+  "swipeWorlds": {"app": ["doorsGlow.test.ts"], "seen": ""},
   "taglines": {"app": ["taglines.test.ts"], "seen": ""},
   "thoughtChains": {"app": ["glowGaps.test.ts"], "seen": ""},
   "topicFollow": {"server": ["test_topic_follow.py"], "app": ["topics.test.ts"], "seen": ""},

@@ -97,6 +97,7 @@ import { fileSize, uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { WriteHelp } from '../components/WriteHelp';
 import { useLimit, useDefaults, useFeature, useConfig, useSwitch } from '../lib/config';
+import { AgeClosed, ageWords, useAgeClosed } from '../components/AgeClosed';
 import { TalkCardButton } from '../components/VoiceBits';
 import { loadTags, saveTags } from '../lib/tagMemory';
 import { addTag, offerTags, withTags } from '../lib/tagMemoryList';
@@ -182,7 +183,7 @@ export function NewPost({ navigation, route }: any) {
     <Row icon={icon} title={title} sub={list.filter(x => x[2]).map(x => x[1]).join(', ')} onPress={() => { setTool(null); setOpen(o => (o === which ? null : which)); }} />
     {open === which ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{list.filter(x => x[2]).map(([k, label]) => <Chip key={k} label={label} active={tool === k} onPress={() => setTool(x => (x === k ? null : k))} />)}</View> : null}
   </Card>;
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const shutAge = useAgeClosed(mode === 'story');
   const trialsOn = useTrialsOn(), [trial, setTrial] = useState(false);
   const chosenOk = useConfig(s => chosenOn(s.cfg.features as any, mode === 'story' ? 'blink' : first?.file.kind === 'video' || tray.items.some(i => i.file.kind === 'video') ? 'video' : 'drop'));      // all OFF
   // #103: a one-off celebration for someone's very first Drop
@@ -481,6 +482,7 @@ export function NewPost({ navigation, route }: any) {
         {swipeOn || simple ? null : <><Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} /></>}
         {mode === 'story' && cardsOn ? <Btn small kind="ghost" icon="layers" title={$t("app.screens.Studio.post_card", "Post card")} onPress={() => navigation.navigate('StoryMaker', { card: {} })} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
+        {shutAge ? <AgeClosed age={shutAge} show={show} /> : null}
         {offer ? <Card style={{ marginBottom: S.sm }}>
           <Text style={T.body}>{$t("app.r187.continue_draft", "Continue where you left off?")}</Text>
           <Text style={T.small}>{$t("app.r187.continue_draft_sub", "Your last unposted Drop or Blink was kept on this phone.")}</Text>
@@ -732,7 +734,7 @@ export function NewPost({ navigation, route }: any) {
           <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && (!simple || !!tool) ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share story · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={finalOn ? () => setCheckOpen(true) : publishChecked} /></Ev></>)}</FixedFooter>
+      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && (!simple || !!tool) ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share story · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={shutAge ? () => show(ageWords(shutAge), 'err') : finalOn ? () => setCheckOpen(true) : publishChecked} /></Ev></>)}</FixedFooter>
       {finalOn ? <PublishCheck open={checkOpen} facts={checkFacts()} busy={busy} progress={prog} onPost={() => { void postChecked(); }} onClose={() => setCheckOpen(false)} /> : null}
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}

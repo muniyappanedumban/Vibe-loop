@@ -1,6 +1,6 @@
 /* UX 52: the files being made in the background, in one small list at the bottom of every admin page: "Being made", "Ready to download",
    "Try again". A file is kept an hour and only its maker can download it (admin_exports.py). Start one with exportLater(path, name). */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, downloadCsv } from '../api';
 import { Icon } from '../icons';
 import { EXPORT_EVENT, anyWorking, exportLine, type ExportJob } from '../exportJobs';
@@ -15,10 +15,13 @@ export function ExportTray() {
   const load = useCallback(() => api<ExportJob[]>('/admin/exports').then(setJobs, () => {}), []);
   useEffect(() => { void load(); const f = () => { setOpen(true); void load(); }; addEventListener(EXPORT_EVENT, f); return () => removeEventListener(EXPORT_EVENT, f); }, [load]);
   useEffect(() => { if (!anyWorking(jobs)) return; const t = setInterval(() => { if (!document.hidden) void load(); }, 3000); return () => clearInterval(t); }, [jobs, load]);
+  /* The page gets room at its foot as high as this list, so its last buttons can always be scrolled above it. */
+  const box = useRef<HTMLElement>(null), there = !!jobs?.length;
+  useEffect(() => { const el = box.current, root = document.documentElement.style; if (!el) return; const o = new ResizeObserver(() => root.setProperty('--tray', `${el.offsetHeight}px`)); o.observe(el); return () => { o.disconnect(); root.removeProperty('--tray'); }; }, [there]);
   if (!jobs?.length) return null;
   const now = Date.now();
   const act = async (f: () => Promise<unknown>) => { setMsg(''); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { void load(); } };
-  return <aside className="exporttray" aria-label="Files being made">
+  return <aside ref={box} className="exporttray" aria-label="Files being made">
     <button className="exporttray__h" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="uploads" size={14} />Files ({jobs.length}){anyWorking(jobs) ? ' · being made' : ''}</button>
     {open ? <ul>{jobs.map(j => <li key={j.id} className={'exp ' + j.status}><div className="grow"><b>{j.name}</b><small role="status">{exportLine(j, now)}</small></div>
       {j.status === 'ready' ? <button className="btn sm prism" onClick={() => void act(() => downloadCsv(`/admin/exports/${j.id}/file`, j.name))}>Download</button> : null}

@@ -73,6 +73,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     if (own := own_names(db, cfg.get("features") or {})): cfg = {**cfg, "ownNames": own}
     from .rji_ai import web_for      # RAJI on the web app: the admin's switch and this person's own
     cfg = {**cfg, "rajiWeb": web_for(db, u, cfg.get("features") or {})}
+    from .section_age import closed      # an age for each section (sectionAge, OFF)
+    if (shut := closed(db, u, cfg.get("features") or {})): cfg = {**cfg, "ageClosed": shut}
     from . import module_rules as MRx      # rules, names, icons and hours of modules and sections (moduleRules, OFF); a person's own off sections
     if (mr := MRx.public(db, u, cfg.get("features") or {})):
         cfg = {**cfg, "moduleRules": mr}

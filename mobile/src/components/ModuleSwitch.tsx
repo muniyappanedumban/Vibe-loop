@@ -77,9 +77,9 @@ export function DSwitch(p: { dark?: boolean; active?: 'social' | 'chat' }) { con
 function TwoSides({ dark: band, active }: { dark?: boolean; active?: 'social' | 'chat' }) {
   const nav = useNavigation<any>(); const stored = useSession(s => s.module); const module = active ?? stored; const tr = useT(); const p = usePulse(); const moSw = useMotion('both.glow_hush_switch'); const skG = useSkyline('glow'), skH = useSkyline('hush');   /* APK215 fault 4: Skyline's own pair on each side, no pink or green */
   const go = (m: 'social' | 'chat') => { if (m !== module) switchModule(nav, m); };
-  const goRef = useRef(go); goRef.current = go;
+  const goRef = useRef(go); goRef.current = go; const swipeOn = useConfig(x => (x.cfg.features as any)?.swipeWorlds === true), swipe = useRef(swipeOn); swipe.current = swipeOn;      // the admin's switch (ON as shipped); off: only a tap changes sides
   const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8,
+    onMoveShouldSetPanResponder: (_, g) => swipe.current && Math.abs(g.dx) > 8,
     onPanResponderRelease: (_, g) => { if (along(g.dx) > 24) goRef.current('chat'); else if (along(g.dx) < -24) goRef.current('social'); },
   })).current;
   const [sheet, setSheet] = useState(false);   // round D: hold the switch for every side
