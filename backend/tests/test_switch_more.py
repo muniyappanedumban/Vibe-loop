@@ -72,6 +72,8 @@ def test_the_phone_is_told_and_only_staff_may_change_it(x, key):
         f = x.c.get("/app-config", headers=x.riya).json()["features"]
         for k in ([key] if key in f else key.split(".")): f = f.get(k) if isinstance(f, dict) else None
         return f
+    under = {"adCards": "ads", "adLeadForm": "ads", "adworks.guide21": "adsManager", "watchHistory": "library"}.get(key)      # the main switch it stands on
+    if under: x.put(key, True); x.put(under, False); assert told() is not True; x.put(under, True)
     x.put(key, False); assert told() is not True
     x.put(key, True); assert told() is True, key
     assert x.c.put("/admin/config/base", headers=x.riya, json={"features": {key: False}}).status_code in (401, 403) and told() is True
