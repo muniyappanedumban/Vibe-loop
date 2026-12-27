@@ -15,14 +15,16 @@ const b = await chromium.launch({ channel: 'chrome' }); const pg = await b.newPa
 const text = async () => (await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ');
 const buttons = () => pg.evaluate(() => [...document.querySelectorAll('[role=button]')].filter(e => e.getBoundingClientRect().width).map(e => (e.getAttribute('aria-label') || e.innerText || '?').replace(/\s+/g, ' ').slice(0, 30)).join(' | ').slice(0, 900)).catch(() => '');
 const press = async (name) => { await pg.getByRole('button', { name }).filter({ visible: true }).first().click({ timeout: 12000 }); await pg.waitForTimeout(1200); };
+// The first visit shows a short tour over the page (Start / Skip / Don't show again): it is closed first, as a person would, or no button under it can be pressed.
+const noTour = async () => { for (let i = 0; i < 3; i++) { const b = pg.getByRole('button', { name: /^(Don.t show again|Skip|Got it|Close)$/ }).filter({ visible: true }).first(); if (!(await b.isVisible().catch(() => false))) return; await b.click({ timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(600); } };
 try {
   await signInWeb(pg, base_, API, { who }); ok(true, `signed in as ${who}`);
   const before = (await api('GET', '/shop/orders', null, T)).items?.length ?? 0;
   await pg.goto(`${base}/?s=ShopProduct&id=${encodeURIComponent(pid)}`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);
   ok(/Order in the shop.s chat/.test(await text()), `the product page offers "Order in the shop's chat" (page: ${(await text()).slice(0, 160)})`);
-  await press(/Order in the shop.s chat/);
+  await noTour(); await press(/Order in the shop.s chat/); await noTour();
   ok(await pg.getByRole('button', { name: /, Order$/ }).filter({ visible: true }).count() > 0, `the chat shows the store's cards (buttons: ${await buttons()})`);
-  await press(/, Order$/);
+  await noTour(); await press(/, Order$/);
   await pg.getByRole('button', { name: 'Order now' }).filter({ visible: true }).first().waitFor({ timeout: 12000 }); await press('Order now'); await pg.waitForTimeout(2500);
   const t = await text(); ok(/Order \w+|Track order|Open order|Added to your cart/.test(t), `the chat shows the order card (page: ${t.slice(-240)})`);
   const after = (await api('GET', '/shop/orders', null, T)).items ?? []; ok(after.length === before + 1, `the server has one more order for the buyer (${before} -> ${after.length})`);
