@@ -21,7 +21,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
 // JSON inside <script> must not contain "</script" or HTML comment openers.
 const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 
-function page(route, { title, description, index }) {
+async function page(route, { title, description, index }) {
   const url = SITE && route ? `${SITE}${route}` : '';
   const img = SITE ? `${SITE}/og-image.png` : '/og-image.png';
   const ld = route ? structuredData(route, SITE).map(jsonLd).join('') : '';
@@ -33,15 +33,15 @@ function page(route, { title, description, index }) {
     .replace(/(<meta name="robots" content=")[^"]*/, `$1${indexable && index ? 'index,follow,max-image-preview:large,max-snippet:-1' : 'noindex,follow'}`)
     .replace('<!--canonical-->', url ? `<link rel="canonical" href="${url}" /><link rel="alternate" hreflang="en-IN" href="${url}" /><link rel="alternate" hreflang="x-default" href="${url}" />` : '')
     .replace('<!--og:extra-->', `${url ? `<meta property="og:url" content="${url}" />` : ''}<meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="LoopVib — Post loud. Talk quiet. Stay in the loop." /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(description)}" /><meta name="twitter:image" content="${img}" />${ld}`);
-  return (route ? html : html.replace(/<html/, '<html data-missing')).replace('<!--app-html-->', render(route || '/__not-found__'));      // data-missing: src/lib/missing.ts
+  return (route ? html : html.replace(/<html/, '<html data-missing')).replace('<!--app-html-->', await render(route || '/__not-found__'));      // data-missing: src/lib/missing.ts
 }
 
 for (const r of ROUTES) {
   const out = r.path === '/' ? 'dist/index.html' : `dist${r.path}/index.html`;
   mkdirSync(out.replace(/\/index\.html$/, ''), { recursive: true });
-  writeFileSync(out, page(r.path, r));
+  writeFileSync(out, await page(r.path, r));
 }
-writeFileSync('dist/404.html', page(null, { title: 'Page not found — LoopVib', description: 'This page could not be found.', index: false }));
+writeFileSync('dist/404.html', await page(null, { title: 'Page not found — LoopVib', description: 'This page could not be found.', index: false }));
 
 // Sitemap priorities: home > product hubs > features/products > company > legal.
 const priority = p => p === '/' ? '1.0' : ['/features', '/products', '/about'].includes(p) ? '0.9'
