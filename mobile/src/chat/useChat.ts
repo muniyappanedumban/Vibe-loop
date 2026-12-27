@@ -23,7 +23,7 @@ import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, ensureKeys, lockOwn, openOwn, senderState, Enc } from './e2ee';
 import { packMedia, parseMedia, type SealedFile } from './sealMediaCore';
 import { CHAT_UNKNOWN } from '../lib/sealRule';
-import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, NOT_LOCKED, OLD_PLAIN, outKind, sealBy } from './sealGate';
+import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, NOT_LOCKED, OLD_PLAIN, outKind, sealBy, toMyself } from './sealGate';
 import { lexText } from '../lib/lexicon';
 import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
@@ -348,7 +348,7 @@ outGate.locked = async it => {
 };
 outGate.no = it => {
   if (it.body?.lock) { if (!get().convsOf) return askList(); const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return s === true ? null : s === false ? NOT_LOCKED : CHAT_UNKNOWN; }
-  if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) return OLD_PLAIN;   // waited offline while Sealed was switched on
+  if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) { if (!get().convsOf) return askList(); return toMyself(get().convs.find(x => it.path === `/conv/${x.id}/messages`)) ? null : OLD_PLAIN; }   // waited offline while Sealed was switched on; "Message yourself" has nobody to encrypt to: its photos and its waiting words go (mayGoPlain let them in)
   if (it.kind !== 'msg' || it.file || it.body?.enc || !['text', 'viewonce'].includes(outKind(it.body ?? {}))) return null;
   if (!get().convsOf) return askList();   // after a restart: the chat list first, then the queue
   const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return !c || s === false ? null : s === true ? OLD_PLAIN : CHAT_UNKNOWN;
