@@ -1,7 +1,6 @@
 // A complaint about a business without an order (server business_cases.py; switch bizCases, OFF, under the Business master): the person's page and the business's page.
 // Private: apart from the public reviews, and the business sees the name only when the person chose so. Only the person says that it is solved.
 import React, { useCallback, useEffect, useState } from 'react';
-import { OffNote } from '../components/OffNote';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Screen, Header, Btn, Field, LoadState, Segmented, ToggleRow, useToast } from '../components/UI';
@@ -15,7 +14,7 @@ import { t as $t, useConfig } from '../lib/config';
 const e = encodeURIComponent;
 type Case = { id: string; code: string; text: string; at: number; open: boolean; asked: boolean; canAsk?: boolean; name?: string | null; talk: { at: number; from: string; text: string }[] };
 const useOn = () => useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).bizCases === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t('app.screens.BusinessCases.off', "This isn't available right now.")} /></Screen>;      // the one look for a switched-off screen (components/OffNote)
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.BusinessCases.off', "This isn't available right now.")}</Text></Screen>;
 
 function useWork(load: () => void) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
@@ -38,7 +37,7 @@ const State = ({ c }: { c: Case }) => <Text style={[T.small, { color: C.inkSoft 
 export function BusinessComplain({ route }: any) {
   const on = useOn(); const id = String(route?.params?.id ?? ''); const [d, setD] = useState<{ business: string; items: Case[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [named, setNamed] = useState(false);
   const load = useCallback(() => { if (!on || !id) return; setErr(null); call<{ business: string; items: Case[] }>('GET', `/companies/${e(id)}/cases`).then(setD).catch(x => setErr(x?.message ?? $t('app.screens.BusinessCases.not_loaded', 'Not loaded'))); }, [on, id]);
-  useEffect(load, [load]); const { toast, busy, run } = useWork(load); const title = $t('app.screens.BusinessCases.report_title', 'Report a problem'); if (!on || !id) return <Off title={title} />;      // was 'Something went wrong', which reads like an error page
+  useEffect(load, [load]); const { toast, busy, run } = useWork(load); const title = $t('app.screens.BusinessCases.title', 'Something went wrong'); if (!on || !id) return <Off title={title} />;
   const url = `/companies/${e(id)}/cases`;
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={d?.business ?? route?.params?.name} />
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>

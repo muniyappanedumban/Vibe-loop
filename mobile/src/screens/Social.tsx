@@ -466,7 +466,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {pick && feels ? <FeelDial mine={mine} count={k => (bare ? '' : oneCount(p, k))} onPick={k => { st.react(p.id, k); setPick(false); }} onMore={() => setLib(true)} /> : pick ? (
         <View style={s.picker}>{offered(REACTIONS, hiddenMojis, [REACTIONS[0].id]).filter(r => quickPicks(useConfig.getState().cfg.defaults?.glow?.reactions).includes(r)).map(r => (
           <Pressable accessibilityRole="button" key={r.key} onPress={() => { st.react(p.id, r.key); setPick(false); }} style={[s.pickItem, mine === r.key && { backgroundColor: C.violetSoft }]} accessibilityLabel={r.label}>
-            <VibeMoji id={r.id} size={34} /><Text style={{ fontSize: Math.max(11, vfs(11)), fontWeight: '700', color: C.inkSoft }}>{bare ? '' : oneCount(p, r.key)}</Text>
+            <VibeMoji id={r.id} size={34} /><Text style={{ fontSize: vfs(9), fontWeight: '700', color: C.inkSoft }}>{bare ? '' : oneCount(p, r.key)}</Text>
           </Pressable>))}
           <Pressable accessibilityRole="button" onPress={() => setLib(true)} style={s.pickItem} accessibilityLabel={$t("app.screens.Social.more_reactions", "More reactions")}><View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={18} color={C.violet} /></View><Text style={{ fontSize: vfs(9), fontWeight: '700', color: C.inkSoft }}>1000</Text></Pressable></View>
       ) : null}

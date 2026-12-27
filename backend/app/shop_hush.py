@@ -1,131 +1,127 @@
-"""Ordering inside a store's own Hush chat (owner, 27 Dec 2026: "the chat shop on LoopVib's own platform, not WhatsApp"). features.shopInHush under
-`shop`, OFF; the admin opens it by place and a store can turn it off for itself (shop_admin.on), like every other part of the shop.
+"""Ordering inside a store's Hush chat (owner 27 Dec; shopInHush, OFF). The chat is THE 1:1 chat of a buyer and a store's owner (routes_shop.chat); the buyer opens it from the store, and only then is it a store's chat.
 
-Nothing here is a second shop. The 1:1 chat with a store is only a door to the one Shop:
-  * the chat knows the store: biz_shop.in_chat adds "store" when the other person runs an open store. The buyer's Shop chip then opens that store's own
-    page, cart and pay page (routes_shop). The simple catalogue of the same business is not shown beside it, so a chat never shows two shops;
-  * the store shares up to 10 of its products as one card to swipe, each card exactly as the buyer's own Shop list shows it (shop_view.Look.card):
-        POST /conv/{cid}/shop/cards {productIds}
-  * an order placed from the chat (POST /shop/orders with fromChat) is linked to it: a line naming the order goes into the chat, and its button opens the
-    order's own page (ref.order, as every order message does), so the bill is never copied into the chat;
-  * each step of a linked order is said in this same chat. shop_chat then opens no second chat for it;
-  * the buyer's quick chips under the chat come with in_chat: shop now, my order, help. Help is the Shop's own RAJI help (shop_help, /shop/help/ask),
-    which says where things are and hands money and safety questions to a person; nothing here answers by itself.
-KV ("shopInHush", <order id>) {conv, store, buyer, at}: the chat an order came from. No table and no migration."""
+Nothing is sold here a second time: products and prices are read by shop_view for each reader, the cart is the shop's cart, address, payment and the order itself are the shop's checkout (every rule is asked again there).
+  GET  /conv/{cid}/shop           whose store, open or not, what of it is in my cart, my last order there
+  GET  /conv/{cid}/shop/products  what the store sells now ("Shop now"; for the store: what it can send)
+  POST /conv/{cid}/shop/row       {ids}: the store sends some of its products as a row
+A card keeps ids only and is made at each reading: how the order stands, what a product costs now. Each has plain words beside it for an app that doesn't know it, and for whoever may not see it (any more).
+One card for one order: its id is made from the order's part, and its steps move. It comes when the store sees the order, so never before a payment is confirmed."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_orders as OR, shop_view as V
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
-from .kvutil import kv_put
 from .ratelimit import write_limit
+from .security import current_user
 from .session_end import after_commit
 
-router = APIRouter(tags=["shop-in-hush"])
-PART, NS, MOST_CARDS = "shopInHush", "shopInHush", 10
-SA.PARTS.setdefault(PART, ("Order in the store's chat", "Buyers open the store, pay and follow the order inside the store's Hush chat. Each step is said in that chat.", "Who takes the order"))
-BASE["features"].setdefault(PART, False); META.setdefault(PART, ("chat", "vibeloop-shop", "normal", [SA.MASTER]))
-SAY = {"accepted": "{n}: the store said yes.", "packed": "{n}: packed.", "picked_up": "{n}: on the way.", "delivered": "{n}: delivered. The bill is on the order's page.",
-       "refused": "{n}: the store can't take this order.", "cancelled": "{n}: cancelled.", "came_back": "{n}: it went back to the store."}
-DRIVER = {"taken": "{n}: {a} brings it and goes to the store now.", "at_door": "{n}: {a} is at the door."}
+router = APIRouter(tags=["shop"]); PART, KEY, MOST = "shopInHush", "_shop", 10
+SA.PARTS.setdefault(PART, ("Order in the store's chat", "In its Hush chat a store shows products; the buyer puts them in the cart, orders and follows the order there.", "Ways to buy"))
+BASE["features"].setdefault(PART, False); META.setdefault(PART, ("chat", "vibeloop2", "normal", [SA.MASTER]))
+GONE = {"type": "shop", "gone": True, "hue": 210}
 
+def card_id(pid: str) -> str: return f"cmo_{pid}"[:40]
+def mark(db: Session, c: M.Conv, u: M.User, s: S.ShopStore) -> None:
+    """The buyer opened this chat from the store: from now on it is that store's chat (the last one, when somebody has two stores)."""
+    v = {"store": s.id, "buyer": u.id}
+    if B.on(db, u, PART, s) and (c.state or {}).get(KEY) != v: c.state = {**(c.state or {}), KEY: v}; db.flush()
 
-def store_of(db: Session, owner_id: str) -> S.ShopStore | None:
-    """The open store this person runs; with several, the oldest open one."""
-    return db.scalar(select(S.ShopStore).where(S.ShopStore.owner_id == owner_id, S.ShopStore.state == "open").order_by(S.ShopStore.at, S.ShopStore.id).limit(1))
+def _sealed(db: Session, c: M.Conv, u: M.User) -> bool:
+    from .realtime import feature
+    from .routes_chat import conv_e2ee
+    from .secret_chat import secret
+    return bool(secret(c)) or (feature(db, u, "sealed") is True and conv_e2ee(db, c))      # these cards are made by the server, so they can't be sealed
 
-def _pair(c: M.Conv, uid: str) -> str | None:
-    """The other person of a 1:1 chat that uid is in; None for groups and strangers to it."""
-    ms = list(c.members or [])
-    return next((x for x in ms if x != uid), None) if not c.group and len(ms) == 2 and uid in ms else None
+def room(db: Session, c: M.Conv, u: M.User) -> tuple[S.ShopStore, M.User] | None:
+    """(the store, its buyer) when this is a store's chat and both may use it now; else None."""
+    x = (c.state or {}).get(KEY)
+    if c.group or not isinstance(x, dict) or u.id not in (c.members or []): return None
+    s, b = db.get(S.ShopStore, x.get("store")), db.get(M.User, x.get("buyer"))
+    if not s or not b or b.suspended or s.owner_id == b.id or {s.owner_id, b.id} != set(c.members) or s.state not in ("open", "paused") or B.seller_gone(db, b, s): return None
+    return (s, b) if B.on(db, b) and B.on(db, b, PART, s) and not _sealed(db, c, u) else None
 
-def _open_order(db: Session, buyer_id: str, store_id: str) -> S.ShopOrder | None:
-    return db.scalar(select(S.ShopOrder).join(S.ShopOrderPart, S.ShopOrderPart.order_id == S.ShopOrder.id)
-                     .where(S.ShopOrder.buyer_id == buyer_id, S.ShopOrderPart.store_id == store_id, S.ShopOrderPart.state.notin_(S.OVER)).order_by(S.ShopOrder.at.desc()).limit(1))
+def facts(db: Session, c: M.Conv, me: M.User) -> dict:
+    """For the chat itself (routes_chat.conv_json)."""
+    r = room(db, c, me) if not c.group and KEY in (c.state or {}) else None
+    return {"shopChat": {"store": r[0].id, "name": r[0].name, "side": "buyer" if r[1].id == me.id else "store"}} if r else {}
 
-def chat_store(db: Session, u: M.User, other: M.User) -> dict | None:
-    """What a buyer's 1:1 chat with this store's owner shows of the store (biz_shop.in_chat). None: off here, or no open store."""
-    s = store_of(db, other.id)
-    if not s or not B.on(db, u, PART, s) or B.seller_gone(db, u, s): return None
-    from . import shop_chat_order as CO
-    chips = [{"id": "shop", "label": "Shop now"}]; parts = CO.parts_for(db, u, s)
-    if o := _open_order(db, u.id, s.id):
-        part = db.scalar(select(S.ShopOrderPart.id).where(S.ShopOrderPart.order_id == o.id, S.ShopOrderPart.store_id == s.id))
-        chips.append({"id": "order", "label": "My order", "orderId": o.id, "partId": part})
-    if B.on(db, u, "shopRaji"): chips.append({"id": "help", "label": "Help"})
-    return {"id": s.id, "name": s.name, "chips": chips, **parts}      # cart, card, raji: chat ordering parts on for this buyer here (shop_chat_order)
+def _need(db: Session, cid: str, u: M.User) -> tuple[M.Conv, S.ShopStore, M.User]:
+    from .routes_chat import get_conv
+    c = get_conv(db, cid, u); r = room(db, c, u)
+    if not r: raise HTTPException(404, "You can't order in this chat now")
+    return c, *r
 
-def share_store(db: Session, u: M.User) -> str | None:
-    """The store whose products this person may share as cards in a chat, else None."""
-    s = store_of(db, u.id)
-    return s.id if s and B.on(db, u, PART, s) else None
+def _cards(db: Session, u: M.User, rows: list[tuple]) -> list[dict]:
+    L = V.Look(db, u).load(rows); return [{**{k: x[k] for k in ("id", "name", "picture", "price", "was", "stock", "wait", "way", "storeOpen", "opensAt", "kind")}, "sizes": len(L.sizes(x["id"]))} for r in rows if (x := L.card(*r))]
 
+# ---------------------------------------------------------------- the pages
+@router.get("/conv/{cid}/shop")
+def shop(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from . import shop_cart as C
+    c, s, b = _need(db, cid, u); o = B.open_now(s); out = {"store": {"id": s.id, "name": s.name}, "side": "buyer" if u.id == b.id else "store", "open": o["open"], "opensAt": o["opensAt"], "cart": None}
+    p = db.execute(select(S.ShopOrderPart.id, S.ShopOrderPart.order_id).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(S.ShopOrder.buyer_id == b.id, S.ShopOrderPart.store_id == s.id, S.ShopOrder.way == "loopvib", S.ShopOrder.pay_state.not_in(("waiting", "failed"))).order_by(S.ShopOrder.at.desc()).limit(1)).first()
+    out["order"] = {"order": p.order_id, "part": p.id} if p else None
+    if u.id == b.id:
+        ps = C.view(db, u)[0]["parts"]; mine = next((x for x in ps if x["store"]["id"] == s.id), None); ls = (mine or {}).get("lines") or []; db.rollback()      # view() only counts; nothing of it is kept
+        if ls: out["cart"] = {"count": sum(x["qty"] for x in ls), "total": sum(x["qty"] * (x["price"] or 0) for x in ls), "others": len(ps) > 1}
+    return out
 
-class CardsIn(BaseModel): productIds: list[str] = Field(min_length=1, max_length=MOST_CARDS)
+@router.get("/conv/{cid}/shop/products")
+def products(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _, s, _b = _need(db, cid, u); rows = [tuple(r) for r in db.execute(V.base().where(S.ShopItem.store_id == s.id, *V.visible(u)).order_by(S.ShopItem.at.desc(), S.ShopItem.product_id).limit(40))]
+    return {"items": _cards(db, u, rows)}
 
-@router.post("/conv/{cid}/shop/cards")
-def share_cards(cid: str, b: CardsIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
-    """The store sends some of its own products into the chat as one card to swipe. The cards show what this buyer would see in the Shop."""
-    from .routes_chat import MsgIn, get_conv, send_into
-    from .v2common import blocked_between
-    c = get_conv(db, cid, u); other = _pair(c, u.id); s = store_of(db, u.id)
-    if not other or not s or not B.on(db, u, PART, s): raise HTTPException(404, "Not available")
-    buyer = db.get(M.User, other)
-    if not buyer or buyer.suspended or blocked_between(db, u.id, buyer.id): raise HTTPException(404, "Not available")
-    from .shop_chat_order import cards_for
-    items = cards_for(db, buyer, s, list(dict.fromkeys(b.productIds)))
-    if not items: raise HTTPException(404, "None of these products is on sale in your store")
-    text = items[0]["name"] if len(items) == 1 else f"{len(items)} products from {s.name}"
-    send_into(db, c, MsgIn(text=text[:200]), u, ref={"shopCards": {"store": s.id, "items": items}})
-    db.commit(); return {"sent": len(items)}
+class RowIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=MOST)
+@router.post("/conv/{cid}/shop/row")
+def row(cid: str, b: RowIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    from .routes_chat import add_message, msg_json, publish_msg
+    from .routes_trust import check_message
+    c, s, who = _need(db, cid, u); ids = list(dict.fromkeys(b.ids))
+    if u.id != s.owner_id: raise HTTPException(403, "Only the store sends its products")
+    got = {r[0].product_id: r for r in V.many(db, who, ids) if r[2].id == s.id}
+    if len(got) != len(ids): raise HTTPException(409, "One of these isn't sold any more")
+    text = f"{s.name}: " + ", ".join(got[i][1].title for i in ids); check_message(db, u, c, text)
+    m = add_message(db, c, u, "text", text[:500], ref={"type": "shop", "k": "row", "by": u.id, "store": s.id, "ids": ids}); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
+# ---------------------------------------------------------------- the cards
+def ref_now(db: Session, r: dict, m: M.ChatMsg, me: M.User) -> dict:
+    """A card as it stands now, for this reader. Sent on into another chat it is only its words."""
+    c = db.get(M.Conv, m.conv_id); x = room(db, c, me) if c and r.get("by") == m.sender else None
+    if not x or x[0].id != r.get("store"): return dict(GONE)
+    s, b = x; head = {"type": "shop", "k": r.get("k"), "hue": 210, "store": {"id": s.id, "name": s.name}}
+    if r.get("k") == "row":
+        ids = [str(i) for i in (r.get("ids") or [])[:MOST]]; got = {t[0].product_id: t for t in V.many(db, me, ids) if t[2].id == s.id}; ps = _cards(db, me, [got[i] for i in ids if i in got])
+        return {**head, "items": ps, "mine": me.id == s.owner_id} if ps else dict(GONE)
+    p = db.get(S.ShopOrderPart, str(r.get("part") or "")); o = db.get(S.ShopOrder, p.order_id) if p and p.store_id == s.id else None
+    if not o or o.buyer_id != b.id: return dict(GONE)
+    ls = db.scalars(select(S.ShopOrderLine).where(S.ShopOrderLine.part_id == p.id).order_by(S.ShopOrderLine.id)).all()      # both sides know the order already; no code, address, phone or driver on the card
+    return {**head, "order": o.id, "part": p.id, "number": o.number, "total": p.total or 0, "state": p.state, "collect": p.service == "collect", "side": "buyer" if me.id == b.id else "store",
+            "lines": [{"name": l.name, "variant": l.variant or None, "qty": l.qty} for l in ls[:6]], "more": max(0, len(ls) - 6), "steps": [{"state": t["to"], "at": t["at"]} for t in p.steps or []]}
 
-def _fresh(ids: list[str], cid: str) -> None:
-    from .lift_chat import _fresh as fresh
-    fresh(ids, cid)
+def _send(cid: str, mid: str, kind: str) -> None:
+    from .db import SessionLocal
+    from .routes_chat import publish_msg
+    with SessionLocal() as db:
+        c, m = db.get(M.Conv, cid), db.get(M.ChatMsg, mid)
+        if c and m and not m.deleted: publish_msg(db, c, m, kind)
 
-def _line(db: Session, c: M.Conv, by: M.User, text: str, ref: dict | None = None) -> None:
+def _pair(db: Session, a: str, b: str) -> M.Conv | None:
+    from .routes_chat import pair_key
+    if c := db.scalar(select(M.Conv).where(M.Conv.pair_key == pair_key(a, b))): return c
+    return next((c for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.Conv.members.contains([a, b]))) if sorted(c.members) == sorted([a, b])), None)      # noqa: E712  older chats have no key (routes_chat.open_dm)
+
+def on_move(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, frm: str, to: str) -> None:
+    """shop_orders.ON_MOVE, in the same transaction: the card comes with the order, then only its steps move."""
     from .routes_chat import add_message
-    add_message(db, c, by, "system" if ref is None else "text", text, **({"ref": ref} if ref else {})); after_commit(db, _fresh, list(c.members or []), c.id)
+    m = db.get(M.ChatMsg, card_id(p.id))
+    if m: after_commit(db, _send, m.conv_id, m.id, "message.updated"); return
+    if to != "placed" or o.way != "loopvib": return
+    s, b = db.get(S.ShopStore, p.store_id), db.get(M.User, o.buyer_id); c = _pair(db, b.id, s.owner_id) if s and b else None; x = room(db, c, b) if c else None
+    if not x or x[0].id != s.id: return
+    m = add_message(db, c, b, "text", f"Order {o.number}: {s.name}"[:120], id=card_id(p.id), ref={"type": "shop", "k": "order", "by": b.id, "store": s.id, "part": p.id, "silent": True})      # silent: the store has its own notice of a new order
+    after_commit(db, _send, c.id, m.id, "message.new")
 
-def placed(db: Session, u: M.User, o: S.ShopOrder, cid: str) -> bool:
-    """routes_shop.order, in the same transaction: link an order to the 1:1 chat it was placed from, and say it there. False: not linked (off, not that
-    store's chat, or blocked); the order itself is never refused for it."""
-    from . import shop_orders as OR
-    from .v2common import blocked_between
-    c = db.get(M.Conv, cid) if cid else None; other = _pair(c, u.id) if c else None
-    if not other or blocked_between(db, u.id, other): return False
-    s = next((x for p in OR.parts_of(db, o) if (x := db.get(S.ShopStore, p.store_id)) and x.owner_id == other), None)
-    if not s or not B.on(db, u, PART, s): return False
-    kv_put(db, NS, o.id, {"conv": c.id, "store": s.id, "buyer": u.id, "at": M.now_ms()})
-    live = B.on(db, u, "shopChatCard", s)      # shop_chat_order: the line is drawn as the live order card
-    _line(db, c, u, f"Order {o.number} placed · ₹{(o.total or 0) / 100:,.2f}", {"order": o.id, **({"shopOrder": o.id} if live else {})})
-    return True
-
-def linked(db: Session, o: S.ShopOrder, p: S.ShopOrderPart) -> M.Conv | None:
-    """The chat this part's order came from, while the part is on for its store; else None and shop_chat does as before."""
-    v = (db.get(M.KV, (NS, o.id)) or M.KV(value={})).value or {}
-    if v.get("store") != p.store_id: return None
-    c = db.get(M.Conv, v.get("conv") or ""); buyer = db.get(M.User, o.buyer_id); s = db.get(S.ShopStore, p.store_id)
-    return c if c and buyer and s and _pair(c, buyer.id) == s.owner_id and B.on(db, buyer, PART, s) else None
-
-def on_move(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, frm: str, to: str) -> bool:
-    """shop_chat.on_move asks first. True: said in the order's own 1:1 chat, so no second chat is opened."""
-    c = linked(db, o, p)
-    if not c: return False
-    s = db.get(S.ShopStore, p.store_id); by = db.get(M.User, s.owner_id) if s else None
-    why = (p.steps or [{}])[-1].get("why") if to in ("refused", "cancelled", "came_back") else None
-    if by and (text := SAY.get(to)): _line(db, c, by, text.format(n=o.number) + (f" {why}" if why else ""))
-    return True
-
-def on_step(db: Session, j, old: str) -> bool:
-    """shop_chat.on_step asks first: what only the delivery person's own steps say, in the order's 1:1 chat."""
-    if j.work == "parcels" or j.state == old or j.state not in DRIVER: return False
-    p = db.get(S.ShopOrderPart, j.order_ref); o = db.get(S.ShopOrder, p.order_id) if p else None; c = linked(db, o, p) if o else None
-    if not c: return False
-    w = db.get(M.User, j.driver_id) if j.driver_id else None; s = db.get(S.ShopStore, p.store_id); by = db.get(M.User, s.owner_id) if s else None
-    if w and by: _line(db, c, by, DRIVER[j.state].format(n=o.number, a=(w.name or "Your driver").split(" ")[0]))
-    return True
+OR.ON_MOVE.append(on_move)

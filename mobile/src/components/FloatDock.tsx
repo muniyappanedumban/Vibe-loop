@@ -41,6 +41,6 @@ const st = liveSheet(() => StyleSheet.create({
   lift: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 6,
     shadowColor: '#0E1838', shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
   lbl: { letterSpacing: 0.1 },
-  badge: { position: 'absolute', right: '22%', minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
-  badgeT: { color: '#fff', fontSize: Math.max(11, vfs(11)), fontWeight: '700' }      /* 27 Dec design check: never under 11 points (was 9 on small phones) */,
+  badge: { position: 'absolute', right: '22%', minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
+  badgeT: { color: '#fff', fontSize: vfs(10), fontWeight: '700' },
 }));

@@ -65,5 +65,5 @@ const s = liveSheet(() => StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.97)', borderTopWidth: 1, borderTopColor: CC.line, paddingTop: vsp(8), paddingHorizontal: vsp(8) },
   item: { flex: 1, alignItems: 'center', gap: 3 }, iconWrap: { width: 46, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   lbl: { fontSize: vfs(11), fontWeight: '700', color: CC.inkSoft },
-  badge: { position: 'absolute', top: -4, right: 0, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4), borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: Math.max(11, vfs(11)), fontWeight: '700' }      /* 27 Dec design check: never under 11 points (was 9 on small phones) */,
+  badge: { position: 'absolute', top: -4, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4), borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: vfs(10), fontWeight: '700' },
 }));
