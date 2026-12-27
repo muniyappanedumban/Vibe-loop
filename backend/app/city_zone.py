@@ -199,7 +199,11 @@ def zone_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict)
     z = zs[rid]; yes = lambda k: v.get(k) is True      # noqa: E731
     new = {"on": None if yes("on") else False, "services": [s for s in SERVICES if yes(f"s_{s}")] if yes("own") else None, "vehicles": [x for x in VEHICLES if yes(f"v_{x}")] if yes("ownv") else None, "hours": hours(v.get("from"), v.get("to"))}
     for k, x in new.items(): z.pop(k, None) if x is None else z.__setitem__(k, x)
-    check_zone(rid, z); keep_zones(db, a, zs); return {"said": "Saved. The zones before this are kept under “Earlier versions”"}
+    check_zone(rid, z); now = R.zones(db)
+    if not (new["on"] is False and {**now[rid], "on": False} == z):      # switching a zone off is never held up
+        from . import config_approval as CA
+        if CA.gate(db, a, CA.ZONES, CA.zones_of(now), CA.zones_of(zs), reason): return {"said": "Sent to a second person. Nothing has changed yet"}
+    keep_zones(db, a, zs); return {"said": "Saved. The zones before this are kept under “Earlier versions”"}
 
 @SA.desk("place-check", "Check one place", area="shop_help", group="Places", busy=lambda db: on(db, "zoneRules") or on(db, "zoneClosed"), part="zoneRules", quiet=True)
 def check_desk(db: Session, a: M.User, q: SA.Ask) -> dict:

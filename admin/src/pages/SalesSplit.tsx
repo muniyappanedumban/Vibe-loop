@@ -6,7 +6,7 @@ import { indiaDay } from '../shopDesk';
 import { Off } from '../TurnOn';
 
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`; const n = (x: number) => x.toLocaleString('en-IN');
-const FILES = [['csv', 'CSV'], ['xlsx', 'Excel'], ['pdf', 'PDF']] as const; const EACH = [['month', 'Months'], ['quarter', 'Quarters'], ['year', 'Years'], ['gstyear', 'Years from April']] as const;
+const FILES = [['csv', 'CSV'], ['xlsx', 'Excel'], ['pdf', 'PDF']] as const; const EACH = [['day', 'Days'], ['week', 'Weeks'], ['month', 'Months'], ['quarter', 'Quarters'], ['year', 'Years'], ['gstyear', 'Years from April']] as const;
 const BY = [['zone', 'Zone'], ['state', 'State'], ['city', 'City'], ['plan', 'Plan'], ['slab', 'Size of the creator'], ['step', 'Price step'], ['kind', 'Kind of payment']] as const;
 function useFile(path: string, name: string) {
   const [msg, setMsg] = useState(''); const go = (f: string) => { setMsg(''); downloadCsv(`${path}&format=${f}`, `${name}.${f}`).then(x => setMsg(x === 'saved' ? 'Saved.' : 'It is being made. Look under Files.')).catch(e => setMsg((e as Error).message)); };

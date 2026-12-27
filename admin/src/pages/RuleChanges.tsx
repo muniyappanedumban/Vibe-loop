@@ -12,7 +12,8 @@ const U = '/admin/rule-changes', day = (d: string) => new Date(`${d}T00:00:00+05
 
 export function RuleChanges({ write }: { write: boolean }) {
   const { Card } = KIT; const r = useApi<Data>(U); const [kind, setKind] = useState('plans'); const [typed, setTyped] = useState<Record<string, string>>({}); const [when, setWhen] = useState(''); const [why, setWhy] = useState(''); const [back, setBack] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const d = r.data; if (!d) return null; const k = d.kinds.find(x => x.kind === kind) ?? d.kinds[0], { values, wrong } = valuesOf(k.fields, typed), n = Object.keys(values).length, first = new Date(Date.now() + 86_400_000 + 19_800_000).toISOString().slice(0, 10);
+  const d = r.data; if (!d) return null; const k = d.kinds.find(x => x.kind === kind) ?? d.kinds[0]; if (!k) return <Card title="New prices from a day"><p className="muted">There are no prices to plan yet.</p></Card>;
+  const { values, wrong } = valuesOf(k.fields, typed), n = Object.keys(values).length, first = new Date(Date.now() + 86_400_000 + 19_800_000).toISOString().slice(0, 10);
   const run = async (go: () => Promise<unknown>, done: string) => { if (busy) return; setBusy(true); setMsg(''); try { await go(); setMsg(done); setTyped({}); setWhy(''); setWhen(''); setBack(null); r.reload(); } catch (e) { if (e instanceof ApprovalPending) { setMsg('Sent. A second person must approve it in Approvals.'); r.reload(); } else setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="New prices from a day"><p className="small muted">Write the new values, look at them, and ask a second person. They count from the day you choose, or at once when you choose none. Every change can go back.</p>
     {d.on ? null : <TurnOn k="ruleChanges" title="Plan price changes by day" then={r.reload} />}
