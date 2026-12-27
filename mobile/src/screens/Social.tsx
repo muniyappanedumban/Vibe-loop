@@ -1,4 +1,5 @@
 import { tapBack } from '../lib/rtl';
+import { usePageWindow, pageWidth } from '../lib/pageWidth';
 import { TwoSides } from '../components/TwoSides';
 import { sayWith } from '../lib/sayWith';
 import { many } from '../lib/plural';
@@ -212,7 +213,7 @@ function OpenMapTag({ lat, lng, navigation }: { lat: number; lng: number; naviga
   const on = useTravelOn('travelMap', 'glow'); if (!on) return null;
   return <Pressable onPress={() => navigation.navigate('CityMap', { side: 'glow', lat, lng })} accessibilityRole="button" style={TAP44}><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable>;
 }
-const tileSide = () => Math.round(Dimensions.get('window').width * 0.47);
+const tileSide = () => Math.round(pageWidth() * 0.47);
 /** The day arc (dayArc, OFF) stands where the row stood; the row stays for days without stories and for more people than fit. */
 export function SparkRow({ navigation }: any) { const arc = useSwitch('dayArc'), row = <StoryRow navigation={navigation} />; return <>{arc ? <DayArc navigation={navigation} row={row} /> : row}<HangDoor navigation={navigation} /></>; }
 function StoryRow({ navigation }: any) {
@@ -490,7 +491,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       })}
       {plainCard ? <View style={{ height: S.md }} /> : <><View style={{ paddingHorizontal: vsp(10) }}><SuggestBar text={cm} kind="vibe" f={mf} onPick={m => { const was = cm; st.comment(p.id, stickerToken('vibe', m), () => setCm(now => now || was)); setCm(''); }} /></View>
       {!canComment(p) ? <Text style={[T.small, { padding: S.md }]} accessibilityRole="text">{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md }}>
-        <TextInput keyboardAppearance={keyboardLook('social')} value={toBox(cm)} onChangeText={v => setCm(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor={C.inkSoft} style={s.cIn} />
+        <TextInput keyboardAppearance={keyboardLook('social')} value={toBox(cm)} onChangeText={v => setCm(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} accessibilityLabel={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor={C.inkSoft} style={s.cIn} />
         <MojiKeyButton f={mf} />
         <Pressable accessibilityRole="button" onPress={() => { const t = cm.trim(); if (t) { st.comment(p.id, t, () => setCm(now => now || t)); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")} style={TAP44}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
       </View>}
@@ -545,7 +546,7 @@ function Placed({ near, id, children }: { near: ReturnType<typeof nearScreen>; i
   return <ClipPlace.Provider value={at}>{children}</ClipPlace.Provider>;
 }
 export function Home({ navigation }: any) {
-  const winW = useWindowDimensions().width;
+  const winW = usePageWindow().width;
   useLiveSync();
   bootMark('homeRender'); if (useSocial.getState().posts.length) bootMark('feedPosts');
   const stPosts = useSocial(x => x.posts), stFollowing = useSocial(x => x.following), stBlocked = useSocial(x => x.blocked); const st = React.useMemo(() => ({ posts: stPosts, following: stFollowing, blocked: stBlocked }), [stPosts, stFollowing, stBlocked]);   // speed: Home redraws only for posts, follows and blocks, not every like or view
@@ -725,7 +726,7 @@ export function Motion({ navigation }: any) {
   const lookC = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs on videos (lookCompact OFF = today)
   useLiveSync();
   const tr = useT();
-  const { height, width, fontScale } = useWindowDimensions(); const ins = useSafeAreaInsets(); const partyOn = useFeature('watchParty'); const sideOn = [useFeature('videosSideVolume')].some(Boolean) && !vlook;/* the volume alone on the left */ const short = height < (sideOn && partyOn ? 900 : 760); const newLook = useFeature('videosLayout'); const rajiOn = useFeature('raji01'); const rajiMine = useRajiMine((newLook || sideOn) && rajiOn); const helpOn = (newLook || sideOn) && rajiOn && rajiMine;
+  const { height, width, fontScale } = usePageWindow(); const ins = useSafeAreaInsets(); const partyOn = useFeature('watchParty'); const sideOn = [useFeature('videosSideVolume')].some(Boolean) && !vlook;/* the volume alone on the left */ const short = height < (sideOn && partyOn ? 900 : 760); const newLook = useFeature('videosLayout'); const rajiOn = useFeature('raji01'); const rajiMine = useRajiMine((newLook || sideOn) && rajiOn); const helpOn = (newLook || sideOn) && rajiOn && rajiMine;
   const word = useOwnWord(); const isOwnOn = useOwn(); const side = useOwnLook().videoSide !== false; const under = isOwnOn && !side;   /* round D: buttons on the glass side rail by default; words under only when the person picks it */   // our own places (ownNames, OFF): the buttons as words under the text, or at the side when the person chose that
   const simple = useSimple(); const [stopped, setStopped] = useState<string | null>(null); const [holding, setHolding] = useState(false);   // simple mode: tap = pause, double tap = like, hold = pause while held
   const tapAt = useRef(0); const tapT = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (tapT.current) clearTimeout(tapT.current); }, []);
@@ -957,7 +958,7 @@ function SparksScreen({ navigation, start }: any) {
   const [opened, setOpened] = useState<{ id: string; mediaUrl: string } | null>(null); const closed = sp ? closedFor(sp, sp.by === 'me') : null; const looking = !!closed && opened?.id === sp!.id;   // a Story with a look limit (blinkLimits)
   useEffect(() => { if (!opened) return; const t = setTimeout(() => setOpened(null), (closed?.sec ?? 10) * 1000); return () => clearTimeout(t); }, [opened]); useEffect(() => setOpened(null), [i]);
   const shown: any = looking ? { ...sp, mediaUrl: opened!.mediaUrl } : rp ? { ...sp, mediaUrl: rp.mediaUrl, hue: rp.hue, lens: rp.lens, place: rp.place, layers: rp.layers } : sp;
-  const turns = useSwitch('storyTurns'), livePoll = useSwitch('pollLive'); const turnOwn = useEngineValues('storyTurns'); const winW = useWindowDimensions().width;      // the social engines, 26 Dec (OFF): how a story turns, and a poll as one live bar
+  const turns = useSwitch('storyTurns'), livePoll = useSwitch('pollLive'); const turnOwn = useEngineValues('storyTurns'); const winW = usePageWindow().width;      // the social engines, 26 Dec (OFF): how a story turns, and a poll as one live bar
   const turned = (body: React.ReactElement) => (turns ? <StoryTurn at={i} who={String(sp?.by)} w={winW} secs={turnOwn.storySec} drift={!shown?.layers?.length && !isVideoUrl(shown?.mediaUrl) && !isAudioUrl(shown?.mediaUrl)}>{body}</StoryTurn> : body);
   const lenRef = useRef(0);
   useEffect(() => { if (!sp) return; lenRef.current = 0; st.seeSpark(sp.id); setSent(null); setPaused(false); }, [i]);

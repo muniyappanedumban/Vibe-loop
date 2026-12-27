@@ -1,7 +1,8 @@
 // Beat maker (features.beatMaker, OFF; owner yes 26 Dec 2026): taps on a grid make an original loop. The phone makes every sound itself (core.ts), nothing is recorded or taken from a song.
 // In a chat a beat travels as eight characters: the other phone plays it, and can change it and send it back.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { usePageWindow } from '../lib/pageWidth';
+import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { encodeBase64 } from 'tweetnacl-util';
 import { t as $t, useFeature } from '../lib/config';
@@ -75,7 +76,7 @@ const SPEEDS = [78, 104, 132] as const;
 export const BeatMaker = withVault('BeatMaker', BeatMakerScreen);
 function BeatMakerScreen({ route, navigation }: any) {
   const convId: string | undefined = route?.params?.convId; const [beat, setBeat] = useState<Beat>(() => { const c = parseEngine(route?.params?.beat); return copyBeat(c?.t === 'beat' ? c.beat : MOODS.happy); });
-  const { run, busy, toast, show } = useDo(), p = usePlay(beat, m => show(m, 'err')), [pick, setPick] = useState(false), rm = useReduceMotion(), audioPosts = useFeature('audioPosts'); const { width } = useWindowDimensions();
+  const { run, busy, toast, show } = useDo(), p = usePlay(beat, m => show(m, 'err')), [pick, setPick] = useState(false), rm = useReduceMotion(), audioPosts = useFeature('audioPosts'); const { width } = usePageWindow();
   const label = 58, cell = Math.floor((Math.min(width, 520) - 2 * S.lg - 2 * S.md - label) / STEPS), W = cell * STEPS, all = names(), empty = beatIsEmpty(beat);
   const flip = (i: number, j: number) => { buzz(); setBeat(b => { const n = copyBeat(b); n.grid[i][j] = !n.grid[i][j]; return n; }); };
   const moods: [BeatMood, string][] = [['happy', $t(K + 'happy', 'Happy')], ['calm', $t(K + 'calm', 'Calm')], ['festival', $t(K + 'festival', 'Festival')]]; const speeds = [$t(K + 'slow', 'Slow'), $t(K + 'middle', 'Medium'), $t(K + 'fast', 'Fast')];

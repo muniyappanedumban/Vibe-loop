@@ -1,8 +1,9 @@
 import { inkOn } from '../lib/contrast';
+import { usePageWindow } from '../lib/pageWidth';
 // The pose coach (features.poseCoach, OFF; owner yes 26 Dec 2026): the phone leans on a wall, counts squats, lunges, push-ups, arm raises and jumping jacks, and tells whether a yoga pose is held. It draws the body as lines over the
 // picture, colours what is not right yet, and counts aloud. The camera page (Eye.tsx) looks, poseRules.ts decides. No picture and no body is kept or sent; the best numbers stay on this phone.
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Line as Bar, Polyline } from 'react-native-svg';
 import * as Speech from 'expo-speech';
 import { buzz } from '../lib/comfort';
@@ -37,7 +38,7 @@ const read = (r: any): Kept => ({ aloud: r?.aloud !== false, best: Object.fromEn
 const amount = (m: MoveId, n: number): string => (holds(m) ? $t(K + 'secs', '{n} s') : $t(K + 'times', '{n} times')).replace('{n}', String(n));
 
 export function PoseCoach() {
-  const may = useChoice('poseMoves', EVERY), mins = useMost('poseMinutes', 20), list = MOVES.filter(m => may.includes(m.id)), { width } = useWindowDimensions(), here = useScreenFocused(), lang = useConfig(c => shownLang(c.cfg));
+  const may = useChoice('poseMoves', EVERY), mins = useMost('poseMinutes', 20), list = MOVES.filter(m => may.includes(m.id)), { width } = usePageWindow(), here = useScreenFocused(), lang = useConfig(c => shownLang(c.cfg));
   const [k, keep] = useKept<Kept>('pose', { aloud: true, best: {} }, read), [pick, setPick] = useState<MoveId>('squat'), move = list.some(m => m.id === pick) ? pick : list[0]?.id, [on, setOn] = useState(false), [size, setSize] = useState<number | null>(null);
   const [load, setLoad] = useState<number | null>(null), [ready, setReady] = useState(false), [n, setN] = useState(0), [part, setPart] = useState(0), [tip, setTip] = useState<Tip>(null), [no, setNo] = useState(''), [done, setDone] = useState<{ m: MoveId; n: number; best: boolean } | null>(null);
   const eye = useRef<EyeRef>(null), run = useRef(begin()), said = useRef(''), told = useRef({ tip: null as Tip, at: 0 }), count = useRef(0);
