@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { t as $t, useConfig, useLimit } from '../lib/config';
+import { t as $t, useLimit } from '../lib/config';
 import { useCameraPrefs } from '../lib/cameraPrefs';
 import { useLens30 } from '../lib/lensList';
 import { LENS30 } from '../lib/lens30';
