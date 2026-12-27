@@ -230,6 +230,8 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     "shop_price_many.py:prices /shop/stores/{sid}/prices", "shop_price_many.py:change /shop/stores/{sid}/prices/change", "shop_price_many.py:undo /shop/stores/{sid}/prices/undo", "staff_fields.py:more /forms/{form}/more", "staff_fields.py:answer /forms/{form}/more",
     # vibeloop14, 27 Dec: shop_base.store_of with the "owner" role first
     "shop_place.py:get_place /shop/stores/{sid}/place", "shop_place.py:put_gallery /shop/stores/{sid}/gallery",      # the "manager" role first
+    # live bids (vibeloop14, 27 Dec): the store's two ask store_of / _may_sell for the "products" role and _own the product; the three for buyers take only a product they can see and tell nobody who bids
+    "shop_bids.py:bids /shop/bids", "shop_bids.py:look /shop/products/{pid}/bid", "shop_bids.py:bid /shop/products/{pid}/bid", "shop_bids.py:get_lot /shop/stores/{sid}/products/{pid}/bid", "shop_bids.py:set_lot /shop/stores/{sid}/products/{pid}/bid",
     "shop_checks.py:get_contact /shop/stores/{sid}/contact", "shop_checks.py:put_contact /shop/stores/{sid}/contact",
     # test stores: shop_trial._store asks first: the store's own orders role, or a named tester, and only while the test runs; the list shows only those stores
     "shop_trial.py:one /shop/trials/{sid}", "shop_trial.py:order /shop/trials/{sid}/orders", "shop_trial.py:step /shop/trials/{sid}/orders/{oid}/{step}", "shop_trial.py:trials /shop/trials",

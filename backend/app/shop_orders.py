@@ -147,6 +147,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
             db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["name"], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
             from . import shop_flash as _F; _F.sold(db, i.product_id, l["qty"])      # a flash sale counts its pieces down
             from . import fair_queue as _Q; _Q.used(db, u.id, i.product_id)      # and the turn in its waiting room is over
+            from . import shop_bids as _BD; _BD.used(db, u.id, i.product_id, o.id)      # won in live bids
             taken += [(c["productId"], c["variantId"] or "", c["qty"] * l["qty"]) for c in inside] if inside else [(i.product_id, v.id if v else "", l["qty"])]
         if qp["offer"] and not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == qp["offer"]["id"], or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
         if qp["offer"] and (ru := db.scalar(select(S.ShopOffer.rule).where(S.ShopOffer.id == qp["offer"]["id"]))) and ru.get("budget") and given(db, [qp["offer"]["id"]]).get(qp["offer"]["id"], 0) > ru["budget"]: raise _reply("changed", "This offer has just ended", js)      # this order is in the sum; the row is locked

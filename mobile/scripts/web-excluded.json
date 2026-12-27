@@ -317,6 +317,8 @@
 "ShopAgreements",
 "ShopRatings",
 "ShopSearch",
+"ShopBidSetup",
+"ShopBids",
 "ShopSend",
 "ShopSendSetup",
 "ShopSettings",

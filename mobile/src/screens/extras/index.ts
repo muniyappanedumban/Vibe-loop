@@ -572,6 +572,8 @@ import { PostChoices } from '../../components/PostPaths';      // loop_paths.py,
 Object.assign(ADDON_SCREENS, { PostChoices });
 import { ShopFlash } from '../../engines/Room';      // a store's flash sale and its waiting room (shop_flash.py, fair_queue.py, OFF)
 Object.assign(ADDON_SCREENS, { ShopFlash });
+import { ShopBids, ShopBidSetup } from '../../shop/LiveBids';      // live bids (shop_bids.py, OFF)
+Object.assign(ADDON_SCREENS, { ShopBids, ShopBidSetup });
 import { ShopPlans } from '../../shop/StorePlans';
 import { ShopStorePrices } from '../../shop/StorePrices';
 import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';

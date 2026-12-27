@@ -60,6 +60,7 @@ class Look:
         if flashing and any(self.on("fairQueue", s) for s in {s.id: s for _, _, s in rows}.values()):
             from .fair_queue import closed
             no = closed(self.db, self.u.id, ids); self.shut |= {i: i in no for i in ids}
+        self.bids(ids)
         for v in self.db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id.in_(ids), S.ShopVariant.active.is_(True)).order_by(S.ShopVariant.pos)): self._var.setdefault(v.product_id, []).append(v)
         if miss := {i.kind_id for i, _, _ in rows if i.kind_id} - set(self.kinds): self.kinds |= {k.id: k for k in self.db.scalars(select(S.ShopKind).where(S.ShopKind.id.in_(miss)))}
         if self.on("shopWishes"): self.wished |= set(self.db.scalars(select(S.ShopWish.product_id).where(S.ShopWish.user_id == self.u.id, S.ShopWish.product_id.in_(ids))))
@@ -75,11 +76,20 @@ class Look:
         """One piece with GST inside. None: the store hasn't set it."""
         n = v.price if v and v.price is not None else p.price or None
         if n is None: return None
+        if (won := self.bids([p.id]).get(p.id)): return won      # live bids (OFF): the price this person won it for, GST inside
         if (f := self.flash(i, p)) and f["price"] < n: return self.gross(i, f["price"])      # a flash sale beats every other price while it lasts
         if self.on("shopBulk"):
             for b in sorted(i.bulk or [], key=lambda b: b["from"]):
                 if qty >= b["from"] and b["price"] < n: n = b["price"]
         return self.gross(i, n)
+    def bids(self, ids) -> dict[str, int | None]:
+        """Products kept for live bids (shopBids, OFF; shop_bids.held): the price this person won, or None: not for sale to them now. Nothing is read while the switch is off."""
+        if not hasattr(self, "_bids"): self._bids: dict = {}; self._bid_asked: set = set()
+        if not self.on("shopBids"): return {}
+        if miss := set(ids) - self._bid_asked:
+            from .shop_bids import held
+            self._bid_asked |= miss; self._bids |= held(self.db, self.u.id, miss)
+        return self._bids
     def flash(self, i: I, p: M.Product) -> dict | None:
         from . import shop_flash as F
         if not hasattr(self, "_flash"): self._flash: dict = {}
@@ -118,7 +128,9 @@ class Look:
         return r.on_hand - r.held + self._own.get(r.id, 0)
     def left(self, i: I, variant: str = "", want: int = 1) -> int | None:
         """Pieces that can be bought now; None = not counted. A dish whose ingredients ran out is sold out (shop_pantry, OFF); how many could be made is said only to somebody who wants more than that."""
+        if i.product_id in (kept := self.bids([i.product_id])) and kept[i.product_id] is None: return 0
         n = self._left(i, variant)
+        if i.product_id in kept: n = 1 if n is None else min(n, 1)      # one piece was won
         from .shop_pantry import room
         return n if (can := room(self, i, self.parts_of(i, 1, variant))) is None or can >= max(1, want) else can if n is None else min(n, can)
     def _left(self, i: I, variant: str = "") -> int | None:
