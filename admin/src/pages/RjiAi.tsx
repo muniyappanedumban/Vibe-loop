@@ -24,6 +24,7 @@ import RajiBusinessCard from './RajiBusinessCard';
 import { FamilyShieldCard, MessagePlansCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
 import PetCareCard from './PetCareCard';
 import RajiPicturesCard from './RajiPicturesCard';
+import RajiSeriesCard from './RajiSeriesCard';
 import RajiSourcesCard from './RajiSourcesCard';
 import { RajiFairCard, RajiOthersCard, RajiTextsCard, RajiTopicCard, type Other } from './RajiMindCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
@@ -298,6 +299,7 @@ export function RjiAi() {
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{desk.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div></Card>
     </> : <Card title="RAJI for admin"><p className="muted">{deskErr ?? 'Loading…'}</p></Card>)}
     {tab === 'Studio' && <RajiPicturesCard />}
+    {tab === 'Studio' && <RajiSeriesCard />}
     {tab === 'Studio' && <MyAvatarCard />}
     {tab === 'Studio' && studio && <Card title="Avatar video Studio: lip-sync and voice-clone engines">
       <p className="muted">Clips use the person's own photo and our own server voice by default. Voice clone turns on only after its files are on the server (deploy/rji-engines/install.sh) and you register the paths below. A switch is refused until the files are really present and the licence allows business use. Every clip keeps its AI-made label, and a person is asked for fresh consent before their voice is cloned.</p>
