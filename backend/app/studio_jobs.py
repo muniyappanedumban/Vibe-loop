@@ -268,7 +268,7 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
 
 def _out(j: dict) -> dict:
     p = j.get("params") or {}
-    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, **{k: j[k] for k in ("progress", "checks", "madeAt", "note", "cover") if j.get(k) is not None}, **({"project": p.get("project"), "version": p.get("version"), "test": bool(p.get("test"))} if j.get("type") == "project" else {}), "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set")}
+    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, **{k: j[k] for k in ("progress", "checks", "madeAt", "note", "cover") if j.get(k) is not None}, **({"project": p.get("project"), "version": p.get("version"), "test": bool(p.get("test"))} if j.get("type") == "project" else {}), "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set"), **({"more": j["more"]} if j.get("more") else {})}
 
 
 @router.get("/studio/jobs")
