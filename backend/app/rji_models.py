@@ -317,7 +317,8 @@ def _cloud_internal(url: str) -> bool:
 @router.get("/admin/rji/models")
 def get_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .paid_ai import servers
-    return {**config(db), "servers": servers(), "catalogue": MODELS, "others": others(db), "devices": list(DEVICES),
+    from .models_local import local
+    return {**config(db), "servers": servers(), "catalogue": MODELS, "others": others(db), "local": local(db), "devices": list(DEVICES),
             "note": "Free on-device models (open-weight, no cost). Paid and outside AI is closed. The Hugging Face account that downloads models is the owner's; its token lives on the server, never in the app or repo."}
 
 @router.put("/admin/rji/models")
