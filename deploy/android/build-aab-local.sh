@@ -44,7 +44,7 @@ fingerprint() { sed -n 's/.*SHA256: *//p' | head -1; }
 WANT="$(PW="$PW" "$KT" -list -v -keystore "$KEYSTORE" -alias "$KEY_ALIAS" -storepass:env PW 2>/dev/null | fingerprint)"
 [[ -n "$WANT" ]] || { echo "The upload key can't be opened with the saved alias and password"; exit 1; }
 
-export APP_VARIANT=production EXPO_PUBLIC_API_URL=https://api.vibeloop.dendoadd.in ANDROID_VERSION_CODE
+export APP_VARIANT=production EXPO_PUBLIC_API_URL=https://api.loopvib.com ANDROID_VERSION_CODE
 cd "$ROOT/mobile"
 echo "== npm ci"; npm ci --no-audit --no-fund >/dev/null
 echo "== expo prebuild (production, versionCode $ANDROID_VERSION_CODE)"
