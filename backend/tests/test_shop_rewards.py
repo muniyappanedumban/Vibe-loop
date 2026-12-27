@@ -67,7 +67,7 @@ def test_limits_when_using_and_used_points_end_with_the_earned(x):
     rule(x, least=5, mostUse=40, mostMonth=45); use = lambda n: x.c.post("/shop/points/spend", headers=x.buyer, json={"storeId": x.sid, "points": n})      # noqa: E731
     assert use(3).status_code == 409 and use(41).status_code == 409; ok(use(40)); assert use(6).status_code == 409
     with SessionLocal() as db:
-        left = SL.balance(db, x.uid); out = [(t.points, t.ends_at) for t in db.scalars(select(S.ShopPointLine).where(S.ShopPointLine.user_id == x.uid, S.ShopPointLine.points < 0))]
+        left = SL.balance(db, x.uid); out = [(t.points, t.ends_at) for t in db.scalars(select(S.ShopPointLine).where(S.ShopPointLine.user_id == x.uid, S.ShopPointLine.points < 0).order_by(S.ShopPointLine.ends_at))]
         assert sum(p for p, _ in out) == -40 and all(e for _, e in out) and out[0][0] == -30 and left == SL.balance(db, x.uid)
 
 def test_money_back_takes_the_points_back_once(x):
