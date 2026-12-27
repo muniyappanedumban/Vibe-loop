@@ -1,3 +1,4 @@
+import { cancelWords } from '../../shop/cancelRule';
 import { ShopHeader as Header } from './bits';
 import { linkInk } from '../../lib/linkInk';
 // The shop: cart, where and when, how to pay, and the order placed (features.shop, OFF). One payment for many shops; every charge is shown before it.
@@ -16,7 +17,7 @@ import { PaySheet } from '../../components/PaySheet';
 import { openPaymentResult } from '../../lib/payResult';
 import { SellerPay } from '../../components/DirectPay';
 import { When } from '../MyPlans';
-import { cancelWords, cartStop, nextQty, openPay, PIN, reachWord, wayStop } from '../../shop/rules';
+import { cancelWords as freeWords, cartStop, nextQty, openPay, PIN, reachWord, wayStop } from '../../shop/rules';
 import { shop, usePart, useShop } from '../../shop/api';
 import type { Address, AddressReach, Cart, Line, Order, Pay } from '../../shop/types';
 import { ShopDoor } from '../../components/engines/live27/shop';
@@ -115,8 +116,8 @@ export function ShopCheckout({ navigation, route }: any) {
   const fast: string | null = useSwitch('shopQuickCheckout') && route?.params?.pay ? String(route.params.pay) : null;      // shopQuickCheckout (OFF): straight to the last step, with everything it stands on shown there
   const { d, load, put, state } = useLoad(() => shop.cart().then(keepCart), []); const pays = useLoad(() => shop.payWays(), []); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [list, setList] = useState(false); const [step, setStep] = useState<1 | 2>(fast ? 2 : 1);
   const [pay, setPay] = useState<string | null>(fast); const [ok, setOk] = useState(false); const key = useRef(newKey()); const held = useRef<string | null>(null); const canLater = useSwitch('shopLater'); const [later, setLater] = useState<number | null | undefined>(null); const [first] = useState(() => Math.ceil((Date.now() + 7_200_000) / 1_800_000) * 1_800_000); const slotsOn = useSwitch('shopSlots'), missOn = useSwitch('shopIfMissing'); const [miss, setMiss] = useState<'similar' | 'call' | 'remove' | null>(null); const [slots, setSlots] = useState<{ from: number; to: number; left?: number | null }[] | null>(null); const [allowed, setAllowed] = useState<string[]>([]);
-  const reachOn = useSwitch('shopAddressReach'); const plan = useSwitch('shopSlotPlan'), way = plan ? d?.parts[0]?.way ?? '' : '', [next, setNext] = useState<number | null>(null);      // shopSlotPlan (OFF): the slots of the chosen way, and the cart as it is at that time
-  const reload = async () => { if (plan && later) put(keepCart(await shop.cartAt(later))); else await load(); };
+  const reachOn = useSwitch('shopAddressReach'), feeMore = useSwitch('feeMore'); const plan = useSwitch('shopSlotPlan'), way = plan ? d?.parts[0]?.way ?? '' : '', [next, setNext] = useState<number | null>(null);      // shopSlotPlan (OFF): the slots of the chosen way, and the cart as it is at that time
+  const reload = async () => { const by = feeMore && pay ? pay : undefined; if (plan && later) put(keepCart(await shop.cartAt(later, by))); else if (by) put(keepCart(await shop.cart(by))); else await load(); };
   const asked = useRef(false); useEffect(() => { if (!plan || (!later && !asked.current)) return; asked.current = !!later; setNext(null); reload().catch(e => show(failed(e), 'err')); }, [plan, later]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [noSlots, setNoSlots] = useState<string | null>(null), [slotTry, setSlotTry] = useState(0);      // times that could not be read are not "no times"
   const sid = d?.parts[0]?.store.id; useEffect(() => { if (!(slotsOn || missOn) || !sid) return; setNoSlots(null); shop.slots(sid, way).then(r => { setSlots(r.slots); setAllowed(r.ifMissing); if (later !== null) { if (r.slots[0] && !(plan && r.slots.some(x => x.from === later))) setLater(r.slots[0].from); else if (plan && !r.slots.length) setLater(undefined); } }).catch(e => { setSlots(null); setNoSlots(failed(e)); }); }, [slotsOn, missOn, sid, way, later === null, slotTry]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -125,6 +126,7 @@ export function ShopCheckout({ navigation, route }: any) {
   const cart = async (b: Parameters<typeof shop.setCart>[0]) => { const c = await shop.setCart(b); return plan && later ? shop.cartAt(later) : c; };
   const open = openPay(pays.d ?? []); const chosen = open.find(w => w.id === pay) ?? null; const noReturn = d?.parts.flatMap(p => p.noReturn) ?? []; const stop = d ? wayStop(d) : 'way'; const bad = d ? cartStop(d) : 'empty'; const marked = !!d?.mark;
   useEffect(() => { if (!pay && open.length === 1) setPay(open[0].id); }, [pays.d]);      // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!feeMore || !pay) return; let on = true; (plan && later ? shop.cartAt(later, pay) : shop.cart(pay)).then(c => { if (on) put(keepCart(c)); }).catch(e => { if (on) show(failed(e), 'err'); }); return () => { on = false; }; }, [feeMore, pay]);      // eslint-disable-line react-hooks/exhaustive-deps -- a fee may depend on the way of paying
   // The key stays the same when the answer got lost, so trying again never makes a second order.
   // Paying online holds the products first (a few minutes) and uses the key the server gave; cash uses our own.
   const place = async () => { if (busy || !d || !chosen || stop || bad || !marked) return; setBusy(true);
@@ -152,7 +154,8 @@ export function ShopCheckout({ navigation, route }: any) {
       {pays.d && !open.length ? <Text style={[{ color: C.ink }, gap]}>{$t("app.screens.shop.Buy.no_way_to_pay_is_open_for_this_order_yet", "No way to pay is open for this order yet. Your cart stays as it is.")}</Text> : null}
       <View style={gap}><Costs costs={d.costs} total={d.total} gst={d.gstIncluded} split={d.gst} /></View>
       {noReturn.length ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Buy.can_t_be_sent_back", "Can’t be sent back")}</Text><Text style={[T.small, { marginVertical: 4 }]}>{noReturn.join(', ')}</Text><Text style={T.small}>{$t("app.screens.shop.Buy.damaged_wrong_missing_or_not_fresh_you_s", "Damaged, wrong, missing or not fresh: you still get your money back or a new one.")}</Text><ToggleRow label={$t("app.screens.shop.Buy.i_understand", "I understand")} value={ok} onChange={setOk} /></Card> : null}
-      <Text style={[T.small, gap]}>{cancelWords(d.parts.map(p => ({ name: p.store.name, after: !!p.cancelAfterYes })), $t)} {$t('app.shop.card_note', 'LoopVib never keeps your card number.')}</Text>
+      {pay !== 'cash' ? d.parts.map(p => { const r = later ? p.cancelLater : p.cancel; return r ? <Card key={`c${p.store.id}`} style={gap}><Text style={bold()}>{$t('app.cancel.title', 'If you cancel')}{d.parts.length > 1 ? `: ${p.store.name}` : ''}</Text><Text style={T.small}>{cancelWords(r, $t)}</Text></Card> : null; }) : null}
+      <Text style={[T.small, gap]}>{pay !== 'cash' && d.parts.some(p => (later ? p.cancelLater : p.cancel)) ? '' : freeWords(d.parts.map(p => ({ name: p.store.name, after: !!p.cancelAfterYes })), $t) + ' '}{$t('app.shop.card_note', 'LoopVib never keeps your card number.')}</Text>
       {next ? <Card style={gap}><Text accessibilityLiveRegion="polite" style={T.body}>{$t('app.shop.next_free', 'Next free time: {t}').replace('{t}', dateTime(next, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</Text>{canLater ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t('app.shop.take_next', 'Take this time')} disabled={busy} onPress={() => setLater(next)} /> : null}</Card> : null}
       <Btn style={gap} title={busy ? $t('app.shop.placing', 'Placing the order…') : !chosen && open.length ? $t('app.shop.choose_pay', 'Choose how to pay') : chosen && chosen.id !== 'cash' ? $t('app.shop.pay_amount', 'Pay {p}').replace('{p}', inr(d.total)) : $t('app.shop.place', 'Place the order')} disabled={busy || !chosen || !!stop || !!bad || !marked || (noReturn.length > 0 && !ok)} onPress={place} /></> : null}
   </ShopPage>;
@@ -165,7 +168,7 @@ function Placed({ o, rules, navigation }: { o: Order & { pay?: Pay | null }; rul
     <Card style={{ paddingVertical: vsp(4) }}>{o.parts.map(p => <Row key={p.id} icon="clock" title={p.store.name} sub={p.reach ?? undefined} right={<Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.shop.Buy.waiting", "Waiting")}</Text>} />)}</Card>
     <View style={gap}><Costs costs={o.costs} total={o.total} /></View>
     {o.payWay === 'seller_upi' ? <View style={gap}><SellerPay orderId={o.id} show={tellPay} /></View> : null}
-    {toPay ? <><Text style={[T.small, gap]}>{$t('app.shop.pay_note', 'The shops are told when your payment is confirmed. Your products are kept for you for a few minutes.')}</Text><Btn style={gap} title={$t('app.shop.pay_amount', 'Pay {p}').replace('{p}', inr(o.total))} onPress={() => (link ? setOpen(true) : openPaymentResult(o.pay!.orderId!))} /><PaySheet order={open && link ? { ...o.pay!, payUrl: link, amount: o.total } : null} title={o.number} onClose={() => setOpen(false)} /></> : <Text style={[T.small, gap]}>{$t('app.shop.shops_told', 'The shops have been told.')} {cancelWords(rules, $t)}</Text>}
+    {toPay ? <><Text style={[T.small, gap]}>{$t('app.shop.pay_note', 'The shops are told when your payment is confirmed. Your products are kept for you for a few minutes.')}</Text><Btn style={gap} title={$t('app.shop.pay_amount', 'Pay {p}').replace('{p}', inr(o.total))} onPress={() => (link ? setOpen(true) : openPaymentResult(o.pay!.orderId!))} /><PaySheet order={open && link ? { ...o.pay!, payUrl: link, amount: o.total } : null} title={o.number} onClose={() => setOpen(false)} /></> : <Text style={[T.small, gap]}>{$t('app.shop.shops_told', 'The shops have been told.')} {freeWords(rules, $t)}</Text>}
     <Btn style={gap} title={$t("app.screens.shop.Buy.see_my_order", "See my order")} onPress={() => navigation.replace('ShopOrder', { id: o.id })} /><Btn style={gap} kind="ghost" title={$t("app.screens.shop.Buy.keep_shopping", "Keep shopping")} onPress={() => navigation.navigate('ShopHome')} />{payToast}</ShopPage>;
 }
 

@@ -390,6 +390,17 @@ export const LIVE = {
     "min": 14,
     "max": 46,
     "by": 1
+   },
+   {
+    "s": "wallLight",
+    "c": "l",
+    "t": "enum",
+    "def": "Day",
+    "options": [
+     "Day",
+     "Evening",
+     "TV on"
+    ]
    }
   ]
  },
@@ -1369,7 +1380,7 @@ export const LIVE = {
     "s": "clothShine",
     "c": "f",
     "t": "enum",
-    "def": "Ikat",
+    "def": "Silk",
     "options": [
      "Silk",
      "Denim",
@@ -1503,7 +1514,7 @@ export const LIVE = {
     "s": "nightDinner",
     "c": "d",
     "t": "int",
-    "def": 60,
+    "def": 50,
     "min": 30,
     "max": 90,
     "by": 1
@@ -1512,7 +1523,7 @@ export const LIVE = {
     "s": "nightFilm",
     "c": "f",
     "t": "int",
-    "def": 150,
+    "def": 140,
     "min": 90,
     "max": 180,
     "by": 1
@@ -1594,7 +1605,7 @@ export const LIVE = {
     "s": "globeSway",
     "c": "sp",
     "t": "int",
-    "def": 40,
+    "def": 50,
     "min": 0,
     "max": 150,
     "by": 100
@@ -2168,7 +2179,7 @@ export const LIVE = {
     "s": "crowdBeat",
     "c": "b",
     "t": "int",
-    "def": 110,
+    "def": 120,
     "min": 60,
     "max": 150,
     "by": 1

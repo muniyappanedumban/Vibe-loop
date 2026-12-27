@@ -61,7 +61,7 @@ OPTIONS = [
     ("fitFilm", "fitShine", "f", "Fit film: how the cloth shines when the shop does not say", "enum", "Ikat", _SHINE, {"options": ["Silk", "Denim", "Brocade", "Sequins", "Ikat", "Velvet"]}, 0),
     ("fitFilm", "fitLine", "n", "Fit film: cloth starts higher or lower", "int", 0, "In % of the photo; below 0 = lower. It works on a photo. A live camera waits for a body reader in the app. " + _YOU, {"min": -20, "max": 20}, 1),
     ("fitFilm", "fitSize", "z", "Fit film: size of the pattern (%)", "int", 100, _YOU, {"min": 50, "max": 200}, 100),
-    ("clothTouch", "clothShine", "f", "Cloth touch: how it shines when the shop does not say", "enum", "Ikat", _SHINE, {"options": ["Silk", "Denim", "Brocade", "Sequins", "Ikat", "Velvet"]}, 0),
+    ("clothTouch", "clothShine", "f", "Cloth touch: how it shines when the shop does not say", "enum", "Silk", _SHINE, {"options": ["Silk", "Denim", "Brocade", "Sequins", "Ikat", "Velvet"]}, 0),
     ("clothTouch", "clothSize", "z", "Cloth touch: size of the pattern (%)", "int", 100, _YOU, {"min": 50, "max": 200}, 100),
     ("jewelLight", "jewelTurn", "sp", "Jewel light: turns by itself (%)", "int", 25, "0 = only by hand. It shows only where a store wrote Stone (diamond, ruby, emerald or sapphire) in the details of a product. The kind Jewellery asks for it: add the starting list of kinds. " + _YOU, {"min": 0, "max": 150}, 100),
     ("livingWindow", "windowSign", "c", "Living shopfront: colour of the sign", "enum", "Pink", "The sign is the name of the store itself. " + _YOU, {"options": ["Pink", "Amber", "Ice"]}, 0),

@@ -10,7 +10,7 @@ def _to(route: str, key: str | None = None, at: str = "ref_id"):
     return lambda db, o: (route, {key: getattr(o, at)} if key and getattr(o, at) else {}, None)
 
 SEE = {"subscription": _to("Subscription"), "membership": _to("Memberships"), "product": _to("ProductView", "id"), "tip": _to("CreatorProfile", "id"), "gift": _to("CreatorProfile", "id"),
-       "coaching": _to("Coaching"), "booking": _to("MeetingView", "id"), "ticket": _to("LiveRoom", "id"), "early": _to("PostDetail", "id"), "ad_topup": _to("BusinessBilling"),
+       "coaching": _to("Coaching"), "booking": lambda db, o: ("ShopBookings" if (o.ref_id or "").startswith("sbk_") else "MeetingView", {"id": o.ref_id} if o.ref_id else {}, None), "ticket": _to("LiveRoom", "id"), "early": _to("PostDetail", "id"), "ad_topup": _to("BusinessBilling"),
        "brief": _to("Marketplace"), "rji": _to("RjiPlans"), "myday": _to("MyDay"), "edition_fee": _to("SpecialAccounts"), "join_fee": _to("JoinFee"), "join_second": _to("JoinFee"),
        "shop_order": _to("ShopOrder", "id"), "shop_fee": _to("ShopStoreMoney"), "shop_wallet": _to("ShopStoreMoney"), "shop_banner": _to("ShopMyBanners"), "lift_fee": _to("LiftMine")}
 

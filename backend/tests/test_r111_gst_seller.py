@@ -7,7 +7,7 @@ from app import models as M, gst
 def test_seller_is_the_gst_name_and_kept_per_document(client, admin):
     with SessionLocal() as db:
         assert gst.seller_now(db)["legalName"] == gst.DEFAULTS["gstLegalName"]
-        db.merge(M.KV(ns="money", key="gst", value={"enabled": True, "gstin": "33ABCDE1234F1Z5", "gstLegalName": "First Reg Name"})); db.commit()
+        db.merge(M.KV(ns="money", key="gst", value={"enabled": True, "rateBps": 1800, "gstin": "33ABCDE1234F1Z5", "gstLegalName": "First Reg Name"})); db.commit()
         t = gst.snapshot(db, "sale", "sale:r111a", 11800, "usr_riya"); db.commit()
         assert t and gst.seller_for(db, t.ref)["legalName"] == "First Reg Name"
     r = client.put("/admin/gst/settings", headers=admin, json={"enabled": True, "gstin": "33ABCDE1234F1Z5", "stateCode": "33", "gstLegalName": "Second Reg Name"})
@@ -26,7 +26,7 @@ def test_gst_name_is_finance_only(client, riya):
 def test_a_change_never_reprints_older_documents(client, admin):
     """vibeloop2 MED 1: documents made before keep_seller existed are frozen with the old seller before any change."""
     with SessionLocal() as db:
-        db.merge(M.KV(ns="money", key="gst", value={"enabled": True, "gstin": "33ABCDE1234F1Z5", "gstLegalName": "Old Reg Name"})); db.commit()
+        db.merge(M.KV(ns="money", key="gst", value={"enabled": True, "rateBps": 1800, "gstin": "33ABCDE1234F1Z5", "gstLegalName": "Old Reg Name"})); db.commit()
         t = gst.snapshot(db, "sale", "sale:r111old", 11800, "usr_riya"); db.flush()
         db.query(M.KV).filter(M.KV.ns == gst.SELLER_NS, M.KV.key == t.ref).delete(); db.commit()      # as if made before R111
     assert client.put("/admin/gst/settings", headers=admin, json={"enabled": True, "gstin": "33ABCDE1234F1Z5", "stateCode": "33", "gstLegalName": "New Reg Name"}).status_code == 200

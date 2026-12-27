@@ -13,7 +13,7 @@ pytestmark = pytest.mark.usefixtures("dated")
 def test_ads_manager_end_to_end(client, admin, riya):
     c = client
     setup(c, admin)                                                                  # 1 admin turns money + ads on (test keys)
-    c.put("/admin/gst/settings", json={"enabled": True, "gstin": "33ABCDE1234F1Z5", "stateCode": "33"}, headers=admin)
+    c.put("/admin/gst/settings", json={"enabled": True, "gstin": "33ABCDE1234F1Z5", "stateCode": "33", "rateBps": 1800}, headers=admin)
     c.put("/admin/ads/policy", json={"floorCpm": 1180000, "placements": ["feed", "hush_inbox"]}, headers=admin)
     assert c.get("/me", headers=riya).status_code == 200                             # 2 personal account
     a = advertiser(c, admin, riya)                                                   # 3 ad account + verified + 4 sandbox top-up

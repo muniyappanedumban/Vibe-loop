@@ -20,6 +20,7 @@ def visible(u: M.User):
             ST.settings["hygiene"]["hidden"].as_string().is_distinct_from("true"), ST.settings["hygiene"]["blocked"].as_string().is_distinct_from("true"))   # vl7 shop_hygiene.hidden
 def base(): return select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).join(M.User, M.User.id == ST.owner_id)
 
+WAY_GUARD: list = []      # f(db, store, way, at, ms) -> why this way can't be chosen at this address, or None
 class Look:
     """One request of one buyer: switches, stores, stock and taxes are asked once."""
     def __init__(self, db: Session, u: M.User, at: dict | None = None, when: int | None = None):
@@ -115,8 +116,12 @@ class Look:
         if r is None: return None
         if self._own is None: self._own = dict(self.db.execute(select(S.ShopHold.stock_id, func.sum(S.ShopHold.qty)).where(S.ShopHold.user_id == self.u.id, S.ShopHold.state == "held").group_by(S.ShopHold.stock_id)).all())
         return r.on_hand - r.held + self._own.get(r.id, 0)
-    def left(self, i: I, variant: str = "") -> int | None:
-        """Pieces that can be bought now; None = not counted."""
+    def left(self, i: I, variant: str = "", want: int = 1) -> int | None:
+        """Pieces that can be bought now; None = not counted. A dish whose ingredients ran out is sold out (shop_pantry, OFF); how many could be made is said only to somebody who wants more than that."""
+        n = self._left(i, variant)
+        from .shop_pantry import room
+        return n if (can := room(self, i, self.parts_of(i, 1, variant))) is None or can >= max(1, want) else can if n is None else min(n, can)
+    def _left(self, i: I, variant: str = "") -> int | None:
         ps = self.parts_of(i, 1, variant); miss = [(p, v) for p, v, _ in ps if (p, v) not in self.stock]
         if miss:
             got = K.rows(self.db, miss); self.stock |= {k: got.get(k) for k in {*miss, *got}}
@@ -140,6 +145,7 @@ class Look:
             if by: why = None if (y := B.open_now(s, self.when or self.now, w))["open"] else shut if shut and not hours else f"{B.NAMES[w]} is closed now" if y["opensAt"] is None else f"{B.NAMES[w]} opens {self.clock(y['opensAt'])}"      # special days and pickup hours count for each way (OFF)
             if w == "quick" and not why:
                 why = why_not(self.db, s, self.at, self.when or self.now) or (None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
+            for f in WAY_GUARD: why = why or f(self.db, s, w, self.at, self.when or self.now)      # vibeloop15 (city_zone): zones and closed days
             out[w] = why
         self._ways[s.id] = out; return out
     def clock(self, ms: int, short: bool = False) -> str:

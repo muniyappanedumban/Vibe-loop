@@ -109,7 +109,7 @@ def test_price_steps_by_order_value_and_distance():
     assert f(5000, 7000) == 9900 + 700      # no step reaches it: the rule's own amount
     w = {"service": "quick"}; assert S.next_step([r], "delivery", w, 1, 5000, 2000) == {"more": 14_900, "fee": 1700} and S.next_step([r], "delivery", w, 1, 20_000, 2000) == {"more": 20_000, "fee": 0} and S.next_step([r], "delivery", w, 1, 50_000, 2000) is None
     for bad in ([], [{"from": 0, "upTo": 0, "amount": 1}], [{"from": 0, "amount": -1}], [{"from": 0, "amount": 1.5}], [{"from": 0, "amount": 1}] * 2, [{"from": 0, "amount": 1, "to": 2}], "0,3,25"): no(422, rule, "delivery", steps=bad)
-    no(422, rule, "lift_person", steps=STEPS)
+    no(422, rule, "lift_person", amount=1, busyFrom=3)      # steps, hours and days of a lift: only with feeMore (fee_more.plain)
 
 def test_hours_days_and_busy_times():
     R = [rule("delivery", "day", freeFrom=19_900, amount=2000), rule("delivery", "night", freeFrom=49_900, amount=3000, hours=[1320, 360]), rule("delivery", "pongal", amount=500, days=["2027-01-14"]), rule("delivery", "busy", amount=4000, busyFrom=3)]

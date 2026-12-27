@@ -79,7 +79,8 @@ def test_the_admins_rule_holds_for_the_next_order(both):
     assert mine(x, old[0])["doorCode"] and mine(x, old[0])["times"]["picked"]["about"]      # it keeps what it was made with
     o, num, p, j = packed(x); m = mine(x, o); assert m["doorCode"] is None and m["needs"]["door"] is False and m["times"]["picked"]["about"] is None
     t = ok(x.c.post(f"/shop-jobs/{j}/take", headers=x.d)); assert t["needs"] == {"handover": False, "door": False, "collect": False}
-    cash = t["cashPaise"]; go(x.c, x.d, j, "picked"); go(x.c, x.d, j, "at_door"); go(x.c, x.d, j, "delivered", cashPaise=cash)
+    cash = t["cashPaise"]; go(x.c, x.d, j, "picked"); go(x.c, x.d, j, "at_door"); go(x.c, x.d, j, "delivered", 422, cashPaise=cash)      # no code at this door: a photo is the proof
+    ok(x.c.post(f"/shop-jobs/{j}/photo", headers=x.d, json={"photo": photo(x.c, x.d)})); go(x.c, x.d, j, "delivered", cashPaise=cash)
     with SessionLocal() as db: assert db.get(S.ShopOrderPart, p).state == "delivered"
 
 def test_collecting_without_a_code_needs_a_photo(both):

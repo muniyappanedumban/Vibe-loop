@@ -222,7 +222,7 @@ class Ask: where: Where; q: str = ""; state: str = ""; district: str = ""; tab: 
 @dataclasses.dataclass
 class Desk:
     key: str; name: str; group: str; area: str; part: str; by_place: bool; busy: Callable | None; read: Callable
-    one: Callable | None = None; act: Callable | None = None; save: Callable | None = None; also: str | None = None
+    one: Callable | None = None; act: Callable | None = None; save: Callable | None = None; also: str | None = None; quiet: bool = False
 
 DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
 # Desks where rows wait for our staff, and the tabs that show them ("" = the tab it opens with). Priority, owner and due date can be kept there (work_meta.py).
@@ -230,12 +230,12 @@ WORK = {"sellers": ("", "waiting", "look"), "products": ("", "waiting"), "driver
         "banner-waiting": ("", "today", "yesterday", "older"), "hygiene": ("", "sent", "appeal", "late"), "reviews": ("", "waiting", "reported"), "store-reviews": ("", "reported"), "false-reviews": ("",), "warnings": ("", "open"),
         "help-now": ("",), "driver-help": ("",), "late-parcels": ("", "way")}
 
-def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None, also: str | None = None):
-    """also: a second right the desk needs (papers); without it the desk isn't in the list. by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
+def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None, also: str | None = None, quiet: bool = False):
+    """quiet: only busy(db) decides if it is there, also for a desk of the opening. also: a second right the desk needs (papers); without it the desk isn't in the list. by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
     if area not in AREAS or not re.fullmatch(r"[a-z][A-Za-z0-9-]{1,30}", key) or (group or name) not in GROUPS: raise ValueError(f"shop desk {key}")
     def add(fn):
         if key in DESKS: raise ValueError(f"shop desk {key} is there already")
-        DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn, also=also); return fn
+        DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn, also=also, quiet=quiet); return fn
     return add
 
 def _hook(kind: str):
@@ -250,7 +250,7 @@ def tile(fn): TILES.append(fn); return fn
 def _staff(db: Session, request: Request, u: M.User, area: str, write: bool) -> M.User: return perm(f"{area}.{'write' if write else 'read'}")(request, u, db)
 def _may(db: Session, a: M.User, area: str, write: bool = False) -> bool: return f"{area}.{'write' if write else 'read'}" in user_perms(db, a)
 
-def _shown(db: Session, d: Desk, opened: bool) -> bool: return (opened and (d.part == MASTER or live(db, d.part))) or d.group in OPENING or bool(d.busy and d.busy(db))
+def _shown(db: Session, d: Desk, opened: bool) -> bool: return bool(d.busy(db)) if d.quiet else (opened and (d.part == MASTER or live(db, d.part))) or d.group in OPENING or bool(d.busy and d.busy(db))
 
 def _find(db: Session, key: str, a: M.User) -> tuple[Desk, Where]:
     d = DESKS.get(key)

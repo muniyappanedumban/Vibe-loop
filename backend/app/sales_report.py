@@ -83,8 +83,8 @@ def collected(months: int = Query(3, ge=1, le=36), includeTest: bool = False, a:
     taxes = dict(db.execute(select(O.kind, tax).join(S, S.ref == "sale:" + O.id).where(*w).group_by(O.kind)).all())
     for k, n in db.execute(select(O.kind, tax).join(R.Refund, R.Refund.order_id == O.id).join(S, S.ref == "refund:" + R.Refund.id).where(*w).group_by(O.kind)): taxes[k] = taxes.get(k, 0) + n      # credit notes are negative
     wait = dict(db.execute(select(O.kind, func.count()).where(O.status.in_(("created", "creating", "unknown")), O.at >= since, ~O.note.startswith("demo"), *real).group_by(O.kind)).all())
-    one = int(gst.settings(db)["rateBps"] or 0) if gst.on(db) else None; none = {"orders": 0, "collected": 0, "refunded": 0, "kept": 0}
-    def rate(k): r = T.rate_for(db, k) if one is not None and k in T.CATEGORIES else None; return r if r is not None else one if k in T.CATEGORIES else None
+    one = gst.on(db); none = {"orders": 0, "collected": 0, "refunded": 0, "kept": 0}
+    def rate(k): return T.rate_for(db, k) if one and k in T.CATEGORIES else None
     kinds = [{"kind": k, "name": n, "switch": f"pay_{k}", "on": MP._f(db, None, f"pay_{k}"), "open": MP.shown(db, None, k), **{x: got.get(k, none)[x] for x in none}, "gst": int(taxes.get(k, 0)), "gstBps": rate(k), "waiting": int(wait.get(k, 0)),
               "priceBy": PRICE_AT[k][0], "page": PRICE_AT[k][1]} for k, n in MP.NAMES.items()]
     PB.ensure(db); parts: dict[str, dict] = {}
@@ -96,4 +96,4 @@ def collected(months: int = Query(3, ge=1, le=36), includeTest: bool = False, a:
     checks = [{"name": "Paid orders missing in the ledger", "count": n(select(func.count()).select_from(O).where(O.status.in_(("paid", "refunded", "chargeback")), *w, ~select(E.id).where(E.ref == O.id).exists()))},
               {"name": "Refunds missing in the ledger", "count": n(select(func.count()).select_from(R.Refund).join(O, O.id == R.Refund.order_id).where(R.Refund.status == "processed", R.Refund.amount > 0, *w, ~select(E.id).where(E.idem == "refund:" + R.Refund.id).exists()))},
               {"name": "Orders with more given back than paid", "count": n(select(func.count()).select_from(select(O.id).join(R.Refund, R.Refund.order_id == O.id).where(R.Refund.status == "processed", O.status != "voided", *w).group_by(O.id, O.amount).having(func.sum(R.Refund.amount) > O.amount).subquery()))}]
-    return {"unit": "paise", "from": since, "main": MP._f(db, None, MP.MAIN), "gstOn": one is not None, "kinds": kinds, "services": sorted(parts.values(), key=lambda x: x["section"]), "adsShown": ads, "checks": checks, "note": d["note"]}
+    return {"unit": "paise", "from": since, "main": MP._f(db, None, MP.MAIN), "gstOn": one, "kinds": kinds, "services": sorted(parts.values(), key=lambda x: x["section"]), "adsShown": ads, "checks": checks, "note": d["note"]}
