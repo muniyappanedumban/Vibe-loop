@@ -29977,5 +29977,21 @@
   "app.lib.avatarPeople.blue_turban": "A blue turban, a full dark beard and a cream T-shirt",
   "app.chat.screens.ChatGames.no_room": "There is no room for another game now. Finish one to start another.",
   "app.components.engines.live27.shop.l_partyWeight": "Weight of things (%)",
-  "app.pay.way_upi": "Paid by UPI"
+  "app.pay.way_upi": "Paid by UPI",
+  "app.chat.ChatSafety.report_or_block": "Report or block",
+  "app.components.AgeClosed.closed": "This is for people who are {n} or older.",
+  "app.components.AgeClosed.why": "It opens when your account shows that you are old enough.",
+  "app.screens.Hub.no_call": "This device can't place a call. Dial {n} from a phone.",
+  "app.screens.Hub.more_details": "Add a few more details",
+  "app.screens.Hub.not_sent_try": "Please try again.",
+  "app.screens.Hub.not_sent": "Your report was not sent.",
+  "app.screens.Hub.blocked": "Blocked",
+  "app.screens.Hub.block_sure": "Tap again to block",
+  "app.screens.Hub.block_too": "Block this person",
+  "app.screens.Hub.block_undo": "You can undo it in Muted & blocked. You can still send the report.",
+  "app.screens.Hub.block_too_sub": "They can’t message or call you. They aren’t told.",
+  "app.screens.Hub.urgent_in": "Your urgent report {t} is with our team. If somebody is in danger now, do not wait for us: call.",
+  "app.screens.extras.B17.write_them": "Write",
+  "app.screens.extras.B17.fine_now": "I’m fine now",
+  "app.screens.extras.B17.ended": "Ended. We tell the friends who were asked."
 }
