@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .activity import IST
 from .security import audit
 from .perms import perm, STAFF_ROLES
 
@@ -54,7 +55,8 @@ def queue(mine: bool = False, overdue: bool = False, limit: int = Query(200, ge=
     return out[:limit]
 
 def _month(m: str) -> tuple[int, int]:
-    try: d = dt.datetime.strptime(m, "%Y-%m").replace(tzinfo=dt.timezone.utc)
+    """A month in India: what came in the first hours of 1 January is not counted in December (nor in the half-year of transparency.py)."""
+    try: d = dt.datetime.strptime(m, "%Y-%m").replace(tzinfo=IST)
     except ValueError: raise HTTPException(400, "month is YYYY-MM")  # noqa: B904
     e = d.replace(year=d.year + (d.month == 12), month=d.month % 12 + 1)
     return int(d.timestamp() * 1000), int(e.timestamp() * 1000)
