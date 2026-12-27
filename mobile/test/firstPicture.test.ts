@@ -15,7 +15,11 @@ test('Home: the first picture of a tab waits, and a refresh keeps the posts on s
 test('the grey waiting rows wear the look, and Hush its own', () => {
   const m = src('lib/motion.tsx');
   assert.doesNotMatch(m, /#E3E7F0/); assert.match(m, /hush \? CC\.line : C\.line/); assert.match(m, /hush \? CC\.surface : C\.surface/);
-  for (const f of ['Chats', 'ChatListSimple', 'Channels', 'GroupInvites', 'GroupThread', 'Parity']) assert.doesNotMatch(src(`chat/screens/${f}.tsx`), /<ListSkeleton (?!hush)/, f);
+  for (const f of ['Chats', 'ChatListSimple', 'Channels', 'GroupInvites', 'GroupThread', 'Parity', 'HushSettings']) assert.doesNotMatch(src(`chat/screens/${f}.tsx`), /<ListSkeleton (?!hush)/, f);
+});
+test('planned calls, an open channel, the blocked list and the archive wait with the same rows', () => {
+  assert.match(src('chat/CallsTop.tsx'), /if \(!rows\) return <ListSkeleton hush/); assert.doesNotMatch(src('chat/screens/Channels.tsx'), /ActivityIndicator/);
+  assert.equal(src('chat/screens/HushSettings.tsx').split('!list ? <ListSkeleton hush').length, 3);
 });
 test('calls show waiting rows until both lists are here; a failed group list does not hold the others back', () => {
   const p = src('chat/screens/Parity.tsx');

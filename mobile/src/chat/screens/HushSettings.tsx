@@ -20,7 +20,7 @@ import { sizeText } from '../../lib/moreParts';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo, Rise } from '../../lib/motionKit';
-import { Fx, useMotion } from '../../lib/motion';
+import { Fx, ListSkeleton, useMotion } from '../../lib/motion';
 import { MySnapScore } from '../SnapScore';
 import { offeredTones, toneName, type Tone } from '../../lib/tonePreview';
 import { Ev, Leaving, useLeave } from '../../lib/motionEvent';
@@ -258,7 +258,7 @@ export function HushBlocked() {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={$t("app.chat.screens.HushSettings.they_can_t_message_call_or_find_you", "They can't message, call or find you")} />
-      {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><EmptyArt k="both.r132_screen_blocked_seen_empty_art" icon="shield" /><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nobody_blocked_peaceful", "Nobody blocked. Peaceful.")}</Text></CCard> : (
+      {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <ListSkeleton hush rows={3} label={$t("app.chat.screens.HushSettings.loading", "Loading…")} /> : list.length === 0 ? <CCard><EmptyArt k="both.r132_screen_blocked_seen_empty_art" icon="shield" /><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nobody_blocked_peaceful", "Nobody blocked. Peaceful.")}</Text></CCard> : (
         <CCard>{list.map(x => <Leaving key={x.id} going={going.has(x.id)}><CRow title={x.name} sub={x.handle} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unblock", "Unblock")} onPress={() => { if (!going.has(x.id)) leave(x.id, () => unblock(x)); }} />} /></Leaving>)}</CCard>
       )}
     </CScreen>{toast}</View>
@@ -404,7 +404,7 @@ export function HushArchive({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={$t("app.chat.screens.HushSettings.out_of_sight_not_deleted", "Out of sight, not deleted")} />
-      {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nothing_archived_yet", "Nothing archived yet.")}</Text></CCard> : (
+      {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <ListSkeleton hush rows={3} label={$t("app.chat.screens.HushSettings.loading", "Loading…")} /> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nothing_archived_yet", "Nothing archived yet.")}</Text></CCard> : (
         <CCard>{list.filter(c => shown(c.id)).map(c => <Leaving key={c.id} going={going.has(c.id)}><CRow icon="chats" title={c.title} sub={shortWords(c.last?.text) || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unarchive", "Unarchive")} onPress={() => { if (!going.has(c.id)) leave(c.id, () => unarchive(c)); }} />} /></Leaving>)}</CCard>
       )}
     </CScreen>{toast}</View>
