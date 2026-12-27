@@ -50,7 +50,7 @@ def rows(db: Session) -> list[dict]:
     for name in rji_avatar.NAMES:
         lic = rji_avatar.LICENCES.get(name) or {}
         if name == "people3d": here = people3d.can(st) is not None; ok = True; prog = "Blender (the staff's 3D workshop)"; licence = "GPL-2.0-or-later (program only; the pictures are ours)"; src = "blender.org"; sw = people3d.SWITCH
-        else: here = rji_avatar.present(st, name); ok = rji_avatar.may_use(name); prog = lic.get("program") or name; licence = lic.get("licence") or "chosen by the staff"; src = lic.get("source") or ""; sw = name
+        else: here = rji_avatar.present(st, name); ok = rji_avatar.may_use(name); prog = lic.get("program") or name; licence = lic.get("licence") or "chosen by the staff"; src = lic.get("source") or ""; sw = "rjiStudio"      # the engine's own on/off is a Studio setting (studioOn), under the rjiStudio switch
         waits = None if here else lic.get("note") if ok is False else "The program and its files in the engines folder of the server (RJI_ENGINES_DIR), then entered under Studio Tools."
         out.append(_row(id=name, name=prog, job={"voiceClone": "A voice from a short sample", "lipSync": "Lips that follow a voice", "textToVideo": "A short film from words", "textToImage": "A picture from words", "people3d": "3D people for avatars"}[name],
                         licence=licence, source=src, group="studio", switch=sw, present=here, business=ok, waits=waits, studioOn=bool(st.get(name)) if name != "people3d" else None))
@@ -63,8 +63,8 @@ def rows(db: Session) -> list[dict]:
 @router.get("/admin/models-engines")
 def models_engines(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from . import feature_center as FC, paid_ai
-    from .realtime import feature
-    rules = FC.rules_of(db); items = rows(db)
+    from .config_resolver import resolve
+    rules = FC.rules_of(db); items = rows(db); feats = resolve(db, None, narrow=False)["features"]      # the same reading as the feature centre
     for r in items:
-        r["on"] = bool(feature(db, None, r["switch"])) if r.get("switch") else False; r["rule"] = rules.get(r["switch"]) if r.get("switch") else None
+        r["on"] = feats.get(r["switch"]) is True if r.get("switch") else False; r["rule"] = rules.get(r["switch"]) if r.get("switch") else None
     return {"at": M.now_ms(), "present": sum(r["present"] for r in items), "total": len(items), "paidOpen": paid_ai.on(db), "servers": len(paid_ai.servers()), "items": items}

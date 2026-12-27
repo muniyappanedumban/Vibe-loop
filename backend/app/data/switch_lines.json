@@ -6647,5 +6647,9 @@
   "studioEndCard": {"name": "Closing card", "line": "A three-second card at the end of a Studio film: the person's name, one line of their own and the LoopVib mark."},
   "studioAllShapes": {"name": "All shapes at once", "line": "One Studio film made in the other shapes too (tall, feed, square, wide) in one go, one film for each shape."},
   "mapClusters": {"name": "VibeMap pins in groups", "line": "With many places close together, the map shows one round pin with the count; a tap on it looks closer. Nothing is sent."},
-  "mapSavedFilters": {"name": "VibeMap saved filters", "line": "A filter choice on the map can be kept on the phone under its own words and used again with one tap. Nothing is sent."}
+  "mapSavedFilters": {"name": "VibeMap saved filters", "line": "A filter choice on the map can be kept on the phone under its own words and used again with one tap. Nothing is sent."},
+  "rajiScreenShot": {
+    "name": "Screenshot goes to RAJI",
+    "line": "On a phone, while sharing, the screenshot the person just took is offered as the picture. Nothing is read until they press Ask."
+  }
 }
