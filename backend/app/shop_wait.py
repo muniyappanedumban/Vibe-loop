@@ -11,7 +11,7 @@ from statistics import median
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_tables as TB
 from .config_resolver import BASE

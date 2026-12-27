@@ -11,7 +11,7 @@ import { Screen, Header, Card, Btn, LoadState, Toggle, Chip } from '../component
 import { TourSpot } from '../components/Tour';
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { useConfig, useSwitch } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import { gamesOn } from '../lib/games';
 import { tabAlias } from '../lib/tabs';
@@ -24,6 +24,7 @@ import { inChat } from '../lib/phoneGames';
 import { LOCAL_ROUTE } from '../lib/gameRoutes';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 import { plural } from '../lib/plural';
+import { LoopPrint } from '../engines/LoopPrint';
 import { HandyRow } from '../handy/Row';
 
 type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?: boolean };
@@ -33,6 +34,7 @@ export function GamesHub({ navigation }: any) {
   const moEnter = useMotion('both.r132_screen_gaming_section_enter');   // R132 (OFF until the admin)
   const on = useConfig(x => gamesOn(x.cfg.features)); const [reg, setReg] = useState<Reg[] | null>(null); const [group, setGroup] = useState<Group | 'all'>('all');
   const comps = useConfig(x => ['competitions', 'gamingPassport', 'gameRewards', 'internships'].some(k => (x.cfg.features as Record<string, unknown>)[k] === true));   // R78, OFF
+  const look = useSwitch('loopLook');
   const history = useConfig(x => (x.cfg.features as Record<string, unknown>).gameHistory === true);
   const sounds = useConfig(x => gameSoundsOn(x.cfg.features)); const [mySounds, setMySounds] = useMySounds();
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export function GamesHub({ navigation }: any) {
     <LightGames navigation={navigation} />
     <TourSpot id="games.play">{list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
+        {look ? <View style={{ width: 64, height: 64, borderRadius: 20, overflow: 'hidden' }}><LoopPrint who={g.name} cols={3} rows={3} /></View> : null}
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>
           <Text style={T.small}>{[...regModes(g).map(m => (MODE_NAMES as Record<string, string>)[m]).filter(Boolean), ''].join(' · ')}{g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {plural(g.max, $t("app.screens.GamesHub.player_one", "player"), $t("app.screens.GamesHub.player_other", "players"))} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}</Text></View>
         <Toggle label={`Show ${g.name}`} value={g.mine !== false} onChange={v => toggle(g, v)} />

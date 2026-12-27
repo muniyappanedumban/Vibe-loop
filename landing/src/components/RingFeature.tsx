@@ -57,8 +57,8 @@ export const DEMOS = ['glow', 'hush', 'hangout', 'passport'];
 export function FeatureDemo({ slug, look }: { slug: string; look: SiteLook | null }) {
   if (!DEMOS.includes(slug)) return null; const live = (k: string) => look?.live?.[k] === true;
   const [title, lead, show] = slug === 'glow' ? ['Pull the sun.', 'Your friends stand at the hour when they posted.', <><DayRing /><Soon on={live('dayArc')} /></>] as const
-    : slug === 'hush' ? ['Say something.', 'The ring at the end of your line is closed: it was seen.', <Chat on={live('msgMarksLoop')} />] as const
-    : slug === 'hangout' ? ['Walk through the room.', 'Pull yourself across the floor, or tap a person. Near is loud, far is quiet.', <Floor />] as const
+    : slug === 'hush' ? ['Say something.', 'The ring at the end of your line is closed: it was seen.', <Chat key="chat" on={live('msgMarksLoop')} />] as const
+    : slug === 'hangout' ? ['Walk through the room.', 'Pull yourself across the floor, or tap a person. Near is loud, far is quiet.', <Floor key="floor" />] as const
     : ['Your name is a pattern.', 'Type it. Every name draws its own.', <><Print /><Soon on={live('loopPrint')} /></>] as const;
   return <section className="section rdemo" aria-labelledby="touch-title"><div className="container"><div className="rdemo__pair rdemo__pair--turn"><div><h2 id="touch-title">{title}</h2><p className="lead">{lead}</p></div><div>{show}</div></div></div></section>;
 }
