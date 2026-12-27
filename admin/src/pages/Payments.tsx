@@ -10,7 +10,7 @@ import { PayLimits } from './PayMethods';
 import { EveryKind } from './EveryKind';
 import { PlacePrices } from './PlacePrices';
 import { PayReady } from './PayReady';
-import { PlanLengths, PlanMoves } from './PlanTerms';
+import { PlanLengths, PlanMoves, PlanSeats } from './PlanTerms';
 import { RuleChanges } from './RuleChanges';
 import { PayInParts } from './PayParts';
 import { PlayPay } from './PlayPay';
@@ -164,7 +164,7 @@ function Plans({ slots, write }: P) {
   const { Card } = KIT; const d = slots.data!;
   return <div className="grid"><p className="small muted">Type a price, tick what the plan opens, switch it on. People who bought a plan keep it until it ends, whatever you change here.</p>
     <div className="plans">{d.plans.map(p => <PlanCard key={p.slot} p={p} all={d.features} write={write} saved={slots.reload} />)}</div>
-    <PlanLengths key={JSON.stringify(d.plans.map(p => [p.price, p.active, p.name]))} write={write} /><PlanMoves write={write} /><RuleChanges write={write} />
+    <PlanLengths key={JSON.stringify(d.plans.map(p => [p.price, p.active, p.name]))} write={write} /><PlanSeats write={write} /><PlanMoves write={write} /><RuleChanges write={write} />
     {d.others.length ? <Card title="Older plans still on sale"><p className="small muted">{d.others.map(x => x.name).join(', ')}. <a href="#/plans?old=1">Open the older plans</a></p></Card> : null}</div>;
 }
 function PlanCard({ p, all, write, saved }: { p: Slot; all: Slots['features']; write: boolean; saved: () => void }) {
