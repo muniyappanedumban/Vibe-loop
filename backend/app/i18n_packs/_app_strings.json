@@ -29594,5 +29594,9 @@
   "app.shop.Cook.add": "Put {n} things in the cart, {a}",
   "app.shop.Cook.choose": "Choose what you need",
   "app.shop.Cook.note": "What is in your cart already counts. The cart shows the exact price and the delivery. Nothing is ordered yet.",
-  "app.shop.Cook.sub": "A dish for so many people, into the cart"
+  "app.shop.Cook.sub": "A dish for so many people, into the cart",
+  "app.chat.TownGroups.talk": "Talk room",
+  "app.chat.TownGroups.talk_n": "{n} in the room",
+  "app.chat.TownGroups.talk_none": "Nobody is in the room",
+  "app.chat.TownGroups.drop_in": "Drop in"
 }
