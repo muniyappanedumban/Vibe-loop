@@ -2018,6 +2018,7 @@ from . import shop_cooking as _shop_cooking; app.include_router(_shop_cooking.ro
 from . import shop_finding as _shop_finding; app.include_router(_shop_finding.router)  # finding food: cuisines, veg, open now, collect near me (shopFoodFind, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_book_more as _shop_book_more, shop_tables as _shop_tables, shop_wait as _shop_wait; [app.include_router(x.router) for x in (_shop_book_more, _shop_tables, _shop_wait)]  # owner 27 Dec: tables, waiting list, rules and fee of a booking (tablePlan, tableWait, bookRules, bookFee, bookAgain, bookDays, all OFF)
+from . import shop_arrive as _shop_arrive; app.include_router(_shop_arrive.router)  # owner 27 Dec: entrance, parking, pickup point; the way kept with a booking (arriveSpots, bookingWay, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
@@ -2039,6 +2040,7 @@ from . import business_cases as _biz_cases; app.include_router(_biz_cases.router
 from . import shop_store_reviews as _ssr; app.include_router(_ssr.router)  # stars for a store, a visit and a delivery, and the rules of reviews (storeReviews, reviewRules, OFF)
 from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an order or a visit (shopReviewAsk, OFF); runs with the shop's clock
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
+from . import driver_stars as _driver_stars; app.include_router(_driver_stars.router)  # what people say about the driver, for the driver only (driverStars, OFF)
 from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # split fare, driver targets, rest (vibeloop6, OFF)
 from . import map_guard as _map_guard; app.include_router(_map_guard.router)  # service areas, fake and old places (vibeloop6, gap 6, OFF)
 from . import sms_track as _sms_track; app.include_router(_sms_track.router)  # SMS status, delivery reports, OTP desk rates (vibeloop6, 20 Dec, OFF)
@@ -2069,7 +2071,7 @@ from . import pay_config as _pc; app.include_router(_pc.router)  # vl5: business
 from . import biz_money as _biz_money; app.include_router(_biz_money.router)  # vl5: business morning card, GST month, khata reminder, closing (OFF)
 from . import money_next as _money_next; app.include_router(_money_next.router)  # vl5 next phase: 31 money switches, all OFF
 from . import pay_accounts; app.include_router(pay_accounts.router)  # the company's UPI IDs, one the default (payDirectUpi, OFF)
-from . import plan_terms; app.include_router(plan_terms.router); from . import plan_give; app.include_router(plan_give.router); from . import rule_changes; app.include_router(rule_changes.router)  # lengths, agreed prices, days to pay late
+from . import plan_terms; app.include_router(plan_terms.router); from . import plan_seats; app.include_router(plan_seats.router); from . import plan_give; app.include_router(plan_give.router); from . import rule_changes; app.include_router(rule_changes.router)  # lengths, agreed prices, days to pay late
 from . import plan_slots; app.include_router(plan_slots.router)  # the eight plans on the Payments page
 from . import pay_direct as _pay_direct; app.include_router(_pay_direct.router)  # pay way per kind; company UPI ID + UTR check (payDirectUpi, OFF)
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
@@ -2079,6 +2081,7 @@ from . import route_index as _route_index; _route_index.install(app.router)  # l
 from . import bookings_all as _bookings_all; app.include_router(_bookings_all.router)  # owner 27 Dec: all bookings in one list, first page numbers (bookingDesk OFF, staff)
 from . import my_bookings as _my_bookings; app.include_router(_my_bookings.router)  # booking list C8: all my bookings (myBookings OFF)
 from . import booking_notices as _booking_notices; app.include_router(_booking_notices.router)  # booking list C8: words, ways and once for notices about bookings (bookingNotices OFF)
+from . import shop_street as _shop_street; app.include_router(_shop_street.router)  # booking list D2: one delivery fee for a street (shopStreetFee OFF)
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
 from . import order_try as _order_try; app.include_router(_order_try.router)  # owner list 27: try a whole order before a fee is published (shopRuleDesk OFF, staff)
 

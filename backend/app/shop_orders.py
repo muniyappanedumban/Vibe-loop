@@ -140,6 +140,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         s, qp = pt["store"], quotes[sid]; way = pt["way"]
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
               collect_code=encrypt(_code(6)) if (rl := _CK.rules(rules_for(db, u, s, way), pt, s))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
+        if qp.get("street"): from . import shop_street as _ST; _ST.used(db, u.id, sid, qp["street"]["run"], o.id)
         ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, **({"cancel": cr} if (cr := pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
@@ -423,6 +424,8 @@ def sweep(db: Session) -> dict:
     return n
 
 SWEEPS.append(_CK.sweep)
+from .shop_street import sweep as _street_sweep  # noqa: E402
+SWEEPS.append(_street_sweep)
 def loop(stop) -> None:
     from .db import SessionLocal
     from .shop_needs import sweep as papers

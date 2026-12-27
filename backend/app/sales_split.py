@@ -1,8 +1,8 @@
-"""More of the sales report (owner 27 Dec, admin list G8 and G4; switch salesSplit, OFF): the same money as sales_report.py, for each month, quarter or year, by one of: kind, plan, state, city,
+"""More of the sales report (owner 27 Dec, admin list G8 and G4; switch salesSplit, OFF): the same money as sales_report.py, for each day, week, month, quarter or year, by one of: kind, plan, state, city,
 zone, group of the creator, or price step; and what the subscriptions look like ahead and behind. The rules are those of sales_report.py: real confirmed orders in rupees, small groups of
 buyers go into "Other", kept is LoopVib's own share. Nothing is guessed: a forecast names the renewals it was worked out from, and is empty without them.
 
-  GET /admin/finance/sales/split?by=&each=month|quarter|year|gstyear&from=&to=&kind=&includeTest=&format=json|csv|xlsx|pdf
+  GET /admin/finance/sales/split?by=&each=day|week|month|quarter|year|gstyear&from=&to=&kind=&includeTest=&format=json|csv|xlsx|pdf
   GET /admin/money/plans/outlook?months=&includeTest=&format=      renewals ahead, and the share of plans that ended"""
 import datetime as dt
 from typing import Literal
@@ -35,6 +35,8 @@ def begins(col, each: str):
 
 def label(day: str, each: str) -> str:
     d = dt.date.fromisoformat(day)
+    if each == "day": return f"{d.day} {d:%b %Y}"
+    if each == "week": e = d + dt.timedelta(6); return f"{d.day} {d:%b} to {e.day} {e:%b %Y}"      # Monday to Sunday
     if each == "month": return d.strftime("%b %Y")
     if each == "quarter": return f"{d:%b} to {dt.date(d.year, d.month + 2, 1):%b %Y}"
     return str(d.year) if each == "year" else f"Apr {d.year} to Mar {d.year + 1}"
@@ -87,10 +89,11 @@ NOTE = {"slab": "Only payments that belong to a creator. The size is counted by 
 SMALL = "Fewer than 10 buyers in one place are counted under Other, so nobody's payments can be read from it."
 
 @router.get("/admin/finance/sales/split")
-def sales_split(by: Literal["kind", "plan", "state", "city", "zone", "slab", "step"] = "zone", each: Literal["month", "quarter", "year", "gstyear"] = "month", frm: dt.date = Query(alias="from"), to: dt.date = Query(), kind: str = Query("", max_length=20, pattern="^[a-z_]*$"), includeTest: bool = False,
+def sales_split(by: Literal["kind", "plan", "state", "city", "zone", "slab", "step"] = "zone", each: Literal["day", "week", "month", "quarter", "year", "gstyear"] = "month", frm: dt.date = Query(alias="from"), to: dt.date = Query(), kind: str = Query("", max_length=20, pattern="^[a-z_]*$"), includeTest: bool = False,
                 format: Literal["json", "csv", "xlsx", "pdf"] = "json", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     need(db)
     if not frm <= to or (to - frm).days > LONGEST: raise HTTPException(422, "Choose the first and the last day, up to 3 years")
+    if each == "day" and (to - frm).days > 92: raise HTTPException(422, "Day by day: choose at most 93 days")
     rows = split(db, by, each, ms(frm), ms(to + dt.timedelta(1)), kind, includeTest); step = by == "step"
     note = " ".join(x for x in ("" if step else "Collected is what people paid. Kept is LoopVib's own share after refunds, GST included. Neither is profit.", NOTE.get(by, ""), SMALL if by in ("state", "zone", "city") else "") if x)
     audit(db, a.handle, "finance.sales.view" if format == "json" else "finance.export", f"sales by {by} each {each}, {frm} to {to}, {'test orders too' if includeTest else 'real orders only'}, {kind or 'every kind'}, as {format}"); db.commit()
@@ -122,9 +125,13 @@ def outlook(db: Session, months: int, test: bool, now: int | None = None) -> dic
     q = select(due, PL.name, func.count().filter(pays), func.count().filter(stop & ~trial), func.count().filter(trial), func.sum(price).filter(pays), func.count().filter(pays, price.is_(None))).select_from(S).outerjoin(PL, PL.id == S.plan_id).outerjoin(LC, LC.sub_id == S.id).outerjoin(NP, NP.id == LC.pending_plan_id).outerjoin(O, O.id == S.order_id)
     for m, plan, n, st, tr, money, bare in db.execute(q.where(S.status == "active", S.renews_at >= now, S.renews_at < ms(_month(first, months)), *real).group_by(due, PL.name).order_by(due, PL.name)):
         x = ahead.setdefault(m, {"from": m, "time": label(m, "month"), "due": 0, "stopping": 0, "trials": 0, "money": 0, "noPrice": 0, "plans": []}); x["due"] += n; x["stopping"] += st; x["trials"] += tr; x["money"] += int(money or 0); x["noPrice"] += bare; x["plans"].append({"plan": plan or "", "due": n, "money": int(money or 0)})
+    from .plan_seats import ahead as places      # what the places for more people cost at that payment (planSeatSteps)
+    names = dict(db.execute(select(PL.id, PL.name)).all())
+    for s, cost in places(db, select(S).outerjoin(PL, PL.id == S.plan_id).outerjoin(LC, LC.sub_id == S.id).outerjoin(NP, NP.id == LC.pending_plan_id).outerjoin(O, O.id == S.order_id).where(S.status == "active", S.renews_at >= now, S.renews_at < ms(_month(first, months)), pays, price.is_not(None), *real)):
+        x = ahead[_month(dt.datetime.fromtimestamp(s.renews_at / 1000, IST).date(), 0).isoformat()]; x["money"] += cost; next(p for p in x["plans"] if p["plan"] == names.get(s.plan_id, ""))["money"] += cost
     rows = [{**x, "likely": None if rate is None else round(x["due"] * rate), "likelyMoney": None if rate is None else round(x["money"] * rate)} for x in ahead.values()]
     return {"unit": "paise", "ahead": rows, "behind": behind, "endedBps": None if rate is None else round((1 - rate) * 10_000), "from": kept + over, "months": months,
-            "note": "Ahead: subscriptions whose paid time ends in that month, at the price agreed or the plan's price in India now, before GST rules and offers. A stop asked for and a free trial are never counted as money. " + (f"Likely: the same share as was renewed in the last {months} months, {kept} of {kept + over}." if rate is not None else "No plan has come to its end yet, so there is no likely number.")}
+            "note": "Ahead: subscriptions whose paid time ends in that month, at the price agreed or the plan's price in India now, with the places bought for more people, before GST rules and offers. A stop asked for and a free trial are never counted as money. " + (f"Likely: the same share as was renewed in the last {months} months, {kept} of {kept + over}." if rate is not None else "No plan has come to its end yet, so there is no likely number.")}
 
 @router.get("/admin/money/plans/outlook")
 def plans_outlook(months: int = Query(6, ge=1, le=24), includeTest: bool = False, format: Literal["json", "csv", "xlsx", "pdf"] = "json", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):

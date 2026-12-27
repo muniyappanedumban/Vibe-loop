@@ -16,6 +16,9 @@ def test_import_upsert_clear_demo(client, admin):
     bad = client.post("/admin/geo/import", json={"kind": "pincodes", "csv": "pin,state_code,district\n636701,TN,Dharmapuri\n12,TN,X\n"}, headers=admin)
     assert bad.status_code == 400 and bad.json()["detail"]["errors"][0]["row"] == 2
     assert client.get("/geo/pin/636701").json()["demo"] is True  # all-or-nothing
+    look = client.post("/admin/geo/import", json={"kind": "pincodes", "csv": "636701,TN,Dharmapuri,Dharmapuri H.O\n636705,TN,Dharmapuri,Pennagaram\n", "check": True}, headers=admin).json()
+    assert (look["added"], look["updated"]) == (1, 1) and client.get("/geo/pin/636701").json()["demo"] is True and client.get("/geo/pin/636705").status_code == 404      # only a look
+    look = client.post("/admin/geo/import", json={"kind": "pincodes", "csv": "636705,TN,Dharmapuri\n12,TN,X\n", "check": True}, headers=admin); assert look.status_code == 200 and [e["row"] for e in look.json()["errors"]] == [2] and client.get("/geo/pin/636705").status_code == 404
     ok = client.post("/admin/geo/import", json={"kind": "pincodes", "csv": "636701,TN,Dharmapuri,Dharmapuri H.O\n636705,TN,Dharmapuri,Pennagaram\n"}, headers=admin).json()
     assert ok == {"kind": "pincodes", "added": 1, "updated": 1}
     assert client.post("/admin/geo/import", json={"kind": "districts", "csv": "state_code,name\nTN,Krishnagiri\n"}, headers=admin).json()["added"] == 1

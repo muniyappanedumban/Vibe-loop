@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cook as CK, shop_days as SD, shop_group as SG, shop_money as MO, shop_view as V
-from . import cancel_rules as CR, fee_more as FM, shop_more as MR
+from . import cancel_rules as CR, fee_more as FM, shop_more as MR, shop_street as SR
 from . import shop_admin as _SA
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
@@ -70,21 +70,25 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         chosen = ways.get(sid) if ways.get(sid) in {w["id"] for w in ws} else next((w["id"] for w in ws if w["open"]), None); far = B.km(*(point(addr).get(k) for k in ("lat", "lng")), s.lat, s.lng); gst = bool(B.gst_no(db, s)) or None
         one = {"store": sid, "ours": sid in L.own, "brand": s.brand_id, "category": pt["lines"][0]["item"].kind_id if pt["lines"] else None, "way": order_way, "gst": gst is True, "selfDelivery": s.self_delivery, "metres": round((far or 0) * 1000), "grams": sum((l["item"].grams or 0) * l["qty"] for l in pt["lines"]),
                "items": [{"id": l["key"], "name": l["name"], "qty": l["qty"], "price": l["price"], "gstBps": L.bps(l["item"]), "hsn": l["item"].hsn, "noReturn": l["item"].no_return} for l in pt["lines"]]}
+        street = None
         for w in ws:
             kind = "courier" if w["id"] == "courier" else "delivery"
             fee = MO.line(rules, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "product": [l["item"].product_id for l in pt["lines"]], "way": order_way, "service": w["id"], "own": s.self_delivery}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
             if w["id"] == "collect" and (L.on("shopPickupPlan", s) or FM.on(db)): one["pickup"] = True; fee = MO.line(rules, "pickup", {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": "collect"}, L.now, gst=one["gst"], base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"])
             w["fee"] = (fee or {}).get("gross", 0) if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
+            if w["id"] == SR.WAY and w["fee"] and order_way == "loopvib" and when is None and (run := SR.for_cart(db, u, s, addr, M.now_ms())):      # one fee for a street (shop_street.py)
+                full = w["fee"]; pt["json"]["street"] = {**{k: run[k] for k in ("phase", "homes", "at")}, "saved": 0}
+                if run["phase"] == "order": w["fee"] = SR.share(db, full, run["homes"]); pt["json"]["street"]["saved"] = full - w["fee"]; street = {"run": run["run"], "homes": run["homes"], "fee": w["fee"]}
         if order_way == "loopvib" and (may_sell(db, s) or PLIM.full(db, s, "orders")): ws = [{**w, "open": False, "why": "The store can't take new orders now"} for w in ws]      # its plan ended, or it owes LoopVib. The reason is told to the store only
         pt["json"] |= {"ways": ws, "way": chosen, "cancelAfterYes": bool((s.settings or {}).get("cancelAfterYes"))}; pt["way"] = chosen      # the store's own rule, said before paying
         CK.for_cart(L, s, pt)
         w = {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": chosen, "own": s.self_delivery, "busy": busy(db, s, rules)}; base = sum((l["price"] or 0) * l["qty"] for l in pt["lines"]); one["busy"] = w["busy"]
         if order_way == "loopvib" and chosen:
             pt["limits"] = MO.limits(rules, w, L.now); pt["json"]["limit"] = MO.outside(pt["limits"], base, one["metres"], chosen == "collect")
-            pt["json"]["next"] = MO.next_step(rules, "delivery", w, L.now, base, one["metres"], one["grams"]) if chosen in ("quick", "standard") else None
+            pt["json"]["next"] = MO.next_step(rules, "delivery", w, L.now, base, one["metres"], one["grams"]) if chosen in ("quick", "standard") and not (street and chosen == SR.WAY) else None
         if L.on("shopAddressReach") and addr is not None: pt["json"]["reach"] = reach_of(pt["json"])
         if not chosen or not next(w for w in ws if w["id"] == chosen)["open"]: bad = True
-        ask.append({**one, "service": chosen})
+        ask.append({**one, "service": chosen, **({"street": street} if street and chosen == SR.WAY else {})})
     if not sold(db, u, "shop_fee"): rules = [r for r in rules if r["kind"] not in ("buyer_fee", "convenience")]      # our own fee is not seen and not taken while its payment is off
     offers = [o for o in B.offers(db) if L.on("shopOffers")] if not bad else []; offers = SD.offers(db, offers, parts, L.when or L.now); gone_for_me = B.used_up(db, u.id, offers) | not_for(db, u.id, offers); offers = [o for o in offers if o["id"] not in gone_for_me]
     q = MO.quote(ask, rules, where, L.now, offers, code) if ask and not bad else None; CR.in_cart(db, u, {}, q, parts, where) if q and order_way == "loopvib" else None; goods = sum(l["price"] * l["qty"] for p in parts.values() for l in p["json"]["lines"] if not l["problem"])

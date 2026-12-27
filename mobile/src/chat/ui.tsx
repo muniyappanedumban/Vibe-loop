@@ -38,6 +38,7 @@ import { HOLDS } from '../lib/holds';
 import { PressScale } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
 import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl, useWindowDimensions } from 'react-native';
+import { tabRows } from '../lib/tabRows';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -192,7 +193,7 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
   const lc = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs (lookCompact OFF = today)
   // R190 full rebuild (Hush): quiet filled pills; the chosen one takes the accent.
   if (sky) return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={({ pressed }) => [s.chip, lc && { height: tall(32, 1.4), paddingHorizontal: vsp(12), borderRadius: 16 }, { borderWidth: 0, paddingHorizontal: lc ? vsp(12) : sky.space.l, backgroundColor: active ? mainOf(sky.c).fill : sky.c.surface2 }, pressed && PRESSED]}>
+    <Pressable onPress={onPress} hitSlop={lc ? { top: 6, bottom: 6 } : { top: 2, bottom: 2 }} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={({ pressed }) => [s.chip, lc && { height: tall(32, 1.4), paddingHorizontal: vsp(12), borderRadius: 16 }, { borderWidth: 0, paddingHorizontal: lc ? vsp(12) : sky.space.l, backgroundColor: active ? mainOf(sky.c).fill : sky.c.surface2 }, pressed && PRESSED]}>
       {icon ? <ChatIcon name={icon} size={14} color={active ? mainOf(sky.c).ink : sky.c.inkSoft} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? mainOf(sky.c).ink : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={label} /></Text>
       {count ? <View style={[s.cnt, { backgroundColor: active ? mainOf(sky.c).ink : mainOf(sky.c).fill }]}><Text maxFontSizeMultiplier={1.4} style={{ color: active ? mainOf(sky.c).fill : mainOf(sky.c).ink, fontSize: vfs(10), fontWeight: '700' }}>{count}</Text></View> : null}
@@ -215,7 +216,7 @@ export function CRow({ icon, lead, title, sub, right, onPress, tint = CC.teal }:
       {lead}{icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: loop ? tileOf(icon) : tint + '1F' }}><ChatIcon name={icon} size={19} color={loop ? '#0A0F1E' : tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{rowTitle}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 4 : 2}>{lexText(sub)}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 10 : 4}>{lexText(sub)}</Text> : null}
       </View>
       {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={sky.c.inkSoft} /></View> : null)}
     </>);
@@ -224,7 +225,7 @@ export function CRow({ icon, lead, title, sub, right, onPress, tint = CC.teal }:
   }
   const inner = (<>
     {lead}{icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{rowTitle}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 4 : 2}>{lexText(sub)}</Text> : null}</View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{rowTitle}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 10 : 4}>{lexText(sub)}</Text> : null}</View>
     {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={CC.inkSoft} /></View> : null)}
   </>);
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;
@@ -287,12 +288,12 @@ export function useCToast(bottom?: number) {   // bottom: keep the notice above 
 }
 /** v6 pill segmented control for Hush (grey-sea track, white raised selection). */
 export function CSegmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
-  const sky = useSkyline('hush');
+  const sky = useSkyline('hush'); const { width, fontScale } = useWindowDimensions(), rows = tabRows(options.map(o => o.label), width, fontScale);
   // R190 full rebuild (Hush): a quiet pill track; the chosen tab is the brand gradient (as the kit's Segmented).
   if (sky) return (
-    <View style={[{ flexDirection: 'row', borderRadius: sky.radius.pill, backgroundColor: sky.c.surface2, padding: sky.space.xs }, style]} accessibilityRole="tablist">
+    <View style={[{ flexDirection: 'row', flexWrap: rows ? 'wrap' : 'nowrap', borderRadius: rows ? 24 : sky.radius.pill, backgroundColor: sky.c.surface2, padding: sky.space.xs }, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? pickOf(sky.c, sky.mode).ink : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={titleLines(o.label, 10)} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
-        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ flex: 1, minHeight: 40, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ ...(rows ? { flexGrow: 1, flexBasis: '46%' as const } : { flex: 1 }), minHeight: 44, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
           {on ? <LinearGradient colors={pickOf(sky.c, sky.mode).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</LinearGradient>
             : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</View>}
         </Pressable>); })}
@@ -302,7 +303,7 @@ export function CSegmented<K extends string>({ options, value, onChange, style }
     <View style={[{ flexDirection: 'row', backgroundColor: CC.track, borderRadius: 999, padding: vsp(4) }, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; return (
         <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label}
-          style={[{ flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(10) }, on && { backgroundColor: CC.surface, shadowColor: CC.ink, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }]}>
+          style={[{ flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(10) }, on && { backgroundColor: CC.surface, shadowColor: CC.ink, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }]}>
           <Text style={{ fontSize: vfs(14), fontWeight: on ? '700' : '600', color: on ? CC.ink : CC.inkSoft }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>
         </Pressable>); })}
     </View>
@@ -313,7 +314,7 @@ const makeS = () => StyleSheet.create({
   topCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CC.surface, borderRadius: 28, paddingHorizontal: vsp(10), paddingVertical: vsp(8), borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   lone: { paddingVertical: vsp(5) },
   card: { backgroundColor: CC.surface, borderRadius: 22, padding: vsp(16), borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(16), height: tall(40, 1.4), borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(16), maxWidth: '100%', height: tall(40, 1.4), borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
   cnt: { minWidth: 18, height: 18, borderRadius: 6, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4) },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(11) }, rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   input: { height: tall(50), borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, paddingHorizontal: vsp(14), fontSize: vfs(15), color: CC.ink, fontWeight: '600' },

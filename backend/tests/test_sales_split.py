@@ -37,6 +37,10 @@ def test_off_and_rights(client, admin, riya):
 
 def test_time_and_totals(client, admin, sold):
     r = get(client, admin, f"by=kind&each=month&{YEAR}").json(); assert [(x["time"], x["orders"], x["collected"], x["refunded"]) for x in r["rows"]] == [("Jan 2025", 1, 9900, 900), ("Jun 2024", 1, 1000, 0), ("May 2024", 16, 16000, 0)]      # India's midnight parts May from June
+    assert client.get(f"/admin/finance/sales/split?by=kind&each=day&{YEAR}", headers=admin).status_code == 422      # a year day by day is too long
+    for each, n in (("day", "days"), ("week", "weeks")):
+        got = get(client, admin, f"by=kind&each={each}&from=2024-05-01&to=2024-07-15").json(); assert got["rows"] and got["total"] == get(client, admin, "by=kind&each=month&from=2024-05-01&to=2024-07-15").json()["total"], n
+        assert all(x["from"][:4] == "2024" and (each == "day" or __import__("datetime").date.fromisoformat(x["from"]).weekday() == 0) for x in got["rows"])
     for each, names in (("quarter", ["Jan to Mar 2025", "Apr to Jun 2024"]), ("year", ["2025", "2024"]), ("gstyear", ["Apr 2024 to Mar 2025"] * 2)):
         d = get(client, admin, f"by=kind&each={each}&{YEAR}").json(); assert [x["time"] for x in d["rows"]] == names and d["total"] == r["total"] == {"orders": 18, "collected": 26900, "refunded": 900, "kept": 0}
     assert get(client, admin, f"by=kind&includeTest=true&{YEAR}").json()["total"]["orders"] == 19 and get(client, admin, f"by=kind&kind=subscription&{YEAR}").json()["total"]["orders"] == 1

@@ -37,7 +37,7 @@ SERVICES = {
     "map": ("Map", "Streets and places to look at", ("travel", "travelMap"), "picture"),
     "search": ("Search", "Streets, shops, areas and villages by name", ("travelStreets", "travelVillages"), "search"),
     "address": ("Address of a point", "The name of an area from a point, never a house", ("places", "myPlaces", "pinMove"), "address"),
-    "road": ("Directions", "The road, the kilometres and about how long", ("travelRoute", "routeStops", "mapChoice"), None),
+    "road": ("Directions", "The road, the kilometres and about how long", ("travelRoute", "routeStops", "mapChoice", "bookingWay", "arriveSpots"), None),
     "near": ("Near me", "Food, shops, fuel, cash and health around a person", ("travelNearMe", "travelParking", "travelChargers"), None),
     "live": ("Live location in a chat", "A person shares where they are with one chat, for a set time", ("liveLocation", "onMyWay", "liveSeen"), None),
     "chat": ("Places in a chat", "A place, or a way from one place to another, sent as a card in a chat", ("travelSendPlace", "placeWay"), None),

@@ -1,3 +1,4 @@
+import { StarsRow } from '../shop/DriverStars';
 import { arrows } from '../lib/rtlRules';
 import { LiftQueue } from '../shop/MoreParts';
 import { withParams } from '../components/RouteGuard';
@@ -93,7 +94,7 @@ export function LiftWork({ navigation, route }: any) {
     {said.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'waiting', 'Waiting for their yes')}</Text>{said.map(x => <Row key={x.id} icon="clock" title={`${x.person.name}, ${rupeeText(pays(x))}`} sub={arrows(`${x.from} → ${x.to}, ${left(x.until, now)}`)} />)}</Card> : null}
     {me && joined ? <DriverHours show={show} /> : null}
     {deskOn && me && me.state !== 'draft' ? <LiftDesk me={me} navigation={navigation} /> : null}
-    {on ? <Card style={{ ...gap, paddingVertical: vsp(4) }}>{way || parcels ? <Row icon="compass" title={$t(K + 'trips', 'I am going to…')} sub={$t(K + 'trips_sub', 'Take people or parcels on your own way')} onPress={() => navigation.navigate('LiftTrips')} /> : null}<Row icon="gear" title={$t(K + 'cars', 'My vehicles and services')} onPress={() => navigation.navigate('LiftVehicles')} /><Row icon="cash" title={$t(K + 'day', 'My day')} onPress={() => navigation.navigate('DriverDay')} />{raji ? <Row icon="spark" title={$t(K + 'raji', 'Ask RAJI')} sub={$t(K + 'raji_sub', 'New requests, what is next, what you earned')} onPress={() => navigation.navigate('ShopHelp', { from: 'liftDriver' })} /> : null}<Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} onPress={() => navigation.navigate('DriverSafety')} /></Card> : null}<RingSetup lift /><ReadAloudRow />{toast}</Screen>;
+    {on ? <Card style={{ ...gap, paddingVertical: vsp(4) }}>{way || parcels ? <Row icon="compass" title={$t(K + 'trips', 'I am going to…')} sub={$t(K + 'trips_sub', 'Take people or parcels on your own way')} onPress={() => navigation.navigate('LiftTrips')} /> : null}<Row icon="gear" title={$t(K + 'cars', 'My vehicles and services')} onPress={() => navigation.navigate('LiftVehicles')} /><Row icon="cash" title={$t(K + 'day', 'My day')} onPress={() => navigation.navigate('DriverDay')} /><StarsRow navigation={navigation} />{raji ? <Row icon="spark" title={$t(K + 'raji', 'Ask RAJI')} sub={$t(K + 'raji_sub', 'New requests, what is next, what you earned')} onPress={() => navigation.navigate('ShopHelp', { from: 'liftDriver' })} /> : null}<Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} onPress={() => navigation.navigate('DriverSafety')} /></Card> : null}<RingSetup lift /><ReadAloudRow />{toast}</Screen>;
 }
 
 /** liftDriverDesk (OFF): the driver's papers as staff see them (GET /me/driver, the same papers as Shop drivers) and what lifts brought (GET /lift/driver/money). A tap on papers opens My papers. */

@@ -154,7 +154,7 @@ def nearest_office(db: Session, lat: float, lng: float, max_km: float = 15.0) ->
     return nearest_offices(db, [(lat, lng)], max_km).get((lat, lng))
 
 class ImportIn(BaseModel):
-    kind: str = Field(pattern="^(districts|pincodes)$"); csv: str = Field(min_length=3, max_length=3_000_000)
+    kind: str = Field(pattern="^(districts|pincodes)$"); csv: str = Field(min_length=3, max_length=3_000_000); check: bool = False      # check: only say what would happen, nothing is saved
 
 @router.post("/admin/geo/import")
 def import_csv(b: ImportIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
@@ -199,7 +199,9 @@ def import_csv(b: ImportIn, a: M.User = Depends(CFG), db: Session = Depends(get_
         except ValueError as e:
             errors.append({"row": i, "error": str(e)})
             if len(errors) >= 50: break
+    if errors and b.check: db.rollback(); return {"kind": b.kind, "added": 0, "updated": 0, "check": True, "errors": errors}
     if errors: db.rollback(); raise HTTPException(400, {"message": "Nothing imported — fix these rows", "errors": errors})
+    if b.check: db.rollback(); return {"kind": b.kind, "added": added, "updated": updated, "check": True, "errors": []}
     audit(db, a.handle, "geo.import", f"{b.kind} +{added} ~{updated}"); db.commit()
     return {"kind": b.kind, "added": added, "updated": updated}
 

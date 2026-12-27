@@ -4167,6 +4167,8 @@
   "payMatch": {"name": "Compare payments each day", "line": "Asks the payment companies about each payment and refund, and keeps bank lines nobody can explain."},
   "payStatuses": {"name": "One word for each payment", "line": "The list of transactions says where each payment stands, also a refund on its way or a dispute, and filters by it."},
   "planLengths": {"name": "Plans by month, 3 months or year", "line": "One plan sold for a month, three months and a year, each at the price you type; also RAJI and My Day."},
+  "driverStars": {"name": "What people say about the driver", "line": "A driver sees their own stars and how often people picked each ready sentence. No names, and never one star alone."},
+  "planSeatSteps": {"name": "Prices for more people on a plan", "line": "People buy more places on a plan. You type each step: up to how many people, and the price for one."},
   "planAgreed": {"name": "Keep the agreed plan price", "line": "A renewal costs what was agreed. A higher price counts from a day you choose, and people are told 30 days before."},
   "planGrace": {"name": "Days to pay late, by plan", "line": "Each plan can have its own number of days to pay a renewal late before it ends."},
   "payStrictApprovals": {"name": "Two people for book corrections", "line": "Reversing a journal entry needs a second finance person to approve it."},
@@ -6562,6 +6564,8 @@
   "bookRules": {"name": "Booking rules", "line": "How many people, how early, how late, conditions and missed visits; full times are shown as full."},
   "bookFee": {"name": "Booking fee", "line": "A booking may cost the fee set in Shop, Fees; it is paid in full before the place is kept for good."},
   "bookAgain": {"name": "Book as last time", "line": "People book a store again with the same people and hour, after they see the price and the conditions."},
+  "arriveSpots": {"name": "Entrance, parking, pickup point", "line": "A store shows on the map where to go in, park and collect. People with a booking there see it."},
+  "bookingWay": {"name": "The way kept with a booking", "line": "A person keeps how they get to a visit, and the booking says when to leave. The store does not see it."},
   "bookDays": {"name": "Booking days for the store", "line": "A store sees its bookings by day and week, and the next ones on its first page."},
   "shopPantry": {"name": "Ingredients", "line": "A store keeps its ingredients, end dates and waste. By its choice a dish turns itself off when one runs out."},
   "feeMore": {"name": "More kinds of fees", "line": "Fees by way of paying, account, minute, guest or piece, with a priority, an own name and fees that don't go together."},
@@ -6581,5 +6585,6 @@
   "jobEarly": {"name": "Call before the food is ready", "line": "A delivery person is called some minutes before the food is ready."},
   "jobGotIt": {"name": "I have it", "line": "At the door the buyer can say they have it, and no code is needed. Not when there is cash to give."},
   "orderSteps": {"name": "Every step of an order", "line": "The buyer sees each step with its real time: accepted, being made, ready, picked up, delivered."},
-  "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."}
+  "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."},
+  "shopStreetFee": {"name": "One delivery fee for a street", "line": "Homes close to each other order from one store at the same time and share one delivery fee. Only numbers are shown."}
 }

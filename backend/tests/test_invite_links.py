@@ -115,3 +115,12 @@ def test_rewards_count_only_real_friends(client, riya, on, monkeypatch):
     assert ring() is True
     assert client.put("/me/invite/frame", headers=riya, json={"show": False}).json() == {"show": False} and ring() is False
     client.put("/me/invite/frame", headers=riya, json={"show": True}); monkeypatch.setitem(BASE["features"], "inviteRewards", False); cache.clear(); assert ring() is False
+
+
+def test_the_page_opened_twice_at_once_makes_one_code(client, riya, on, monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from app import invite_links as I
+    real = I._new_code; monkeypatch.setattr(I, "_new_code", lambda db, u: (time.sleep(.5), real(db, u))[1])
+    with ThreadPoolExecutor(2) as t: got = list(t.map(lambda _: client.get("/me/invite", headers=riya), range(2)))
+    assert [r.status_code for r in got] == [200, 200] and got[0].json()["code"] == got[1].json()["code"]

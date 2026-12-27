@@ -11,9 +11,9 @@ const ROOM: Shapes = {
   replyBar: { borderRadius: 18, paddingLeft: 14, borderLeftWidth: 4, borderLeftColor: SUN },
 };
 /** The styles of the room as they were, or in the pattern's shapes. Nothing is left out: every name of `base` is still there. */
-export function roomShapes<T extends Shapes>(base: T, loop: boolean): T {
+export function roomShapes<T extends Shapes>(base: T, loop: boolean, shapes: Shapes = ROOM): T {
   if (!loop) return base;
-  return Object.fromEntries(Object.entries(base).map(([k, v]) => [k, ROOM[k] ? { ...v, ...ROOM[k] } : v])) as T;
+  return Object.fromEntries(Object.entries(base).map(([k, v]) => [k, shapes[k] ? { ...v, ...shapes[k] } : v])) as T;
 }
 /** One chat in the list: a face of 54, the row at least 76 high, words 17 / 15 / 13. */
 export const LOOP_ROW = { minHeight: 76, gap: 14, face: 54, name: 17, last: 15, at: 13, group: 20 } as const;
@@ -21,3 +21,11 @@ export const LOOP_ROW = { minHeight: 76, gap: 14, face: 54, name: 17, last: 15, 
 export const bigFaces = (rows: number): number => (rows > 3 ? 3 : 0);
 /** A call: round keys of 60 on dark glass, the red one 72, your own picture with a white edge at the top right. */
 export const LOOP_CALL = { ground: 'rgba(6,10,36,.6)', end: '#D92638', key: { width: 60, height: 60, borderRadius: 30 }, own: { width: 110, height: 148, borderRadius: 26, borderWidth: 3, borderColor: '#fff' } } as const;
+/** A group call: the same keys, dark glass and corners as a call with one person. `sheet`, `small`, `icon` and `find` belong to the lists over the call (CallPeople). */
+export const GROUP_SHAPES: Shapes = {
+  title: { fontSize: 28 }, top: { backgroundColor: LOOP_CALL.ground }, tile: { borderRadius: 26, backgroundColor: LOOP_CALL.ground }, self: LOOP_CALL.own, btn: LOOP_CALL.key,
+  panel: { backgroundColor: 'rgba(6,10,36,.94)', borderRadius: 26, padding: 16 }, row: { minHeight: 52 }, chip: { minHeight: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: 'center' }, rowV: { color: '#FFFFFF' },
+  chat: { backgroundColor: 'rgba(6,10,36,.94)', borderRadius: 26, padding: 14 }, say: { minHeight: 46, height: undefined, borderRadius: 23, paddingHorizontal: 18, borderColor: 'rgba(255,255,255,.55)' }, sendB: { borderRadius: 23, paddingHorizontal: 18, backgroundColor: '#FFFFFF' }, sendT: { color: '#1F5CFF' },
+  againT: { color: '#1F5CFF' },
+};
+export const SHEET_SHAPES: Shapes = { sheet: { borderRadius: 28, backgroundColor: '#0B1440', borderColor: 'rgba(255,255,255,.18)' }, find: { borderRadius: 23, paddingHorizontal: 18 } };
