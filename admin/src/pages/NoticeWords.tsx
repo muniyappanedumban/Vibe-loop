@@ -25,7 +25,7 @@ export function NoticeWords() {
     <SwitchHere k={['bookingNotices', 'noticeLanguages']} />
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Many ids={rows.map(r => r.key)} name={k => rows.find(r => r.key === k)?.when ?? k} done={() => void load()} acts={[{ key: 'orig', name: 'Use the original', note: 'Your own wording of these is taken away.', no: k => rows.find(r => r.key === k)?.changed ? null : 'It is the original', each: (k, why) => api(`${PATH}/${k}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }) }]}>{pk => <table className="tbl"><thead><tr><PickAll p={pk} /><th>Sent when</th><th>Notice</th><th /></tr></thead><tbody>
-      {rows.map(r => <tr key={r.key}><Pick p={pk} id={r.key} name={r.when} /><td>{r.when} {r.changed ? <Pill tone="violet">changed</Pill> : null}{r.off ? <Pill>not used yet</Pill> : null}{Object.keys(r.langs ?? {}).length ? <span className="muted small"> {Object.keys(r.langs!).map(langName).join(', ')}</span> : null}</td>
+      {rows.map(r => <tr key={r.key}><Pick p={pk} id={r.key} name={r.when} /><td>{r.when} {r.changed ? <Pill tone="violet">changed</Pill> : null}{r.off ? <Pill tone="gray">not used yet</Pill> : null}{Object.keys(r.langs ?? {}).length ? <span className="muted small"> {Object.keys(r.langs!).map(langName).join(', ')}</span> : null}</td>
         <td>{open === r.key ? <div style={{ display: 'grid', gap: 8 }}>
           {langs.length ? <label className="small">Language <select value={lang} onChange={e => edit(r, e.target.value)}>{['en', ...langs].map(l => <option key={l} value={l}>{langName(l)}</option>)}</select></label> : null}
           {lang !== 'en' ? <span className="muted small">In English: {r.title}. {r.body}</span> : null}

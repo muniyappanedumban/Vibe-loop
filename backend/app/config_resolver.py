@@ -865,7 +865,7 @@ def _followers(db: Session, uid: str) -> int:
     from .follower_counts import count; return count(db, uid)      # a big number is kept for a minute
 
 META_KEY = "cfg:meta"
-META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where", "fest", "careRead")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
+META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "planned", "rollouts", "holds", "modes", "rules", "userToggles", "where", "fest", "careRead")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
 GEN_KEY = "cfg:gen"      # one shared counter (Redis INCR), raised after every committed config change: one clock for every host
 
 
