@@ -5,13 +5,16 @@ import { pathHidden, useSiteLook } from './lib/siteLook';
 import { Layout } from './components/Layout';
 import Home from './pages/Home';
 import { later, preloadLater } from './lib/later';
+// Legal stays in the first file: the page frame (Layout) imports it for the not-found page, and that page must render the same way on the server
+// (at /__not-found__) and in the browser (at the typed address, where the frame draws NotFound itself): no Suspense part around it.
+import { Cookies, Delivery, Grievance, HouseRules, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Suspense } from 'react';
 
 // Every page but the home page is fetched when it is first opened (one small file each), so the first load carries only what the
 // opened page needs. The prerendered HTML already holds the page's words, so a visitor sees them while the file is on its way.
 // The 404 page (NotFound) stays with Legal: it is shown for a hidden or unknown address.
 const Features = () => import('./pages/Features'), Audience = () => import('./pages/Audience'), Company = () => import('./pages/Company');
-const LegalM = () => import('./pages/Legal'), AuthM = () => import('./pages/Auth'), PlayM = () => import('./pages/PlayPages'), StatesM = () => import('./pages/States');
+const AuthM = () => import('./pages/Auth'), PlayM = () => import('./pages/PlayPages'), StatesM = () => import('./pages/States');
 const ProductsM = () => import('./pages/Products'), MoreM = () => import('./pages/More');
 const FeatureDetail = later(Features, m => m.FeatureDetail), FeaturesIndex = later(Features, m => m.FeaturesIndex);
 const Advertisers = later(Audience, m => m.Advertisers), Business = later(Audience, m => m.Business), Creators = later(Audience, m => m.Creators);
@@ -20,8 +23,6 @@ const Contact = later(() => import('./pages/Contact'), m => m.default);
 const Enterprise = later(() => import('./pages/Enterprise'), m => m.Enterprise);
 const StatePage = later(StatesM, m => m.StatePage), StatesIndex = later(StatesM, m => m.StatesIndex);
 const Find = later(() => import('./pages/Find'), m => m.Find);
-const Cookies = later(LegalM, m => m.Cookies), Delivery = later(LegalM, m => m.Delivery), Grievance = later(LegalM, m => m.Grievance), HouseRules = later(LegalM, m => m.HouseRules);
-const NotFound = later(LegalM, m => m.NotFound), Privacy = later(LegalM, m => m.Privacy), Refunds = later(LegalM, m => m.Refunds), Terms = later(LegalM, m => m.Terms);
 const Login = later(AuthM, m => m.Login), SpaceLogin = later(AuthM, m => m.SpaceLogin), Signup = later(AuthM, m => m.Signup);
 const ChildSafety = later(PlayM, m => m.ChildSafety), DeleteAccount = later(PlayM, m => m.DeleteAccount), Licences = later(PlayM, m => m.Licences);
 const Download = later(() => import('./pages/Download'), m => m.Download);
@@ -83,7 +84,7 @@ export function AppRoutes() {
         <Route path="signup" element={<S><Hideable page="signup"><Signup /></Hideable></S>} />
         <Route path="in" element={<S><Hideable page="in"><StatesIndex /></Hideable></S>} />
         <Route path="in/:slug" element={<S><Hideable page="in"><StatePage /></Hideable></S>} />
-        <Route path="*" element={<S><NotFound /></S>} />
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   );
