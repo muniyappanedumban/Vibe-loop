@@ -159,6 +159,7 @@ def test_nothing_else_makes_a_file_public():
         for line in p.read_text().splitlines():
             if re.search(r"\b\w+\.public\s*=\s*True|MediaFile\(.*public=True", line.split("#")[0]) and "storage.url" not in line: found.add((p.name, line.split("#")[0].strip()[:40]))
     assert {(f, l) for f, l in found if not l.startswith("mf.public = True") or f != "media_publish.py"} == {("render.py", 'mf = M.MediaFile(id=mid, owner_id=owner,'),
+        ("more_parts.py", "db.merge(M.MediaUse(media_id=mf.id, plac"),      # where somebody waits for a lift: a checked photo never used before; only the two people of that lift open it, asked at every opening (media_scope "lift_spot"), deleted when the lift is over
         ("mobility.py", "f = own_photo(db, u, x); db.merge(M.Medi")}      # a rental's record photo, never used before (lift_parcels._own): only its two sides open it, asked at every opening (media_scope "rental_record")
 
 
