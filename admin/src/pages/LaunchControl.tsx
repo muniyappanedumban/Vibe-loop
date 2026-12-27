@@ -7,7 +7,7 @@ import { ask } from '../Ask';
 import { api, downloadCsv, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { BulkPanel } from './BulkPanel';
-import { LAUNCH_TABS, LAUNCH_WORD, MARKS, pickLaunch, proofProblem, type LaunchRow } from '../launch';
+import { firstWords, LAUNCH_TABS, LAUNCH_WORD, MARKS, pickLaunch, proofProblem, type LaunchRow } from '../launch';
 
 type Page = { items: LaunchRow[]; counts: Record<string, number>; marks: Record<string, number>; last: { at: number; by: string; reason: string; n: number } | null };
 type OnReply = { on?: { id: string; name: string; why?: string }[]; left?: number };
@@ -48,9 +48,9 @@ export function LaunchControl() {
       <button className="btn sm ghost" disabled={busy} onClick={() => run(async () => { return await downloadCsv('/admin/launch/report.csv', 'completion-report.csv') === 'later' ? 'The file is being made. It comes in a moment.' : null; })}>Download the report</button></div>
     <input className="mt" aria-label="Find a feature" placeholder="Find a feature" value={find} onChange={e => setFind(e.target.value)} />
     <div className="mt">{list.slice(0, more).map(r => { const [w, tone] = LAUNCH_WORD[r.state]; return <div key={r.id} style={{ padding: '10px 0', borderTop: '1px solid var(--line)' }}>
-      <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div style={{ minWidth: 0, flex: '1 1 240px' }}><strong>{r.name}</strong><div className="small muted">{r.state === 'on' ? r.line : r.why}{r.at && r.by ? ` · ${r.by}, ${day(r.at)}` : ''}</div></div>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div style={{ minWidth: 0, flex: '1 1 240px' }}><strong>{r.name}</strong><div className="small muted">{r.state === 'on' ? r.line : r.why}{r.at && r.by ? ` · ${r.by}, ${day(r.at)}` : ''}</div>{r.built ? <div className="small muted">Builders: {r.built}</div> : null}</div>
         <Pill tone={tone as never}>{w}</Pill>
-        <button className="btn sm ghost" disabled={busy} onClick={() => setEdit(edit?.id === r.id ? null : { id: r.id, state: r.proof ? 'ready' : 'needs', words: r.proof ?? '', reason: '', mark: r.mark === 'pending' ? '' : r.mark })} aria-label={`Record a test: ${r.name}`}>Record</button>
+        <button className="btn sm ghost" disabled={busy} onClick={() => setEdit(edit?.id === r.id ? null : { id: r.id, state: r.proof ? 'ready' : 'needs', words: firstWords(r), reason: '', mark: r.mark === 'pending' ? '' : r.mark })} aria-label={`Record a test: ${r.name}`}>Record</button>
         <a className="btn sm ghost" href="#/switchdesk" aria-label={`Switch desk: ${r.name}`} title={r.id}>Switch</a></div>
       {edit?.id === r.id ? <div className="mt"><select aria-label="State" value={edit.state} onChange={e => setEdit({ ...edit, state: e.target.value })}>
           <option value="ready">Ready: tested</option><option value="needs">Needs something</option><option value="no">Not yet</option><option value="clear">Remove the record</option></select>

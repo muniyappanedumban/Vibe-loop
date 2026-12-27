@@ -8,9 +8,14 @@ It extends the feature centre: the same features, names and switches, the same g
   POST /admin/launch/on              {reason, dryRun, keys?}: turns on what is Ready, and only that
   POST /admin/launch/undo            {reason}: turns off what the last run turned on, where nobody changed it since
 
+What the builders can show for a feature (which tests name it, seen on a screen or not tried yet) stands in data/launch_proofs/<session>.json and is
+shown beside it. It is only told: the mark and Ready still come from a person who recorded a test.
+
 Ready is never a guess: without a recorded proof a feature says "No test recorded yet". Money, ads, what guards people, unlicensed and unbuilt
 parts are never part of the button, whatever is recorded: each is switched on alone, on its own page, with its own guards."""
-import copy, re
+import copy, json, re
+from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
@@ -63,6 +68,18 @@ def alone(key: str, seen: tuple = (), money: set | None = None) -> str | None:
         if n not in seen and (w := alone(n, (*seen, key), money)): return f"Works only with {FC.about(n)['name']}. {w}"
     return None
 
+BUILT = Path(__file__).parent / "data" / "launch_proofs"
+
+@lru_cache(maxsize=1)
+def built() -> dict[str, str]:
+    """switch -> what its builders can show, in words. One file per session: {switch: {"server": [test files], "app": [test files], "seen": "where and when"}}; what isn't there is said."""
+    out = {}
+    for f in sorted(BUILT.glob("*.json")):
+        for k, v in json.loads(f.read_text()).items():
+            t = [*v.get("server", []), *v.get("app", [])]
+            out[k] = f"{'Tests: ' + ', '.join(t) if t else 'No test names it'}. On a screen: {v.get('seen') or 'not tried yet'}."
+    return out
+
 def rows(db: Session) -> list[dict]:
     from .config_resolver import resolve
     from .settings_guard import money_switches
@@ -75,7 +92,7 @@ def rows(db: Session) -> list[dict]:
         if k in out: return out[k]
         a = FC.about(k); p = proof.get(k) if isinstance(proof.get(k), dict) else {}; why = alone(k, money=money)
         r = {"id": k, "name": a["name"], "line": a["purpose"], "module": FC.side(k) or "core", "proof": p.get("words") if p.get("state") == "ready" else None, "by": p.get("by"), "at": p.get("at"), "alone": bool(why),
-             "mark": p["mark"] if p.get("state") == "ready" and p.get("mark") in MARKS else "pending"}
+             "mark": p["mark"] if p.get("state") == "ready" and p.get("mark") in MARKS else "pending", "built": built().get(k)}
         if is_on(k): s, w = "on", "On"
         elif a.get("notReady"): s, w = "no", "Not built yet, or no screen uses it"
         elif k in holds: s, w = "no", "Held by staff"
@@ -103,9 +120,9 @@ def report_file(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from datetime import datetime
     from fastapi import Response
     from .connect import IST
-    f = io.StringIO(); w = csv.writer(f); w.writerow(["Feature", "Switch", "Part", "Mark", "Now", "Proof, or what is missing", "By", "Date"])
+    f = io.StringIO(); w = csv.writer(f); w.writerow(["Feature", "Switch", "Part", "Mark", "Now", "Proof, or what is missing", "By", "Date", "What the builders can show"])
     cell = lambda x: f"'{x}" if str(x)[:1] in ("=", "+", "-", "@", "\t") else x  # noqa: E731  a word is never read as a formula
-    for r in rows(db): w.writerow([cell(x) for x in (r["name"], r["id"], r["module"], MARKS[r["mark"]], r["state"], r["proof"] or r["why"], r["by"] or "", datetime.fromtimestamp(r["at"] / 1000, IST).strftime("%Y-%m-%d %H:%M") if r["at"] else "")])
+    for r in rows(db): w.writerow([cell(x) for x in (r["name"], r["id"], r["module"], MARKS[r["mark"]], r["state"], r["proof"] or r["why"], r["by"] or "", datetime.fromtimestamp(r["at"] / 1000, IST).strftime("%Y-%m-%d %H:%M") if r["at"] else "", r["built"] or "")])
     audit(db, a.handle, "launch.report", "completion report as a file"); db.commit()
     return Response("\ufeff" + f.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="completion-report.csv"', "Cache-Control": "no-store"})
 
