@@ -5,7 +5,7 @@
 import { Appearance, Platform, DevSettings } from 'react-native';
 import { cleanFont, fontStyle, type FontId } from './fonts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { C, R, T, S, SCALE as SPACE_SCALE, SIZE_SCALE, sp } from './tokens';
+import { TEXT_MIN, C, R, T, S, SCALE as SPACE_SCALE, SIZE_SCALE, sp } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair, densityFactor, type Density } from './appearanceRules';
 import { CC } from '../chat/theme';
 import { isDeep, tones } from './ownTones';
@@ -195,8 +195,8 @@ export const appTextScale = () => SCALE[a11y.text] ?? 1;
 
 export function applyA11y(a: A11y = a11y) {
   const small = slim && a.text === 'm'; const f = small ? SLIM.text : SCALE[a.text] ?? 1; wearDensity(a.density);
-  (globalThis as any).__fz = f === 1 ? undefined : (n: number, limit: number) => (small ? (n < 13 || n > limit ? n : Math.round(n * f * 2) / 2) : n <= limit ? Math.round(n * f) : n);   // sizes written inline (scripts/babel-text-size.js)
-  if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; if (small && t.fontSize < 13) continue; t.fontSize = Math.round(t.fontSize * f); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
+  (globalThis as any).__fz = f === 1 ? undefined : (n: number, limit: number) => (small ? (n < 13 || n > limit ? n : Math.round(n * f * 2) / 2) : n <= limit ? Math.max(Math.min(n, TEXT_MIN), Math.round(n * f)) : n);   // never under the smallest readable size; sizes written inline (scripts/babel-text-size.js)
+  if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; if (small && t.fontSize < 13) continue; t.fontSize = Math.max(TEXT_MIN, Math.round(t.fontSize * f)); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
   (globalThis as any).__iconStroke = a.icons === 'thin' ? 1.4 : a.icons === 'bold' ? 2.6 : undefined;
   if (a.corners === 'square') Object.assign(R, { sm: 4, md: 6, lg: 8 });
   if (a.reading) { const b = T.body as any; b.lineHeight = Math.round((b.lineHeight || b.fontSize * 1.4) * 1.25); b.letterSpacing = 0.2; }   // reading look: roomier lines for long text

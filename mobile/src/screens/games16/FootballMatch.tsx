@@ -42,7 +42,7 @@ function Figure({ s, i, w, name }: { s: FM; i: number; w: number; name?: string 
       <SText x={0} y={k * 0.25} fill="#FFFFFF" fontSize={k * 1.05} fontWeight="800" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{(i % 5) + 1}</SText>
       <Circle cx={0} cy={-k * 1.55} r={k * 0.62} fill={SKIN[(i * 3) % 5]} /><Path d={`M${-k * 0.63},${-k * 1.6} a${k * 0.63},${k * 0.63} 0 0 1 ${k * 1.26},0 q${-k * 0.63},${-k * 0.35} ${-k * 1.26},0`} fill={HAIR[i % 3]} />
     </G>
-    {name ? <SText x={0} y={-k * 2.6} fill="#FFFFFF" fontSize={9} fontWeight="700" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{name}</SText> : null}
+    {name ? <SText x={0} y={-k * 2.6} fill="#FFFFFF" fontSize={11} fontWeight="700" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{name}</SText> : null}
   </G>;
 }
 

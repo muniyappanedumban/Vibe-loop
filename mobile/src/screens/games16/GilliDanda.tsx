@@ -65,7 +65,7 @@ export function GameGilliDanda() {
         <Path d={`M0,${ground - 30} q${W * 0.2},-30 ${W * 0.4},-6 t${W * 0.6},-10 v40 h-${W} z`} fill="#C9A26B" opacity={0.6} />
         {[0.15, 0.55, 0.85].map((f, i) => <G key={i}><Rect x={W * f} y={ground - 46} width={6} height={20} fill="#6B4A2B" /><Circle cx={W * f + 3} cy={ground - 52} r={16} fill="#4E8B3A" /></G>)}
         <Rect y={ground} width={W} height={H - ground} fill="url(#gr)" />
-        {[10, 20, 30, 40, 50].map(d => <G key={d}><Line x1={gx(d)} y1={ground + 2} x2={gx(d)} y2={ground + 8} stroke="#fff" strokeWidth={1} opacity={0.7} /><SText fontFamily={svgFace() ?? 'sans-serif'} x={gx(d) - 6} y={ground + 20} fontSize={9} fill="#fff">{d}m</SText></G>)}
+        {[10, 20, 30, 40, 50].map(d => <G key={d}><Line x1={gx(d)} y1={ground + 2} x2={gx(d)} y2={ground + 8} stroke="#fff" strokeWidth={1} opacity={0.7} /><SText fontFamily={svgFace() ?? 'sans-serif'} x={gx(d) - 6} y={ground + 20} fontSize={11} fill="#fff">{d}m</SText></G>)}
         <Ellipse cx={gx(0)} cy={ground + 2} rx={8} ry={2.5} fill="#5A3A1E" />
         <Person x={gx(0) - 6} y={ground} s={1.4} shirt={m.turn ? '#E5484D' : '#3E63DD'} bat={phase === 'swing' ? -0.4 - v * 1.6 : phase === 'fly' ? 0.6 : -0.3} />
         {FIELDERS.map((f, i) => { const runTo = fly && fly.h.why === 'caught' && fly.h.catcher === i ? f + (fly.h.range - f) * Math.min(1, phase === 'fly' ? t / 1000 / fly.h.flight : 1) : f;   // the catcher runs under it

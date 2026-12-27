@@ -20,7 +20,7 @@ function InviteGift({ g, busy, onShow }: { g: Gift; busy: boolean; onShow: (v: b
     <Text style={T.h3}>{g.got ? $t(K + 'gift_thanks', "Thank you for bringing friends") : $t(K + 'gift', "A thank-you for bringing friends")}</Text>
     {g.got ? <Row icon="user" title={$t(K + 'ring', "Ring around your photo")} sub={$t(K + 'ring_sub', "People see it on your profile")} right={<Toggle value={g.show} onChange={v => { if (!busy) onShow(v); }} label={$t(K + 'ring', "Ring around your photo")} />} />
       : <><Text style={[T.body, { marginTop: S.xs }]}>{(left === 1 ? $t(K + 'gift_one', "{n} joined, 1 more for the gift") : $t(K + 'gift_left', "{n} joined, {m} more for the gift")).replace('{n}', String(g.friends)).replace('{m}', String(left))}</Text>
-        <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: g.need, now: g.friends }} style={{ height: 8, borderRadius: 4, backgroundColor: C.line, marginVertical: S.sm, overflow: 'hidden' }}><View style={{ width: `${Math.round((g.friends / g.need) * 100)}%`, height: 8, backgroundColor: C.violet }} /></View>
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={$t(K + 'gift', "A thank-you for bringing friends")} accessibilityValue={{ min: 0, max: g.need, now: g.friends }} style={{ height: 8, borderRadius: 4, backgroundColor: C.line, marginVertical: S.sm, overflow: 'hidden' }}><View style={{ width: `${Math.round((g.friends / g.need) * 100)}%`, height: 8, backgroundColor: C.violet }} /></View>
         <Text style={T.small}>{$t(K + 'gift_sub', "The gift is a ring around your profile photo. It isn't money. A friend counts after using LoopVib on {d} days, counted once a day.").replace('{d}', String(g.days))}</Text></>}
   </Card>;
 }

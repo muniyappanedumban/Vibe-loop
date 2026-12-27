@@ -256,7 +256,7 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
         {target ? <Circle cx={size / 2 + r * Math.cos(2 * Math.PI * target / 100)} cy={size / 2 + r * Math.sin(2 * Math.PI * target / 100)} r={stroke / 2.6} fill={dark && skylineOn() ? C.violet : C.lime} /> : null}
       </Svg>
       <Text style={{ fontSize: size * 0.27, fontWeight: '700', color: dark ? '#fff' : C.ink, letterSpacing: -1 }}>{score === null ? '—' : score}</Text>
-      <Text style={{ fontSize: Math.max(9, size * 0.08), fontWeight: '700', color: dark ? '#fff' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
+      <Text style={{ fontSize: Math.max(11, size * 0.08), fontWeight: '700', color: dark ? '#fff' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
     </View>
   );
 }
@@ -510,7 +510,7 @@ const st = liveSheet(() => StyleSheet.create({
   lone: { paddingVertical: vsp(6) },   // one row brings its own space above and below
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg + 2, borderWidth: 1, borderColor: C.line, ...(shadow as object) },
   chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: vsp(16), minWidth: 44, maxWidth: '100%', height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(3) },
+  badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, minHeight: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(3) },
   notReady: { flexDirection: 'row', gap: 10, padding: vsp(14), borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.amber, marginVertical: S.sm },
   input: { height: tall(52), borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: vsp(16), fontSize: vfs(15), color: C.ink, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12), minHeight: 44 },
