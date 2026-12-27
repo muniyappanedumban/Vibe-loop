@@ -59,14 +59,19 @@ def _play(db: Session, g: M.GameSession, uid: str, i) -> list[int]:
     nobody changed it meanwhile); the database gets it every few seconds and at once for a goal, a half or the end (football_ref: `save`). Redis lost the
     match: it goes on from the database. Redis doesn't answer: the match waits, it never goes on in two places. Without REDIS_URL: the database, every time."""
     from .cache import cache
+    from .server_bridge import bridge
     R = G.REFEREES[g.game]; now = M.now_ms
+    newer = lambda raw, st: json.loads(raw) if raw and json.loads(raw)["ref"]["n"] >= st["ref"]["n"] else st      # noqa: E731
     try:
-        if not cache.url:
-            g = _locked(db, g.id); st, see = R.play(g.state, uid, i, now()); _save(db, g, st); return see
+        if not cache.url or bridge.active():      # several servers, each with its own Redis: only the database is one copy. What our Redis knew better goes on from there
+            g = _locked(db, g.id)
+            try: raw = cache._redis().get("vl:gm:" + g.id) if cache.url else None
+            except Exception: raw = None
+            st, see = R.play(newer(raw, g.state), uid, i, now()); _save(db, g, st); return see
         for _ in range(10):
             try: raw = cache._redis().get("vl:gm:" + g.id)
             except Exception: raise HTTPException(503, "The match waits for a moment")
-            was = json.loads(raw) if raw else g.state; st, see = R.play(was, uid, i, now())
+            was = newer(raw, g.state); st, see = R.play(was, uid, i, now())
             try: mine = cache._redis().eval(_CAS, 1, "vl:gm:" + g.id, raw or "", json.dumps(st))
             except Exception: raise HTTPException(503, "The match waits for a moment")
             if mine: break
@@ -75,6 +80,21 @@ def _play(db: Session, g: M.GameSession, uid: str, i) -> list[int]:
     except G._GR.Illegal as e: raise HTTPException(422, str(e))
     if st.get("result") or st["ref"]["save"] != was["ref"]["save"]: _save(db, _locked(db, g.id), st)
     return see
+
+
+def to_database() -> int:
+    """Another server has appeared (server_bridge): the matches that run in this server's Redis are written down, so that it goes on from the same moment."""
+    from .cache import cache
+    from .db import SessionLocal
+    if not cache.url: return 0
+    n = 0
+    for k in cache._redis().scan_iter("vl:gm:*", count=500):
+        raw = cache._redis().get(k)
+        if not raw: continue
+        with SessionLocal() as db:
+            try: _save(db, _locked(db, k.decode()[6:]), json.loads(raw)); n += 1
+            except HTTPException: db.rollback()      # over already
+    return n
 
 
 def _locked(db: Session, gid: str) -> M.GameSession:
