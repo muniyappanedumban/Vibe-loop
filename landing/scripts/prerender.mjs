@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node
 import { execSync } from 'node:child_process';
 import { loadEnv } from 'vite';
 import { ROUTES } from './routes.mjs';
+import { lastChanged } from './lastmod.mjs';
 
 const mode = process.env.MODE || 'production';
 const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
@@ -50,7 +51,7 @@ const priority = p => p === '/' ? '1.0' : ['/features', '/products', '/about'].i
 const changefreq = p => (['/privacy', '/terms', '/house-rules', '/grievance', '/cookies', '/refund', '/shipping', '/licences'].includes(p) ? 'yearly' : p === '/' ? 'weekly' : 'monthly');
 const today = new Date().toISOString().slice(0, 10);
 if (SITE) {
-  const urls = ROUTES.filter(r => r.index).map(r => `  <url><loc>${SITE}${r.path}</loc><lastmod>${today}</lastmod><changefreq>${changefreq(r.path)}</changefreq><priority>${priority(r.path)}</priority></url>`).join('\n');
+  const urls = ROUTES.filter(r => r.index).map(r => `  <url><loc>${SITE}${r.path}</loc><lastmod>${lastChanged(r.path, today)}</lastmod><changefreq>${changefreq(r.path)}</changefreq><priority>${priority(r.path)}</priority></url>`).join('\n');
   writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 } else if (existsSync('dist/sitemap.xml')) rmSync('dist/sitemap.xml');
 
