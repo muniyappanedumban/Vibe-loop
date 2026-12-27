@@ -116,6 +116,7 @@ RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill
            ("/admin/loop-sessions/", "sid", lambda: (__import__("app.loop_sessions", fromlist=["LoopSession"]).LoopSession, "host_id")),
            ("/admin/loop-posts/", "pid", lambda: (__import__("app.loop_posts", fromlist=["LoopPost"]).LoopPost, "owner_id")),
            ("/admin/hiring/jobs/", "jid", lambda: (__import__("app.models_hiring", fromlist=["Job"]).Job, "poster_id")),
+           ("/admin/agency-links/", "cid", lambda: (M.User, "id")),      # an agency link: the creator whose account it is
            ("/admin/briefs/", "bid", lambda: (__import__("app.marketplace", fromlist=["Brief"]).Brief, "owner_id")),
            ("/admin/appeals/", "aid", lambda: (M.Appeal, "user_id")), ("/admin/privacy/", "rid", lambda: (M.PrivacyRequest, "user_id")))
 SETTINGS_KV = ("flag", "kill", "settings", "emoji", "feature", "reserved")      # no people in these (the ones PUT /admin/kv takes)
