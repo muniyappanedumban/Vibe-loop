@@ -108,13 +108,18 @@ def _send(cid: str, mid: str, kind: str) -> None:
         c, m = db.get(M.Conv, cid), db.get(M.ChatMsg, mid)
         if c and m and not m.deleted: publish_msg(db, c, m, kind)
 
+def _pair(db: Session, a: str, b: str) -> M.Conv | None:
+    from .routes_chat import pair_key
+    if c := db.scalar(select(M.Conv).where(M.Conv.pair_key == pair_key(a, b))): return c
+    return next((c for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.Conv.members.contains([a, b]))) if sorted(c.members) == sorted([a, b])), None)      # noqa: E712  older chats have no key (routes_chat.open_dm)
+
 def on_move(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, frm: str, to: str) -> None:
     """shop_orders.ON_MOVE, in the same transaction: the card comes with the order, then only its steps move."""
-    from .routes_chat import add_message, pair_key
+    from .routes_chat import add_message
     m = db.get(M.ChatMsg, card_id(p.id))
     if m: after_commit(db, _send, m.conv_id, m.id, "message.updated"); return
     if to != "placed" or o.way != "loopvib": return
-    s, b = db.get(S.ShopStore, p.store_id), db.get(M.User, o.buyer_id); c = db.scalar(select(M.Conv).where(M.Conv.pair_key == pair_key(b.id, s.owner_id))) if s and b else None; x = room(db, c, b) if c else None
+    s, b = db.get(S.ShopStore, p.store_id), db.get(M.User, o.buyer_id); c = _pair(db, b.id, s.owner_id) if s and b else None; x = room(db, c, b) if c else None
     if not x or x[0].id != s.id: return
     m = add_message(db, c, b, "text", f"Order {o.number}: {s.name}"[:120], id=card_id(p.id), ref={"type": "shop", "k": "order", "by": b.id, "store": s.id, "part": p.id, "silent": True})      # silent: the store has its own notice of a new order
     after_commit(db, _send, c.id, m.id, "message.new")
