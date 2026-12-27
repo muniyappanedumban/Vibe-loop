@@ -26,7 +26,7 @@
   "chatSendFx": {"server": ["test_chat_moods.py"], "seen": ""},
   "consentHistory": {"server": ["test_ux_lane2.py"], "seen": ""},
   "creatorHeart": {"server": ["test_r72_server_halves.py"], "app": ["creatorHeart.test.ts"], "seen": ""},
-  "creatorHubCards": {"seen": ""},
+  "creatorHubCards": {"app": ["doorsStudio.test.ts"], "seen": ""},
   "credits": {"server": ["test_jobs_credits_http.py", "test_pay_words.py"], "app": ["paySay.test.ts"], "seen": ""},
   "effectsEngine": {"server": ["test_effects_engine.py"], "app": ["effects.test.ts"], "seen": ""},
   "familyShield": {"server": ["test_shield_winback_visits.py"], "seen": ""},
