@@ -42,3 +42,14 @@ test('a lens outside the first thirty gets its own drawing in both rows, never t
   assert.match(l, /lensTiles\(list\)/); assert.match(l, /const n = tiles\?\.at\[item\.id\] \?\? -1/); assert.ok(!/LENS30/.test(s + l), 'neither row counts in the first thirty');
   assert.match(l, /jumps\.map\(j => \{ const on = j\.key === \(cur\.family \?\? 'thirty'\)/); assert.match(l, /onLayout=\{\(\) => toCur\(false\)\}/, 'the lens in use is brought to the middle once the row has a width'); assert.match(l, /\$t\(K \+ 'g_tint', 'Colour'\)/, 'not the camera\'s own word for its filters'); assert.match(l, /setId\(list\[j\.at\]\.id\)/); assert.match(l, /accessibilityRole="tab" accessibilityState=\{\{ selected: on \}\} accessibilityLabel=\{name\}/);
 });
+// Fault sent on from a web copy (27 Dec): without a camera, "Words" must still open the text box. Tried six ways in a browser without a camera and it did; these pin why.
+test('Words opens the text box whether or not there is a camera', () => {
+  const base = { on: true, closed: false, media: 0, all: false, handed: false, text: false };
+  for (const ready of [true, false]) assert.equal(snapView({ ...base, mode: 'thought', words: false, ready }), 'page');      // a post in words: the page with its box, before the draft was even asked for
+  assert.equal(snapView({ ...base, mode: 'story', words: true, ready: true }), 'picture');                                     // a story in words: the picture page with "Add words"
+  const s = readFileSync('src/components/SnapCamera.tsx', 'utf8'), st = readFileSync('src/screens/Studio.tsx', 'utf8');
+  const rail = s.indexOf('{ok ? <><Text accessibilityLiveRegion="polite"'), railEnd = s.indexOf('</View></> : null}', rail), tabs = s.indexOf('(modes ?? snapModes(');
+  assert.ok(rail > 0 && railEnd > rail && tabs > railEnd, 'the row of ways is outside the part that needs a camera');
+  assert.match(s, /onPress=\{\(\) => onMode\(m\)\} accessibilityRole="tab"/); assert.ok(!/disabled=\{!ok\}[^>]*accessibilityRole="tab"/.test(s));
+  assert.match(st, /if \(m === 'words'\) \{ if \(mode === 'story'\) setSnapWords\(true\); else setMode\('thought'\); return; \}/);
+});
