@@ -8,7 +8,7 @@ import { Btn, Card, Choices, Field, ToggleRow } from './UI';
 import { LevelBar } from './LevelBar';
 import { mediaUri } from './AudioPlayer';
 import { StudioPlayer } from './StudioPlayer';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, LANG_NAMES } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import * as E from '../lib/studioEdit';
@@ -60,9 +60,9 @@ export function StudioFollow({ c, open, tapping, onTapping, set }: { c: E.Clip; 
 }
 
 export type CutSound = 'pop' | 'whoosh' | 'ding';
-export type Finish = { fps: number; sound: number; format: string; cutSound?: CutSound | null; endCard?: { name: string; line: string } | null; shapes?: E.Shape[] };
-/** The three finishing parts of the render body (studio_finish, each its own switch); sent only when chosen. */
-export const finishParts = (v: Finish) => ({ ...(v.cutSound ? { cutSound: v.cutSound } : {}), ...(v.endCard ? { endCard: v.endCard } : {}), ...(v.shapes?.length ? { shapes: v.shapes } : {}) });
+export type Finish = { fps: number; sound: number; format: string; cutSound?: CutSound | null; endCard?: { name: string; line: string } | null; shapes?: E.Shape[]; langs?: string[] };
+/** The finishing parts of the render body (studio_finish, each its own switch); sent only when chosen. */
+export const finishParts = (v: Finish) => ({ ...(v.cutSound ? { cutSound: v.cutSound } : {}), ...(v.endCard ? { endCard: v.endCard } : {}), ...(v.shapes?.length ? { shapes: v.shapes } : {}), ...(v.langs?.length ? { langs: v.langs.slice(0, LANGS_MOST) } : {}) });
 export const FINISH: Finish = { fps: 30, sound: 192, format: 'mp4' };
 /** Cover, pictures a second, sound and file kind, on the page where the film is made. */
 export function StudioFinish({ p, edit, lim, v, onChange, show, onBusy }: { p: E.Project; edit: Edit; lim: { formats?: string[]; fps?: number[]; sounds?: number[] }; v: Finish; onChange: (v: Finish) => void; show: (m: string, k?: any) => void; onBusy: (b: boolean) => void }) {
@@ -79,13 +79,14 @@ export function StudioFinish({ p, edit, lim, v, onChange, show, onBusy }: { p: E
     <FinishMore p={p} v={v} onChange={onChange} /></Card>;
 }
 
+export const LANGS_MOST = 6;
 const SHAPES: { key: E.Shape; label: () => string }[] = [{ key: '9:16', label: () => w('tall', 'Tall 9:16') }, { key: '4:5', label: () => w('feed', 'Feed 4:5') }, { key: '1:1', label: () => w('square', 'Square 1:1') }, { key: '16:9', label: () => w('wide', 'Wide 16:9') }];
 /** Finishing parts (owner 28 Dec; studio_finish, OFF): a sound on every cut, a closing card, the other shapes in one go. Each shows only with its switch. */
 export function FinishMore({ p, v, onChange }: { p: E.Project; v: Finish; onChange: (v: Finish) => void }) {
   const f = useConfig(x => x.cfg.features as any); const part = useParts();      // each part: its own switch, and not hidden by the person or by staff (studioTools.project.parts)
-  const cuts = f.studioCutSounds === true && part('cutSounds'), card = f.studioEndCard === true && part('endCard'), all = f.studioAllShapes === true && part('allShapes');
-  if (!cuts && !card && !all) return null;
-  const sound = v.cutSound ?? 'none'; const chosen = v.shapes ?? [];
+  const cuts = f.studioCutSounds === true && part('cutSounds'), card = f.studioEndCard === true && part('endCard'), all = f.studioAllShapes === true && part('allShapes'), tongues = f.studioAllLangs === true && part('allLangs');
+  if (!cuts && !card && !all && !tongues) return null;
+  const sound = v.cutSound ?? 'none'; const chosen = v.shapes ?? []; const said = v.langs ?? [];
   return <>
     {cuts ? <><Text style={[T.h3, { marginTop: 14, marginBottom: 6 }]}>{w('cut_sound', 'Sound on every cut')}</Text><Choices<'none' | CutSound> options={[{ key: 'none', label: w('cs_none', 'None') }, { key: 'pop', label: w('cs_pop', 'Pop') }, { key: 'whoosh', label: w('cs_whoosh', 'Whoosh') }, { key: 'ding', label: w('cs_ding', 'Ding') }]} value={sound} onChange={k => onChange({ ...v, cutSound: k === 'none' ? null : k })} />
       <Text style={[T.small, { marginTop: 8 }]}>{p.clips.length < 2 ? w('cs_one', 'With one clip there is no cut to sound.') : w('cs_sub', 'A short sound of our own at each cut, made for this film.')}</Text></> : null}
@@ -96,6 +97,9 @@ export function FinishMore({ p, v, onChange }: { p: E.Project; v: Finish; onChan
     {all ? <><Text style={[T.h3, { marginTop: 14, marginBottom: 6 }]}>{w('all_shapes', 'Also make it in')}</Text>
       {SHAPES.filter(s => s.key !== p.shape).map(s => <ToggleRow key={s.key} label={s.label()} value={chosen.includes(s.key)} onChange={on => onChange({ ...v, shapes: on ? [...chosen, s.key] : chosen.filter(x => x !== s.key) })} />)}
       <Text style={[T.small, { marginTop: 8 }]}>{w('as_sub', 'One film for each shape, made one after the other. Each counts as a film of the day.')}</Text></> : null}
+    {tongues ? <><Text style={[T.h3, { marginTop: 14, marginBottom: 6 }]}>{w('all_langs', 'Also make it in these languages')}</Text>
+      {Object.entries(LANG_NAMES).map(([k, name]) => <ToggleRow key={k} label={name} value={said.includes(k)} onChange={on => onChange({ ...v, langs: on ? [...said, k].slice(0, LANGS_MOST) : said.filter(x => x !== k) })} />)}
+      <Text style={[T.small, { marginTop: 8 }]}>{said.length >= LANGS_MOST ? w('al_full', 'Up to six languages in one go.') : w('al_sub', 'The captions are translated into each language. Where a voice for the language is here and Words to voice is on, they are read aloud too; else the voice stays as filmed. Each counts as a film of the day.')}</Text></> : null}
   </>;
 }
 

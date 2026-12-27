@@ -2,15 +2,18 @@
   studioCutSounds  a short own sound (pop, whoosh or ding) on every cut of the film, made by the engine itself, no file needed.
   studioEndCard    a closing card of three seconds: the person's name, one line of their own and the LoopVib mark.
   studioAllShapes  one film made in the other shapes too (9:16, 4:5, 1:1, 16:9) in one go: one job for each shape.
+  studioAllLangs   the same film in other languages in one go (up to six): one job for each language; its captions are translated by our own
+                   translation place, and when a voice for that language is installed and Words to voice is on for the person, the translated
+                   captions are read aloud in place of the recorded voice. Else the voice stays as filmed and the film says so in its checks.
 The editor sends the wishes with /studio/projects/{id}/render (studio_project.RenderIn); the worker (studio_render.run) draws and mixes them."""
 from pydantic import BaseModel, Field
 from .config_resolver import BASE
 from .feature_registry import META
 
-SW = ("studioCutSounds", "studioEndCard", "studioAllShapes")
+SW = ("studioCutSounds", "studioEndCard", "studioAllShapes", "studioAllLangs")
 for _k in SW: BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop7", "low", [])
 SOUNDS = ("pop", "whoosh", "ding"); CARD_SEC = 3.0; CARD_URL = "/media/endcard.png"      # the card is drawn into the job's own folder; the url only names it inside the project
-SHAPES = ("9:16", "16:9", "1:1", "4:5")
+SHAPES = ("9:16", "16:9", "1:1", "4:5"); LANGS_MOST = 6; SAID_URL = "/media/said-{lang}-{n}.wav"      # a read-aloud caption lives in the job's own folder; the url only names it inside the copy
 
 
 class EndCardIn(BaseModel):
@@ -25,7 +28,52 @@ def wanted(db, u, b) -> dict:
     if b.cutSound in SOUNDS and pt["cutSounds"] and feature(db, u, "studioCutSounds") is True: out["cutSound"] = b.cutSound
     if b.endCard is not None and pt["endCard"] and feature(db, u, "studioEndCard") is True: out["endCard"] = {"name": b.endCard.name.strip()[:40], "line": b.endCard.line.strip()[:80]}
     if b.shapes and pt["allShapes"] and feature(db, u, "studioAllShapes") is True: out["shapes"] = [s for s in dict.fromkeys(b.shapes) if s in SHAPES]
+    if b.langs and pt["allLangs"] and feature(db, u, "studioAllLangs") is True: out["langs"] = list(dict.fromkeys(b.langs))[:LANGS_MOST]
     return out
+
+
+def voice_ok(db, owner) -> tuple[bool, float]:
+    """Whether a language copy may be read aloud for this person (Words to voice on, their own AI not stopped), and the pause between sentences."""
+    from . import avatar_use as U
+    from .ai_stop import own_off
+    from .realtime import feature
+    gap = U.value(db, owner, "voiceGap")
+    return feature(db, owner, "studioVoice") is True and not own_off(owner), (35 if gap is None else gap) / 100
+
+
+def in_language(p, lang: str, voice: tuple[bool, float], tmp: str, held: dict, stop=lambda: None) -> tuple:
+    """A copy of the project in this language (studioAllLangs). Every caption is translated by our own translation place; word times and the
+    second line are dropped (they belong to the old words). With a voice for the language here and Words to voice on, each caption is read
+    aloud at its own time on a new voice track and the recorded voice tracks are left out; else the voice stays as filmed.
+    -> (project, what the checks say). Files are written into tmp and named in held, so the render finds them like any other file."""
+    import os, wave
+    from fastapi import HTTPException
+    from . import studio_voice as SV
+    from .local_ai import translate_text
+    from .studio_jobs import CantMake
+    from .studio_project import items
+    from .video_edit import Item, Track
+    p = p.model_copy(deep=True); caps = sorted(items(p, "captions"), key=lambda i: i.at)
+    for i in caps:
+        x = i.model_extra or {}
+        if not (text := " ".join(str(x.get("text") or "").split())): continue
+        stop()
+        try: said = translate_text(text, lang)["text"].strip()
+        except HTTPException as e: raise CantMake(f"{str(e.detail).rstrip('.')}.")
+        x["text"] = said[:300] or text; x.pop("alt", None); x.pop("words", None)
+    vid = SV.for_lang(lang) if voice[0] else None
+    if not vid or not any((i.model_extra or {}).get("text") for i in caps): return p, f"Captions in {lang}; the voice is as filmed"
+    rows = []
+    for n, i in enumerate(caps):
+        if not (text := (i.model_extra or {}).get("text")): continue
+        stop(); f = os.path.join(tmp, f"said-{n}.wav"); SV.voice_file([{"voice": vid, "text": text}], voice[1], f, stop)
+        with wave.open(f) as w: sec = w.getnframes() / w.getframerate()
+        url = SAID_URL.format(lang=lang, n=n); held[url] = f
+        rows.append(Item(id=f"said{n}", at=i.at, until=max(i.at + 0.1, min(i.at + sec, caps[n + 1].at if n + 1 < len(caps) else i.at + sec)), src=url))
+    for t in p.tracks:
+        if t.kind == "voice": t.hidden = True
+    p.tracks.append(Track(id="said", kind="voice", items=rows))
+    return p, f"Captions and voice in {lang}"
 
 
 def cut_sound_args(kind: str, out: str) -> list[str]:

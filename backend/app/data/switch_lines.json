@@ -6653,5 +6653,6 @@
     "line": "On a phone, while sharing, the screenshot the person just took is offered as the picture. Nothing is read until they press Ask."
   },
   "designToProfile": {"name": "A design as my profile picture or cover", "line": "In the Design maker, a square design can become the profile picture and a cover-size design the cover. Sent only when Save is tapped."},
-  "postFollowChip": {"name": "Follow on a post", "line": "A small Follow button beside the name on a post from somebody not followed yet. The same follow as on the profile page."}
+  "postFollowChip": {"name": "Follow on a post", "line": "A small Follow button beside the name on a post from somebody not followed yet. The same follow as on the profile page."},
+  "studioAllLangs": {"name": "Other languages at once", "line": "One Studio film made in up to six other languages in one go, one film for each: the captions are translated by our own translation place, and read aloud in that language when a voice for it is installed and Words to voice is on. Else the voice stays as filmed."}
 }

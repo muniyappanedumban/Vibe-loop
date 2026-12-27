@@ -30394,5 +30394,9 @@
   "app.screens.Studio.saved_offline_uploads": "Saved offline — uploads automatically when you reconnect",
   "app.screens.Studio.voice_story_live": "Voice story live for {h}h",
   "app.screens.Studio.trimmed_hook_caption": "Trimmed to a 15s hook with your caption",
-  "app.screens.Studio.trimmed_hook": "Trimmed to a 15s hook"
+  "app.screens.Studio.trimmed_hook": "Trimmed to a 15s hook",
+  "app.components.StudioExtras.all_langs": "Also make it in these languages",
+  "app.components.StudioExtras.al_full": "Up to six languages in one go.",
+  "app.components.StudioExtras.al_sub": "The captions are translated into each language. Where a voice for the language is here and Words to voice is on, they are read aloud too; else the voice stays as filmed. Each counts as a film of the day.",
+  "app.screens.StudioEditor.more_copies": "The other shapes and languages are being made after this one: {n} more. They appear under My films."
 }
