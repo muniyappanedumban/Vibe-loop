@@ -38,6 +38,19 @@ def test_the_other_shapes_are_their_own_jobs_and_the_wishes_travel_with_the_job(
     bad = make(client, riya, d, shapes=["3:4"]); assert bad.status_code == 422
 
 
+def test_a_person_or_staff_hides_a_part_and_the_wish_is_left_out_without_a_word(client, riya, admin, monkeypatch):
+    on(monkeypatch, *SFN.SW)
+    a = video(); d = save(client, riya, {"shape": "9:16", "clips": [{"url": a, "end": 2}, {"url": a, "end": 1}]}, "proj_fin4")
+    assert client.put("/studio/mine", headers=riya, json={"off": ["endCard", "allShapes"]}).status_code == 200      # the person, for themselves
+    j = make(client, riya, d, **WISH).json(); p = job_of(j["id"])["params"]
+    assert p["cutSound"] == "pop" and "endCard" not in p and "more" not in j
+    r = client.put("/admin/config/base", headers=admin, json={"studioTools": {"project": {"parts": {"cutSounds": False}}}}); assert r.status_code == 200, r.text      # staff, for everyone
+    assert client.post(f"/studio/jobs/{j['id']}/cancel", headers=riya).status_code == 200      # one video at a time: stop the first before the next
+    d2 = save(client, riya, {"shape": "9:16", "clips": [{"url": a, "end": 2}, {"url": a, "end": 1}]}, "proj_fin5")      # a new project: the queued job above would be answered again for the same wish
+    j = make(client, riya, d2, **WISH).json(); assert "cutSound" not in job_of(j["id"])["params"]
+    lim = client.get("/studio/limits", headers=riya).json(); assert lim["parts"]["cutSounds"] is False and lim["parts"]["endCard"] is False and lim["parts"]["allShapes"] is False
+
+
 def test_cut_sounds_lie_on_every_cut_but_the_first_and_the_card_is_drawn():
     p = SP.read({"v": 2, "shape": "9:16", "clips": [{"url": "/media/a1.mp4", "end": 2}, {"url": "/media/a1.mp4", "end": 1, "join": "fade"}, {"url": "/media/a1.mp4", "end": 1.5}]})
     starts, total = SP.starts_of(p); rows = SFN.cut_sounds(p, "/tmp/cut.wav")

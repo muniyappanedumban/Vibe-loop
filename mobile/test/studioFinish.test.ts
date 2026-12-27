@@ -6,7 +6,7 @@ const extras = readFileSync(new URL('../src/components/StudioExtras.tsx', import
 const editor = readFileSync(new URL('../src/screens/StudioEditor.tsx', import.meta.url), 'utf8');
 
 test('the three finishing parts each sit behind their own switch and are sent only when chosen', () => {
-  assert.match(extras, /const cuts = f\.studioCutSounds === true, card = f\.studioEndCard === true, all = f\.studioAllShapes === true;/);
+  assert.match(extras, /const cuts = f\.studioCutSounds === true && part\('cutSounds'\), card = f\.studioEndCard === true && part\('endCard'\), all = f\.studioAllShapes === true && part\('allShapes'\);/);
   assert.match(extras, /if \(!cuts && !card && !all\) return null;/);
   assert.match(extras, /export const finishParts = \(v: Finish\) => \(\{ \.\.\.\(v\.cutSound \? \{ cutSound: v\.cutSound \} : \{\}\), \.\.\.\(v\.endCard \? \{ endCard: v\.endCard \} : \{\}\), \.\.\.\(v\.shapes\?\.length \? \{ shapes: v\.shapes \} : \{\}\) \}\);/);
   assert.match(editor, /\.\.\.\(test \? \{\} : finishParts\(fin\)\)/);      // a quick small look never carries them

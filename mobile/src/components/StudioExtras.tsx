@@ -12,6 +12,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import * as E from '../lib/studioEdit';
+import { useParts } from './StudioSmart';
 import { unsafeParts } from '../lib/studioSafe';
 import { switchAngle, type Pair } from '../lib/studioAngles';
 import { call } from '../lib/api';
@@ -81,7 +82,8 @@ export function StudioFinish({ p, edit, lim, v, onChange, show, onBusy }: { p: E
 const SHAPES: { key: E.Shape; label: () => string }[] = [{ key: '9:16', label: () => w('tall', 'Tall 9:16') }, { key: '4:5', label: () => w('feed', 'Feed 4:5') }, { key: '1:1', label: () => w('square', 'Square 1:1') }, { key: '16:9', label: () => w('wide', 'Wide 16:9') }];
 /** Finishing parts (owner 28 Dec; studio_finish, OFF): a sound on every cut, a closing card, the other shapes in one go. Each shows only with its switch. */
 export function FinishMore({ p, v, onChange }: { p: E.Project; v: Finish; onChange: (v: Finish) => void }) {
-  const f = useConfig(x => x.cfg.features as any); const cuts = f.studioCutSounds === true, card = f.studioEndCard === true, all = f.studioAllShapes === true;
+  const f = useConfig(x => x.cfg.features as any); const part = useParts();      // each part: its own switch, and not hidden by the person or by staff (studioTools.project.parts)
+  const cuts = f.studioCutSounds === true && part('cutSounds'), card = f.studioEndCard === true && part('endCard'), all = f.studioAllShapes === true && part('allShapes');
   if (!cuts && !card && !all) return null;
   const sound = v.cutSound ?? 'none'; const chosen = v.shapes ?? [];
   return <>
