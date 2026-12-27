@@ -72,8 +72,8 @@ export function OrgPage() {
       <h1>Team · {o.name}</h1>
       <div className="stats"><Stat label="Your role" value={o.myRole} /><Stat label="Seats" value={`${o.seatsUsed} / ${o.seats}`} /><Stat label="Business" value={<Status s={o.businessStatus} />} /></div>
       <div className="card"><h2>Members</h2>
-        <table className="table"><thead><tr><th>Name</th><th>Role</th><th>Department</th></tr></thead>
-          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td><MemberDepartment mine={o.myRole} m={m} list={o.departments ?? []} done={q.reload} /></td></tr>)}</tbody></table>
+        <div className="table-wrap"><table className="table"><thead><tr><th>Name</th><th>Role</th><th>Department</th></tr></thead>
+          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td><MemberDepartment mine={o.myRole} m={m} list={o.departments ?? []} done={q.reload} /></td></tr>)}</tbody></table></div>
         {o.invites.length ? <p className="muted small">{o.invites.length === 1 ? '1 invitation is' : `${o.invites.length} invitations are`} waiting for an answer.</p> : null}
       </div>
       {canManage && <Departments list={o.departments ?? []} done={q.reload} />}
