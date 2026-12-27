@@ -7,7 +7,7 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_v6 import u, upload_png as photo
 
-PARTS = ("shop", "shopQuick", "shopNormal", "shopSelfPickup", "shopCash", "shopCombos", "shopBulk", "shopLater", "shopRepeat", "shopLinks", "shopOffers", "shopWishes", "shopBranches", "shopBack")
+PARTS = ("shop", "shopQuick", "shopNormal", "shopSelfPickup", "shopCash", "shopCombos", "shopBulk", "shopLater", "shopRepeat", "shopLinks", "shopOffers", "shopWishes", "shopBranches", "shopBack", "shopOnLoopvib", "shopToStore")
 ALWAYS = {d: [["00:00", "24:00"]] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
 N = iter(range(10_000))
 def ok(r, code=200): assert r.status_code == code, (r.status_code, r.text[:400]); return r.json()
@@ -295,3 +295,10 @@ def test_an_order_keeps_the_days_it_was_placed_with(shop):
         assert (say(old), say(new)) == (200, 409)
     finally:
         with SessionLocal() as db: kv_put(db, "shop", "settings", was or {}); db.commit()
+
+@pytest.mark.parametrize("part,way", [("shopOnLoopvib", "loopvib"), ("shopToStore", "store")])
+def test_the_ways_to_order_follow_their_switches(shop, monkeypatch, part, way):
+    """27 Dec: both switches stood in the admin and nothing asked them."""
+    x = shop; ways = lambda: ok(x.c.get(f"/shop/products/{x.rice}", headers=x.buyer))["orderWays"]  # noqa: E731
+    before = ways(); assert way in before
+    monkeypatch.setitem(BASE["features"], part, False); assert ways() == [w for w in before if w != way]

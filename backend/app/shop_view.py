@@ -35,6 +35,13 @@ class Look:
             if s and not {"IN", s.state_code, s.district, f"store:{s.id}"} <= self._asked: self.places([s])
             self._on[k] = self._may[part] and self.master() and SA.open_at(self.db, part, s.state_code or None if s else None, s.district or None if s else None, s.id if s else None, self._rules if s else None)
         return self._on[k]
+    def line(self, s: S.ShopStore) -> bool:
+        """Does the waiting room of a sale hold for this person? Also when they put it away for themselves: then they see no line and pay the usual price (27 Dec: before, they got the sale price without a turn)."""
+        if self.on("fairQueue", s): return True
+        if "line" not in self._may:
+            from .feature_center import _own_switches
+            self._may["line"] = _own_switches(self.db, self.u)[0].get("fairQueue") is True
+        return self._may["line"] and SA.open_at(self.db, "fairQueue", s.state_code or None, s.district or None, s.id, self._rules)
     def master(self) -> bool:
         from .feature_center import may
         if "shop" not in self._may: self._may["shop"] = may(self.db, self.u, "shop")
@@ -57,7 +64,7 @@ class Look:
         flashing = any(self.on("shopFlash", s) for s in {s.id: s for _, _, s in rows}.values())
         got = F.rows(self.db, ids) if flashing else {}
         self._flash |= {i: F.shown(got.get(i), self.now) for i in ids}      # one read for the whole page, none when the switch is off
-        if flashing and any(self.on("fairQueue", s) for s in {s.id: s for _, _, s in rows}.values()):
+        if flashing and any(self.line(s) for s in {s.id: s for _, _, s in rows}.values()):
             from .fair_queue import closed
             no = closed(self.db, self.u.id, ids); self.shut |= {i: i in no for i in ids}
         self.bids(ids)
@@ -103,7 +110,7 @@ class Look:
         """The store let people stand in line for this sale, and it isn't this person's turn (fairQueue, OFF): the usual price."""
         if pid not in self.shut:
             from .fair_queue import closed
-            self.shut[pid] = self.on("fairQueue", s) and bool(closed(self.db, self.u.id, [pid]))
+            self.shut[pid] = self.line(s) and bool(closed(self.db, self.u.id, [pid]))
         return self.shut[pid]
     def store_stars(self, s: S.ShopStore) -> dict | None:
         """vl6 19 Dec: the store's own stars for buyers, from the same counts as each product's (only shown with reviews on). One read per page."""
@@ -173,7 +180,7 @@ class Look:
         n = (s.settings or {}).get("days"); return None if not isinstance(n, int) else "Tomorrow" if n == 1 else f"In {n} days"
     def order_ways(self, i: I, s: S.ShopStore) -> list[str]:
         w = i.order_ways if i.order_ways is not None else s.order_ways or []
-        return [x for x in ("loopvib", "outside", "store") if x in w and (x != "outside" or (i.url or s.site_url or s.app_url) and self.on("shopLinks", s))]
+        return [x for x, part in (("loopvib", "shopOnLoopvib"), ("outside", "shopLinks"), ("store", "shopToStore")) if x in w and (x != "outside" or i.url or s.site_url or s.app_url) and self.on(part, s)]
 
     def card(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
         ws = self.ways(i, s); ow = self.order_ways(i, s); left = self.left(i); price = self.price(i, p)

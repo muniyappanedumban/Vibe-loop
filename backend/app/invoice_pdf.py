@@ -16,6 +16,14 @@ def _date(ms) -> str:
     return datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y") if ms else ""
 
 
+def _confirmed(d: dict, share: bool) -> list[str]:
+    """Who confirmed the money. To our own UPI ID it was our team with the bank, not a payment company; the bank number stays on the person's own copy."""
+    x = d.get("direct")
+    if not x: return ["Payment confirmed by the payment provider to LoopVib's server."]
+    to = x.get("to") or {}; own = [] if share else [*([f"Bank number (UTR) {x['utr']}"] if x.get("utr") else []), *([f"Paid by UPI to {to.get('name')}, {to['upiId']}"] if to.get("upiId") else [])]
+    return [*own, "Payment checked by LoopVib's team with the bank."]
+
+
 def bill_lines(d: dict, seller: dict, buyer: str, share: bool = False) -> dict:
     """The one list of lines of a receipt or tax invoice: the PDF, the picture and the page that shows what will be shared all come from it. Plain words, no markup.
     share: the copy for other people, without the order number."""
@@ -32,7 +40,7 @@ def bill_lines(d: dict, seller: dict, buyer: str, share: bool = False) -> dict:
             "left": [x for x in (sup.get("legalName"), sup.get("address"), f"GSTIN {sup['gstin']}" if sup.get("gstin") else "") if x],
             "right": [f"No. {tax.get('number') or (d['id'] if not share else 'on the original')}", f"Date {_date(d.get('paidAt'))}", *([f"Place of supply {tax['placeOfSupply']}"] if tax.get("placeOfSupply") else [])],
             "to": [f"Billed to: {to.get('name') or buyer}", *[x for x in (to.get("address"), f"GSTIN {to['gstin']}" if to.get("gstin") else "") if x]], "rows": rows,
-            "below": [*([] if share else [f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"]), "Payment confirmed by the payment provider to LoopVib's server.",
+            "below": [*([] if share else [f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"]), *_confirmed(d, share),
                       *(["This is not an invoice: ad invoices are issued each month for what the ads actually spent."] if dep and d["kind"] == "ad_topup" else [])]}
 
 

@@ -45,7 +45,7 @@ def test_dates_and_state(client, cfg, admin):
     assert g("?first=2026-13-01").status_code == 400 and g("?first=2026-12-10&last=2026-12-01").status_code == 400 and g("?first=2024-01-01&last=2026-01-01").status_code == 400
     j = g("?state=ZZ").json(); assert j == {"first": j["first"], "last": j["last"], "state": "ZZ", "tooSmall": True, "floor": PD.FLOOR}      # nobody there: no numbers
     with SessionLocal() as db:
-        u = db.query(M.User).filter(M.User.email == "riya@vibeloop.app").first(); u.state = "QQ"; db.commit()
+        u = db.query(M.User).filter(M.User.id == "usr_riya").first(); u.state = "QQ"; db.commit()
     j = g("?state=QQ").json(); assert j.get("tooSmall") is True and "accounts" not in j and "series" not in j      # one person in a state is never shown by itself
     with SessionLocal() as db:
         db.query(M.User).update({M.User.state: "QQ"}); db.commit(); n = db.query(M.User).count()

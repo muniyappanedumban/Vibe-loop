@@ -11,7 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Card, Chip, LoadState, Row, Screen } from '../../components/UI';
 import { Icon, type IconName } from '../../components/Icon';
-import { online } from '../../lib/api';
+import { online, useSession } from '../../lib/api';
 import { inr } from '../../lib/locale';
 import { picture } from '../../lib/picture';
 import { twoLines } from '../../lib/tall';
@@ -100,9 +100,12 @@ export function Costs({ costs, total, gst, name, split }: { costs: Cost[]; total
   </Card>;
 }
 
+/** Whose goods the number counts. */
+let countOf: string | null = null;
 /** The cart with its number, at the top right of the shop's pages. */
 export function CartButton({ navigation }: { navigation: any }) {
   const n = useShop(s => s.cart); const soft = useSoft();
+  const me = useSession(x => x.activeId); useEffect(() => { if (!me || countOf === me) return; countOf = me; useShop.setState({ cart: 0 }); shop.cart().then(c => { if (countOf === me) keepCart(c); }).catch(() => { countOf = null; }); }, [me]);      // opened from a link, or with another account: the number is read once
   return <Pressable onPress={() => navigation.navigate('ShopCart')} accessibilityRole="button" accessibilityLabel={$t('app.shop.cart_n', 'My cart, {n}').replace('{n}', String(n))} hitSlop={6}
     style={{ minWidth: 44, height: 44, paddingHorizontal: vsp(12), borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}><Text maxFontSizeMultiplier={1.3} style={{ color: readOn(C.violet, soft), fontWeight: '800' }}>{n > 0 ? $t('app.shop.cart_short_n', 'Cart {n}').replace('{n}', String(n)) : $t('app.shop.cart_short', 'Cart')}</Text></Pressable>;
 }

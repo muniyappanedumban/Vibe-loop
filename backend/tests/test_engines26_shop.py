@@ -81,3 +81,13 @@ def test_a_room_that_is_closed_says_why(x):
         with SessionLocal() as db: r = db.get(M.KV, ("shop_flash", x.dal)); r.value = {**r.value, **k}; db.commit()
     sale(sold=2); assert look()["why"] == "sold"; sale(sold=1, until=now - 1, **{"from": now - 5000}); assert look()["why"] == "ended"
     ok(x.c.put(f"{at}/flash", headers=x.seller, json={})); assert look()["why"] == "none"
+
+def test_who_puts_the_line_away_pays_the_usual_price(x, monkeypatch):
+    """27 Dec: with the waiting room off for oneself, the sale price came without a turn."""
+    from app import feature_center as F
+    monkeypatch.setitem(BASE["features"], "extensions", True); assert not F.may_switch_off("shopHandCode", {"userOff": True})
+    now = M.now_ms(); at = f"/shop/stores/{sid(x)}/products/{x.dal}"; price = lambda: ok(x.c.get(f"/shop/products/{x.dal}", headers=x.buyer))      # noqa: E731
+    ok(x.c.put(f"{at}/flash", headers=x.seller, json={"price": 5000, "from": now + 2500, "until": now + 3_600_000, "pieces": 5})); ok(x.c.put(f"{at}/room", headers=x.seller, json={"on": True, "atOnce": 1, "minutes": 5})); time.sleep(max(0, (now + 2600 - M.now_ms()) / 1000))
+    assert price()["flash"] is None; ok(x.c.put("/me/extensions/fairQueue", headers=x.buyer, json={"on": False}))
+    try: assert price()["flash"] is None
+    finally: ok(x.c.put("/me/extensions/fairQueue", headers=x.buyer, json={"on": True}))

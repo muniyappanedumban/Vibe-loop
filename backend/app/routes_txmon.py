@@ -31,13 +31,21 @@ def _q(status, provider, kind, q, frm, to, test, way=None, plan=None, standing=N
     if test is not None: s = s.where(M.Order.test_mode == test)
     if frm: s = s.where(M.Order.at >= frm)
     if to: s = s.where(M.Order.at < to)
-    if q: s = s.where(or_(M.Order.id == q, M.Order.provider_ref == q, M.Order.user_id == q, M.Order.creator_id == q))
+    if q:      # also the person by name or @ID, and a payment to our own UPI ID by the payer's bank number
+        q = q.strip(); h = q.lstrip("@").lower(); who = select(M.User.id).where(or_(func.lower(M.User.handle).in_([h, f"@{h}"]), func.lower(M.User.name) == q.lower()))
+        s = s.where(or_(M.Order.id == q, M.Order.provider_ref == q, M.Order.user_id == q, M.Order.creator_id == q, M.Order.user_id.in_(who),
+                        *([M.Order.id.in_(select(M.KV.key).where(M.KV.ns == "utr_check", M.KV.value["utr"].as_string() == q))] if re.fullmatch(r"\d{12}", q) else [])))
     return s
 
 def row(o: M.Order) -> dict:
     return {"id": o.id, "userId": o.user_id, "creatorId": o.creator_id, "kind": o.kind, "amount": o.amount, "currency": o.currency, "provider": o.provider,
             "providerRef": o.provider_ref, "status": o.status, "fee": o.fee, "testMode": o.test_mode, "sandbox": (o.provider_ref or "").startswith("sbx_"),
             "at": o.at, "paidAt": o.paid_at}
+
+def payers(db: Session, ids) -> dict[str, dict]:
+    """The name and @ID of who paid, for finance's lists (owner, 27 Dec: staff must see which person paid)."""
+    ids = {i for i in ids if i}
+    return {i: {"payerName": n, "payerHandle": h} for i, n, h in db.execute(select(M.User.id, M.User.name, M.User.handle).where(M.User.id.in_(ids)))} if ids else {}
 
 def hows(db: Session, ids: list[str]) -> dict[str, dict]:
     """How each was paid and why it failed, as the gateway said (pay_more.note_how)."""
@@ -64,10 +72,10 @@ def orders(status: str | None = Filters["status"], provider: str | None = Filter
     total = db.scalar(select(func.count()).select_from(s.subquery()))
     rows = db.scalars(s.order_by(M.Order.at.desc()).limit(limit).offset(offset)).all()
     st = stages(db, rows)
-    how = hows(db, [o.id for o in rows])
+    how = hows(db, [o.id for o in rows]); who = payers(db, {o.user_id for o in rows})
     from . import pay_standing as PS
     say = PS.of(db, [o.id for o in rows]) if PS.on(db) else {}
-    return {"total": total, "orders": [{**row(o), "stage": st[o.id], **how.get(o.id, {}), **({"standing": say[o.id], "standingName": PS.NAMES[say[o.id]], **({"payUrl": o.pay_url} if say[o.id] == "pending" and (o.pay_url or "").startswith("https://") else {})} if o.id in say else {})} for o in rows], **({"standings": PS.NAMES} if PS.on(db) else {})}
+    return {"total": total, "orders": [{**row(o), "stage": st[o.id], **how.get(o.id, {}), **who.get(o.user_id, {}), **({"standing": say[o.id], "standingName": PS.NAMES[say[o.id]], **({"payUrl": o.pay_url} if say[o.id] == "pending" and (o.pay_url or "").startswith("https://") else {})} if o.id in say else {})} for o in rows], **({"standings": PS.NAMES} if PS.on(db) else {})}
 
 @router.get("/admin/money/orders-by")
 def orders_by(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],
@@ -94,9 +102,9 @@ def orders_csv(status: str | None = Filters["status"], provider: str | None = Fi
     buf = io.StringIO(); w = csv.writer(buf); cols = ["id", "userId", "creatorId", "kind", "amount", "currency", "provider", "providerRef", "status", "fee", "testMode", "at", "paidAt"]
     from .csv_safe import row as safe
     from . import pay_standing as PS
-    more = PS.on(db); w.writerow([*cols, "standing"] if more else cols)
-    for o, now in db.execute(_q(status, provider, kind, q, frm, to, testMode, way, plan, standing).add_columns(PS.expr() if more else literal("")).order_by(M.Order.at.desc()).limit(50_000)):
-        r = row(o); w.writerow(safe([r[c] for c in cols] + ([PS.NAMES[now]] if more else [])))
+    more = PS.on(db); w.writerow([*cols, *(["standing"] if more else []), "paidBy", "paidById"])
+    for o, now, name, handle in db.execute(_q(status, provider, kind, q, frm, to, testMode, way, plan, standing).add_columns(PS.expr() if more else literal(""), M.User.name, M.User.handle).outerjoin(M.User, M.User.id == M.Order.user_id).order_by(M.Order.at.desc()).limit(50_000)):
+        r = row(o); w.writerow(safe([r[c] for c in cols] + ([PS.NAMES[now]] if more else []) + [name or "", handle or ""]))
     audit(db, a.handle, "money.orders.export", f"status={status} provider={provider} q={q}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="orders.csv"'})
 

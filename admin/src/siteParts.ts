@@ -31,6 +31,14 @@ export function siteProblem(v: SiteFields): string | null {
   const link = own.find(x => x.link.trim() && !/^(\/(?![/\\])|https:\/\/)/.test(x.link.trim())); if (link) return `The link of “${link.q.trim()}” starts with / (a page of this website) or https://`;
   return null;
 }
+type LinkRow = { text: string; link: string };
+/** Extra links as they are saved: a row nobody filled in is left out. */
+export const linksReady = <R extends LinkRow>(rows: R[]): R[] => rows.filter(r => r.text.trim() || r.link.trim());
+/** The first extra link that can't be saved yet, in one sentence, or null. */
+export function linkProblem(rows: LinkRow[]): string | null {
+  const half = linksReady(rows).find(r => !r.text.trim() || !r.link.trim()); if (half) return `The link “${(half.text || half.link).trim()}” needs both its words and its address, or remove it.`;
+  const bad = linksReady(rows).find(r => !/^(\/(?![/\\])|https:\/\/)/.test(r.link.trim())); return bad ? `The link “${bad.text.trim()}” starts with / (a page of this website) or https://` : null;
+}
 /** Search results show about this much; what is longer ends in three dots there. */
 export const TITLE_SEEN = 60, TEXT_SEEN = 155;
 export const asSeen = (words: string, n: number): string => { const w = words.trim(); return w.length <= n ? w : w.slice(0, n).replace(/\s+\S*$/, '') + ' …'; };

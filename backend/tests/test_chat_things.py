@@ -32,6 +32,7 @@ def test_a_booking_as_it_stands(client, two, monkeypatch):
     assert not [x for x in items(client, b) if x["kind"] == "booking"] and send(client, b, cid, mine["id"]).status_code == 404      # somebody else's
     for bad in ("booking:nope", "wallet:x", "booking", "event:x"): assert send(client, a, cid, bad).status_code == 404
     m = send(client, a, cid, mine["id"]).json(); assert m["ref"]["mine"] and m["ref"]["id"] == k
+    assert next(c for c in client.get("/conv", headers=b).json() if c["id"] == cid)["last"]["what"] == "thing"      # the chat list says "Shared a card", not "a post"
     r = ref(client, b, cid, m["id"]); assert (r["state"], r["people"], r["store"]) == (mine["state"], 2, ID) and not {"id", "mine", "by"} & set(r) and "secret" not in str(r) and "code" not in r and "price" not in r
     with SessionLocal() as db: x = db.get(S.ShopBooking, k); x.state = "cancelled"; db.commit(); assert "Hill" not in str(db.get(M.ChatMsg, m["id"]).ref)      # nothing of it is kept in the chat
     assert ref(client, b, cid, m["id"])["state"] == "cancelled"

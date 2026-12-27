@@ -1,6 +1,7 @@
 // Plan in one chat (ideas26 #4, chatPlan + rji, OFF): one line to RAJI in a group makes one plan. Only that line is read, never the chat. Nothing is booked here.
 import { withParams } from '../components/RouteGuard';
 import { arrows } from '../lib/rtlRules';
+import { DayField } from '../components/DayField';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
@@ -28,7 +29,7 @@ function GroupPlanScreen({ route, navigation }: any) {
       <Field label={$t(K + 'one_line', 'Tell RAJI in one line')} value={text} onChangeText={setText} maxLength={280} placeholder={$t(K + 'hint', 'Ooty on Saturday, 4 people, 2000 each')} />
       <View style={[wrap, { alignItems: 'center' }]}><Btn icon="spark" title={$t(K + 'make', 'Make the plan')} disabled={busy || text.trim().length < 3} onPress={() => put('POST', '', { text: `@RAJI plan ${text.trim()}` }, () => setText(''))} /><SpeakToSearch say={{ label: $t(K + 'say', 'Hold and say the plan'), max: 280 }} onWords={setText} /></View>
       <Note>{$t(K + 'only_line', 'RAJI reads only this line, never your chat. The whole group sees the plan.')}</Note></Card>
-    : edit ? <Card style={{ gap: S.sm }}><Field label={$t(K + 'name', 'Name')} value={edit.title} maxLength={60} onChangeText={title => setEdit({ ...edit, title })} /><Field label={$t(K + 'day', 'Day (YYYY-MM-DD)')} value={edit.when} maxLength={10} onChangeText={when => setEdit({ ...edit, when })} />
+    : edit ? <Card style={{ gap: S.sm }}><Field label={$t(K + 'name', 'Name')} value={edit.title} maxLength={60} onChangeText={title => setEdit({ ...edit, title })} /><DayField label={$t(K + 'day_in', 'Day (DD-MM-YYYY)')} value={edit.when} onDay={when => setEdit({ ...edit, when })} />
         <Field label={$t(K + 'from', 'From')} value={edit.start} maxLength={60} onChangeText={start => setEdit({ ...edit, start })} /><Field label={$t(K + 'to', 'To')} value={edit.to} maxLength={60} onChangeText={to => setEdit({ ...edit, to })} /><Field label={$t(K + 'people', 'How many people')} value={edit.people} keyboardType="number-pad" maxLength={4} onChangeText={people => setEdit({ ...edit, people })} />
         <Field label={$t(K + 'costs', 'Costs for everybody, one on each line')} value={edit.costs} multiline placeholder={$t(K + 'costs_hint', 'Food 2000')} onChangeText={costs => setEdit({ ...edit, costs })} /><Field label={$t(K + 'tasks', 'Tasks, one on each line')} value={edit.tasks} multiline onChangeText={tasks => setEdit({ ...edit, tasks })} />
         <Note>{$t(K + 'asks_again', 'After a change everybody is asked again.')}</Note><View style={wrap}><Btn title={$t(K + 'save', 'Save')} disabled={busy || !edit.title.trim() || edit.to.trim().length < 2} onPress={save} /><Btn kind="ghost" title={$t(K + 'close', 'Close')} onPress={() => setEdit(null)} /></View></Card>

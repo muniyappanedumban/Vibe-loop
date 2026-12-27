@@ -9,7 +9,7 @@ import { S, T } from '../theme/tokens';
 
 const K = 'app.shop.DriverTown.', gap = { marginBottom: S.md } as const;
 type Fare = { service: string; start: number; least: number; most: number; minute: number; floor: number; night: { pct: number; from: string; until: string } | null; days: { day: string; name: string; pct: number }[]; waits: { free: number; per: number; most: number } | null };
-type Town = { pin: string; town: string; work: { service: string; ok: boolean; why: string | null }[]; fares: Fare[] };
+type Town = { pin: string; town: string; work: { service: string; ok: boolean; why: string | null }[]; fares: Fare[]; duty?: boolean };
 const NAME = (s: string): string => (({ bike: $t(K + 'bike', 'Bike lift'), auto: $t(K + 'auto', 'Auto lift'), car: $t(K + 'car', 'Car lift'), way: $t(K + 'on_way', 'Lift on your own way'), parcel: $t(K + 'parcel', 'Parcels'), quick: $t(K + 'quick', 'Quick delivery'), standard: $t(K + 'standard', 'Normal delivery') }) as Record<string, string>)[s] ?? s;
 
 function FareCard({ f }: { f: Fare }) {
@@ -30,6 +30,7 @@ export function DriverTown() {
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available yet.")}</Text></Screen>;
   if (!v) return <Screen><Header title={title} /><LoadState loading={err === null} err={err} onRetry={load} /></Screen>;
   return <Screen><Header title={title} sub={[v.town, v.pin].filter(Boolean).join(', ') || undefined} />
+    {v.work.length && v.duty === false ? <Text style={[T.body, gap]}>{$t(K + 'no_duty', "You can't go on duty yet, because places aren't open on LoopVib. Only planned lifts can come.")}</Text> : null}
     {v.work.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'work', 'What you can do here')}</Text>{v.work.map(w => <Row key={w.service} icon={w.ok ? 'check' : 'clock'} title={NAME(w.service)} sub={w.ok ? $t(K + 'open', 'Open') : w.why ?? undefined} />)}</Card>
       : <Text style={[T.body, gap]}>{$t(K + 'empty', 'Choose your work and your PIN code on My papers and places. Then you see here what is open.')}</Text>}
     {v.fares.length ? <><Text style={[T.h3, { marginBottom: S.sm }]}>{$t(K + 'fares', 'How a fare is made today')}</Text>{v.fares.map(f => <FareCard key={f.service} f={f} />)}<Text style={T.small}>{$t(K + 'keeps', 'A ride that was agreed keeps its price.')}</Text></> : null}</Screen>;

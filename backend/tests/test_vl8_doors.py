@@ -162,7 +162,7 @@ def test_money_back_steps_only_with_their_switch(shop, monkeypatch):  # noqa: F8
 def test_each_of_the_own_app_notes_alone(client, riya, own_on, monkeypatch):  # noqa: F811
     from app.own_people import PARTS
     mine = lambda: ok(client.get("/own-people/me", headers=riya))["parts"]      # noqa: E731
-    assert all(p["allowed"] for p in mine().values())
+    assert PARTS == {"together": "ownTogether", "family": "ownFamily", "lost": "ownLost", "notes": "ownNotes"} and all(p["allowed"] for p in mine().values())
     for k, sw in PARTS.items():
         with monkeypatch.context() as off: off.setitem(BASE["features"], sw, False); assert {n for n, p in mine().items() if not p["allowed"]} == {k}
     monkeypatch.setitem(BASE["features"], "ownTogether", False); assert client.get("/own-together/cv_owntest", headers=riya).status_code == 404

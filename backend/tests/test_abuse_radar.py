@@ -7,7 +7,7 @@ ZS = {"chennai": {"name": "Chennai", "shapes": [{"type": "circle", "lat": 13.08,
 
 
 def test_radar_kinds_only_when_on(client, admin, monkeypatch):
-    monkeypatch.setattr(Z, "on", lambda db: True)
+    monkeypatch.setitem(BASE["features"], "zoneHeat", True)
     assert "reports" not in {k["id"] for k in client.get("/admin/heat/kinds", headers=admin).json()}
     assert client.get("/admin/heat?kind=reports", headers=admin).status_code == 422
     monkeypatch.setitem(BASE["features"], "abuseRadar", True)
@@ -15,7 +15,7 @@ def test_radar_kinds_only_when_on(client, admin, monkeypatch):
 
 
 def test_counts_public_posts_with_a_place_only(client, admin, riya, monkeypatch):
-    monkeypatch.setattr(Z, "on", lambda db: True); monkeypatch.setattr(Z.R, "zones", lambda db: ZS)
+    monkeypatch.setitem(BASE["features"], "zoneHeat", True); monkeypatch.setattr(Z.R, "zones", lambda db: ZS)
     monkeypatch.setitem(BASE["features"], "abuseRadar", True)
     pub = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Marina", "place": "Marina Beach, Chennai", "lat": 13.08, "lng": 80.27}).json()["id"]
     priv = client.post("/posts", headers=riya, json={"kind": "thought", "text": "home", "place": "Home, Chennai", "lat": 13.08, "lng": 80.27, "audience": "circle"}).json()["id"]

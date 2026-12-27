@@ -5,6 +5,7 @@
 // Writes scripts/../crawl-report.json and prints a summary. Exit 1 if any Glow issue is found.
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
+import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = process.env.DIST ? path.resolve(process.env.DIST) : path.join(root, 'mobile', 'dist');
@@ -32,8 +33,7 @@ if (args.only) { const o = String(args.only).split(','); list = list.filter(x =>
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.svg': 'image/svg+xml' };
 const PORT = Number(process.env.PORT ?? 0);   // 0 = any free port, so several crawls can run side by side
 const server = http.createServer((req, res) => {
-  let p = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
-  if (!p.startsWith(dist) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
+  const p = distFile(dist, req.url);
   res.writeHead(200, { 'content-type': TYPES[path.extname(p)] ?? 'application/octet-stream' }); fs.createReadStream(p).pipe(res);
 }).listen(PORT);
 await new Promise(r => server.listening ? r() : server.once('listening', r));

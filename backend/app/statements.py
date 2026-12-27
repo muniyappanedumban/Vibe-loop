@@ -25,7 +25,7 @@ from .security import audit
 
 router = APIRouter(tags=["finance"])
 SWITCH = "financeStatements"
-BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", ["finance"])
+BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", [])
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = r"^20\d\d-\d\d-\d\d$"
 LABEL = {"gateway_clearing": "Money at payment gateways, not yet in the bank", "bank": "Bank", "gst_input_credit": "GST on gateway fees we can claim back", "receivable": "Still owed to us (debit notes, shop cash with drivers)",
          "creator_payable": "Owed to creators", "parts_held": "Paid in parts, not complete yet", "to_give_back": "Paid after the payment was cancelled, to give back", "advertiser_wallet": "Advertisers' prepaid balances", "shop_wallet": "Stores' and delivery people's wallets", "shop_held": "Shop orders not delivered yet", "shop_payable": "Owed to stores", "shop_delivery_cost": "Pay of delivery people", "tax_payable": "GST owed to the government", "tds_payable": "Tax held back from creators (TDS), owed to the government",
@@ -107,7 +107,7 @@ def bs(asOf: str = Query(pattern=DAY), includeTest: bool = False, format: str = 
 
 
 # ---------------------------------------------------------------- income that comes back every month (financeRepeating, OFF)
-BASE["features"].setdefault("financeRepeating", False); META["financeRepeating"] = ("both", "vibeloop8", "normal", ["finance"])
+BASE["features"].setdefault("financeRepeating", False); META["financeRepeating"] = ("both", "vibeloop8", "normal", [])
 MONTH = 30 * 86_400_000
 
 def repeating(db: Session, now: int, test: bool = False) -> dict:

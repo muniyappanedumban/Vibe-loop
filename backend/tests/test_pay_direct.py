@@ -108,3 +108,37 @@ def test_a_problem_with_a_upi_payment(client, admin, riya, on):
     assert client.post(f"/admin/money/pay-problems/{oid}", headers=riya, json={"state": "solved", "note": "found"}).status_code in (401, 403)
     assert ok(client.post(f"/admin/money/pay-problems/{oid}", headers=admin, json={"state": "solved", "note": "Found in the bank; marked paid"}))["state"] == "solved"
     with SessionLocal() as db: assert db.get(M.Order, oid).status == "created"      # answering moves no money
+
+def test_the_payer_and_finance_see_the_whole_payment(client, admin, riya, on, monkeypatch):
+    """Owner, 27 Dec: who paid, to whom, the bank number and every step with its time. Being checked never reads as paid."""
+    for f in ("transactions", "txLines"): monkeypatch.setitem(BASE["features"], f, True)
+    ok(client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", "payee": "Test Co", **R}))
+    oid = _order("pd7", 300)["orderId"]; see = lambda: ok(client.get(f"/me/transactions/{oid}", headers=riya))["detail"]; keys = lambda: [s["key"] for s in see()["steps"]]      # noqa: E731
+    d = see(); assert d["to"] == {"name": "Test Co", "upiId": "company@bank"} and d["utr"] is None and not d["checking"] and keys() == ["started"]
+    ok(client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "111122223333"}))
+    d = see(); assert d["checking"] and d["utr"] == "111122223333" and d["way"] is None and keys() == ["started", "sent", "checking"]
+    me = ok(client.get("/me", headers=riya)); assert d["by"] == {"name": me["name"], "handle": me["handle"]}
+    x = next(x for x in ok(client.get("/admin/money/utr-checks", headers=admin))["items"] if x["orderId"] == oid); assert (x["payerName"], x["payerHandle"]) == (me["name"], me["handle"])
+    assert client.get("/admin/money/utr-checks", headers=riya).status_code in (401, 403)
+    o = ok(client.get(f"/admin/money/orders?q={oid}", headers=admin))["orders"][0]; assert o["payerHandle"] == me["handle"]
+    now = M.now_ms(); assert me["handle"] in next(r for r in client.get(f"/admin/money/files/utr-checks?from={now - 86_400_000}&to={now + 1000}", headers=admin).text.splitlines() if oid in r)
+    ok(client.post(f"/admin/money/utr-checks/{oid}", headers=admin, json={"ok": False, "note": "not in the bank"})); assert keys() == ["started", "sent", "not_found"] and not see()["checking"]
+    ok(client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "111122223334"})); assert keys() == ["started", "sent", "not_found", "sent", "checking"]
+    ok(client.post(f"/admin/money/utr-checks/{oid}", headers=admin, json={"ok": True, "note": "in the bank now"}))
+    d = see(); assert keys() == ["started", "sent", "not_found", "sent", "paid"] and d["utr"] == "111122223334" and d["steps"][-1]["at"] == d["at"]
+    find = lambda q: [o["id"] for o in ok(client.get("/admin/money/orders", params={"q": q}, headers=admin))["orders"]]      # noqa: E731
+    assert find("111122223334") == [oid] and oid in find(me["handle"]) and oid in find(me["name"].upper()) and find("000011112222") == []      # by bank number, @ID or name
+    assert ok(client.get(f"/me/orders/{oid}", headers=riya))["providerRef"] == "111122223334"
+    from app.invoice_pdf import bill_lines
+    from app.routes_my_orders import _doc
+    with SessionLocal() as db: doc = _doc(db, db.get(M.Order, oid), True); mine, others = (str(bill_lines(doc, {}, "x", s)["below"]) for s in (False, True))
+    assert "111122223334" in mine and "company@bank" in mine and "team with the bank" in others and "111122223334" not in others and "provider" not in mine + others
+    assert client.get(f"/me/transactions/{oid}", headers=admin).status_code == 404 and "111122223334" not in str(ok(client.get(f"/me/transactions/{oid}", headers=riya))["shared"])
+
+def test_the_name_in_the_upi_link_is_the_seller_when_none_is_typed(client, admin, riya, on, monkeypatch):
+    from app import gst
+    ok(client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", "payee": "", **R}))
+    with SessionLocal() as db: name = gst.seller_now(db)["legalName"]; assert PD.seller(db) == name
+    d = _order("pd8", 400)["direct"]; assert d["payee"] == name and f"pn={name.replace(' ', '+')}" in d["intent"] and ok(client.get("/admin/money/upis", headers=admin))["seller"] == name
+    monkeypatch.setattr(gst, "seller_now", lambda db: {"legalName": " "})
+    with SessionLocal() as db: assert PD.seller(db) == "LoopVib"

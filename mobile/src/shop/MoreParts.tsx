@@ -2,6 +2,7 @@
 // StoreMore (buyer, store page) · StoreOwnerMore (store dashboard) · ShopMeMore (My wishes) · LiftMeMore (Go) · LiftOrderMore (a lift) · LiftQueue (driver trips)
 // HelperMore (a helper's page) · HelperOwnMore (the helper's own page) · BookingMore (one visit)
 import { plainState } from '../lib/plainState';
+import { DayField } from '../components/DayField';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/UI';
@@ -10,6 +11,7 @@ import { rupeeText } from '../lib/applyFee';
 import { t as $t, useSwitch } from '../lib/config';
 import { clockTime, dateTime } from '../lib/locale';
 import { pickMedia, uploadPicked } from '../lib/media';
+import { parseWhen, showIsoDate } from '../lib/whenField';
 import { S, T } from '../theme/tokens';
 import { shop } from './api';
 import { failed, wrap } from './storeKit';
@@ -82,7 +84,7 @@ export function StoreMore({ id, show, products }: { id: string; show: Show; prod
       {m ? <>{m.items.map((x, i) => <Row key={i} icon={x.productId ? 'check' : 'close'} title={x.line} sub={x.name ? `${x.qty} × ${x.name}${x.price ? `, ${rupeeText(x.price)}` : ''}` : $t(K + 'not_found', 'Not found here')} />)}<Raji t={m.raji} />
         <Btn small style={gap} title={$t(K + 'add_found', 'Add what was found to my cart')} disabled={busy || !m.items.some(x => x.productId)} onPress={() => run(async () => { for (const x of m.items) if (x.productId) await shop.line(x.productId, null, x.qty); }, $t(K + 'in_cart', 'Put in your cart'))} /></> : null}</Card> : null}
     {on.tryOn && products.length ? <Card style={gap}><Head t={$t(K + 'try', 'Try at home')} /><View style={[wrap, gap]}>{products.slice(0, 30).map(p => <Chip key={p.id} label={p.name} active={pick.includes(p.id)} onPress={() => setPick(pick.includes(p.id) ? pick.filter(x => x !== p.id) : [...pick, p.id].slice(0, 6))} />)}</View>
-      <View style={[wrap, gap, { alignItems: 'center' }]}><Field label={$t(K + 'day', 'Day (YYYY-MM-DD)')} value={day} maxLength={10} onChangeText={setDay} />{['morning', 'afternoon', 'evening'].map(s => <Chip key={s} label={$t(K + s, s)} active={slot === s} onPress={() => setSlot(s)} />)}</View>
+      <View style={[wrap, gap, { alignItems: 'center' }]}><DayField label={$t(K + 'day_in', 'Day (DD-MM-YYYY)')} value={day} onDay={setDay} />{['morning', 'afternoon', 'evening'].map(s => <Chip key={s} label={$t(K + s, s)} active={slot === s} onPress={() => setSlot(s)} />)}</View>
       <Btn small style={gap} title={$t(K + 'try_ask', 'Ask the store')} disabled={busy || !pick.length || !/^\d{4}-\d{2}-\d{2}$/.test(day)} onPress={() => run(async () => { await call('POST', `${u}/try`, { productIds: pick, day, slot }); setPick([]); }, $t(K + 'asked', 'Asked. The store answers in your alerts.'))} /></Card> : null}
   </Section>;
 }
@@ -91,8 +93,8 @@ export function StoreMore({ id, show, products }: { id: string; show: Show; prod
 type BookRows = { items: { buyer: string; name: string; open: number }[]; raji?: string | null };
 type TryRows = { items: { id: string; products: string[]; day: string; slot: string; state: string }[] };
 export function StoreOwnerMore({ id, show }: { id: string; show: Show }) {
-  const on = { khata: useSwitch('shopKhata'), bottles: useSwitch('shopBottles'), story: useSwitch('shopStory'), live: useSwitch('storeLive'), maker: useSwitch('makerCorner'), tryOn: useSwitch('storeTryHome') };
-  const u = `/shop/stores/${enc(id)}`; const kb = useGet<BookRows>(on.khata, `${u}/khata`), bb = useGet<BookRows>(on.bottles, `${u}/bottles`), tr = useGet<TryRows>(on.tryOn, `${u}/try`);
+  const on = { khata: useSwitch('shopKhata'), bottles: useSwitch('shopBottles'), story: useSwitch('shopStory'), live: useSwitch('storeLive'), maker: useSwitch('makerCorner'), points: useSwitch('shopLoyalty'), tryOn: useSwitch('storeTryHome') };
+  const u = `/shop/stores/${enc(id)}`; const kb = useGet<BookRows>(on.khata, `${u}/khata`), bb = useGet<BookRows>(on.bottles, `${u}/bottles`), tr = useGet<TryRows>(on.tryOn, `${u}/try`), pt = useGet<{ loyalty: boolean; per100: number; days: number }>(on.points, `${u}/loyalty`);
   const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const [note, setNote] = useState(''); const [kind, setKind] = useState<'khata' | 'bottles'>('khata');
   const [story, setStory] = useState(''); const [lt, setLt] = useState(''); const [lat, setLat] = useState(''); const [craft, setCraft] = useState('');
   const { busy, run } = useRun(show);
@@ -108,13 +110,23 @@ export function StoreOwnerMore({ id, show }: { id: string; show: Show }) {
       <Text style={[T.small, gap]}>{$t(K + 'notes_only', 'The store’s notes. Nothing is paid here.')}</Text></Card> : null}
     {on.story ? <Card style={gap}><Head t={$t(K + 'story', 'Offer of the day (24 hours)')} /><Field label={$t(K + 'story_l', 'One line')} value={story} maxLength={140} onChangeText={setStory} /><Raji t={$t(K + 'story_hint', 'Short works best: what, how much off, until when.')} />
       <Btn small style={gap} title={$t(K + 'show', 'Show it')} disabled={busy || story.trim().length < 3} onPress={() => run(() => call('PUT', `${u}/story`, { text: story.trim() }), $t(K + 'saved', 'Saved'))} /></Card> : null}
-    {on.live ? <Card style={gap}><Head t={$t(K + 'live', 'Next live hour')} /><Field label={$t(K + 'live_title', 'What you show')} value={lt} maxLength={80} onChangeText={setLt} /><Field label={$t(K + 'live_when', 'When (YYYY-MM-DD HH:MM)')} value={lat} maxLength={16} onChangeText={setLat} />
-      <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || lt.trim().length < 3 || isNaN(Date.parse(lat.replace(' ', 'T') + ':00+05:30'))} onPress={() => run(() => call('PUT', `${u}/live-hour`, { title: lt.trim(), at: Date.parse(lat.replace(' ', 'T') + ':00+05:30'), minutes: 60 }), $t(K + 'saved', 'Saved'))} /></Card> : null}
+    {on.live ? <Card style={gap}><Head t={$t(K + 'live', 'Next live hour')} /><Field label={$t(K + 'live_title', 'What you show')} value={lt} maxLength={80} onChangeText={setLt} /><Field label={$t(K + 'live_when_day', 'When (DD-MM-YYYY HH:MM)')} value={lat} maxLength={16} onChangeText={setLat} />
+      <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || lt.trim().length < 3 || isNaN(parseWhen(lat, 18))} onPress={() => run(() => call('PUT', `${u}/live-hour`, { title: lt.trim(), at: parseWhen(lat, 18), minutes: 60 }), $t(K + 'saved', 'Saved'))} /></Card> : null}
     {on.maker ? <Card style={gap}><Head t={$t(K + 'maker', 'Handmade corner')} /><Field label={$t(K + 'craft', 'Your craft, e.g. pottery')} value={craft} maxLength={60} onChangeText={setCraft} />
       <View style={[wrap, gap]}><Btn small title={$t(K + 'maker_on', 'Show my store there')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/maker`, { on: true, craft }), $t(K + 'saved', 'Saved'))} /><Btn small kind="ghost" title={$t(K + 'maker_off', 'Take it off')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/maker`, { on: false, craft }), $t(K + 'saved', 'Saved'))} /></View></Card> : null}
-    {on.tryOn && tr.v?.items.length ? <Card style={gap}><Head t={$t(K + 'try_asks', 'Try at home asks')} />{tr.v.items.slice(0, 20).map(x => <Row key={x.id} icon="gift" title={`${x.day}, ${x.slot}`} sub={$t(K + 'n_products', '{n} products').replace('{n}', String(x.products.length))}
+    {on.points && pt.v ? <Card style={gap}><Head t={$t(K + 'points', 'Points for your buyers')} /><Text style={T.small}>{$t(K + 'points_how', 'Buyers get {n} points for each ₹100 that was delivered, kept for {d} days. They use them in your store.').replace('{n}', String(pt.v.per100)).replace('{d}', String(pt.v.days))}</Text>
+      <Btn small style={gap} kind={pt.v.loyalty ? 'ghost' : undefined} title={pt.v.loyalty ? $t(K + 'points_off', 'Stop giving points') : $t(K + 'points_on', 'Give points')} disabled={busy} onPress={() => run(async () => { await call('PUT', `${u}/loyalty`, { on: !pt.v!.loyalty }); pt.load(); }, $t(K + 'saved', 'Saved'))} /></Card> : null}
+    {on.tryOn && tr.v?.items.length ? <Card style={gap}><Head t={$t(K + 'try_asks', 'Try at home asks')} />{tr.v.items.slice(0, 20).map(x => <Row key={x.id} icon="gift" title={`${showIsoDate(x.day)}, ${x.slot}`} sub={$t(K + 'n_products', '{n} products').replace('{n}', String(x.products.length))}
       right={x.state === 'asked' ? <View style={wrap}><Chip label={$t(K + 'yes', 'Yes')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: true }); tr.load(); })} /><Chip label={$t(K + 'no', 'No')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: false }); tr.load(); })} /></View> : <Text style={T.small}>{plainState(x.state, $t)}</Text>} />)}</Card> : null}
   </Section>;
+}
+
+// ---------------------------------------------------------------- the Handmade corner on the shop's front page (makerCorner, OFF)
+export function MakersCorner({ navigation }: { navigation: any }) {
+  const on = useSwitch('makerCorner'); const r = useGet<{ items: { id: string; name: string; town: string | null; craft: string }[] }>(on, '/shop/makers'); const [all, setAll] = useState(false);
+  if (!on || !r.v?.items.length) return null; const l = r.v.items;
+  return <Section title={$t(K + 'maker', 'Handmade corner')}><Card>{(all ? l : l.slice(0, 4)).map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.craft, s.town].filter(Boolean).join(', ')} onPress={() => navigation.navigate('ShopStorePage', { id: s.id })} />)}
+    {l.length > 4 && !all ? <Chip label={$t(K + 'see_all_n', 'See all {n}').replace('{n}', String(l.length))} onPress={() => setAll(true)} /> : null}</Card></Section>;
 }
 
 // ---------------------------------------------------------------- My wishes: sizes, looks, a shared list, the weekly quest
@@ -160,10 +172,11 @@ export function LiftMeMore() {
   </View>;
 }
 
-type Order = { id: string; state: string; notes?: { bag?: string; pet?: boolean; spot?: string } };
+type Order = { id: string; state: string; notes?: { bag?: string; pet?: boolean; spot?: string }; parts?: string[] };
 export function LiftOrderMore({ order, show, reload }: { order: Order; show: Show; reload: () => void }) {
   const on = { bag: useSwitch('liftLuggage'), pet: useSwitch('liftPets'), spot: useSwitch('liftSpot'), check: useSwitch('liftCheck') };
-  const { busy, run } = useRun(show); const [ask, setAsk] = useState(false); const over = ['done', 'cancelled', 'not_there'].includes(order.state);
+  const here = (p: string) => !order.parts || order.parts.includes(p);      // closed in this place by the admin: no button that only says no
+  const { busy, run } = useRun(show); const [ask, setAsk] = useState(false); const over = ['done', 'cancelled', 'not_there', 'ended'].includes(order.state);
   const u = `/lift/orders/${enc(order.id)}`;
   useEffect(() => {
     if (!on.check || order.state !== 'riding') return; let live = true;
@@ -171,16 +184,17 @@ export function LiftOrderMore({ order, show, reload }: { order: Order; show: Sho
     look(); const t = setInterval(look, 60_000); return () => { live = false; clearInterval(t); };
   }, [on.check, order.state, u]);
   if (over || !(on.bag || on.pet || on.spot || on.check)) return null;
-  const note = (b: object) => run(async () => { await call('POST', `${u}/notes`, b); reload(); }, $t(K + 'told', 'The driver is told'));
-  const n = order.notes ?? {};
+  const done = order.state === 'asking' || order.state === 'paying' ? $t(K + 'kept', 'Saved. Your driver will see it') : $t(K + 'told', 'The driver is told');
+  const note = (b: object) => run(async () => { await call('POST', `${u}/notes`, b); reload(); }, done);
+  const n = order.notes ?? {}, bag = on.bag && here('liftLuggage'), pet = on.pet && here('liftPets'), spot = on.spot && here('liftSpot');
   return <>
     {ask ? <Card style={gap}><Head t={$t(K + 'ok_q', 'Are you OK?')} /><Text style={T.small}>{$t(K + 'ok_sub', 'The lift has not moved for a while.')}</Text>
       <View style={[wrap, gap]}><Btn small title={$t(K + 'im_ok', 'I am OK')} disabled={busy} onPress={() => run(async () => { await call('POST', `${u}/check`, { ok: true }); setAsk(false); })} />
         <Btn small kind="danger" title={$t(K + 'help', 'Help')} disabled={busy} onPress={() => run(async () => { const r = await call<{ said: string }>('POST', `${u}/check`, { ok: false }); setAsk(false); show(r.said, 'err'); })} /></View></Card> : null}
-    {on.bag || on.pet || on.spot ? <Card style={gap}><Head t={$t(K + 'for_driver', 'For the driver')} />
-      {on.bag ? <View style={[wrap, gap]}><Text style={T.small}>{$t(K + 'bag', 'Bag')}</Text>{(['S', 'M', 'L'] as const).map(b => <Chip key={b} label={b} active={n.bag === b} onPress={() => note({ bag: b })} />)}</View> : null}
-      {on.pet ? <View style={[wrap, gap]}><Chip icon="heart" label={$t(K + 'pet', 'A pet comes with me')} active={!!n.pet} onPress={() => note({ pet: !n.pet })} /></View> : null}
-      {on.spot ? <Btn small kind="ghost" icon="camera" style={gap} title={n.spot ? $t(K + 'spot_again', 'Change the pick-up photo') : $t(K + 'spot', 'Photo of the pick-up spot')} disabled={busy} onPress={() => run(async () => { const p = await pickMedia('camera', 'images'); if (!p) return; const up = await uploadPicked(p); await call('POST', `${u}/notes`, { spot: up.url }); reload(); }, $t(K + 'told', 'The driver is told'))} /> : null}
+    {order.state !== 'riding' && (bag || pet || spot) ? <Card style={gap}><Head t={$t(K + 'for_driver', 'For the driver')} />
+      {bag ? <View style={[wrap, gap]}><Text style={T.small}>{$t(K + 'bag', 'Bag')}</Text>{(['S', 'M', 'L'] as const).map(b => <Chip key={b} label={b} active={n.bag === b} onPress={() => note({ bag: b })} />)}</View> : null}
+      {pet ? <View style={[wrap, gap]}><Chip icon="heart" label={$t(K + 'pet', 'A pet comes with me')} active={!!n.pet} onPress={() => note({ pet: !n.pet })} /></View> : null}
+      {spot ? <Btn small kind="ghost" icon="camera" style={gap} title={n.spot ? $t(K + 'spot_again', 'Change the pick-up photo') : $t(K + 'spot', 'Photo of the pick-up spot')} disabled={busy} onPress={() => run(async () => { const p = await pickMedia('camera', 'images'); if (!p) return; const up = await uploadPicked(p); await call('POST', `${u}/notes`, { spot: up.url }); reload(); }, done)} /> : null}
     </Card> : null}
   </>;
 }
@@ -206,13 +220,13 @@ export function HelperMore({ id, show }: { id: string; show: Show }) {
   useEffect(() => { if (menu.v?.menu?.days) setM(Object.fromEntries(Object.entries(menu.v.menu.days).map(([d, x]) => [d, x.join(', ')]))); }, [menu.v]);
   if (!Object.values(on).some(Boolean)) return null;
   return <View>
-    {card ? <Card style={gap}><Head t={$t(K + 'id_card', 'ID card')} /><Row icon={card.checked ? 'check' : 'flag'} title={card.name} sub={[card.town, card.languages.join(', '), $t(K + 'visits_n', '{n} visits').replace('{n}', String(card.done)), `#${card.number}`].filter(Boolean).join(' · ')} /><Raji t={card.raji} /></Card> : null}
+    {card ? <Card style={gap}><Head t={$t(K + 'id_card', 'ID card')} /><Row icon={card.checked ? 'check' : 'flag'} title={card.name} sub={[card.town, card.languages.join(', '), (card.done === 1 ? $t(K + 'visit_one', '1 visit') : $t(K + 'visits_n', '{n} visits')).replace('{n}', String(card.done)), `#${card.number}`].filter(Boolean).join(' · ')} /><Raji t={card.raji} /></Card> : null}
     {skills?.items.length ? <Card style={gap}><Head t={$t(K + 'skills', 'Skills')} /><View style={[wrap, gap]}>{skills.items.map(s => <Chip key={s.name} icon={s.seen ? 'check' : undefined} label={s.name} active={s.seen} />)}</View><Raji t={skills.raji} /></Card> : null}
     {days.v ? <Card style={gap}><Head t={$t(K + 'days', 'Days this month')} /><Text style={T.small}>{days.v.raji}</Text>
       <View style={[wrap, gap]}><Btn small title={$t(K + 'came_today', 'Came today')} disabled={busy} onPress={() => run(async () => { await call('POST', `${u}/days`, { day: today(), came: true }); days.load(); })} /><Btn small kind="ghost" title={$t(K + 'not_today', 'Didn’t come today')} disabled={busy} onPress={() => run(async () => { await call('POST', `${u}/days`, { day: today(), came: false }); days.load(); })} /></View></Card> : null}
     {leave.v?.items.length ? <Card style={gap}><Head t={$t(K + 'leave_asks', 'Day off asked')} />{leave.v.items.map(l => <Row key={l.id} icon="calendar" title={l.day} sub={l.why || undefined}
       right={leave.v!.side === 'customer' ? <View style={wrap}><Chip label={$t(K + 'ok', 'OK')} active={l.mine === 'yes'} onPress={() => run(async () => { await call('POST', `${u}/leave/${enc(l.id)}/answer`, { yes: true }); leave.load(); })} /><Chip label={$t(K + 'please_come', 'Please come')} active={l.mine === 'no'} onPress={() => run(async () => { await call('POST', `${u}/leave/${enc(l.id)}/answer`, { yes: false }); leave.load(); })} /></View> : undefined} />)}<Raji t={leave.v.raji} /></Card> : null}
-    {menu.v && menu.v.side === 'customer' ? <Card style={gap}><Head t={$t(K + 'menu', 'Menu for the week')} />{DAYS.map(d => <Field key={d} label={$t(K + d, d)} value={m[d] ?? ''} maxLength={200} onChangeText={x => setM({ ...m, [d]: x })} />)}<Raji t={menu.v.raji} />
+    {menu.v && menu.v.side === 'customer' ? <Card style={gap}><Head t={$t(K + 'menu', 'Menu for the week')} />{DAYS.map(d => <Field key={d} label={$t(K + d, d[0]!.toUpperCase() + d.slice(1))} value={m[d] ?? ''} maxLength={200} onChangeText={x => setM({ ...m, [d]: x })} />)}<Raji t={menu.v.raji} />
       <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/menu`, { days: Object.fromEntries(Object.entries(m).map(([d, x]) => [d, x.split(',').map(y => y.trim()).filter(Boolean).slice(0, 6)])) }), $t(K + 'saved', 'Saved'))} /></Card> : null}
     {needs.v?.items.length ? <Card style={gap}><Head t={$t(K + 'needs', 'The cook asks for')} /><Text style={T.body}>{needs.v.items.join(', ')}</Text>
       <Btn small style={gap} title={$t(K + 'approve', 'Approve and copy the list')} disabled={busy} onPress={() => run(async () => { const r = await call<{ lines: string[] }>('POST', `${u}/needs/approve`); await Share.share({ message: r.lines.join('\n') }); needs.load(); }, $t(K + 'list_hint', 'Paste it in a store’s list to find each item'))} /></Card> : null}
@@ -229,7 +243,7 @@ export function HelperOwnMore({ id, show }: { id: string; show: Show }) {
   useEffect(() => { if (sk.v) setSkills(sk.v.items.map(s => s.name).join(', ')); }, [sk.v]);
   if (!on.leave && !on.skills && !on.menu) return null;
   return <View>
-    {on.leave ? <Card style={gap}><Head t={$t(K + 'ask_leave', 'Ask for a day off')} /><Field label={$t(K + 'day', 'Day (YYYY-MM-DD)')} value={day} maxLength={10} onChangeText={setDay} /><Field label={$t(K + 'why', 'Why (optional)')} value={why} maxLength={160} onChangeText={setWhy} />
+    {on.leave ? <Card style={gap}><Head t={$t(K + 'ask_leave', 'Ask for a day off')} /><DayField label={$t(K + 'day_in', 'Day (DD-MM-YYYY)')} value={day} onDay={setDay} /><Field label={$t(K + 'why', 'Why (optional)')} value={why} maxLength={160} onChangeText={setWhy} />
       <Btn small style={gap} title={$t(K + 'send', 'Send to my customers')} disabled={busy || !/^\d{4}-\d{2}-\d{2}$/.test(day)} onPress={() => run(() => call('POST', `${u}/leave`, { day, why }), $t(K + 'sent', 'Sent'))} /></Card> : null}
     {on.skills ? <Card style={gap}><Head t={$t(K + 'my_skills', 'My skills')} /><Field label={$t(K + 'skills_l', 'Comma between, e.g. South Indian cooking, deep clean')} value={skills} maxLength={400} onChangeText={setSkills} />
       <Text style={T.small}>{(sk.v?.items ?? []).filter(s => s.seen).map(s => s.name).join(', ') ? $t(K + 'seen', 'Seen by LoopVib: {s}').replace('{s}', sk.v!.items.filter(s => s.seen).map(s => s.name).join(', ')) : ''}</Text>
@@ -239,17 +253,18 @@ export function HelperOwnMore({ id, show }: { id: string; show: Show }) {
 }
 
 /** One visit: the checklist, the care diary, groceries the cook asks for. */
-export function BookingMore({ id, store, helper, show }: { id: string; store: string; helper: boolean; show: Show }) {
+export function BookingMore({ id, store, helper, over, show }: { id: string; store: string; helper: boolean; over: boolean; show: Show }) {
   const on = { check: useSwitch('homeChecklist'), log: useSwitch('homeCareLog'), needs: useSwitch('homeNeeds') }; const u = `/home/bookings/${enc(id)}`;
   const ck = useGet<{ items: { text: string; done: boolean }[]; raji?: string | null }>(on.check, `${u}/checklist`), lg = useGet<{ items: { text: string; at: number }[]; raji?: string | null }>(on.log, `${u}/diary`);
   const [tasks, setTasks] = useState(''); const [note, setNote] = useState(''); const [need, setNeed] = useState(''); const { busy, run } = useRun(show);
   if (!on.check && !on.log && !on.needs) return null;
+  // Once the visit is over nothing new is asked for: the list and the diary stay to be read when something is in them.
   return <View>
-    {ck.v ? <Card style={gap}><Head t={$t(K + 'checklist', 'Checklist')} /><Nothing n={ck.v.items.length} />{ck.v.items.map((x, i) => <Row key={i} icon={x.done ? 'check' : 'plus'} title={x.text} onPress={helper ? () => run(async () => { await call('POST', `${u}/checklist/${i}`); ck.load(); }) : undefined} />)}<Raji t={ck.v.raji} />
-      {!helper ? <><Field label={$t(K + 'tasks', 'Tasks, one a line')} value={tasks} multiline maxLength={1200} onChangeText={setTasks} /><Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || !tasks.trim()} onPress={() => run(async () => { await call('PUT', `${u}/checklist`, { items: tasks.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20) }); setTasks(''); ck.load(); })} /></> : null}</Card> : null}
-    {lg.v ? <Card style={gap}><Head t={$t(K + 'care_log', 'Visit diary')} />{lg.v.items.slice(-10).map((x, i) => <Row key={i} icon="book" title={x.text} sub={dateTime(x.at)} />)}<Raji t={lg.v.raji} />
+    {ck.v && (!over || ck.v.items.length) ? <Card style={gap}><Head t={$t(K + 'checklist', 'Checklist')} /><Nothing n={ck.v.items.length} />{ck.v.items.map((x, i) => <Row key={i} icon={x.done ? 'check' : 'plus'} title={x.text} onPress={helper && !over ? () => run(async () => { await call('POST', `${u}/checklist/${i}`); ck.load(); }) : undefined} />)}{over ? null : <Raji t={ck.v.raji} />}
+      {!helper && !over ? <><Field label={$t(K + 'tasks', 'Tasks, one a line')} value={tasks} multiline maxLength={1200} onChangeText={setTasks} /><Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || !tasks.trim()} onPress={() => run(async () => { await call('PUT', `${u}/checklist`, { items: tasks.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20) }); setTasks(''); ck.load(); })} /></> : null}</Card> : null}
+    {lg.v && (!over || helper || lg.v.items.length) ? <Card style={gap}><Head t={$t(K + 'care_log', 'Visit diary')} />{lg.v.items.slice(-10).map((x, i) => <Row key={i} icon="book" title={x.text} sub={dateTime(x.at)} />)}<Raji t={lg.v.raji} />
       {helper ? <><Field label={$t(K + 'log_note', 'How was today?')} value={note} multiline maxLength={400} onChangeText={setNote} /><Btn small style={gap} title={$t(K + 'add', 'Add')} disabled={busy || note.trim().length < 2} onPress={() => run(async () => { await call('POST', `${u}/diary/new`, { text: note.trim() }); setNote(''); lg.load(); })} /></> : null}</Card> : null}
-    {on.needs && helper ? <Card style={gap}><Head t={$t(K + 'ask_groceries', 'Ask for groceries')} /><Field label={$t(K + 'items_comma', 'Items, comma between')} value={need} maxLength={600} onChangeText={setNeed} />
+    {on.needs && helper && !over ? <Card style={gap}><Head t={$t(K + 'ask_groceries', 'Ask for groceries')} /><Field label={$t(K + 'items_comma', 'Items, comma between')} value={need} maxLength={600} onChangeText={setNeed} />
       <Btn small style={gap} title={$t(K + 'send_now', 'Send')} disabled={busy || !need.trim()} onPress={() => run(async () => { await call('POST', `/home/helpers/${enc(store)}/needs`, { booking: id, items: need.split(',').map(x => x.trim()).filter(Boolean).slice(0, 30) }); setNeed(''); }, $t(K + 'sent', 'Sent'))} /></Card> : null}
   </View>;
 }

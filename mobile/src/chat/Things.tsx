@@ -15,7 +15,7 @@ import { CBtn, CCard, CRow, ct } from './ui';
 import { chat } from './useChat';
 
 const K = 'app.chat.Things.';
-const ICON: Record<Thing['kind'], ChatIconName> = { booking: 'clock', order: 'board', ride: 'pin', ticket: 'board', event: 'friends', offer: 'star', parcel: 'board' };
+const ICON: Record<Thing['kind'], ChatIconName> = { booking: 'clock', order: 'bag', ride: 'pin', ticket: 'ticket', event: 'friends', offer: 'star', parcel: 'box' };
 const kindName = (k: Thing['kind']) => ({ booking: $t(K + 'booking', 'Booking'), order: $t(K + 'order', 'Shop order'), ride: $t(K + 'ride', 'Ride'), ticket: $t(K + 'ticket', 'Ticket'), event: $t(K + 'event', 'Event'), offer: $t(K + 'offer', 'Offer'), parcel: $t(K + 'parcel', 'Parcel') })[k];
 const said = (t: Pick<Thing, 'kind'>, state?: string) => { const s = thingState(t.kind, state); return s ? $t(K + s.key, s.en) : ''; };
 const under = (t: Thing) => [t.line, t.at && t.kind !== 'order' ? dateTime(t.at) : '', t.people && t.people > 1 ? $t(K + 'people', '{n} people').replace('{n}', String(t.people)) : ''].filter(Boolean).join(' · ');
@@ -30,7 +30,7 @@ export function ThingsPick({ cid, onClose, show }: { cid: string; onClose: () =>
   const send = async (id: string) => { if (busy) return; setBusy(true); try { await chat.share(cid, 'thing', id); onClose(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
   return <CCard style={{ gap: S.sm, marginBottom: S.sm }}>
     <Text style={ct.h3}>{$t(K + 'title', 'Send something of mine')}</Text>
-    <Text style={ct.small}>{$t(K + 'why', 'Everyone in this chat sees how it stands now. No codes, prices or addresses are on it.')}</Text>
+    <Text style={ct.small}>{$t(K + 'why', 'Everyone in this chat sees how it stands now. No codes, prices or home addresses are on it.')}</Text>
     {bad ? <View style={{ gap: S.sm }}><Text accessibilityRole="alert" style={ct.small}>{$t(K + 'failed', "This didn't load.")}</Text><CBtn small kind="ghost" title={$t(K + 'again', 'Try again')} onPress={load} /></View>
       : !list ? <Text style={ct.small}>{$t(K + 'loading', 'Loading…')}</Text> : !list.length ? <Text style={ct.small}>{$t(K + 'none', 'Nothing to send now. Bookings, orders, parcels, rides, tickets and events of yours come here.')}</Text>
         : list.map(t => <CRow key={t.id} icon={ICON[t.kind]} title={t.title} sub={[kindName(t.kind), under(t)].filter(Boolean).join(' · ')} onPress={busy ? undefined : () => send(t.id)} />)}
@@ -53,5 +53,5 @@ export function ThingCard({ t, me, note, onLong }: { t: Thing; me: boolean; note
       {to ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.aqua }}>{$t(K + 'open', 'Open')}</Text> : null}</>}
     {note ? <Text style={{ color: ink }}>{note}</Text> : null}</>;
   const box = { gap: S.xs, minWidth: 180, minHeight: 44 } as const;
-  return to ? <Pressable accessibilityRole="button" onPress={() => nav.navigate(to.name, to.params)} onLongPress={onLong} style={box}>{inside}</Pressable> : <View style={box}>{inside}</View>;
+  return to ? <Pressable accessibilityRole="button" accessibilityLabel={[kindName(t.kind), t.title, line, now, $t(K + 'open', 'Open')].filter(Boolean).join(', ')} onPress={() => nav.navigate(to.name, to.params)} onLongPress={onLong} style={box}>{inside}</Pressable> : <View style={box}>{inside}</View>;
 }

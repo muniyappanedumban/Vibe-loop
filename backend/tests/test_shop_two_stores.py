@@ -75,6 +75,7 @@ def two(shop, monkeypatch):      # noqa: F811
     ok(put(x, x.rice, 1)); o = buy(x)
     with SessionLocal() as db:
         p = db.query(S.ShopOrderPart).filter_by(store_id=x.sid).first(); x.part, x.line = p.id, db.query(S.ShopOrderLine).filter_by(part_id=p.id).first().id; now = M.now_ms()
+        p.quote = {**(p.quote or {}), "later": {"lines": [], "why": "Dal comes tomorrow", "by": now + 10 ** 8, "at": now, "state": "waiting"}}      # a second packet, so its own store gets further than "Not found"
         db.add(S.ShopStaff(store_id=x.sid, user_id="u6", role="orders")); of = S.ShopOffer(store_id=x.sid, name="Ten off", rule={}, state="live"); rv = M.Review(type="product", author_id="u1", target_id=x.rice, rating=4, text="Good rice")
         pb = S.ShopProblem(part_id=x.part, line_id=x.line, buyer_id="u1", what="broken", want="money", state="agreed")
         bn = S.ShopBanner(slot_id="home", store_id=x.sid, person_id="u4", from_at=now, until_at=now + 10 ** 9, unit="week", state="waiting", key="b1"); dy = SpecialDay(store_id=x.sid, name="Pongal", from_day=date(2027, 1, 14), to_day=date(2027, 1, 14)); db.add_all([of, rv, pb, bn, dy]); db.flush()

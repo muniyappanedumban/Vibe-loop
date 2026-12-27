@@ -1,7 +1,7 @@
 // Switches that only the app reads: each one stands in the code that decides (not only in a comment or in the list of names), so the admin's switch does something.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 const src = new URL('../src/', import.meta.url).pathname;
-const code = readdirSync(src, { recursive: true }).map(String).filter(f => /\.tsx?$/.test(f) && !/i18n|locales|\.data\.ts$/.test(f))
+const code = readdirSync(src, { recursive: true }).map(String).filter(f => /\.tsx?$/.test(f) && !/i18n|locales/.test(f) && !f.endsWith('.data.ts'))
   .map(f => readFileSync(src + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')).join('\n');
 const ASKED = ['addYoursWall', 'autoCollage', 'captionStyles', 'clipFeedPlus', 'designSizes', 'drawGlow', 'flipCountdown', 'hypeSlider', 'listPerson', 'mirrorLens', 'myDayMonthPdf', 'peekHold', 'photoBooth',
   'rajiEverywhere', 'rajiHelp', 'rajiTalkOver', 'storyTurns', 'swipeSplit'];

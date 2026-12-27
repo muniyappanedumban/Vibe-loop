@@ -15,9 +15,13 @@ def _on(mp, *keys):
     for k in keys: mp.setitem(BASE["features"], k, True)
     cache.clear()
 
+def test_each_part_has_its_own_switch():
+    assert {OP.DISH, OP.EVENT, OP.TRIP} == {"ownFoodVideo", "ownEventPlan", "ownTrip"} and not any(BASE["features"][k] for k in (OP.DISH, OP.EVENT, OP.TRIP))
+
+
 def test_a_dish_only_from_the_apps_own_address(own, monkeypatch):      # noqa: F811
     x = own
-    with SessionLocal() as db: sid = db.scalar(__import__("sqlalchemy").select(M.User.id).where(M.User.email == "riya@vibeloop.app")); db.add(M.Post(id="p_dish1", author_id=sid, kind="thought", text="Dum biryani")); db.commit()
+    with SessionLocal() as db: sid = db.scalar(__import__("sqlalchemy").select(M.User.id).where(M.User.id == "usr_riya")); db.add(M.Post(id="p_dish1", author_id=sid, kind="thought", text="Dum biryani")); db.commit()
     from tests.conftest import login
     me = login(x.c, "riya@vibeloop.app"); b = {"title": "Chicken dum biryani", "price": 24000, "url": URL}
     assert x.c.put("/posts/p_dish1/dish", headers=me, json=b).status_code == 404      # OFF
