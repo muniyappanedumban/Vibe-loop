@@ -53,7 +53,7 @@ def test_bootstrap_query_count_flat(client, riya):
             db.add(M.Edge(user_id="usr_riya", kind="save", target=f"post_perf{i}"))
         db.commit()
     client.get("/bootstrap", headers=riya)
-    after = count_queries(lambda: client.get("/bootstrap", headers=riya))
-    assert after <= base, (base, after)      # the rule is "adds no queries"; a settings cache that runs out in between may make the first count one higher
+    after = min(count_queries(lambda: client.get("/bootstrap", headers=riya)) for _ in range(3))
+    assert after <= base, (base, after)      # the rule is "adds no queries"; a settings cache that runs out in between makes one count one higher, eight new loops would make all of them higher
     b = client.get("/bootstrap", headers=riya).json()
     assert sum(1 for l in b["loops"] if l["id"].startswith("lp_perf")) == 8 and sum(1 for t in b["social"]["saved"] if t.startswith("post_perf")) == 8
