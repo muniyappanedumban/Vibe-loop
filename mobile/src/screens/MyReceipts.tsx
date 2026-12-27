@@ -19,7 +19,7 @@ import { date, rupees } from '../lib/locale';
 import { HandyRow } from '../handy/Row';
 
 export type Receipt = { id: string; orderId: string; label: string; amount: number; currency: string; paidAt: number; status: string; taxDetails: boolean; document: string; testMode?: boolean;
-  tax?: { supplier: { legalName: string; gstin: string; address?: string }; placeOfSupply: string; taxable: number; cgst: number; sgst: number; igst: number; total: number } | null;
+  tax?: { supplier: { legalName: string; gstin: string; address?: string }; placeOfSupply: string; taxable: number; cgst: number; sgst: number; igst: number; total: number; /** GST only on LoopVib's fee inside the sum; the rest is the seller's */ onFee?: boolean } | null;
   creditNotes?: { ref: string; refundId?: string; amount: number; taxable?: number; tax?: number }[] };
 export const money = (paise: number, cur = 'INR') => rupees(paise, cur === 'INR' ? '₹' : cur + ' ');
 /** Never "Tax invoice": the server decides the document name (vibeloop2 legal read). */
@@ -63,7 +63,7 @@ export function MyReceipt({ route }: any) {
       {badge ? <Chip label={badge} icon="check" /> : null}
       {r.tax ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.MyReceipts.tax_details", "Tax details")}</Text>
         {line('Seller', r.tax.supplier.legalName)}{line('GSTIN', r.tax.supplier.gstin)}{line('Place of supply', r.tax.placeOfSupply)}{line('Taxable value', money(r.tax.taxable))}
-        {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line('Total', money(r.tax.total))}
+        {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line(r.tax.onFee ? $t('app.receipts.fee_with_gst', 'Of this, LoopVib’s fee with its GST') : 'Total', money(r.tax.total))}
         {isTaxInvoice(r as any) ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.tax_invoice_number", "Tax invoice number")} {(r.tax as any).number}</Text> : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.this_is_a_receipt_with_tax_details_not_a", "This is a receipt with tax details, not a tax invoice.")}</Text>}</Card> : null}
       {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>{$t("app.screens.MyReceipts.refunds", "Refunds")}</Text>{r.creditNotes!.map(n => <React.Fragment key={n.ref}>{line(n.ref, `− ${money(n.amount, r.currency)}`)}{pdfOn && n.refundId ? <Btn small kind="ghost" disabled={files.busy} title={$t("app.screens.MyReceipts.refund_pdf", "Refund PDF")} style={{ alignSelf: 'flex-start' }} onPress={() => { void files.get(`/me/refunds/${encodeURIComponent(n.refundId!)}/pdf`, `${n.refundId}.pdf`); }} /> : null}</React.Fragment>)}</Card> : null}
        <Btn small kind="ghost" title={$t("app.screens.MyReceipts.share", "Share receipt")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}

@@ -31,7 +31,8 @@ def bill_lines(d: dict, seller: dict, buyer: str, share: bool = False) -> dict:
     dep = d.get("kind") in ("ad_topup", "shop_wallet") and not tax       # money put into the ad wallet: held for the advertiser, not a sale (journal.on_ad_topup)
     sac = d.get("sac"); rows = [["Item", "Amount"], [(d.get("label") or d.get("kind")) + (f" (SAC {sac})" if sac else ""), _rs(d["amount"])]]
     if tax:
-        rows += [["Taxable value", _rs(tax["taxable"])]]
+        if tax.get("onFee"): rows += [["Of this, LoopVib's fee with its GST", _rs(tax["total"])]]
+        rows += [["Taxable value" + (" of the fee" if tax.get("onFee") else ""), _rs(tax["taxable"])]]
         rows += [[f"IGST {tax['rateBps'] / 100:g}%", _rs(tax["igst"])]] if tax.get("igst") else [[f"CGST {tax['rateBps'] / 200:g}%", _rs(tax["cgst"])], [f"SGST {tax['rateBps'] / 200:g}%", _rs(tax["sgst"])]]
     rows += [["Total paid", _rs(d["amount"])]]
     for c in d.get("creditNotes") or []: rows += [[f"Credit note {c.get('number') or c['ref']}", "-" + _rs(c["amount"])]]

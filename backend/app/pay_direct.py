@@ -227,7 +227,7 @@ def _other(db: Session, r: M.KV, v: dict, b: CheckIn, a: M.User, oid: str) -> di
     if US.on(db, "utrStatementOnly") and not US.seen(db, v["utr"], b.came): raise HTTPException(409, {"code": "no_statement", "message": "The bank statement doesn't show this UTR and amount yet. Import the statement first"})
     o = PO.locked(db, oid)
     if not o or o.status not in ("created", "voided") or not owe_back(db, o, b.came, f"another amount than the price of {o.amount / 100:.2f}: to give back"): raise HTTPException(409, {"code": "not_open", "message": "This payment is finished already"})
-    o.status = "voided"; v.update(state="paid", by=a.handle, note=f"another amount came: {b.note}"[:300], came=b.came, done=M.now_ms()); r.value = v
+    o.status = "voided"; _let_go(db, o); v.update(state="paid", by=a.handle, note=f"another amount came: {b.note}"[:300], came=b.came, done=M.now_ms()); r.value = v
     db.add(M.Notice(user_id=v["uid"], kind="payment", title="You sent a different amount", body=f"₹{b.came / 100:,.2f} reached us, but the price is ₹{o.amount / 100:,.2f}. We are sending your money back. Please pay again with the exact amount.", route="PaymentResult", params={"orderId": oid}))
     audit(db, a.handle, "pay.utr_check", f"{oid} another amount {b.came}: {b.note}"[:300]); db.commit(); return {"ok": True, "state": "other_amount"}
 
@@ -256,6 +256,13 @@ def check(oid: str, b: CheckIn, a: M.User = Depends(perm("finance")), db: Sessio
 
 
 # ---------------------------------------------------------------- cancel a payment that was started and not paid (any way)
+def _let_go(db: Session, o: M.Order) -> None:
+    """The payment was closed unpaid. A shop order that waited for it ends now, so its goods are free again at once and not only after the waiting time."""
+    if o.kind != "shop_order": return
+    from .models_shop import ShopOrder as SO
+    from .shop_orders import failed
+    if (x := db.get(SO, o.ref_id)) and x.pay_order_id == o.id: failed(db, x.id)
+
 def void(db: Session, oid: str, who: str, why: str, u: M.User | None = None) -> dict:
     """An open order is asked about once more (the gateway, where it may be asked), then closed as "voided": nothing can pay it from here on.
     If money arrives for it anyway, mark_paid keeps it voided and raises an alert, so finance gives it back (routes_money.late)."""
@@ -270,7 +277,7 @@ def void(db: Session, oid: str, who: str, why: str, u: M.User | None = None) -> 
         if o.status != "created": raise HTTPException(409, {"code": "not_open", "status": o.status, "message": "This payment went through meanwhile" if o.status == "paid" else "It can't be cancelled now"})
     o = PO.locked(db, oid)
     if o.status != "created": raise HTTPException(409, {"code": "not_open", "message": "It changed meanwhile"})
-    o.status = "voided"; audit(db, who, "order.void", f"{oid} {o.kind} {o.amount}: {why}"[:300]); db.commit(); return {"ok": True, "status": "voided"}
+    o.status = "voided"; _let_go(db, o); audit(db, who, "order.void", f"{oid} {o.kind} {o.amount}: {why}"[:300]); db.commit(); return {"ok": True, "status": "voided"}
 
 class VoidIn(BaseModel): why: str = Field("I changed my mind", min_length=3, max_length=200)
 

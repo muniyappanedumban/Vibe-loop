@@ -162,7 +162,8 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
         from .gst import seller_for
         d["tax"] = {"supplier": seller_for(db, snap.ref),      # R111: as when the sale was taxed
                     "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
-                    "igst": snap.igst, "total": snap.gross, "number": no, **({"buyer": b} if (b := kept(db, snap.ref)) else {})}   # R82 series number, or None while numbering is off
+                    "igst": snap.igst, "total": snap.gross, "number": no, "onFee": bool(o.creator_id) and snap.gross < o.amount,      # the money is the seller's; the GST here is only that of LoopVib's fee in it
+                     **({"buyer": b} if (b := kept(db, snap.ref)) else {})}   # R82 series number, or None while numbering is off
     if o.provider == "upi_direct":      # paid to our own UPI ID: no payment company confirmed it, our team did with the bank
         from .transactions import told
         x = told(db, o); d["direct"] = {"to": x["to"], "utr": x["utr"]}
