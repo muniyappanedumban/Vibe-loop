@@ -81,3 +81,9 @@ def test_a_room_that_is_closed_says_why(x):
         with SessionLocal() as db: r = db.get(M.KV, ("shop_flash", x.dal)); r.value = {**r.value, **k}; db.commit()
     sale(sold=2); assert look()["why"] == "sold"; sale(sold=1, until=now - 1, **{"from": now - 5000}); assert look()["why"] == "ended"
     ok(x.c.put(f"{at}/flash", headers=x.seller, json={})); assert look()["why"] == "none"
+
+def test_the_line_cannot_be_switched_off_by_the_one_who_stands_in_it():
+    """27 Dec: with the waiting room off for oneself, the sale price came without a turn. Not even an admin's userOff or an old saved choice opens that."""
+    from app import feature_center as F
+    from app.config_resolver import BASE
+    for k in ("fairQueue", "shopHandCode"): assert k in BASE["features"] and not F.may_switch_off(k, {}) and not F.may_switch_off(k, {"userOff": True}), k
