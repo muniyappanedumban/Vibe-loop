@@ -24,7 +24,7 @@ from .ratelimit import write_limit
 from .security import current_user
 
 PARTS = ("callRinging", "callQuickReply", "callWaiting", "callMini", "callAddPeople", "callNoAnswer")
-for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("hush", "vibeloop2", "normal", ["calls"])
+for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("hush", "vibeloop2", "normal", ["calls", "groupCalls"] if _k == "callAddPeople" else ["calls"])
 router = APIRouter(tags=["calls"])
 NS, MIN, HOUR, DAY, MOST = "callpart", 60_000, 3_600_000, 86_400_000, 50
 

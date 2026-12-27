@@ -27,7 +27,7 @@ from .security import audit
 
 router = APIRouter(tags=["costs"])
 SWITCH, NS, GB = "mediaCostModel", "mediacost", 10**9
-BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", ["admin"])
+BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", [])
 DEFAULT = {"storagePerGBMonth": 0, "trafficPerGB": 0, "transcodePerMin": 0, "turnPerGB": 0, "sfuPerPersonMin": 0,
            "workPerHour": 0, "hlsSizes": 4, "relaySharePct": 20, "voiceKbps": 40, "videoKbps": 800}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))

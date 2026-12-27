@@ -143,7 +143,8 @@ MUST = [("Prices, the bill and My orders", "Buyer"), ("Help, money back and dele
         ("A person decides before money is taken off", "Admin"), ("Money left goes back when leaving", "Admin"), ("History", "Admin")]
 BASE["features"].setdefault("adminBulk", False); META["adminBulk"] = ("admin", "vibeloop7", "normal", [])      # many rows at once in every admin list
 BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vibeloop-shop", "normal", []))
-for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER]))
+ALSO = {"shopVoice": "shopRaji", "shopHero": "homeTrust"}      # asked by the same door, so the admin page says it
+for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER, ALSO[_k]] if _k in ALSO else [MASTER]))
 
 AREAS = {"shop_stores": "Stores", "shop_drivers": "Delivery people", "shop_money": "Money", "shop_help": "Help", "marketing": "Brands", "config": "Switches", "audit": "History"}
 GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Home services", "Plans and fees", "Places", "Delivery people", "Lift", "Creators", "Offers", "Banners", "Money", "Support", "Switches", "History"]
