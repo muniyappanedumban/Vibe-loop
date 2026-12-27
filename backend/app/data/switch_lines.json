@@ -6097,6 +6097,7 @@
   "tripFacts": {"name": "Trip story facts", "line": "Heights, tolls, tunnels, weather, tides and checkposts on a trip story, from tables our team fills in."},
   "rajiEverywhere": {"name": "RAJI button on every page", "line": "One small RAJI button over every module on phones: Ask RAJI, the personal agent, Talk. The person's own AI switch hides it. Off as shipped."},
   "placeClaimSms": {"name": "Claim a place by SMS code", "line": "A code to the phone number listed for a place proves it is yours; staff photo check stays the other way."},
+  "rajiCommentToChat": {"name": "RAJI comment answer also in chat", "line": "When a comment matches a keyword rule, the same answer goes to that person's chat with a link to the post. Off as shipped."},
   "rajiTicketRules": {"name": "RAJI rule for refund requests", "line": "Reminds or tells a shop owner when a buyer asks for a refund. Never writes to the buyer. Off as shipped."},
   "rajiHeatCheck": {"name": "RAJI heat check", "line": "While an Android phone is hot, RAJI rests its on-phone model and the server answers instead."},
   "askTown": {"name": "Ask my town", "line": "Ask a question and people of the same town who joined answer it. No place is sent, only the town name."},
