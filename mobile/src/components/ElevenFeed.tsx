@@ -3,6 +3,7 @@
 import { turn, along, rowAt } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
+import { HOLDS } from '../lib/holds';
 import React from 'react';
 import { PanResponder, Pressable, ScrollView, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -68,7 +69,7 @@ function Who({ p, nav, size = 34, color = C.ink, soft = C.inkSoft, face = true, 
   const c = who(p);
   // owner 28 Dec (features.postFollowChip, OFF): "Follow" beside the name on a post from somebody not followed yet, as the big apps do; the same follow as on the profile
   const chipOn = useSwitch('postFollowChip'); const known = useSocial(s => p.by === 'me' || s.following.includes(p.by) || s.requested.includes(p.by) || s.blocked.includes(p.by)); const follow = useSocial(s => s.follow);
-  return <Pressable onPress={() => (p.by === 'me' ? open(nav, p)() : nav.navigate('CreatorProfile', { id: p.by }))} accessibilityRole="button" accessibilityLabel={c.name} style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }, style]}>
+  return <Pressable {...HOLDS} onPress={() => (p.by === 'me' ? open(nav, p)() : nav.navigate('CreatorProfile', { id: p.by }))} accessibilityRole="button" accessibilityLabel={c.name} style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }, style]}>
     {face ? <Avatar name={c.name} hue={c.hue} size={size} /> : null}
     <View style={{ flexShrink: 1 }}><Text style={{ color, fontWeight: '700', fontSize: vfs(15) }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}</Text><Text style={{ color: soft, fontSize: vfs(12) }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.place ? `${p.place}, ` : ''}{ago(p.at)}</Text></View>
     {chipOn && !known ? <Pressable onPress={() => follow(p.by)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${$t('app.components.ElevenFeed.follow', 'Follow')} ${c.name}`} style={{ minHeight: 32, paddingHorizontal: vsp(12), borderRadius: R.pill, borderWidth: 1.5, borderColor: color, justifyContent: 'center' }}><Text style={{ color, fontWeight: '800', fontSize: vfs(13) }}>{$t('app.components.ElevenFeed.follow', 'Follow')}</Text></Pressable> : null}
