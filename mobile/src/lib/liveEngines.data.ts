@@ -25,6 +25,15 @@ export const LIVE = {
     "min": 30,
     "max": 160,
     "by": 100
+   },
+   {
+    "s": "stepInsideHourDay",
+    "c": "hr",
+    "t": "int",
+    "def": 183,
+    "min": 0,
+    "max": 239,
+    "by": 10
    }
   ]
  },
@@ -356,6 +365,15 @@ export const LIVE = {
     "min": 50,
     "max": 300,
     "by": 100
+   },
+   {
+    "s": "photoTablePhotos",
+    "c": "n",
+    "t": "int",
+    "def": 9,
+    "min": 5,
+    "max": 12,
+    "by": 1
    }
   ]
  },
