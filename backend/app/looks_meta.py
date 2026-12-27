@@ -6,11 +6,11 @@ from .feature_center import USER_OFF
 from .config_resolver import BASE
 
 _LOOKS = {
-    "lookRecipes": ("glow", []), "magicLooks": ("glow", ["lookRecipes"]), "snapLooks": ("hush", ["lookRecipes"]),
+    "lookRecipes": ("glow", []), "magicLooks": ("glow", ["lookRecipes"]), "placeLooks": ("glow", ["magicLooks"]), "snapLooks": ("hush", ["lookRecipes"]),
     "typingThemes": ("hush", []), "appIcons": ("core", []),
 }
 for _k, (_mod, _deps) in _LOOKS.items():
-    META.setdefault(_k, (_mod, "vibeloop6", "normal", _deps))
+    META.setdefault(_k, (_mod, "vibeloop2" if _k == "placeLooks" else "vibeloop6", "normal", _deps))
 USER_OFF.update(k for k in _LOOKS if k != "appIcons")      # the app's icon is chosen on the phone already; the rest are looks inside the app
 META.setdefault("rewardSkin", ("glow", "vibeloop6", "money", ["gameRewards"]))   # a reward: treated like money
 
