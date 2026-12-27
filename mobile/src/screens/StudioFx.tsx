@@ -70,14 +70,14 @@ function Effects({ navigation, route }: any) {
   };
   const again = async () => { if (!jobId || busy) return; setBusy('Rendering on the server…'); try { await follow(jobId); } finally { setBusy(''); } };
   const make = async () => {
-    if (!online()) return show('Needs a connection', 'err');
+    if (!online()) return show($t('app.screens.StudioFx.needs_a_connection', 'Needs a connection'), 'err');
     setBusy('Rendering on the server…'); setOut(null);
     try {
       const j = await call<any>('POST', '/studio/fx', body());
       await follow(String(j.id));
     } catch (e: any) { show(e?.status === 403 ? 'Video editing is switched off right now' : e.message, 'err'); } finally { setBusy(''); }
   };
-  const post = () => postOnce({ kind: 'photo', text: caption.trim() || 'New video', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
+  const post = () => postOnce({ kind: 'photo', text: caption.trim() || 'New video', mediaUrl: out }).then(() => { show($t('app.screens.StudioFx.posted', 'Posted')); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.StudioFx.studio_effects", "Studio effects")} />
     <Card style={{ marginBottom: 10 }}>
