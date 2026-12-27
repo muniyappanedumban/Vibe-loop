@@ -55,7 +55,7 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             out = [{"id": s.id, "store": s.name, "city": s.town, "orders": 1, "sold": x.sums["sold"], "back": 0} for x, p, o, s in ps] + [{"id": s.id, "store": s.name, "city": s.town, "orders": 0, "sold": sum(l["gross"] for l in r["lines"]), "back": sum(l["gross"] for l in r["lines"])} for r, p, o, s in _backs(db, a, b, store, near) if p.state == "delivered"]
             return [{**r, "net": r["sold"] - r["back"]} for r in _group(out, ("id", "store", "city"), ("orders", "sold", "back"))]
         if name == "store_fees": return _group([{"id": s.id, "store": s.name, "sold": x.sums["sold"], "fee": x.sums["fee"] - x.sums["feeTax"], "feeTax": x.sums["feeTax"]} for x, p, o, s in ps], ("id", "store"), ("sold", "fee", "feeTax"))
-        if name == "to_stores": return [{"at": x.at, "order": o.number, "comes": x.sums.get("comes"), "store": s.name, **{k: x.sums.get(k) for k in ("sold", "packing", "delivery", "storePays", "fee", "tcs", "tds", "tookCash", "toStore")}, "state": {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], "reference": x.ref} for x, p, o, s in ps]
+        if name == "to_stores": return [{"at": x.at, "order": o.number, "comes": x.sums.get("comes"), "store": s.name, **{k: x.sums.get(k) for k in ("sold", "packing", "delivery", "storePays", "fee", "tcs", "tds", "gstByUs", "tookCash", "toStore")}, "state": {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], "reference": x.ref} for x, p, o, s in ps]
         if name == "collected":
             seen: set = set(); out = []
             for x, p, o, s in ps:

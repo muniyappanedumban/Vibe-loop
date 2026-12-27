@@ -26,7 +26,7 @@ class Look:
     def __init__(self, db: Session, u: M.User, at: dict | None = None, when: int | None = None):
         """when: the time the order is for (later), so the hours of that time count."""
         self.when = when; self.db, self.u, self.at, self.now = db, u, at or {}, M.now_ms(); self._on: dict = {}; self._ways: dict = {}; self.stock: dict = {}; self.kinds: dict = {}; self._var: dict = {}
-        self._may: dict = {}; self._rules: dict = {}; self._asked: set = set(); self.wished: set = set(); self.told: set = set(); self._own: dict | None = None; self.more: dict = {}; self.own: set = set(); self.shut: dict = {}      # shut: the sale price waits behind a room (fair_queue)
+        self._may: dict = {}; self._rules: dict = {}; self._asked: set = set(); self.wished: set = set(); self.told: set = set(); self._own: dict | None = None; self.more: dict = {}; self._tax: dict | None = None; self.own: set = set(); self.shut: dict = {}      # shut: the sale price waits behind a room (fair_queue)
     def on(self, part: str, s: S.ShopStore | None = None) -> bool:
         k = (part, s.id if s else None)
         if k not in self._on:
@@ -121,7 +121,19 @@ class Look:
             got = {r[0]: (r[1], r[2]) for r in self.db.execute(select(I.store_id, func.sum(I.stars_sum), func.sum(I.stars_n)).where(I.store_id.in_(ids)).group_by(I.store_id))}
             for k in ids: self._sstars[k] = got.get(k)
         r = self._sstars.get(s.id); return {"stars": round(r[0] / r[1], 1), "count": int(r[1])} if r and r[1] else None
-    def gross(self, i: I, n: int | None) -> int | None: return None if n is None else n if i.gst_included else n + half_up(n * self.bps(i), 10_000)
+    def tax_parts(self, i: I) -> tuple[int | None, dict | None]:
+        """(the rate of food whose GST LoopVib pays, the rule by price): what finance set for this product, else nothing (tax_rules.shop_rules)."""
+        from . import tax_rules as T
+        if self._tax is None: self._tax = T.shop_rules(self.db)
+        if not self._tax: return None, None
+        f = self._tax.get("food"); s = self.db.get(S.ShopStore, i.store_id) if f else None
+        return (f["bps"] if s and s.kind in f["kinds"] and s.id not in self.own else None), T.step_of(self.db, self._tax, i.kind_id)
+    def ride_bps(self) -> int | None: self._tax = self._tax if self._tax is not None else __import__("app.tax_rules", fromlist=["x"]).shop_rules(self.db); return self._tax.get("delivery")
+    def gross(self, i: I, n: int | None) -> int | None:
+        if n is None or i.gst_included: return n
+        food, step = self.tax_parts(i); up = lambda bps: n + half_up(n * bps, 10_000)      # noqa: E731
+        if food is not None: return up(food)
+        return up(self.bps(i)) if not step else a if (a := up(step["bps"])) <= step["upTo"] else up(step["aboveBps"])
     def was(self, i: I, p: M.Product, v: S.ShopVariant | None, now: int | None) -> int | None:
         w = self.gross(i, v.was if v and v.was is not None else i.was); return w if w and now is not None and w > now else None
 

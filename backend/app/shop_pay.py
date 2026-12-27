@@ -447,7 +447,7 @@ def make_bills(db: Session, o: O, p: P) -> None:
     part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0, **({"lines": [{"kind": c.get("kind") or "buyer_fee", "name": c["name"], "gross": c["amount"], "tax": c.get("tax") or 0, "bps": c.get("bps") or 0} for c in fee["lines"]]} if fee.get("lines") else {})} if fee else None}
     if not sellers["loopvib"]["gstin"]:      # no GST number of our own yet: our lines carry no GST
         whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0, "lines": [{**l, "tax": 0, "bps": 0} for l in whole["buyerFee"].get("lines") or []]}; part["extra"] = [l if l["kind"] in MO.HOME or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
-    if not sellers[s.id]["gstin"]: part["items"] = [{**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if l["kind"] in MO.HOME or q["selfDelivery"] else l for l in part["extra"]]
+    if not sellers[s.id]["gstin"]: part["items"] = [i if MO.by_us(i) else {**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if (l["kind"] in MO.HOME or q["selfDelivery"]) and not MO.by_us(l) else l for l in part["extra"]]
     n = _number(db, s, "inv", now); numbers = {s.id: n if sellers[s.id]["gstin"] else None, "loopvib": gst_series.assign(db, f"shop:{p.id}", "inv", now, t)}
     papers = PA.bills(whole, o.number, now, sellers, {"gstin": (b or {}).get("gstin"), "state": _state2((o.place or {}).get("state"))}, numbers, t)
     for d in papers: d["storeNo"] = n if d["who"] == s.id else None
@@ -511,12 +511,18 @@ def _fee_at(db: Session, o: O, p: P) -> int:
     f = _fee(o); return f["amount"] if f and db.scalar(select(P.id).where(P.order_id == o.id).order_by(P.at, P.id).limit(1)) == p.id else 0
 
 def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
-    """The journal's lines of one delivered part. They add up to nothing, with and without money back."""
-    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] not in MO.HOME) * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME) or 1) if carry else 0
+    """The journal's lines of one delivered part. They add up to nothing, with and without money back. GST of the delivery: what stands on the bill, so nothing for the part that an offer made free."""
+    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] not in MO.HOME) * (carry - pays - q["freeDelivery"]), sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME) or 1) if carry else 0
     paid = q["total"] - gone; gift = x["gift"] + (q["freeDelivery"] if ours else 0)
-    lines = {"offer_funding": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
+    lines = {"offer_funding": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"] + x.get("gstByUs", 0))}
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
     return lines
+
+def _our_gst(x: dict, q: dict) -> dict:
+    """GST in this part that LoopVib pays itself: {food, delivery}. It is in _booked too; here it is told apart for its own line in the tax report."""
+    carry = [l for l in q["extra"] if l["kind"] not in MO.HOME]; pays = x.get("storePays") or 0; n = 0
+    if x["forCarrying"]: n = sum(l["tax"] for l in q.get("storePays") or [] if MO.by_us(l)) + MO.half_up(sum(l["tax"] for l in carry if MO.by_us(l)) * (x["forCarrying"] - pays - q["freeDelivery"]), sum(l["gross"] for l in carry) or 1)
+    return {"food": x.get("gstByUs", 0), "delivery": n}
 
 def _by_hand(backs: list[dict], cash: str) -> tuple[int, dict]:
     """Money back of a cash order that staff wrote down as paid: (what it changes for the store, the lines of the journal). The store had the cash and paid it back itself: nothing changes."""
@@ -541,9 +547,13 @@ def settle(db: Session, o: O, p: P) -> SE | None:
     n = old.get("times", 0) + 1; sent = old.get("sent", 0)
     diff = [(a, p.store_id if a == OWED_TO else None, now_.get(a, 0) - had.get(a, 0)) for a in {*now_, *had}]
     if sum(d for *_, d in diff): log.error("shop money of %s doesn't add up: %s", p.id, diff); raise HTTPException(500, "The sums of this order don't add up. Nothing was booked")
+    own = _our_gst(x, q); was = old.get("ourGst") or {}; f, d_ = own["food"] - was.get("food", 0), own["delivery"] - was.get("delivery", 0)
+    if f or d_:      # GST that LoopVib pays itself is its own entry in the books (gst.platform_pays)
+        apart = {OWED_TO: f, "revenue_commission": d_, "tax_payable": -(f + d_)}; diff = [(a, w, n_ - apart.get(a, 0)) for a, w, n_ in diff]
+        post(db, "shop_gst", [(a, p.store_id if a == OWED_TO else None, n_) for a, n_ in apart.items() if n_], f"shopgst:{p.id}:{n}", p.id, o.number, test_mode(db, o))
     if any(d for *_, d in diff): post(db, "shop_settle", diff, f"shopset:{p.id}:{n}", p.id, o.number, test_mode(db, o))
     comes = old.get("comes") or money_sending.next_day(money_sending.days_of(db, "store", p.store_id), M.now_ms() + settle_days(db, v, db.get(S.ShopStore, p.store_id)) * DAY)
-    sums = {**x, "comes": comes, "booked": now_, "times": n, "sent": sent, "cashWith": cash, "till": _till(db, o), "test": test_mode(db, o)}; left = x["toStore"] - sent
+    sums = {**x, "comes": comes, "booked": now_, "times": n, "sent": sent, "cashWith": cash, "till": _till(db, o), "test": test_mode(db, o), **({"ourGst": own} if any(own.values()) or was else {})}; left = x["toStore"] - sent
     if row: row.sums, row.amount, row.state = sums, left, row.state if row.state == "held" else "paid" if sent and not left else "ready" if sent else row.state
     else: row = SE(part_id=p.id, store_id=p.store_id, sums=sums, amount=left, state="waiting"); db.add(row)
     db.flush(); return row
@@ -680,7 +690,7 @@ def store_money(sid: str, cursor: int | None = None, limit: int = Query(50, ge=1
     store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid)); more = sum(f.value["n"] for f in money_sending.fixes(db, "store", sid))
     rows = list(db.execute(select(SE, O.number).join(P, P.id == SE.part_id).join(O, O.id == P.order_id).where(SE.store_id == sid, *([SE.at < cursor] if cursor else [])).order_by(SE.at.desc()).limit(limit)))
     return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now + more, "next": rows[-1][0].at if len(rows) == limit else None,
-            "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "storePays", "toStore", "sent")}} for x, n in rows]}
+            "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "gstByUs", "tookCash", "storePays", "toStore", "sent")}} for x, n in rows]}
 
 NO_BANK = "Their bank account or UPI ID isn't checked yet. Check it on Payouts, then send"
 def bank_ok(db: Session, uid: str) -> bool:
