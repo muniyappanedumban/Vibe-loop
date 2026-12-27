@@ -1,4 +1,4 @@
-"""Finishing a Studio film: a sound on every cut, a closing card, all shapes at once (studio_finish; switches studioCutSounds, studioEndCard, studioAllShapes, OFF)."""
+"""Finishing a Studio film: a sound on every cut, a closing card, all shapes at once, other languages at once (studio_finish; switches studioCutSounds, studioEndCard, studioAllShapes, studioAllLangs, OFF)."""
 import json, os, subprocess
 import pytest
 from app import models as M, studio_finish as SFN, studio_jobs as SJ, studio_project as SP
@@ -81,3 +81,53 @@ def test_a_film_with_cut_sounds_and_a_card_is_three_seconds_longer(client, riya,
     want = SP.seconds(SP.read(d["body"])) + SFN.CARD_SEC; assert len(info) == 2 and all(abs(float(s["duration"]) - want) < 0.15 for s in info), (info, want)
     with SessionLocal() as db: assert db.get(M.KV, (SP.DOC, j["id"])) is None      # the card never lands in the person's project
     assert "endcard" not in json.dumps(client.get(f"/me/drafts/{d['id']}", headers=riya).json())
+
+
+def test_each_language_is_its_own_job_and_a_hidden_part_or_an_unknown_code_is_left_out(client, riya, monkeypatch):
+    on(monkeypatch, "studioAllLangs")
+    a = video(); d = save(client, riya, {"shape": "9:16", "clips": [{"url": a, "end": 2}, {"url": a, "end": 1}]}, "proj_lang1")
+    assert make(client, riya, d, langs=["hi", "xx"]).status_code == 422      # only the languages our own translation place knows
+    assert make(client, riya, d, langs=["hi", "ta", "te", "kn", "ml", "bn", "mr"]).status_code == 422      # up to six
+    j = make(client, riya, d, langs=["hi", "ta", "hi"]).json(); assert len(j["more"]) == 2, j
+    p = job_of(j["id"])["params"]; assert "langs" not in p and "lang" not in p
+    kids = [job_of(k) for k in j["more"]]; assert [k["params"]["lang"] for k in kids] == ["hi", "ta"] and all(k["more"] is None and k["params"]["shape"] == "9:16" for k in kids)
+    with SessionLocal() as db: assert all(db.get(M.KV, (SP.DOC, k)) is not None for k in j["more"])      # each copy has its own project, so one can be stopped alone
+    for k in j["more"]: assert client.post(f"/studio/jobs/{k}/cancel", headers=riya).status_code == 200
+    assert client.post(f"/studio/jobs/{j['id']}/cancel", headers=riya).status_code == 200
+    assert client.put("/studio/mine", headers=riya, json={"off": ["allLangs"]}).status_code == 200
+    d2 = save(client, riya, {"shape": "9:16", "clips": [{"url": a, "end": 2}, {"url": a, "end": 1}]}, "proj_lang2")
+    j = make(client, riya, d2, langs=["hi"]).json(); assert "more" not in j and "lang" not in job_of(j["id"])["params"]
+
+
+def _cap(i, at, until, **x): return {"id": i, "at": at, "until": until, **x}
+
+
+def test_a_copy_in_a_language_has_translated_captions_and_is_read_aloud_only_when_a_voice_is_here(monkeypatch, tmp_path):
+    from app import studio_voice as SV
+    from app.studio_jobs import CantMake
+    from fastapi import HTTPException
+    body = {"v": 2, "shape": "9:16", "clips": [{"url": "/media/a1.mp4", "end": 5}], "tracks": [
+        {"id": "c", "kind": "captions", "items": [_cap("1", 0.5, 2, text="hello friends", alt="வணக்கம்", words=[{"at": 0.5}, {"at": 1.2}]), _cap("2", 2.5, 4, text="the end")]},
+        {"id": "v", "kind": "voice", "items": [_cap("3", 0, 4, src="/media/a2.m4a")]}]}
+    asked = []
+    monkeypatch.setattr("app.local_ai.translate_text", lambda text, target, source="auto": (asked.append((text, target)), {"text": f"[{target}] {text}", "machine": True})[1])
+    monkeypatch.setattr(SV, "for_lang", lambda lang: None)
+    p = SP.read(body); held = {}; q, note = SFN.in_language(p, "hi", (True, 0.35), str(tmp_path), held)
+    caps = sorted(SP.items(q, "captions"), key=lambda i: i.at); x = [c.model_extra for c in caps]
+    assert [c["text"] for c in x] == ["[hi] hello friends", "[hi] the end"] and all("alt" not in c and "words" not in c for c in x) and asked == [("hello friends", "hi"), ("the end", "hi")]
+    assert note == "Captions in hi; the voice is as filmed" and not held and [t.hidden for t in q.tracks if t.kind == "voice"] == [False]
+    assert SP.items(p, "captions")[0].model_extra["text"] == "hello friends"      # the person's own project is untouched
+    # a voice for the language is here: each caption is read at its own time, the recorded voice is left out of this copy
+    import wave
+    def fake_voice(parts, gap, out, stop=lambda: None, most=None):
+        with wave.open(out, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 16000 * 4)      # four seconds of quiet
+        return {"sec": 4.0, "lines": []}
+    monkeypatch.setattr(SV, "for_lang", lambda lang: "hi" if lang == "hi" else None); monkeypatch.setattr(SV, "voice_file", fake_voice)
+    held = {}; q, note = SFN.in_language(p, "hi", (True, 0.35), str(tmp_path), held)
+    assert note == "Captions and voice in hi" and sorted(held) == ["/media/said-hi-0.wav", "/media/said-hi-1.wav"] and all(os.path.exists(f) for f in held.values())
+    saidt = [t for t in q.tracks if t.id == "said"][0]; rows = [(i.at, i.until, i.model_extra["src"]) for i in saidt.items]
+    assert rows == [(0.5, 2.5, "/media/said-hi-0.wav"), (2.5, 6.5, "/media/said-hi-1.wav")]      # a long reading stops where the next caption starts; the last may run on (the render clamps it to the film)
+    assert [t.hidden for t in q.tracks if t.kind == "voice" and t.id != "said"] == [True]
+    held = {}; q, note = SFN.in_language(p, "hi", (False, 0.35), str(tmp_path), held); assert note.endswith("as filmed") and not held      # Words to voice off for this person: captions only
+    monkeypatch.setattr("app.local_ai.translate_text", lambda *a, **k: (_ for _ in ()).throw(HTTPException(503, "Translation isn't set up on this server yet.")))
+    with pytest.raises(CantMake, match="isn't set up"): SFN.in_language(p, "hi", (False, 0.35), str(tmp_path), {})

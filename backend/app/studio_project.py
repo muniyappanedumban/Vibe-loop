@@ -31,7 +31,7 @@ FPS, MAX_CLIPS, MAX_EXTRA, MAX_SOUND, MAX_LAYER, MAX_CAPS = 30, 200, 40, 20, 40,
 PARTS = {"templates": "Ready-made films", "words": "Words from speech", "second": "Second language", "clean": "Less noise", "smart": "Make it better: pauses, repeats and a plan", "shorts": "Long to short", "away": "Background away", "steady": "Steady picture", "extra": "Extra clips and pictures", "subs": "Subtitle files",
          "bars": "Name bars, arrows and a progress bar", "person": "A person in the film", "fall": "Falling shapes", "moves": "Moving captions", "follow": "Follow a face or thing", "finish": "Cover, pictures a second, sound and file kind",
          "styles": "My styles", "brand": "My brand", "raji": "RAJI helps", "help": "Help",
-         "cutSounds": "Sound on every cut", "endCard": "Closing card", "allShapes": "All shapes at once"}      # studio_finish: each also has its own switch
+         "cutSounds": "Sound on every cut", "endCard": "Closing card", "allShapes": "All shapes at once", "allLangs": "Other languages at once"}      # studio_finish: each also has its own switch
 WITH = ("person", "fall")      # these two are only there while features.avatarUse is on for the person (avatar_use.py)
 SHAPES = {"9:16": (9, 16), "16:9": (16, 9), "1:1": (1, 1), "4:5": (4, 5)}
 JOINS = ("none", "fade", "black", "slide", "wipe")
@@ -246,7 +246,8 @@ def check_files(db: Session, uid: str, p: Project, lib: set[str] = frozenset()) 
     for x in files(p) - set(lib): own(x, "video", "image", "audio")
 
 
-from .studio_finish import EndCardIn
+from .local_ai import CODES
+from .studio_finish import LANGS_MOST as SFN_LANGS_MOST, EndCardIn
 
 
 class RenderIn(BaseModel):
@@ -257,6 +258,7 @@ class RenderIn(BaseModel):
     forAds: bool = False      # also in the person's own library in the Ads Manager (adworks.studioCreatives)
     # Finishing parts (studio_finish, each its own switch): a sound on every cut, a closing card, the other shapes too. Ignored without the switch.
     cutSound: Literal["pop", "whoosh", "ding"] | None = None; endCard: EndCardIn | None = None; shapes: list[Literal["9:16", "16:9", "1:1", "4:5"]] = Field(default_factory=list, max_length=3)
+    langs: list[Literal[CODES]] = Field(default_factory=list, max_length=SFN_LANGS_MOST)      # type: ignore[valid-type]  # studioAllLangs: the same film in these languages too
 
 
 def formats() -> list[str]:
@@ -305,19 +307,19 @@ def render(did: str, b: RenderIn, u: M.User = Depends(write_limit("upload_init")
     for j in mine:
         if j.get("type") == "project" and j.get("status") in ("queued", "running") and all((j.get("params") or {}).get(k) == v for k, v in want.items()): return SJ._out(j)
     from . import studio_finish as SFN
-    more = [s for s in SFN.wanted(db, u, b).get("shapes", []) if s != p.shape]      # the other shapes, one job each (studioAllShapes)
-    if sum(1 for j in mine if j.get("type") == "project" and j.get("status") != "cancelled") + len(more) >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
+    wish = SFN.wanted(db, u, b); more = [s for s in wish.get("shapes", []) if s != p.shape]; langs = wish.get("langs", [])      # the other shapes and languages, one job each (studioAllShapes, studioAllLangs)
+    if sum(1 for j in mine if j.get("type") == "project" and j.get("status") != "cancelled") + len(more) + len(langs) >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
     if sum(1 for j in mine if j.get("type") == "project" and j.get("status") in ("queued", "running")) >= c["atOnce"]: raise HTTPException(429, "Another video of yours is still being made")
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": "project", "src": None, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0, "forAds": b.forAds and not b.test and feature(db, u, "adworks.studioCreatives") is True, "ai": ai, "watermark": mark,
-           "params": {**want, "title": d.title or None, "sec": sec, **({"label": label} if label else {}), **{k: v for k, v in SFN.wanted(db, u, b).items() if k != "shapes"}}}
+           "params": {**want, "title": d.title or None, "sec": sec, **({"label": label} if label else {}), **{k: v for k, v in wish.items() if k not in ("shapes", "langs")}}}
     from .access_uses import for_film
     if g := for_film(db, u, None if b.test else q, mark.get("why") == "your plan includes no watermark"): job["uses"] = g
-    kids = [("sj_" + secrets.token_hex(8), s_) for s_ in more]
+    kids = [("sj_" + secrets.token_hex(8), {"shape": s_}) for s_ in more] + [("sj_" + secrets.token_hex(8), {"lang": l}) for l in langs]
     if kids: job["more"] = [k for k, _ in kids]
     db.add(M.KV(ns=SJ.NS, key=jid, value=job)); db.add(M.KV(ns=DOC, key=jid, value={"owner": u.id, "doc": p.model_dump(mode="json"), "lib": sorted(lib)}))      # apart: the list of jobs stays small
-    for kid, s_ in kids:      # the same film in another shape: its own job and its own copy of the project, so one can be stopped alone
-        db.add(M.KV(ns=SJ.NS, key=kid, value={**job, "id": kid, "more": None, "params": {**job["params"], "shape": s_}})); db.add(M.KV(ns=DOC, key=kid, value={"owner": u.id, "doc": read({**body, "shape": s_}).model_dump(mode="json"), "lib": sorted(lib)}))
+    for kid, x in kids:      # the same film in another shape or language: its own job and its own copy of the project, so one can be stopped alone
+        db.add(M.KV(ns=SJ.NS, key=kid, value={**job, "id": kid, "more": None, "params": {**job["params"], **x}})); db.add(M.KV(ns=DOC, key=kid, value={"owner": u.id, "doc": read({**body, **({"shape": x["shape"]} if "shape" in x else {})}).model_dump(mode="json"), "lib": sorted(lib)}))
     keep(db, d, always=True); audit(db, u.handle, "studio.job", f"{jid} project"); db.commit()
     return SJ._out(job)
 

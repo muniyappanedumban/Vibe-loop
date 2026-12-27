@@ -6669,5 +6669,6 @@
   },
   "designToProfile": {"name": "A design as my profile picture or cover", "line": "In the Design maker, a square design can become the profile picture and a cover-size design the cover. Sent only when Save is tapped."},
   "postFollowChip": {"name": "Follow on a post", "line": "A small Follow button beside the name on a post from somebody not followed yet. The same follow as on the profile page."},
-  "rajiCatering": {"name": "RAJI help for catering and events", "line": "RAJI answers catering and event-planner questions from real rows: providers, estimates, quotes, fees, bookings. Never books or pays."}
+  "rajiCatering": {"name": "RAJI help for catering and events", "line": "RAJI answers catering and event-planner questions from real rows: providers, estimates, quotes, fees, bookings. Never books or pays."},
+  "studioAllLangs": {"name": "Other languages at once", "line": "One Studio film made in up to six other languages in one go, one film for each: the captions are translated by our own translation place, and read aloud in that language when a voice for it is installed and Words to voice is on. Else the voice stays as filmed."}
 }
