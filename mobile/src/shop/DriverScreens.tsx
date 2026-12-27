@@ -1,5 +1,6 @@
 import { MoneyTop } from '../components/MoneyTop';
 import { OfflinePill } from '../components/OfflinePill';
+import { dropDraft, loadDraft, useDraft } from '../lib/draft';
 import { arrows } from '../lib/rtlRules';
 import { withParams } from '../components/RouteGuard';
 // Delivery people of the shop (server shop_drivers.py; shop, shopDrivers, OFF): joining and papers, the day's jobs, nobody at home, the money of the day, safety.
@@ -73,11 +74,12 @@ export function DriverJoin({ navigation }: any) {
   const xl = useSwitch('parcelXL'), own = useOwnQuestions('driver');
   const { on, me, setMe, err, load } = useMe(navigation); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [f, setF] = useState<{ pin: string; name: string; phone: string; km: string } | null>(null);
-  useEffect(() => { if (me && !f) setF({ pin: me.pin, name: me.helper?.name ?? '', phone: me.helper?.phone ?? '', km: String(me.km) }); }, [me]);
+  useEffect(() => { if (me && !f) loadDraft<typeof f>('driverJoin').then(d => setF(d ?? { pin: me.pin, name: me.helper?.name ?? '', phone: me.helper?.phone ?? '', km: String(me.km) })); }, [me]);
+  useDraft('driverJoin', f);      // what is typed stays on this phone until it is saved
   if (!on) return <Off title={$t(K + 'join', 'Drive with LoopVib')} />;
   if (!me || !f) return <Screen><Header title={$t(K + 'join', 'Drive with LoopVib')} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const free = ['draft', 'refused'].includes(me.state), closed = me.state === 'blocked';
-  const put = async (b: object, done?: string) => { if (busy) return; setBusy(true); try { const v = await call<Me>('PUT', '/me/driver', b); setMe(v); if (done) show(done); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
+  const put = async (b: object, done?: string) => { if (busy) return; setBusy(true); try { const v = await call<Me>('PUT', '/me/driver', b); setMe(v); void dropDraft('driverJoin'); if (done) show(done); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
   const save = () => {
     const b: any = {}; const km = Number(f.km);
     if (free) { if (!/^[1-9]\d{5}$/.test(f.pin.trim())) return show($t(K + 'pin_bad', 'A PIN code has 6 digits.'), 'err'); b.pin = f.pin.trim(); }

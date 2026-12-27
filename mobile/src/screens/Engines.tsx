@@ -14,6 +14,7 @@ import { FriendOrbit } from '../components/engines/FriendOrbit';
 import { LoopScan } from '../components/engines/LoopCode';
 import { LivePhoto } from '../components/engines/LivePhoto';
 import { Me3d } from '../components/engines/Me3d';
+import { useMineHidden } from '../lib/mineHide';
 import { LivingTicket, WeekAura } from '../components/engines/LiveReal';
 import { MirrorLens } from '../components/engines/MirrorLens';
 import { PhotoBooth } from '../components/engines/PhotoBooth';
@@ -62,11 +63,11 @@ export const enginePages = (): EnginePage[] => [
   { key: 'weekAura', title: $t(K + 'live_weekAura', 'Your week as a glow'), sub: $t(K + 'live_weekAura_sub', 'Loud days burn, calm days breathe'), icon: 'spark', page: WeekAura },
   { key: 'livingTicket', title: $t(K + 'live_livingTicket', 'Shiny travel keepsake'), sub: $t(K + 'live_livingTicket_sub', 'A ticket you saved, to tilt and tear'), icon: 'bookmark', page: LivingTicket },
   ...crowdPages(), ...shopPages(), ...roadPages(), ...craftPages(), ...festPages(), ...homePages(), ...cityPages(), ...movePages(),
-  { key: 'me3d', title: $t(K + 'me3d', 'My 3D person'), sub: $t(K + 'me3d_sub', 'One of our 36 people: a move, a mood, your words, their clothes'), icon: 'user', page: Me3d, own: true },
+  { key: 'me3d', title: $t(K + 'me3d', 'My 3D person'), sub: $t(K + 'me3d_sub', 'One of our 36 people: a move, a mood, your words, their clothes'), icon: 'user', page: Me3d, own: true, mine: 'me3d' },
 ];
 const useOn = (e: EnginePage) => useConfig(c => [e.key, ...(e.needs ?? [])].every(k => (c.cfg.features as any)?.[k] === true));      // with every switch it stands on, as the server asks
 function Page({ e, ...p }: any) { const on = useOn(e); const Body = e.page; return <Screen scroll={!e.own}><Header title={e.title} />{on ? <Body {...p} engine={e.key} /> : <OffNote text={$t(K + 'off', 'It opens here when it is switched on.')} />}</Screen>; }
-function Line({ e, navigation }: { e: EnginePage; navigation: any }) { return useOn(e) ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
+function Line({ e, navigation }: { e: EnginePage; navigation: any }) { const hid = useMineHidden(e.mine); return useOn(e) && !hid ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
 export function Engines({ navigation, route }: any) {
   const all = enginePages(); const e = all.find(x => x.key === route?.params?.kind); if (e) return <Page key={e.key} e={e} navigation={navigation} route={route} />;
   return <Screen><Header title={$t(K + 'title', 'Fun with photos and friends')} /><Text style={[T.small, { color: C.inkSoft, marginBottom: 8 }]}>{$t(K + 'why', 'Small things to make and play. Nothing is posted until you say so.')}</Text><Card>{all.map(x => <Line key={x.key} e={x} navigation={navigation} />)}</Card></Screen>;

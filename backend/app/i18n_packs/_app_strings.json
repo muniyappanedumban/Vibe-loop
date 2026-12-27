@@ -30011,5 +30011,6 @@
   "app.components.engines.Me3d.why": "Pick a person, a move and a mood. Type words and the mouth follows. Nothing of you leaves the phone.",
   "app.components.engines.Me3d.again": "Try again",
   "app.screens.Engines.me3d": "My 3D person",
-  "app.screens.Engines.me3d_sub": "One of our 36 people: a move, a mood, your words, their clothes"
+  "app.screens.Engines.me3d_sub": "One of our 36 people: a move, a mood, your words, their clothes",
+  "app.components.engines.Me3d.hide": "Take this out of my list"
 }

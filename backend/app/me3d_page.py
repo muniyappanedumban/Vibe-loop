@@ -10,7 +10,8 @@ from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 from .config import CORS_ORIGINS
 from .db import get_db
-from .me3d_keys import KEY, META_ROWS, NEW_KEYS      # noqa: F401
+from .me3d_keys import KEY, META_ROWS, NEW_KEYS, PEOPLE as ALL      # noqa: F401
+import re
 
 router = APIRouter(tags=["me3d"])
 _A = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "me3d")
@@ -39,7 +40,23 @@ RULES = ("default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eva
 
 def on(db: Session) -> bool:
     from .realtime import feature
-    return feature(db, None, KEY) is True
+    return feature(db, None, "me3d") is True
+
+
+def offered(db: Session) -> tuple[list[str], str]:
+    """(the people the admin offers, in the page's order with the first one first), from defaults.social.me3dPeople and me3dFirst. None ticked = all."""
+    from .user_app import setting
+    want = [p for p in (setting(db, "defaults.social.me3dPeople") or []) if p in PEOPLE] or list(PEOPLE)
+    first = setting(db, "defaults.social.me3dFirst"); first = first if first in want else want[0]
+    return [first, *[p for p in want if p != first]], first
+
+
+def people_js(db: Session) -> str:
+    """app.js with its list of people cut to the offered ones and the first one first. The ids, names and ages stay those of the file."""
+    with open(os.path.join(_A, "app.js"), encoding="utf-8") as f: js = f.read()
+    i = js.find("Yb=[["); j = js.find("]]", i) + 2; rows = {m.group(1): m.group(0) for m in re.finditer(r'\["([a-z]+)","[^"]*",\d+\]', js[i:j])}
+    order, first = offered(db)
+    return js[:i] + "Yb=[" + ",".join(rows[p] for p in order if p in rows) + "]" + js[j:].replace('Br="meera"', f'Br="{first}"', 1)
 
 
 def _url(name: str = "") -> str: return f"me3d/{MARK}/{name}"      # beside the page itself, so it also works where the API stands under /api
@@ -56,5 +73,6 @@ def page(db: Session = Depends(get_db)):
 @router.get("/me3d/{mark}/{name:path}")
 def own_file(mark: str, name: str, db: Session = Depends(get_db)):
     if mark != MARK or name not in FILES or not on(db): raise HTTPException(404, "Not available")
+    if name == "app.js": return Response(people_js(db), media_type=KIND["js"], headers={"cache-control": "private, max-age=300", "x-content-type-options": "nosniff"})      # the admin's list of people
     with open(os.path.join(_A, *name.split("/")), "rb") as f: body = f.read()
     return Response(body, media_type=KIND[name.rsplit(".", 1)[-1]], headers={"cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff"})

@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { call, useSession } from '../lib/api';
 import { askPlace } from '../lib/placePerm';
+import { useConfig } from '../lib/config';
 import type { At, Jobs } from './driver';
 
 const KEY = 'vibeloop.drive.';
@@ -23,7 +24,13 @@ export async function here(ask = false): Promise<At | null> {
 }
 export async function loadJobs(at: At | null = useDrive.getState().at): Promise<Jobs | null> {
   const of = me(); if (!of) return null; const jobs = await call<Jobs>('POST', '/me/driver/jobs', at ? { at } : {}); if (me() !== of) return null;
-  useDrive.setState({ of, jobs }); AsyncStorage.setItem(KEY + of, jobs.running.length ? '1' : '').catch(() => {}); return jobs;
+  useDrive.setState({ of, jobs }); AsyncStorage.setItem(KEY + of, jobs.running.length ? '1' : '').catch(() => {});
+  // driverKeep (OFF): the running job, with the address the driver is already on the way to, stays on this phone until it is over, so a restart without network still shows it
+  if (jobs.running.length && keepOn()) AsyncStorage.setItem(KEY + of + '.jobs', JSON.stringify({ t: Date.now(), jobs: { ...jobs, free: [] } })).catch(() => {}); else AsyncStorage.removeItem(KEY + of + '.jobs').catch(() => {});
+  return jobs;
 }
+const keepOn = () => (useConfig.getState().cfg.features as any)?.driverKeep === true;
+/** The jobs kept by loadJobs for this account, if they are younger than a day. */
+export async function keptJobs(of: string): Promise<Jobs | null> { try { const raw = await AsyncStorage.getItem(KEY + of + '.jobs'); if (!raw) return null; const { t, jobs } = JSON.parse(raw); return Date.now() - t < 86_400_000 ? jobs : null; } catch { return null; } }
 /** After a restart: only somebody who was bringing something is asked about again. */
-export async function wake() { const of = me(); useDrive.setState({ of, jobs: null, at: null }); if (of && (await AsyncStorage.getItem(KEY + of).catch(() => null)) === '1') await loadJobs().catch(() => {}); }
+export async function wake() { const of = me(); useDrive.setState({ of, jobs: null, at: null }); if (of && (await AsyncStorage.getItem(KEY + of).catch(() => null)) === '1') await loadJobs().catch(async () => { const jobs = keepOn() ? await keptJobs(of) : null; if (jobs && me() === of && !useDrive.getState().jobs) useDrive.setState({ of, jobs }); }); }
