@@ -23,6 +23,7 @@ PARTS = {"liftSplit": ("Split the fare", "Up to three friends share a lift; each
          "liftRest": ("Rest for drivers", "After the most driving time in a day, a driver takes no new lift until the next day."),
          "liftNoShow": ("Wait timer", "At the pick up both see the free waiting minutes, the waiting price after them and when the driver may leave.")}
 for _k, (_n, _l) in PARTS.items(): F.PARTS.setdefault(_k, (_n, _l)); BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop6", "normal", [F.MASTER]))
+F.RULES.add("liftRest")
 B.NUMBERS.update({"liftDriveMinDay": (600, 120, 960, "Lift: the most minutes a driver drives in a day (Rest for drivers)"),
                   "liftTargetTrips": (0, 0, 500, "Lift: trips for the driver target (0: no target)"), "liftTargetDays": (7, 1, 31, "Lift: days the driver target counts"),
                   "liftTargetRupees": (0, 0, 100_000, "Lift: amount shown for reaching the driver target, in rupees"),

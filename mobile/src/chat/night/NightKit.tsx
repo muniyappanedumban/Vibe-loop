@@ -1,6 +1,7 @@
 // Hush "night letter" look (owner 19 Dec 2026: "DESIGN APPROVED — START DEVELOPMENT", designs C-hush and D-hush).
 // features.hushNight is ON by default (owner 19 Dec); admin turns it off to bring the old look back.
 // Only the look changes: the same chats, the same actions and the same server calls as the screens that use it.
+import { useLowEdge } from '../../lib/lowEdge';
 import { t as $t } from '../../lib/config';
 import { vfs, vsp } from '../../theme/tokens';
 import React from 'react';
@@ -86,12 +87,12 @@ export type SheetAction = { icon: ChatIconName; label: string; onPress: () => vo
 
 /** The short sheet: up to four big actions, then a few rows. Everything else stays one tap away ("Chat info"). */
 export function NightSheet({ open, onClose, head, big, rows, pal }: { open: boolean; onClose: () => void; head?: React.ReactNode; big: SheetAction[]; rows: SheetAction[]; pal: NightPal }) {
-  const { width } = useWindowDimensions();
+  const { width } = useWindowDimensions(); const low = useLowEdge(10);
   const run = (a: SheetAction) => { onClose(); setTimeout(a.onPress, 180); };
   return (
     <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: '#0C0828AA' }} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.chat.night.NightKit.close", "Close")} />
-      <View accessibilityViewIsModal style={{ position: 'absolute', left: 10, right: 10, bottom: 10, backgroundColor: pal.card, borderRadius: 32, paddingHorizontal: vsp(16), paddingTop: vsp(10), paddingBottom: vsp(18), maxWidth: 560, alignSelf: 'center', width: Math.min(width - 20, 560) }}>
+      <View accessibilityViewIsModal style={{ position: 'absolute', left: 10, right: 10, bottom: low, backgroundColor: pal.card, borderRadius: 32, paddingHorizontal: vsp(16), paddingTop: vsp(10), paddingBottom: vsp(18), maxWidth: 560, alignSelf: 'center', width: Math.min(width - 20, 560) }}>
         <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: pal.tint, alignSelf: 'center', marginBottom: vsp(12) }} />
         {head}
         {big.length ? <View style={{ flexDirection: 'row', gap: vsp(8), marginVertical: 8 }}>{big.slice(0, 4).map(a => (

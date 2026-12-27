@@ -1,4 +1,4 @@
-"""Map guard for Lift (vibeloop6, 19 Dec, gap part 6; switch mapGuard, OFF; admin + per-person like every Lift part):
+"""Map guard for Lift (vibeloop6, 19 Dec, gap part 6; switch mapGuard, OFF; the admin switches it, for all or for one person; nobody can choose it away):
   service areas  the admin draws circles (GET/PUT /admin/map-guard/areas); a request that starts outside every circle is refused.
                  No circle: no limit (the Lift state/district rules still apply as before).
   fake place     a phone that says its place is mocked (Android "mock location") can't send the driver's live place.
@@ -18,7 +18,7 @@ from .security import audit
 
 router = APIRouter(tags=["map-guard"]); NS, KEY = "map_guard", "areas"
 F.PARTS.setdefault("mapGuard", ("Map guard", "Lifts only inside the service areas; a fake or old place from a driver's phone is not used."))
-BASE["features"].setdefault("mapGuard", False); META.setdefault("mapGuard", ("core", "vibeloop6", "normal", [F.MASTER]))
+F.RULES.add("mapGuard"); BASE["features"].setdefault("mapGuard", False); META.setdefault("mapGuard", ("core", "vibeloop6", "normal", [F.MASTER]))
 B.NUMBERS.setdefault("mapGuardStaleSec", (120, 15, 1800, "Map guard: a driver's place older than these seconds is not used"))
 
 def km(a: float, b: float, c: float, d: float) -> float:

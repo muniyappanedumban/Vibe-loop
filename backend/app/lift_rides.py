@@ -99,6 +99,7 @@ def put_conf(b: ConfIn, a: M.User = Depends(perm("config.write")), db: Session =
 
 
 # ---- liftPriority (20 Dec, AUDIT20 D-02): the admin's weight for stars. Distance stays first; a driver with good stars moves up by the admin's metres. ----
+F.RULES |= {"liftSurge", "liftPriority"}
 F.PARTS.setdefault("liftPriority", ("Driver order", "Drivers with good stars are asked a little sooner; the admin sets how much."))
 BASE["features"].setdefault("liftPriority", False); META.setdefault("liftPriority", ("core", "vibeloop6", "normal", [F.MASTER]))
 def priority(db: Session, rows: list) -> list:

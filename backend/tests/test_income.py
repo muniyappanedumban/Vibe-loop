@@ -106,7 +106,8 @@ def test_the_daily_count_waits_for_closed_days_and_ads_take_their_views(desk, db
     monkeypatch.setitem(sys.modules, "app.view_quality", fake); import app; monkeypatch.setattr(app, "view_quality", fake, raising=False)
     assert I.due(db) == 0; end[0] = today()
     db.add(I.IncomeEvent(key="a", creator_id=UID, source="ads", ref="p1", day=y, state="out", why="ad", month=y[:7])); db.commit()
-    assert I.due(db) == 1 and I.due(db) == 0; e = db.scalars(select(I.IncomeEvent).where(I.IncomeEvent.state == "est")).one(); assert e.units == 9 and e.milli == 18_000
+    want = "est" if y[:7] == today()[:7] else "waiting"      # on the 1st, yesterday's month is over and closed in the same round
+    assert I.due(db) == 1 and I.due(db) == 0; e = db.scalars(select(I.IncomeEvent).where(I.IncomeEvent.state == want)).one(); assert e.units == 9 and e.milli == 18_000
     assert I.activity(db, UID, y, y) == {"views": 10, "watch": 1}
 
 def test_the_seven_rights_are_separate(client, admin, desk, db):

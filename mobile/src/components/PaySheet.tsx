@@ -2,6 +2,7 @@
 // server); it never marks anything paid — the server does that only from the verified provider webhook.
 // Steps: 1 amount → 2 "Pay with UPI app" (opens the secure checkout, which offers UPI apps first, then cards/netbanking)
 // or open the same payment page on another phone (the QR holds payUrl, a web link, not a UPI QR) → 3 the app waits for the server to confirm.
+import { useLowEdge } from '../lib/lowEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { payTitle } from '../lib/payShown';
 import { openPaymentResult } from '../lib/payResult';
@@ -20,6 +21,7 @@ import { inr } from '../lib/locale';
 export type PayOrder = { payUrl?: string; orderId?: string; testMode?: boolean; amount?: number };
 
 export function PaySheet({ order, title, amount, onClose: shut }: { order: PayOrder | null; title: string; amount?: number; onClose: () => void }) {
+  const low = useLowEdge(30);
   // A festival never dresses a payment: LoopVib's own colours from before the sheet is drawn until it closes, on whatever page it opened.
   const held = useRef<(() => void) | null>(null), free = () => { held.current?.(); held.current = null; }; if (order?.payUrl) held.current ??= holdPlain(); else free();
   useEffect(() => free, []); const onClose = () => { free(); shut(); };
@@ -29,7 +31,7 @@ export function PaySheet({ order, title, amount, onClose: shut }: { order: PayOr
   return (
     <MoModal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.PaySheet.close_payment", "Close payment")} />
-      <Fx on={moOpen} kind="rise" trigger={order.payUrl}><View style={s.sheet}>
+      <Fx on={moOpen} kind="rise" trigger={order.payUrl}><View style={[s.sheet, { paddingBottom: low }]}>
         <View style={s.grab} />
         <Text style={T.h3}>{title}</Text>
         {paise ? <Text style={s.amount}>{inr(paise)}</Text> : null}

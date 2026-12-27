@@ -63,3 +63,15 @@ def test_impersonation_is_urgent_and_never_refused_for_the_days_limit(client, ri
     say = lambda cat: client.post("/speakup", headers=riya, json={"category": cat, "details": "Somebody uses my name and pictures"})  # noqa: E731
     r = say("impersonation"); assert r.status_code == 200 and r.json()["priority"] == "urgent" and "sos" not in r.json()
     assert say("harassment").status_code == 429 and say("impersonation").status_code == 200
+
+def test_the_report_cuts_months_in_india(client, admin, riya):
+    """00:30 in India on 1 January is still 31 December in UTC: that complaint belongs to January, and to the new half-year."""
+    import datetime as dt
+    from app.transparency import _span
+    at = lambda *x: int(dt.datetime(*x, tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30))).timestamp() * 1000)   # noqa: E731
+    ids = [client.post("/speakup", headers=riya, json={"category": "grievance", "details": f"Year change {i}"}).json()["id"] for i in range(2)]
+    with SessionLocal() as db:
+        for i, t in zip(ids, (at(2025, 12, 31, 23, 30), at(2026, 1, 1, 0, 30))): db.get(M.Ticket, i).at = t
+        db.commit()
+    for month in ("2025-12", "2026-01"): assert client.get(f"/admin/speakup/report?month={month}", headers=admin).json()["byCategory"]["grievance"]["received"] == 1, month
+    assert _span("2025-H2")[1] == _span("2026-H1")[0] == at(2026, 1, 1)

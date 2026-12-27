@@ -21,7 +21,7 @@ from .perms import perm
 from .security import audit, current_user
 
 for _k, _risk in (("rajiSkills", "low"), ("rajiSkillMaker", "low"), ("rajiCrew", "medium"), ("rajiLoopResearch", "low")):
-    BASE["features"].setdefault(_k, False); META[_k] = ("core", "vibeloop-rji", _risk, ["rji"])
+    BASE["features"].setdefault(_k, False); META[_k] = ("core", "vibeloop-rji", _risk, ["rji", "rajiSkills"] if _k == "rajiSkillMaker" else ["rji"])
 router = APIRouter(tags=["raji-crew"])
 NS = "rji"
 ACTIONS = {"research": "Find on LoopVib", "shop": "Find items in the Shop", "draft": "Write a draft", "remind": "Make a reminder", "plan": "Plan the steps"}
