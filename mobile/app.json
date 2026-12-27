@@ -38,6 +38,7 @@
     },
     "plugins": [
       "expo-secure-store",
+      "./plugins/withCalmStart",
       "./plugins/withCallBlur",
       "./plugins/withLastExit",
       "./plugins/withRajiAlways",
@@ -459,9 +460,9 @@
     ],
     "scheme": ["loopvib", "vibeloop"],
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/start-ring.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0F1D57"
+      "backgroundColor": "#2F6BFF"
     },
     "extra": {
       "eas": {

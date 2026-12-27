@@ -22,6 +22,9 @@ import PhoneFirst from './PhoneFirst';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, StyleSheet, Pressable, TextInput, Platform } from 'react-native';
 import { CodeEntry } from '../components/CodeEntry';
+import { CodeBox, CodeShake } from '../components/CodeBox';
+import { CountryCode } from '../components/CountryCode';
+import { keepIdent, showsCode } from '../lib/signIdent';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Btn, Field, Card, useToast, Tag, IconBtn } from '../components/UI';
@@ -52,7 +55,7 @@ export const handleProblem = (h: string) => {
 };
 
 export function SignInLegacy({ navigation, route }: any) {
-  const moBoxes = useMotion('both.sign_in_otp_boxes'); const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
+  const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
   const sess = useSession(); const adding = !!route?.params?.add;
   const sky = useSkyline('glow'); const [hov, setHov] = useState<string | null>(null); const cinema = useConfig(c => (c.cfg.features as any).signinCinema === true); const [heroHot, setHeroHot] = useState(false); const drift = useMotion('both.signin_floats');   // R190: Skyline look on the full sign-in and sign-up
   const [mfaPin, setMfaPin] = useState(!!route?.params?.handoff?.pin);   // R163: the second step is the two-step PIN, not an authenticator
@@ -212,7 +215,7 @@ export function SignInLegacy({ navigation, route }: any) {
             {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} onHoverIn={() => setHov(m)} onHoverOut={() => setHov(h => (h === m ? null : h))} style={[s.seg, authLayout(design()).seg, tab === m && s.segOn, sky && hov === m ? { transform: [{ translateY: -2 }], borderColor: sky.c.accent } : null]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? $t('app.screens.SignIn.sign_in', 'Sign in') : $t('app.screens.SignIn.create_account', 'Create account')}</Text></Pressable>)}
           </View></Ev>}
           <Ev key={tab} motionKey="both.signin_fields_rise" kind="rise">{tab === 'in' ? (
-            <Field label={$t("app.screens.SignIn.phone_number_email_or_id", "Phone number, email or @ID")} value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" returnKeyType="send" onSubmitEditing={() => { if (!busy && wait <= 0) send(); }} />
+            <View><Field label={$t("app.screens.SignIn.phone_number_email_or_id", "Phone number, email or @ID")} value={ident} onChangeText={v => setIdent(keepIdent(v))} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210" style={showsCode(ident) ? { paddingLeft: 92 } : undefined} autoComplete="username" returnKeyType="send" onSubmitEditing={() => { if (!busy && wait <= 0) send(); }} />{showsCode(ident) ? <View pointerEvents="none" style={{ position: 'absolute', left: 1, bottom: sky ? sky.space.md : S.md }}><CountryCode color={sky ? sky.c.ink : C.ink} /></View> : null}</View>
           ) : (<>
             <Field label={$t("app.screens.SignIn.your_id_public_username", "Your @ID (public username)")} value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
             <Ev motionKey="glow.r72_profile_creator_handle_available_tick" kind="pop" when={!!handle && avail?.h === handle && avail.available}><Ev motionKey="glow.r72_profile_creator_handle_taken_shake_soft" kind="wobble" when={!!handle && avail?.h === handle && !avail.available}><Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `${profileLink(handle).replace(/^https?:\/\//, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text></Ev></Ev>
@@ -283,9 +286,9 @@ export function SignInLegacy({ navigation, route }: any) {
           {ticket?.demoCode ? (
             <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.SignIn.demo_mode", "Demo mode —")} {ticket.channel === 'sms' ? 'SMS' : 'email'} {$t("app.screens.SignIn.isn_t_connected", "isn't connected")}</Text><Text style={T.small}>{$t("app.screens.SignIn.your_code_is", "Your code is")} <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title={$t("app.screens.SignIn.use", "Use")} onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
-          <CodeEntry boxes={s.boxes} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")}>
-            {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, authLayout(design()).panel && { flexShrink: 1, marginHorizontal: 2 }, code.length === i && s.boxOn, sky ? skyBox(sky, code.length === i, !!code[i]) : null]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
-          </CodeEntry>
+          <CodeShake wrong={why}><CodeEntry boxes={s.boxes} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")}>
+            {Array.from({ length: 6 }).map((_, i) => <CodeBox key={i} i={i} digit={code[i]} here={code.length === i} busy={busy} color={sky ? sky.c.accent : C.violet} style={[s.box, authLayout(design()).panel && { flexShrink: 1, marginHorizontal: 2 }, code.length === i && s.boxOn, sky ? skyBox(sky, code.length === i, !!code[i]) : null]}><Text style={s.boxT}>{code[i] ?? ''}</Text></CodeBox>)}
+          </CodeEntry></CodeShake>
           {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><View accessible accessibilityLabel={$t("app.screens.SignIn.verified_2", "Verified")}><Icon name="check" size={34} color={C.violet} /></View></Fx> : null}
           {whyLine}
           <Btn title={busy ? $t('app.screens.NewSignIn.checking', 'Checking…') : $t('app.screens.SignIn.verify_go', 'Verify & continue')} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
