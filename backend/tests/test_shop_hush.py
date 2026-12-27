@@ -9,19 +9,19 @@ from tests.test_v6 import u
 
 @pytest.fixture
 def room(shop, monkeypatch):      # noqa: F811
-    monkeypatch.setitem(BASE["features"], X.PART, True); shop.cid = ok(shop.c.post(f"/shop/stores/{shop.sid}/chat", headers=shop.buyer, json={}))["convId"]; return shop
+    monkeypatch.setitem(BASE["features"], X.PART, True); monkeypatch.setitem(BASE["features"], "shopChatCard", True); shop.cid = ok(shop.c.post(f"/shop/stores/{shop.sid}/chat", headers=shop.buyer, json={}))["convId"]; return shop
 
 def look(x, h=None, code=200): return ok(x.c.get(f"/conv/{x.cid}/shop", headers=h or x.buyer), code)
-def conv(x, h, cid=None): return next(c for c in ok(x.c.get("/conv", headers=h)) if c["id"] == (cid or x.cid))
+def bar(x, h, cid=None): return ok(x.c.get(f"/conv/{cid or x.cid}/business", headers=h))
 def msgs(x, h, cid=None): r = ok(x.c.get(f"/conv/{cid or x.cid}/messages", headers=h)); return r["items"] if isinstance(r, dict) else r
 def cards(x, h, kind): return [m for m in msgs(x, h) if (m.get("ref") or {}).get("k") == kind]
 def send(x, ids, h=None): return x.c.post(f"/conv/{x.cid}/shop/row", headers=h or x.seller, json={"ids": ids})
 
 def test_off_and_a_chat_that_is_not_a_stores(room, monkeypatch):
-    x = room; assert conv(x, x.buyer)["shopChat"] == {"store": x.sid, "name": "Selvi Foods", "side": "buyer"} and conv(x, x.seller)["shopChat"]["side"] == "store"
-    y = ok(x.c.post("/conv", headers=x.buyer, json={"members": ["u5"]}))["id"]; assert "shopChat" not in conv(x, x.buyer, y) and x.c.get(f"/conv/{y}/shop", headers=x.buyer).status_code == 404
+    x = room; st = bar(x, x.buyer)["shop"]["store"]; assert (st["id"], st["name"]) == (x.sid, "Selvi Foods") and [c["id"] for c in st["chips"]] == ["shop"] and bar(x, x.seller)["mine"]["storeCards"] == x.sid and bar(x, x.seller)["shop"] is None
+    y = ok(x.c.post("/conv", headers=x.buyer, json={"members": ["u5"]}))["id"]; assert "store" not in (bar(x, x.buyer, y)["shop"] or {}) and x.c.get(f"/conv/{y}/shop", headers=x.buyer).status_code == 404
     assert x.c.get(f"/conv/{x.cid}/shop", headers=x.other).status_code in (403, 404) and send(x, [x.rice], x.other).status_code in (403, 404)
-    m = ok(send(x, [x.rice])); monkeypatch.setitem(BASE["features"], X.PART, False); look(x, code=404); assert "shopChat" not in conv(x, x.buyer) and send(x, [x.rice]).status_code == 404
+    m = ok(send(x, [x.rice])); monkeypatch.setitem(BASE["features"], X.PART, False); look(x, code=404); assert "store" not in (bar(x, x.buyer)["shop"] or {}) and "storeCards" not in (bar(x, x.seller)["mine"] or {}) and send(x, [x.rice]).status_code == 404
     r = next(i for i in msgs(x, x.buyer) if i["id"] == m["id"]); assert r["ref"] == X.GONE and r["text"] == "Selvi Foods: Rice"      # off, or an old app: plain words
 
 def test_never_opened_from_the_store(shop, monkeypatch):      # noqa: F811
@@ -49,7 +49,7 @@ def test_sent_on_blocked_and_shut(room):
     f = x.c.post(f"/messages/{m['id']}/forward", headers=x.buyer, json={"convId": y})
     if f.status_code == 200: assert "Rice" not in str(msgs(x, x.other, y))      # another chat never reads what was ordered
     with SessionLocal() as db: db.get(S.ShopStore, x.sid).state = "closed"; db.commit()
-    look(x, code=404); assert "shopChat" not in conv(x, x.buyer) and cards(x, x.buyer, "order") == [] and next(i for i in msgs(x, x.buyer) if i["id"] == m["id"])["ref"] == X.GONE
+    look(x, code=404); assert "store" not in (bar(x, x.buyer)["shop"] or {}) and cards(x, x.buyer, "order") == [] and next(i for i in msgs(x, x.buyer) if i["id"] == m["id"])["ref"] == X.GONE
     with SessionLocal() as db: db.get(S.ShopStore, x.sid).state = "open"; db.commit()
     look(x); ok(x.c.post("/users/usr_riya/block", headers=x.buyer)); look(x, code=404)
 

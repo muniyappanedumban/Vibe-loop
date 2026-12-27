@@ -16,7 +16,7 @@ import { uploadMedia } from '../../lib/uploads';
 import { paiseOf } from '../../lib/chatToolRules';
 import { orderWord, repliesFor, rupeesOf } from '../../lib/bizShopRules';
 import { SendItem } from '../ChatParts';
-import { ShareProducts, fromChat } from '../ShopCards';
+import { ShareProducts } from '../ShopCards';
 import { CartBar, RajiSheet, StoreMenuSheet, useChatStore, type StoreInChat } from '../ChatOrder';
 import { dateTime } from '../../lib/locale';
 
@@ -147,10 +147,10 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
   if (draft) return null;      // while typing, the box keeps its room
   const order = shop?.store?.chips.find(c => c.id === 'order');
   return <View style={{ marginBottom: S.sm }}>
-    {shop?.store?.cart ? <CartBar convId={convId} store={shop.store} /> : null}
+    {shop?.store?.cart ? <CartBar convId={convId} /> : null}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: S.sm }}>
       {shop?.catalogue ? <CChip label={$t('app.chat.BizBar.shop', 'Shop')} onPress={() => navigation.navigate('BizShop', { id: shop.id })} /> : null}
-      {shop?.store?.chips.map(c => <CChip key={c.id} active={c.id === 'order'} label={$t(`app.chat.BizBar.store_${c.id}`, c.label)} onPress={() => { const st = shop.store!; if (c.id === 'shop') { fromChat(convId, st.id); navigation.navigate('ShopStorePage', { id: st.id }); } else if (c.id === 'order' && c.orderId) navigation.navigate('ShopOrder', { id: c.orderId }); else (st.raji ? setRaji(true) : navigation.navigate('ShopHelp')); }} />)}
+      {shop?.store?.chips.map(c => <CChip key={c.id} active={c.id === 'order'} label={$t(`app.chat.BizBar.store_${c.id}`, c.label)} onPress={() => { const st = shop.store!; if (c.id === 'shop') navigation.navigate('ShopStorePage', { id: st.id, door: 'chat' }); else if (c.id === 'order' && c.orderId) navigation.navigate('ShopOrder', { id: c.orderId }); else (st.raji ? setRaji(true) : navigation.navigate('ShopHelp')); }} />)}
       {shop?.booking ? <CChip label={$t('app.chat.BizBook.title', 'Book a time')} onPress={() => navigation.navigate('BizBook', { id: shop.id, text: shop.bookingText })} /> : null}
       {shop?.broadcasts ? <CChip active={shop.optedIn} label={shop.optedIn ? $t('app.chat.BizBar.news_on', 'Their news: on') : $t('app.chat.BizBar.news_off', 'Get their news')} onPress={() => put(`/businesses/${shop.id}/broadcasts`, { on: !shop.optedIn })} /> : null}
       {plans && shop?.broadcasts && shop.optedIn ? <CChip label={$t('app.chat.BizBar.quiet', 'Quiet for a month')} onPress={() => navigation.navigate('BusinessMessages')} /> : null}
@@ -164,7 +164,7 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
     </ScrollView>
     {quote && mine && quotes ? <BizQuote cid={convId} onClose={() => setQuote(false)} /> : null}
     {item && mine && items ? <SendItem cid={convId} onClose={() => setItem(false)} show={m => setErr(m)} /> : null}
-    {cards && mine?.storeCards ? <ShareProducts cid={convId} sid={mine.storeCards} onClose={() => setCards(false)} show={m => setErr(m)} /> : null}
+    {cards && mine?.storeCards ? <ShareProducts cid={convId} onClose={() => setCards(false)} show={m => setErr(m)} /> : null}
     {ask && mine?.pay && payNow ? <BizAskPay cid={convId} onClose={() => setAsk(false)} /> : null}
     {pick && mine ? <CCard style={{ marginTop: S.sm }}>{mine.labels.map(l => <CToggleRow key={l.id} label={l.name} value={mine.picked.includes(l.id)} onChange={v => put(`/conv/${convId}/biz-labels`, { labels: v ? [...mine.picked, l.id] : mine.picked.filter(x => x !== l.id) })} />)}</CCard> : null}
     {shop?.store?.raji ? <RajiSheet open={raji} onClose={() => setRaji(false)} store={shop.store} partId={order?.partId ?? null} show={m => setErr(m)} toStore={setDraft} /> : null}

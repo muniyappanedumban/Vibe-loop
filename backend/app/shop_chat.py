@@ -28,12 +28,11 @@ def _say(db: Session, c: M.Conv, text: str) -> None:
 
 def on_move(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, frm: str, to: str) -> None:
     """shop_orders.ON_MOVE, in the same transaction."""
-    from . import shop_hush as SH
-    if SH.on_move(db, o, p, frm, to): return      # shopInHush: the order came from the store's 1:1 chat and is told there, not in a second chat
     s = db.get(S.ShopStore, p.store_id); c = chat(db, p.id, True)
     if not c:
         buyer, owner = db.get(M.User, o.buyer_id), db.get(M.User, s.owner_id)
-        if to != "accepted" or not buyer or not owner or o.way == "outside" or not (B.on(db, buyer, PART) and B.on(db, owner, PART, s)): return
+        from .shop_hush import told
+        if to != "accepted" or told(db, p) or not buyer or not owner or o.way == "outside" or not (B.on(db, buyer, PART) and B.on(db, owner, PART, s)): return
         by = next((x.get("by") for x in reversed(p.steps or []) if x["to"] == "accepted" and x.get("who") == "S"), None)
         ids = list(dict.fromkeys(i for i in (buyer.id, owner.id, by if by in B.people_of(db, s, "orders") else None) if i))
         if len(ids) < 2: return
@@ -45,8 +44,6 @@ def on_move(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, frm: str, to: str) 
 
 def on_step(db: Session, j, old: str) -> None:
     """What only the delivery person's own steps say. The others come with the order itself."""
-    from . import shop_hush as SH
-    if SH.on_step(db, j, old): return
     if j.work == "parcels" or j.state == old or j.state not in DRIVER or not (c := chat(db, j.order_ref, True)): return
     w = db.get(M.User, j.driver_id) if j.driver_id else None
     if w: _say(db, c, DRIVER[j.state].format(a=w.name.split(" ")[0]))

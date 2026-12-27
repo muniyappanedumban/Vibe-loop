@@ -104,9 +104,8 @@ def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     if (lab or rep or pay) and BT.is_business(db, u.id):
         t = BT.tools(db, u.id); out["mine"] = {"labels": t["labels"] if lab else [], "picked": ((c.state or {}).get(u.id) or {}).get("bizLabels") or [], "replies": t["replies"] if rep else [], "pay": pay}
     from . import shop_hush as SH      # shopInHush: a store's own Shop in its chat; it wins over the simple catalogue, so a chat never shows two shops
-    gone = o.suspended or gone_for(u, o) or blocked_between(db, u.id, o.id)
-    if not gone and (sid := SH.share_store(db, u)): out["mine"] = {**(out["mine"] or {"labels": [], "picked": [], "replies": [], "pay": False}), "storeCards": sid}
-    st = None if gone else SH.chat_store(db, u, o)
+    gone = o.suspended or gone_for(u, o) or blocked_between(db, u.id, o.id); st, own = (None, None) if gone else SH.in_chat(db, c, u)
+    if own: out["mine"] = {**(out["mine"] or {"labels": [], "picked": [], "replies": [], "pay": False}), "storeCards": own}
     if st and not BT.is_business(db, o.id): out["shop"] = {"id": o.id, "catalogue": False, "booking": False, "bookingText": "", "broadcasts": False, "optedIn": False, "store": st}
     if gone or not BT.is_business(db, o.id): return out
     # only what this business has opened itself: a person who merely has an ads account is not shown as a shop

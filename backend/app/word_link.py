@@ -140,7 +140,7 @@ def after_comment(db: Session, p: M.Post, cm: M.Comment, by: M.User) -> bool:
                 from .routes_chat import add_message, open_dm
                 with db.begin_nested():
                     c = open_dm(db, a, by, "glow"); msg = add_message(db, c, a, "text", f"{v['message']}\n{link}", meta={"auto": "word", "word": {"post": p.id, "by": a.id, "url": link}})
-                    from .lead_doors import note as _door; _door(db, a.id, by.id, "word", c.id)      # leadDoors (OFF): this buyer came through a comment word
+                    from .shop_doors import brought; brought(db, by, a.id, "post")      # leadDoors (OFF): a word under a post brought this buyer to the writer's store
             except HTTPException: why = "no"; msg = None
         if msg is None:
             m.value = {**m.value, "why": why, **({"told": M.now_ms()} if why == "follow" else {})}

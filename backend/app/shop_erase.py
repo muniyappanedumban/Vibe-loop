@@ -34,7 +34,7 @@ def erase(db: Session, uid: str) -> None:
     from .shop_rewards import erase as friends; friends(db, uid)
     from .models import KV; db.execute(delete(KV).where(KV.ns == "shopquiet", KV.key.like(f"{uid}:%")))      # their choice about ringing orders
     from .shop_doors import erase as doors; doors(db, uid)      # where they came from
-    from .shop_plan12 import erase as plan12; plan12(db, uid)      # the 12 weeks of their stores
+    from .shop_chat_order import erase as menus; menus(db, uid)      # the menu of their stores, and when a store's menu came to them
     stores = select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)
     from .shop_trial import left; left(db, uid)      # test stores they could use, and the test of their own store
     db.execute(update(S.ShopItem).where(S.ShopItem.store_id.in_(stores), S.ShopItem.state != "blocked").values(state="hidden"), execution_options={"synchronize_session": False})

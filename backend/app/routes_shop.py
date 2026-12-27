@@ -128,7 +128,7 @@ def chat(sid: str, b: ChatIn, u: M.User = Depends(write_limit("message")), db: S
     if not s or (s.state not in ("open", "paused") and not bought) or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
     if s.owner_id == u.id: raise HTTPException(400, "This is your own store")
     c = open_dm(db, u, db.get(M.User, s.owner_id))
-    from .lead_doors import note as _door; _door(db, s.owner_id, u.id, "store", c.id)      # leadDoors (OFF): the chat was opened from the store's page
+    from .shop_hush import mark; mark(db, c, u, s)      # shopInHush (OFF): opened from the store, so it is this store's chat
     db.commit(); return {"convId": c.id, "about": b.about}
 
 @router.get("/shop/products/{pid}")
@@ -226,7 +226,6 @@ def store_slots(sid: str, way: Literal["", "quick", "standard", "courier", "coll
 
 class OrderIn(BaseModel):
     key: str = Field(pattern=KEY); payWay: str = Field(max_length=12); mark: str = Field(max_length=64); noReturnOk: bool = False; laterAt: int | None = None; way: Literal["loopvib", "store"] = "loopvib"; ifMissing: Literal["similar", "call", "remove"] | None = None; cancelOk: bool = False      # cancelOk: this app shows the rules for cancelling
-    fromChat: str | None = Field(None, max_length=40)      # shopInHush: the 1:1 chat with the store it was placed from
 @router.post("/shop/orders")
 def order(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     from .routes_trust import assert_not_restricted
@@ -236,8 +235,6 @@ def order(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db))
     o = OR.make(db, u, key=b.key, lines=lines, ways=c.ways or {}, addr=C.address_of(db, u, c.address_id), offer=c.offer, pay_way=b.payWay, mark=b.mark, no_return_ok=b.noReturnOk, order_way=b.way, later_at=b.laterAt, call=c.call_on_arrival, if_missing=b.ifMissing, cancel_ok=b.cancelOk)
     from sqlalchemy import delete
     db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None; C.MR.empty(c); C.SG.ordered(db, u, c)
-    if b.fromChat:
-        from . import shop_hush as SH; SH.placed(db, u, o, b.fromChat)
     pay = OR.PAY[b.payWay](db, u, o) if b.payWay in OR.PAY and b.way == "loopvib" else None; out = OR.order_json(db, o, u); db.commit(); return {**out, "pay": pay}
 
 

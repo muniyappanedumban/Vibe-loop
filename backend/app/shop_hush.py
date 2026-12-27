@@ -5,6 +5,7 @@ Nothing is sold here a second time: products and prices are read by shop_view fo
   GET  /conv/{cid}/shop/products  what the store sells now ("Shop now"; for the store: what it can send)
   POST /conv/{cid}/shop/row       {ids}: the store sends some of its products as a row
 A card keeps ids only and is made at each reading: how the order stands, what a product costs now. Each has plain words beside it for an app that doesn't know it, and for whoever may not see it (any more).
+The live card itself is shopChatCard (shop_chat_order.py); while it is off the same message is a plain line.
 One card for one order: its id is made from the order's part, and its steps move. It comes when the store sees the order, so never before a payment is confirmed."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -43,10 +44,24 @@ def room(db: Session, c: M.Conv, u: M.User) -> tuple[S.ShopStore, M.User] | None
     if not s or not b or b.suspended or s.owner_id == b.id or {s.owner_id, b.id} != set(c.members) or s.state not in ("open", "paused") or B.seller_gone(db, b, s): return None
     return (s, b) if B.on(db, b) and B.on(db, b, PART, s) and not _sealed(db, c, u) else None
 
-def facts(db: Session, c: M.Conv, me: M.User) -> dict:
-    """For the chat itself (routes_chat.conv_json)."""
+def _last(db: Session, s: S.ShopStore, b: M.User, *more):
+    return db.execute(select(S.ShopOrderPart.id, S.ShopOrderPart.order_id).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(S.ShopOrder.buyer_id == b.id, S.ShopOrderPart.store_id == s.id, S.ShopOrder.way == "loopvib", S.ShopOrder.pay_state.not_in(("waiting", "failed")), *more).order_by(S.ShopOrder.at.desc()).limit(1)).first()
+
+def in_chat(db: Session, c: M.Conv, me: M.User) -> tuple[dict | None, str | None]:
+    """For the bar under the chat (biz_shop.in_chat): (the store as its buyer sees it, None) or (None, the id of one's own store)."""
     r = room(db, c, me) if not c.group and KEY in (c.state or {}) else None
-    return {"shopChat": {"store": r[0].id, "name": r[0].name, "side": "buyer" if r[1].id == me.id else "store"}} if r else {}
+    if not r: return None, None
+    s, b = r
+    if me.id != b.id: return None, s.id
+    from .shop_chat_order import parts_for
+    chips = [{"id": "shop", "label": "Shop now"}]
+    if p := _last(db, s, b, S.ShopOrderPart.state.not_in(S.OVER)): chips.append({"id": "order", "label": "My order", "orderId": p.order_id, "partId": p.id})
+    if B.on(db, b, "shopRaji"): chips.append({"id": "help", "label": "Help"})
+    return {"id": s.id, "name": s.name, "chips": chips, **parts_for(db, b, s)}, None
+
+def told(db: Session, p: S.ShopOrderPart) -> bool:
+    """This order is a card in the store's chat already: shop_chat then opens no second chat for it."""
+    m = db.get(M.ChatMsg, card_id(p.id)); return bool(m and not m.deleted)
 
 def _need(db: Session, cid: str, u: M.User) -> tuple[M.Conv, S.ShopStore, M.User]:
     from .routes_chat import get_conv
@@ -62,7 +77,7 @@ def _cards(db: Session, u: M.User, rows: list[tuple]) -> list[dict]:
 def shop(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import shop_cart as C
     c, s, b = _need(db, cid, u); o = B.open_now(s); out = {"store": {"id": s.id, "name": s.name}, "side": "buyer" if u.id == b.id else "store", "open": o["open"], "opensAt": o["opensAt"], "cart": None}
-    p = db.execute(select(S.ShopOrderPart.id, S.ShopOrderPart.order_id).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(S.ShopOrder.buyer_id == b.id, S.ShopOrderPart.store_id == s.id, S.ShopOrder.way == "loopvib", S.ShopOrder.pay_state.not_in(("waiting", "failed"))).order_by(S.ShopOrder.at.desc()).limit(1)).first()
+    p = _last(db, s, b)
     out["order"] = {"order": p.order_id, "part": p.id} if p else None
     if u.id == b.id:
         ps = C.view(db, u)[0]["parts"]; mine = next((x for x in ps if x["store"]["id"] == s.id), None); ls = (mine or {}).get("lines") or []; db.rollback()      # view() only counts; nothing of it is kept
@@ -97,6 +112,7 @@ def ref_now(db: Session, r: dict, m: M.ChatMsg, me: M.User) -> dict:
         return {**head, "items": ps, "mine": me.id == s.owner_id} if ps else dict(GONE)
     p = db.get(S.ShopOrderPart, str(r.get("part") or "")); o = db.get(S.ShopOrder, p.order_id) if p and p.store_id == s.id else None
     if not o or o.buyer_id != b.id: return dict(GONE)
+    if not B.on(db, b, "shopChatCard", s): return {"order": o.id, "hue": 210} if me.id == b.id else dict(GONE)      # the live card is off: the ordinary line, and the buyer's way to the order
     ls = db.scalars(select(S.ShopOrderLine).where(S.ShopOrderLine.part_id == p.id).order_by(S.ShopOrderLine.id)).all()      # both sides know the order already; no code, address, phone or driver on the card
     return {**head, "order": o.id, "part": p.id, "number": o.number, "total": p.total or 0, "state": p.state, "collect": p.service == "collect", "side": "buyer" if me.id == b.id else "store",
             "lines": [{"name": l.name, "variant": l.variant or None, "qty": l.qty} for l in ls[:6]], "more": max(0, len(ls) - 6), "steps": [{"state": t["to"], "at": t["at"]} for t in p.steps or []]}

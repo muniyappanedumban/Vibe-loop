@@ -46,6 +46,13 @@ def came(sid: str, b: DoorIn, u: M.User = Depends(WRITE), db: Session = Depends(
         if (r.value or {}).get("at", 0) < M.now_ms() - KEEP: r.value = {"w": b.door, "at": M.now_ms()}; db.commit()
     return {"ok": True}
 
+def brought(db: Session, u: M.User, owner: str, word: str) -> None:
+    """Another part of LoopVib brought this person to somebody's store (word_link: a word under a post). Only when they run exactly one open store; in the caller's transaction."""
+    ss = db.scalars(select(S.ShopStore).where(S.ShopStore.owner_id == owner, S.ShopStore.state == "open").limit(2)).all()
+    if len(ss) != 1 or u.id == owner or not B.on(db, u, DOORS, ss[0]) or B.role_in(db, u, ss[0]): return
+    r = kv_lock(db, FIRST, _key(u.id, ss[0].id))
+    if (r.value or {}).get("at", 0) < M.now_ms() - KEEP: r.value = {"w": word, "at": M.now_ms()}
+
 def ordered(db: Session, u: M.User, o: O, parts: list[tuple[P, S.ShopStore]]) -> None:
     """The first door goes onto the order while it is made (shop_orders.make). Read as it is then: a later door changes nothing."""
     if o.repeat_id or o.way == "outside": return

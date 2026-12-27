@@ -1,55 +1,41 @@
-"""Chat orders (shop_chat_order.py, all OFF): order inside the store's chat, the live order card, the store's menu on hello, RAJI help in the chat."""
-from app import models as M
+"""Chat orders (shop_chat_order.py, all OFF, each under shopInHush): what is on in the bar, the card or its plain line, one chat for one order, the store's menu on hello."""
+from sqlalchemy import func, select
+from app import export_kv, models as M, shop_chat_order as X, shop_erase
 from app.config_resolver import BASE
 from app.db import SessionLocal
+from tests.test_shop_hush import bar, cards, msgs, room      # noqa: F401
 from tests.test_shop_orders import buy, do, ok, put, shop      # noqa: F401
-from tests.test_shop_hush import chat_of, msgs, ref
 
-def on(monkeypatch, *keys):
-    for k in ("shopInHush", "shopOrderChat", *keys): monkeypatch.setitem(BASE["features"], k, True)
+def on(mp, *keys, v=True):
+    for k in keys: mp.setitem(BASE["features"], k, v)
+def store(x): return bar(x, x.buyer)["shop"]["store"]
+def say(x, t, h=None): return x.c.post(f"/conv/{x.cid}/messages", headers=h or x.buyer, json={"text": t})
+def menu(x, h=None, **b): return x.c.put(f"/shop/stores/{x.sid}/chat-menu", headers=h or x.seller, json=b)
 
-def store(x, cid, h=None): return ok(x.c.get(f"/conv/{cid}/business", headers=h or x.buyer))["shop"]["store"]
+def test_each_part_has_its_own_switch(room, monkeypatch):      # noqa: F811
+    x = room; on(monkeypatch, X.CARD, v=False); s = store(x); assert (s["cart"], s["card"], s["raji"]) == (False, False, False)
+    assert menu(x, on=True).status_code == 404 and x.c.get(f"/shop/stores/{x.sid}/chat-menu", headers=x.seller).status_code == 404
+    on(monkeypatch, X.CART, X.RAJI); s = store(x); assert s["cart"] is True and s["raji"] is False; on(monkeypatch, "shopRaji"); s = store(x); assert s["raji"] is True and [c["id"] for c in s["chips"]] == ["shop", "help"]
 
-def test_all_off_shows_nothing_new(shop, monkeypatch):      # noqa: F811
-    x = shop; on(monkeypatch); cid = chat_of(x); st = store(x, cid)
-    assert st["cart"] is False and st["card"] is False and st["raji"] is False
-    assert put(x, x.rice, 1).status_code == 200; o = buy(x, fromChat=cid)
-    line = next(m for m in msgs(x, x.buyer, cid) if ref(m, "order") == o["id"]); assert ref(line, "shopOrder") is None
-    assert x.c.get(f"/conv/{cid}/shop/orders/{o['id']}", headers=x.buyer).status_code == 404
-    assert x.c.get(f"/shop/stores/{x.sid}/chat-menu", headers=x.seller).status_code == 404
-    assert x.c.put(f"/shop/stores/{x.sid}/chat-menu", headers=x.seller, json={"on": True}).status_code == 404
+def test_without_the_live_card_the_order_is_a_plain_line(room, monkeypatch):      # noqa: F811
+    x = room; on(monkeypatch, X.CARD, v=False); ok(put(x, x.rice, 1)); o = buy(x); mine, theirs = (next(m for m in msgs(x, h) if m["text"].startswith(f"Order {o['number']}")) for h in (x.buyer, x.seller))
+    assert mine["ref"]["order"] == o["id"] and "lines" not in mine["ref"] and "order" not in theirs["ref"] and theirs["ref"]["gone"] is True      # the buyer's way to the order; the store has its own page
+    chip = next(c for c in store(x)["chips"] if c["id"] == "order"); assert (chip["orderId"], chip["partId"]) == (o["id"], o["parts"][0]["id"])
 
-def test_the_live_order_card_follows_each_step_for_the_two_of_them_only(shop, monkeypatch):      # noqa: F811
-    x = shop; on(monkeypatch, "shopChatCard", "shopChatCart"); cid = chat_of(x); st = store(x, cid)
-    assert st["cart"] is True and st["card"] is True
-    assert put(x, x.rice, 2).status_code == 200; o = buy(x, fromChat=cid)
-    line = next(m for m in msgs(x, x.buyer, cid) if ref(m, "order") == o["id"]); assert ref(line, "shopOrder") == o["id"]
-    c = ok(x.c.get(f"/conv/{cid}/shop/orders/{o['id']}", headers=x.buyer))
-    assert c["number"] == o["number"] and c["buyer"] is True and c["items"][0]["qty"] == 2 and c["state"] == "placed"
-    assert [s["key"] for s in c["steps"]] == ["placed", "accepted", "packed", "picked_up", "delivered"] and c["steps"][0]["now"] is True
-    p = o["parts"][0]["id"]; do(x, p, "accept")
-    c = ok(x.c.get(f"/conv/{cid}/shop/orders/{o['id']}", headers=x.seller)); assert c["buyer"] is False and c["state"] == "accepted"
-    assert [s["done"] for s in c["steps"]] == [True, True, False, False, False]
-    assert x.c.get(f"/conv/{cid}/shop/orders/{o['id']}", headers=x.other).status_code in (403, 404)      # not one of the two people of this chat
-    chips = store(x, cid)["chips"]; mine = next(ch for ch in chips if ch["id"] == "order"); assert mine["partId"] == p      # Help knows which order
+def test_one_chat_for_one_order(room, monkeypatch):      # noqa: F811
+    x = room; on(monkeypatch, "shopOrderChat"); ok(put(x, x.rice, 1)); o = buy(x); p = o["parts"][0]["id"]; do(x, p, "accept"); assert len(cards(x, x.buyer, "order")) == 1
+    with SessionLocal() as db: assert db.get(M.Conv, f"cvs_{p}"[:40]) is None      # told in the store's own chat, so shop_chat opens no second one
 
-def test_the_store_menu_comes_once_a_day_only_when_the_store_turned_it_on(shop, monkeypatch):      # noqa: F811
-    x = shop; on(monkeypatch, "shopChatMenu"); cid = chat_of(x)
-    say = lambda t: x.c.post(f"/conv/{cid}/messages", headers=x.buyer, json={"text": t})      # noqa: E731
-    autos = lambda: [m for m in msgs(x, x.buyer, cid) if (m.get("meta") or {}).get("auto") == "shopMenu" or m.get("auto") == "shopMenu"]      # noqa: E731
-    assert say("hi").status_code == 200 and not any(ref(m, "shopCards") for m in msgs(x, x.buyer, cid))      # the store hasn't turned it on
-    assert x.c.put(f"/shop/stores/{x.sid}/chat-menu", headers=x.buyer, json={"on": True}).status_code == 404      # only the store's owner
-    assert x.c.put(f"/shop/stores/{x.sid}/chat-menu", headers=x.seller, json={"on": True, "products": ["not-mine"]}).status_code == 422
-    m = ok(x.c.put(f"/shop/stores/{x.sid}/chat-menu", headers=x.seller, json={"on": True, "greeting": "  Vanakkam!   Fresh rice today. "}))
-    assert m["on"] is True and m["greeting"] == "Vanakkam! Fresh rice today." and m["cards"]
-    assert say("hello, is rice there?").status_code == 200
-    got = msgs(x, x.buyer, cid); cards = [g for g in got if ref(g, "shopCards")]
-    assert any(g["text"] == "Vanakkam! Fresh rice today." for g in got) and cards and ref(cards[-1], "shopCards")["store"] == x.sid
-    n = len(got); assert say("one more question").status_code == 200
-    assert len([g for g in msgs(x, x.buyer, cid) if ref(g, "shopCards")]) == len(cards) and len(msgs(x, x.buyer, cid)) == n + 1      # once a day per buyer
-    with SessionLocal() as db: assert db.get(M.KV, ("shopChatMenuSent", f"{x.sid}:{ok(x.c.get('/me', headers=x.buyer))['id']}")) is not None
+def test_the_menu_comes_once_a_day_when_the_store_turned_it_on(room, monkeypatch):      # noqa: F811
+    x = room; on(monkeypatch, X.MENU); ok(say(x, "hi")); assert not cards(x, x.buyer, "row")      # not turned on by the store
+    assert menu(x, x.buyer, on=True).status_code == 404 and menu(x, on=True, products=["not-mine"]).status_code == 422 and menu(x, on=True, greeting="Pay me at https://bad.example now").status_code == 422
+    m = ok(menu(x, on=True, greeting="  Vanakkam!   Fresh rice today. ", products=[x.rice])); assert m["greeting"] == "Vanakkam! Fresh rice today." and m["count"] == 1
+    ok(say(x, "We are here", x.seller)); assert not cards(x, x.buyer, "row")      # the store's own words bring nothing
+    ok(say(x, "is rice there?")); ok(say(x, "one more question")); r = cards(x, x.buyer, "row"); assert len(r) == 1 and [p["name"] for p in r[0]["ref"]["items"]] == ["Rice"] and sum(t["text"] == "Vanakkam! Fresh rice today." for t in msgs(x, x.buyer)) == 1
+    me = ok(x.c.get("/me", headers=x.buyer))["id"]
+    with SessionLocal() as db:
+        assert "Vanakkam" in str(export_kv.export(db, "usr_riya")[0]) and X.SENT_NS in str(export_kv.export(db, me)[0]); shop_erase.erase(db, me); shop_erase.erase(db, "usr_riya"); db.commit()
+        assert not db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns.in_((X.MENU_NS, X.SENT_NS))))
 
-def test_raji_help_in_the_chat_needs_both_switches(shop, monkeypatch):      # noqa: F811
-    x = shop; on(monkeypatch, "shopChatRaji"); cid = chat_of(x)
-    assert store(x, cid)["raji"] is False      # RAJI shop help (shopRaji) is off
-    monkeypatch.setitem(BASE["features"], "shopRaji", True); assert store(x, cid)["raji"] is True
+def test_no_menu_in_a_friends_chat(shop, monkeypatch):      # noqa: F811
+    x = shop; on(monkeypatch, "shopInHush", X.MENU); ok(menu(x, on=True)); x.cid = ok(x.c.post("/conv", headers=x.buyer, json={"members": ["usr_riya"]}))["id"]; ok(say(x, "hi")); assert not cards(x, x.buyer, "row")      # never opened from the store

@@ -6601,7 +6601,12 @@
   "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."},
   "leadDoors": {"name": "Where buyers come from", "line": "One word on an order: where the buyer found the store. The first door counts for 90 days; one question after an order."},
   "growthView": {"name": "Growth of a store", "line": "On Grow my store: where buyers come from and what changed. Small numbers are hidden."},
-  "contentPlan": {"name": "12 weeks of posts for a store", "line": "On Grow my store: one idea a week from the store's own products, with a first text. Nothing is posted by itself."},
+  "contentPlan": {"name": "12 weeks of posts", "line": "Three post ideas a week for a business: teach, prove, invite, with a first text. Nothing is posted by itself."},
+  "shopInHush": {"name": "Order in the store's chat", "line": "In its Hush chat a store shows products; the buyer orders from there with the shop's own cart and pay page. Only chats opened from the store."},
+  "shopChatCart": {"name": "Order inside the chat", "line": "A product in a store's chat opens over the chat: size, how many, add to cart. A bar shows what is in the cart from this store."},
+  "shopChatCard": {"name": "Live order card in the chat", "line": "An order in a store's chat is one card that follows each step. Off: a plain line that leads to the order."},
+  "shopChatMenu": {"name": "Store's menu on hello", "line": "When a buyer writes to a store, its greeting and some products come, once a day, if the store turned it on."},
+  "shopChatRaji": {"name": "RAJI help in the store's chat", "line": "The buyer asks RAJI about an order, price or delivery in a sheet only they see. Money and safety go to a person."},
   "shopStreetFee": {"name": "One delivery fee for a street", "line": "Homes close to each other order from one store at the same time and share one delivery fee. Only numbers are shown."},
   "platformGst": {"name": "GST that LoopVib pays itself", "line": "For food that stores cook and for our delivery: LoopVib pays the GST, not the store. Empty until your accountant gives the rate."},
   "gstPriceSteps": {"name": "GST by the price of one piece", "line": "One GST rate up to a price and another above it, for each kind of product. Empty until your accountant gives the numbers."}

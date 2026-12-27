@@ -444,9 +444,8 @@ Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
 import { BizCatalogue, BizOrders, BizBook } from '../../chat/screens/BizShopKeep';
 import { OrderProof } from '../../chat/screens/OrderProof';
 Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook, OrderProof });
-import { BizSources } from '../BizSources';
 import { BizContentPlan } from '../BizContentPlan';
-Object.assign(ADDON_SCREENS, { BizSources, BizContentPlan });   // where customers come from (growthView) and the 12-week content plan (contentPlan), both OFF   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
+Object.assign(ADDON_SCREENS, { BizContentPlan });   // the 12-week content plan (contentPlan OFF)   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
 import { OneTapShop } from '../OneTapAsk';
 Object.assign(ADDON_SCREENS, { OneTapShop });   // One Tap requests, the business's side (oneTap + one of its kinds, OFF)
 import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';

@@ -32,7 +32,7 @@ export const shop = {
   setCart: (b: { addressId?: string; callOnArrival?: boolean; ways?: Record<string, string>; offer?: string | null; usePoints?: boolean }) => call<Cart>('PUT', '/shop/cart', b),
   payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),
   checkout: (payWay: string) => call<{ key: string; until: number; cart: Cart }>('POST', '/shop/checkout', { payWay }),
-  place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number; ifMissing?: 'similar' | 'call' | 'remove'; /** shopInHush: the store's 1:1 chat it was placed from */ fromChat?: string }) => call<Order & { pay?: Pay | null }>('POST', '/shop/orders', { ...b, cancelOk: true /* the cart shows the rules for cancelling */ }, 30000),
+  place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number; ifMissing?: 'similar' | 'call' | 'remove' }) => call<Order & { pay?: Pay | null }>('POST', '/shop/orders', { ...b, cancelOk: true /* the cart shows the rules for cancelling */ }, 30000),
   cartAt: (later: number, pay?: string) => call<Cart>('GET', `/shop/cart?later=${later}${pay ? `&pay=${e(pay)}` : ''}`),      // the hours, slots and price of the time it is for
   slots: (sid: string, way = '') => call<{ slots: { from: number; to: number; left?: number | null }[]; ifMissing: ('similar' | 'call' | 'remove')[] }>('GET', `/shop/stores/${encodeURIComponent(sid)}/slots${way ? `?way=${way}` : ''}`),
   addresses: () => call<Address[]>('GET', '/shop/addresses'),
@@ -73,7 +73,7 @@ export const shop = {
 };
 
 /** What this person chose, the number on the cart and the products picked to compare: shared by the shop's pages, gone when the app closes. */
-export const useShop = create<{ mine: Mine | null; cart: number; compare: string[]; /** shopGroupCart (OFF): the list of a chat that is being filled in its store */ group: { chat: string; store: string } | null; /** shopInHush (OFF): the store's own chat the buyer came from, so the order comes back to it */ chat: { conv: string; store: string } | null }>()(() => ({ mine: null, cart: 0, compare: [], group: null, chat: null }));
+export const useShop = create<{ mine: Mine | null; cart: number; compare: string[]; /** shopGroupCart (OFF): the list of a chat that is being filled in its store */ group: { chat: string; store: string } | null }>()(() => ({ mine: null, cart: 0, compare: [], group: null }));
 export const loadMine = () => shop.me().then(mine => useShop.setState({ mine })).catch(() => {});
 export const SWITCH: Record<Part, string> = { cartRemind: 'shopCartRemind', near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack', ask: 'shopReviewAsk', games: 'shopGames' };
 /** A part is drawn only when admin has it on and the person didn't turn it off. */

@@ -17,7 +17,6 @@
 "BizContentPlan": {"t":"Content plan","needs":["contentPlan"]},
 "BizInbox": {"t":"Team inbox","needs":["bizInbox"],"side":"chat"},
 "BizOrders": {"t":"Orders and bookings","needs":["bizCatalog|bizBooking"],"side":"chat"},
-"BizSources": {"t":"Where customers come from","needs":["growthView"]},
 "BlinkArchive": {"t":"Story archive","needs":[],"side":"social"},
 "BloodHelp": {"t":"Blood help","needs":["bloodHelp"]},
 "BookNook": {"t":"Book Nook","needs":[],"addon":"glow.bookNook"},

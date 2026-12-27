@@ -1845,7 +1845,7 @@ from . import my_places; app.include_router(my_places.router)  # Home, Work and 
 from . import live_location; app.include_router(live_location.router)  # live location in a chat (features.liveLocation OFF; the place gate too)
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)
-from . import lead_doors as _lead_doors, growth_view as _growth_view, content_plan as _content_plan; app.include_router(_lead_doors.router); app.include_router(_growth_view.router); app.include_router(_content_plan.router)  # came from, growth counts, 12-week content plan (leadDoors, growthView, contentPlan OFF)
+from . import content_plan as _content_plan; app.include_router(_content_plan.router)  # owner 27 Dec: 12 weeks of posts, teach, prove, invite (contentPlan OFF)
 from . import shop_hush as _shop_hush, shop_chat_order as _shop_chat_order; app.include_router(_shop_hush.router); app.include_router(_shop_chat_order.router)  # order in the store's own Hush chat (features.shopInHush OFF): cards, the order's line and steps in that chat
 from . import biz_shop; app.include_router(biz_shop.router)  # LoopVib Business: own catalogue, orders list, enquiries, bookings (features.bizBooking OFF; vibeloop3)
 from . import biz_quotes; app.include_router(biz_quotes.router)  # quotations in a Hush business chat (features.bizQuotes OFF; vibeloop4)
@@ -2106,7 +2106,7 @@ from . import glow_more as _glow_more; app.include_router(_glow_more.router)  # 
 from . import trusted_contacts as _trusted; app.include_router(_trusted.router)  # Safety: trusted contacts vouch during recovery (vibeloop3, OFF)  # engagement manager: mood of the comments under my own Drop (vibeloop3, OFF)  # people's map marks: ramps, lit streets, shade, clean toilets, water (vibeloop3, OFF)  # next phase #2/#12/#51: map memories, trip story, road notes (vibeloop3, OFF)
 from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.router)  # owner 21 Dec: kitchen hygiene checks (shopHygiene OFF)
 from . import more_parts as _more_parts; app.include_router(_more_parts.router)  # owner 21 Dec: vl8 preview ideas, 29 parts for Shop, Vibe Store, Lift and home (all OFF)
-from . import shop_doors as _shop_doors, shop_plan12 as _shop_plan12; app.include_router(_shop_doors.router); app.include_router(_shop_plan12.router)  # owner 27 Dec: came from, growth of a store, 12 weeks (leadDoors, growthView, contentPlan OFF)
+from . import shop_doors as _shop_doors; app.include_router(_shop_doors.router)  # owner 27 Dec: came from, and growth of a store (leadDoors, growthView OFF)
 from . import shop_growth as _shop_growth; app.include_router(_shop_growth.router)  # owner growth spec 21 Dec: product feed, outside shop sync, cart to order, sales (all OFF)
 from . import town_ask as _town_ask; app.include_router(_town_ask.router)  # vibeloop4 26 Dec: Ask my town (OFF)
 from . import near_now as _near_now; app.include_router(_near_now.router)  # vibeloop4 26 Dec: Right now nearby, My cart is here (OFF)
