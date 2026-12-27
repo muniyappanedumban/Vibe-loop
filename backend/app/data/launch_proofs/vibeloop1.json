@@ -1,0 +1,9 @@
+{
+  "adminFindById": {"server": ["test_admin_exact.py", "test_brand_desk.py"], "seen": ""},
+  "live": {"seen": ""},
+  "liveCamera": {"seen": ""},
+  "openingPlan": {"server": ["test_content_first.py"], "seen": ""},
+  "openingResults": {"server": ["test_content_first.py"], "seen": ""},
+  "shopVehicles": {"server": ["test_shop_vehicles.py"], "seen": ""},
+  "watchParty": {"server": ["test_party_plus.py"], "seen": ""}
+}

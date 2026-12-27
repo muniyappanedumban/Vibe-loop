@@ -1,0 +1,4 @@
+{
+  "bookingReports": {"server": ["test_shop_reports_more.py"], "seen": ""},
+  "salesSplit": {"server": ["test_sales_split.py"], "seen": ""}
+}
