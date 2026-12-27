@@ -150,9 +150,9 @@ def told(db: Session, o: M.Order) -> dict:
     if o.paid_at: steps.append(("paid", o.paid_at))
     elif o.status in ("failed", "voided"): steps.append((o.status, None))
     for r in db.scalars(select(Refund).where(Refund.order_id == o.id, Refund.status.in_(("requested", "processed"))).order_by(Refund.at)):
-        steps.append(("refund_asked", r.at))
-        if r.status == "processed": steps.append(("refunded", r.processed_at))
-    return {"to": to, "utr": v.get("utr"), "checking": checking, "steps": [{"key": k, "at": at} for k, at in steps]}
+        steps.append(("refund_asked", r.at, r.amount))
+        if r.status == "processed": steps.append(("refunded", r.processed_at, r.amount))
+    return {"to": to, "utr": v.get("utr"), "checking": checking, "steps": [{"key": k, "at": at, **({"amount": more[0]} if more else {})} for k, at, *more in steps]}
 
 def detail(db: Session, u: M.User, x: dict, bill: dict | None) -> dict:
     """txLines (OFF): what one payment was made of, as the server keeps it: the order's own cost lines, GST from the bill, how it was paid, its reference, its time.
