@@ -72,12 +72,12 @@ BUILT = Path(__file__).parent / "data" / "launch_proofs"
 
 @lru_cache(maxsize=1)
 def built() -> dict[str, str]:
-    """switch -> what its builders can show, in words. One file per session: {switch: {"server": [test files], "app": [test files], "seen": "where and when"}}; what isn't there is said."""
+    """switch -> what its builders can show, in words. One file per session: {switch: {"server": [test files], "app": [test files], "also": [tests of its code that don't name the switch], "seen": "where and when"}}; what isn't there is said."""
     out = {}
     for f in sorted(BUILT.glob("*.json")):
         for k, v in json.loads(f.read_text()).items():
             t = [*v.get("server", []), *v.get("app", [])]
-            out[k] = f"{'Tests: ' + ', '.join(t) if t else 'No test names it'}. On a screen: {v.get('seen') or 'not tried yet'}."
+            out[k] = f"{'Tests: ' + ', '.join(t) if t else 'No test names it'}.{' Its code is also tested in: ' + ', '.join(v['also']) + '.' if v.get('also') else ''} On a screen: {v.get('seen') or 'not tried yet'}."
     return out
 
 def rows(db: Session) -> list[dict]:

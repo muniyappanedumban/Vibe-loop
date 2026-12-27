@@ -45,6 +45,11 @@ def _on(db: Session, u: M.User):
     if not feature(db, u, "inviteAttribution"): raise HTTPException(404, "Not available")
 
 
+def _one_at_a_time(db: Session, u: M.User) -> None:
+    from sqlalchemy import select
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))
+
+
 def _new_code(db: Session, u: M.User) -> M.KV:
     if (p := db.get(M.KV, (MINE, u.id))):
         if (k := db.get(M.KV, (NS, (p.value or {}).get("h", "")))): db.delete(k)
@@ -127,13 +132,15 @@ def _out(db: Session, req: Request, p: M.KV) -> dict:
 def mine(req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     p = db.get(M.KV, (MINE, u.id))
-    if not p: p = _new_code(db, u); audit(db, u.handle, "invite.code"); db.commit()
+    if not p:
+        _one_at_a_time(db, u); p = db.get(M.KV, (MINE, u.id))      # the page opened twice at once: the second takes the code the first just made
+        if not p: p = _new_code(db, u); audit(db, u.handle, "invite.code"); db.commit()
     return _out(db, req, p)
 
 
 @router.post("/me/invite/new")
 def renew(req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u)
+    _on(db, u); _one_at_a_time(db, u)
     old = db.get(M.KV, (MINE, u.id)); kept = {k: (old.value or {}).get(k) for k in ("day", "n", "realDay", "real")} if old else {}
     p = _new_code(db, u); p.value = {**(p.value or {}), **{k: v for k, v in kept.items() if v is not None}}      # the day's count stays
     audit(db, u.handle, "invite.code_new"); db.commit()

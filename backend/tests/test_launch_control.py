@@ -79,12 +79,13 @@ def test_what_the_builders_show_is_true_and_marks_nothing(client, admin):
             if k in seen: bad.append(f"{k}: in {seen[k]} and {f.name}")
             seen[k] = f.name
             if k not in got: bad.append(f"{f.name}: {k} is not a switch")
-            if set(v) - {"server", "app", "seen"}: bad.append(f"{f.name}: {k} has a field nobody reads")
+            if set(v) - {"server", "app", "also", "seen"}: bad.append(f"{f.name}: {k} has a field nobody reads")
+            bad += [f"{f.name}: {k}: there is no {t}" for t in v.get("also", []) if t not in have["server"] and t not in have["app"]]
             for kind in ("server", "app"):
                 for t in v.get(kind, []):
                     if t not in have[kind]: bad.append(f"{f.name}: {k}: there is no {t}"); continue
-                    w = words.setdefault((kind, t), set(re.findall(r"[A-Za-z][A-Za-z0-9_.]*", have[kind][t].read_text())))
-                    if k not in w: bad.append(f"{f.name}: {t} does not name {k}")
+                    w = words.setdefault((kind, t), {x for y in re.findall(r"[A-Za-z][A-Za-z0-9_.]*", have[kind][t].read_text()) for x in (y, *y.split("."))})
+                    if not {k, k.removeprefix("addons.").split(".")[-1] if k.startswith("addons.") else k} & w: bad.append(f"{f.name}: {t} does not name {k}")
     assert not bad, "\n".join(bad[:40])
     k = next(iter(seen)); assert got[k]["built"] and got[k]["mark"] == "pending" and got[k]["state"] != "ready"
     assert "What the builders can show" in client.get("/admin/launch/report.csv", headers=admin).text
