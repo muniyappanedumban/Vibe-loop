@@ -16,7 +16,7 @@ test('this phone remembers "off", then the server says it is on: it asks', () =>
   assert.equal(staysOpen(false), true); assert.equal(staysOpen(true), false); assert.match(src('src/components/HushLock.tsx'), /if \(id && staysOpen\(set\) &&/); });
 test('every registered Hush screen is decided: it asks, it is a call, or it is named as open', () => {
   const app = src('App.tsx'), reg = src('src/screens/extras/index.ts'), names = new Set<string>();
-  const stack = app.slice(app.indexOf('const STACK:'), app.indexOf('/** both.launch_logo'));
+  const stack = app.slice(app.indexOf('const STACK:'), app.indexOf('function GateOverlay()'));
   const registered = new Set([...(stack + (reg.match(/Object\.assign\(ADDON_SCREENS, \{[^}]*\}/g) ?? []).join(' ')).matchAll(/\b[A-Z]\w+/g)].map(m => m[0]));
   for (const m of (app + '\n' + reg).matchAll(/import \{([^}]*)\} from '[^']*\/chat\/[^']*'/g)) for (const n of m[1].split(',')) { const x = n.trim().split(/\s+as\s+/).pop()!; if (registered.has(x)) names.add(x); }
   for (const x of registered) if (/^Hush./.test(x)) names.add(x);

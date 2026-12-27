@@ -52,6 +52,6 @@ test('a friend request opens the Friends page when the bar has no Friends tab (A
   assert.equal(pageFor('Friends', ['Inbox', 'Rooms', 'Work', 'VaultTab', 'HushMe']), 'HushFriendsPage'); assert.equal(app.split('const own = pageOf(route), r = tabAlias(route); if (own)').length, 3); assert.match(app, /const own = rawTarget && pageOf\(rawTarget\);\s+if \(own\) navRef\.navigate/);
 });
 test('the start screen has the look\'s own background; Send stays in sight while a photo is edited', () => {
-  assert.match(__RFS(new URL('../src/components/LaunchSplash.tsx', import.meta.url), 'utf8'), /s \? C\.ink : C\.bg/);
+  assert.match(__RFS(new URL('../src/components/LaunchSplash.tsx', import.meta.url), 'utf8'), /s\.bg : START\.blue/);
   const m = __RFS(new URL('../src/chat/MarkupSheet.tsx', import.meta.url), 'utf8'); assert.ok(m.indexOf('</ScrollView>') < m.indexOf("onPress={() => send("));
 });
