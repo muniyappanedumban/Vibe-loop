@@ -68,7 +68,7 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
     bg('POST', '/loops', { id, title: p.title, template: p.template, sizeLimit: p.sizeLimit, minScore: p.minScore, paidOnly: !!p.paidOnly, draft: p.draft }, replaceLoop);
     return id;
   },
-  addVersionB: async (loopId, d) => { if (online()) return replaceLoop(await must('PATCH', `/loops/${loopId}`, { versionB: d }));      // waited for: the page says "added" after it
+  addVersionB: async (loopId, d) => { if (online()) { replaceLoop(await must<any>('PATCH', `/loops/${loopId}`, { versionB: d })); return; }      // waited for: the page says "added" after it
     set(s => { const l = s.loops.find(x => x.id === loopId); if (l && l.drafts.length < 2) l.drafts.push({ ...d, version: 'B' }); }); },
   react: (loopId, r) => {
     const l = get().loops.find(x => x.id === loopId);
@@ -109,7 +109,7 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
     set(s => { const L = s.loops.find(x => x.id === loopId)!; L.status = 'released'; s.published.unshift({ loopId, at: now(), visibility, approver: s.user.handle, tokenId }); s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'publish', detail: `${L.title} · ${visibility}` }); });
     return { ok: true };
   },
-  withdraw: async loopId => { const r = online() ? await must('POST', `/loops/${loopId}/withdraw`) : null;      // waited for: a post still public is never called withdrawn
+  withdraw: async loopId => { const r: any = online() ? await must<any>('POST', `/loops/${loopId}/withdraw`) : null;      // waited for: a post still public is never called withdrawn
     set(s => { const l = s.loops.find(x => x.id === loopId); if (l) l.status = 'locked'; s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'publish.withdraw', detail: loopId }); }); if (r) replaceLoop(r); },
   requestPayout: (amount, tokenId) => {
     const st = get(); const bal = st.txns.reduce((a, t) => a + t.gross - t.fee, 0) - st.payouts.filter(p => p.status !== 'rejected').reduce((a, p) => a + p.amount, 0);

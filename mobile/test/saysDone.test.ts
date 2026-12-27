@@ -21,4 +21,4 @@ test('the live line may be down: a party says so and keeps the words', () => {
   assert.match(read('screens/Chains.tsx'), /if \(!rtSend\(\{ type: 'party\.next'[^\n]*not_sent[^\n]*raji_added/);
   const p = read('screens/PartyParts.tsx'), i = p.indexOf("if (!rtSend({ type: 'party.say'"); assert.ok(i > 0 && p.indexOf("setTxt('')", i) > p.indexOf('not_sent', i));
 });
-test('withdrawn is said after the server withdrew it', () => { assert.match(read('store/useStore.ts'), /withdraw: async loopId => \{ const r = online\(\) \? await must\('POST'/); assert.match(read('screens/Payouts.tsx'), /st\.withdraw\(l\.id\)\.then\(\(\) => show\('Withdrawn/); });
+test('withdrawn is said after the server withdrew it', () => { assert.match(read('store/useStore.ts'), /withdraw: async loopId => \{ const r: any = online\(\) \? await must<any>\('POST'/); assert.match(read('screens/Payouts.tsx'), /st\.withdraw\(l\.id\)\.then\(\(\) => show\('Withdrawn/); });
