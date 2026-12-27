@@ -29,5 +29,5 @@ IDEAS = [
 # vl6 preview ideas (owner yes 21 Dec via vibeloop1, page DKUGhKpFVNdGVSPUrGXU3t): only the ones no module covers yet get a key.
 IDEAS_VL6 = [("b11", "callAgenda", "hush", "vibeloop6", ""), ("b23", "partyBreak", "party", "vibeloop6", ""), ("b24", "partyHighlights", "party", "vibeloop6", "")]
 NEW_KEYS = [k for _, k, *_ in IDEAS + IDEAS_VL6 if k]
-NEEDS = {"kiranaCatalogue": ["shop"], "groupBuy": ["shop"], "shopCounter": ["shop"], "multiStop": ["shop", "lift"]}   # what a switch stands on, said on the admin page (27 Dec: these four were closed without the Shop, and nothing said so)
+NEEDS = {"kiranaCatalogue": ["shop"], "groupBuy": ["shop"], "shopCounter": ["shop"], "multiStop": ["shop"]}   # what a switch stands on, said on the admin page (27 Dec: these four were closed without the Shop, and nothing said so)
 MONEY = {"splitBill", "groupBuy"}   # also need the payments switch; nothing moves money until the owner says so

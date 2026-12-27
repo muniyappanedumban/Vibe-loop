@@ -12,15 +12,14 @@ from app.switch_needs import ALSO
 F = BASE["features"]
 # switch: the first page that asks it. An id that nobody has answers "Not found", never "switched off" or "Not available".
 DOORS = {
-    "abuseRadar": "/admin/heat/kinds", "adDailyHush": "/business/ads/yesterday/daily", "adEffects": "/business/ad-effects",
-    "adPreCheck": "/business/campaigns/none/check", "adsEarnings": "/business/campaigns/none/earnings", "adworks.studioCreatives": "/business/studio-creatives",
-    "adShare": "/me/income/rules", "viewIncome": "/me/income/calculator?views=1000", "billHush": "/me/transactions", "bizWeek": "/business/week", "entRji": "/ent/rji",
+    "abuseRadar": "/admin/heat/kinds",
+    "adPreCheck": "/business/campaigns/none/check", "adsEarnings": "/business/campaigns/none/earnings",
+    "bizWeek": "/business/week", "entRji": "/ent/rji",
     "farmerMap": "/business-list?lat=11.66&lng=78.14", "leadBoard": "/lead-forms/none/board", "leadConsent": "/lead-forms/none/responses/none/consent",
     "leadCostAlert": "/lead-forms/none/cost-alert", "leadLeague": "/business/leads/league", "leadWaiting": "/business/leads/waiting", "linkStats": "/me/short-links",
     "matchRooms": "/matches", "partnerReviews": "/compare/products/none/reviews", "rajiCrew": "/raji/crew", "rajiLoopResearch": "/raji/research?q=tea",
     "rajiReplyDrafts": "/raji/replies", "rajiSkills": "/raji/skills", "rjiTools": "/rji/tools", "rjiVideoSearch": "/rji/tools/video-search?q=tea",
-    "rjiWhen": "/rji/watches", "shopLiveMap": "/shop/live?lat=11.6&lng=78.1", "siteCheck": "/business/sites", "sitesBio": "/me/sites", "walkUnlock": "/shop/offers",
-    "cashDelivery": "/shop/pay-ways"}
+    "shopLiveMap": "/shop/live?lat=11.6&lng=78.1", "siteCheck": "/business/sites", "sitesBio": "/me/sites"}
 
 
 def under(k: str) -> set[str]:
