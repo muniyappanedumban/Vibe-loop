@@ -9,6 +9,7 @@ Borrowed platform words replaced in copy: Snaps → Zaps, Snap → Zap (owner 29
 | Old title | New name |
 |---|---|
 | Account activity | **Footprint** |
+| Home services | **Home Helper** |
 | Account standing | **Standing** |
 | Ad preferences | **Adwise** |
 | Ads Manager | **Adforge** |
