@@ -132,7 +132,7 @@ LOOK = {"tax.handed": "Finance > Tax handed in: is a line with this challan numb
         "creator_rewards.plan": "Creator rewards: are the levels, milestones and seasons the ones asked for?",
         "trust.needed": "Certificates by profession: is it Needed?",
         "config.layer": "App settings: are the values the ones asked for?",
-        "vibemap.open": "Google Maps as the second map: is it on, with the limits asked for?",
+        "vibemap.open": "The second map: is it on, with the limits asked for?",
         "raji.prepared": "RAJI's helpers: only the decision is written down. Nothing was changed by it.",
         "location.rules": "Location rules: is the rule for this feature the one asked for, and is it a narrowing (off) rule?",
         "location.emergency": "Emergency switch: is it the switch-off (or the lift) that was asked for?"}
