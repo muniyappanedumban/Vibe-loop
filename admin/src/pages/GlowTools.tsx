@@ -23,6 +23,7 @@ export function GlowTools() {
         {costs.error ? <ApiErr msg={costs.error} off={costs.off} retry={costs.reload} /> : costs.data ? <>
           <p className="note">{costs.data.note}</p>
           <table className="small"><thead><tr><th>Creator</th><th>Stored MB</th><th>Share</th><th>Added MB</th><th>Drops</th><th>Video Drops</th></tr></thead><tbody>
+            {!costs.data.items.length ? <tr><td colSpan={99} className="muted">No one has stored anything yet.</td></tr> : null}
             {costs.data.items.map((r: any) => <tr key={r.userId}><td>{r.handle ?? r.userId}</td><td>{(r.storedBytes / 1e6).toFixed(1)}</td><td>{(r.share * 100).toFixed(1)}%</td><td>{(r.addedBytes / 1e6).toFixed(1)}</td><td>{r.drops}</td><td>{r.videoDrops}</td></tr>)}
           </tbody></table></> : null}
       </Card> : null}
