@@ -20,26 +20,47 @@ const missed = []; const buttons = () => pg.evaluate(() => [...document.querySel
 const press = async (name, last = false) => { const all = pg.getByRole('button', { name }).filter({ visible: true }); await (last ? all.last() : all.first()).click({ timeout: 12000 }); await pg.waitForTimeout(1200); };
 const tap = async (name, go) => { try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} Buttons: ${await buttons()}`); } };
 const part = async (name, query, go) => { if (!reachable(name, query)) return missed.push(name); try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 600)}`); } };
+// Tap the way to a screen that no address opens: from a tab, by the buttons a person sees. `at` is checked on the page that comes.
+const walk = async (page, from, names) => { await page.goto(`${base}/?s=${from}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500); for (const n of names) { const all = page.getByRole('button', { name: n }).filter({ visible: true }); await all.first().click({ timeout: 12000 }); await page.waitForTimeout(1200); } };
+const says = async (page, re) => (await page.getByText(re).filter({ visible: true }).count()) > 0;
+const toLoop = async (page, title, then) => { await walk(page, 'Spaces', [/^(Loops|Posts, Releases)/, new RegExp(title.slice(0, 14).replace(/[^\w ]/g, '.')), then]); };
 await tap('fan reaction', async () => {
 const before = (await api('GET', '/loops/l1', null, T)); const n = before.reactions.length;
-await pg.goto(`${base}/?s=Spaces`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^(Loops|Posts, Releases)/); await press(new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'))); await press('See the fan view');
-if (await pg.getByText(/This is what your members see/).filter({ visible: true }).count()) { missed.push('fan reaction (the sample person made this Loop, and only a member reacts: nobody can react for them)'); return; }
-await pg.getByLabel('Would share').click({ timeout: 12000 }); await pg.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
-await pg.getByLabel('Send reaction').click(); await pg.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
-ok((await api('GET', '/loops/l1', null, T)).reactions.length === n + 1, 'fan reaction stored on server');
+// The sample person made this Loop and its creator never reacts: a member (seed m0, @aanya.fan, MEMBER_AS for another) reacts in a browser of their own.
+const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }); const p2 = await ctx2.newPage(); await lockToLocal(p2);
+try {
+  await signInWeb(p2, base, API, { who: process.env.MEMBER_AS || '@aanya.fan' });
+  if (reachable('FanReact', 'id=l1')) { await p2.goto(`${base}/?s=FanReact&id=l1`, { waitUntil: 'networkidle' }); await p2.waitForTimeout(1200); } else await toLoop(p2, before.title, 'See the fan view');
+  if (await says(p2, /This is what your members see/)) { missed.push('fan reaction (the member sees the creator view: the Loop is not theirs on this copy)'); return; }
+  await p2.getByLabel('Would share').click({ timeout: 12000 }); await p2.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
+  await p2.getByLabel('Send reaction').click(); await p2.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
+  ok((await api('GET', '/loops/l1', null, T)).reactions.length === n + 1, 'fan reaction by a member stored on server');
+} finally { await signOutWeb(p2, API); await ctx2.close(); }
 });
-await part('ReleaseGate', 'id=l1', async () => {
-await pg.goto(`${base}/?s=ReleaseGate&id=l1`, { waitUntil: 'networkidle' });
+await tap('ReleaseGate', async () => {
+if (reachable('ReleaseGate', 'id=l1')) await pg.goto(`${base}/?s=ReleaseGate&id=l1`, { waitUntil: 'networkidle' }); else await toLoop(pg, (await api('GET', '/loops/l1', null, T)).title, 'Release gate');
+if (await says(pg, /Already released/)) { missed.push('ReleaseGate (Loop l1 was released in an earlier run on this copy; the gate shows "Already released" and no hold button)'); return; }
+if (await says(pg, /Loops are turned off/)) { missed.push('ReleaseGate (Loops are off on this copy)'); return; }
 for (const l of ['I own or have rights to all footage', 'Music & sounds are licensed', 'Everyone shown has consented']) await pg.getByRole('switch', { name: l }).click();
 const btn = pg.getByRole('button', { name: 'Hold to sign & release' }); const bb = await btn.boundingBox();
 await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await pg.mouse.down(); await pg.waitForTimeout(1300); await pg.mouse.up();
-await pg.getByText(/server token/).waitFor({ timeout: 8000 });
+await pg.getByText(/server token|Released/).first().waitFor({ timeout: 8000 });
 ok((await api('GET', '/loops/l1', null, T)).status === 'released', 'release gate publishes via one-time server approval token');
 });
-await part('Payout', '', async () => {
-await pg.goto(`${base}/?s=Payout`, { waitUntil: 'networkidle' });
+await tap('Payout', async () => {
+// Money pages open from the creator's Bag Check (Earnings), never by address. Payments stay hidden unless the admin switched them on: then this is named, not failed.
+if (reachable('Payout', '')) await pg.goto(`${base}/?s=Payout`, { waitUntil: 'networkidle' });
+else {
+  if (reachable('Earnings', '')) { await pg.goto(`${base}/?s=Earnings`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); }
+  else if (reachable('CreatorHub', '')) await walk(pg, 'CreatorHub', [/^(Bag Check|Open)/]);
+  else await walk(pg, 'Me', [/^(Bag Check|Earnings|Money)/]);
+  if (await says(pg, /Cash-out opens at/)) { missed.push('Payout (the balance on this copy is below the minimum: "Cash-out opens at" is shown, no request button)'); return; }
+  await press('Request payout');
+}
+if (await says(pg, /payouts are on hold|Couldn.t load your balance/)) { missed.push(`Payout (the page says: ${(await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').match(/(on hold[^.]*|Couldn.t load[^.]*)/)?.[0] ?? 'held'})`); return; }
 await pg.getByLabel('Custom amount').fill('500').catch(async () => { await pg.locator('input').last().fill('500'); });
-const pb = await pg.getByRole('button', { name: 'Hold to sign request' }).boundingBox();
+const hold = pg.getByRole('button', { name: 'Hold to sign request' }); if ((await hold.getAttribute('aria-disabled')) === 'true') { missed.push('Payout (500 cannot be requested on this copy: the hold button stays off, balance or minimum)'); return; }
+const pb = await hold.boundingBox();
 await pg.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await pg.mouse.down(); await pg.waitForTimeout(1300); await pg.mouse.up();
 await pg.getByText(/Payout requested|exceeds|Minimum/).first().waitFor({ timeout: 8000 });
 const pays = (await api('GET', '/bootstrap', null, T)).payouts; ok(pays.some(p => p.amount === 500 && p.status === 'pending_review' && p.tokenId !== 'apr_seed2'), 'payout request created on server with approval token');

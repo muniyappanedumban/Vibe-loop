@@ -17,6 +17,7 @@ const srv = http.createServer((q, r) => { const p = distFile(dist, q.url);
 const base = 'http://localhost:4190';
 const all = [...fs.readFileSync(path.join(root, 'mobile/src/navigation/routes.ts'), 'utf8').matchAll(/name: '([A-Za-z0-9]+)'(?:, folder: '[^']*')?(?:, query: '([^']*)')?/g)].map(m => ({ name: m[1], query: m[2] || '' }));
 const only = process.env.SCREENS ? new Set(process.env.SCREENS.split(',')) : null;
+const SAMPLES = Math.min(50, Number(process.env.SAMPLES || 3));      // elements kept per rule and screen (SAMPLES=50 to read every mark of one screen)
 const tapped = tappedPages(only); const byTap = new Set(tapped.map(s => s.name));
 const screens = onlyReachable(all.filter(s => !only || only.has(s.name)).filter(s => !byTap.has(s.name)).filter(s => !['Onboarding', 'SignIn'].includes(s.name)), s => s.name, s => s.query).concat(tapped);
 const HUSH = /^(Chat|Chats|Friends|Vibes|Towns|Town|Hush|Call|Group|Channel|Status|MyCode|Starred|Lock)/;
@@ -32,8 +33,8 @@ try {
       const r = await new AxeBuilder({ page: pg }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
       const past = await pastTheEdge(pg); if (past.length) wide[s.name] = past;
       scanned++; perScreen[s.name] = r.violations.map(v => v.id);
-      for (const v of r.violations) for (const n of v.nodes.slice(0, 3)) n.html += ' ⟶ text: ' + await pg.evaluate(sel => (document.querySelector(sel)?.textContent || '').slice(0, 80), n.target[0]).catch(() => '?');
-      for (const v of r.violations) { const e = byRule[v.id] ??= { impact: v.impact, help: v.help, screens: new Set(), nodes: 0 }; e.screens.add(s.name); e.nodes += v.nodes.length; (e.samples ??= []).length < 40 && e.samples.push(...v.nodes.slice(0, 3).map(n => ({ screen: s.name, html: n.html.slice(0, Number(process.env.HTML_LEN || 200)), why: (n.failureSummary || '').split('\n').slice(1, 2).join('').trim().slice(0, 140) }))); }
+      for (const v of r.violations) for (const n of v.nodes.slice(0, SAMPLES)) n.html += ' ⟶ text: ' + await pg.evaluate(sel => (document.querySelector(sel)?.textContent || '').slice(0, 80), n.target[0]).catch(() => '?');
+      for (const v of r.violations) { const e = byRule[v.id] ??= { impact: v.impact, help: v.help, screens: new Set(), nodes: 0 }; e.screens.add(s.name); e.nodes += v.nodes.length; (e.samples ??= []).length < 40 * SAMPLES && e.samples.push(...v.nodes.slice(0, SAMPLES).map(n => ({ screen: s.name, html: n.html.slice(0, Number(process.env.HTML_LEN || 200)), why: (n.failureSummary || '').split('\n').slice(1, 2).join('').trim().slice(0, 140) }))); }
     } catch (e) { perScreen[s.name] = [`could not open: ${e.message.split('\n')[0].slice(0, 80)}`]; }
   }
 } finally { if (!lock.check()) { await b.close(); process.exit(2); } await signOutWeb(pg, API); await b.close(); srv.close(); }
