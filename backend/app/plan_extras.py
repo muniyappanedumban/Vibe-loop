@@ -173,14 +173,16 @@ def _owner_sub(db: Session, u: M.User) -> tuple[M.Subscription, dict]:
     s = current_sub(db, u.id)
     if not s or not entitled(s): raise HTTPException(404, "No active subscription")
     m = meta(db, s.plan_id)
-    if not m["seats"]: raise HTTPException(409, "This plan has no team seats")
+    from .plan_seats import room, view
+    m = {**m, "seats": room(db, s, m), "more": view(db, u, s, m)}      # with what was bought (planSeatSteps)
+    if not m["seats"] and not m["more"]: raise HTTPException(409, "This plan has no team seats")
     return s, m
 
 @router.get("/me/subscription/seats")
 def list_seats(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s, m = _owner_sub(db, u); ids = seats_of(db, s.id)
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids or [""])))}
-    return {"seats": m["seats"], "used": len(ids), "members": [{"id": i, "handle": users[i].handle if i in users else None} for i in ids]}
+    return {"seats": m["seats"], "used": len(ids), **({"more": m["more"]} if m["more"] else {}), "members": [{"id": i, "handle": users[i].handle if i in users else None} for i in ids]}
 
 @router.post("/me/subscription/seats")
 def add_seat(b: SeatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

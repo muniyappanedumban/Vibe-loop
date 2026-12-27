@@ -4163,6 +4163,8 @@
   "payMatch": {"name": "Compare payments each day", "line": "Asks the payment companies about each payment and refund, and keeps bank lines nobody can explain."},
   "payStatuses": {"name": "One word for each payment", "line": "The list of transactions says where each payment stands, also a refund on its way or a dispute, and filters by it."},
   "planLengths": {"name": "Plans by month, 3 months or year", "line": "One plan sold for a month, three months and a year, each at the price you type; also RAJI and My Day."},
+  "driverStars": {"name": "What people say about the driver", "line": "A driver sees their own stars and how often people picked each ready sentence. No names, and never one star alone."},
+  "planSeatSteps": {"name": "Prices for more people on a plan", "line": "People buy more places on a plan. You type each step: up to how many people, and the price for one."},
   "planAgreed": {"name": "Keep the agreed plan price", "line": "A renewal costs what was agreed. A higher price counts from a day you choose, and people are told 30 days before."},
   "planGrace": {"name": "Days to pay late, by plan", "line": "Each plan can have its own number of days to pay a renewal late before it ends."},
   "payStrictApprovals": {"name": "Two people for book corrections", "line": "Reversing a journal entry needs a second finance person to approve it."},

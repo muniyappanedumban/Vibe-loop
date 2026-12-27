@@ -455,6 +455,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'MyTrust', folder: '31a-my-trust' },
   { name: 'DriverDay', folder: '31m-driver-day' },
   { name: 'DriverCard', folder: '31y-driver-card' },
+  { name: 'DriverStars', folder: '31y-driver-stars' },
   { name: 'HelpNow', folder: '31z-help-in-danger' },
   { name: 'DriverJob', folder: '31n-driver-job' },
   { name: 'DriverJoin', folder: '31o-driver-join' },

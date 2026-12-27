@@ -22,6 +22,7 @@ import { useHelpOn } from '../screens/HelpNow';
 import { mapLink } from '../lib/travel';
 import { WayButton } from '../components/WayButton';
 import { PaperFiles } from './PaperFiles';
+import { StarsRow } from './DriverStars';
 import { APP_KIND, APP_STEP, FAIL, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type More, type Paper, goalPart, hourWord, spoken } from './driver';
 import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
@@ -153,7 +154,7 @@ export function DriverWork({ navigation }: any) {
     {jobs?.apps?.map(a => <AppCard key={a.id} a={a} busy={busy} step={appStep} />)}
     <><RingSetup /><ReadAloudRow /></>
     {aids ? <Card style={gap}>{ringReads ? null : <ToggleRow label={$t(K + 'aloud', 'Read a new job aloud')} value={aloud} onChange={v => { setAloud(v); AsyncStorage.setItem(ALOUD, v ? '1' : '').catch(() => {}); if (!v) Speech.stop(); }} />}<Row icon="user" title={$t(K + 'card', 'My papers card')} sub={$t(K + 'card_sub', 'To show at a gate')} onPress={() => navigation.navigate('DriverCard')} />{travel ? <Row icon="compass" title={$t(K + 'pumps', 'Petrol and other places near me')} onPress={() => navigation.navigate('TravelHome')} /> : null}</Card> : null}
-    <Card>{lift ? <Row icon="pin" title={$t('app.lift.d.work', 'My lift orders')} sub={$t('app.lift.d.work_sub', 'People and parcels on the way')} onPress={() => navigation.navigate('LiftWork')} /> : null}<Row icon="cash" title={$t(K + 'day', "Day's money and hours")} onPress={() => navigation.navigate('DriverDay')} /><Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} sub={$t(K + 'safety_sub', '112, your person, our staff')} onPress={() => navigation.navigate('DriverSafety')} /><Row icon="book" title={$t(K + 'my_papers', 'My papers and places')} onPress={() => navigation.navigate('DriverJoin')} /></Card>
+    <Card>{lift ? <Row icon="pin" title={$t('app.lift.d.work', 'My lift orders')} sub={$t('app.lift.d.work_sub', 'People and parcels on the way')} onPress={() => navigation.navigate('LiftWork')} /> : null}<Row icon="cash" title={$t(K + 'day', "Day's money and hours")} onPress={() => navigation.navigate('DriverDay')} /><StarsRow navigation={navigation} /><Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} sub={$t(K + 'safety_sub', '112, your person, our staff')} onPress={() => navigation.navigate('DriverSafety')} /><Row icon="book" title={$t(K + 'my_papers', 'My papers and places')} onPress={() => navigation.navigate('DriverJoin')} /></Card>
     {offer ? <Offer aloud={aids && aloud && !ringReads} job={offer} seconds={jobs!.offerSeconds} busy={busy} onYes={() => take(offer)} onNo={() => setAway(a => [...a, offer.id])} /> : null}{toast}</Screen>;
 }
 

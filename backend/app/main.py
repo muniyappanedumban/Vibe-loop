@@ -2040,6 +2040,7 @@ from . import business_cases as _biz_cases; app.include_router(_biz_cases.router
 from . import shop_store_reviews as _ssr; app.include_router(_ssr.router)  # stars for a store, a visit and a delivery, and the rules of reviews (storeReviews, reviewRules, OFF)
 from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an order or a visit (shopReviewAsk, OFF); runs with the shop's clock
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
+from . import driver_stars as _driver_stars; app.include_router(_driver_stars.router)  # what people say about the driver, for the driver only (driverStars, OFF)
 from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # split fare, driver targets, rest (vibeloop6, OFF)
 from . import map_guard as _map_guard; app.include_router(_map_guard.router)  # service areas, fake and old places (vibeloop6, gap 6, OFF)
 from . import sms_track as _sms_track; app.include_router(_sms_track.router)  # SMS status, delivery reports, OTP desk rates (vibeloop6, 20 Dec, OFF)
@@ -2070,7 +2071,7 @@ from . import pay_config as _pc; app.include_router(_pc.router)  # vl5: business
 from . import biz_money as _biz_money; app.include_router(_biz_money.router)  # vl5: business morning card, GST month, khata reminder, closing (OFF)
 from . import money_next as _money_next; app.include_router(_money_next.router)  # vl5 next phase: 31 money switches, all OFF
 from . import pay_accounts; app.include_router(pay_accounts.router)  # the company's UPI IDs, one the default (payDirectUpi, OFF)
-from . import plan_terms; app.include_router(plan_terms.router); from . import plan_give; app.include_router(plan_give.router); from . import rule_changes; app.include_router(rule_changes.router)  # lengths, agreed prices, days to pay late
+from . import plan_terms; app.include_router(plan_terms.router); from . import plan_seats; app.include_router(plan_seats.router); from . import plan_give; app.include_router(plan_give.router); from . import rule_changes; app.include_router(rule_changes.router)  # lengths, agreed prices, days to pay late
 from . import plan_slots; app.include_router(plan_slots.router)  # the eight plans on the Payments page
 from . import pay_direct as _pay_direct; app.include_router(_pay_direct.router)  # pay way per kind; company UPI ID + UTR check (payDirectUpi, OFF)
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
