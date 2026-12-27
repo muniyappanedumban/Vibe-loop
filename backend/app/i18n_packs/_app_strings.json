@@ -29949,5 +29949,19 @@
   "app.more.kept": "Saved. Your driver will see it",
   "app.more.visit_one": "1 visit",
   "app.shop.next.done_one": "1 visit finished",
-  "app.more.live_when_day": "When (DD-MM-YYYY HH:MM)"
+  "app.more.live_when_day": "When (DD-MM-YYYY HH:MM)",
+  "app.chat.ChatSafety.report_or_block": "Report or block",
+  "app.screens.Hub.no_call": "This device can't place a call. Dial {n} from a phone.",
+  "app.screens.Hub.more_details": "Add a few more details",
+  "app.screens.Hub.not_sent_try": "Please try again.",
+  "app.screens.Hub.not_sent": "Your report was not sent.",
+  "app.screens.Hub.blocked": "Blocked",
+  "app.screens.Hub.block_sure": "Tap again to block",
+  "app.screens.Hub.block_too": "Block this person",
+  "app.screens.Hub.block_undo": "You can undo it in Muted & blocked. You can still send the report.",
+  "app.screens.Hub.block_too_sub": "They can’t message or call you. They aren’t told.",
+  "app.screens.Hub.urgent_in": "Your urgent report {t} is with our team. If somebody is in danger now, do not wait for us: call.",
+  "app.screens.extras.B17.write_them": "Write",
+  "app.screens.extras.B17.fine_now": "I’m fine now",
+  "app.screens.extras.B17.ended": "Ended. We tell the friends who were asked."
 }
