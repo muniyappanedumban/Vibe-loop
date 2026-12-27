@@ -30000,5 +30000,8 @@
   "app.components.engines.live27.road.touch_seconds": "Seconds",
   "app.components.engines.live27.road.hour_of": "Hour",
   "app.components.engines.live27.road.day_seconds": "Seconds a day",
-  "app.shop.store.tr_no_store": "You have no test store right now."
+  "app.shop.store.tr_no_store": "You have no test store right now.",
+  "app.components.engines.LivePhoto.slow": "The drawing is slow to start. Check the connection, or try again.",
+  "app.components.engines.LivePhoto.drawing": "Drawing…",
+  "app.shop.driver.offline": "Offline · showing the last list"
 }
