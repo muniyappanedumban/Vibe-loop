@@ -424,3 +424,5 @@
 /admin/site-look/{site}/versions/ask
 /admin/site-look/{site}/versions/{n}
 /admin/site-look/{site}/versions/{n}/live
+/admin/catering/bookings/{bid}/{step}
+/admin/catering/bookings/{bid}/papers/{kind}.pdf
