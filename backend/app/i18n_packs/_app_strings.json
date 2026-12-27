@@ -29948,5 +29948,6 @@
   "app.more.day_in": "Day (DD-MM-YYYY)",
   "app.more.kept": "Saved. Your driver will see it",
   "app.more.visit_one": "1 visit",
-  "app.shop.next.done_one": "1 visit finished"
+  "app.shop.next.done_one": "1 visit finished",
+  "app.more.live_when_day": "When (DD-MM-YYYY HH:MM)"
 }
