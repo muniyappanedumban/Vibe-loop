@@ -380,8 +380,9 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);
+    // The line's own words are its name for a screen reader (no accessibilityLabel): a label repeating them with a comma between failed the WCAG name check on 33 rows (vibeloop5, 27 Dec).
     const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: sky.space.md, minHeight: 56, paddingVertical: sky.space.sm };
-    return onPress ? <Pressable {...(tapsInside(right) ? HOLDS : null)} onPress={oneTap(onPress)} accessibilityRole="button" accessibilityLabel={sub ? `${skyTitle}, ${lexText(sub)}` : skyTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
+    return onPress ? <Pressable {...(tapsInside(right) ? HOLDS : null)} onPress={oneTap(onPress)} accessibilityRole="button" style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
   }
   const inner = (<>
       {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
