@@ -205,6 +205,7 @@
  {"key":"compliance","name":"Compliance","help":"The reports the law asks for, ready to download.","section":"11 Security and audit","sub":"Law and compliance","words":""},
  {"key":"pulse","name":"Vibe Pulse","help":"One score that shows how healthy LoopVib is, and what pulls it up or down.","section":"01 Overview","sub":"Home","words":""},
  {"key":"creators","name":"Creator Desk","help":"People who asked to become a creator. Approve, refuse or help them.","section":"05 Commerce and services","sub":"Store and creators","words":""},
+ {"key":"creatordeals","name":"Creator campaigns","help":"Campaigns that brands offer to creators: look first, allow, refuse or take down. And who looks after whose account as an agency.","section":"05 Commerce and services","sub":"Store and creators","words":"brand brief sponsored agency deal"},
  {"key":"hooddesk","name":"Hood Desk","help":"Reports from Hoods, our communities. Decide what happens to a post or a person there.","section":"04 Content and moderation","sub":"Review queues","words":"local group community"},
  {"key":"copyright","name":"Copyright Desk","help":"Somebody says a post uses their work. Check it, take it down, or put it back.","section":"04 Content and moderation","sub":"Copyright and rights","words":"dmca takedown stolen"},
  {"key":"rights","name":"Rights Registry","help":"Who owns which music, picture or video, and which licences we have.","section":"04 Content and moderation","sub":"Copyright and rights","words":""},

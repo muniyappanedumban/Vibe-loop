@@ -191,6 +191,7 @@ const SupportDesk = lazy(() => import('./pages/SupportDesk').then(m => ({ defaul
 const CompliancePage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.CompliancePage })));
 const PulsePage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.PulsePage })));
 const CreatorDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.CreatorDeskPage })));
+const CampaignDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.CampaignDeskPage })));
 const HoodDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.HoodDeskPage })));
 const MediaPresets = lazy(() => import('./pages/MediaPresets').then(m => ({ default: m.MediaPresets })));
 const Catalog10k = lazy(() => import('./pages/Catalog10k').then(m => ({ default: m.Catalog10k })));
@@ -474,6 +475,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['compliance', 'Compliance'],
   ['pulse', 'Vibe Pulse'],
   ['creators', 'Creator Desk'],
+  ['creatordeals', 'Creator campaigns'],
   ['hooddesk', 'Hood Desk'],
   ['copyright', 'Copyright Desk'],
   ['rights', 'Rights Registry'],
@@ -690,6 +692,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   compliance: 'privacy.read',
   pulse: 'analytics.read',
   creators: 'users.read',
+  creatordeals: 'campaigns.read',      // the Brand Manager's own desk: creator campaigns and agency links
   hooddesk: 'moderation.read',
   settings: 'config.read',
   emoji: 'config.read',
@@ -3444,6 +3447,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   supportdesk: SupportDesk,
   compliance: CompliancePage,
   creators: CreatorDeskPage,
+  creatordeals: CampaignDeskPage,
   hooddesk: HoodDeskPage,
   pulse: PulsePage,
   health: VitalsPage,
