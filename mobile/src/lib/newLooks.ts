@@ -3,8 +3,8 @@
 // maybe a frame. Android and the web take the CSS words; iPhone photos take the same thing as a matrix. Where a picture can't be recoloured (a live
 // camera, an old Android) `tint` gives the nearest plain see-through colour.
 // Old keys are not in any picker any more, but posts saved with them are drawn as the look OLD names.
-import { LOOK_CATS, OLD, ROWS, type LookRow } from './newLooks.data';
-export { LOOK_CATS };
+import { GONE, LOOK_CATS, OFF, OLD, ROWS, type LookRow } from './newLooks.data';
+export { GONE, LOOK_CATS };
 export type Wash = { color: string; alpha: number; blend: 'multiply' | 'screen' };
 export type NewLook = { id: string; name: string; cat: string; b: number; c: number; s: number; h: number; sp: number; gr: number; washes: Wash[]; vig: number; grain: number; frame: string; fx: string };
 /** The admin's own weakening for everybody, 0 to 1 each (GET /filters → look). */
@@ -13,6 +13,9 @@ export const FULL: Tune = { amt: 1, grain: 1, vig: 1 };
 const toLook = (r: LookRow): NewLook => ({ id: r[0], name: r[1], cat: r[2], b: r[3], c: r[4], s: r[5], h: r[6], sp: r[7], gr: r[8],
   washes: r[9] ? r[9].split('+').map(w => { const [color, a, blend] = w.split('@'); return { color, alpha: Number(a), blend: blend as Wash['blend'] }; }) : [], vig: r[10], grain: r[11], frame: r[12], fx: r[13] });
 export const LOOKS: NewLook[] = ROWS.map(toLook);
+/** What a picker may offer: everything but the retired groups. */
+export const OFFERED = LOOKS.filter(l => !GONE.includes(l.cat));
+export const startsOff = (cat: string) => GONE.includes(cat) || OFF.includes(cat);
 const BY = new Map(LOOKS.map(l => [l.id, l]));
 export const isNewKey = (k?: string | null) => !!k && k !== 'none' && BY.has(k);
 /** The look to draw for a key without its "@strength". `old`: draw retired keys with their new look too. Null: not one of ours (or no look at all). */
