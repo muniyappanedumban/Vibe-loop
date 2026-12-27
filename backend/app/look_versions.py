@@ -10,7 +10,7 @@ The live look stays where it is (site_look, KV ns "site_look"): that save is ver
                                                         nothing paid; when no model answers, the draft is the live look and says so: staff edit it by hand)
   POST /admin/site-look/{site}/versions/{n}/live {reason}  go live with that version, also an earlier one (go back); the live look of before stays as a version
 Nothing changes what visitors see until somebody with config.write says "go live"; every go-live is audited like a save."""
-import json, re, time
+import json, re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
