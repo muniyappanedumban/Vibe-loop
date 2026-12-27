@@ -200,6 +200,15 @@ def complete_langs(site: str, texts: dict) -> list[str]:
     """The reviewed languages whose every word is there. One with a gap would show English in its place: nothing falls through to English."""
     return [c for c in (x.strip() for x in (texts.get(LANG_LIST) or "").split(",")) if c in LANGS and not missing_words(site, texts, c)]
 
+def check_site(site: str, b: "Look") -> None:
+    """The parts only one website has (422 for the others); shared with look_versions."""
+    if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
+    if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
+    if ((b.texts and not (site == "adsPortal" and all(k == LANG_LIST or _base(k) in BRAND_KEYS + WEB_KEYS for k in b.texts))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
+    if site != "landing" and (b.homeHide or b.homeOrder or b.faqWords or b.hideFaq or b.questions or b.pages): raise HTTPException(422, "Only the landing website has these parts, questions and pages")
+    if site != "landing" and (b.themes != EMPTY["themes"] or b.theme != EMPTY["theme"]): raise HTTPException(422, "Only the landing website has looks for visitors here; the Ads Manager follows the app's Appearance")
+    if site == "landing" and any(_base(k) in WEB_KEYS for k in b.texts): raise HTTPException(422, "Those words belong to the Ads Manager website")
+
 class LookIn(Look): was: Look; reason: str = Field(min_length=5, max_length=300)
 
 @router.get("/admin/site-look")
@@ -209,12 +218,7 @@ def get_looks(a: M.User = Depends(perm("config.read")), db: Session = Depends(ge
 def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
     if site not in SITES: raise HTTPException(404, "Unknown website")
-    if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
-    if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
-    if ((b.texts and not (site == "adsPortal" and all(k == LANG_LIST or _base(k) in BRAND_KEYS + WEB_KEYS for k in b.texts))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
-    if site != "landing" and (b.homeHide or b.homeOrder or b.faqWords or b.hideFaq or b.questions or b.pages): raise HTTPException(422, "Only the landing website has these parts, questions and pages")
-    if site != "landing" and (b.themes != EMPTY["themes"] or b.theme != EMPTY["theme"]): raise HTTPException(422, "Only the landing website has looks for visitors here; the Ads Manager follows the app's Appearance")
-    if site == "landing" and any(_base(k) in WEB_KEYS for k in b.texts): raise HTTPException(422, "Those words belong to the Ads Manager website")
+    check_site(site, b)
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")
     r.value = new; changed = [k for k in new if new[k] != b.was.model_dump()[k]]
