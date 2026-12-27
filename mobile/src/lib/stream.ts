@@ -27,10 +27,10 @@ const mediaId = (uri: string) => (/\/media\/([0-9a-f]{8,40})\.(mp4|mov|webm|m4v)
 export function useStream(uri: string, choose?: (picked: Quality, all: string[]) => Quality): { src: string; renditions: string[] } {
   const on = useConfig(s => (s.cfg.features as any)?.hlsRenditions === true);
   const [own] = useQuality(); const [sc, sp] = useSound(); const id = mediaId(uri);
-  const [info, setInfo] = useState<Info | null>(id ? cache.get(id) ?? null : null);
+  const [, again] = useState(0); const had = !!id && cache.has(id), info = id ? cache.get(id) ?? null : null;      // read at each drawing: never the list of the video shown before
   useEffect(() => {
-    if (!on || !id || cache.has(id)) return;
-    call<any>('GET', `/media/hls/${id}`).then(r => { const v = r.status === 'done' && r.master ? r as Info : null; cache.set(id, v); setInfo(v); }).catch(() => cache.set(id, null));
+    if (!on || !id) return; if (cache.has(id)) { if (!had) again(n => n + 1); return; } let live = true;
+    call<any>('GET', `/media/hls/${id}`).then(r => { const v = r.status === 'done' && r.master ? r as Info : null; cache.set(id, v); if (live) again(n => n + 1); }).catch(() => { cache.set(id, null); }); return () => { live = false; };
   }, [on, id]);
   if (!on || !info) return { src: uri, renditions: [] };
   const base = useSession.getState().apiUrl;
