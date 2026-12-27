@@ -2,6 +2,7 @@
    Reads and writes /admin/ads/policy (routes_advertisers.put_policy, kept in the history, finance permission). Hush has a master
    switch plus one per place, all off by default; the server never serves an ad inside a chat, call, Vault, payment,
    security, support or sign-in screen whatever is set here, and only to known adults in Hush. */
+import { Off } from '../TurnOn';
 import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -85,7 +86,7 @@ const REACH = [['minList', 'Smallest customer list a business sees a count for',
   ['keepDays', 'Days a customer list is kept, then deleted', 1, 180], ['retargetDays', 'Most days back for showing ads again to visitors', 1, 90], ['maxHashes', 'Most customers in one list', 100, 1000000]] as const;
 function ReachLimits() {
   const q = useApi<Record<string, number>>('/admin/ads-reach'); const [v, setV] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
-  if (!q.data) return null;
+  if (!q.data) return q.error ? <Off r={q} /> : <p className="muted" role="status">Loading…</p>;
   const val = (k: string) => v[k] ?? String(q.data![k]);
   return <>
     <h4 className="mt">Customer lists, similar people, showing again</h4>

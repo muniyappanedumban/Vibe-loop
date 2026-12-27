@@ -1,4 +1,5 @@
 /* Audit A/L3: publish the half-yearly transparency report (GET/PUT /admin/transparency, privacy perm; features.transparencyReport, OFF: the card isn't there). */
+import { Off } from '../TurnOn';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -12,7 +13,7 @@ const count = (n: number | null) => n === null ? 'fewer than 10' : n.toLocaleStr
 export function TransparencyCard() {
   const { Card, Pill } = KIT; const [half, setHalf] = useState(halves[0]); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const q = useApi<Data>(`/admin/transparency?half=${half}`); const d = q.data?.half === half ? q.data : null; const r = d?.report;
-  if (!q.data) return null;
+  if (!q.data) return q.error ? <Off r={q} /> : <p className="muted" role="status">Loading…</p>;
   const go = async (publish: boolean) => { if (busy || !d) return; setBusy(true); setMsg('');
     try { await api('/admin/transparency', { method: 'PUT', body: { half, publish, seen: publish ? d.report : null, reason } }); setReason(''); setMsg(publish ? 'Published on the public website.' : 'Taken off the public website.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); q.reload(); } };
   const rows: [string, string][] = r ? [['Complaints received', count(r.complaints)], ...Object.entries(r.kinds).map(([k, n]): [string, string] => [`· ${k.replace(/_/g, ' ')}`, count(n)]), ['Answered in time', pct(r.answeredInTime)], ['Solved in time', pct(r.solvedInTime)],

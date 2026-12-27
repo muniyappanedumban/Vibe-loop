@@ -15,7 +15,7 @@ export function MainSwitches() {
   const { Card, Toggle } = KIT;
   const q = useApi<MainSwitch[]>('/admin/main-switches'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   if (q.error) return <Card title={title}><Off r={q} /></Card>;
-  if (!q.data) return null;
+  if (!q.data) return q.error ? <Off r={q} /> : <p className="muted" role="status">Loading…</p>;
   const flip = async (s: MainSwitch) => {
     const on = !(s.on || s.heldOff);
     if (!on && !await sure(`Turn off ${s.label}? ${s.offMeans} It stays off for everyone until it is turned on here again.`)) return;

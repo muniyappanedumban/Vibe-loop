@@ -1,4 +1,5 @@
 // Try a whole order before a fee is published (owner's list 27; switch shopRuleDesk, OFF: the server answers 404 and nothing shows). Everything is worked out on the server; nothing is kept.
+import { Off } from '../TurnOn';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -24,7 +25,7 @@ export function bodyOf(f: Record<string, string>): Record<string, unknown> {
 
 export function OrderTry() {
   const b = useApi<Begin>('/admin/shop/order-try'); const [f, setF] = useState<Record<string, string>>({ what: 'order', amount: '200', pieces: '2', service: 'standard', then: 'paid' }); const [out, setOut] = useState<Out | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  if (!b.data) return null;
+  if (!b.data) return b.error ? <Off r={b} /> : <p className="muted" role="status">Loading…</p>;
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }); const what = f.what;
   const T = (k: string, name: string, mode?: 'decimal' | 'numeric', type = 'text') => <label className="small" key={k}>{name}<input className="input" type={type} inputMode={mode} value={f[k] ?? ''} onChange={set(k)} /></label>;
   const P = (k: string, name: string, xs: readonly (readonly [string, string])[]) => <label className="small" key={k}>{name}<select className="input" value={f[k] ?? ''} onChange={set(k)}>{xs.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>;

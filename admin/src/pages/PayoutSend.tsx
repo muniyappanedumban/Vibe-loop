@@ -1,6 +1,7 @@
 /* Sends ONE approved payout. Shown only when the owner switched the screen on; that switch hides this screen, it doesn't block the API.
    GET/PUT /admin/payouts/send-screen[?pid=], POST /admin/payouts/{id}/send, …/paid and …/failed. Never a list, never more than one.
    Tax held back (payoutTax, OFF): the creator gets `net`, and `net` is what is typed, sent and compared; `amount` leaves their balance. */
+import { Off } from '../TurnOn';
 import { sure } from '../Ask';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
@@ -21,7 +22,7 @@ type Live = { live: boolean; gateways: { name: string; set: boolean; webhookSet:
 export function PayLive() {
   const { ApiErr } = KIT; const q = useApi<Live>('/admin/money/live'); const me = useApi<{ role: string }>('/admin/me/permissions'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   if (q.error) return <ApiErr msg={q.error} off={q.off} retry={q.reload} />;
-  if (!q.data) return null;
+  if (!q.data) return q.error ? <Off r={q} /> : <p className="muted" role="status">Loading…</p>;
   const set = async (on: boolean) => { if (on && !(await sure('Allow live payments? Customers will then pay real money when live keys are set.'))) return; setBusy(true); setMsg('');
     try { await api('/admin/money/live', { method: 'PUT', body: { on } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="banner"><p><b>Customer payments</b></p>
@@ -35,7 +36,7 @@ export function PayLive() {
 export function PayoutRail() {
   const { ApiErr } = KIT; const q = useApi<Info>('/admin/payouts/send-screen'); const me = useApi<{ role: string }>('/admin/me/permissions'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   if (q.error) return <ApiErr msg={q.error} off={q.off} retry={q.reload} />;
-  if (!q.data) return null;
+  if (!q.data) return q.error ? <Off r={q} /> : <p className="muted" role="status">Loading…</p>;
   const on = q.data.providers.filter(p => p.configured);
   const live = async (v: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/payouts/live', { method: 'PUT', body: { on: v } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const set = async (v: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/payouts/send-screen', { method: 'PUT', body: { on: v } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
