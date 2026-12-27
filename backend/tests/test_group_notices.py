@@ -29,6 +29,7 @@ def state(uid, **kv):
     with SessionLocal() as db: set_state(db.get(M.Conv, CV), uid, **kv); db.commit()
 
 def test_off_by_default(client, riya, expo, monkeypatch):  # noqa: F811
+    assert G.FLAG == "groupMessagePush"
     monkeypatch.setattr(push, "SYNC", True); tokens(); say(client, riya); assert not got(expo, A)
     with SessionLocal() as db: assert db.get(M.KV, (G.NS, A)) is None
 

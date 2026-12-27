@@ -2,7 +2,7 @@
 reports nobody opens raise an alert. General reports (POST /reports) and Speak Up tickets both use it."""
 import re
 from fastapi import HTTPException
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import Text, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .security import audit
@@ -227,14 +227,27 @@ def seen_by(db: Session, a: M.User) -> list:
     out = [report_in_zones(z)] if (z := staff_zones(db, a)) else []
     return out if a.role == "owner" else [*out, *(M.Report.target.not_in(q) for q in of_person(a.id))]
 
+def _beside(db: Session, before: int) -> dict[str, int]:
+    """Reports that lie on a desk of their own and that nobody closed since `before`: by the name of the desk."""
+    from .biz_api import REPORTS
+    from .models_hiring import Job
+    from .pay_direct import PROBLEM
+    old = lambda x: isinstance(x, dict) and (x.get("at") or 0) < before      # noqa: E731
+    jobs = db.scalars(select(Job.reports).where(Job.status.in_(("open", "paused")), cast(Job.reports, Text).not_in(("[]", "null"))).limit(500))
+    cheers = db.get(M.KV, ("cheer", "reports"))
+    n = lambda *w: sum(old(v) for v in db.scalars(select(M.KV.value).where(*w).limit(1000)))      # noqa: E731
+    return {"about jobs (Work desk)": sum(any(old(x) for x in j or []) for j in jobs), "about secret cheers": sum(old(x) for x in ((cheers.value if cheers else None) or {}).get("items") or []),
+            "about businesses (Business API)": n(M.KV.ns == REPORTS), "about payments (My UPI)": n(M.KV.ns == PROBLEM, M.KV.value["state"].as_string() == "open")}
+
 def waiting(db: Session) -> list[dict]:
     """For alert_sink, every minute: two counts. "open" = nobody has touched it."""
     now = M.now_ms(); n = lambda *w: db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.status == "open", *w)) or 0      # noqa: E731
     urgent = n(M.Ticket.priority == "urgent", M.Ticket.at < now - HOUR); old = n(M.Ticket.at < now - 20 * HOUR)      # every report is acknowledged within 24 hours (IT Rules 2021)
     plain = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.status == "open", M.Report.at < now - 24 * HOUR)) or 0
+    beside = _beside(db, now - 24 * HOUR); more = "".join(f", {k} {name}" for name, k in beside.items() if k)
     book = "Admin → Speak Up Desk, and Moderation"
     return [{"key": "reports_urgent", "firing": urgent > 0, "severity": "high", "title": "Urgent reports are waiting", "detail": f"{urgent} urgent for more than an hour", "runbook": book},
-            {"key": "reports_waiting", "firing": old + plain > 0, "severity": "medium", "title": "Reports nobody has opened", "detail": f"{old} in Speak Up, {plain} in Moderation, for about a day", "runbook": book}]
+            {"key": "reports_waiting", "firing": old + plain + sum(beside.values()) > 0, "severity": "medium", "title": "Reports nobody has opened", "detail": f"{old} in Speak Up, {plain} in Moderation{more}, for about a day", "runbook": book}]
 
 def tell_staff(db: Session, alerts: list[dict]):
     """Also without a webhook: who decides gets a notice, once a day for each kind while it lasts. Caller commits."""

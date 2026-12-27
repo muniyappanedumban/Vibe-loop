@@ -1,4 +1,5 @@
 import { GroupStart } from '../../shop/NextShop';
+import { usePageWindow } from '../../lib/pageWidth';
 import { DuelDoor, ProductShows, SpiceDial } from '../../components/engines/live27/shop';
 import { linkInk } from '../../lib/linkInk';
 import { toIsoDate } from '../../lib/whenField';
@@ -11,7 +12,7 @@ import { ShopHeader as Header } from './bits';
 // The shop: one product, its reviews, writing one, and two to four products next to each other (features.shop, OFF).
 import { vfs, vsp } from '../../theme/tokens';
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Choices, Field, LoadState, Row, Tag, ToggleRow, useToast } from '../../components/UI';
 import { MediaViewer, type ViewerSource } from '../../components/MediaViewer';
@@ -34,7 +35,7 @@ import { askShop, bold, CartButton, failed, gap, head, needsSize, Pic, Price, Pr
 
 const WHY = (): [string, string][] => [['fake', $t('app.shop.why_fake', 'Not real or a copy')], ['unsafe', $t('app.shop.why_unsafe', 'Not safe')], ['wrong', $t('app.shop.why_wrong', 'Wrong picture, price or words')], ['banned', $t('app.shop.why_banned', 'Should not be sold')]];
 export function ShopProduct({ route, navigation }: any) {
-  const id = String(route?.params?.id ?? ''); const { d, load, state } = useLoad(() => shop.product(id), [id]); const { toast, show } = useToast(); const wide = useWindowDimensions().width >= 900;
+  const id = String(route?.params?.id ?? ''); const { d, load, state } = useLoad(() => shop.product(id), [id]); const { toast, show } = useToast(); const wide = usePageWindow().width >= 900;
   const [pic, setPic] = useState(0); const [picks, setPicks] = useState<string[]>([]); const cakeOn = useSwitch('shopCake'), cakeDays = useSwitch('shopCakeDays'); const [cake, setCake] = useState({ write: '', eggless: false, day: '' }); const [pickedV, setV] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [more, setMore] = useState(false); const [tell, setTell] = useState(false); const [why, setWhy] = useState<string | null>(null); const [text, setText] = useState('');
   const rated = useSwitch('shopReviews'), wishes = usePart('wishes'), cmp = usePart('compare'), back = usePart('back'); const [tellMe, setTellMe] = useState(false); const picked = useShop(s => s.compare); const [wished, setWished] = useState(false); const [kept, setKept] = useState(false); const [went, setWent] = useState(false); const [see, setSee] = useState<ViewerSource | null>(null);
   useEffect(() => { setWished(d?.wished === true); setTellMe(d?.tell === true); }, [d]);

@@ -95,7 +95,7 @@
   "shopToStore": {"seen": ""},
   "shopUpi": {"server": ["test_shop_opening.py", "test_shop_orders.py", "test_pay_day_one.py"], "seen": ""},
   "shopVideos": {"server": ["test_switch_shop.py"], "seen": ""},
-  "shopVoice": {"server": ["test_shop_opening.py"], "seen": ""},
+  "shopVoice": {"server": ["test_shop_opening.py", "test_switch_shop.py"], "seen": ""},
   "shopWallet": {"server": ["test_pay_day_one.py", "test_shop_pay.py"], "seen": ""},
   "shopWeighed": {"server": ["test_shop_gap20.py"], "seen": ""},
   "shopWishes": {"server": ["test_vl8_parts.py"], "seen": ""},

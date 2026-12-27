@@ -1,4 +1,5 @@
 import { tileOf } from '../theme/loopRules';
+import { useBarRoom } from '../lib/barRoom';
 import { usePageWindow } from '../lib/pageWidth';
 import { Sections } from '../components/OwnSections';
 import { useHeldTip } from '../components/ButtonTips';
@@ -78,7 +79,7 @@ export function CScreen({ children, scroll = true, grow, bottom = 120, onRefresh
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
 /** v7 Hush home header (every Hush tab): one calm floating card — Me · Glow⇄Hush · tab actions — then the big title. */
 type TopProps = { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void };
-export function CTop(p: TopProps) { const night = useNight(); const nav = useNavigation<any>(); return <>{loopWorn() ? <LoopHead title={p.title} sub={p.sub} right={<><View style={{ width: 176, flexShrink: 1, minWidth: 96 }}><DSwitch active="chat" /></View>{p.right}</>} logo onLongPress={p.onTitleLongPress} /> : night ? <NightBand title={p.title} sub={p.sub} right={<><View style={{ width: 176, flexShrink: 1, minWidth: 96 }}><DSwitch active="chat" dark /></View>{p.right}</>} logo onLongPress={p.onTitleLongPress} /> : <CTopClassic {...p} />}<ActingAsChip navigation={nav} side="hush" /></>; }      // UX gap 9: who you are, under every Hush tab's bar (actingAsChip, OFF)
+export function CTop(p: TopProps) { const night = useNight(); const nav = useNavigation<any>(); return <>{loopWorn() ? <LoopHead title={p.title} sub={p.sub} right={<><View style={{ width: 176, flexShrink: 1, minWidth: 96 }}><DSwitch active="chat" /></View>{p.right}</>} logo onLongPress={p.onTitleLongPress} /> : night ? <NightBand title={p.title} sub={p.sub} right={<><View style={{ width: 176, flexShrink: 1, minWidth: 96 }}><DSwitch active="chat" dark /></View>{p.right}</>} logo onLongPress={p.onTitleLongPress} /> : <CTopClassic {...p} />}<BarGap /><ActingAsChip navigation={nav} side="hush" /></>; }      // UX gap 9: who you are, under every Hush tab's bar (actingAsChip, OFF)
 function CTopClassic({ title, sub, right, onTitleLongPress }: TopProps) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
@@ -100,7 +101,10 @@ function CTopClassic({ title, sub, right, onTitleLongPress }: TopProps) {
     </View>
   );
 }
-export function CHeader({ title, sub, right, mark, onBack, face }: { /** the top of one chat: with the face, a floating pill in the LoopVib look */ face?: React.ReactNode; /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
+/** Room for the live-location bar under a header of the older looks; LoopHead makes its own. */
+function BarGap() { const room = useBarRoom(x => x.h); return room && !loopWorn() ? <View style={{ height: room }} /> : null; }
+export function CHeader(p: React.ComponentProps<typeof ChatHead>) { return <><ChatHead {...p} /><BarGap /></>; }
+function ChatHead({ title, sub, right, mark, onBack, face }: { /** the top of one chat: with the face, a floating pill in the LoopVib look */ face?: React.ReactNode; /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
   const nav = useNavigation<any>(); const shown = useLexTitle(title); const rise = usePageMotion(); const sky = useSkyline('hush'); const night = useNight();
   // Approved C/D look (owner 19 Dec): the header is a band of sky with white words.
   if (loopWorn()) return <LoopHead title={shown} sub={sub ? lexText(sub) : undefined} mark={mark} right={right} face={face} onBack={onBack || nav.canGoBack() ? (onBack ?? (() => nav.goBack())) : undefined} />;

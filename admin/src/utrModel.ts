@@ -1,5 +1,5 @@
 // UTRs payers sent for payments to our own UPI ID (GET /admin/money/utr-checks): which number staff have found in the bank. Pure, tested in test/utrModel.test.ts.
-export type Utr = { to?: string | null; orderId: string; utr: string; amount: number; kind: string; at: number; /** sent before and not found then, the oldest first */ before?: { utr: string }[]; /** the one a bank statement has shown with this amount */ inBank?: string | null };
+export type Utr = { /** who sent it */ payerName?: string; payerHandle?: string; to?: string | null; orderId: string; utr: string; amount: number; kind: string; at: number; /** sent before and not found then, the oldest first */ before?: { utr: string }[]; /** the one a bank statement has shown with this amount */ inBank?: string | null };
 /** Every number this payer sent, the newest first. */
 export const numbers = (u: Utr): string[] => [u.utr, ...(u.before ?? []).map(b => b.utr).reverse()];
 /** The number that is chosen when the list opens: the one the bank shows, else the newest. */

@@ -22,5 +22,6 @@ test('all words the person sends are asked, in every kind of chat, and the word 
   const chat = readFileSync('src/chat/useChat.ts', 'utf8'), lib = readFileSync('src/lib/safeWord.ts', 'utf8');
   for (const f of ['sendEncrypted', 'sendSealed']) assert.match(chat.slice(chat.indexOf(`async ${f}(convId`), chat.indexOf(`async ${f}(convId`) + 420), /if \(!sendId\) heed\(text\)/, f);
   for (const [f, call] of [['async send(convId', 'heed(body.text)'], ['async sendOrKeep(convId', 'heed(text)']]) assert.ok(chat.slice(chat.indexOf(f), chat.indexOf(f) + 900).includes(call), f);
+  assert.doesNotMatch(lib, /useConfig/);      // a saved word is heeded also when the switch was turned off since
   assert.match(lib, /vl\.safeWord\.\$\{id\}/); assert.match(lib, /onForgetAccount\(id => \{ AsyncStorage\.multiRemove\(\[KEY\(id\), WAITS\(id\)\]\)/);
 });

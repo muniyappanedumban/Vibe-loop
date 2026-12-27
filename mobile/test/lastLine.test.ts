@@ -3,7 +3,7 @@ import { lastLine } from '../src/chat/lastLine';
 const t = (_: string, w: string) => w, L = (what?: string, text = '') => ({ text, at: 5, what });
 test('the chat list names a message without words for what it is', () => {
   assert.equal(lastLine(L(undefined, 'hello'), undefined, t), 'hello');
-  assert.equal(lastLine(L('post'), undefined, t), 'Shared a post'); assert.equal(lastLine(L('voice'), undefined, t), 'Voice message'); assert.equal(lastLine(L('image'), undefined, t), 'Photo');
+  assert.equal(lastLine(L('post'), undefined, t), 'Shared a post'); assert.equal(lastLine(L('thing'), undefined, t), 'Shared a card'); assert.equal(lastLine(L('voice'), undefined, t), 'Voice message'); assert.equal(lastLine(L('image'), undefined, t), 'Photo');
   assert.equal(lastLine(L(), undefined, t), 'Open to see this message', 'an older server says nothing: never "a post"'); assert.equal(lastLine(L('constructor'), undefined, t), 'Open to see this message');
 });
 test('a locked message shows its words only when this phone opened that very message', () => {

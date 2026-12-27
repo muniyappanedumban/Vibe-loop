@@ -6,7 +6,7 @@ import { AllAnswers } from '../components/StoryMore';
 import { StoryLine } from '../components/StoryLine';
 import { ChainRing } from '../engines/ChainRing';
 import { useSwitch } from '../lib/config';
-import { t as $t } from '../lib/config';
+import { t as $t } from '../lib/config'; import { reactionName } from '../lib/vibemoji';
 import { liveSheet } from '../theme/liveSheet';
 import { clipSource } from '../lib/showUrl';
 import { FixedFooter, FooterHost } from '../components/UI';
@@ -138,7 +138,7 @@ function WatchPartyScreen({ navigation, route }: any) {
         : <Card><Text style={T.h3}>{$t('app.screens.Chains.no_video', 'No video yet')}</Text><Text style={[T.small, { marginVertical: S.sm }]}>{$t('app.screens.Chains.no_video_note', 'Open Videos, find one you like and tap Party on it.')}</Text>
           <Btn icon="play" title={$t('app.screens.Chains.choose_video', 'Choose a video')} onPress={() => openRoute('Motion')} /></Card>}
       {state ? <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: S.md }}>
-        {party.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => react(m)} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
+        {party.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => react(m)} accessibilityLabel={`${$t('app.chat.SendFx.react', 'React')} ${reactionName(m)}`}><VibeMoji id={m} size={40} /></Pressable>)}
       </View> : null}
       {state && faces ? <PartyFaces people={people} onPress={() => setPanel(true)} /> : null}
       {state && talkOn ? <PartyTalk convId={convId} me={me} muted={!!me && (state.muted ?? []).includes(me)} says={says} /> : null}

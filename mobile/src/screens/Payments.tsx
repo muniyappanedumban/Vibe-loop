@@ -101,6 +101,7 @@ export function PaymentResult({ route, navigation }: any) {
   };
   const upiOn = useConfig(c => (c.cfg.features as any).upiIntent === true);   // owner 19 Dec: open the person's own UPI app; OFF by default
   const openUpi = async () => { setBusy(true); try { const r = await call<{ intent: string }>('GET', `/me/orders/${encodeURIComponent(id)}/upi`); tries.current = 0; setWatch(true); await Linking.openURL(r.intent); } catch (e: any) { show(e?.message ?? $t('app.directPay.noapp', 'No UPI app opened. Scan the code with another phone'), 'err'); } finally { setBusy(false); } };
+  const allOfIt = useConfig(c => (c.cfg.features as any).transactions === true && (c.cfg.features as any).txLines === true);
   const raji = useConfig(c => sectionOn('RajiAsk', c.cfg.features as any) && (c.cfg.features as any).rajiAsk === true && (c.cfg.features as any).rji === true);
   const proforma = useConfig(c => (c.cfg.features as any).proformaInvoice === true), receiptPdf = useConfig(c => (c.cfg.features as any).invoicePdf === true);
   // The receipt as a file on this phone; before it is paid, the proforma invoice (its link holds for 15 minutes). If it can't be made, the reason stays on the page with Try again.
@@ -151,6 +152,7 @@ export function PaymentResult({ route, navigation }: any) {
       <Card style={{ marginTop: 12 }}>
         <Text style={T.small}>{$t("app.screens.Payments.reference", "Reference")}</Text><Text style={T.body} selectable>{o.id}</Text>
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Payments.started", "Started")} {when(o.at)}</Text>
+        {allOfIt ? <Row icon="text" title={$t('app.screens.Payments.all_details', 'All details of this payment')} sub={$t('app.screens.Payments.all_details_sub', 'Who it went to, its numbers and every step')} onPress={() => navigation.navigate('Transaction', { id: o.id })} /> : null}
         {raji ? <Row icon="spark" title={$t('app.screens.Payments.ask_raji', 'Ask RAJI about this payment')} onPress={() => navigation.navigate('RajiAsk', { text: `${$t('app.screens.Payments.raji_ask', 'What happened with my payment')} ${o.id}?` })} /> : null}
         <Row icon="chat" title={$t('app.screens.Payments.write_us', 'Write to our team')} sub={$t('app.screens.Payments.write_us_sub', 'A person answers here in the app')} onPress={() => navigation.navigate('ContactSupport', { subject: `${$t('app.screens.Payments.payment', 'Payment')} ${o.id}` })} />
         <Row icon="send" title={$t("app.screens.Payments.help_with_this_payment", "Help with this payment")} sub={o.support ?? $t('app.screens.Payments.email_support', 'Email support')} onPress={() => Linking.openURL(`mailto:${o.support ?? 'support@dendo.store'}?subject=${encodeURIComponent(`Payment ${o.id}`)}`)} />

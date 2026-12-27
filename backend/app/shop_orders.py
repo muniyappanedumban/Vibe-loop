@@ -321,6 +321,7 @@ def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
     """The buyer's view. Codes only while they are needed."""
     from .leaving import gone_for
     from .shop_order_times import needs, of_part
+    from .shop_order_split import packets_of
     from .shop_pay import refund_steps, told
     lines = a.lines.get(p.id, []); s = a.stores[p.store_id]; j = a.jobs.get(p.id); d = a.people.get(j.driver_id) if j and j.driver_id else None; pr = a.problems.get(p.id)
     since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + (p.report_days or B.rule(db, "reportDays", s)) * B.DAY; away = a.away[s.id]
@@ -330,6 +331,7 @@ def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
             "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and (x["who"] in "SA" or (x["who"] == "D" and x["to"] == "came_back" and getattr(a, "fails", False))) else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
             "driver": {"name": d.name.split(" ")[0], "minutes": max(1, round((there - M.now_ms()) / B.MIN)) if there and p.state == "picked_up" else None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
             "missing": dict((p.quote or {}).get("missing") or {}),      # gap part 9 quickStore: lines the store could not find, and a swap to answer
+            **packets_of(db, p),
             "canCancel": may_cancel(o, p, s), **({"cancel": CR.preview(db, o, p)} if may_cancel(o, p, s) else {}), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no), "times": tm, "needs": {**needs(p), "handover": False},
             **({"making": {"from": k["from"], "ready": k.get("ready")}} if p.state == "accepted" and s.id in getattr(a, "steps", ()) and (k := a.cook.get(p.id) or {}).get("from") else {}),      # shopCookSteps: the kitchen has started
             "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at, **told(db, pr)} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])],

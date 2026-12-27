@@ -1,4 +1,5 @@
 import { AlsoHere } from '../../components/AlsoHere';
+import { RingSetup } from '../../shop/Ring';
 import { TourSpot } from '../../components/Tour';
 import { vfs, vsp } from '../../theme/tokens';
 import { BringChatRow } from './OldChats';
@@ -437,6 +438,7 @@ export function HushCalls({ navigation }: any) {
         <CRow icon="spark" title={$t("app.chat.screens.HushSettings.data_saver", "Data saver")} sub={$t("app.chat.screens.HushSettings.lower_call_quality_to_use_less_data", "Lower call quality to use less data")} right={<CToggle value={st.settings.callDataSaver} onChange={v => patch({ callDataSaver: v })} label={$t("app.chat.screens.HushSettings.call_data_saver", "Call data saver")} />} />
         {relayOn ? <CRow icon="shield" title={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} sub={$t("app.chat.screens.HushSettings.hide_address_sub", "Calls go through LoopVib’s relay, so the other person can’t see your address. Quality may be lower.")} right={<CToggle value={st.settings.hideCallAddress === true} onChange={v => patch({ hideCallAddress: v })} label={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} />} /> : null}
         {CALL_PARTS.filter(k => feature(k) && k in partWords()).map(k => { const [n, l, icon] = partWords()[k]!; return <CRow key={k} icon={icon} title={n} sub={l} right={<CToggle value={wants(st.settings.callParts, k)} onChange={v => patch({ callParts: { [k]: v } })} label={n} />} />; })}
+        {wants(st.settings.callParts, 'callRinging') ? <RingSetup call /> : null}
         <CRow icon="clock" title={$t("app.chat.screens.HushSettings.ring_log", "Ring Log")} sub={$t("app.chat.screens.HushSettings.call_history", "Call history")} onPress={() => navigation.navigate('CallLog')} />
       </CCard>
       </CollapsibleSection>
