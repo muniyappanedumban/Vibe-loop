@@ -169,6 +169,7 @@ def sweep_caps(db: Session) -> int:
 
 QUIET_CHANNEL = "quiet"      # without sound or shaking (handy_live.hush): only for phones whose app made it
 RING_CHANNEL = "orders_ring"      # orders that ring (ring.py): only phones whose app made this channel ring; the others get one usual notice
+CALL_RING = "calls_ring"      # a call that rings on a locked phone (callRinging): the same, on a channel of its own
 def ring_stop(uids: list[str], rid: str) -> None:
     """Somebody answered, or the time is over: the phones that can ring stop. Silent, and only the ring's own id goes out. An iPhone's tone ends by itself."""
     db = SessionLocal()
@@ -179,7 +180,7 @@ def ring_stop(uids: list[str], rid: str) -> None:
         import os
         if os.environ.get("NOTIFY_SANDBOX") == "1" or setting(db, "safety.pushSandbox"): return
         toks = [t.token for x in uids if (w := db.get(M.User, x)) for t in live(db, w) if t.provider == "expo" and t.platform == "android"]
-        toks = sorted(with_safety(db, toks, RING_CHANNEL)); cfg = get_config(db, "expo") or {}
+        toks = sorted(with_safety(db, toks, RING_CHANNEL) | with_safety(db, toks, CALL_RING)); cfg = get_config(db, "expo") or {}
         hdr = {"Accept": "application/json", "Content-Type": "application/json", **({"Authorization": f"Bearer {cfg['accessToken']}"} if cfg.get("accessToken") else {})}
         for i in range(0, len(toks), 100): _ask_expo(db, [{"to": t, "data": {"ringStop": rid}, "priority": "high", "ttl": 60} for t in toks[i:i + 100]], hdr, None, 1)
     except Exception as e: log.warning("ring not stopped (%s)", type(e).__name__)      # it ends by itself
@@ -534,12 +535,13 @@ def _deliver(db, u: M.User, uid: str, kind: str, as_kind: str, camp, title: str,
         if not force and __import__("app.handy_live", fromlist=["hush"]).hush(db, u, kind, data): snd, vib, still = "none", "off", with_safety(db, [t.token for t in expo], QUIET_CHANNEL)      # one buzz for a burst, kinds made quiet (OFF)
         data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
         alarm = is_alarm(full, force); loud = with_safety(db, [t.token for t in expo]) if alarm else set()
-        rid, rings = data.get("ringId"), set()
+        rid, rings, tone = data.get("ringId"), set(), CALL_RING if kind == "call_invite" else RING_CHANNEL
         if rid:      # orders that ring: loud, short-lived, and the same line on an iPhone is replaced, not added
-            rings = with_safety(db, [t.token for t in expo], RING_CHANNEL); extra = {**extra, "ttl": max(5, int(data.get("ringSecs") or 30)), "collapseId": f"ring-{rid}"[:64]}
+            rings = with_safety(db, [t.token for t in expo], tone); extra = {**extra, "ttl": max(5, int(data.get("ringSecs") or 30)), "collapseId": f"ring-{rid}"[:64]}
             if full.get("ringAgain"): expo = [t for t in expo if t.platform == "ios" and t.token in rings]
             if not expo: return "none"
-        msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else RING_CHANNEL if t.token in rings else QUIET_CHANNEL if t.token in still else cat,
+        plain = {k: v for k, v in data.items() if k not in ("ringId", "ringSecs")} if tone == CALL_RING else data      # an older app would ring a call as "New order": it gets the usual notice
+        msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**(data if t.token in rings else plain), "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else tone if t.token in rings else QUIET_CHANNEL if t.token in still else cat,
                  "priority": "high" if cat in ("messages", "calls") or alarm or rid else "default", **extra, **({"sound": "ring.wav"} if t.token in rings and snd != "none" else {})} for t in expo]
         tickets = _ask_expo(db, msgs, hdr, line, len(expo))
         said, pending = _rows(db, uid, kind, as_kind, camp, title, body, full, module, force, _retrying, by, only_row, expo, tickets, said)

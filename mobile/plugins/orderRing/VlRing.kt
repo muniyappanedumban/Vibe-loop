@@ -1,6 +1,6 @@
 package app.loopvib.mobile
 
-// Orders that ring (server ring.py): a store's new order, a driver's new job. A push with "ringId" is not shown as a usual notice: its sound repeats until somebody answers ("ringStop")
+// Orders and calls that ring (server ring.py): a store's new order, a driver's new job, a call to a phone that is away. A push with "ringId" is not shown as a usual notice: its sound repeats until somebody answers ("ringStop")
 // or its seconds are over. On a locked phone, and only when the person allowed it, a page fills the screen. It never shows a name, an address or an amount, and opens nothing by itself.
 import android.app.Activity
 import android.app.Application
@@ -34,7 +34,7 @@ import java.io.File
 import java.lang.ref.WeakReference
 
 object VlRing {
-  const val CHANNEL = "orders_ring"
+  const val CHANNEL = "orders_ring"; const val CALLS = "calls_ring"
   private val okId = Regex("^[A-Za-z0-9_.-]{1,60}$")
   var page: WeakReference<VlRingActivity>? = null
   private fun manager(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -46,22 +46,22 @@ object VlRing {
     val d = try { JSONObject(raw ?: return false) } catch (_: Throwable) { return false }
     val stop = d.optString("ringStop"); if (okId.matches(stop)) { stop(c, stop); return true }
     val id = d.optString("ringId"); if (!okId.matches(id)) return false
-    ring(c, id, d.optString("kind") == "driver_job", d.optLong("ringSecs", 30).coerceIn(5, 900) * 1000); return true
+    ring(c, id, d.optString("kind"), d.optLong("ringSecs", 30).coerceIn(5, 900) * 1000); return true
   }
 
-  private fun channel(c: Context) {
-    if (Build.VERSION.SDK_INT < 26 || manager(c).getNotificationChannel(CHANNEL) != null) return
-    manager(c).createNotificationChannel(NotificationChannel(CHANNEL, "Orders that ring", NotificationManager.IMPORTANCE_HIGH).apply {
+  private fun channel(c: Context, id: String) {
+    if (Build.VERSION.SDK_INT < 26 || manager(c).getNotificationChannel(id) != null) return
+    manager(c).createNotificationChannel(NotificationChannel(id, if (id == CALLS) "Calls that ring" else "Orders that ring", NotificationManager.IMPORTANCE_HIGH).apply {
       setSound(sound(c), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build()); enableVibration(true); vibrationPattern = longArrayOf(0, 500, 300, 500); lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC })
   }
   private fun sound(c: Context): Uri = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${c.packageName}/raw/ring")
 
-  fun words(job: Boolean) = if (job) "New delivery" else "New order"
-  private fun ring(c: Context, id: String, job: Boolean, ms: Long) {
-    channel(c); val n = id.hashCode(); val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+  fun words(kind: String) = when (kind) { "call_invite" -> "Somebody is calling you"; "driver_job" -> "New delivery"; else -> "New order" }      // never who: anybody can read a locked screen
+  private fun ring(c: Context, id: String, kind: String, ms: Long) {
+    val line = if (kind == "call_invite") CALLS else CHANNEL; channel(c, line); val n = id.hashCode(); val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     val app = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return
-    val page = Intent(c, VlRingActivity::class.java).putExtra("id", id).putExtra("job", job).putExtra("until", System.currentTimeMillis() + ms).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-    val b = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(icon(c)).setContentTitle(words(job)).setContentText("Open LoopVib to answer").setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
+    val page = Intent(c, VlRingActivity::class.java).putExtra("id", id).putExtra("kind", kind).putExtra("until", System.currentTimeMillis() + ms).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+    val b = NotificationCompat.Builder(c, line).setSmallIcon(icon(c)).setContentTitle(words(kind)).setContentText("Open LoopVib to answer").setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setSound(sound(c)).setVibrate(longArrayOf(0, 500, 300, 500)).setAutoCancel(true).setTimeoutAfter(ms).setContentIntent(PendingIntent.getActivity(c, n, app, flags))
     if (full(c)) b.setFullScreenIntent(PendingIntent.getActivity(c, n + 1, page, flags), true)
     val out = b.build(); out.flags = out.flags or android.app.Notification.FLAG_INSISTENT      // the sound repeats until it is opened, swiped away, stopped or over
@@ -103,7 +103,7 @@ class VlRingActivity : Activity() {
     val button = { s: String, fill: Int, c: Int, go: () -> Unit -> Button(this).apply { text = s; isAllCaps = false; textSize = 18f; setTextColor(c); stateListAnimator = null; background = GradientDrawable().apply { cornerRadius = px(28).toFloat(); setColor(fill) }; setOnClickListener { go() } } }
     val wide = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(58)).apply { topMargin = px(12) }
     setContentView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setBackgroundColor(Color.parseColor(if (dark) "#0E1838" else "#F5F7FF")); setPadding(px(28), px(48), px(28), px(48))
-      addView(android.view.View(context), LinearLayout.LayoutParams(1, 0, 1f)); addView(words("LoopVib", 16f, soft, false)); addView(words(VlRing.words(i.getBooleanExtra("job", false)), 34f, ink, true)); addView(words("Unlock your phone to see it", 16f, soft, false)); addView(android.view.View(context), LinearLayout.LayoutParams(1, 0, 1f))
+      addView(android.view.View(context), LinearLayout.LayoutParams(1, 0, 1f)); addView(words("LoopVib", 16f, soft, false)); addView(words(VlRing.words(i.getStringExtra("kind") ?: ""), 34f, ink, true)); addView(words("Unlock your phone to see it", 16f, soft, false)); addView(android.view.View(context), LinearLayout.LayoutParams(1, 0, 1f))
       addView(button("Open", Color.parseColor("#2541B2"), Color.WHITE) { open() }, wide); addView(button("Not now", Color.TRANSPARENT, ink) { VlRing.stop(this@VlRingActivity, ringId); finish() }, wide) })
   }
   private fun open() {
