@@ -221,6 +221,8 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
     # read by vibeloop1, 27 Dec: each asks shop_base.store_of first (days: anyone of the store; pickups: "orders"; the ones that write: "manager", with the row locked)
     "shop_days.py:days /shop/stores/{sid}/days", "shop_days.py:drop_day /shop/stores/{sid}/days/{rid}", "shop_days.py:put_day /shop/stores/{sid}/days",
+    # read by vibeloop1, 27 Dec: all prices of a store ask store_of with the "products" role first (tests/test_shop_two_stores.py walks them); own questions on forms: the caller's own answers, a store's only with the "owner" role
+    "shop_price_many.py:prices /shop/stores/{sid}/prices", "shop_price_many.py:change /shop/stores/{sid}/prices/change", "shop_price_many.py:undo /shop/stores/{sid}/prices/undo", "staff_fields.py:more /forms/{form}/more", "staff_fields.py:answer /forms/{form}/more",
     # vibeloop14, 27 Dec: shop_base.store_of with the "owner" role first
     "shop_place.py:get_place /shop/stores/{sid}/place", "shop_place.py:put_gallery /shop/stores/{sid}/gallery",      # the "manager" role first
     "shop_checks.py:get_contact /shop/stores/{sid}/contact", "shop_checks.py:put_contact /shop/stores/{sid}/contact",

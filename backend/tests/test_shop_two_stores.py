@@ -17,7 +17,7 @@ from tests.test_shop_orders import ALWAYS, buy, ok, put, shop      # noqa: F401 
 ROOT = "/shop/stores/{sid}"
 # Doors for buyers: no store's people needed. Path (after the store) -> why.
 BUYER: dict[str, str] = {
-    "GET ": "the store's own page", "GET /badge": "its level, on that page", "GET /story": "its story", "GET /live-hour": "when it is live", "GET /slots": "when it can deliver", "POST /match": "a shopping list against its live products",
+    "GET ": "the store's own page", "GET /ratings": "the stars of the store, open like its page", "GET /badge": "its level, on that page", "GET /story": "its story", "GET /live-hour": "when it is live", "GET /slots": "when it can deliver", "POST /match": "a shopping list against its live products",
     "POST /chat": "a buyer writes to the store", "POST /counter": "a buyer asks for a bill", "GET /counter": "their own bill", "GET /khata/mine": "what they owe there themselves", "GET /bottles/mine": "their own bottles",
     "GET /booking/times": "free times", "POST /bookings": "a buyer books", "POST /print/quote": "what a print costs", "POST /prints": "a buyer orders prints", "PUT /tell": "tell me when it opens", "DELETE /tell": "stop telling me",
     "GET /pool": "how many neighbours order together: a number", "POST /pool": "a buyer joins", "GET /try": "their own asks; the store's people see all, by role", "POST /try": "a buyer asks",
@@ -66,7 +66,7 @@ def two(shop, monkeypatch):      # noqa: F811
     """Store A (Riya's, with an order) and store B of u5, both open; every switch these doors name is on."""
     x = shop; words = {w for _, r in doors(app.routes) for w in re.findall(r'"(\w+)"', open(sys.modules[r.endpoint.__module__].__file__).read())}
     for _ in range(4): words |= {n for w in words & set(META) for n in META[w][3]}      # what a switch needs is on too
-    for w in words & {f for f, v in BASE["features"].items() if v is False}: monkeypatch.setitem(BASE["features"], w, True)
+    for w in (words - {"storeJoinStop"}) & {f for f, v in BASE["features"].items() if v is False}: monkeypatch.setitem(BASE["features"], w, True)
     s = ok(x.c.post("/shop/stores", headers=x.other, json={"name": "Store B", "kind": "grocery", "address": "2 Gandhi Road", "pin": "560001", "lat": 12.97, "lng": 77.59, "hours": ALWAYS, "services": ["standard"], "orderWays": ["loopvib"]}))
     x.b = s["id"]
     with SessionLocal() as db: db.get(S.ShopStore, x.b).state = "open"; db.commit()

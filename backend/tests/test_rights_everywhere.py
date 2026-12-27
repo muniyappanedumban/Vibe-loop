@@ -13,14 +13,16 @@ SHOWS = {("get", "/admin/me/permissions"), ("get", "/admin/overview"), ("get", "
          ("get", "/admin/exports"),      # the files this person is having made; nobody else's is named (admin_exports._mine)
          ("get", "/admin/export/reports")}      # only the reports this person may take out as a file; nobody's figures in it (report_files._may asks for the right of each)
 # INSIDE refuse a real record by the right for it (report_desk.may_decide, makerchecker._may_decide, shop_admin._staff); this test names records that don't exist.
-INSIDE = {("get", "/admin/work-meta/queue"), ("put", "/admin/work-meta/queue/item"),      # each queue asks the right of its own desk (work_meta._may)
+INSIDE = {("post", "/admin/bookings/tell"),      # needs the write right of the kinds of bookings chosen (booking_notices._who), asked after the form is read
+          ("get", "/admin/work-meta/queue"), ("put", "/admin/work-meta/queue/item"),      # each queue asks the right of its own desk (work_meta._may)
           ("get", "/admin/rji/helpers"), ("get", "/admin/rji/helpers/key"), ("post", "/admin/rji/helpers/key/prepare"),      # only the helpers whose right this person has; each other one is refused by its right (raji_helpers._mine; test_raji_helpers asks it)
           ("post", "/admin/exports"), ("get", "/admin/exports/jid/file"), ("delete", "/admin/exports/jid"),      # the file is made by asking its own address again as this person; only one's own files
           ("get", "/admin/export/reports/name"), ("get", "/admin/academy/lessons/lid"), ("post", "/admin/academy/lessons/lid/check"), ("post", "/admin/announcements/gated"), ("patch", "/admin/speakup/tid"), ("get", "/admin/brand-desk"),
           ("post", "/admin/approvals/requests/rid/approve"), ("post", "/admin/approvals/requests/rid/reject"), ("post", "/admin/approvals/requests/rid/cancel"), ("post", "/admin/break-glass"), ("put", "/admin/announcements/aid/rules"),
           ("get", "/admin/shop/desks/key"), ("get", "/admin/shop/desks/key/rid"), ("post", "/admin/shop/desks/key/rid"), ("put", "/admin/shop/desks/key"), ("post", "/admin/shop/desk-cards/key"), ("get", "/admin/shop/files/key.csv"), ("get", "/admin/exact"), ("post", "/admin/reach/stop"), ("post", "/admin/reach/resume")}      # reach: promo_settings._kill_perm after the body is read
 # The auditor may also try a word, ask the Lift helper, try a fee rule on a sample order, ask where a setting is and fix the audit log's own seal: none of them changes anything about a person.
-AUDITOR = {("post", "/admin/safety/words/test"), ("post", "/admin/shop/fee-rules/try"), ("post", "/admin/audit/chain/anchor"), ("post", "/admin/lift/raji"), ("post", "/admin/helper/find")}
+AUDITOR = {("post", "/admin/shop/agreements/rid/file"),      # opens one agreement's file; needs shop_stores.read, the reason is written down, nothing changes
+           ("post", "/admin/safety/words/test"), ("post", "/admin/shop/fee-rules/try"), ("post", "/admin/audit/chain/anchor"), ("post", "/admin/lift/raji"), ("post", "/admin/helper/find")}
 
 def staff(client, admin, role):
     cfg(client, admin, {"security": {"granularRoles": True, "staffMfaRequired": False}}); h = login(client, "u1@demo.vibeloop.app")

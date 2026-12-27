@@ -42,7 +42,7 @@ def forget(db: Session, rids) -> None: db.execute(delete(M.KV).where(M.KV.ns == 
 
 
 # ---------------------------------------------------------------- writing
-def _event(db: Session, u: M.User, about: str, ref: str) -> tuple[S.ShopStore, str]:
+def _about(db: Session, u: M.User, about: str, ref: str) -> tuple[S.ShopStore, str]:
     """The store and what the stars are kept under, when this really happened to this person."""
     if about == "visit":
         r = db.get(BK, ref); ok = r is not None and r.user_id == u.id and r.state == "came" and not (r.data or {}).get("home")
@@ -58,7 +58,7 @@ def _mine(db: Session, u: M.User, r: M.Review) -> dict: return {**SR._json(r, db
 @router.get("/shop/ratings/{about}/{ref}")
 def one(about: About, ref: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What this person can write about one order or visit of theirs, and what they wrote before."""
-    s, target = _event(db, u, about, ref[:40]); B.need(db, u, ON, s); own = _own(db, u, about, target)
+    s, target = _about(db, u, about, ref[:40]); B.need(db, u, ON, s); own = _own(db, u, about, target)
     return {"store": {"id": s.id, "name": s.name}, "canWrite": (own is None or own.status == "visible") and not B.role_in(db, u, s), "own": _mine(db, u, own) if own and own.status == "visible" else None}
 
 class RatingIn(BaseModel):
@@ -66,7 +66,7 @@ class RatingIn(BaseModel):
 @router.post("/shop/ratings")
 def write(b: RatingIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     from .routes_reviews import may_write, upsert
-    s, target = _event(db, u, b.about, b.id); B.need(db, u, ON, s); may_write(db, u); text = b.text.strip()
+    s, target = _about(db, u, b.about, b.id); B.need(db, u, ON, s); may_write(db, u); text = b.text.strip()
     if B.role_in(db, u, s): raise HTTPException(400, "You can't review your own store")
     if (old := _own(db, u, b.about, target)) and old.status != "visible": raise HTTPException(409, "Our team took your review down. If you think this is wrong, tell us")
     x = db.get(X, old.id) if old else None; urls = B.files(db, u, [m.url for m in b.media], 5, [m["url"] for m in x.media or []] if x else [])

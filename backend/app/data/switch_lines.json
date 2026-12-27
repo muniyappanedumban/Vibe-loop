@@ -375,7 +375,7 @@
   },
   "pinMove": {
     "name": "Movable pin",
-    "line": "After choosing a place, the map can be moved under the pin until the spot is right: for a ride, a delivery address or a place sent in a chat."
+    "line": "After choosing a place, people move the map under the pin until the spot is right: for a ride, an address or a place in a chat."
   },
   "routeStops": {
     "name": "Stops on a way",

@@ -222,6 +222,9 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         cache.clear()
         with SessionLocal() as db: who = db.get(_Mo.User, "u3").handle
         q = client.post("/admin/ads/gift", headers=admin, json={"to": who, "days": 7, "viewsADay": 1000, "places": ["feed"], "useWithinDays": 30, "reason": "gate calls"}); assert q.status_code == 202, q.text
+    client.put("/admin/integrations", headers=admin, json={"maps": {"provider": "google", "key": "k-gate"}})      # the second map costs money (vibemap): always a second person
+    client.put("/admin/connect/plugs/maps", headers=admin, json={"dailyCallQuota": 2, "callCostPaise": 100, "monthlySpendCapPaise": 100_000, "reason": "gate calls"})
+    q = client.put("/admin/vibemap/switch", headers=admin, json={"key": "mapGoogle", "on": True}); assert q.status_code == 202, q.text
     with monkeypatch.context() as mp:      # what a RAJI helper wrote down (raji_helpers): always a second person
         for k in ("rji", "rjiAdmin", "rajiHelpers"): mp.setitem(BASE["features"], k, True)
         cache.clear(); from app import models_shop as _S

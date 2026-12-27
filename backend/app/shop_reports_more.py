@@ -42,7 +42,7 @@ SERVICES = {"quick": "Quick", "standard": "Normal", "courier": "Courier", "colle
 LIFTS = L.SERVICES
 SERVICE_OF = {**{k: S.SERVICES for k in (*BY_ORDER, "store_work", "offers_used")}, "food_orders": S.SERVICES[:3], "lifts": LIFTS, "ride_bookings": LIFTS, "booked_later": (*S.SERVICES, *LIFTS), "zones": (*S.SERVICES, *LIFTS)}
 
-def on(db: Session) -> bool: return BA.live(db, FLAG)
+def on(db: Session) -> bool: return BA.live(db, "bookingReports")
 
 @dataclasses.dataclass(frozen=True)
 class Pick:

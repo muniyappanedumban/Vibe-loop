@@ -367,6 +367,7 @@
 /admin/settings-registry/{rid}/preview
 /admin/shop-brands/{bid}
 /admin/shop-brands/{bid}/{action}
+/admin/shop/agreements/{rid}/file
 /admin/shop/desk-cards/{key}
 /admin/shop/desks/{key}
 /admin/shop/desks/{key}/{rid}
