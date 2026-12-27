@@ -321,6 +321,10 @@
     "name": "Small things for drivers",
     "line": "A new job read aloud, a card with checked papers, and petrol near them."
   },
+  "shopInHush": {
+    "name": "Order in the store's chat",
+    "line": "In its Hush chat a store shows products. The buyer puts them in the cart, orders and follows the order there. Needs the shop."
+  },
   "chatThings": {
     "name": "Something of mine in a chat",
     "line": "People send a booking, order, parcel, ride, ticket, event or a store's offer as a card. No codes, prices or home addresses are on it."

@@ -2061,6 +2061,7 @@ from . import lift_chat as _lift_chat  # noqa: F401  the one chat of a lift, its
 from . import loop_passport as _loop_passport; app.include_router(_loop_passport.router)  # LoopVib Passport: profile, store, rides and parcels (loopPassport, OFF)
 from . import shop_fee_papers as _shop_fee_papers; app.include_router(_shop_fee_papers.router)  # LoopVib's monthly tax invoice to a store (shop, OFF; only with GST and its numbers on)
 from . import shop_chat as _shop_chat  # noqa: F401  the chat of a shop order: its steps and the bill (shopOrderChat, OFF)
+from . import shop_hush as _shop_hush; app.include_router(_shop_hush.router)  # owner 27 Dec: ordering inside a store's Hush chat, with the shop's own cart and checkout (shopInHush, OFF)
 from . import paper_log as _paper_log; app.include_router(_paper_log.router)  # every decision about a paper, kept for good
 from . import pay_upi as _pay_upi; app.include_router(_pay_upi.router)  # pay with the person's own UPI app (upiIntent, OFF)
 from . import profile_post_more as _ppm; app.include_router(_ppm.router)  # vl5: profile + posting ideas from vl7 preview, all OFF

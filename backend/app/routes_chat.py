@@ -126,6 +126,8 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
         from .routes_learn_route_more import ref_now; return ref_now(db, r, me)      # R186: a place taken off, or not for this reader
     if isinstance(r, dict) and r.get("type") == "thing":
         from .chat_things import ref_now as thing; return thing(db, r, m.sender, me)      # made anew for each reader: how it stands now, or nothing
+    if isinstance(r, dict) and r.get("type") == "shop":
+        from .shop_hush import ref_now as shop; return shop(db, r, m, me)      # shopInHush: products and an order in a store's chat, as they stand now
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -240,6 +242,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
             "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), **__import__("app.more_chat", fromlist=["private_json"]).private_json(c, me.id), **__import__("app.secret_chat", fromlist=["secret_json"]).secret_json(c, me.id), **__import__("app.engine_chat", fromlist=["vanish_json"]).vanish_json(c, me.id), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
             **_group_limits(db, c, me), **({"kind": k} if c.group and (k := ((c.state or {}).get("_g") or {}).get("kind")) and __import__("app.group_kinds", fromlist=["on"]).on(db, me) else {}), **(__import__("app.shop_chat", fromlist=["facts"]).facts(c, me.id) if c.group and str(c.id).startswith("cvs_") else {}),      # the chat of a shop order
+            **(__import__("app.shop_hush", fromlist=["facts"]).facts(db, c, me) if not c.group and "_shop" in (c.state or {}) else {}),
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
 
 def _group_limits(db: Session, c: M.Conv, me: M.User) -> dict:

@@ -213,6 +213,13 @@
     "place": "The shop",
     "status": "development"
   },
+  "shopInHush": {
+    "name": "Order in the store's chat",
+    "purpose": "In the Hush chat with a store the buyer sees its products, puts them in the cart, orders with the usual checkout and follows the order on one card whose steps move. RAJI answers questions about the order. Nothing in groups or sealed chats",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
   "chatThings": {
     "name": "Something of mine in a chat",
     "purpose": "A person sends a booking, a shop order, a parcel, a ride, a ticket, an event or an offer of their store as a card in a chat. The card shows how it stands now",

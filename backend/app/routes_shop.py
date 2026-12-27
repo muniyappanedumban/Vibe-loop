@@ -127,7 +127,7 @@ def chat(sid: str, b: ChatIn, u: M.User = Depends(write_limit("message")), db: S
     if not bought: B.need(db, u)
     if not s or (s.state not in ("open", "paused") and not bought) or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
     if s.owner_id == u.id: raise HTTPException(400, "This is your own store")
-    c = open_dm(db, u, db.get(M.User, s.owner_id)); db.commit(); return {"convId": c.id, "about": b.about}
+    c = open_dm(db, u, db.get(M.User, s.owner_id)); __import__("app.shop_hush", fromlist=["mark"]).mark(db, c, u, s); db.commit(); return {"convId": c.id, "about": b.about}
 
 @router.get("/shop/products/{pid}")
 def product(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
