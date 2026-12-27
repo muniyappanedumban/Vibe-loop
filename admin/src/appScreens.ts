@@ -23,7 +23,7 @@ export const APP_SCREENS: string[] = [
   'CreatorPollsBoard', 'CreatorPollsOf', 'CreatorProfile', 'CreatorRewards', 'CreatorSales', 'CreatorTeam', 'CreatorTools', 'LinkGone', 'TripStory', 'TrustedContacts', 'VouchAsk', 'GlowNearby', 'SendFeedback', 'StudioExtras',
   'CuriousCorner', 'CuriousQuestion', 'DailyDigest', 'DailyDoodlePrompt', 'DailySpark', 'DataUse', 'DeactivateAccount', 'DecisionDice',
   'DeleteAccount', 'DeletedPosts', 'DesiVibes', 'DesignMaker', 'DeviceApprovals', 'DeviceCode', 'Devices', 'DiscoveryReset', 'Downloads',
-  'Drafts', 'DriveAlerts', 'DriverCard', 'DriverDay', 'DriverJob', 'DriverJoin', 'DriverSafety', 'DriverStars', 'DriverWork', 'DropLabels', 'DropSeries',
+  'Drafts', 'DriveAlerts', 'DriverCard', 'DriverDay', 'DriverJob', 'DriverJoin', 'DriverSafety', 'DriverStars', 'DriverTown', 'DriverWork', 'DropLabels', 'DropSeries',
   'DropTools', 'DualCamera', 'Duet', 'DuetSettings', 'DuoFeed', 'EarnTools', 'Earnings', 'EchoChain', 'EditPost', 'EditProfile', 'Editor',
   'ElderMode', 'Emergency', 'EmergencyCard', 'EmergencyInfo', 'Emoji', 'EmployerJobs', 'Engines', 'EventCountdowns', 'EventPlan', 'ExpenseCards',
   'Explore', 'FaceTints', 'Fame', 'FamilyAlert', 'FamilyPeople', 'FanMissions', 'FanReact', 'FeatureTour', 'Features', 'FeedPrefs',

@@ -2018,6 +2018,7 @@ from . import shop_cooking as _shop_cooking; app.include_router(_shop_cooking.ro
 from . import shop_finding as _shop_finding; app.include_router(_shop_finding.router)  # finding food: cuisines, veg, open now, collect near me (shopFoodFind, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_book_more as _shop_book_more, shop_tables as _shop_tables, shop_wait as _shop_wait; [app.include_router(x.router) for x in (_shop_book_more, _shop_tables, _shop_wait)]  # owner 27 Dec: tables, waiting list, rules and fee of a booking (tablePlan, tableWait, bookRules, bookFee, bookAgain, bookDays, all OFF)
+from . import chat_things as _chat_things; app.include_router(_chat_things.router)  # owner 27 Dec: a booking, order, ride, ticket, event or offer as a card in a chat (chatThings, OFF)
 from . import shop_arrive as _shop_arrive; app.include_router(_shop_arrive.router)  # owner 27 Dec: entrance, parking, pickup point; the way kept with a booking (arriveSpots, bookingWay, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person
@@ -2050,6 +2051,7 @@ from . import city_jobs as _city_jobs; app.include_router(_city_jobs.router)  # 
 from . import city_rides as _city_rides; app.include_router(_city_rides.router)  # planned rides: new time, rounds, weekly hours, limits (vibeloop15, OFF)
 from . import city_fare as _city_fare  # noqa: F401  # a ride's price in parts, waiting, kinds of vehicle (vibeloop15, OFF; desks only)
 from . import city_zone as _city_zone; app.include_router(_city_zone.router)  # zones that decide, closed days, one place checked (vibeloop15, OFF)
+from . import city_driver as _city_driver; app.include_router(_city_driver.router)  # pages for drivers: my town and fares, no cash jobs (vibeloop15, OFF)
 from . import lift_rides as _lift_rides; app.include_router(_lift_rides.router)  # busy hours, hour packages, stops, book for someone (vibeloop6, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
 from . import lift_times as _lift_times  # noqa: F401  when the driver comes, the start and the arrival, and which codes are asked (liftTimes OFF)

@@ -18,7 +18,7 @@ import { useStyles } from '../../theme/useStyles';
 import { SwipeToAnswer } from '../../components/SwipeToAnswer';
 import { useMotion } from '../../lib/motion';
 import { SwipeReveal } from '../../components/SwipeReveal';
-import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind, callWords } from '../callList';
+import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind, callWords, withGroups } from '../callList';
 import { Ev, useLeave, Leaving } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { t as $t, useSwitch } from '../../lib/config';
@@ -434,7 +434,9 @@ export function CallLog({ navigation }: any) {
   };
   useEffect(() => { load(more ? kind : 'all'); return () => { turn.current++; }; }, [kind, more]);
   const hub = useCallsHub(), plans = usePlans() && hub; const [planned, setPlanned] = useState(false); const soonOnly = plans && planned;      // the Calls page of 15 Dec (callsHub, OFF)
-  const rows = all && shownCalls(vault, all, convs);
+  const groupsOn = useConfig(s => (s.cfg.features as any).groupCallLog === true); const [groups, setGroups] = useState<any[]>([]);      // group calls between them (OFF)
+  useEffect(() => { let here = true; if (groupsOn && online()) call<{ calls: any[] }>('GET', '/calls/group/mine').then(r => { if (here) setGroups(r.calls); }).catch(() => {}); return () => { here = false; }; }, [groupsOn]);
+  const rows = all && shownCalls(vault, groupsOn ? withGroups(all, groups, more ? kind : 'all', end || !more) : all, convs);
   const plus = <CIconBtn size={44} name="plus" label={$t("app.chat.screens.Parity.new_call", "New call")} onPress={() => setFresh(!fresh)} />;
   const names: Record<CallKind, string> = { all: $t("app.chat.screens.Parity.calls_all", "All"), missed: $t("app.chat.screens.Parity.calls_missed", "Missed"), in: $t("app.chat.screens.Parity.calls_in", "Incoming"), out: $t("app.chat.screens.Parity.calls_out", "Outgoing") };
   return (
@@ -453,11 +455,11 @@ export function CallLog({ navigation }: any) {
       {soonOnly ? <PlannedCalls navigation={navigation} /> : null}
       {err ? <CNotReady what={$t('app.chat.screens.Parity.log_failed', 'Your calls could not be loaded')} why={err} /> : null}
       {err ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
-      {!soonOnly && rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
+      {!soonOnly && rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => r.group ? navigation.navigate('GroupCall', { convId: r.convId, media: r.media, title: r.title }) : navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
         const tint = missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: vsp(6), paddingVertical: vsp(2), overflow: 'hidden', fontWeight: '800', fontSize: vfs(11) }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : null;   // one renderer for the missed tint, with or without the call-back button
-        const kindIcon = r.media === 'video' ? 'video' : 'phone', face = loopWorn() && !!r.peer;      // LoopVib look: the person's face leads, as in the chat list
-        const row = <CRow icon={face ? undefined : kindIcon} lead={face ? <View style={{ height: LOOP_ROW.minHeight - 16, justifyContent: 'center' }}><CAvatar name={r.peer.name ?? '?'} h={r.peer.hue ?? 180} size={LOOP_ROW.face} uri={r.peer.avatar} /></View> : undefined} title={r.peer?.name ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${callWords(r, $t)} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : face ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<ChatIcon name={kindIcon} size={20} color={CC.inkSoft} /></View> : tint ?? undefined} />;
-        return swipeOn && r.peer ? <SwipeReveal key={r.id} animate={swipeMo} label={$t("app.chat.screens.Parity.call_back", "Call back")} color={CC.teal} onAction={back}>{row}</SwipeReveal> : <React.Fragment key={r.id}>{row}</React.Fragment>; })}</Ev> : null}
+        const kindIcon = r.media === 'video' ? 'video' : 'phone', face = loopWorn() && !!(r.peer || r.group), who = r.group ? r.title : r.peer?.name;      // LoopVib look: the person's face leads, as in the chat list
+        const row = <CRow icon={face ? undefined : kindIcon} lead={face ? <View style={{ height: LOOP_ROW.minHeight - 16, justifyContent: 'center' }}><CAvatar name={who ?? '?'} h={r.peer?.hue ?? 180} size={LOOP_ROW.face} uri={r.peer?.avatar} /></View> : undefined} title={who ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${r.group ? `${$t('app.chat.screens.Parity.group_call', 'Group call')} · ` : ''}${callWords(r, $t)} · ${when(r.startedAt)}`} onPress={back} right={hub && who ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={who} media={r.media} onPress={back} /></View> : face ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<ChatIcon name={kindIcon} size={20} color={CC.inkSoft} /></View> : tint ?? undefined} />;
+        return swipeOn && who ? <SwipeReveal key={r.id} animate={swipeMo} label={$t("app.chat.screens.Parity.call_back", "Call back")} color={CC.teal} onAction={back}>{row}</SwipeReveal> : <React.Fragment key={r.id}>{row}</React.Fragment>; })}</Ev> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <EmptyArt k="both.r132_screen_calls_empty_art" icon="clock" /> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? simple ? $t("app.chat.screens.Parity.calls_none_simple", "No calls yet. Tap + to call someone.") : $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
       {more && all && !end && !err && !soonOnly ? <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.screens.Parity.calls_older", "Show older calls")} style={{ marginTop: 12 }} onPress={() => load(kind, all[all.length - 1]?.id)} /> : null}

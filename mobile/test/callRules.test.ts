@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { inOneCall, mustHangUp, notHeard, onAnswer, onOffer, otherConnection, refused, takeCall } from '../src/lib/callRules';
+import { closesMine, inOneCall, mustHangUp, notHeard, onAnswer, onOffer, otherConnection, refused, takeCall } from '../src/lib/callRules';
 import { textsWaiting, waitsForEarlier } from '../src/lib/outOrder';
 test('an answer connects the caller, stops my other phone from ringing and leaves the phone that answered alone', () => {
   assert.equal(onAnswer(true, 'ringing', false), 'connect'); assert.equal(onAnswer(false, 'incoming', false), 'elsewhere');
@@ -28,4 +28,7 @@ test('group call: a new connection on the other side is told apart, and nobody w
   const o = (n: string, v = 2) => `v=0\r\no=- ${n} ${v} IN IP4 127.0.0.1\r\ns=-\r\n`;
   assert.equal(otherConnection(o('11'), o('12')), true); assert.equal(otherConnection(o('11'), o('11', 3)), false); assert.equal(otherConnection(undefined, o('12')), false);
   assert.equal(notHeard(false, 'connected'), false); assert.equal(notHeard(false, 'failed'), true); assert.equal(notHeard(true, 'new'), false);
+});
+test('the end of an older call in the group does not end the one I am just starting', () => {
+  assert.equal(closesMine(null, 'old'), false); assert.equal(closesMine('new', 'old'), false); assert.equal(closesMine('new', 'new'), true); assert.equal(closesMine(null, undefined), false);
 });

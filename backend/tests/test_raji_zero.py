@@ -181,8 +181,9 @@ def test_hello_is_greeted_and_a_general_question_never_gets_a_help_page(client, 
         r = client.post("/raji/ask", headers=riya, json={"text": t}).json(); assert r["kind"] == "hello" and r["say"].startswith("Hello, I'm RAJI"), (t, r)
     r = client.post("/raji/ask", headers=riya, json={"text": "what is the capital of India?"}).json()
     assert r["kind"] == "unknown" and r["say"] == "I don't know." and seen == []          # no model here: an honest "I don't know", not an unrelated page
-    r = client.post("/raji/ask", headers=riya, json={"text": "how do I change my password?"}).json()
-    assert r["kind"] == "app" and seen == ["how do I change my password?"]
+    r = client.post("/raji/ask", headers=riya, json={"text": "how do I block somebody?"}).json()
+    assert r["kind"] == "app" and seen == ["how do I block somebody?"]
+    assert client.post("/raji/ask", headers=riya, json={"text": "how do I change my password?"}).json()["open"] == "Settings" and len(seen) == 1      # the app's own steps, no page needed
 
 
 def test_ev_charging_and_emergency_answers_are_plain_and_honest(client, riya, admin, raji, on):
@@ -261,3 +262,12 @@ def test_looking_whether_raji_is_on_uses_up_no_questions(client, riya, raji, mon
     monkeypatch.setitem(RL.WRITE_LIMITS, "assistant", (2, 600, 3600))
     assert {client.get("/raji/status", headers=riya).status_code for _ in range(6)} == {200}
     assert ask(client, riya, "Who made LoopVib?").status_code == 200
+
+
+def test_the_first_things_people_ask(client, riya, raji):
+    from app.raji_basics import how_to
+    for q, route in (("How do I post a video?", "Create"), ("how to upload a photo on glow", "Create"), ("How can I add a story", "Create"), ("How do I change my password?", "Settings"), ("how do I sign out", "SettingsHub"),
+                     ("How do I edit my profile", "EditProfile")): assert how_to(q)["open"] == route, q
+    for q in ("How do I post a video with two people side by side?", "how do I add money", "post a video", "how do I share a photo in a chat"): assert how_to(q) is None, q      # another question: not these
+    say = lambda t: client.post("/raji/ask", headers=riya, json={"text": t}).json()
+    assert say("open my profile")["open"] == "Profile"; r = say("How do I post a video?"); assert r["kind"] == "part" and r["open"] == "Create" and "Share" in r["say"]

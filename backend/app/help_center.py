@@ -167,19 +167,27 @@ def _cards(db: Session, arts: list[dict]) -> list[dict]:
 C = dict(module=Query(None, pattern="^(glow|hush)$"), platform=Query(None, max_length=10), mode=Query(None, max_length=14), lang=Query(None, max_length=8),
          state=Query(None, max_length=4), district=Query(None, max_length=60), appVersion=Query(None, max_length=20))
 
+FILLER = frozenset("a an and are be can could do does for from have how i in is it me my need of on or our please should that the this to want was we what when where which who why will with would you your loopvib app".split())
+
+def ranked(articles: list[dict], q: str, share: float = 0) -> list[dict]:
+    """Best first. An English word counts from the start of a word ("pass" finds "password", "i" finds nothing inside "this"); small words count only when there is nothing else.
+    `share`: how much of the question a page must have, for an answer and not a list to look through."""
+    words = _norm(q).split(); words = [w for w in dict.fromkeys(words) if w not in FILLER] or words
+    has = lambda w, t: bool(re.search(r"\b" + re.escape(w), t)) if w.isascii() else w in t
+    hits = []
+    for a in articles:
+        title, rest = a["title"].lower(), " ".join([a.get("summary", ""), a.get("body", ""), *[f"{i.get('q', '')} {i.get('a', '')}" for i in (a.get("items") or [])]]).lower()
+        t, r = [w for w in words if has(w, title)], [w for w in words if has(w, rest)]
+        if (t or r) and len({*t, *r}) >= share * len(words): hits.append((3 * len(t) + len(r), a))
+    hits.sort(key=lambda x: (-x[0], x[1]["title"])); return [a for _, a in hits]
+
 @router.get("/support/help/search", dependencies=[Depends(_ip_limit("help_search"))])
 def search(q: str = Query(..., min_length=2, max_length=80), module: str | None = C["module"], platform: str | None = C["platform"], mode: str | None = C["mode"],
            lang: str | None = C["lang"], state: str | None = C["state"], district: str | None = C["district"], appVersion: str | None = C["appVersion"], db: Session = Depends(get_db)):
-    words = _norm(q).split()
-    hits = []
-    for a in _articles(db, _ctx(module, platform, mode, lang, state, district, appVersion)):
-        title, rest = a["title"].lower(), " ".join([a.get("summary", ""), a.get("body", ""), *[f"{i.get('q', '')} {i.get('a', '')}" for i in (a.get("items") or [])]]).lower()
-        score = sum(3 for w in words if w in title) + sum(1 for w in words if w in rest)
-        if score: hits.append((score, a))
-    hits.sort(key=lambda x: (-x[0], x[1]["title"]))
+    hits = ranked(_articles(db, _ctx(module, platform, mode, lang, state, district, appVersion)), q)
     if not hits: record_miss(db, q)
     db.commit()
-    return {"q": q, "items": _cards(db, [a for _, a in hits[:20]]), "contactSupport": not hits}
+    return {"q": q, "items": _cards(db, hits[:20]), "contactSupport": not hits}
 
 @router.get("/support/help/popular")
 def popular(module: str | None = C["module"], platform: str | None = C["platform"], mode: str | None = C["mode"], lang: str | None = C["lang"],
