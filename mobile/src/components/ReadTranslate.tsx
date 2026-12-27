@@ -11,9 +11,9 @@ import { t as $t, useConfig, useShownLang } from '../lib/config';
 
 type Caps = { speak: boolean; voices: string[]; second?: string[]; translate: boolean };
 let caps: Caps | null = null; let pending: Promise<Caps> | null = null;
-function useCaps() {
+export function useCaps() {
   const [c, setC] = useState<Caps | null>(caps);
-  useEffect(() => { if (caps) return; pending = pending ?? call<Caps>('GET', '/speech/capabilities').then(r => (caps = r)).catch(() => (caps = { speak: false, voices: [], translate: false }));
+  useEffect(() => { if (caps) { setC(caps); return; } pending = pending ?? call<Caps>('GET', '/speech/capabilities').then(r => (caps = r)).catch(() => (caps = { speak: false, voices: [], translate: false }));
     pending.then(setC); }, []);
   return c;
 }

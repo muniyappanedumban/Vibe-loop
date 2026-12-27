@@ -20,7 +20,7 @@ let kept: ToolInfo | null | undefined; onLeave(() => { kept = undefined; });
 /** Our voices, or null where there are none. */
 export function useVoices(): ToolInfo | null | undefined {
   const on = useSwitch('studioVoice'), jobs = useSwitch('studioJobs'), [v, setV] = useState(kept);
-  useEffect(() => { if (!on || !jobs || kept !== undefined) return; let live = true; const who = scope(); call<Tools>('GET', '/studio/tools').then(r => { if (!same(who)) return; kept = r.tools.tts ?? null; if (live) setV(kept); }, () => { if (live) setV(null); }); return () => { live = false; }; }, [on, jobs]);
+  useEffect(() => { if (!on || !jobs) return; if (kept !== undefined) { setV(kept); return; } let live = true; const who = scope(); call<Tools>('GET', '/studio/tools').then(r => { if (!same(who)) return; kept = r.tools.tts ?? null; if (live) setV(kept); }, () => { if (live) setV(null); }); return () => { live = false; }; }, [on, jobs]);
   return on && jobs ? v : null;
 }
 

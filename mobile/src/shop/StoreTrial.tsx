@@ -43,7 +43,7 @@ const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'shor
 
 /** Test stores this person may use: shown above My stores, and only when there is one. */
 export function TrialRows({ navigation, only, page }: { navigation: any; only?: string; /** the only thing on its page: says that it loads and that there is none */ page?: boolean }) {
-  const on = useSwitch('storeTrial'), l = useLoad(on ? () => keep.trials() : null, [on]); const items = (l.v?.items ?? []).filter(x => !only || x.id === only); if (on && page && !items.length) return l.v && !l.err ? <EmptyNote icon="shop" text={$t(K + 'tr_none', 'You have no test store right now.')} /> : <Wait v={l.v} err={l.err} load={l.load} />; if (!on || !items.length) return null;
+  const on = useSwitch('storeTrial'), l = useLoad(on ? () => keep.trials() : null, [on]); const items = (l.v?.items ?? []).filter(x => !only || x.id === only); if (on && page && !items.length) return l.v && !l.err ? <EmptyNote icon="shop" text={$t(K + 'tr_no_store', 'You have no test store right now.')} /> : <Wait v={l.v} err={l.err} load={l.load} />; if (!on || !items.length) return null;
   return <Card style={{ marginBottom: S.md }}>{items.map(x => <Row key={x.id} icon="shop" title={$t(K + 'tr_door', 'Test {name}').replace('{name}', x.name)} sub={$t(K + 'tr_until', 'Test orders only, no money. Until {d}').replace('{d}', when(x.until))} onPress={() => navigation.navigate('ShopTrial', { id: x.id })} />)}</Card>;
 }
 
