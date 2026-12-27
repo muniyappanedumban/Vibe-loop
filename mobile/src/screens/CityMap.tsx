@@ -179,7 +179,7 @@ export function CityMap({ route, navigation }: any) {
       </View> : null}
       {/* owner fault seen at 360 wide (14 Dec): the groups and the filter each took many rows and pushed the map off the screen. One row each, swiped sideways; the notes sit under the map. */}
       {groups.length && !off ? <View style={{ marginBottom: S.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.CityMap.near_me", "Near me")}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flexGrow: 1, flexShrink: 1 }]}>{$t("app.screens.CityMap.near_me", "Near me")}</Text>
           {guides && side === 'glow' ? <Btn small kind="ghost" icon="user" title={$t("app.screens.CityMap.guide", "Guides here")} onPress={() => navigation.navigate('HomeServices', { kind: 'city', lat: mid.lat, lng: mid.lng })} /> : null}
           {info.near?.length && !look ? <Btn small kind="ghost" icon="pin" disabled={locating} title={locating ? $t("app.screens.CityMap.finding", "Finding…") : $t("app.screens.CityMap.my_place", "Go to my place")} onPress={toMe} /> : null}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: vsp(8) }}>
