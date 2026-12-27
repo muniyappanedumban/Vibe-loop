@@ -63,6 +63,8 @@ MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSen
 PARTS |= {"travelCity3d": "Cities in 3D on the map (owner 16 Dec; old phones keep the flat map)", "travelMapVideo": "Map videos in Story maker: a short flight over a 3D place with your own words (owner 16 Dec)"}
 for _k in ("travelCity3d", "travelMapVideo"): BASE["features"].setdefault(_k, False)
 # 27 Dec 2026 (owner, via vibeloop1): with no map background set, the phone draws its own ground instead of an empty box. OFF; per person through the switch.
+BASE["features"].setdefault("mapClusters", False); PARTS["mapClusters"] = "VibeMap pins in groups: with many pins close together the phone shows one round pin with the count; a tap looks closer"
+BASE["features"].setdefault("mapSavedFilters", False); PARTS["mapSavedFilters"] = "VibeMap saved filters: a filter choice kept on the phone under its own words, per group of places; nothing is sent"
 BASE["features"].setdefault("mapGround", False); PARTS["mapGround"] = "VibeMap ground in the app: when no map background is set, the phone draws its own ground (land, a grid that follows the zoom) under the places instead of an empty box"
 PARTS["travelGo"] = "Ways to go: car, bus, train or flight between two places, with the nearest station and the official site (owner 16 Dec; no key, nothing live)"
 MAP_KEYS = (*MAP_KEYS, "travelCity3d", "travelMapVideo", "travelParking")

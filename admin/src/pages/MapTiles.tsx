@@ -26,6 +26,8 @@ export function MapTilesCard() {
   const put = async (v: TileCfg, done: string) => { setBusy(true); setMsg(null); try { await api('/admin/kv/settings/mapTiles', { method: 'PUT', body: v }); r.reload(); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const why = tileUrlError(url); const dirty = url.trim() !== (saved.url ?? '') || credit.trim() !== (saved.credit ?? '');
   return <Card title="Map background">
+    <p style={{ margin: '4px 0 6px' }}><SwitchHere k={'mapClusters'} /> <small style={{ opacity: 0.7 }}>VibeMap pins in groups: many pins close together become one round pin with the count; a tap looks closer.</small></p>
+    <p style={{ margin: '4px 0 6px' }}><SwitchHere k={'mapSavedFilters'} /> <small style={{ opacity: 0.7 }}>VibeMap saved filters: a filter choice kept on the phone under its own words, one tap to use again.</small></p>
     <p style={{ margin: '4px 0 10px' }}><SwitchHere k={'mapGround'} /> <small style={{ opacity: 0.7 }}>VibeMap ground in the app: with no background set, the phone draws its own ground (land and a grid that follows the zoom) under the places instead of an empty box. Per person through the switch.</small></p>
     <p className="muted small">Shows roads and borders behind the Admin Panel's maps. Use the tile address your map provider gives you, and the credit line their terms ask for. While this is off, the maps show a plain grid with city names.</p>
     <div className="frow"><div className="grow"><b>Show the map background</b><small>Needs a saved address first.</small></div>

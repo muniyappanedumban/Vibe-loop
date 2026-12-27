@@ -6644,5 +6644,7 @@
   "mapGround": {"name": "VibeMap ground in the app", "line": "With no map background set, the phone draws its own ground (land and a zoom grid) under the places, never an empty box."},
   "studioCutSounds": {"name": "Sound on every cut", "line": "A short own sound (pop, whoosh or ding) at every cut of a Studio film, made by the engine, no file needed."},
   "studioEndCard": {"name": "Closing card", "line": "A three-second card at the end of a Studio film: the person's name, one line of their own and the LoopVib mark."},
-  "studioAllShapes": {"name": "All shapes at once", "line": "One Studio film made in the other shapes too (tall, feed, square, wide) in one go, one film for each shape."}
+  "studioAllShapes": {"name": "All shapes at once", "line": "One Studio film made in the other shapes too (tall, feed, square, wide) in one go, one film for each shape."},
+  "mapClusters": {"name": "VibeMap pins in groups", "line": "With many places close together, the map shows one round pin with the count; a tap on it looks closer. Nothing is sent."},
+  "mapSavedFilters": {"name": "VibeMap saved filters", "line": "A filter choice on the map can be kept on the phone under its own words and used again with one tap. Nothing is sent."}
 }
