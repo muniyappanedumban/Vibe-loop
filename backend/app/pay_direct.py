@@ -208,8 +208,9 @@ def picture(link: str) -> str:
 _AT = cast(M.KV.value["at"].as_string(), BigInteger)      # the database sorts and filters before it cuts a list off
 
 @router.get("/admin/money/utr-checks")
-def checks(state: str = "waiting", limit: int = Query(500, ge=1, le=500), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+def checks(state: str = "waiting", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db), limit: int = Query(500, ge=1, le=500)):      # limit last: other modules call this with (state, staff, db)
     """items: at most `limit` of them (the oldest first while still to do, else the newest first). total: how many there are in all, so a count never reads the whole list and a cut list says so."""
+    if not isinstance(limit, int): limit = 500      # called as a plain function (rji_pay_help): the Query default is not a number
     w = [M.KV.ns == NS, M.KV.value["state"].as_string() == state]; q = select(M.KV).where(*w); c = select(func.count()).select_from(M.KV).where(*w)
     if state == "refused":      # what was paid or cancelled since is finished
         q = q.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status.in_(OPEN)); c = c.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status.in_(OPEN))
