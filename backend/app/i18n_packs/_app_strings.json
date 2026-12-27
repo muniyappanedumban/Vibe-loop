@@ -30112,5 +30112,7 @@
   "app.components.MagicPick.teagarden": "Tea garden",
   "app.components.MagicPick.backwater": "Backwaters",
   "app.components.MagicPick.desertfort": "Desert fort",
-  "app.components.MagicPick.citynight": "City at night"
+  "app.components.MagicPick.citynight": "City at night",
+  "app.chat.screens.Parity.open_settings_camera": "Open phone settings",
+  "app.chat.screens.Parity.camera_in_settings": "The camera was refused for LoopVib. You can allow it in the phone’s settings."
 }
