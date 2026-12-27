@@ -26,11 +26,17 @@ def _on(db: Session, u: M.User) -> bool:
 
 def _cut(t) -> str: return str(t or "").strip()[:120]
 
+def _door(db: Session, me: M.User, s: S.ShopStore) -> str | None:
+    """The store's id for a reader who could open its page anyway (GET /shop/stores/{id}); nobody else gets a door that leads nowhere."""
+    return s.id if s.state == "open" and B.on(db, me) and not B.seller_gone(db, me, s) else None
+
 # ---- each kind: the card of one thing of `u`, or None. Read by its owner's rights; `me` is who looks at it.
 def booking(db: Session, u: M.User, i: str, me: M.User) -> dict | None:
     r = db.get(S.ShopBooking, i); s = db.get(S.ShopStore, r.store_id) if r and r.user_id == u.id else None
     if not s or not B.on(db, u, "shopBookings", s): return None
-    return {"title": _cut(r.what), "line": _cut(s.name), "at": r.from_at, "people": r.people, "state": r.state, "store": s.id if s.state == "open" else None}
+    c = {"title": _cut(r.what), "at": r.from_at, "people": r.people, "state": r.state}
+    if (r.data or {}).get("home"): return {**c, "line": "", "store": None, **({"home": True} if me.id == u.id else {})}      # a helper who comes to a home: a person, so not named to others
+    return {**c, "line": _cut(s.name), "store": _door(db, me, s)}
 
 def order(db: Session, u: M.User, i: str, me: M.User) -> dict | None:
     o = db.get(S.ShopOrder, i)
@@ -65,7 +71,8 @@ def offer(db: Session, u: M.User, i: str, me: M.User) -> dict | None:
     x = db.get(S.ShopOffer, i); s = db.get(S.ShopStore, x.store_id) if x and x.store_id else None; now = M.now_ms()
     if not s or s.owner_id != u.id or s.state != "open" or not B.on(db, u, "shopOffers", s): return None
     if x.state != "live" or x.from_at > now or (x.until_at and x.until_at <= now): return None
-    return {"title": _cut(x.name), "line": _cut(s.name), "text": _cut(x.text), "until": x.until_at, "store": s.id}
+    if B.seller_gone(db, me, s): return None
+    return {"title": _cut(x.name), "line": _cut(s.name), "text": _cut(x.text), "until": x.until_at, "store": _door(db, me, s)}
 
 def parcel(db: Session, u: M.User, i: str, me: M.User) -> dict | None:
     """name is the way it goes (a courier, a LoopVib driver), never a person. What is inside, the number and the price stay out."""
@@ -96,14 +103,16 @@ def things(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(404, "Not available")
     return {"items": [{"kind": k, "id": f"{k}:{i}", **c} for k, i in mine(db, u) if (c := KINDS[k](db, u, i, u))]}
 
-def ref_to_share(db: Session, u: M.User, i: str) -> dict:
+def ref_to_share(db: Session, u: M.User, i: str, c: M.Conv) -> dict:
     if not _on(db, u): raise HTTPException(403, "Sending this to chats is turned off")
+    if ((c.state or {}).get("_g") or {}).get("sealedAt"): raise HTTPException(409, "Cards aren't available in Sealed chats")      # a card is made by the server, so it can't be sealed
     k, _, x = i.partition(":")
     if k not in KINDS or not KINDS[k](db, u, x, u): raise HTTPException(404, "Not found")
     return {"type": "thing", "kind": k, "id": x, "by": u.id}
 
 def ref_now(db: Session, r: dict, sender: str, me: M.User) -> dict:
     """The card as it stands now, for this reader."""
+    from .leaving import gone_for
     head = {"type": "thing", "kind": r.get("kind"), "hue": 210}; by = db.get(M.User, str(r.get("by") or "")); f = KINDS.get(str(r.get("kind")))
-    c = f(db, by, str(r.get("id") or ""), me) if f and by and by.id == sender and _on(db, by) else None
+    c = f(db, by, str(r.get("id") or ""), me) if f and by and by.id == sender and not gone_for(me, by) and _on(db, by) else None
     return {**head, **GONE} if not c else {**head, **c, **({"id": r["id"], "mine": True} if by.id == me.id else {})}
