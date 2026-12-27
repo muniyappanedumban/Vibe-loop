@@ -30,6 +30,11 @@ def test_my_town_says_what_is_open_and_why_not(pages, monkeypatch):
     with SessionLocal() as db: kv_put(db, "lift", "area", {}); db.commit()
     assert set(work(x).values()) == {"Not open in your place yet"} and town(x)["fares"] == []
     monkeypatch.setattr(CZ, "place_of", lambda db, t: None); t = town(x); assert t["work"] == t["fares"] == []
+def test_without_places_nobody_goes_on_duty(pages, monkeypatch):
+    x = pages; monkeypatch.setattr(CD.D, "_places", lambda db, u: True); assert town(x)["duty"] is True
+    monkeypatch.setattr(CD.D, "_places", lambda db, u: False); assert town(x)["duty"] is False and work(x)["bike"] is True
+    monkeypatch.setattr(CD.SA, "live", lambda *a, **k: True); monkeypatch.setattr(CD.SA, "open_at", lambda *a, **k: True)
+    with SessionLocal() as db: u = db.scalars(CD.select(M.User).limit(1)).first(); assert "no job can come" in CD._shut(db, u, "quick", dict(SALEM))
 def test_a_fare_line_by_line(pages):
     x = pages; f = town(x)["fares"][0]; assert (f["service"], f["start"], f["least"], f["most"], f["minute"], f["floor"], f["night"], f["days"]) == ("bike", 1000, 200, 1000, 0, 0, None, [])
     with SessionLocal() as db: kv_put(db, "lift", CF.KEY, {"TN": {"bike": [{"from": 0, "minute": 50, "floor": 3000, "night": {"pct": 10, "hours": ["22:00", "05:00"]}, "days": [{"day": "2020-01-01", "name": "Gone", "pct": 5}, {"day": "2099-01-14", "name": "Pongal", "pct": 5}]}]}}); db.commit()
