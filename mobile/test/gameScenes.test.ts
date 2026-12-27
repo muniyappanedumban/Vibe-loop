@@ -35,6 +35,6 @@ test('a pawn walks square by square, stands in the middle when done, and shares 
   for (let up = 0; up <= 4; up++) assert.equal(openCowries(throwValue(up)), up);
 });
 test('the pictures are drawn in code, move as transforms, and stand still with Reduce Motion', () => {
-  for (const f of ['components/SkillScene.tsx', 'components/RaceBoard.tsx']) { const s = src(f); assert.doesNotMatch(s, /require\(|<Image|https?:|\.png|\.svg'/, f); assert.match(s, /useNativeDriver: Platform\.OS !== 'web'/, f); assert.match(s, /if \([^)]*still/, f); }
-  const g = src('screens/Games5c.tsx'); assert.match(g, /<SkillScene [^\n]*still=\{rm\}/); assert.match(g, /<RaceBoard [^\n]*still=\{rm\}/); assert.doesNotMatch(g, /'home'/);
+  for (const f of ['components/SkillScene.tsx', 'components/RaceBoard.tsx']) { const s = src(f); assert.doesNotMatch(s, /require\(|<Image|https?:|\.png|\.svg'/, f); assert.match(s, /useNativeDriver: Platform\.OS !== 'web'/, f); assert.match(s, /still = useReduceMotion\(\)/, f); assert.match(s, /if \([^)]*still/, f); }
+  const g = src('screens/Games5c.tsx'); assert.match(g, /<SkillScene /); assert.match(g, /<RaceBoard /); assert.doesNotMatch(g, /'home'/);
 });

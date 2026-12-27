@@ -42,7 +42,7 @@ function SkillGame({ id }: { id: SkillId }) {
   const said = shot ? (good ? $t('app.screens.Games5c.good', 'Well done.') : $t('app.screens.Games5c.missed', 'Missed this time.')) : '';
   return <Screen><View testID={`game-${id}`}><Header title={def.name} sub={s.over ? `Done · ${s.score.map((x, i) => `P${i + 1} ${x}`).join(' · ')}` : `Round ${s.round + 1} of ${s.rounds}${players > 1 ? ` · Player ${s.turn + 1}` : ''} · ${s.score.join(' – ')}`} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{[1, 2, 3, 4].map(n => <Btn key={n} small kind={players === n ? 'prism' : 'ghost'} title={n === 1 ? 'Solo' : `${n} players`} onPress={() => { setPlayers(n); start(n); }} />)}</View>
-    <SkillScene id={id} shot={shot} width={Math.min(width - 32, 420)} still={rm} label={`${def.name}. ${said}`} />
+    <SkillScene id={id} shot={shot} width={Math.min(width - 32, 420)} label={`${def.name}. ${said}`} />
     <Text accessibilityLiveRegion="polite" style={[T.small, { textAlign: 'center', marginTop: S.sm, minHeight: 20 }]}>{said}</Text>
     <View testID={`game-${id}-board`} style={{ height: 56, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, marginVertical: S.sm, overflow: 'hidden' }}>
       <View style={{ position: 'absolute', left: `${a}%`, width: `${b - a}%`, top: 0, bottom: 0, backgroundColor: noGreen('#30A46C') + '44' }} />
@@ -58,17 +58,17 @@ export const GameFiveStones = () => <SkillGame id="fivestones" />; export const 
 export const GameCarromTarget = () => <SkillGame id="carromtarget" />; export const GamePocketCarrom = () => <SkillGame id="pocketcarrom" />; export const GameBoat = () => <SkillGame id="paperboat" />;
 
 function RaceGame({ id }: { id: RaceId }) {
-  const on = useAllowed(id); const [r, setR] = useState(() => raceNew(id, 2)); const [thr, setThr] = useState<number | null>(null); const rm = useReduceMotion(); const { width } = useWindowDimensions();
+  const on = useAllowed(id); const [r, setR] = useState(() => raceNew(id, 2)); const [thr, setThr] = useState<number | null>(null); const { width } = useWindowDimensions();
   if (!on) return <Off title={RACE[id].name} id={id} />;
   const len = RACE[id].len; const move = (k: number) => { if (thr == null || r.winner != null) return; setR(raceMove(r, k, thr)); setThr(null); };
   return <Screen><View testID={`game-${id}`}><Header title={RACE[id].name} sub={r.winner != null ? `Player ${r.winner + 1} wins` : `Player ${r.turn + 1}${thr != null ? ` threw ${thr}` : ' to throw'}`} />
-    <RaceBoard r={r} colors={PC} width={Math.min(width - 32, 420)} still={rm} canMove={thr != null && r.winner == null} onPawn={move} label={RACE[id].name} />
+    <RaceBoard r={r} colors={PC} width={Math.min(width - 32, 420)} canMove={thr != null && r.winner == null} onPawn={move} label={RACE[id].name} />
     {thr != null ? <View style={{ marginTop: S.sm }}><Cowries open={openCowries(thr)} /></View> : null}
     <View testID={`game-${id}-board`} style={{ gap: S.sm, marginVertical: S.md }}>
       {r.pawns.map((ps, p) => <View key={p} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Text style={{ width: 24, fontWeight: '800', color: readOn(PC[p], C.bg) }}>P{p + 1}</Text>
         {ps.map((st, k) => <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Pawn ${k + 1} of player ${p + 1}, ${st < 0 ? 'waiting outside' : st >= len ? 'finished' : `step ${st} of ${len}`}`} disabled={p !== r.turn || thr == null || r.winner != null}
           onPress={() => move(k)} style={{ flex: 1, minHeight: 48, flexDirection: 'row', gap: 4, borderRadius: 10, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: p === r.turn && thr != null ? skyTint('#FFF4D6') : C.surface }}>
-          <PawnMark c={PC[p]} size={24} id={`${id}m${p}${k}`} />{st < 0 ? null : <Text style={{ fontWeight: '700', color: C.ink }}>{st >= len ? <SkyGlyph name="check" off="✓" size={16} /> : st}</Text>}</Pressable>)}</View>)}
+          <PawnMark c={PC[p]} size={24} />{st < 0 ? null : <Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }}>{st >= len ? <SkyGlyph name="check" off="✓" size={16} /> : st}</Text>}</Pressable>)}</View>)}
     </View>
     <Text style={T.small}>{sayWith($t('app.screens.Games5c.throw_the_4_cowries_a_4_or_an_8_none_fac_x', "Throw the 4 cowries. A 4 or an 8 (none face up) lets a pawn in and gives another throw. Land exactly on {x} to finish."), len)}</Text>
     {r.winner == null && thr == null ? <Btn title={$t("app.screens.Games5c.throw_cowries", "Throw cowries")} onPress={() => setThr(throwValue([0, 1, 2, 3].filter(() => Math.random() < 0.5).length))} style={{ marginTop: S.md }} /> : null}
