@@ -6549,6 +6549,8 @@
   "bookRules": {"name": "Booking rules", "line": "How many people, how early, how late, conditions and missed visits; full times are shown as full."},
   "bookFee": {"name": "Booking fee", "line": "A booking may cost the fee set in Shop, Fees; it is paid in full before the place is kept for good."},
   "bookAgain": {"name": "Book as last time", "line": "People book a store again with the same people and hour, after they see the price and the conditions."},
+  "arriveSpots": {"name": "Entrance, parking, pickup point", "line": "A store shows on the map where to go in, park and collect. People with a booking there see it."},
+  "bookingWay": {"name": "The way kept with a booking", "line": "A person keeps how they get to a visit, and the booking says when to leave. The store does not see it."},
   "bookDays": {"name": "Booking days for the store", "line": "A store sees its bookings by day and week, and the next ones on its first page."},
   "shopPantry": {"name": "Ingredients", "line": "A store keeps its ingredients, end dates and waste. By its choice a dish turns itself off when one runs out."},
   "feeMore": {"name": "More kinds of fees", "line": "Fees by way of paying, account, minute, guest or piece, with a priority, an own name and fees that don't go together."},

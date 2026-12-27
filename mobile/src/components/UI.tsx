@@ -42,6 +42,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusVeil } from './StatusVeil';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBarRoom } from '../lib/barRoom';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTagline, Tagline } from './Tagline';
 import { moduleOfRoute } from '../lib/tourRoutes';
@@ -91,7 +92,10 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
 
 function useModuleLine(): string | null { let r: string | null = null; try { r = useRoute().name; } catch { /* outside a screen */ } return useTagline('m.' + (moduleOfRoute(r) ?? 'none')); }
 
-export function Header({ title, sub: given, right, back = true, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
+type HeaderProps = { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; back?: boolean };
+/** The page's header, and room for the live-location bar while it lies there: it covered the first lines and buttons of a page. */
+export function Header(p: HeaderProps) { const room = useBarRoom(s => s.h); return <><PageHeader {...p} />{room ? <View style={{ height: room }} /> : null}</>; }
+function PageHeader({ title, sub: given, right, back = true, onBack }: HeaderProps) {
   const nav = useNavigation<any>(); const ml = useModuleLine(); const sub = given ?? ml ?? undefined; /* 19 Dec taglines: the part's own line when the page has none (features.taglines OFF) */ const shown = useLexTitle(title); const rise = usePageMotion();
   const lone = (() => { try { const st = nav.getState?.(); return st?.type === 'stack' && !nav.canGoBack() && !/^(Main|ChatMain)$/.test(st.routes?.[st.index ?? 0]?.name ?? 'Main'); } catch { return false; } })();   // vl2 20 Dec: a page opened from a link is the first page; Back takes the person home
   const showBack = !!onBack || (back && nav.canGoBack()); const backHere = showBack || (back && lone); const goBack = onBack ?? (() => (nav.canGoBack() ? nav.goBack() : nav.reset({ index: 0, routes: [{ name: 'Main' }] })));

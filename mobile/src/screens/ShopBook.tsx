@@ -17,6 +17,8 @@ import { PaySheet, type PayOrder } from '../components/PaySheet';
 import { usePayShown } from '../lib/payShown';
 import { Count, markWord, Plan, RoomKey } from './ShopTables';
 import { floorsOf, type Drawn } from '../lib/shopTableRules';
+import { ArriveSetup, VisitWay } from '../shop/Arrive';
+import type { Visit } from '../lib/arrive';
 import { dateIn, dayOf, dayShort, daysFrom, timeOf, whenOf } from '../lib/shopBookRules';
 
 const K = 'app.screens.ShopBook.';
@@ -100,7 +102,7 @@ export function ShopBook({ navigation, route }: any) {
 }
 
 const feeState = (s: string) => ({ wait: $t(K + 'f_wait', 'To pay after the store’s yes'), due: $t(K + 'f_due', 'Not paid yet'), paid: $t(K + 'f_paid', 'Paid'), coming: $t(K + 'f_coming', 'The money back is asked for'), back: $t(K + 'f_back', 'Paid back'), none: $t(K + 'f_none', 'Not paid') } as Record<string, string>)[s] ?? '';
-type Booking = { id: string; home?: boolean; side: 'mine' | 'store'; store: { id: string; name: string; address: string }; with: string | null; what: string; service: string | null; price: number | null; at: number; people: number; state: string; why: string | null; note: string; code: string | null; moves: string[]; changeUntil: number; canChange: boolean; missedBefore?: number; table?: { no: string; floor: string; area: string }; marks?: string[]; terms?: Terms; fee?: Fee; late?: boolean };
+type Booking = { id: string; home?: boolean; side: 'mine' | 'store'; store: { id: string; name: string; address: string }; with: string | null; what: string; service: string | null; price: number | null; at: number; people: number; state: string; why: string | null; note: string; code: string | null; moves: string[]; changeUntil: number; canChange: boolean; missedBefore?: number; table?: { no: string; floor: string; area: string }; marks?: string[]; terms?: Terms; fee?: Fee; late?: boolean } & Visit;
 /** The person's bookings; with storeId, the ones of that store. */
 export function ShopBookings({ navigation, route }: any) {
   const rate = useSwitch('storeReviews'); const storeId: string | undefined = route?.params?.storeId; const first: string | undefined = route?.params?.id; const { toast, show } = useToast(); const [past, setPast] = useState(false); const [d, setD] = useState<{ items: Booking[]; more: boolean } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -123,6 +125,7 @@ export function ShopBookings({ navigation, route }: any) {
       {j.terms && ['asked', 'pay', 'yes'].includes(j.state) ? termLines(j.terms, !!j.fee?.amount).map(x => <Text key={x} style={T.small}>{x}</Text>) : null}{j.why ? <Text style={T.body}>{j.why}</Text> : null}{j.note ? <Text style={T.body}>{j.note}</Text> : null}
       {j.missedBefore ? <Text style={T.small}>{(j.missedBefore === 1 ? $t(K + 'missed_one', 'Didn’t come once before.') : $t(K + 'missed_n', 'Didn’t come {n} times before.')).replace('{n}', String(j.missedBefore))}</Text> : null}
       {j.code ? <><ShowCode code={j.code} /><Text style={[T.small, { textAlign: 'center', marginBottom: S.sm }]}>{[$t(K + 'show_it', 'Show this at the counter.'), j.store.address].filter(Boolean).join(' ')}</Text></> : null}
+      {j.goal || j.spots ? <VisitWay j={j} name={j.store.name} busy={busy} onDrop={() => run(async () => { const v = await call<Booking>('DELETE', `/shop/bookings/${j.id}/way`); setD(x => x && { ...x, items: x.items.map(y => (y.id === j.id ? v : y)) }); })} /> : null}
       {scan === j.id ? <AskCode title={$t(K + 'came', 'The customer is here')} busy={busy} onCode={code => go(j.id, 'came', { code })} /> : null}
       {moving?.id === j.id ? <><Times storeId={j.store.id} service={j.service!} ahead={moving.o.ahead} closed={moving.o.closed} people={j.people} marks={(j.marks ?? []).join(',')} at={moving.at} onAt={at => setMoving({ ...moving, at })} /><Wrap><Btn small title={$t(K + 'change_ok', 'Change the time')} disabled={busy || !moving.at} onPress={() => go(j.id, 'change', { at: moving.at })} /><Btn small kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setMoving(null)} /></Wrap></>
         : saying?.id === j.id ? <><Field label={$t(K + 'why', 'Why? The customer sees it.')} value={why} onChangeText={setWhy} maxLength={300} multiline /><Wrap><Btn small kind="danger" title={$t(K + 'send', 'Send')} disabled={busy || why.trim().length < 3} onPress={() => go(j.id, saying.step, { why: why.trim() })} /><Btn small kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setSaying(null)} /></Wrap></>
@@ -145,6 +148,7 @@ const RULES = (): [RuleKey, string, number, number][] => [['least', $t(K + 'r_le
 type Edit = { id?: string; name: string; minutes: string; price: string };
 /** The store: what can be booked, how many at once, how late it may change, and its closed days. */
 export function ShopBookingSetup({ route }: any) {
+  const spotsOn = useSwitch('arriveSpots');
   const sid = encodeURIComponent(String(route?.params?.storeId ?? '')); const { toast, show } = useToast(); const [o, setO] = useState<Offer | null>(null); const [list, setList] = useState<Edit[]>([]); const [n, setN] = useState({ together: '1', ahead: '30', changeHours: '2' }); const [day, setDay] = useState(''); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [r, setR] = useState<Record<RuleKey, string>>(NO_RULES);
   const take = useCallback((x: Offer) => { setO(x); setR(Object.fromEntries(RULES().map(([k]) => [k, x.own?.[k] == null ? '' : String(x.own[k])])) as Record<RuleKey, string>); setList(x.services.map(s => ({ id: s.id, name: s.name, minutes: String(s.minutes), price: s.price === null ? '' : String(s.price / 100) }))); setN({ together: String(x.together), ahead: String(x.ahead), changeHours: String(x.changeHours) }); }, []);
   const load = useCallback(() => { setErr(null); call<Offer>('GET', `/shop/stores/${sid}/booking`).then(take).catch(e => setErr(failed(e))); }, [sid, take]); useEffect(load, [load]);
@@ -166,5 +170,6 @@ export function ShopBookingSetup({ route }: any) {
       <Head>{$t(K + 'closed', 'Closed days')}</Head>{o.closed.length ? <Wrap>{o.closed.map(x => <Chip key={x} label={$t(K + 'drop_day', '{d}, remove').replace('{d}', dayShort(x))} onPress={() => setO({ ...o, closed: o.closed.filter(y => y !== x) })} />)}</Wrap> : null}
       <Field label={$t(K + 'date', 'Date, like 25-12-2026')} value={day} maxLength={10} onChangeText={setDay} /><Btn small kind="ghost" title={$t(K + 'add_day', 'Add this day')} disabled={!dateIn(day) || o.closed.length >= 60} style={{ alignSelf: 'flex-start', marginBottom: S.md }} onPress={() => { const x = dateIn(day)!; setO({ ...o, closed: [...new Set([...o.closed, x])].sort() }); setDay(''); }} />
       <Btn title={$t(K + 'save', 'Save')} disabled={busy || bad} onPress={save} /></>}
+    {spotsOn && o ? <ArriveSetup sid={sid} show={show} /> : null}
   </Screen>{toast}</View>;
 }
