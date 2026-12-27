@@ -1,0 +1,110 @@
+{
+ "id": "greenCurls",
+ "age": 21,
+ "says": "Loose dark curls and a green T-shirt",
+ "body": "male",
+ "mix": [
+  0.34,
+  0.16,
+  0.5
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.25,
+  "nose/nose-scale-horiz": 0.2,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.2,
+  "mouth/mouth-lowerlip-volume": 0.7,
+  "mouth/mouth-upperlip-volume": 0.4,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": -0.15,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.55,
+  "chin/chin-width": -0.5,
+  "chin/chin-bones": -0.2,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "head/head-scale-horiz": -0.3,
+  "nose/nose-width3": 0.3,
+  "cheek/*-cheek-bones": 0.35
+ },
+ "smile": 0.52,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.62
+ },
+ "eyeSize": 1.5,
+ "headSize": 1.08,
+ "turn": [
+  8,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#8B563A",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#7F473E",
+  "stubble": 0
+ },
+ "eyes": {
+  "colour": "#33200F"
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.15,
+  "thick": 0.34,
+  "angle": 0.05,
+  "long": 0.8,
+  "colour": "#2B1C14"
+ },
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.45
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "hair": {
+  "colour": "#140D0A",
+  "comb": "back",
+  "part": 0.0,
+  "long": [
+   0.85,
+   0.6,
+   0.55
+  ],
+  "lift": 0.85,
+  "hold": 1.6,
+  "fall": 0.5,
+  "volume": 0.16,
+  "curl": 0.075,
+  "wave": 0.34,
+  "curlFrom": 0.05,
+  "clump": 0.88,
+  "locks": 1500,
+  "round": 1,
+  "points": 44,
+  "loose": 0.1,
+  "frizz": 0.012,
+  "keep": 46000,
+  "line": 0.03
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#17B890",
+   "loose": 0.12
+  }
+ ],
+ "seed": 54,
+ "light": {
+  "power": 1.18
+ },
+ "shot": {
+  "far": 11.9,
+  "z": -0.27
+ }
+}

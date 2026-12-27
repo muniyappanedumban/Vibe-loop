@@ -1,0 +1,118 @@
+{
+ "id": "amberShirt",
+ "age": 23,
+ "says": "Hair cut very short, a short beard and an open amber shirt over a black T-shirt",
+ "body": "male",
+ "mix": [
+  0.44,
+  0.16,
+  0.4
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.25,
+  "nose/nose-scale-horiz": 0.5,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-lowerlip-volume": 0.65,
+  "mouth/mouth-upperlip-volume": 0.4,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": 0.2,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.4,
+  "chin/chin-width": 0.25,
+  "chin/chin-bones": 0.2,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "head/head-rectangular": 0.2,
+  "head/head-fat": 0.25,
+  "nose/nose-width3": 0.5
+ },
+ "smile": 0.52,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.62
+ },
+ "eyeSize": 1.5,
+ "headSize": 1.08,
+ "turn": [
+  6,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#74462E",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#6F4038",
+  "stubble": 0
+ },
+ "eyes": {
+  "colour": "#33200F"
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.15,
+  "thick": 0.34,
+  "angle": 0.05,
+  "long": 0.8,
+  "colour": "#2B1C14"
+ },
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.45
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "hair": {
+  "colour": "#1B120E",
+  "comb": "crown",
+  "long": [
+   0.09,
+   0.05,
+   0.05
+  ],
+  "lift": 1,
+  "volume": 0.0,
+  "curl": 0,
+  "clump": 0,
+  "locks": 300,
+  "fly": 0,
+  "thick": 0.0036,
+  "keep": 60000,
+  "line": 0,
+  "open": [
+   0,
+   0
+  ]
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#17181F"
+  },
+  {
+   "piece": "shirt",
+   "colour": "#E0A21A",
+   "open": 0.45,
+   "openTop": 0.55,
+   "loose": 0.18,
+   "gap": 0.13
+  }
+ ],
+ "beard": {
+  "long": 0.02,
+  "dense": 1.8,
+  "cover": 0.95,
+  "thick": 0.0015,
+  "lift": 0.2,
+  "colour": "#1C120E"
+ },
+ "seed": 53,
+ "light": {
+  "power": 1.18
+ }
+}

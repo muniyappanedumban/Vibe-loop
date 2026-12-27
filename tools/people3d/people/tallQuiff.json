@@ -1,0 +1,110 @@
+{
+ "id": "tallQuiff",
+ "age": 22,
+ "says": "Brown hair brushed up, a short beard and a black hoodie",
+ "body": "male",
+ "mix": [
+  0.16,
+  0.12,
+  0.72
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.05,
+  "nose/nose-scale-horiz": -0.2,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.5,
+  "mouth/mouth-lowerlip-volume": 0.3,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": -0.15,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.6,
+  "chin/chin-width": 0.15,
+  "chin/chin-bones": 0.35,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "nose/nose-hump": 0.45
+ },
+ "smile": 0.52,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.62
+ },
+ "eyeSize": 1.5,
+ "headSize": 1.08,
+ "turn": [
+  6,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#B9835D",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#94564C",
+  "stubble": 0.3
+ },
+ "eyes": {
+  "colour": "#3A2714"
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.15,
+  "thick": 0.34,
+  "angle": 0.05,
+  "long": 0.8,
+  "colour": "#2B1C14"
+ },
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.45
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "hair": {
+  "colour": "#2A1810",
+  "comb": "crown",
+  "part": 0.15,
+  "sweep": 0.8,
+  "long": [
+   0.52,
+   0.1,
+   0.09
+  ],
+  "volume": 0.05,
+  "lift": 0.75,
+  "hold": 1.2,
+  "fall": 1.2,
+  "curl": 0.03,
+  "wave": 0.6,
+  "curlFrom": 0.2,
+  "clump": 0.7,
+  "locks": 700,
+  "temple": 0.06,
+  "line": -0.04
+ },
+ "wear": [
+  {
+   "piece": "hoodie",
+   "colour": "#15171F",
+   "loose": 0.18
+  }
+ ],
+ "beard": {
+  "long": 0.018,
+  "dense": 1.5,
+  "cover": 0.85,
+  "thick": 0.0015,
+  "lift": 0.2,
+  "colour": "#1C120E"
+ },
+ "seed": 56,
+ "shot": {
+  "far": 11.9,
+  "z": -0.22
+ }
+}
