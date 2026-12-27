@@ -150,7 +150,7 @@ function Bookings({ kind, say }: { kind: Kind; say: (m: string) => void }) {
 /** The PDFs of one booking, made on the server and never changed once made: listed from the booking row and opened here. */
 function Papers({ b, say }: { b: Booking | undefined; say: (m: string) => void }) {
   const { Card } = KIT; if (!b) return null;
-  const open = async (p: Paper) => { say(''); try { await downloadCsv(`/catering/bookings/${encodeURIComponent(b.id)}/papers/${encodeURIComponent(p.kind)}.pdf${p.v ? `?v=${p.v}` : ''}`, `${p.kind}-${p.no}.pdf`); } catch (e) { say((e as Error).message); } };
+  const open = async (p: Paper) => { say(''); try { await downloadCsv(`/admin/catering/bookings/${encodeURIComponent(b.id)}/papers/${encodeURIComponent(p.kind)}.pdf${p.v ? `?v=${p.v}` : ''}`, `${p.kind}-${p.no}.pdf`); } catch (e) { say((e as Error).message); } };
   return <Card title={`Papers of booking ${b.id}`}>{b.papers.length ? <table className="table"><thead><tr><th>Paper</th><th>Number</th><th>Made</th><th /></tr></thead><tbody>
     {b.papers.map(p => <tr key={p.kind + p.no}><td>{paperWord(p.kind)}{p.v && p.v > 1 ? ` (version ${p.v})` : ''}</td><td>{p.no}</td><td>{when(p.at)}</td><td><button className="btn sm ghost" onClick={() => open(p)}>Open PDF</button></td></tr>)}
   </tbody></table> : <p className="small">No paper yet. The quotation comes with the first quote, the confirmation when the booking is confirmed.</p>}</Card>;
