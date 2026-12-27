@@ -1,6 +1,8 @@
 import { topEdge } from '../../lib/topEdge';
 import { vfs, vsp } from '../../theme/tokens';
 import { skylineOn } from '../../theme/skylineTheme';
+import { loopWorn } from '../../theme/skyline';
+import { GROUP_SHAPES, LOOP_CALL, roomShapes } from '../loopRoom';
 import { LightStatusBar } from '../../components/LightStatusBar';
 import { liveSheet } from '../../theme/liveSheet';
 // Hush group calls (mesh WebRTC, up to limits.groupCallMax people). Signalling: call.group.* over /ws.
@@ -55,10 +57,12 @@ type P = { id: string; name: string; hue?: number; avatar?: string | null };
 const shareWorks = canShareScreen(Platform.OS, Platform.Version);
 type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?: boolean; hand?: boolean; at?: At; conn: string };
 
+const JOIN = '#5B5BF0';
 /** Outside the call page on purpose: made inside it, every redraw built a new button and the tap on it was lost. */
 const Btn = ({ on, icon, label, onPress, bg, word }: { on?: boolean; icon: any; label: string; onPress: () => void; bg?: string; word?: string }) => { const words = React.useContext(CallNew);
+  const look = !loopWorn() ? null : bg === JOIN ? ['#fff', '#1F5CFF'] : bg ? [LOOP_CALL.end, '#fff'] : on ? ['#fff', '#0A0F1E'] : [LOOP_CALL.ground, '#fff'];      // LoopVib look: white to join, red to leave, dark glass for the rest
   const b = <CallPress onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }}
-    style={[gs.btn, words && { width: 58, height: 58 }, { backgroundColor: bg ?? (on ? '#fff' : 'rgba(255,255,255,.18)') }]}><ChatIcon name={icon} size={26} color={on && !bg ? '#0B1F24' : '#fff'} /></CallPress>;
+    style={[gs.btn, words && !loopWorn() && { width: 58, height: 58 }, { backgroundColor: look ? look[0] : bg ?? (on ? '#fff' : 'rgba(255,255,255,.18)') }]}><ChatIcon name={icon} size={26} color={look ? look[1] : on && !bg ? '#0B1F24' : '#fff'} /></CallPress>;
   return words && word ? <View style={{ alignItems: 'center', gap: 5 }}>{b}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: vfs(13), fontWeight: '700' }}>{word}</Text></View> : b; };      // words below, as in a 1:1 call
 export function GroupCall(p: any) { const [up] = useState(hosted); if (up) return <ToHost {...p} group />; return <><LightStatusBar /><GroupRoom key={p.route?.params?.callId ?? 'new'} {...p} /></>; }   // L1794: light clock and icons on the dark call   // another group's ring is another call
 export function GroupRoom({ navigation, route, mini = false, line, onMini, onFull }: any) {
@@ -274,14 +278,14 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   useEffect(() => { if (!(outlineOn || table) || onSfu) { setSpeaking(null); setAtTable({ by: null, sure: false }); return; } let live = true;
     const t = setInterval(async () => { const lv: [string, number][] = []; let own: number | null = null; for (const [pid, x] of peers.current) { try { const st = await x.pc.getStats(); st.forEach((r: any) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && typeof r.audioLevel === 'number') lv.push([pid, r.audioLevel]); if (r.type === 'media-source' && r.kind === 'audio' && typeof r.audioLevel === 'number') own = Math.max(own ?? 0, r.audioLevel); }); } catch {} }
       if (live) { setSpeaking(loudest(lv)); if (table && me) setAtTable(tableSpeaker(lv, me, own, mutedRef.current)); } }, 600); return () => { live = false; clearInterval(t); }; }, [outlineOn, table, onSfu, me]);
-  const winH = useWindowDimensions().height; const Look: any = line ? CallLook : React.Fragment;
+  const winH = useWindowDimensions().height; const loop = loopWorn(), Look: any = line || loop ? CallLook : React.Fragment;
   const helpNow = <GroupCallHelp key="help" hide={mini || hostOpen || chatOpen} over={phase === 'ended'} callId={callId.current} live={phase === 'in'} muted={muted} seats={seats} me={me ?? ''} peers={peers} direct={!onSfu} busy={sharing} secs={secs} leave={() => leave()} bottom={over + (layer ? tall + 10 : 0) + 8} />;      // Handy answers (OFF)
   if (mini) { const lead = others.find(x => x.id === speaking) ?? others[0], pic = lead && media === 'video' && callVideoWorks ? peers.current.get(lead.id) : null;
     return <>{helpNow}{onSfu ? null : others.map(x => <CallSound key={x.id} stream={peers.current.get(x.id)?.stream} />)}
       <MiniCall name={name} hue={lead?.hue} clock={phase === 'in' ? `${people.length} · ${clock}` : phase === 'ended' ? $t('app.chat.CallPeople.over', 'Call ended') : $t('app.chat.CallPeople.joining', 'Joining')} muted={muted} live={phase === 'in'} onMute={toggleMute} onEnd={() => leave()} onFull={onFull}
         picture={pic?.stream && !pic.camOff ? <CallVideo stream={pic.stream} style={StyleSheet.absoluteFill} fit="cover" /> : null} /></>; }
   return (<Look>
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: line ? undefined : skylineOn() ? '#0C0E24' : '#0B1F24', paddingTop: vsp(56) }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: line || loop ? undefined : skylineOn() ? '#0C0E24' : '#0B1F24', paddingTop: vsp(56) }}>
       {onMini && phase !== 'ring' ? <View style={{ position: 'absolute', left: 14, top: topEdge(50), zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.CallParts.make_small', 'Make the call small')} onPress={onMini} style={gs.top}><ChatIcon name="back" size={24} color="#fff" /></Pressable></View> : null}
       {addOn && phase === 'in' ? <View style={{ position: 'absolute', right: 14, top: topEdge(50), zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallPeople.people', 'People on the call')}, ${people.length}${room?.host && room.waiting?.length ? `, ${room.waiting.length} ${$t('app.chat.CallPeople.waiting_n', 'waiting')}` : ''}`} onPress={() => setSheet(s => (s ? null : 'people'))} style={gs.top}><ChatIcon name="friends" size={24} color="#fff" />{room?.host && room.waiting?.length ? <View style={gs.dot} /> : null}</Pressable></View> : null}
       <Text style={[gs.title, (onMini || addOn) && { marginHorizontal: 56 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
@@ -308,7 +312,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
             <Text style={gs.name} numberOfLines={1}>{x.name}{sp?.muted ? ' · muted' : ''}{sp?.screen ? ' · screen' : ''}</Text>
             {!sp ? <Text style={gs.conn}>{$t("app.chat.screens.GroupCall.connecting", "connecting…")}</Text> : null}
           </Pressable>; }) : shown.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && callVideoWorks && !p.camOff;
-          return <Ev key={x.id} motionKey="hush.r72_hush_calls_active_speaker_outline" kind="rise" when={speaking === x.id} trigger={speaking === x.id} style={{ width: big === x.id ? '100%' : others.length === 1 ? '80%' : '46%' }}><Pressable {...grow(x.id)} style={[gs.tile, { width: '100%' }, big === x.id && gs.big, speaking === x.id ? { borderWidth: 2, borderColor: '#fff' } : null]} accessible accessibilityLabel={`${x.name}${speaking === x.id ? ', speaking' : ''}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
+          return <Ev key={x.id} motionKey="hush.r72_hush_calls_active_speaker_outline" kind="rise" when={speaking === x.id} trigger={speaking === x.id} style={{ width: big === x.id ? '100%' : others.length === 1 ? '80%' : '46%' }}><Pressable {...grow(x.id)} style={[gs.tile, { width: '100%' }, big === x.id && gs.big, speaking === x.id ? { borderWidth: loop ? 3 : 2, borderColor: '#fff' } : null]} accessible accessibilityLabel={`${x.name}${speaking === x.id ? ', speaking' : ''}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
             <CallSound stream={p?.stream} />{video ? <CallVideo stream={p!.stream} style={StyleSheet.absoluteFill} /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
             <Text style={gs.name} numberOfLines={1}>{x.name}{p?.hand ? ' · hand raised' : ''}{p?.muted ? ' · muted' : ''}</Text>
             {p && p.conn !== 'connected' ? <Text style={gs.conn}>{p.conn === 'failed' ? $t('app.chat.screens.GroupCall.cannot_connect', 'No connection') : $t('app.chat.screens.GroupCall.connecting', 'connecting…')}</Text> : null}
@@ -316,13 +320,13 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>{$t("app.chat.screens.GroupCall.waiting_for_others_to_join", "Waiting for others to join…")}</Text> : null}
       </ScrollView>}
       {media === 'video' && local.current && callVideoWorks && !camOff ? line
-        ? <DragBox w={96} h={136} y={Math.max(120, winH - over - (layer ? tall + 10 : 0) - 200)} label={$t('app.chat.CallParts.my_picture', 'Your picture. Drag it anywhere.')}><CallVideo stream={local.current} style={{ width: 96, height: 136, borderRadius: 16, overflow: 'hidden' }} mirror /></DragBox>
+        ? <DragBox w={loop ? 110 : 96} h={loop ? 148 : 136} y={Math.max(120, winH - over - (layer ? tall + 10 : 0) - (loop ? 212 : 200))} label={$t('app.chat.CallParts.my_picture', 'Your picture. Drag it anywhere.')}><CallVideo stream={local.current} style={[{ width: 96, height: 136, borderRadius: 16, overflow: 'hidden' }, loop && LOOP_CALL.own]} mirror /></DragBox>
         : <CallVideo stream={local.current} style={[gs.self, { bottom: over + (layer ? tall + 10 : 0) }]} mirror /> : null}
       {onSfu ? <Text style={[gs.sub, { fontSize: vfs(12) }]}>{$t("app.chat.screens.GroupCall.big_call", "Big call")}</Text> : null}
-      {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, marginBottom: over, borderRadius: 14, padding: vsp(10), maxHeight: 220 }}>
+      {chatOpen && phase === 'in' ? <View style={[gs.chat, { marginBottom: over }]}>
         <ScrollView>{lines.length ? lines.map((l, i) => <Text key={i} style={{ color: '#fff', marginBottom: 4 }}><Text style={{ fontWeight: '700', color: '#fff' }}>{l.who}: </Text>{l.text}</Text>) : <Text style={gs.sub}>{$t("app.chat.screens.GroupCall.messages_here_are_only_for_people_in_thi", "Messages here are only for people in this call and aren't saved.")}</Text>}</ScrollView>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><TextInput value={say} onChangeText={setSay} onSubmitEditing={chatSend} placeholder={$t("app.chat.screens.GroupCall.say_something", "Say something")} placeholderTextColor="rgba(255,255,255,.5)" maxLength={300} style={{ flex: 1, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', borderRadius: 10, paddingHorizontal: vsp(10), height: 40, paddingVertical: 0 }} />
-          <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={chatSend} accessibilityRole="button" style={{ justifyContent: 'center', paddingHorizontal: vsp(12), backgroundColor: '#5B5BF0', borderRadius: 10 }}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.GroupCall.send", "Send")}</Text></Pressable></View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><TextInput value={say} onChangeText={setSay} onSubmitEditing={chatSend} placeholder={$t("app.chat.screens.GroupCall.say_something", "Say something")} placeholderTextColor="rgba(255,255,255,.5)" maxLength={300} style={gs.say} />
+          <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={chatSend} accessibilityRole="button" style={gs.sendB}><Text style={gs.sendT}>{$t("app.chat.screens.GroupCall.send", "Send")}</Text></Pressable></View>
       </View> : null}
       {helpNow}
       {hostOpen ? null : <CallExtrasLayer group callId={callId.current} live={phase === 'in'} people={others} host={room ? room.host : iStarted.current} feel={feel} bottom={over} onTall={setTall} />}
@@ -343,12 +347,12 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
               <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('PUT', `/perms/${x.id}`, { mic: !pr.mic })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.mic ? $t('app.chat.CallParts.c_mute', 'Mute') : $t('app.chat.screens.GroupCall.let_mic', 'Allow microphone')}</Text></Pressable>
               {media === 'video' ? <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('PUT', `/perms/${x.id}`, { cam: !pr.cam })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.cam ? $t('app.chat.screens.GroupCall.camera_off', 'Camera off') : $t('app.chat.screens.GroupCall.let_camera', 'Allow camera')}</Text></Pressable> : null}
               <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('PUT', `/perms/${x.id}`, { screen: !pr.screen })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.screen ? $t('app.chat.screens.GroupCall.stop_screen', 'Stop screen') : $t('app.chat.screens.GroupCall.let_screen', 'Allow screen')}</Text></Pressable>
-              <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('POST', `/remove/${x.id}`)} accessibilityRole="button" style={[gs.chip, { backgroundColor: '#E5484D' }]}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.remove", "Remove")}</Text></Pressable></View>; })}
+              <Pressable hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} onPress={() => hostDo('POST', `/remove/${x.id}`)} accessibilityRole="button" style={[gs.chip, { backgroundColor: loop ? LOOP_CALL.end : '#E5484D' }]}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.remove", "Remove")}</Text></Pressable></View>; })}
         </ScrollView>
       </View> : null}
       <View style={[gs.bar, line && { gap: 10, paddingHorizontal: vsp(8) }]} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))}>
         {phase === 'ring' ? <>
-          <Btn word={$t('app.chat.GroupCall.w_join', 'Join')} icon="phone" label={$t("app.chat.screens.GroupCall.join_call", "Join call")} onPress={go} bg="#5B5BF0" />
+          <Btn word={$t('app.chat.GroupCall.w_join', 'Join')} icon="phone" label={$t("app.chat.screens.GroupCall.join_call", "Join call")} onPress={go} bg={JOIN} />
           <Btn word={$t('app.chat.GroupCall.w_not_now', 'Not now')} icon="close" label={$t("app.chat.screens.GroupCall.not_now", "Not now")} onPress={() => navigation.goBack()} bg="#E5484D" />
         </> : <>
           <Ev motionKey="hush.mute_in_call" kind="pop" trigger={muted}><Btn word={$t('app.chat.GroupCall.w_mute', 'Mute')} on={muted} icon={muted ? 'micOff' : 'mic'} label={muted ? $t('app.chat.CallParts.unmute', 'Unmute') : $t('app.chat.CallParts.mute', 'Mute')} onPress={toggleMute} /></Ev>
@@ -371,7 +375,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
     </KeyboardAvoidingView></Look>
   );
 }
-const gs = liveSheet(() => StyleSheet.create({
+const gs = liveSheet(() => StyleSheet.create(roomShapes({
   title: { color: '#fff', fontSize: vfs(22), fontWeight: '700', textAlign: 'center', paddingHorizontal: vsp(20) },
   sub: { color: 'rgba(255,255,255,.75)', fontWeight: '600', textAlign: 'center', marginTop: 4 },
   err: { color: '#FFB4B4', fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: vsp(24) },
@@ -388,4 +392,7 @@ const gs = liveSheet(() => StyleSheet.create({
   chip: { backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 10, paddingHorizontal: vsp(10), paddingVertical: vsp(6) }, chipT: { color: '#fff', fontWeight: '700', fontSize: vfs(12) },
   again: { minHeight: 48, borderRadius: 24, paddingHorizontal: vsp(26), alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, againT: { color: '#0B1F24', fontWeight: '800', fontSize: vfs(16) },
   btn: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
-}));
+  chat: { backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, borderRadius: 14, padding: vsp(10), maxHeight: 220 },
+  say: { flex: 1, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', borderRadius: 10, paddingHorizontal: vsp(10), height: 40, paddingVertical: 0 },
+  sendB: { justifyContent: 'center', paddingHorizontal: vsp(12), backgroundColor: '#5B5BF0', borderRadius: 10 }, sendT: { color: '#fff', fontWeight: '700' },
+}, loopWorn(), GROUP_SHAPES)));
