@@ -32,12 +32,12 @@ function One({ h }: { h: H }) {
 
 export function RajiHelpers({ quiet = false }: { /** on another page: nothing while it is off or not for this person */ quiet?: boolean }) {
   const { Card, Pill } = KIT; const r = useApi<{ items: H[]; maySwitch: boolean; rule: string }>('/admin/rji/helpers');
-  const [open, setOpen] = useState<string | null>(null); const [turn, setTurn] = useState<string | null>(null); const [why, setWhy] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   if (quiet && !r.data?.items.some(h => h.on)) return null;
   if (!r.data) return <Card title="RAJI’s helpers">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   const list = quiet ? r.data.items.filter(h => h.on) : r.data.items;
   const flip = async (h: H) => { setBusy(true); setMsg('');
-    try { await api(`/admin/rji/helpers/${h.key}`, { method: 'PUT', body: { on: !h.on, reason: why.trim() } }); setTurn(null); setWhy(''); setOpen(null); r.reload(); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
+    try { await api(`/admin/rji/helpers/${h.key}`, { method: 'PUT', body: { on: !h.on, reason: `Changed in the admin, no reason typed: ${h.name} ${h.on ? 'off' : 'on'}` } }); setOpen(null); r.reload(); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
   const drafts = async () => { setBusy(true); setMsg('');
     try { const d = await api<{ drafts: string[] }>('/admin/rji/helpers-pages', { method: 'POST' }); setMsg(d.drafts.length ? `${d.drafts.length} help pages are ready as drafts. Read and publish them on the Pages page.` : 'All help pages are there already.'); }
     catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
@@ -47,9 +47,7 @@ export function RajiHelpers({ quiet = false }: { /** on another page: nothing wh
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}><div style={{ flex: 1, minWidth: 220 }}><b>{h.name}</b><div className="muted">{h.about}</div></div>
         <Pill tone={h.on ? 'mint' : 'gray'}>{h.on ? 'On' : 'Off'}</Pill>
         {h.on ? <button className="btn sm" aria-expanded={open === h.key} aria-label={`${h.name}: ${open === h.key ? 'close' : 'what it found'}`} onClick={() => setOpen(open === h.key ? null : h.key)}>{open === h.key ? 'Close' : 'What it found'}</button> : null}
-        {r.data!.maySwitch && !quiet ? <button className="btn sm ghost" aria-expanded={turn === h.key} aria-label={`Switch ${h.on ? 'off' : 'on'}: ${h.name}`} onClick={() => { setTurn(turn === h.key ? null : h.key); setWhy(''); setMsg(''); }}>{h.on ? 'Switch off' : 'Switch on'}</button> : null}</div>
-      {turn === h.key ? <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}><input aria-label="Why?" placeholder="Why? (5 letters or more)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
-        <button className="btn sm" disabled={busy || why.trim().length < 5} onClick={() => flip(h)}>Save</button></div> : null}
+        {r.data!.maySwitch && !quiet ? <button className="btn sm ghost" disabled={busy} aria-label={`Switch ${h.on ? 'off' : 'on'}: ${h.name}`} onClick={() => void flip(h)}>{h.on ? 'Switch off' : 'Switch on'}</button> : null}</div>
       {open === h.key && h.on ? <One h={h} /> : null}</div>)}
     {msg ? <p role="status">{msg}</p> : null}
     {quiet ? null : <button className="btn sm ghost" disabled={busy} onClick={drafts}>Make the help pages as drafts</button>}

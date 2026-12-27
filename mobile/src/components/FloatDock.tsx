@@ -41,6 +41,6 @@ const st = liveSheet(() => StyleSheet.create({
   lift: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 6,
     shadowColor: '#0E1838', shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
   lbl: { letterSpacing: 0.1 },
-  badge: { position: 'absolute', right: '22%', minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
+  badge: { position: 'absolute', right: '22%', minWidth: 18, minHeight: 18, borderRadius: 9, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   badgeT: { color: '#fff', fontSize: vfs(10), fontWeight: '700' },
 }));

@@ -85,7 +85,7 @@ export function Memory({ navigation }: any) {
             {nodes.map(n => (<React.Fragment key={n.label}>
               <Circle cx={n.x} cy={n.y} r={n.r + 6} fill={n.c} opacity={0.25} />
               <Circle cx={n.x} cy={n.y} r={n.r} fill={n.label === 'You' ? C.lime : n.c} />
-              <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fontFamily={svgFace()} fill={n.label === 'You' ? onSpark(C.ink) : '#fff'} textAnchor="middle">{n.label}</SText>
+              <SText x={n.x} y={n.y + 4} fontSize={13} fontWeight="800" fontFamily={svgFace()} fill={n.label === 'You' ? onSpark(C.ink) : '#fff'} textAnchor="middle">{n.label}</SText>
             </React.Fragment>))}
           </Svg></Mo>
         </LinearGradient> : (

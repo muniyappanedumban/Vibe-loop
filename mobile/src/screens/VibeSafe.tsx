@@ -6,6 +6,7 @@ import React from 'react';
 import { Text, Linking } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Row } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 
 const SIGNS: [string, string][] = [
   ['Asking for an OTP or code', 'No real company, friend or LoopVib staff needs your OTP. Sharing it lets someone take over your account or money.'],
@@ -19,7 +20,7 @@ const SIGNS: [string, string][] = [
 
 export function VibeSafe({ navigation }: any) {
   const on = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default, also when opened by navigation
-  if (!on) return <Screen><Header title={$t("app.screens.VibeSafe.vibe_safe", "Vibe Safe")} /><Text style={T.small}>{$t("app.screens.VibeSafe.vibe_safe_is_turned_off_by_vibeloop", "Vibe Safe is turned off by LoopVib.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.VibeSafe.vibe_safe", "Vibe Safe")} /><OffNote text={$t("app.screens.VibeSafe.vibe_safe_is_turned_off_by_vibeloop", "Vibe Safe is turned off by LoopVib.")} of={['vibeSafe']} /></Screen>;
   return (
     <Screen>
       <Header title={$t("app.screens.VibeSafe.vibe_safe", "Vibe Safe")} sub={$t("app.screens.VibeSafe.spot_scams_report_get_help", "Spot scams · report · get help")} />

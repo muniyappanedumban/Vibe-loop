@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Header, Row, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { Side, TravelItem, adminOpen, far } from '../lib/travel';
@@ -28,7 +29,7 @@ export function Emergency({ route, navigation }: any) {
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); const at = { lat: c.coords.latitude, lng: c.coords.longitude }; setMe(at);
       const a = await call<Answer>('GET', `/travel/emergency?side=${side}&lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}`); take(a, true); setNear(a);
     } catch (e: any) { show(e?.status ? e.message : $t(K + 'no_net', "Couldn't look nearby. The numbers above still work."), 'err'); } finally { setBusy(false); } };
-  if (!open) return <Screen><Header title={$t(K + 'title', "Emergency help")} /><Text style={T.small}>{$t(K + 'off', "This page isn't available right now. In an emergency, call 112.")}</Text></Screen>;
+  if (!open) return <Screen><Header title={$t(K + 'title', "Emergency help")} /><OffNote text={$t(K + 'off', "This page isn't available right now. In an emergency, call 112.")} of={['travelEmergency']} /></Screen>;
   const place = (p: TravelItem, icon: 'shield' | 'heart') => <Row key={p.id} icon={icon} title={p.name} sub={[far(p.km), p.phone || $t(K + 'no_phone', "no phone number in the map data")].filter(Boolean).join(' · ')} onPress={p.phone ? () => ring(p.phone) : undefined} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', "Emergency help")} sub={$t(K + 'sub', "Tap a number to call. These numbers work without internet.")} />

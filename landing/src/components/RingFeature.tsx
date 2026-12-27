@@ -19,8 +19,8 @@ export const SCENE: Record<string, [who: string, back: string]> = {
 const css = (v: Record<string, string | number>) => v as CSSProperties;
 const face = (who: string) => `/ring/p_${who.toLowerCase()}.webp`;
 
-export function Scene({ slug, eager, back: other }: { slug: string; eager?: boolean; back?: string }) {
-  const [who, own] = SCENE[slug] ?? SCENE.glow, back = other ?? own;
+export function Scene({ slug, eager, back: other, who: person }: { slug: string; eager?: boolean; back?: string; who?: string }) {
+  const [first, own] = SCENE[slug] ?? SCENE.glow, who = person ?? first, back = other ?? own;
   return <span className="scene" aria-hidden="true"><img src={`/ring/b_${back}.webp`} alt="" loading={eager ? 'eager' : 'lazy'} width="540" height="720" /><img className="scene__who" src={face(who)} alt="" loading={eager ? 'eager' : 'lazy'} width="450" height="600" /></span>;
 }
 export function RingTiles({ items }: { items: Feature[] }) {
@@ -82,7 +82,7 @@ function Phone({ pages }: { pages: [string, string, string][] }) {
 }
 
 const flip = (l: string[], x: string) => (l.includes(x) ? l.filter(y => y !== x) : [...l, x]);
-const Picks = ({ name, all, on, pick }: { name: string; all: readonly string[]; on: readonly string[]; pick: (x: string) => void }) =>
+export const Picks = ({ name, all, on, pick }: { name: string; all: readonly string[]; on: readonly string[]; pick: (x: string) => void }) =>
   <div className="rpick" role="group" aria-label={name}>{all.map(x => <button key={x} type="button" aria-pressed={on.includes(x)} onClick={() => pick(x)}>{x}</button>)}</div>;
 
 const Streets = () => <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path className="water" d="M68 100C70 84 74 66 100 62V100Z" /><path d="M0 48H100M50 0V100M0 20L100 34M24 0L30 100M74 0L66 100M0 72L64 88" /></svg>;

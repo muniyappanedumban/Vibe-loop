@@ -208,11 +208,19 @@ async function memberPage(req, res, cfg) {
     const h = Object.fromEntries(KEEP.filter(k => r.headers[k]).map(k => [k, r.headers[k]]));
     if (/html/.test(h['content-type'] || '')) h['Content-Security-Policy'] = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https: ${to.origin}; media-src 'self' https: ${to.origin}; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors ${path.startsWith('/embed/') ? '*' : "'none'"}`;
     if (file) { h['Content-Security-Policy'] = "default-src 'none'; sandbox"; h['X-Content-Type-Options'] = 'nosniff'; }
+    // An address nobody has (an old or mistyped shared link): the API says so in a machine's words. A visitor gets the website's own "not found" page (live walk, 27 Dec).
+    if (r.statusCode === 404 && !sends && !file && !/html/.test(h['content-type'] || '') && !/^\/\.well-known\/|\.(?:js|json|xml|vtt|png|webmanifest)$/.test(path)) { r.resume(); return void lost(req, res, cfg).catch(() => { if (!res.headersSent) json(res, 404, { detail: 'Not found' }); }); }
     res.writeHead(r.statusCode || 502, h); r.pipe(res); res.on('close', () => r.destroy());
   });
   fwd.on('timeout', () => fwd.destroy(new Error('timeout')));
   fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' }); });
   if (sends) req.pipe(fwd); else fwd.end();
+}
+
+/** The website's own "not found" page, for an address that is handed on and that nobody has. */
+async function lost(req, res, cfg) {
+  const f = await loadFile(join(cfg.dist, '404.html')); if (!f) return json(res, 404, { detail: 'Not found' });
+  res.writeHead(404, { 'Content-Type': f.type, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': await csp(cfg), 'Content-Length': f.body.length }); res.end(req.method === 'HEAD' ? undefined : f.body);
 }
 
 let cspCache;
@@ -315,8 +323,11 @@ const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const sitemapWithout = (xml, pages) => !pages.length ? xml
   : xml.replace(new RegExp(`[ \\t]*<url>(?:(?!</url>)[\\s\\S])*?<loc>[^<]*/(?:${pages.map(esc).join('|')})(?:/[^<]*)?</loc>[\\s\\S]*?</url>[ \\t]*\\n?`, 'g'), '');
 /** llms.txt without the lines that name a hidden page (a link to it or its address). */
-export const llmsWithout = (txt, pages) => !pages.length ? txt
-  : txt.split('\n').filter(line => !new RegExp(`(?:\\]\\(|https?://[^\\s)]*)/(?:${pages.map(esc).join('|')})(?:[/)\\s#?]|$)`).test(line)).join('\n');
+export const llmsWithout = (txt, pages) => { if (!pages.length) return txt;
+  const names = new RegExp(`(?:\\]\\(|https?://[^\\s)]*)/(?:${pages.map(esc).join('|')})(?:[/)\\s#?]|$)`), lines = txt.split('\n'), out = [];
+  // llms-full.txt tells about a part under "### name" with its address on a "URL:" line: the whole part goes, not only that line (live walk, 27 Dec: RAJI and My Day stood there while off)
+  for (let i = 0; i < lines.length; i++) { if (lines[i].startsWith('### ') && lines[i + 1]?.startsWith('URL: ') && names.test(lines[i + 1])) { i++; while (i + 1 < lines.length && !/^#{2,3} /.test(lines[i + 1])) i++; continue; } if (!names.test(lines[i])) out.push(lines[i]); }
+  return out.join('\n'); };
 
 const fileCache = new Map();
 async function loadFile(path) {
@@ -396,6 +407,7 @@ async function serveStatic(req, res, cfg) {
   if (plain) { res.writeHead(301, { Location: plain + url.search }); return res.end(); }
   const hide = await hiddenPages(cfg);
   let file = isHidden(rel, hide) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
+  if (!file && rel === '/favicon.ico') file = await loadFile(join(cfg.dist, 'favicon.png'));      // browsers and readers ask for this name by themselves; it answered "not found" (live walk, 27 Dec)
   const meant = file ? null : shortAddress(url.pathname);
   if (meant && !isHidden(meant, hide) && await loadFile(join(cfg.dist, meant, 'index.html'))) { res.writeHead(302, { Location: meant + url.search }); return res.end(); }
   let status = 200;

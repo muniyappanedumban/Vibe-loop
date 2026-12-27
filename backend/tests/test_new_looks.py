@@ -21,7 +21,7 @@ def test_switches_ship_off_and_need_the_list():
 
 
 def test_the_list_is_whole():
-    it = FC.new_items(); ids = [x["id"] for x in it]; assert len(ids) == len(set(ids)) and sum(x["source"] == "art" for x in it) == 30 and sum(x["source"] == "look" for x in it) == 61
+    it = FC.new_items(); ids = [x["id"] for x in it]; assert len(ids) == len(set(ids)) and sum(x["source"] == "art" for x in it) == 44 and sum(x["source"] == "look" for x in it) == 66
     assert not set(ids) & {x["id"] for x in FC.items()} and {x["cat"] for x in it} == set(FC.new_cats())
     names = [x["name"].lower() for x in it]; assert len(names) == len(set(names))      # nothing twice
     old = FC.looks_file()["old"]; retired = {x["id"] for x in FC.items() if x["source"] != "magic"} - {"none"}
@@ -30,10 +30,17 @@ def test_the_list_is_whole():
     assert not FC.is_look("armango") and not FC.is_look("none") and FC.known("lkmonsoon") and not FC.known("lknothere")
 
 
+def test_the_frames_are_in_no_list_but_old_posts_keep_them(client, riya, admin, on):
+    n = client.get("/filters?kind=photo&set=new", headers=riya).json(); ids = {x["id"] for x in n["items"]}; frames = {r[0] for r in FC.looks_file()["rows"] if r[2] == "Frames"}
+    assert len(frames) == 11 and not frames & ids and "Frames" not in n["categories"] and not frames & {x["id"] for x in client.get("/admin/filters", headers=admin).json()["looks"]}
+    assert {"lkclean", "lktealamber"} <= ids and "arpond" not in ids and n["categories"][-1] != "Bent worlds"      # the joke group starts off; the admin can open it
+    assert FC.is_look("lkgarland") and client.post("/posts", headers=riya, json={"kind": "photo", "text": "a draft from before", "lens": "lkgarland"}).status_code in (200, 201)
+
+
 def test_an_older_app_keeps_the_old_list(client, riya, on):
     r = client.get("/filters?kind=photo", headers=riya).json(); assert any(x["id"] == "fc_p1" for x in r["items"]) and not any(x["id"].startswith("lk") for x in r["items"])
     n = client.get("/filters?kind=photo&set=new", headers=riya).json(); ids = {x["id"] for x in n["items"]}
-    assert {"lkmonsoon", "armango"} <= ids and not any(i.startswith(("fc_", "magic:")) or i in LENS_KEYS for i in ids) and n["categories"][0] == "Light"
+    assert {"lkmonsoon", "armango"} <= ids and not any(i.startswith(("fc_", "magic:")) or i in LENS_KEYS for i in ids) and n["categories"][0] == "Modern"
     v = {x["id"] for x in client.get("/filters?kind=video&set=new", headers=riya).json()["items"]}; assert "lkmonsoon" in v and not any(i.startswith("ar") for i in v) and "lksoftfocus" not in v
     on.discard("artFilters"); assert not any(x["id"].startswith("ar") for x in client.get("/filters?kind=photo&set=new", headers=riya).json()["items"])
     on.discard("trueFilters"); assert client.get("/filters?kind=photo&set=new", headers=riya).status_code == 404
@@ -45,15 +52,15 @@ def test_admin_changes_one_group_and_start_values(client, riya, admin, on):
     put = lambda b: client.put("/admin/filters", headers=admin, json=b)
     try:
         assert client.put("/admin/filters", headers=riya, json={"items": {"lkmonsoon": {"on": False}}}).status_code == 403
-        r = put({"items": {"lkmonsoon": {"on": False}, "armango": {"amt": 0.6, "v": 80}, "lkchai": {"amt": 0.5, "order": 0, "premium": True}}, "lookCats": {"Bent worlds": False}}); assert r.status_code == 200
-        now = get(); assert "lkmonsoon" not in now and now["armango"]["amt"] == 0.6 and now["armango"]["v"] == 80 and now["lkchai"]["locked"] is True and "arpond" not in now and "own" not in now["armango"]
-        looks = {x["id"]: x for x in r.json()["looks"]}; assert looks["arpond"]["catOn"] is False and looks["armango"]["own"]["label"] and looks["lkmonsoon"]["on"] is False
+        r = put({"items": {"lkmonsoon": {"on": False}, "armango": {"amt": 0.6, "v": 80}, "lkchai": {"amt": 0.5, "order": 0, "premium": True}}, "lookCats": {"Bent worlds": True, "Drawn by hand": False}}); assert r.status_code == 200
+        now = get(); assert "lkmonsoon" not in now and now["armango"]["amt"] == 0.6 and now["armango"]["v"] == 80 and now["lkchai"]["locked"] is True and "arpond" in now and "aroil" not in now and "own" not in now["armango"]
+        looks = {x["id"]: x for x in r.json()["looks"]}; assert looks["aroil"]["catOn"] is False and looks["armango"]["own"]["label"] and looks["lkmonsoon"]["on"] is False
         assert any(x["id"] == "fc_p1" and x["on"] for x in r.json()["items"]) and all(c["on"] for c in r.json()["cats"])      # the old list is untouched
         put({"items": {"armango": {"v": 999}}}); assert get()["armango"]["v"] == 100      # never past the control's own end
         for bad in ({"items": {"arnothere": {"on": False}}}, {"lookCats": {"Natural": False}}): assert put(bad).status_code == 400
         for bad in ({"items": {"armango": {"amt": 0.1}}}, {"items": {"armango": {"v": 5000}}}): assert put(bad).status_code == 422
     finally:
-        put({"items": {"lkmonsoon": {"on": True}, "armango": {"amt": 1, "v": 25}, "lkchai": {"amt": 1, "order": 12, "premium": False}}, "lookCats": {"Bent worlds": True}})
+        put({"items": {"lkmonsoon": {"on": True}, "armango": {"amt": 1, "v": 25}, "lkchai": {"amt": 1, "order": 12, "premium": False}}, "lookCats": {"Bent worlds": False, "Drawn by hand": True}})
 
 
 def test_a_post_with_a_new_look(client, riya, admin, on):
@@ -69,8 +76,8 @@ def test_a_post_with_a_new_look(client, riya, admin, on):
 
 def test_nobody_sees_a_filter_twice(client, riya, on):
     ids = lambda: {x["id"] for x in client.get("/media/magic/filters", headers=riya).json()}
-    assert MF.AS_LOOK | MF.AS_ART <= set(MF.FILTERS); assert ids() == set(MF.FILTERS) - MF.AS_LOOK - MF.AS_ART
-    on.discard("artFilters"); assert ids() == set(MF.FILTERS) - MF.AS_LOOK
+    assert MF.AS_LOOK | MF.AS_ART <= set(MF.FILTERS); assert ids() == set(MF.FILTERS) - MF.AS_LOOK - MF.AS_ART - MF.PLAY
+    on.discard("artFilters"); assert ids() == set(MF.FILTERS) - MF.AS_LOOK - MF.PLAY
     on.discard("trueFilters"); assert ids() == set(MF.FILTERS)
 
 

@@ -36,7 +36,7 @@ test('call log: nobody from a hidden 1:1 chat', () => {
   const convs = [{ id: V, group: false, members: [{ id: 'p' }] }, { id: 'cv_g', group: true, members: [{ id: 'q' }] }, { id: 'cv_a', group: false, members: [{ id: 'q' }] }]; const rows = [{ k: 1, peer: { id: 'p' } }, { k: 2, peer: { id: 'q' } }, { k: 3, convId: V }, { k: 4, peer: null }];
   const s = (o: object) => shownCalls({ on: true, ready: true, listed: true, ids: [V, 'cv_g'], ...o }, rows, convs).map(r => r.k);
   assert.deepEqual([s({}), s({ listed: false }), s({ ready: false }), s({ ids: [], listed: false }), s({ on: false })], [[2, 4], [], [], [1, 2, 3, 4], [1, 2, 3, 4]]);
-  assert.match(read('src/chat/screens/Parity.tsx'), /const rows = all && shownCalls\(vault, groupsOn \? withGroups\(all, .*?\) : all, convs\)/);
+  assert.match(read('src/chat/screens/Parity.tsx'), /const rows = all && groups && shownCalls\(vault, groupsOn \? withGroups\(all, .*?\) : all, convs\)/);
 });
 test('decoy rooms', () => { const c = [{ id: 'r1', parent: 'd' }, { id: 'r2', parent: 'g' }, { id: 'r3', parent: 'd' }]; assert.deepEqual(decoyRooms({ ...EMPTY, ids: ['g', 'r3'], dec: ['d'] }, null, c), ['d', 'r1']); assert.deepEqual(decoyRooms(null, null, c), []); });
 test('before the vault answers, the chat store may load nothing', () => assert.equal(chatMayLoad('cv_any'), false));

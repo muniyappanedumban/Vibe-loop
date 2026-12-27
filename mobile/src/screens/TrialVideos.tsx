@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Btn, Card, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -26,7 +27,7 @@ export function TrialVideos() {
   const on = useTrialsOn(), nav = useNavigation<any>(), { toast, show } = useToast(); const [list, setList] = useState<Trial[] | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [sure, setSure] = useState<string | null>(null);
   const load = useCallback(() => { if (!on) return; setErr(null); call<{ items: Trial[] }>('GET', '/me/trials').then(r => setList(r.items)).catch(e => setErr(e.message)); }, [on]);
   useFocusEffect(load);
-  if (!on) return <Screen><Header title={$t(K + 'title', 'My trials')} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t(K + 'title', 'My trials')} /><OffNote text={$t(K + 'off', "This isn't available right now.")} of={['trialVideo']} /></Screen>;
   const act = async (t: Trial, what: 'share' | 'end') => {
     if (busy) return; if (sure !== t.id + what) return setSure(t.id + what); setSure(null); setBusy(true);
     try { await call('POST', `/posts/${t.id}/trial/${what}`); load(); show(what === 'share' ? $t(K + 'shared_now', 'Shared with everyone') : $t(K + 'ended_now', 'Ended. Only you can see it now.')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }

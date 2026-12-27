@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Chip, LoadState, Row } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { searchLook } from '../lib/searchSkyline';
@@ -24,7 +25,7 @@ export function TopicPage({ navigation, route }: any) {
         setItems(xs => { const had = new Set(cursor ? xs.map(x => x.id) : []); return [...(cursor ? xs : []), ...p.items.filter(x => !had.has(x.id))]; }); setNext(p.next); })
       .catch(e => { if (shown.current === asked) setErr(e.message); }).finally(() => { if (shown.current === asked) setBusy(false); }); };
   useEffect(() => { shown.current = tag; setItems([]); setNext(null); setBusy(false); load(null); return () => { shown.current = ''; }; }, [tag, on]);
-  if (!on) return <Screen><Header title={`#${tag}`} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={`#${tag}`} /><OffNote text={$t(K + 'off', 'Not available yet.')} of={['topicPages']} /></Screen>;
   return (
     <Screen>
       <Header title={`#${tag}`} />

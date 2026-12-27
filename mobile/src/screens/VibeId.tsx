@@ -6,6 +6,7 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { Btn, Card, Chip, Header, LoadState, Screen } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { S, T } from '../theme/tokens';
 import { vibeIdOn } from '../lib/vibeModules';
 export { vibeIdOn };
@@ -24,7 +25,7 @@ export function VibeId({ route }: any) {
   const link = () => call<{ code: string }>('POST', '/me/vibe-id/link').then(r => setCode(r.code)).catch(e => setErr(e?.message ?? 'Could not make a code'));
   return <Screen onRefresh={on && online() ? async () => load() : undefined}>
     <Header title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} />
-    {!on ? <Text style={T.small}>{$t("app.screens.VibeId.off", "VibeID isn't available right now.")}</Text> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
+    {!on ? <OffNote text={$t("app.screens.VibeId.off", "VibeID isn't available right now.")} of={['vibeId']} /> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
     {on && d ? <Mo motionKey="glow.interest_chips" trigger={d.id}><Card>
       <Text style={T.h2}>{d.name}</Text><Text style={T.small}>@{d.handle.replace(/^@/, '')}{d.shortId ? ` · ${d.shortId}` : ''}</Text>
       {d.seals.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.VibeId.seals", "Seals")}: {d.seals.map(x => x.type).join(', ')}</Text> : null}

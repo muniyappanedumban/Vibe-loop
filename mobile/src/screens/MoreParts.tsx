@@ -25,7 +25,7 @@ import { OffNote } from '../components/OffNote';
 
 type Show = (m: string, k?: 'ok' | 'err') => void;
 const abs = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t('app.screens.MoreParts.off', 'This isn’t available right now.')} /></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t('app.screens.MoreParts.off', 'This isn’t available right now.')} of={of} /></Screen>;
 const wrapRow = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm } as const;
 
 // ---- tell me when a person posts ----
@@ -51,7 +51,7 @@ export function PostAlerts({ navigation }: any) {
   const on = useSwitch('postAlerts'); const { toast, show } = useToast(); const [items, setItems] = useState<({ user: { id: string; name: string; handle: string } } & Al)[] | null>(null); const [err, setErr] = useState<string | null>(null); const [open, setOpen] = useState<string | null>(null);
   const title = $t('app.screens.MoreParts.alerts', 'People I hear about');
   const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null); call<any>('GET', '/me/post-alerts').then(r => { if (same(me)) setItems(r.items); }).catch(e => { if (same(me)) setErr(e.message); }); }, [on]); useEffect(load, [load]);
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['postAlerts']} />;
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t('app.screens.MoreParts.alerts_sub', 'A notice when these people post')} />
     <LoadState loading={!items && !err} err={err} onRetry={load} offline={!online()} empty={items && !items.length ? $t('app.screens.MoreParts.alerts_empty', 'Nobody yet. Open someone’s page, tap the menu, then “Tell me when they post”.') : null} />
     {items?.length ? <Card>{items.map(x => <View key={x.user.id}><Row icon="user" title={x.user.name} sub={alertLine(x)} onPress={() => setOpen(open === x.user.id ? null : x.user.id)} />
@@ -85,7 +85,7 @@ export function DeletedRow({ navigation }: any) { const on = useSwitch('deletedP
 export function DeletedPosts() {
   const on = useSwitch('deletedPosts'); const { toast, show } = useToast(); const [v, setV] = useState<{ items: Gone[]; days: number } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const title = $t('app.screens.MoreParts.deleted', 'Recently deleted');
   const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null); call<any>('GET', '/me/deleted-posts').then(r => { if (same(me)) setV(r); }).catch(e => { if (same(me)) setErr(e.message); }); }, [on]); useEffect(load, [load]);
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['deletedPosts']} />;
   const run = (f: Promise<any>, said: string) => { setBusy(true); f.then(() => { show(said); load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const forGood = async (ids?: string[]) => { if (busy || !(await confirm({ title: ids ? $t('app.screens.MoreParts.for_good_one', 'Delete this post for good?') : $t('app.screens.MoreParts.for_good_all', 'Delete all of them for good?'), message: $t('app.screens.MoreParts.for_good_why', 'You can’t get it back after this.'), ok: $t('app.screens.MoreParts.for_good', 'Delete for good') }))) return; run(call('POST', '/me/deleted-posts/empty', ids ? { ids } : {}), $t('app.screens.MoreParts.gone', 'Deleted for good')); };
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={v ? $t('app.screens.MoreParts.deleted_sub', 'Only you see this. Each post stays {n} days.').replace('{n}', String(v.days)) : undefined} />
@@ -105,15 +105,16 @@ export function useHandsFree(): { offered: boolean; until: number | null; start:
   useEffect(() => { if (until === null) return; const t = setTimeout(() => setUntil(null), Math.max(0, until - Date.now())); const s = AppState.addEventListener('change', x => { if (x === 'background') setUntil(null); }); return () => { clearTimeout(t); s.remove(); }; }, [until]);
   return { offered, until: offered ? until : null, start: m => setUntil(Date.now() + m * 60_000), stop: () => setUntil(null) };
 }
-export function HandsFreeChip({ hf, top }: { hf: ReturnType<typeof useHandsFree>; top: number }) {
+/** A small round button at the top right; while it runs it says how many minutes are left. */
+export function HandsFreeChip({ hf, top, right = 12 }: { hf: ReturnType<typeof useHandsFree>; top: number; right?: number }) {
   const most = useConfig(c => Number((c.cfg.limits as any)?.handsFreeMin) || 60); const [open, setOpen] = useState(false); const [, tick] = useState(0);
   useEffect(() => { if (!hf.until) return; const t = setInterval(() => tick(n => n + 1), 20_000); return () => clearInterval(t); }, [hf.until]);
   if (!hf.offered) return null;
   const left = hf.until ? Math.max(1, Math.ceil((hf.until - Date.now()) / 60_000)) : 0; const word = (m: number) => $t('app.screens.MoreParts.minutes', '{n} min').replace('{n}', String(m));
-  const pill = { minHeight: 44, borderRadius: R.pill, paddingHorizontal: S.md, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.55)' } as const; const ink = { color: '#fff', fontWeight: '700', fontSize: vfs(13) } as const;
-  return <View pointerEvents="box-none" style={{ position: 'absolute', top, left: 16, alignItems: 'flex-start', gap: 6 }}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, selected: !!left }} accessibilityLabel={left ? $t('app.screens.MoreParts.hands_on', 'Videos go on by themselves, {n} minutes left. Tap to stop.').replace('{n}', String(left)) : $t('app.screens.MoreParts.hands', 'Hands-free: the next video starts by itself')} onPress={() => (left ? hf.stop() : setOpen(!open))} style={pill}><Icon name={left ? 'pause' : 'play'} size={16} color="#fff" /><Text style={[ink, { flexShrink: 1 }]}>{left ? word(left) : $t('app.screens.MoreParts.hands_free', 'Hands-free')}</Text></Pressable>
-    {open && !left ? <View style={{ backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: R.md, padding: S.xs }}><Text style={[ink, { padding: S.sm, fontWeight: '600' }]}>{$t('app.screens.MoreParts.stop_after', 'Stop after')}</Text>{handsFreeChoices(most).map(m => <Pressable key={m} accessibilityRole="button" onPress={() => { hf.start(m); setOpen(false); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.md }}><Text style={ink}>{word(m)}</Text></Pressable>)}</View> : null}</View>;
+  const pill = { minHeight: 44, minWidth: 44, borderRadius: R.pill, paddingHorizontal: left ? S.md : 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.4)' } as const; const ink = { color: '#fff', fontWeight: '700', fontSize: vfs(13) } as const;
+  return <View pointerEvents="box-none" style={{ position: 'absolute', top, right, alignItems: 'flex-end', gap: 6 }}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, selected: !!left }} accessibilityLabel={left ? $t('app.screens.MoreParts.hands_on', 'Videos go on by themselves, {n} minutes left. Tap to stop.').replace('{n}', String(left)) : $t('app.screens.MoreParts.hands', 'Hands-free: the next video starts by itself')} onPress={() => (left ? hf.stop() : setOpen(!open))} style={pill}><Icon name={left ? 'pause' : 'autoplay'} size={left ? 16 : 20} color="#fff" />{left ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={ink}>{word(left)}</Text> : null}</Pressable>
+    {open && !left ? <View style={{ backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: R.md, padding: S.xs }}><Text style={[ink, { padding: S.sm }]}>{$t('app.screens.MoreParts.hands_free', 'Hands-free')}</Text><Text style={[ink, { paddingHorizontal: S.sm, fontWeight: '600' }]}>{$t('app.screens.MoreParts.stop_after', 'Stop after')}</Text>{handsFreeChoices(most).map(m => <Pressable key={m} accessibilityRole="button" onPress={() => { hf.start(m); setOpen(false); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.md }}><Text style={ink}>{word(m)}</Text></Pressable>)}</View> : null}</View>;
 }
 
 // ---- find a person among who saw my story ----
@@ -136,7 +137,7 @@ export function SeenList({ id, list, dark, show }: { id: string; list: Seen[]; d
 export function LinksRow({ navigation }: any) { const on = useSwitch('linksOpened'); return on ? <Row icon="link" tint={C.violet} title={$t('app.screens.MoreParts.links', 'Links I opened')} sub={$t('app.screens.MoreParts.links_row', 'The last 30 days, only on this phone')} onPress={() => navigation.navigate('LinksOpened')} /> : null; }
 export function LinksOpened() {
   const on = useSwitch('linksOpened'); const [l, setL] = useState<OpenedLink[] | null>(null); const title = $t('app.screens.MoreParts.links', 'Links I opened'); const load = () => { openedLinks().then(setL); }; useEffect(load, []);
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['linksOpened']} />;
   const clear = async () => { if (await confirm({ title: $t('app.screens.MoreParts.links_clear_ask', 'Clear this list?'), message: $t('app.screens.MoreParts.links_clear_why', 'Your browser keeps its own list. This clears only LoopVib’s.'), ok: $t('app.screens.MoreParts.clear', 'Clear') })) forgetLinks().then(load); };
   return <Screen><Header title={title} sub={$t('app.screens.MoreParts.links_sub', 'Kept only on this phone for 30 days. LoopVib’s servers never get this list.')} />
     <LoadState loading={!l} empty={l && !l.length ? $t('app.screens.MoreParts.links_empty', 'No links yet. A link you open from a chat or a post shows here.') : null} />
@@ -180,7 +181,7 @@ export function WhatsNew() {
     Promise.all([call<{ items: Change[] }>('GET', '/whats-new?limit=30'), whatsNewSeen(who)]).then(([r, s0]) => { if (!same(me)) return; const l = r.items ?? []; setSeen(x => x ?? s0); setItems(l); markWhatsNewSeen(who, newestAt(l)); })
       .catch(e => { if (same(me)) setErr(e?.message ?? $t('app.screens.MoreParts.not_loaded', "That didn't load. Try again.")); }); }, [on, who]);
   useEffect(load, [load]);
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['whatsNew']} />;
   return <Screen onRefresh={online() ? async () => load() : undefined}><Header title={title} sub={$t('app.screens.MoreParts.whats_new_sub', 'Recent changes, newest first')} />
     <LoadState loading={!items && !err && online()} err={err} onRetry={load} offline={!online()} empty={items && !items.length ? $t('app.screens.MoreParts.whats_new_empty', 'Nothing new right now. Check back soon.') : null} />
     {(items ?? []).map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
@@ -193,14 +194,14 @@ export function WhatsNew() {
 /** UX lane 1 (linkGone, OFF): a link opened something that was removed, or isn't for this person. */
 export function LinkGone({ navigation, route }: any) {
   const on = useSwitch('linkGone'); const st = Number(route?.params?.status) || 404;
-  if (!on) return <Off title={$t('app.screens.MoreParts.link', 'Link')} />;
+  if (!on) return <Off title={$t('app.screens.MoreParts.link', 'Link')} of={['linkGone']} />;
   return <Screen><Header title={$t('app.screens.MoreParts.link', 'Link')} /><Card><StatusPanel status={st === 403 || st === 410 ? st : 404} /></Card>
     <Btn kind="ghost" title={$t('app.screens.MoreParts.go_home', 'Go to the home page')} onPress={() => { try { navigation.navigate('Main'); } catch { navigation.goBack?.(); } }} /></Screen>;
 }
 export function NewParts({ navigation }: any) {
   const on = useSwitch('newParts'); const { toast, show } = useToast(); const [items, setItems] = useState<Part[] | null>(null); const [err, setErr] = useState<string | null>(null); const title = $t('app.screens.MoreParts.new_parts', 'New features');
   const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null); call<any>('GET', '/me/new-parts').then(r => { if (same(me)) setItems(r.items); }).catch(e => { if (same(me)) setErr(e.message); }); }, [on]); useEffect(load, [load]);
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['newParts']} />;
   const set = (p: Part, v: boolean) => { const put = (x: boolean) => setItems(l => (l ?? []).map(y => (y.id === p.id ? { ...y, on: x } : y))); put(v); call('PUT', `/me/new-parts/${p.id}`, { on: v }).then(() => { loadConfig().catch(() => {}); }).catch(e => { put(!v); show(e.message, 'err'); }); };
   const part = (side: string, t: string) => { const l = items?.filter(x => x.side === side) ?? []; return l.length ? <Section title={t}><Card>{l.map(p => <Row key={p.id} title={p.name} sub={p.line} onPress={p.on && GO[p.id] ? () => navigation.navigate(GO[p.id]) : undefined} right={p.canSwitchOff ? <Toggle value={p.on} onChange={v => set(p, v)} label={p.name} /> : undefined} />)}</Card></Section> : null; };
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t('app.screens.MoreParts.new_parts_sub', 'What is new for you. Your choice counts on all your phones.')} />

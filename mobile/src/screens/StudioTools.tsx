@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Section, Toggle, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { TrimBar } from '../components/TrimBar';
 import { mediaUri } from '../components/AudioPlayer';
 import InAppVideo from '../components/InAppVideo';
@@ -29,7 +30,7 @@ const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 } as 
 export function StudioTools() {
   const on = useConfig(c => (c.cfg.features as any).studioJobs === true);
   const me = useSession(s => s.activeId);      // another account starts with a fresh page
-  return on ? <Open key={me ?? ''} /> : <Screen><Header title={$t("app.screens.StudioTools.title", "Studio tools")} /><Card><Text style={T.body}>{$t("app.screens.StudioTools.off", "Studio tools are switched off right now.")}</Text></Card></Screen>;
+  return on ? <Open key={me ?? ''} /> : <Screen><Header title={$t("app.screens.StudioTools.title", "Studio tools")} /><OffNote text={$t("app.screens.StudioTools.off", "Studio tools are switched off right now.")} of={['studioJobs']} /></Screen>;
 }
 
 function Time({ label, value, onSet }: { label: string; value: number; onSet: (n: number) => void }) {

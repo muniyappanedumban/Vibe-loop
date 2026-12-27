@@ -54,7 +54,7 @@ import { joinSfu, SfuHandle, SfuPeer } from '../sfuCall';
 const RTC: any = Platform.OS === 'web'
   ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices }
   : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
-type P = { id: string; name: string; hue?: number; avatar?: string | null };
+type P = { id: string; name: string; hue?: number; avatar?: string | null; host?: boolean };
 const shareWorks = canShareScreen(Platform.OS, Platform.Version);
 type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?: boolean; hand?: boolean; at?: At; conn: string };
 
@@ -113,6 +113,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const teller = useRef<ReturnType<typeof sender> | null>(null); teller.current ??= sender(a => tell({ at: a })); useEffect(() => () => teller.current?.stop(), []);
   const walkTo = (a: At) => { walkRef.current = a; setWalk(a); teller.current!.put(a); };
   const roomOn = useSwitch('audioRoomPlus') && media === 'audio';      // the audio room look (OFF)
+  const [talkRoom, setTalkRoom] = useState(false), ringOn = talkRoom && media === 'audio';      // a group's standing talk room (voiceRooms, OFF): the server says so, whichever door was used
   useEffect(() => { if (stageOn && phase === 'in' && callId.current) call('GET', `/calls/group/${callId.current}/stage`).then((s: any) => setStage({ on: s.on === true, speakers: s.speakers ?? [] })).catch(() => {}); }, [stageOn, phase]);      // who comes later sees the stage too
   const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_do_that', 'Could not do that')); } };
 
@@ -172,12 +173,12 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       onEvent('call.group.exists', ev => { callId.current = ev.callId; iStarted.current = false; rtSend({ type: 'call.group.join', callId: ev.callId }); }),
       onEvent('call.group.state', async ev => {
         if (callId.current && ev.callId !== callId.current) return;
-        const first = !callId.current || phaseRef.current !== 'in'; callId.current = ev.callId; setPeople(ev.participants); setPhase('in'); if (first) { setErr(null); setLobby(false); } if (ev.feel) setFeel(ev.feel);
+        const first = !callId.current || phaseRef.current !== 'in'; callId.current = ev.callId; setPeople(ev.participants); setPhase('in'); setTalkRoom(ev.room === true); if (first) { setErr(null); setLobby(false); if (ev.room === true && !mutedRef.current) { local.current?.getAudioTracks().forEach((t: any) => (t.enabled = false)); myState.current.muted = mutedRef.current = true; setMuted(true); tell({ muted: true }); } }      // a talk room is entered quietly: the microphone opens when its owner taps it if (ev.feel) setFeel(ev.feel);
         const ids = (ev.participants as P[]).map(x => x.id); if (!first) [...peers.current].filter(([id, x]) => notHeard(ids.includes(id), x.pc.connectionState)).forEach(([id]) => drop(id));
         if (sfu.current) return;
         for (const id of ids) if (id !== me && !peers.current.has(id)) await offer(id);      // I joined (or came back): I offer to everyone already here
       }),
-      onEvent('call.group.joined', ev => { if (mine(ev)) { setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, ev.user]); const m = myState.current; if (m.muted || m.camOff || m.hand || walkRef.current) tell(walkRef.current ? { ...m, at: walkRef.current } : m); } }),   // a raised hand or a closed microphone is told to who comes later too
+      onEvent('call.group.joined', ev => { if (mine(ev)) { setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, { ...ev.user, host: ev.host === true }]); const m = myState.current; if (m.muted || m.camOff || m.hand || walkRef.current) tell(walkRef.current ? { ...m, at: walkRef.current } : m); } }),   // a raised hand or a closed microphone is told to who comes later too
       onEvent('call.group.left', ev => { if (!mine(ev) || ev.userId === me) return; delete early.current[ev.userId]; drop(ev.userId); setPeople(ps => ps.filter(p => p.id !== ev.userId)); }),
       onEvent('call.group.ended', ev => { if (closesMine(callId.current, ev.callId)) leave(false); }),
       onEvent('call.group.chat', ev => { if (mine(ev)) setLines(l => [...l, { who: ev.from?.name ?? '', text: ev.text }].slice(-50)); }),
@@ -305,7 +306,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
         {hangOn && !onSfu && phase === 'in' && me ? <CallPress onPress={() => { setTable(false); setHang(x => !x); }} accessibilityRole="button" accessibilityState={{ selected: hang }} style={gs.again}><Text style={gs.againT}>{hang ? $t('app.chat.screens.GroupCall.tiles', 'Show the tiles') : $t('app.chat.screens.GroupCall.hangout', 'Hang out: walk near to hear')}</Text></CallPress> : null}
         {hangNow ? <HangFloor people={people.filter(x => x.id !== me).map(x => { const p = peers.current.get(x.id); return { ...x, at: p?.at ?? standAt(x.id, ids), muted: p?.muted, stream: p?.stream }; })} mine={people.find(x => x.id === me) ?? { name: $t('app.chat.HangFloor.you', 'You') }} at={mineAt} muted={muted} onWalk={walkTo} />
           : tableOn && table && !onSfu && phase === 'in' && me ? <RoundTable people={people} me={me} by={atTable.by} sure={atTable.sure} peers={peers} />
-          : roomOn && !onSfu && phase === 'in' && me ? <RoomStage people={people} me={me} peers={peers} muted={muted} hand={hand} stage={stage} host={!!room?.host} micAllowed={may.mic} onMine={toggleMute} onHand={raise} onMute={id => hostDo('PUT', `/perms/${id}`, { mic: room?.perms?.[id]?.mic === false })} onStage={(id, on) => setStageTo({ on: true, speakers: on ? [...stage.speakers, id] : stage.speakers.filter(i => i !== id) })} say={setNote} tick={tick} />
+          : (roomOn || ringOn) && !onSfu && phase === 'in' && me ? <RoomStage ring={ringOn && !roomOn} people={people} me={me} peers={peers} muted={muted} hand={hand} stage={stage} host={!!room?.host} micAllowed={may.mic} onMine={toggleMute} onHand={raise} onMute={id => hostDo('PUT', `/perms/${id}`, { mic: room?.perms?.[id]?.mic === false })} onStage={(id, on) => setStageTo({ on: true, speakers: on ? [...stage.speakers, id] : stage.speakers.filter(i => i !== id) })} say={setNote} tick={tick} />
           : onSfu ? shown.map(x => { const sp = sfuPeers.find(p => p.id === x.id); const ms = sp?.screen ?? sp?.video;
           return <Pressable key={x.id} {...grow(x.id)} style={[gs.tile, big === x.id && gs.big]} accessible accessibilityLabel={`${x.name}${sp?.muted ? ', muted' : ''}${sp?.screen ? ', sharing screen' : ''}`}>
             {ms && Platform.OS === 'web' ? React.createElement('video', { autoPlay: true, playsInline: true, muted: true, ref: (el: any) => { if (el && el.srcObject !== ms) el.srcObject = ms; }, style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: sp?.screen ? 'contain' : 'cover' } })

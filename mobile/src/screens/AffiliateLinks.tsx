@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Text } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Card, Btn, Field, LoadState, Row, Section, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig, useSwitch } from '../lib/config';
@@ -60,7 +61,7 @@ export function AffiliateLinks({ route }: any) {
   const [mine, setMine] = useState<Mine | null>(null); const [prods, setProds] = useState<Prod[]>([]); const [pid, setPid] = useState<string>(route?.params?.productId ?? ''); const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(null); const load = useCallback(() => { setErr(null); call<Mine>('GET', '/affiliate/links').then(setMine).catch(e => { setMine(null); setErr(e?.message ?? $t('app.screens.AffiliateLinks.not_done', 'Not done')); }); call<{ items: Prod[] }>('GET', '/affiliate/products').then(r => setProds(r.items)).catch(() => setProds([])); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
-  if (!on) return <Screen><Header title={$t('app.screens.AffiliateLinks.title', 'Affiliate links')} /><Text style={T.small}>{$t('app.screens.AffiliateLinks.off', 'Affiliate links are not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t('app.screens.AffiliateLinks.title', 'Affiliate links')} /><OffNote text={$t('app.screens.AffiliateLinks.off', 'Affiliate links are not available right now.')} of={['creatorAffiliate']} /></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.AffiliateLinks.not_done', 'Not done'));
   const make = () => call<{ code: string }>('POST', '/affiliate/links', { productId: pid.trim() }).then(async r => { await Clipboard.setStringAsync(r.code); show($t('app.screens.AffiliateLinks.copied', 'Link code copied')); setPid(''); load(); }).catch(fail);
   const allow = (p: Prod, v: boolean) => call('POST', `/affiliate/products/${encodeURIComponent(p.id)}`, { on: v }).then(load).catch(fail);

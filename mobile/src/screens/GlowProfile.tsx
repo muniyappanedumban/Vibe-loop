@@ -17,7 +17,7 @@ import { useSwitch } from '../lib/config';
 import { useSocial } from '../store/useSocial';
 import { Mo } from '../lib/motionKit';
 
-const Off = () => <OffNote text={$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")} />;
+const Off = ({ of }: { of?: string[] }) => <OffNote text={$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")} of={of} />;
 type Tile = { id: string; text?: string; kind?: string; scheduled?: boolean; pinned?: boolean; audience?: string };
 
 function Grid({ items }: { items: Tile[] }) {
@@ -37,7 +37,7 @@ export function ProfilePreview() {
   const load = () => { setItems(null); setErr(null); call<any>('GET', as === 'grid' ? '/me/grid-preview' : '/me/preview').then(r => setItems(r.items ?? r.posts ?? [])).catch(e => setErr(e?.message || $t("app.ux6.load_failed", "Couldn't load this. Try again."))); };
   useEffect(() => { if (on) load(); }, [as, on]);
   return <Screen><Header title={$t("app.screens.GlowProfile.preview_title", "Preview my profile")} sub={$t("app.screens.GlowProfile.preview_sub", "See what others see, and how your grid will look")} />
-    {!on ? <Off /> : <>
+    {!on ? <Off of={['profilePreview']} /> : <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: S.md }}>
         <Chip label={$t("app.screens.GlowProfile.as_others", "As others see it")} active={as === 'stranger'} onPress={() => setAs('stranger')} />
         <Chip label={$t("app.screens.GlowProfile.my_grid", "My grid with scheduled")} active={as === 'grid'} onPress={() => setAs('grid')} />
@@ -52,7 +52,7 @@ export function ThoughtChain({ route }: any) {
   const load = () => { setErr(null); setItems(null); call<any>('GET', `/posts/${id}/chain`).then(r => setItems(r.items ?? [])).catch(e => setErr(e?.message || $t("app.ux6.load_failed", "Couldn't load this. Try again."))); };
   useEffect(() => { if (on && id) load(); }, [id, on]);
   return <Screen><Header title={$t("app.screens.GlowProfile.chain_title", "Thought chain")} sub={$t("app.screens.GlowProfile.chain_sub", "Connected thoughts, in the order they were written")} />
-    {!on ? <Off /> : err || !items || !items.length ? <LoadState loading={!err && !items && !!id} err={err} onRetry={load} empty={items || !id ? $t("app.ux6.chain_empty", "This chain has no thoughts to show.") : null} /> : items.map((p, i) => <Card key={p.id} style={{ marginBottom: S.sm }}>
+    {!on ? <Off of={['thoughtChains']} /> : err || !items || !items.length ? <LoadState loading={!err && !items && !!id} err={err} onRetry={load} empty={items || !id ? $t("app.ux6.chain_empty", "This chain has no thoughts to show.") : null} /> : items.map((p, i) => <Card key={p.id} style={{ marginBottom: S.sm }}>
       <Text style={T.small}>{`${i + 1} / ${items!.length}`}</Text><Text style={T.body}>{p.text}</Text></Card>)}
   </Screen>;
 }

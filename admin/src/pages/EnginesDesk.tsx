@@ -96,9 +96,7 @@ function Panel({ e, s, name, row, base, rows, roll, busy, setWho, setTeens, setR
 }
 
 function Share({ k, roll, busy, run }: { k: string; roll: Rollout | null; busy: boolean; run: RunIt }) {
-  const [why, setWhy] = useState('');
-  return <><label className="small">Why (5 characters or more) <input value={why} maxLength={300} onChange={e => setWhy(e.target.value)} /></label>
-    <RolloutCard k={k} r={roll} off={busy || why.trim().length < 5} reason={why.trim()} run={(f, done) => run(f, `${done}.`)} /></>;
+  return <><RolloutCard k={k} r={roll} off={busy} reason={`Changed in the admin, no reason typed: share of people for ${k}`} run={(f, done) => run(f, `${done}.`)} /></>;
 }
 
 function Log({ base, name, label, busy, run }: { base: Layer; name: (k: string) => string; label: (path: string) => string | undefined; busy: boolean; run: RunIt }) {

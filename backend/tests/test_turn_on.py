@@ -106,7 +106,7 @@ def test_the_group_button_leaves_out_money_held_and_untried_parts(client, admin,
     from app.settings_guard import money_switches
     with SessionLocal() as db: rows = {r["id"]: r for r in L.rows(db)}
     good = next(k for k, r in rows.items() if r["state"] == "needs" and not r["blocks"] and not r["alone"] and not L.held(k) and (r["built"] or "").startswith("Tests:") and not FR.META[k][3])
-    money = next(k for k in sorted(money_switches()) if rows.get(k, {}).get("state") == "needs"); eng = next(k for k in NEW_KEYS if k in rows); body = {"keys": [good, money, eng, "walkHome", "nosuch"]}
+    money = next(k for k in sorted(money_switches()) if rows.get(k, {}).get("state") == "needs"); eng = next(k for k in NEW_KEYS if k in rows and L.held(k)); body = {"keys": [good, money, eng, "walkHome", "nosuch"]}
     assert client.post("/admin/turn-on-many", headers=riya, json=body).status_code == 403
     d = client.post("/admin/turn-on-many", headers=admin, json={**body, "dryRun": True}).json()
     assert [x["id"] for x in d["on"]] == [good] and {money, eng} <= {x["id"] for x in d["left"]} and all(x["why"] for x in d["left"]) and not _on(client, admin, good)
@@ -118,3 +118,17 @@ def test_a_sign_only_where_it_would_not_work(client, admin):
     got = {i["id"]: i for i in client.get("/admin/launch", headers=admin).json()["items"]}
     assert got["voiceOnce"]["state"] == "needs" and got["voiceOnce"]["blocks"] is None      # it works when pressed: no sign
     assert all(i["blocks"] for i in got.values() if i["why"] == "Not built yet, or no screen uses it") and not any(i["blocks"] for i in got.values() if i["state"] == "on")
+
+
+def test_the_go_list_names_real_engines_and_nothing_that_waits():
+    from app import feature_center as FC, launch_control as L
+    h = L._hold(); assert not set(h["go"]) & set(h["hold"]) and not (set(h["go"]) | set(h["hold"])) - set(FC.ids()) and len(h["go"]) == len(set(h["go"]))
+    assert all(L.held(k) is None for k in h["go"]) and all(L.held(k) for k in h["hold"])
+
+
+def test_raji_for_everybody_never_comes_along_silently(client, admin):
+    """The owner keeps RAJI for chosen people: a part that needs it asks one Yes, and the group button leaves it out."""
+    from app.launch_control import held, own_risk
+    k = next(k for k, m in sorted(FR.META.items()) if "rji" in m[3] and k in BASE["features"] and not BASE["features"][k] and not held(k) and not own_risk(k, set()))
+    assert "rji" in [a["key"] for a in client.get(f"/admin/turn-on/{k}", headers=admin).json()["asks"]] or _on(client, admin, "rji")
+    if not _on(client, admin, "rji"): assert k in [x["id"] for x in client.post("/admin/turn-on-many", headers=admin, json={"keys": [k], "dryRun": True}).json()["left"]]

@@ -8,7 +8,7 @@ import { BackHandler, Keyboard, Platform, View, StyleSheet } from 'react-native'
 import { CC } from '../chat/theme';
 import { chat as chatApi, useChat } from '../chat/useChat';
 import { VaultPad, VaultWait, useVault, useVaultView } from '../chat/vault';
-import { useConfig } from '../lib/config';
+import { useConfig, useSwitch } from '../lib/config';
 import { inCall } from '../lib/guard';
 import { useSession } from '../lib/api';
 import { inTextBox, tripleTap } from '../lib/tripleTap';
@@ -25,7 +25,7 @@ export const chatOfMessage = (id: string): string | undefined => { const all = u
 const isChat = (id: string) => useChat.getState().convs.some(c => c.id === id);
 
 export function VaultGate({ screen, params, navigation, children }: { screen: string; params?: unknown; navigation?: any; children: React.ReactNode }) {
-  const v = useVaultView(); const outer = useContext(Around); const key = JSON.stringify(texts(params)); const inside = !!outer && outer.screen === screen && outer.key === key;   // the same gate twice: the outer one decides
+  const over = useSwitch('commentSheet'); const v = useVaultView(); const outer = useContext(Around); const key = JSON.stringify(texts(params)); const inside = !!outer && outer.screen === screen && outer.key === key;   // the same gate twice: the outer one decides
   const state = inside ? 'show' : gateFor({ ...v, screen, params, chatOfMessage, isChat, callIsReal }); const chat = vaultChatIn(params, v.ids, chatOfMessage);
   const shownFor = useRef<string | null | undefined>(undefined);   // which chat has been shown; another one starts unmounted
   if (state === 'show') shownFor.current = chat;
@@ -49,7 +49,7 @@ export function VaultGate({ screen, params, navigation, children }: { screen: st
   const outerCovered = useContext(Covered); const around = useMemo(() => ({ screen, key }), [screen, key]);
   // One structure, covered or not: a different one would make React unmount the screen.
   return (
-    <View onStartShouldSetResponder={onTap} style={[st.fill, { backgroundColor: !covered && (params as any)?.inside ? undefined : CC.bg }]}>{/* shown inside another page: no ground of its own unless it is covered */}
+    <View onStartShouldSetResponder={onTap} style={[st.fill, { backgroundColor: !covered && ((params as any)?.inside || (screen === 'Comments' && over)) ? undefined : CC.bg }]}>{/* shown inside another page: no ground of its own unless it is covered */}
       <View ref={box} style={[st.fill, covered && { opacity: 0 }]} pointerEvents={covered ? 'none' : 'auto'} accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} aria-hidden={covered}>
         <Around.Provider value={around}><Covered.Provider value={covered || outerCovered}>{mounted ? <React.Fragment key={keyed.current}>{children}</React.Fragment> : null}</Covered.Provider></Around.Provider>
       </View>

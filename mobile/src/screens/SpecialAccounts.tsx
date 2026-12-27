@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Tag, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -24,7 +25,7 @@ export function SpecialAccounts({ navigation }: any) {
   const load = useCallback(() => { setErr(null); call<Mine>('GET', '/me/special').then(setD, e => setErr(e.message)); }, []); useFocusEffect(useCallback(() => { if (on) load(); }, [on, load]));
   const payOpen = usePayShown('edition_fee'), levels = (d?.open ?? []).filter(l => payOpen || !l.fee);      // a level with a fee is not offered while nobody can pay it
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); load(); } catch (e) { show((e as Error).message, 'err'); } finally { setBusy(false); } };
-  if (!on) return <Screen><Header title={w('title', 'Special accounts')} /><Text style={T.small}>{w('off', 'This is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={w('title', 'Special accounts')} /><OffNote text={w('off', 'This is not available right now.')} of={['specialAccounts']} /></Screen>;
   const now = d?.items.filter(x => !closed(x.state)) ?? [], old = d?.items.filter(x => closed(x.state)) ?? [];
   return <View style={{ flex: 1 }}><Screen>
     <Header title={w('title', 'Special accounts')} sub={w('sub', 'For brands, creators and ambassadors who work with LoopVib')} />

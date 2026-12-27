@@ -5,6 +5,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { C, S, T } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { Ev } from '../lib/motionEvent';
@@ -26,7 +27,7 @@ export function Saathi({ navigation, route }: any) {
   // Nothing is stored until the first question: the conversation starts on the first Send.
   const start = (): Promise<string> => cid ? Promise.resolve(cid) : call<any>('POST', '/assistant/conversations', { module, lang }).then(c => { setCid(c.id); return c.id as string; });
   useEffect(() => { setLines([{ from: 'saathi', text: 'Hi, I’m Saathi, an automated helper. Ask me about your account, privacy, payments or support.' }]); }, [module]);
-  if (!on) return <Screen><Header title={$t("app.screens.Saathi.saathi", "Saathi")} /><Text style={T.small}>{$t("app.screens.Saathi.the_helper_is_turned_off_use_help_or_con", "The helper is turned off. Use Help or Contact support.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.Saathi.saathi", "Saathi")} /><OffNote text={$t("app.screens.Saathi.the_helper_is_turned_off_use_help_or_con", "The helper is turned off. Use Help or Contact support.")} of={['chatbot']} /></Screen>;
   const send = () => { const t = txt.trim(); if (!t || busy) return; setBusy(true); setTxt(''); setErr(null); const at = lines.length; setLines(l => [...l, { from: 'user', text: t }]);
     start().then(cid => call<SaathiReply>('POST', `/assistant/conversations/${cid}/messages`, { text: t })).then(r => setLines(l => [...l, { from: 'saathi', text: r.text, articles: r.articles, actions: r.actions, offerHandover: r.offerHandover }]))
       .catch(e => { setLines(l => l.map((x, i) => i === at ? { ...x, notSent: true } : x)); setErr(e?.message ?? 'Not sent. Please try again.'); }).finally(() => setBusy(false)); };

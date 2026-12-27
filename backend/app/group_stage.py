@@ -38,6 +38,14 @@ def stage_perms(d: dict, uid: str, p: dict) -> dict:
     return p
 
 
+def faces(db: Session, call, viewer: str, most: int = 8) -> dict:
+    """Who is in the talk room now, for somebody of its group: names and the photos they show, never anybody blocked by either side (they are not counted either)."""
+    if call is None: return {"n": 0, "people": []}
+    from .group_calls import _state
+    ps = _state(db, call, viewer)["participants"]
+    return {"n": len(ps), "people": [{k: p.get(k) for k in ("id", "name", "hue", "avatar", "host")} for p in ps[:most]]}
+
+
 @router.put("/conv/{cid}/voice-room")
 def put_room(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u, "voiceRooms"): raise HTTPException(403, "Voice rooms are turned off")
@@ -50,9 +58,10 @@ def put_room(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 @router.get("/conv/{cid}/voice-room")
 def get_room(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_groups import group
-    from .group_calls import active_for, _live
+    from .group_calls import active_for, blocked_with, _live
     c = group(db, cid, u); call = active_for(db, c.id) if standing(db, c) else None
-    return {"voiceRoom": standing(db, c), "callId": call.id if call else None, "inRoom": [p["id"] for p in _live(call)] if call else []}
+    ids = [p["id"] for p in _live(call)] if call else []; no = blocked_with(db, u.id, ids) if ids else set()
+    return {"voiceRoom": standing(db, c), "callId": call.id if call else None, "inRoom": [i for i in ids if i not in no], "people": faces(db, call, u.id)["people"]}
 
 
 def _host_call(db: Session, cid: str, u: M.User):

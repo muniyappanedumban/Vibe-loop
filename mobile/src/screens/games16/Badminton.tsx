@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Svg, { Rect, Line, G, Circle, Ellipse, Path, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
 import { Screen, Header, Btn } from '../../components/UI';
+import { OffNote } from '../../components/OffNote';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -61,7 +62,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on, playing]);
   const moSmash = useMotion('glow.game_badminton_smash'); const moPoint = useMotion('glow.game_badminton_point'); const moWin = useMotion('glow.game_badminton_win'); const moServe = useMotion('glow.game_badminton_serve');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><OffNote text={$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} of={['game_badminton']} /></Screen>;
   const p = shuttle(s); const canHit = reach(s, 0); const serving = myServe(s);
   const shoot = (k: Shot) => { const aim = s.pair ? openX(cur.current, 0) : s.cpu.x < 0.5 ? 0.9 : 0.1; put.current(hit(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
@@ -101,7 +102,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
             <Path d="M-5,-2 L0,-11 L5,-2 Z" fill="#FFFFFF" stroke="#C8C8C8" strokeWidth={0.8} /><Circle cx={0} cy={0} r={3} fill="#E8E2D0" stroke="#AA9" strokeWidth={0.6} />
           </G>
         </G> : null}
-        {matchId ? null : <SText x={W - 8} y={14} fill="#FFFFFFCC" fontSize={10} fontFamily={svgFace() ?? 'sans-serif'} textAnchor="end">{$t("app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>}
+        {matchId ? null : <SText x={W - 8} y={14} fill="#FFFFFFCC" fontSize={11} fontFamily={svgFace() ?? 'sans-serif'} textAnchor="end">{$t("app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>}
         <SText x={8} y={H - 10} fill="#FFFFFFAA" fontSize={11} fontFamily={svgFace() ?? 'sans-serif'}>{s.last ? `Last: ${s.last}` : ''}</SText>
       </Svg>
     </View>

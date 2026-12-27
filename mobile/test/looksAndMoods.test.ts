@@ -1,0 +1,22 @@
+// Owner 27 Dec, 18:45: no childish frames, a clean Videos page whose face and name open the profile, small Moods rows with what was missing, a photo that is never just black.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { moodRows } from '../src/chat/inbox.ts';
+const read = (p: string) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+const m = (id: string, by: string, at: number, seen?: boolean) => ({ id, by: by === 'me' ? 'me' : { id: by }, at, seen });
+test('one row a person: new people first, a tap opens the first new Mood, mine are not there', () => {
+  const r = moodRows([m('a1', 'a', 10, true), m('b1', 'b', 50, true), m('a2', 'a', 30), m('a3', 'a', 20), m('x', 'me', 99), m('y', 'u1', 98)], 'u1');
+  assert.deepEqual(r.map(x => [x.id, x.all.map(s => s.id).join(), x.fresh, x.open.id, x.last.id]), [['a', 'a1,a3,a2', 2, 'a3', 'a2'], ['b', 'b1', 0, 'b1', 'b1']]);
+  assert.equal(moodRows([m('q', 'a', 1)], null)[0].fresh, 1, 'a server that does not say: new'); assert.deepEqual(moodRows([], 'u1'), []);
+});
+test('both Moods pages draw the one list', () => {
+  for (const p of ['UpdatesSimple', 'People']) assert.match(read(`../src/chat/screens/${p}.tsx`), /<MyMoodRow [^\n]*\n?[^]{0,200}<MoodPeople /, p);
+});
+test('Lensbox: the photo has its own place after the camera, at screen size, and says so when it cannot be shown', () => {
+  const s = read('../src/chat/screens/Parity.tsx'); const cam = s.indexOf('{shot ? null : <Cam.CameraView'), pic = s.indexOf('{shot ? <ShotPic'); assert.ok(cam > 0 && pic > cam);
+  const own = s.slice(s.indexOf('function ShotPic'), s.indexOf('function ShutterFlash')); assert.match(own, /resizeMethod="resize"/); assert.match(own, /photo_not_shown/); assert.match(own, /n > 1/);
+  assert.match(s, /style=\{\[lc\.again/); assert.doesNotMatch(s, /Parity\.retake", "Retake"\)\} kind="ghost"/);
+});
+test('Videos: the face and the name open the profile, and pause stands at the top, not in the column', () => {
+  const s = read('../src/screens/Social.tsx'); const row = s.slice(s.indexOf('the face and the name open the profile'), s.indexOf('glow.follow_from_flick'));
+  assert.match(row, /onPress=\{\(\) => openAuthor\(p\)\}/); assert.match(row, /<Avatar /); assert.match(row, /c\.handle/); assert.match(s, /style=\{\[s\.topBtn/); assert.doesNotMatch(s, /\[\{ i: stopped === p\.id/);
+});

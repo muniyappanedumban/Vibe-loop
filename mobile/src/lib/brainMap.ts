@@ -1,5 +1,5 @@
 // Brain Map: the topics of a person's own Loops (R151: it used to draw the same made-up topics for everyone).
-const PLACES = [{ x: 60, y: 50 }, { x: 250, y: 55 }, { x: 55, y: 180 }, { x: 245, y: 180 }, { x: 150, y: 210 }];
+const PLACES = [{ x: 60, y: 50 }, { x: 243, y: 55 }, { x: 55, y: 180 }, { x: 245, y: 180 }, { x: 150, y: 210 }];
 export type Topic = { label: string; count: number; x: number; y: number; r: number };
 export function topicsOf(loops: { template?: string | null }[]): Topic[] {
   const n = new Map<string, number>();
