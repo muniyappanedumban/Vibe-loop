@@ -1,9 +1,9 @@
 // "Business API" (owner 15 Dec, preview board 5): the rules, limits and price model; on/off per business; an instant stop of every key; templates to review;
 // reports from people. The switches themselves (bizApi and its four parts) are in the Feature Centre, like every other switch. Every change here is audited.
-import { Many, Pick } from './BulkBar';
+import { Many, Pick, PickAll } from './BulkBar';
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi, ApprovalPending } from '../api';
+import { api, useApi, ApprovalPending, SWITCHED_OFF } from '../api';
 import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 import { MODELS, PURPOSE_WORDS, price, settingsProblem, toPaise, type BizApiSettings } from '../bizApi';
@@ -13,6 +13,15 @@ type Tpl = { id: string; name: string; lang: string; kind: string; text: string;
 type View = { settings: BizApiSettings; templates: Tpl[]; businesses: { org: string; name: string; keys: number; on: boolean }[]; reports: { key: string; name?: string; reason?: string; at?: number }[] };
 const str = (n: number | null) => n == null ? '' : String(n / 100);      // prices are typed in rupees, kept in paise
 
+type Hook = { org: string; name: string; host: string; on: boolean; waiting: number; given: number; lastAt: number | null; why: string | null };
+/** Messages to a business's own address that did not arrive (switch bizWebhooks; off: nothing is shown). */
+function Hooks() {
+  const r = useApi<{ items: Hook[]; keptDays: number }>('/admin/biz-api/hooks'); const xs = r.data?.items ?? []; if (r.error && !r.data) return r.error === SWITCHED_OFF ? null : <p className="small" role="alert">{r.error}</p>;
+  const by = (id: string) => xs.find(x => x.org === id);
+  return <><h4>Messages to businesses that did not arrive</h4><p className="small muted">Each is tried six times in about nine hours, then given up. Given-up ones are kept {r.data?.keptDays ?? 14} days and can be sent once more.</p>
+    {!r.data ? <p className="muted">Loading…</p> : !xs.length ? <p className="muted">Everything arrived.</p> : <Many ids={xs.map(x => x.org)} name={id => by(id)?.name ?? id} done={r.reload} acts={[{ key: 'again', name: 'Send once more', no: id => (!by(id)?.given ? 'Nothing was given up' : !by(id)?.on ? 'Its address is switched off' : null), each: (id, reason) => api(`/admin/biz-api/hooks/${id}/again`, { method: 'POST', body: { reason: reason.slice(0, 200) } }) }]}>{p =>
+      <div className="tablewrap"><table className="tbl"><thead><tr><PickAll p={p} /><th>Business</th><th className="num">Wait</th><th className="num">Given up</th><th>Last answer</th></tr></thead><tbody>{xs.map(x => <tr key={x.org}><Pick p={p} id={x.org} name={x.name} /><td><b>{x.name}</b><div className="small muted">{x.host || 'no address'}{x.on ? '' : ', off'}</div></td><td className="num">{x.waiting}</td><td className="num">{x.given}</td><td className="small">{x.why ?? ''}{x.lastAt ? `, ${new Date(x.lastAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}` : ''}</td></tr>)}</tbody></table></div>}</Many>}</>;
+}
 export function BizApiDesk() {
   const { Card, Toggle, Pill } = KIT; const v = useApi<View>('/admin/biz-api');
   const [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [edit, setEdit] = useState<Record<string, string>>({});
@@ -61,6 +70,7 @@ export function BizApiDesk() {
     {v.data.businesses.length ? <Many ids={v.data.businesses.map(b => b.org)} name={id => v.data!.businesses.find(b => b.org === id)?.name ?? id} done={v.reload} acts={([[true, 'Switch on'], [false, 'Switch off']] as const).map(([on, n]) => ({ key: String(on), name: n, plain: true, no: (id: string) => v.data!.businesses.find(b => b.org === id)?.on === on ? 'Already so' : null, each: (id: string) => api(`/admin/biz-api/org/${id}`, { method: 'PUT', body: { on } }), undo: (id: string) => api(`/admin/biz-api/org/${id}`, { method: 'PUT', body: { on: !on } }) }))}>{pk => <div className="tablewrap"><table className="tbl"><tbody>{v.data!.businesses.map(b => <tr key={b.org}><Pick p={pk} id={b.org} name={b.name} /><td><b>{b.name}</b><br /><small>{b.keys} keys</small></td>
       <td><Toggle disabled={busy} label={`${b.name} may use the API`} on={b.on} onClick={() => void run(() => api(`/admin/biz-api/org/${b.org}`, { method: 'PUT', body: { on: !b.on } }))} /></td>
       <td><button className="btn sm danger" disabled={busy} onClick={() => void run(async () => { if (!(await ask(`Stop every key of ${b.name} now?`))) throw new Error('cancelled'); await api(`/admin/biz-api/org/${b.org}/kill`, { method: 'POST' }); })}>Kill all keys</button></td></tr>)}</tbody></table></div>}</Many> : <p className="muted">No business has a key yet.</p>}
+    <Hooks />
     <h4>Reports from people ({v.data.reports.length})</h4>
     {v.data.reports.length ? <Many ids={v.data.reports.map(r => r.key)} name={id => v.data!.reports.find(r => r.key === id)?.name || id} done={v.reload} acts={[{ key: 'done', name: 'Done', plain: true, note: 'They leave this list for good.', each: id => api(`/admin/biz-api/reports/${encodeURIComponent(id)}`, { method: 'DELETE' }) }]}>{pk => <div className="tablewrap"><table className="tbl"><tbody>{v.data!.reports.map(r => <tr key={r.key}><Pick p={pk} id={r.key} name={r.name ?? r.key} /><td><b>{r.name}</b><br /><small>{r.at ? new Date(r.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : ''}</small></td><td>{r.reason}</td>
       <td><button className="btn sm ghost" disabled={busy} onClick={() => void run(() => api(`/admin/biz-api/reports/${encodeURIComponent(r.key)}`, { method: 'DELETE' }))}>Done</button></td></tr>)}</tbody></table></div>}</Many> : <p className="muted">No reports.</p>}

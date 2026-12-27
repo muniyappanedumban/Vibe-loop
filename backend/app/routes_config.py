@@ -311,6 +311,7 @@ def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(S
     from .kvutil import kv_lock
     kv_lock(db, "appcfg", "zones", {})
     if was and was != zones_tag(R.zones(db)): db.rollback(); raise HTTPException(409, "Somebody changed the zones since. Load them again")
+    if (g := CA.gate(db, a, CA.ZONES, CA.zones_of(R.zones(db)), CA.zones_of(z))): return g
     keep_zones(db, a, z); db.commit(); return z
 def keep_zones(db: Session, a: M.User, z: dict) -> None:
     """The one place that writes the zones: the list before is kept, every cache hears of it. The caller holds the lock and commits."""
@@ -331,6 +332,10 @@ def get_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 @router.put("/admin/slabs")
 def put_slabs(s: list = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not s or any(not isinstance(x, dict) or not isinstance(x.get("key"), str) or not isinstance(x.get("minFollowers", 0), int) for x in s): raise HTTPException(400, "Each slab needs key and minFollowers")
+    from .legal_rules import check_price_keys; check_price_keys(db, [k for x in s for k in (x["key"], *x.keys())])
+    if len({x["key"] for x in s}) == len(s) and (g := CA.gate(db, a, CA.SIZES, CA.by_key(R.slabs(db)), CA.by_key(s))): return g
+    return keep_slabs(db, a, s)
+def keep_slabs(db: Session, a: M.User, s: list) -> list:
     from .legal_rules import check_price_keys; check_price_keys(db, [k for x in s for k in (x["key"], *x.keys())])  # L1446
     db.merge(M.KV(ns="appcfg", key="slabs", value={"items": s})); bump(db); audit(db, a.handle, "config.slabs", ",".join(x["key"] for x in s)); db.commit(); return s
 

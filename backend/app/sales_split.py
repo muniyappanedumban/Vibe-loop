@@ -1,8 +1,8 @@
-"""More of the sales report (owner 27 Dec, admin list G8 and G4; switch salesSplit, OFF): the same money as sales_report.py, for each month, quarter or year, by one of: kind, plan, state, city,
+"""More of the sales report (owner 27 Dec, admin list G8 and G4; switch salesSplit, OFF): the same money as sales_report.py, for each day, week, month, quarter or year, by one of: kind, plan, state, city,
 zone, group of the creator, or price step; and what the subscriptions look like ahead and behind. The rules are those of sales_report.py: real confirmed orders in rupees, small groups of
 buyers go into "Other", kept is LoopVib's own share. Nothing is guessed: a forecast names the renewals it was worked out from, and is empty without them.
 
-  GET /admin/finance/sales/split?by=&each=month|quarter|year|gstyear&from=&to=&kind=&includeTest=&format=json|csv|xlsx|pdf
+  GET /admin/finance/sales/split?by=&each=day|week|month|quarter|year|gstyear&from=&to=&kind=&includeTest=&format=json|csv|xlsx|pdf
   GET /admin/money/plans/outlook?months=&includeTest=&format=      renewals ahead, and the share of plans that ended"""
 import datetime as dt
 from typing import Literal
@@ -35,6 +35,8 @@ def begins(col, each: str):
 
 def label(day: str, each: str) -> str:
     d = dt.date.fromisoformat(day)
+    if each == "day": return f"{d.day} {d:%b %Y}"
+    if each == "week": e = d + dt.timedelta(6); return f"{d.day} {d:%b} to {e.day} {e:%b %Y}"      # Monday to Sunday
     if each == "month": return d.strftime("%b %Y")
     if each == "quarter": return f"{d:%b} to {dt.date(d.year, d.month + 2, 1):%b %Y}"
     return str(d.year) if each == "year" else f"Apr {d.year} to Mar {d.year + 1}"
@@ -87,10 +89,11 @@ NOTE = {"slab": "Only payments that belong to a creator. The size is counted by 
 SMALL = "Fewer than 10 buyers in one place are counted under Other, so nobody's payments can be read from it."
 
 @router.get("/admin/finance/sales/split")
-def sales_split(by: Literal["kind", "plan", "state", "city", "zone", "slab", "step"] = "zone", each: Literal["month", "quarter", "year", "gstyear"] = "month", frm: dt.date = Query(alias="from"), to: dt.date = Query(), kind: str = Query("", max_length=20, pattern="^[a-z_]*$"), includeTest: bool = False,
+def sales_split(by: Literal["kind", "plan", "state", "city", "zone", "slab", "step"] = "zone", each: Literal["day", "week", "month", "quarter", "year", "gstyear"] = "month", frm: dt.date = Query(alias="from"), to: dt.date = Query(), kind: str = Query("", max_length=20, pattern="^[a-z_]*$"), includeTest: bool = False,
                 format: Literal["json", "csv", "xlsx", "pdf"] = "json", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     need(db)
     if not frm <= to or (to - frm).days > LONGEST: raise HTTPException(422, "Choose the first and the last day, up to 3 years")
+    if each == "day" and (to - frm).days > 92: raise HTTPException(422, "Day by day: choose at most 93 days")
     rows = split(db, by, each, ms(frm), ms(to + dt.timedelta(1)), kind, includeTest); step = by == "step"
     note = " ".join(x for x in ("" if step else "Collected is what people paid. Kept is LoopVib's own share after refunds, GST included. Neither is profit.", NOTE.get(by, ""), SMALL if by in ("state", "zone", "city") else "") if x)
     audit(db, a.handle, "finance.sales.view" if format == "json" else "finance.export", f"sales by {by} each {each}, {frm} to {to}, {'test orders too' if includeTest else 'real orders only'}, {kind or 'every kind'}, as {format}"); db.commit()

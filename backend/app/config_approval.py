@@ -14,6 +14,7 @@ from .perms import perm
 
 router = APIRouter(tags=["config"])
 TARGET = "config.layer"
+ZONES, SIZES = "zones", "slabs"      # the list of zones and the sizes of creators (routes_config.py): the same second person, once settings changes wait
 PLANNED = "planned-work"      # planned_work.py, kept the same way as the schedules
 SCHEDULES = "schedules"      # not a layer: the list of feature schedules, by key, with its order (the order decides between two)
 
@@ -44,6 +45,7 @@ def apply(now, changes: list[dict]):
     return top.get("layer")
 
 
+def zones_of(z: dict) -> dict: return {"order": list(z), "items": z}
 def by_key(items: list) -> dict: return {"order": [s["key"] for s in items], "items": {s["key"]: s for s in items}}
 
 
@@ -54,10 +56,11 @@ def gate(db: Session, a: M.User, layer: str, before, after, why: str = ""):
     if not changes: return None
     from . import settings_guard as SG
     base = layer == "base"
-    if layer in (SCHEDULES, PLANNED): money = any((s.get("feature") or s.get("what")) in SG.money_switches() for side in (before, after) for k, s in side["items"].items() if before["items"].get(k) != after["items"].get(k))
+    if layer in (ZONES, SIZES): money = any(w in str(k).lower() for c in changes for k in c["path"] for w in ("fee", "price", "commission", "share"))
+    elif layer in (SCHEDULES, PLANNED): money = any((s.get("feature") or s.get("what")) in SG.money_switches() for side in (before, after) for k, s in side["items"].items() if before["items"].get(k) != after["items"].get(k))
     else: money = bool(SG._changed(before, after, "fees", base) or any(k.split(".")[-1] in SG.money_switches() for k in SG._changed(before, after, "features", base)))
     names = ", ".join(".".join(c["path"]) or "everything" for c in changes[:4]) + (f" and {len(changes) - 4} more" if len(changes) > 4 else "")
-    return MC.gate(db, a, "settings", TARGET, {"layer": layer, "changes": changes, "by": a.id, "money": money, "why": why}, 0, f"{'Feature schedules' if layer == SCHEDULES else 'Planned maintenance' if layer == PLANNED else f'Settings {layer}'}: {names}" + (f" ({why})" if why else ""), always=True)
+    return MC.gate(db, a, "settings", TARGET, {"layer": layer, "changes": changes, "by": a.id, "money": money, "why": why}, 0, f"{'Feature schedules' if layer == SCHEDULES else 'Planned maintenance' if layer == PLANNED else 'Zones' if layer == ZONES else 'Creator sizes' if layer == SIZES else f'Settings {layer}'}: {names}" + (f" ({why})" if why else ""), always=True)
 
 
 @MC.register(TARGET)
@@ -67,6 +70,11 @@ def _run(db: Session, p: dict, approver: M.User) -> dict:
     u = db.get(M.User, p["by"])
     if not u or u.suspended or (u.role != "owner" and "config.write" not in user_perms(db, u)): raise HTTPException(403, "Whoever asked for this can't change settings any more")
     SG.hold_settings(db)
+    if p["layer"] == ZONES:
+        from .kvutil import kv_lock
+        kv_lock(db, "appcfg", "zones", {}); x = apply(zones_of(C.R.zones(db)), p["changes"]); z = {k: x["items"][k] for k in x["order"] if k in x["items"]}
+        C.check_zones(z); C.keep_zones(db, u, z); db.commit(); return {"ok": True, "zones": len(z)}
+    if p["layer"] == SIZES: x = apply(by_key(C.R.slabs(db)), p["changes"]); return {"ok": True, "sizes": len(C.keep_slabs(db, u, [x["items"][k] for k in x["order"] if k in x["items"]]))}
     if p["layer"] == PLANNED:
         from . import planned_work as PW
         x = apply(by_key(PW.items(db)), p["changes"]); return {"ok": True, "rows": len(PW.save(db, u, [x["items"][k] for k in x["order"] if k in x["items"]]))}

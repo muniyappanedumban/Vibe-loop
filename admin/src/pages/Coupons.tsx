@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { FromFile } from './FromFile';
+import { dayOf, type Col } from '../tableFile';
 
 type Coupon = { code: string; percent: number; amount: number; plans: string[]; max: number; startAt: number; endAt: number; endedAt: number | null; maxOff?: number; minPrice?: number; firstOnly?: boolean; people?: string[]; text?: string; paid: number; opened: number; by: string };
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
@@ -10,6 +12,11 @@ const EMPTY = { code: '', kind: 'percent', off: '', plans: [] as string[], max: 
 /** The extra rules of a code in words. */
 export const rules = (c: { maxOff?: number; minPrice?: number; firstOnly?: boolean; people?: string[] }) => [c.maxOff ? `at most ₹${c.maxOff / 100} off` : '', c.minPrice ? `plans from ₹${c.minPrice / 100}` : '', c.firstOnly ? 'first plan only' : '', c.people?.length ? `${c.people.length} chosen people` : ''].filter(Boolean).join(', ');
 
+const whole = (n: string, lo: number, hi: number) => (v: string) => (/^\d+$/.test(v) && Number(v) >= lo && Number(v) <= hi ? null : `${n} is a whole number from ${lo} to ${hi}`);
+const COLS: Col[] = [{ key: 'code', name: 'Code', must: true, like: 'NEWYEAR27', bad: v => (/^[A-Za-z0-9]{4,20}$/.test(v) ? null : 'Code has 4 to 20 letters and digits') }, { key: 'percent', name: 'Per cent off', like: '10', bad: whole('Per cent off', 1, 90) },
+  { key: 'rs', name: 'Rupees off', like: '', bad: v => (/^\d{1,6}(\.\d{1,2})?$/.test(v) && Number(v) > 0 && Number(v) <= 100_000 ? null : 'Rupees off is an amount up to 1,00,000') }, { key: 'max', name: 'Uses', like: '100', bad: whole('Uses', 1, 1_000_000) },
+  { key: 'from', name: 'First day', must: true, like: '2027-01-01', bad: v => (dayOf(v) ? null : 'First day is like 2027-01-31') }, { key: 'to', name: 'Last day', must: true, like: '2027-01-31', bad: v => (dayOf(v) ? null : 'Last day is like 2027-01-31') },
+  { key: 'text', name: 'What it is for', like: 'New year offer', bad: v => (v.length > 120 ? 'What it is for has at most 120 letters' : null) }, { key: 'reason', name: 'Reason', must: true, like: 'New year offer for new people', bad: v => (v.length < 5 || v.length > 300 ? 'Reason has 5 to 300 letters' : null) }];
 export function Coupons() {
   const { Card, Pill } = KIT;
   const [rows, setRows] = useState<Coupon[] | null>(null); const [plans, setPlans] = useState<{ id: string; name: string }[]>([]); const [f, setF] = useState(EMPTY);
@@ -42,6 +49,9 @@ export function Coupons() {
         <fieldset className="small"><legend>Plans (none ticked = all)</legend>{plans.map(p => <label key={p.id} style={{ marginRight: 12 }}><input type="checkbox" checked={f.plans.includes(p.id)} onChange={e => setF({ ...f, plans: e.target.checked ? [...f.plans, p.id] : f.plans.filter(x => x !== p.id) })} /> {p.name}</label>)}</fieldset>
         <div className="row"><input className="grow" aria-label="Reason" placeholder="Reason" minLength={5} maxLength={300} value={f.reason} onChange={e => setF({ ...f, reason: e.target.value })} required /><button className="btn sm prism" disabled={busy}>Send for approval</button></div>
       </form>
+      <FromFile what="coupon codes" verb="Ask for" cols={COLS} one={v => v.code} name={v => `${v.code.toUpperCase()}: ${v.percent ? `${v.percent}%` : `₹${v.rs}`} off, ${dayOf(v.from)} to ${dayOf(v.to)}`} note="For all plans. Each code works once a second person approves it."
+        check={v => (!v.percent === !v.rs ? 'Give a per cent or rupees, one of the two' : dayOf(v.from)! > dayOf(v.to)! ? 'The last day is before the first' : rows.some(c => c.code === v.code.toUpperCase()) ? 'This code is there already' : null)}
+        send={v => api('/admin/money/coupons', { method: 'POST', body: { code: v.code.toUpperCase(), ...(v.percent ? { percent: Number(v.percent) } : { amount: Math.round(Number(v.rs) * 100) }), max: Number(v.max) || 0, startAt: ist(dayOf(v.from)!), endAt: ist(dayOf(v.to)!) + 86_400_000, text: v.text, reason: v.reason } })} done={load} />
     </Card>
     <Card title="Coupon codes"><p className="small">Ending a code stops new uses at once. Someone who has already opened a payment page with it can still pay at that price for up to a day.</p>{!rows.length ? <p className="muted">No codes yet.</p> : <div style={{ overflowX: 'auto' }}><table>
       <thead><tr><th>Code</th><th>Off</th><th>Plans</th><th>When</th><th className="num">Paid</th><th className="num">In checkout</th><th>State</th><th></th></tr></thead>
