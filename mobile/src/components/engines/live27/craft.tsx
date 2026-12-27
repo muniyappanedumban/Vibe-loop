@@ -5,7 +5,7 @@ import { AppState, Platform, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { call, online } from '../../../lib/api';
 import { t as $t, useSwitch } from '../../../lib/config';
-import { describePicture } from '../../../lib/describePicture';
+import { canDescribe, describePicture } from '../../../lib/describePicture';
 import { useRemoved } from '../../../lib/flash';
 import { bakeFrag, PLAIN } from '../../../lib/glBake';
 import { doorOf, nightList, noDoor, pieceOf, racers, roomThings, shorter, wallOf, wallPath, type Kind, type OnWay, type Tag, type Way } from '../../../lib/live27/craftReal';
@@ -76,12 +76,14 @@ async function asData(uri: string, w: number, h: number): Promise<{ data: string
 }
 /** A circle on my own photo: only that piece goes to the picture reader RAJI has already (lib/describePicture). It says colours, words and how many faces, never who or what. */
 function CircleAsk({ navigation }: any) {
-  const [p, setP] = useState<{ data: string; uri: string; w: number; h: number } | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [a, setA] = useState<{ state: string; line: string }>({ state: '', line: '' }); const n = useRef(0), raji = useRaji(); useEffect(() => () => { n.current = -1; }, []);
+  const [p, setP] = useState<{ data: string; uri: string; w: number; h: number } | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [a, setA] = useState<{ state: string; line: string }>({ state: '', line: '' }); const n = useRef(0), raji = useRaji(), [can, setCan] = useState<boolean | null>(null); useEffect(() => { void canDescribe().then(x => { if (n.current >= 0) setCan(x); }); return () => { n.current = -1; }; }, []);
   const pick = async (from: 'gallery' | 'camera') => { try { const f = await pickMedia(from, 'images'); if (!f || n.current < 0) return; n.current++; setBusy(true); setErr(''); setA({ state: '', line: '' }); const d = await asData(f.uri, f.width ?? 0, f.height ?? 0); if (n.current >= 0) setP(d); } catch (e) { if (n.current >= 0) setErr(words(e)); } finally { if (n.current >= 0) setBusy(false); } };
   const ask = async (val: unknown) => {
     const at = p && (val === 'all' ? { sx: 0, sy: 0, sw: 1, sh: 1 } : pieceOf(val, p.w, p.h)); if (!p || !at) return; const me = ++n.current; setA({ state: 'busy', line: '' });
     try { const k = Math.min(3, 1200 / Math.max(at.sw * p.w, at.sh * p.h)), cut = await bakeFrag(p.uri, p.w, p.h, SLIDE_FRAG, at, undefined, undefined, { w: Math.max(16, Math.round(at.sw * p.w * k)), h: Math.max(16, Math.round(at.sh * p.h * k)) }); const line = await describePicture(cut.uri);
       if (me === n.current) setA({ state: 'said', line: line || $t(K + 'ask_nothing', 'Nothing to read in this part.') }); } catch (e) { if (me === n.current) setA({ state: 'no', line: words(e) }); } };
+  if (can === null) return <ListLoading />;      // the admin's row for reading pictures can be off while this page is on: said here, before a photo is chosen
+  if (!can) return <Text style={T.small}>{$t(K + 'ask_closed', 'RAJI can’t look at pictures right now. Try again later.')}</Text>;
   return <View style={{ gap: S.md }}>
     {p ? <LivePhoto key={p.uri.slice(-60) + p.data.length} engine="circleAsk" navigation={null} real={{ look: true, data: { photo: p.data, ...a, line: a.line.slice(0, 300) } }} onAct={(x, v) => { if (x === 'circle') void ask(v); }} /> : <Text style={T.small}>{$t(K + 'ask_start', 'Choose a photo, then draw a circle around the part you want to know about: a sign, a label, a colour.')}</Text>}
     {a.line ? <Text style={T.body} selectable accessibilityLiveRegion="polite">{a.line}</Text> : null}{err ? <Text style={T.small} accessibilityLiveRegion="polite">{err}</Text> : null}
