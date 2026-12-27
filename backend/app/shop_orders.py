@@ -142,7 +142,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
               collect_code=encrypt(_code(6)) if (rl := _CK.rules(rules_for(db, u, s, way), pt, s))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
         if qp.get("street"): from . import shop_street as _ST; _ST.used(db, u.id, sid, qp["street"]["run"], o.id)
-        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, **({} if cancel_ok or not qp.get("extra") else {"extra": [{k: v for k, v in l.items() if k != "stays"} for l in qp["extra"]]}), "rules": rl, **({"cancel": cr} if (cr := cancel_ok and pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
+        ids = [S.line_id(n) for n in range(len(pt["lines"]))]      # the place in the cart rides in the id: lists sort by it; p.quote = {**qp, **({} if cancel_ok or not qp.get("extra") else {"extra": [{k: v for k, v in l.items() if k != "stays"} for l in qp["extra"]]}), "rules": rl, **({"cancel": cr} if (cr := cancel_ok and pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
             db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["name"], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
@@ -303,7 +303,7 @@ class Around:
         from .models_shop_drivers import LIVE, ShopDriver, ShopJob
         ids = [p.id for p in ps]; self.lines: dict = {}; self.photos: dict = {}
         self.stores = {s.id: s for s in db.scalars(select(S.ShopStore).where(S.ShopStore.id.in_({p.store_id for p in ps})))}
-        for l in db.scalars(select(LN).where(LN.part_id.in_(ids)).order_by(LN.id)): self.lines.setdefault(l.part_id, []).append(l)
+        for l in db.scalars(select(LN).where(LN.part_id.in_(ids)).order_by(LN.id)): self.lines.setdefault(l.part_id, []).append(l)      # by id = the cart's order (models_shop.line_id)
         for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id.in_(ids), S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at)): self.photos.setdefault(x.part_id, []).append(x)
         self.jobs = {j.order_ref: j for j in db.scalars(select(ShopJob).where(ShopJob.order_ref.in_(ids), ShopJob.state.in_(LIVE)))}
         self.problems = {x.part_id: x for x in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id.in_(ids)).order_by(S.ShopProblem.at))}      # the last one stays

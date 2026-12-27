@@ -17,6 +17,9 @@ PAY = ("none", "waiting", "paid", "failed", "back_part", "back_all")
 ROLES = ("manager", "products", "orders", "accounts", "help", "stock")
 
 def _id(p: str): return mapped_column(String(40), primary_key=True, default=lambda: nid(p))
+def line_id(n: int) -> str:
+    """An order line's id: sol_ + its place in the cart (two hex digits) + random. Every list sorts lines by id, so the buyer's and the store's page show them as they were put into the cart (fault 28 Dec; no position column, no migration)."""
+    import uuid; return f"sol_{min(n, 255):02x}{uuid.uuid4().hex[:10]}"
 def _user(**k): return mapped_column(ForeignKey("users.id"), index=True, **k)
 def _store(**k): return mapped_column(ForeignKey("shop_stores.id"), index=True, **k)
 def _at(**k): return mapped_column(BigInteger, default=now_ms, **k)
@@ -158,7 +161,7 @@ class ShopOrderPart(Base):
     __table_args__ = (UniqueConstraint("order_id", "store_id", name="uq_shop_part_once"), Index("ix_shop_parts_store", "store_id", "state", "at"), Index("ix_shop_parts_answer", "answer_by", postgresql_where=text("state = 'placed'")))
 
 class ShopOrderLine(Base):
-    __tablename__ = "shop_order_lines"
+    __tablename__ = "shop_order_lines"      # id from line_id(): sorting by id keeps the cart's order
     id: Mapped[str] = _id("sol"); part_id: Mapped[str] = mapped_column(ForeignKey("shop_order_parts.id"), index=True); product_id: Mapped[str] = mapped_column(String(40), index=True); variant_id: Mapped[str] = _words(40)
     name: Mapped[str] = mapped_column(String(120)); variant: Mapped[str] = _words(60); picture: Mapped[str | None] = mapped_column(String(200), nullable=True)
     qty: Mapped[int] = mapped_column(Integer); price: Mapped[int] = mapped_column(BigInteger); was: Mapped[int | None] = _paise(); gst_bps: Mapped[int | None] = mapped_column(Integer, nullable=True)
