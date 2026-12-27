@@ -18,6 +18,7 @@ import { call, online, useSession } from '../lib/api';
 import { useOutbox } from '../lib/outbox';
 import { deviceId } from '../lib/device';
 import { quiet, useRoute, openLink, claim, release } from '../lib/guard';
+import { askAgain } from '../lib/askOnce';
 
 type Ann = { id: string; version: number; title: string; body: string; media?: string | null; cta?: { label: string; deepLink?: string; url?: string } | null;
   priority: 'security' | 'essential' | 'official'; requireAck: boolean; display: 'modal' | 'banner'; once?: string; expiresAt?: number | null };
@@ -42,7 +43,7 @@ export function AnnouncementHost() {
   useEffect(() => { if (!net) { wasOff.current = true; return; } if (wasOff.current && active) { wasOff.current = false; pull('launch'); } }, [net]);
   const firstModule = useRef(true);
   useEffect(() => { if (firstModule.current) { firstModule.current = false; return; } if (active) pull('switch'); }, [module]);
-  useEffect(() => { if (active && (route === 'Home' || route === 'Chats')) pull('home'); }, [route === 'Home' || route === 'Chats']);
+  useEffect(() => { if (active && (route === 'Home' || route === 'Chats') && askAgain(`ann:home:${active}`, 60_000)) pull('home'); }, [route === 'Home' || route === 'Chats']);      // back on Home within a minute: asked once
   const a = queue[0];
   useEffect(() => { if (a) claim('announcement'); else release('announcement'); }, [a?.id]);
   if (!active || !a) return null;

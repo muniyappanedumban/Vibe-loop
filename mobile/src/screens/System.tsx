@@ -110,9 +110,10 @@ export function Notifications({ navigation }: any) {
   const filters = [{ key: 'all', label: $t('app.screens.System.filter_all', 'All') }, { key: 'unread', label: $t('app.screens.System.filter_unread', 'Unread') }, ...groupsIn(here).map(g => ({ key: g as string, label: GROUP[g] }))];
   const f = filters.some(x => x.key === picked) ? picked : 'all';      // the last one of a group was removed: back to all, not to an empty page
   const list = here.filter(n => inFilter(f, n));
+  const [drawn, setDrawn] = useState(30); useEffect(() => setDrawn(30), [f, side]);      // a long list is drawn 30 at a time as you scroll, as the Chats list is (130 cards in one go stuttered)
   // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
-  const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
+  const groups: typeof list[] = []; for (const n of list.slice(0, drawn)) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
   // R72 slice 3 (features.noticeDayHeaders, OFF = one list as before): Today / This week / Earlier above the pings.
   const daysOn = useSwitch('noticeDayHeaders'); const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const bucket = (at: number) => (at >= midnight.getTime() ? 0 : at >= midnight.getTime() - 6 * 86400000 ? 1 : 2);
@@ -126,7 +127,7 @@ export function Notifications({ navigation }: any) {
     call<any>('GET', olderPath(last)).then(r => { setOlder(o => addOlder(o, r.items)); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')).finally(() => { askedOlder.current = false; setFetching(false); }); };
   const PINGS_ACTIONS = <View style={{ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, justifyContent: 'flex-end', alignItems: 'center', columnGap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read notifications")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
   return (
-    <Screen keep="Notifications" onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
+    <Screen keep="Notifications" onEndReached={() => setDrawn(n => (n < list.length ? n + 30 : n))} onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
       <SkyTop title={$t("app.screens.System.pings", "Pings")} sub={$t('app.screens.System.n_unread', '{n} unread').replace('{n}', String(unreadNotices(st.notices as any, vault)))} right={sky ? undefined : PINGS_ACTIONS} />
       <PromoSlot placement="notifications" />
       {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
@@ -154,7 +155,7 @@ export function Notifications({ navigation }: any) {
         </Card></Fx>
       ))}</React.Fragment>)}
       </Fx>
-      {more && online() ? <Btn small kind="ghost" title={fetching ? $t('app.screens.System.loading_older', 'Loading…') : $t("app.screens.System.load_older_pings", "Load older notifications")} disabled={fetching} onPress={loadOlder} /> : null}
+      {more && online() && drawn >= list.length ? <Btn small kind="ghost" title={fetching ? $t('app.screens.System.loading_older', 'Loading…') : $t("app.screens.System.load_older_pings", "Load older notifications")} disabled={fetching} onPress={loadOlder} /> : null}
       {!list.length ? <View style={{ gap: S.sm }}>{st.notices.length ? <LoadState empty={f === 'unread' && here.length ? $t('app.screens.System.all_read', 'You have seen everything.') : $t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" /> : <SyncEmpty empty={$t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" />}<Btn small kind="ghost" title={$t("app.screens.System.find_people", "Find people to follow")} onPress={() => navigation.navigate('Search')} /></View> : null}
     {toast}</Screen>
   );
