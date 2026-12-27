@@ -25,7 +25,7 @@ def test_feature_check_notes_use_once(client, riya):
     with SessionLocal() as db:
         from app import models as M
         from app.realtime import feature
-        u = db.scalar(__import__("sqlalchemy").select(M.User).where(M.User.email == "riya@vibeloop.app"))
+        u = db.scalar(__import__("sqlalchemy").select(M.User).where(M.User.id == "usr_riya"))
         P._SEEN.clear()
         on = [f for f, v in __import__("app.config_resolver", fromlist=["resolve"]).resolve(db, u)["features"].items() if v is True][0]
         assert feature(db, u, on) and feature(db, u, on); db.commit()

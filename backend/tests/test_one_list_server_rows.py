@@ -124,7 +124,7 @@ def test_an_older_password_hash_is_made_stronger_at_sign_in(client):
     from app.db import SessionLocal
     salt = b"0123456789abcdef"; dk = security.hashlib.pbkdf2_hmac("sha256", b"Older-pass-77", salt, 310_000)
     old = "pbkdf2$" + base64.b64encode(salt).decode() + "$" + base64.b64encode(dk).decode()
-    with SessionLocal() as db: uid = db.scalar(select(M.User.id).where(M.User.email == "riya@vibeloop.app")); db.get(M.User, uid).password_hash = old; db.commit()
+    with SessionLocal() as db: uid = db.scalar(select(M.User.id).where(M.User.id == "usr_riya")); db.get(M.User, uid).password_hash = old; db.commit()
     for word, code in (("Wrong-pass-77", 401), ("Older-pass-77", 200), ("Older-pass-77", 200)):
         assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": word}).status_code == code
         with SessionLocal() as db: assert security.old_hash(db.get(M.User, uid).password_hash) is (code == 401)
