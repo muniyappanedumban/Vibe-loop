@@ -30000,5 +30000,10 @@
   "app.components.engines.live27.road.touch_seconds": "Seconds",
   "app.components.engines.live27.road.hour_of": "Hour",
   "app.components.engines.live27.road.day_seconds": "Seconds a day",
-  "app.shop.store.tr_no_store": "You have no test store right now."
+  "app.shop.store.tr_no_store": "You have no test store right now.",
+  "app.components.engines.RoomStage.host": "host",
+  "app.chat.RoomFaces.here": "In the room now",
+  "app.components.engines.RoomStage.also": "Also here: {names}",
+  "app.components.engines.RoomStage.mic_is_off": "Your microphone is off. Tap the middle to speak.",
+  "app.components.engines.RoomStage.mic_is_on": "Your microphone is on. Everybody here can hear you."
 }

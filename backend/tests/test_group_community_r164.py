@@ -135,6 +135,27 @@ def test_a_voice_room_rings_nobody_and_stays_open_when_empty(client, riya, admin
         c = db.get(GroupCall, cid); assert GC._end_if_empty(db, c) is True; db.commit()
 
 
+def test_the_talk_room_says_who_is_in_and_never_names_somebody_blocked(client, riya, admin, g):
+    import time
+    from app import group_calls as GC
+    from app.models_group_calls import GroupCall
+    set_features(client, admin, voiceRooms=True); client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": True}); now = int(time.time() * 1000)
+    with SessionLocal() as db:
+        c = GroupCall(conv_id=g, started_by="usr_riya", media="audio", participants=[{"id": x, "joinedAt": now, "leftAt": None} for x in ("usr_riya", "u1")]); db.add(c); db.commit(); cid = c.id
+    u2 = login(client, "u2@demo.vibeloop.app"); room = lambda: client.get(f"/conv/{g}/voice-room", headers=u2).json()   # noqa: E731
+    r = room(); assert r["inRoom"] == ["usr_riya", "u1"] and [(p["id"], p["host"]) for p in r["people"]] == [("usr_riya", True), ("u1", False)] and set(r["people"][0]) == {"id", "name", "hue", "avatar", "host"}
+    with SessionLocal() as db:
+        st = GC._state(db, db.get(GroupCall, cid), "u2"); assert st["room"] is True and [p["host"] for p in st["participants"]] == [True, False]
+        db.add(M.Edge(user_id="u1", target="u2", kind="block")); db.commit()
+    try: r = room(); assert r["inRoom"] == ["usr_riya"] and [p["id"] for p in r["people"]] == ["usr_riya"]
+    finally:
+        with SessionLocal() as db:
+            for e in db.query(M.Edge).filter_by(user_id="u1", target="u2", kind="block"): db.delete(e)
+            db.get(GroupCall, cid).ended_at = now; db.commit()
+    client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": False})
+    with SessionLocal() as db: assert "room" not in GC._state(db, db.get(GroupCall, cid), "u2")
+
+
 def test_on_a_stage_only_speakers_may_send(client, riya, admin, g):
     from app import group_call_rooms as R
     from app.models_group_calls import GroupCall
