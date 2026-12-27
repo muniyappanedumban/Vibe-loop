@@ -35,7 +35,7 @@ export const OTHER_APPS: Product[] = [
     id: 'nxa-ride', name: 'NXA Ride', logo: '/brands/nexa-ride.png', logoBg: '#111318', kind: 'Rides & parcels',
     summary: 'Book cabs, autos, bikes and EV rides, or send parcels — matched with nearby drivers, with upfront fares before you book.',
     points: ['Cabs, autos, bikes and EVs', 'Upfront fare estimates', 'Parcel delivery with real-time tracking'],
-    links: [play('com.nexaride.userapp'), ios('https://apps.apple.com/in/app/nexa-ride/id6791447323')],
+    links: [play('com.nexaride.userapp'), ios('https://apps.apple.com/in/app/nxa-ride/id6791447323')],
   },
   {
     id: 'nxa-ride-partner', name: 'NXA Ride Partner', logo: '/brands/nexa-ride.png', logoBg: '#2b2f3a', kind: 'For drivers',
