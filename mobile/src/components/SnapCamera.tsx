@@ -7,13 +7,12 @@ import { useIsFocused } from '@react-navigation/native';
 import { t as $t, useLimit } from '../lib/config';
 import { useCameraPrefs } from '../lib/cameraPrefs';
 import { useLens30 } from '../lib/lensList';
-import { LENS30 } from '../lib/lens30';
 import { useLowEdge } from '../lib/lowEdge';
 import { TIMERS, VIDEO_SECS, allowedSecs } from '../lib/makeCamera';
 import type { PickedMedia } from '../lib/media';
 import { reduceMotion } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
-import { type RailItem, type SnapMode, railAt, railOf, snapModes } from '../lib/snapFirst';
+import { type RailItem, type SnapMode, doorsFirst, railAt, railOf, snapModes } from '../lib/snapFirst';
 import { useCover } from '../lib/cover';
 import { topEdge } from '../lib/topEdge';
 import { S, vfs } from '../theme/tokens';
@@ -41,14 +40,14 @@ export function SnapCameraView({ navigation, mode, onMode, look, onLook, onTaken
   const [perm, ask] = Cam?.useCameraPermissions?.() ?? [null, async () => null]; const [mic, askMic] = Cam?.useMicrophonePermissions?.() ?? [null, async () => null];
   const ref = useRef<any>(null), prefs = useCameraPrefs(); const [front, setFront] = useState(selfie ?? prefs.front), [flash, setFlash] = useState(false), [timer, setTimer] = useState(0), [count, setCount] = useState(0), [secs, setSecs] = useState<number>(plain && maxSec ? allowedSecs(60, maxSec) : 15), [rec, setRec] = useState(false), [busy, setBusy] = useState(false);
   const clip = mode === 'clip', kind = clip ? 'video' as const : 'photo' as const; const trueOn = useTrueLooks(), looks = useLookList(kind); const mine = useLens30(), lenses = FILM && !clip && !noLenses && !plain ? mine : [];
-  const items = useMemo(() => railOf(trueOn && !plain ? looks : [], lenses, $t(K + 'plain', 'Plain')), [trueOn, looks, lenses]); const base = look.split('@')[0] || 'none'; const at = Math.max(0, items.findIndex(i => !i.lens && i.key === base));
+  const items = useMemo(() => railOf(trueOn && !plain ? looks : [], doorsFirst(lenses), $t(K + 'plain', 'Plain')), [trueOn, looks, lenses]); const base = look.split('@')[0] || 'none'; const at = Math.max(0, items.findIndex(i => !i.lens && i.key === base));
   const list = useRef<FlatList<RailItem>>(null), byHand = useRef(false), down = useRef(false), rest = useRef<any>(null), tick = useRef<any>(null), gone = useRef(false);
   useEffect(() => () => { gone.current = true; clearInterval(tick.current); clearTimeout(rest.current); }, []);
   const stopCount = () => { clearInterval(tick.current); tick.current = null; setCount(0); }; useEffect(() => { if (!focused) stopCount(); }, [focused]);      // nothing is taken from the background
   useEffect(() => { if (!byHand.current) list.current?.scrollToOffset({ offset: at * STEP, animated: !reduceMotion() }); byHand.current = false; }, [at, items.length]);
   const pick = (i: number, hand = false) => { const x = items[i]; if (!x) return; if (x.lens) { list.current?.scrollToOffset({ offset: at * STEP, animated: false }); navigation.navigate('FaceTints', { lens: x.key, mode: mode === 'story' ? 'story' : 'post' }); return; } if (x.key !== base) { byHand.current = hand; onLook(x.key, x.amt); } };
   const settled = (x: number) => { clearTimeout(rest.current); rest.current = setTimeout(() => { const i = railAt(x, STEP, items.length); if (items[i]?.lens) list.current?.scrollToOffset({ offset: at * STEP, animated: !reduceMotion() }); else pick(i, true); }, 140); };      // a lens opens only by a tap, not because the row came to rest there
-  const [tiles, setTiles] = useState<{ uri: string; cols: number; rows: number } | null>(null); useEffect(() => { if (!lenses.length) return; let on = true; const w = setTimeout(() => { import('../lib/lensPhoto').then(m => m.lensTiles()).then(t => { if (on) setTiles(t); }).catch(() => {}); }, 500); return () => { on = false; clearTimeout(w); }; }, [lenses.length]);
+  const [tiles, setTiles] = useState<{ uri: string; cols: number; rows: number; at: Record<string, number> } | null>(null); useEffect(() => { if (!lenses.length) return; let on = true; const w = setTimeout(() => { import('../lib/lensPhoto').then(m => m.lensTiles(lenses)).then(t => { if (on) setTiles(t); }).catch(() => {}); }, 500); return () => { on = false; clearTimeout(w); }; }, [lenses.length]);
 
   const failed = () => show($t(K + 'failed', "That didn't work. Try again."), 'err');
   const shoot = async () => {
@@ -66,7 +65,7 @@ export function SnapCameraView({ navigation, mode, onMode, look, onLook, onTaken
   const waiting = !!Cam && !perm && !late;      // the phone has not answered yet: nothing is asked of people who allowed the camera long ago
   const ok = !!Cam && !!perm?.granted; const NAMES: Record<SnapMode, string> = { story: $t(K + 'story', 'Story'), post: $t(K + 'post', 'Post'), clip: $t(K + 'clip', 'Clip'), words: $t(K + 'words', 'Words'), live: $t(K + 'live', 'Live'), photo: $t(K + 'photo', 'Photo'), mood: $t(K + 'mood', 'Mood'), voice: $t(K + 'voice', 'Voice') };
   const say = rec ? $t(K + 'stop', 'Stop recording') : clip ? $t(K + 'film', 'Record a video') : $t(K + 'take', 'Take a photo');
-  const tile = (x: RailItem, i: number) => { const on = i === at, n = x.lens ? LENS30.findIndex(l => l.id === x.key) : -1; return <Pressable onPress={() => (on ? press() : pick(i))} accessibilityRole="button" accessibilityLabel={on ? `${say}. ${x.name}` : x.name} accessibilityState={{ selected: on, busy: on && busy }} style={{ width: STEP, height: 84, alignItems: 'center', justifyContent: 'center' }}>
+  const tile = (x: RailItem, i: number) => { const on = i === at, n = x.lens ? tiles?.at[x.key] ?? -1 : -1; return <Pressable onPress={() => (on ? press() : pick(i))} accessibilityRole="button" accessibilityLabel={on ? `${say}. ${x.name}` : x.name} accessibilityState={{ selected: on, busy: on && busy }} style={{ width: STEP, height: 84, alignItems: 'center', justifyContent: 'center' }}>
     <View style={{ width: on ? 66 : 54, height: on ? 66 : 54, borderRadius: 33, overflow: 'hidden', backgroundColor: x.key === 'none' && !x.lens ? '#fff' : '#1D1826' }}>
       {x.lens ? (tiles && n >= 0 ? <Image source={{ uri: tiles.uri }} accessible={false} resizeMode="stretch" style={{ position: 'absolute', width: 54 * tiles.cols, height: 54 * tiles.rows, left: -54 * (n % tiles.cols), top: -54 * Math.floor(n / tiles.cols) }} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="smile" size={24} color="#fff" /></View>)
         : x.key === 'none' ? null : <Media uri={SAMPLE} hue={24} lens={x.key} h={on ? 66 : 54} radius={33} />}

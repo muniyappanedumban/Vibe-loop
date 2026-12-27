@@ -25,3 +25,20 @@ test('a Mood opens the same camera, with only the ways the admin allows', () => 
   assert.deepEqual(moodModes({ photo: true, video: true, voice: true, film: false }), ['mood', 'words', 'voice']);
   assert.deepEqual(moodModes({ photo: false, video: false, voice: false, film: true }), ['words']);
 });
+// The newer lens groups (flat drawings, solid-looking, tints) in the two places a lens is picked.
+test('every group of lenses has a door next to the plain camera, and one group changes nothing', async () => {
+  const { doorsFirst, lensJumps } = await import('../src/lib/snapFirst');
+  const one = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]; assert.deepEqual(lensJumps(one), []); assert.deepEqual(doorsFirst(one), one);
+  const mix = [{ id: 'a' }, { id: 'b' }, { id: 'f1', family: 'flat' }, { id: 'f2', family: 'flat' }, { id: 'd1', family: 'deep' }, { id: 't1', family: 'tint' }, { id: 't2', family: 'tint' }];
+  assert.deepEqual(lensJumps(mix), [{ key: 'thirty', at: 0 }, { key: 'flat', at: 2 }, { key: 'deep', at: 4 }, { key: 'tint', at: 5 }]);
+  const d = doorsFirst(mix).map(l => l.id); assert.deepEqual(d, ['a', 'f1', 'd1', 't1', 'b', 'f2', 't2']); assert.equal(new Set(d).size, mix.length);
+  const rail = railOf([{ key: 'none', name: 'Original' }], doorsFirst(mix).map(l => ({ id: l.id, name: l.id })), 'Plain').map(i => i.key); const p = rail.indexOf('none');
+  assert.deepEqual([rail[p - 1], rail[p - 2], rail[p - 3], rail[p - 4]], ['a', 'f1', 'd1', 't1']);      // the nearest tiles to the left of the plain camera
+});
+test('a lens outside the first thirty gets its own drawing in both rows, never the name only and never another lens', () => {
+  const p = readFileSync('src/lib/lensPhoto.ts', 'utf8'), s = readFileSync('src/components/SnapCamera.tsx', 'utf8'), l = readFileSync('src/screens/LensCamera.tsx', 'utf8');
+  assert.match(p, /export function lensTiles\(list: readonly Lens30\[\] = LENS30\)/); assert.match(p, /at: Object\.fromEntries\(list\.map\(\(l, i\) => \[l\.id, i\]\)\)/); assert.ok(!/LENS30\.length/.test(p), 'the picture is as large as its own list');
+  assert.match(s, /m\.lensTiles\(lenses\)/); assert.match(s, /n = x\.lens \? tiles\?\.at\[x\.key\] \?\? -1 : -1/); assert.match(s, /railOf\(trueOn && !plain \? looks : \[\], doorsFirst\(lenses\)/);
+  assert.match(l, /lensTiles\(list\)/); assert.match(l, /const n = tiles\?\.at\[item\.id\] \?\? -1/); assert.ok(!/LENS30/.test(s + l), 'neither row counts in the first thirty');
+  assert.match(l, /jumps\.map\(j => \{ const on = j\.key === \(cur\.family \?\? 'thirty'\)/); assert.match(l, /onLayout=\{\(\) => toCur\(false\)\}/, 'the lens in use is brought to the middle once the row has a width'); assert.match(l, /\$t\(K \+ 'g_tint', 'Colour'\)/, 'not the camera\'s own word for its filters'); assert.match(l, /setId\(list\[j\.at\]\.id\)/); assert.match(l, /accessibilityRole="tab" accessibilityState=\{\{ selected: on \}\} accessibilityLabel=\{name\}/);
+});
