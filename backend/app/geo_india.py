@@ -164,40 +164,41 @@ def import_csv(b: ImportIn, a: M.User = Depends(CFG), db: Session = Depends(get_
     if rows and rows[0][0].strip().lower() in ("state_code", "pin"): rows = rows[1:]
     if len(rows) > MAX_ROWS: raise HTTPException(400, f"At most {MAX_ROWS} rows per import")
     added = updated = 0; errors = []
+    def one(r: list[str]) -> str:      # what is wrong with this row, or "" when it is taken
+        nonlocal added, updated
+        if b.kind == "districts":
+            if len(r) < 2: return "needs state_code,name"
+            st, name = r[0].upper(), r[1]
+            if st not in codes: return f"unknown state {st}"
+            if not 2 <= len(name) <= 80: return "name is 2–80 characters"
+            did = f"{st}:{slug(name)}"; d = db.get(GeoDistrict, did)
+            if d: d.name, d.demo = name, False; updated += 1
+            else: db.add(GeoDistrict(id=did, state_code=st, name=name)); added += 1
+        else:
+            if len(r) < 3: return "needs pin,state_code,district[,office]"
+            pin, st, dist, office = r[0], r[1].upper(), r[2], (r[3] if len(r) > 3 else "")[:120]
+            la = ln = None      # L665: optional latitude,longitude (India Post open directory); a point outside India is dropped, the PIN kept
+            if len(r) > 5 and r[4].strip() and r[5].strip():
+                try: la, ln = float(r[4]), float(r[5])
+                except ValueError: return "latitude/longitude must be numbers"
+                if not (6 <= la <= 38 and 68 <= ln <= 98): la = ln = None
+            if not PIN.match(pin): return f"bad PIN {pin}"
+            if st not in codes: return f"unknown state {st}"
+            if not 2 <= len(dist) <= 80: return "district is 2–80 characters"
+            did = f"{st}:{slug(dist)}"
+            dd = db.get(GeoDistrict, did)
+            if not dd: db.add(GeoDistrict(id=did, state_code=st, name=dist)); db.flush()
+            elif dd.demo: dd.demo = False  # real data now backs it
+            p = db.get(GeoPin, pin)
+            if p:
+                p.state_code, p.district_id, p.office, p.demo = st, did, office, False
+                if la is not None: p.lat, p.lng = la, ln
+                updated += 1
+            else: db.add(GeoPin(pin=pin, state_code=st, district_id=did, office=office, lat=la, lng=ln)); added += 1
+        return ""
     for i, r in enumerate(rows, 1):
-        r = [x.strip() for x in r]
-        try:
-            if b.kind == "districts":
-                if len(r) < 2: raise ValueError("needs state_code,name")
-                st, name = r[0].upper(), r[1]
-                if st not in codes: raise ValueError(f"unknown state {st}")
-                if not 2 <= len(name) <= 80: raise ValueError("name is 2–80 characters")
-                did = f"{st}:{slug(name)}"; d = db.get(GeoDistrict, did)
-                if d: d.name, d.demo = name, False; updated += 1
-                else: db.add(GeoDistrict(id=did, state_code=st, name=name)); added += 1
-            else:
-                if len(r) < 3: raise ValueError("needs pin,state_code,district[,office]")
-                pin, st, dist, office = r[0], r[1].upper(), r[2], (r[3] if len(r) > 3 else "")[:120]
-                la = ln = None      # L665: optional latitude,longitude (India Post open directory); a point outside India is dropped, the PIN kept
-                if len(r) > 5 and r[4].strip() and r[5].strip():
-                    try: la, ln = float(r[4]), float(r[5])
-                    except ValueError: raise ValueError("latitude/longitude must be numbers")
-                    if not (6 <= la <= 38 and 68 <= ln <= 98): la = ln = None
-                if not PIN.match(pin): raise ValueError(f"bad PIN {pin}")
-                if st not in codes: raise ValueError(f"unknown state {st}")
-                if not 2 <= len(dist) <= 80: raise ValueError("district is 2–80 characters")
-                did = f"{st}:{slug(dist)}"
-                dd = db.get(GeoDistrict, did)
-                if not dd: db.add(GeoDistrict(id=did, state_code=st, name=dist)); db.flush()
-                elif dd.demo: dd.demo = False  # real data now backs it
-                p = db.get(GeoPin, pin)
-                if p:
-                    p.state_code, p.district_id, p.office, p.demo = st, did, office, False
-                    if la is not None: p.lat, p.lng = la, ln
-                    updated += 1
-                else: db.add(GeoPin(pin=pin, state_code=st, district_id=did, office=office, lat=la, lng=ln)); added += 1
-        except ValueError as e:
-            errors.append({"row": i, "error": str(e)})
+        if wrong := one([x.strip() for x in r]):
+            errors.append({"row": i, "error": wrong})
             if len(errors) >= 50: break
     if errors and b.check: db.rollback(); return {"kind": b.kind, "added": 0, "updated": 0, "check": True, "errors": errors}
     if errors: db.rollback(); raise HTTPException(400, {"message": "Nothing imported — fix these rows", "errors": errors})
