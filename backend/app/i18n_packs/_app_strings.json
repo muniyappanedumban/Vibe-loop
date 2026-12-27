@@ -30160,5 +30160,21 @@
   "app.components.engines.LivePhoto.drawing": "Drawing…",
   "app.shop.driver.offline": "Offline · showing the last list",
   "app.components.engines.LivePhoto.use_hint": "Takes the drawing as it is now, as a picture for your post",
-  "app.components.engines.LivePhoto.clip_hint": "Records the drawing for a few seconds, as a clip for your post"
+  "app.components.engines.LivePhoto.clip_hint": "Records the drawing for a few seconds, as a clip for your post",
+  "app.components.TripLine.title": "My travel timeline",
+  "app.components.TripLine.stops": "stops",
+  "app.components.TripLine.days": "days",
+  "app.components.TripLine.leg": "Leg",
+  "app.components.TripLine.to": "to",
+  "app.components.TripLine.months": "months",
+  "app.components.TripLine.a_stop": "A stop",
+  "app.components.TripLine.more_stops": "more stops",
+  "app.components.TripLine.places": "places",
+  "app.components.TripLine.days_out": "days on the way",
+  "app.components.TripLine.longest": "Longest leg",
+  "app.components.TripLine.busiest": "Most km in",
+  "app.screens.LensCamera.g_flat": "Drawn",
+  "app.screens.LensCamera.g_deep": "Solid",
+  "app.screens.LensCamera.g_tint": "Colour",
+  "app.screens.LensCamera.g_thirty": "Classic"
 }
