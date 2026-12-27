@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import * as Clipboard from 'expo-clipboard';
 import { Btn, Card } from './UI';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -42,7 +43,8 @@ export function DirectPay({ orderId, d: given, onDone, show, said }: { orderId: 
     <Text style={[T.body, { fontWeight: '700' }]}>{$t(K + 'title', 'Pay with your UPI app')}</Text>
     {d.amount ? <Text style={T.h1}>{rupees(d.amount)}</Text> : null}
     {(d.accounts?.length ?? 0) > 1 && !given.utr ? <View accessibilityRole="radiogroup" style={{ marginVertical: S.sm }}><Text style={T.small}>{$t(K + 'choose', 'Pay to')}</Text>{d.accounts!.map(a => <Btn key={a.id} small kind={a.upiId === d.upiId ? 'ink' : 'ghost'} disabled={busy} title={a.name && a.name !== a.upiId ? `${a.name} · ${a.upiId}` : a.upiId} onPress={() => { if (a.upiId !== d.upiId) pick(a.id); }} style={{ marginTop: S.xs }} />)}</View> : null}
-    <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'to', 'To {id}. Your UPI app asks for your PIN; we never do.').replace('{id}', d.upiId ?? '')}</Text>
+    <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'to', 'To {id}. Your UPI app asks for your PIN; we never do.').replace('{id}', d.payee ? `${d.payee}, ${d.upiId ?? ''}` : d.upiId ?? '')}</Text>
+    {d.upiId ? <Btn small kind="ghost" icon="copy" title={$t(K + 'copy_id', 'Copy the UPI ID')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} onPress={() => { Clipboard.setStringAsync(d.upiId!).then(() => show($t('app.pay.copied', 'Copied'), 'ok'), () => show($t('app.pay.not_copied', 'It could not be copied.'), 'err')); }} /> : null}
     <Btn title={$t(K + 'open', 'Open my UPI app')} disabled={busy} onPress={() => { void Linking.openURL(d.intent!).catch(() => show($t(K + 'noapp', 'No UPI app opened. Scan the code with another phone'), 'err')); }} />
     <View style={{ alignItems: 'center', marginVertical: S.md }} accessible accessibilityLabel={$t(K + 'qr', 'UPI code to scan with another phone')}><QRCode value={d.intent} size={168} /></View>
     {typeIt}
