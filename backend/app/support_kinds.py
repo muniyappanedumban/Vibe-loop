@@ -26,8 +26,9 @@ from .security import audit, current_user
 KEY = "supportKinds"; BASE["features"].setdefault(KEY, False); META[KEY] = ("core", "vibeloop15", "normal", [])
 router = APIRouter(tags=["support"]); SUP = perm("support")
 NEW = {"booking": "Booking a visit", "table": "Table booking", "food": "Food order", "takeaway": "Pickup order", "delivery": "Delivery", "ride": "Ride", "driver": "Driver",
-       "restaurant": "My restaurant or store", "vendor": "Selling on LoopVib", "refund_help": "Money back", "subscription": "Plan"}
-KINDS = {**{k: NEW[k] for k in ("booking", "table", "food", "takeaway", "delivery", "ride", "driver", "restaurant", "vendor")}, "payment": "Payment", "refund_help": NEW["refund_help"], "subscription": NEW["subscription"], "technical": "Something broken"}
+       "restaurant": "My restaurant or store", "vendor": "Selling on LoopVib", "refund_help": "Money back", "subscription": "Plan",
+       "catering": "Catering or event booking"}      # 28 Dec: catering_talk.ticket, about a shop_bookings row
+KINDS = {**{k: NEW[k] for k in ("booking", "table", "food", "takeaway", "delivery", "ride", "driver", "restaurant", "vendor", "catering")}, "payment": "Payment", "refund_help": NEW["refund_help"], "subscription": NEW["subscription"], "technical": "Something broken"}
 MONEY = ("payment", "refund_help", "subscription", "ads_billing")      # a person answers these, RAJI doesn't
 THINGS = ("order", "sale", "booking", "ride", "delivery"); CK, SHORTEST, MIN = "supportkinds:set", 15, 60_000
 WORDS = (("refund_help", ("refund", "money back", "paisa wapas", "paise wapas")), ("table", ("table",)), ("ride", ("ride", "lift", "auto ")), ("delivery", ("not delivered", "delivery", "parcel")),

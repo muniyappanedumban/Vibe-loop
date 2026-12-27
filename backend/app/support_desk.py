@@ -44,7 +44,7 @@ router = APIRouter()
 SUP = perm("support")
 REPORT_MAX = 20_000      # tickets one report reads, the newest first; the page and the file say when there were more
 SUPPORT_CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback",
-                "booking", "table", "food", "takeaway", "delivery", "ride", "driver", "restaurant", "vendor", "refund_help", "subscription")      # the second line: support_kinds.py, only with its switch
+                "booking", "table", "food", "takeaway", "delivery", "ride", "driver", "restaurant", "vendor", "refund_help", "subscription", "catering")      # the second line: support_kinds.py, only with its switch
 DAY = 86_400_000
 REOPEN_DAYS = 7
 ESCALATE_AFTER = 2 * DAY
