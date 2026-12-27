@@ -199,10 +199,33 @@ def publish(sid: str, req: Request, on: bool = True, u: M.User = Depends(current
 
 @router.delete("/me/sites/{sid}")
 def remove(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = mine(db, u, sid)
-    for k in ((NS, sid), ("siteslug", s["slug"])):
-        r = db.get(M.KV, k); db.delete(r) if r is not None else None
+    s = mine(db, u, sid); forget_site(db, s)
     _set_list(db, u.id, [i for i in _list(db, u.id) if i != sid]); db.commit(); return {"ok": True}
+
+
+def forget_site(db: Session, s: dict) -> None:
+    """One site with all that was kept beside it: its address, its own domain, its ten earlier versions (each a whole copy of the person's words),
+    its visitors' messages and its day counts. An address or domain that points at another site by now stays."""
+    keys = [(NS, s["id"]), ("siteversions", s["id"]), ("siteforms", s["id"]), ("sitestats", s["id"])]
+    for ns, key in (("siteslug", s.get("slug")), ("sitedomain", (s.get("domain") or {}).get("name"))):
+        r = db.get(M.KV, (ns, key)) if key else None
+        if r is not None and r.value == s["id"]: db.delete(r)
+    for k in keys:
+        r = db.get(M.KV, k); db.delete(r) if r is not None else None
+
+
+def erase(db: Session, uid: str) -> None:
+    """Account erasure (erase_extra.run): every site of the person goes, published or not, with what forget_site names. Safe to run again."""
+    for sid in _list(db, uid):
+        s = _get(db, sid)
+        if s and s.get("owner") == uid: forget_site(db, s)
+    r = db.get(M.KV, (OWN, uid)); db.delete(r) if r is not None else None
+
+
+def owner_gone(o: M.User | None) -> bool:
+    """A site is shown only while its maker is here: not suspended, not erased, and not on the way out (leaving.gone_for, the one question)."""
+    from .leaving import gone_for
+    return gone_for(None, o)
 
 
 @router.get("/me/sites/{sid}/share")
@@ -350,7 +373,7 @@ def page_html(s: dict, part: int = 0) -> str:
 def public(slug: str, req: Request, page: int = 0, db: Session = Depends(get_db)):
     sid = _slug_owner(db, slug[:40]); s = _get(db, sid) if sid else None
     o = db.get(M.User, s["owner"]) if s else None
-    if not s or not s.get("published") or s.get("hidden") or not o or o.suspended or not may(db, o, KINDS[s["kind"]]): raise HTTPException(404, "Not found")
+    if not s or not s.get("published") or s.get("hidden") or owner_gone(o) or not may(db, o, KINDS[s["kind"]]): raise HTTPException(404, "Not found")
     from .public_site import page as P, cfg, site_js
     from . import sites_manager as SM
     SM.count_open(db, s); seo = SM.seo_of(db, s)
@@ -375,7 +398,13 @@ def listed(db: Session) -> list[str]:
     rows = db.scalars(select(M.KV).where(M.KV.ns == NS).limit(20000)).all()
     out = [r.value for r in rows if isinstance(r.value, dict) and r.value.get("published") and r.value.get("search") and not r.value.get("hidden") and r.value.get("kind") != "idcard"]
     on = {k: m(db, None, "sites") and m(db, None, v) for k, v in KINDS.items()}
-    return [x["slug"] for x in out if on.get(x["kind"])][:5000]
+    out = [x for x in out if on.get(x["kind"])]
+    if out:      # a page that answers "not found" (maker suspended, erased or leaving) is not offered to search engines: one question for all makers in hand
+        from .leaving import gone_ids, leaving_ids
+        ids = {x.get("owner") for x in out}; away = leaving_ids(db) & ids
+        here = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), M.User.id.not_in(gone_ids())))) - away
+        out = [x for x in out if x.get("owner") in here]
+    return [x["slug"] for x in out][:5000]
 
 
 # ---------------- files
