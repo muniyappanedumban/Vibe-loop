@@ -1,5 +1,7 @@
 """ONE LIST 138: after a reconnect a socket gets what it missed, in order, then live frames; a gap older than the buffer
 says {"type": "resync"}; moment-only frames (typing, presence, calls) carry no seq and are never replayed."""
+import time
+from app import models as M
 from app import realtime as RT
 from tests.test_v6 import u, tok, recv_until
 
@@ -71,3 +73,25 @@ def test_a_since_from_another_numbering_asks_for_a_resync(client, riya):     # v
     from app.realtime import parse_since
     assert parse_since("", "e") is None and parse_since("e:5", "e") == 5 and parse_since("f:5", "e") == -1
     assert parse_since("5", "e") == (5 if RT.REDIS_URL else -1)
+    assert parse_since("f:5:1700000000000", "e") == -1 and parse_since("e:5:1700000000000", "e") == 5      # the moment never changes what the seq says
+
+
+def test_a_phone_from_another_server_gets_what_it_missed_by_moment(monkeypatch):     # several servers (27 Dec)
+    from app import realtime as R
+    from app.realtime import parse_moment
+    assert parse_moment("f:5:1700000000000", "e") is None      # bridge off: never
+    monkeypatch.setattr(R.bridge, "active", lambda: True)
+    assert parse_moment("f:5:1700000000000", "e") == 1700000000000 and parse_moment("e:5:1700000000000", "e") is None and parse_moment("f:5", "e") is None and parse_moment("f:5:x", "e") is None and parse_moment(":5:9", "e") is None
+    monkeypatch.setattr(R, "REDIS_URL", ""); h = R.Hub(); u = "usr_moment"
+    clock = [1_000_000]; monkeypatch.setattr(R.M, "now_ms", lambda: clock[0])      # a clock of our own: the frames are seconds apart
+    assert h.missed_at(u, clock[0]) == ([], 0)      # nothing ever: nothing to replay, no resync
+    for n in (1, 2, 3): h.stamp([u], {"type": "message.new", "n": n}); clock[0] += 1000
+    frames, cur = h.missed_at(u, 1_001_000)
+    assert cur == 3 and [f["n"] for f in frames] == [2, 3] and frames[0]["seq"] == 2 and frames[0]["seqAt"] == 1_001_000      # the first was a second before the moment
+    assert [f["n"] for f in h.missed_at(u, 1_001_000 + R.SKEW_MS)[0]] == [2, 3]      # the skew window reaches back a little: the app drops what it has
+    assert h.missed_at(u, 1_002_000 + R.SKEW_MS + 1)[0] == []      # nothing after: the app keeps what it has
+    clock[0] = 1_000_000 + R.REPLAY_MS + 1; assert h.missed_at(u, 1_000_000)[0] is None      # too long ago
+    clock[0] = 1_003_000; h._reload([u]); assert h.missed_at(u, 1_001_000)[0] is None      # a number went up without a frame: reload
+    h2 = R.Hub()
+    for i in range(R.REPLAY_MAX + 5): h2.stamp([u], {"type": "message.new", "n": i})
+    assert h2.missed_at(u, 1)[0] is None      # trimmed: the oldest may be gone

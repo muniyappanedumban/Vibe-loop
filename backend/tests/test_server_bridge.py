@@ -105,6 +105,12 @@ def test_two_servers_are_one_for_people(place, client, riya, admin):
 
     # missed while away, connecting to the other server: told to reload, never silence
     there.close(); again = a.ws(u1, f"&since={there.hello['epoch']}:{got[-1]['seq']}"); assert again.until("resync"); again.close()
+    # ... unless the phone brings the moment of its last frame: then the other server replays by time (27 Dec), the missed message and nothing older
+    say(a, riya, "while he was away"); time.sleep(0.05)
+    again = a.ws(u1, f"&since={there.hello['epoch']}:{got[-1]['seq']}:{got[-1]['seqAt']}"); assert again.hello["replay"] is True
+    while (e := again.until("message.new"))["message"]["text"] != "while he was away":      # the skew window (SKEW_MS) may bring the last rows again: never anything older
+        assert e["message"]["text"].startswith("row ") and e["seqAt"] >= got[-1]["seqAt"] - 300, e
+    assert again.quiet("message.new") and again.quiet("resync"); again.close()
 
     # a setting that staff change at one server holds at the other, though both keep it for five minutes
     see = lambda s: s.http.get("/app-config", headers=riya).json()["features"].get("chatGames")

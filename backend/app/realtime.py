@@ -77,6 +77,7 @@ class Conn:
 # first gets what it missed, in order, then live frames; if the gap is older than the buffer it gets {"type": "resync"}
 # and the app reloads. Moment-only frames (typing, presence, calls, watch parties) get no seq and are never replayed.
 REPLAY_MAX, REPLAY_MS = 500, 10 * 60_000
+SKEW_MS = 250      # how far the clocks of two servers may stand apart: a replay by moment reaches back this much more
 # KEYS: each person's counter and buffer, in pairs. ARGV[1]: the frame without its first "{"; it is stored as written (cjson would turn [] into {}).
 _STAMP_LUA = """local out = {}
 for i = 1, #KEYS, 2 do
@@ -103,12 +104,23 @@ def parse_since(raw: str, ep: str) -> int | None:
     """`<epoch>:<seq>` (the app's form), or a plain number only with Redis (shared numbering). -1: present but unusable → resync.
     None: no since → the old behaviour."""
     if raw == "": return None
+    if raw.count(":") == 2: raw = raw.rsplit(":", 1)[0]      # `<epoch>:<seq>:<moment>`: the moment is for parse_moment
     e, _, n = raw.rpartition(":")
     try: v = int(n)
     except ValueError: return -1
     if v < 0: return -1
     if e: return v if e == ep else -1
     return v if REDIS_URL and not bridge.active() else -1
+
+def parse_moment(raw: str, ep: str) -> int | None:
+    """`<epoch>:<seq>:<moment>` from a phone that was at ANOTHER server (several servers, 27 Dec): the moment (ms) of the last lasting
+    frame it got there. Only while the bridge joins the servers; None otherwise, or when the epoch is our own (the seq serves then)."""
+    if raw.count(":") != 2 or not bridge.active(): return None
+    e, _, m = raw.split(":")
+    if not e or e == ep: return None
+    try: v = int(m)
+    except ValueError: return None
+    return v if v > 0 else None
 def ephemeral(evt: dict) -> bool:
     t = str(evt.get("type", "")); return t in ("typing", "touch", "kite", "presence", "hello", "pong", "error", "resync", "hours", "hidden") or t.startswith(("call.", "party.", "board."))
 
@@ -130,7 +142,7 @@ class Hub:
         """Give each person the next seq for a lasting frame and keep the frame for replay. With REDIS_URL the numbers and the
         buffer live in Redis, so every process agrees; without it, in this process."""
         if ephemeral(evt): return {}
-        now = M.now_ms(); out = {}
+        now = M.now_ms(); out = {}; evt["seqAt"] = now      # the moment, for a phone that connects again at another server (missed_at)
         if REDIS_URL:
             if time.monotonic() < self.rest: return {}
             try:
@@ -146,16 +158,29 @@ class Hub:
                 b = self.bufs.setdefault(u, deque(maxlen=REPLAY_MAX)); b.append((n, now, evt))
         return out
 
-    def missed(self, uid: str, since: int) -> tuple[list[dict] | None, int]:
-        """(frames after `since` in order, current seq). None when the gap can't be filled: the app must resync."""
-        cut = M.now_ms() - REPLAY_MS
+    def _kept(self, uid: str) -> tuple[list | None, int]:
+        """(the replay buffer as (seq, at, evt) rows, current seq); (None, 0) when it can't be read."""
         if REDIS_URL:
             try:
                 r = self._redis(); cur = int(r.get("vl:seq:" + uid) or 0)
-                rows = [json.loads(x) for x in r.lrange("vl:buf:" + uid, 0, -1)]; rows = [(x["seq"], x["at"], x["evt"]) for x in rows]
+                rows = [json.loads(x) for x in r.lrange("vl:buf:" + uid, 0, -1)]; return [(x["seq"], x["at"], x["evt"]) for x in rows], cur
             except Exception as e: log.warning("realtime replay read failed (%s)", type(e).__name__); return None, 0
-        else:
-            with self.lock: cur = self.seqs.get(uid, 0); rows = list(self.bufs.get(uid, ()))
+        with self.lock: return list(self.bufs.get(uid, ())), self.seqs.get(uid, 0)
+
+    def missed_at(self, uid: str, at_ms: int) -> tuple[list[dict] | None, int]:
+        """A phone that was at another server (several servers, 27 Dec) brings the moment of its last frame, not a seq we gave.
+        Everything this server kept for them from that moment on (less the clock skew; the app drops what it has by id).
+        None when the buffer doesn't reach back that far, or a number went up without a frame: the app must resync."""
+        cut = M.now_ms() - REPLAY_MS; rows, cur = self._kept(uid)
+        if rows is None: return None, 0
+        if at_ms < cut or cur != (rows[-1][0] if rows else 0): return None, cur
+        if rows and cur > len(rows) and rows[0][1] > at_ms - SKEW_MS: return None, cur      # trimmed: older frames may be gone
+        return [{**e, "seq": n} for n, at, e in rows if at >= at_ms - SKEW_MS], cur
+
+    def missed(self, uid: str, since: int) -> tuple[list[dict] | None, int]:
+        """(frames after `since` in order, current seq). None when the gap can't be filled: the app must resync."""
+        cut = M.now_ms() - REPLAY_MS; rows, cur = self._kept(uid)
+        if rows is None: return None, 0
         if since > cur: return None, cur                       # a number from another server life: start over
         if since == cur: return [], cur
         keep = [(n, e) for n, at, e in rows if n > since and at >= cut]
@@ -785,10 +810,12 @@ def _hidden_for(uid: str, sid: str) -> frozenset:
     try: return frozenset(hidden_convs(db, uid, sid))
     finally: db.close()
 
-def _first_frames(c: Conn, uid: str, ep: str, since: int | None) -> tuple[list[tuple[str, int | None]], int]:
-    """(hello, and with ?since= the replay or a resync, as (text, seq)), the highest seq they cover. In a worker thread."""
+def _first_frames(c: Conn, uid: str, ep: str, since: int | None, moment: int | None = None) -> tuple[list[tuple[str, int | None]], int]:
+    """(hello, and with ?since= the replay or a resync, as (text, seq)), the highest seq they cover. In a worker thread.
+    moment: the phone comes from another server; what it missed is found by time (missed_at)."""
     if since is None: return [(_text({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep}), None)], 0
-    frames, cur = (None, hub.missed(uid, 0)[1]) if since < 0 else hub.missed(uid, since)
+    if since < 0 and moment: frames, cur = hub.missed_at(uid, moment)
+    else: frames, cur = (None, hub.missed(uid, 0)[1]) if since < 0 else hub.missed(uid, since)
     out = [(_text({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep, "seq": cur, "replay": frames is not None}), None)]
     if frames is None: out.append((_text({"type": "resync", "seq": cur}), None))
     else:
@@ -807,14 +834,14 @@ async def ws_endpoint(ws: WebSocket):
     c = Conn(ws, asyncio.get_running_loop(), uid, claims); c.ghost = ghost; c.busy = True      # busy: events wait in its queue until hello (and the replay) is out
     if c.sid: c.hide = await run_in_threadpool(_hidden_for, uid, c.sid)   # set before the socket joins the hub: no frame about a hidden chat can slip in first
     ep = await run_in_threadpool(epoch)
-    since = parse_since(ws.query_params.get("since", ""), ep)
+    since = parse_since(ws.query_params.get("since", ""), ep); moment = parse_moment(ws.query_params.get("since", ""), ep)
     window, n, strikes = int(time.time()), 0, 0
     hub.add(c)
     try:
         asked = time.monotonic(); code = await run_in_threadpool(over, c)      # it may have ended between the first check and add()
         if code or c.dead:
             c.code = code or c.code; c.dead = True; await ws.close(code=c.code); return
-        first, last = await run_in_threadpool(_first_frames, c, uid, ep, since)
+        first, last = await run_in_threadpool(_first_frames, c, uid, ep, since, moment)
         with c.lock:      # what came in meanwhile stays behind them, less what the replay already gave
             if since is not None: c.floor = last; live = [x for x in c.out if x[2] is None or x[2] > last]
             else: live = list(c.out)
