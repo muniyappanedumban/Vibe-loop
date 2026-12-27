@@ -1537,7 +1537,8 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     _people = db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     rows = [s for s in rows if ok(s)][:limit]
     rows.sort(key=lambda s: s.user_id != u.id)
-    return [status_json(db, s, u, mood_life_ms(db, s.id, ttl_all, ends)) for s in rows]
+    opened = set(db.scalars(select(M.StatusView.status_id).where(M.StatusView.viewer_id == u.id, M.StatusView.status_id.in_([s.id for s in rows])))) if rows else set()      # which of them I have opened: my own list only, the other person is told nothing here
+    return [{**status_json(db, s, u, mood_life_ms(db, s.id, ttl_all, ends)), "seen": s.id in opened} for s in rows]
 
 @router.get("/status/{sid}/mood")
 def one_status(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
