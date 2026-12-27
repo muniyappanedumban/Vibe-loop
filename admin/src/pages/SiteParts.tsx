@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import built from '../siteBuilt.json';
-import { asSeen, HOME_PARTS, inOrder, moved, TEXT_SEEN, TITLE_SEEN, type OwnQuestion, type PageWords, type SiteFields } from '../siteParts';
+import { asSeen, HOME_PARTS, inOrder, moved, NEW_LOOK_ORDER, TEXT_SEEN, TITLE_SEEN, type OwnQuestion, type PageWords, type SiteFields } from '../siteParts';
 
 type P = { v: SiteFields; up: (x: SiteFields) => void };
 const toggled = (list: string[], key: string, on: boolean) => (on ? list.filter(x => x !== key) : [...list, key]);
@@ -17,7 +17,7 @@ export function HomeParts({ v, up }: P) {
         <span className="muted small grow">{p[2]}</span>{on ? null : <Pill tone="gray">Not shown</Pill>}
         <button className="btn sm ghost" disabled={!i} aria-label={`Move ${p[1]} up`} onClick={() => up({ homeOrder: moved(v.homeOrder, k, -1) })}>Up</button>
         <button className="btn sm ghost" disabled={i === order.length - 1} aria-label={`Move ${p[1]} down`} onClick={() => up({ homeOrder: moved(v.homeOrder, k, 1) })}>Down</button></span></li>; })}</ol>
-    {v.homeOrder?.length || hide.length ? <button className="btn sm ghost" onClick={() => up({ homeOrder: [], homeHide: [] })}>Show all in the built order</button> : null}
+    {order.join() === NEW_LOOK_ORDER.join() ? null : <button className="btn sm ghost" onClick={() => up({ homeOrder: [...NEW_LOOK_ORDER] })}>Use the order of the new look</button>} {v.homeOrder?.length || hide.length ? <button className="btn sm ghost" onClick={() => up({ homeOrder: [], homeHide: [] })}>Show all in the built order</button> : null}
   </details>;
 }
 

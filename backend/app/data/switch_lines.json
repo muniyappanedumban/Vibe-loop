@@ -6437,6 +6437,10 @@
   "rajiFairTests": {"name": "Fair questions for RAJI", "line": "Staff ask every installed free writer the same questions and compare the right answers and the time."},
   "rajiTextVersions": {"name": "Versions of RAJI's first lines", "line": "Staff change how RAJI introduces itself. Each version is tested before it goes live and can go back in one tap."},
   "trainTwoPeople": {"name": "Second person for training", "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."},
+  "landingStudio": {
+    "name": "Website: Studio page sections",
+    "line": "The Studio page gets its own sections for picture, video, voice and 3D person; needs the new look"
+  },
   "landingRing": {
     "name": "Website: new look",
     "line": "Home page with Glow beside Hush, a day ring, name patterns and five feelings; new colours and letters on every page"

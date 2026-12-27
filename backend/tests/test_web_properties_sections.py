@@ -93,3 +93,12 @@ def test_a_page_with_its_own_switch_is_named_while_it_is_off(client, monkeypatch
     monkeypatch.setattr(site_look, "shown", lambda db, site: {"texts": {"stories": "Riya | I post my drawings here."}} if site == "landing" else None)
     assert "stories" not in off()
     cache.clear()
+
+
+def test_the_studio_sections_start_off_and_the_website_learns_their_switch(client, monkeypatch):
+    """landingStudio (27 Dec): the page asks /app-config with no person."""
+    from app.feature_registry import META
+    assert BASE["features"]["landingStudio"] is False and META["landingStudio"][3] == ["landingRing"]
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear(); assert client.get("/app-config").json()["features"].get("landingStudio") is not True
+    monkeypatch.setitem(BASE["features"], "landingStudio", True); cache.clear(); assert client.get("/app-config").json()["features"]["landingStudio"] is True
+    cache.clear()

@@ -261,6 +261,7 @@ META["mapCrowds"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, O
 META["landingStories"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["landingLanguages"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["landingRing"] = ("website", "vibeloop2", "normal", [])      # owner 26 Dec: the website's new look, OFF
+META["landingStudio"] = ("website", "vibeloop11", "normal", ["landingRing"])      # 27 Dec: the Studio page's own sections, OFF
 META["landingCounter"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["deadLinks"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["linkStats"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
