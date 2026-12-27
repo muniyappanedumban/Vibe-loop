@@ -1933,6 +1933,7 @@ from . import raji_crew2; app.include_router(raji_crew2.router)
 from . import raji_helpers; app.include_router(raji_helpers.router)
 from . import raji_topics, raji_plans, rji_texts; app.include_router(raji_topics.router); app.include_router(raji_plans.router); app.include_router(rji_texts.router)  # page 99 (26 Dec): finds the topic, plans step by step, fair questions and text versions; all OFF
 from . import studio_chapters; app.include_router(studio_chapters.router)
+from . import studio_engine; app.include_router(studio_engine.router)
 from . import studio_angles; app.include_router(studio_angles.router)
 from . import version_pairs; app.include_router(version_pairs.router)  # owner 21 Dec: RAJI skills, skill maker, crew, LoopVib research; all OFF
 from . import near_copies as _near; app.include_router(_near.router)      # the same video posted twice: a staff list (OFF)
