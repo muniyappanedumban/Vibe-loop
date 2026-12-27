@@ -409,9 +409,9 @@ def listed(db: Session) -> list[str]:
     on = {k: m(db, None, "sites") and m(db, None, v) for k, v in KINDS.items()}
     out = [x for x in out if on.get(x["kind"])]
     if out:      # a page that answers "not found" (maker suspended, erased or leaving) is not offered to search engines: one question for all makers in hand
-        from .leaving import gone_ids, leaving_ids
-        ids = {x.get("owner") for x in out}; away = leaving_ids(db) & ids
-        here = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), M.User.id.not_in(gone_ids())))) - away
+        from .leaving import Leaving, gone_ids
+        ids = {x.get("owner") for x in out if x.get("owner")}; away = Leaving(db).among(ids)      # asked only about the makers in hand, never the whole list
+        here = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), M.User.id.not_in(gone_ids())).limit(len(ids) or 1))) - away
         out = [x for x in out if x.get("owner") in here]
     return [x["slug"] for x in out][:5000]
 
