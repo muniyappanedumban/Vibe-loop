@@ -19,10 +19,14 @@ export const DOT = { w: 16, h: 72 } as const;
 /** Where it stands, from its own corner (right, bottom). It stays there until the app is closed. */
 export const useDotAt = create<{ dx: number; dy: number; held: boolean }>(() => ({ dx: 0, dy: 0, held: false }));
 /** After a push: always whole on the page, and at the nearer side, never in the middle of the words. The phone's own free strip (right) is kept at both sides. */
-export function dotStop(dx: number, dy: number, right: number, bottom: number, w: number, h: number, floor = 24): { dx: number; dy: number } {
-  const left = DOT.w + 2 * right - w, x = right - dx + DOT.w / 2 > w / 2 ? left : 0;
+export function dotStop(dx: number, dy: number, right: number, bottom: number, w: number, h: number, floor = 24, tab = DOT.w): { dx: number; dy: number } {
+  const left = tab + 2 * right - w, x = right - dx + DOT.w / 2 > w / 2 ? left : 0;
   return { dx: x, dy: Math.min(bottom - floor, Math.max(bottom + DOT.h + 60 - h, dy)) };
 }
+
+/** A page whose free side strip is narrower than the tab says so (the Hush thread: its bubbles keep vsp(18)); the tab then gets thinner, never wider than the strip. null: the page's usual strip. */
+export const useSideFree = create<{ free: number | null }>(() => ({ free: null }));
+export const tabWidth = (free: number | null): number => (free === null ? DOT.w : Math.max(10, Math.min(DOT.w, free - 1)));
 
 /** The round Hush button is on the page: RAJI's small button stands beside it, not on it. */
 export const useBubbleUp = create<{ up: boolean }>(() => ({ up: false }));
