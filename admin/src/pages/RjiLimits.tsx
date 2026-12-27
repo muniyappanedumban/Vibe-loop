@@ -5,13 +5,13 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off, TurnOn } from '../TurnOn';
 
-type P = { month?: number; year?: number }; type Tiers = Record<string, P>;
+type P = { month?: number; quarter?: number; year?: number }; type Tiers = Record<string, P>;
 const PAID = ['plus', 'pro', 'business']; const paise = (v: string) => (v.trim() ? Math.round(Number(v) * 100) : undefined);
 type Limit = { month: Record<string, number>; voiceMin: number; docChars: number; atOnce: number };
 
 function Row({ name, value, busy, save }: { name: string; value: Tiers; busy: boolean; save: (t: Tiers) => void }) {
-  const set = (t: string, k: 'month' | 'year', v: string) => save({ ...value, [t]: { ...value[t], [k]: paise(v) } });
-  return <tr><td>{name}</td>{PAID.flatMap(t => (['month', 'year'] as const).map(k => <td key={t + k}><input className="narrow" type="number" min={1} aria-label={`${name} ${t} ${k}`} disabled={busy} defaultValue={value[t]?.[k] ? value[t]![k]! / 100 : ''} placeholder="usual"
+  const set = (t: string, k: 'month' | 'quarter' | 'year', v: string) => save({ ...value, [t]: { ...value[t], [k]: paise(v) } });
+  return <tr><td>{name}</td>{PAID.flatMap(t => (['month', 'quarter', 'year'] as const).map(k => <td key={t + k}><input className="narrow" type="number" min={1} aria-label={`${name} ${t} ${k}`} disabled={busy} defaultValue={value[t]?.[k] ? value[t]![k]! / 100 : ''} placeholder="usual"
     onBlur={e => paise(e.target.value) !== value[t]?.[k] && set(t, k, e.target.value)} /></td>))}</tr>;
 }
 
@@ -21,7 +21,7 @@ export function RjiPrices() {
   const go = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(''); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const put = (areas: Record<string, Tiers>) => go(async () => { await api('/admin/rji/prices', { method: 'PUT', body: { areas } }); r.reload(); });
   if (!r.data) return <Card title="Prices by area and person">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
-  const head = <thead><tr><th />{PAID.flatMap(t => [<th key={t + 'm'}>{t} / month</th>, <th key={t + 'y'}>{t} / year</th>])}</tr></thead>;
+  const head = <thead><tr><th />{PAID.flatMap(t => [<th key={t + 'm'}>{t} / month</th>, <th key={t + 'q'}>{t} / 3 months</th>, <th key={t + 'y'}>{t} / year</th>])}</tr></thead>;
   return <Card title="Prices by area and person">
     <p className="muted small">An empty box means the usual price. A person’s own price wins over the area’s.</p>{r.data.on ? null : <TurnOn k="rjiPricesLimits" title="RAJI prices by area and person" then={r.reload} />}
     <table className="tbl">{head}<tbody>{Object.entries(r.data.areas).map(([a, t]) => <Row key={a + JSON.stringify(t)} name={a} value={t} busy={busy} save={x => put({ ...r.data!.areas, [a]: x })} />)}</tbody></table>

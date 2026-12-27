@@ -58,7 +58,7 @@ def wait(L, i: S.ShopItem, s: S.ShopStore) -> str | None:
 def seen(L, i: S.ShopItem, s: S.ShopStore) -> dict:
     m = L.more.get(i.product_id) or {}; menu, ed = L.on("shopMenu", s), L.on("shopEditions", s)
     return {"choices": [{**c, "price": L.gross(i, c["price"])} for c in m.get("choices") or []] if menu else [], "hours": hours_text(m["hours"]) if menu and m.get("hours") else None,
-            "section": m.get("section") if menu else None, "veg": m.get("veg") if menu else None, "pieces": m.get("pieces") if ed else None, "starts": m.get("from") if ed and (m.get("from") or 0) > L.now else None}
+            "section": m.get("section") if menu else None, "veg": m.get("veg") if menu else None, "pieces": m.get("pieces") if ed else None, "starts": m.get("from") if ed and (m.get("from") or 0) > L.now else None, **({"makeMin": m["makeMin"]} if m.get("makeMin") and L.on("shopDishTimes", s) else {})}
 
 def picked(L, i: S.ShopItem, s: S.ShopStore, ids: list[str]) -> tuple[str, int, bool]:
     """(the words, the paise they add to one piece, whether all of them are still offered)"""
@@ -100,10 +100,11 @@ class MoreIn(BaseModel):
     choices: list[Choice] = Field(default_factory=list, max_length=20); hours: Hours | None = None
     section: str | None = Field(None, max_length=30); veg: Literal["veg", "egg", "nonveg"] | None = None      # restaurant menu (owner 19 Dec): where the dish sits, and its food mark
     from_: int | None = Field(None, alias="from", ge=0, le=4_102_444_800_000); pieces: int | None = Field(None, ge=1, le=1_000_000); only: list[str] = Field(default_factory=list, max_length=10)
+    makeMin: int | None = Field(None, ge=1, le=1440)      # shopDishTimes: minutes to make it
 
 def _json(db: Session, u: M.User, s: S.ShopStore, pid: str) -> dict:
     m = rows(db, [pid]).get(pid, {}); ours = s.id in own(db)
-    return {"choices": m.get("choices") or [], "hours": m.get("hours"), "from": m.get("from"), "pieces": m.get("pieces"), "only": m.get("only") or [], "section": m.get("section"), "veg": m.get("veg"), "menu": B.on(db, u, "shopMenu", s), "editions": B.on(db, u, "shopEditions", s), "ours": ours}
+    return {"choices": m.get("choices") or [], "hours": m.get("hours"), "from": m.get("from"), "pieces": m.get("pieces"), "only": m.get("only") or [], "section": m.get("section"), "veg": m.get("veg"), "menu": B.on(db, u, "shopMenu", s), "editions": B.on(db, u, "shopEditions", s), "ours": ours, "makeMin": m.get("makeMin"), "times": B.on(db, u, "shopDishTimes", s)}
 
 @router.get("/shop/stores/{sid}/products/{pid}/more")
 def more(sid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -130,6 +131,9 @@ def set_more(sid: str, pid: str, b: MoreIn, u: M.User = Depends(WRITE), db: Sess
         if bad := next((g for g in b.only if not G.narrow(g)), None): raise HTTPException(422, f"Unknown group, or one that everybody is in: {bad}"[:120])
         v |= {"from": b.from_, "pieces": b.pieces, "only": b.only}
     elif b.from_ or b.pieces or b.only: raise HTTPException(404, "Not available")
+    if "makeMin" in b.model_fields_set:      # an older app doesn't send it: it stays as it is
+        if B.on(db, u, "shopDishTimes", s): v["makeMin"] = b.makeMin
+        elif b.makeMin: raise HTTPException(404, "Not available")
     r.value = v; words = {c["name"].lower() for c in v.get("choices") or []} - {c["name"].lower() for c in had.get("choices") or []}
     if words and i.state == "live": R._state(db, s, i, p, None, True)
     i.updated_at = M.now_ms(); db.flush(); out = {**_json(db, u, s, pid), "state": i.state}; db.commit(); return out

@@ -35,8 +35,8 @@ def priced(db: Session) -> dict[str, bool]:
     day = MD.config(at); bill = LB.settings(at)["billing"]
     return {"subscription": any(isinstance(n, int) and n > 0 for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True))) for n in [(p.prices or {}).get("IN")]),
             "gift": "#gift" in book, "service": any(not c.startswith(("join.", "#")) for c in book),
-            "rji": any((v or {}).get("on") is not False and ((v or {}).get("month") or (v or {}).get("year")) for v in raji.values()),
-            "myday": bool(day["plan"]["on"] and (day["plan"]["month"] or day["plan"]["year"])) or any(x["access"] == "paid" and x["price"] for x in day["parts"].values()),
+            "rji": any((v or {}).get("on") is not False and ((v or {}).get("month") or (v or {}).get("quarter") or (v or {}).get("year")) for v in raji.values()),
+            "myday": bool(day["plan"]["on"] and (day["plan"]["month"] or day["plan"].get("quarter") or day["plan"]["year"])) or any(x["access"] == "paid" and x["price"] for x in day["parts"].values()),
             "early": bool(EA.settings(at)["pricePaise"]) or "early:drop" in own, "apply_fee": bool(bill["applyFeeOn"] and bill["applyFeePaise"]),
             "shop_fee": "#plan" in book, "shop_banner": fees.get("banner", False), "lift_fee": any(fees.get(k) for k in ("lift_person", "lift_driver", "lift_open")),
             **{k: any(J.CODE[x] in book or J.CODE[x] in own for x in v) for k, v in JOIN.items()}}

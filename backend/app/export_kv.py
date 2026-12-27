@@ -26,6 +26,10 @@ def _notes(v):
         if n.get("private") and n.get("body"): n["body"] = decrypt(n["body"])
     return v
 
+def _answers(v):
+    from .staff_fields import exported
+    return exported(v)
+
 def _winner(v): return {**some("name", "location", "skills", "profession", "consentAt")(v), **json.loads(decrypt(v.get("private") or "") or "{}")}
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
@@ -42,6 +46,7 @@ GIVEN = {
     "triptix": (["{u}"], some("tickets", "people")),      # My tickets: their tickets, stays, refunds and travellers
     "col_order": (["{u}"], some("ids")),      # UX lane 1: the order they put their collections in
     "handyme": (["{u}"], some("off", "fav", "ok", "num", "quiet")),      # Handy answers: what they hid, their favourites, what their friends may see, their own numbers, the kinds of notices without a sound
+    "plangive": (["=from", "=to"], some("at", "until")),      # a plan they offered to somebody, or were offered
     "billauto": (["{u}"], some("off")),      # Transactions: they turned off the bills in Hush
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
@@ -86,6 +91,7 @@ GIVEN = {
     "msgplan": (["{u}:*"], some("name", "text", "at", "state", "sentAt")), "msgplan_got": (["{u}"], lambda v: {"times": [x["at"] for x in v.get("items") or []]}), "bizmute": (["{u}:*"], some("until")),      # their business's message plans; when planned messages came; whom they muted
     "winback": (["got:{u}:*", "shop:{u}"], each("items", "percent", "days", "away", "state", "at", "until", "used", "sent")),   # offers they got; their own shop's offers
     "shopvisit": (["code:{u}:*", "n:{u}:*"], some("name", "at", "by")),   # their own shop's codes and counts (no person in them)
+    "staffformans": (["{u}:*"], _answers),      # their answers to questions staff added to a form (staff_fields.py), also those kept encrypted
     "bizstamp": (["*:{u}"], some("n", "used", "at", "on", "need", "reward")),   # their stamps at each shop (the key names the shop), and their own shop's card
     "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at", "kind", "when", "note", "proofAnswer")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
@@ -123,7 +129,8 @@ GIVEN = {
     "modrules_read": (["{u}:*"], some("v", "at")), "modrules_me": (["{u}"], some("off")),      # which rules they read, sections they switched off
     "fanname": (["{u}:*"], some("at")),      # to whom they may be named as a follower
     "walkhome": (["{u}:*"], some("start", "until", "end", "how", "lat", "lng", "at", "goal")),      # walks home of the last day
-    "liveloc": (["{u}:*"], some("until", "end", "lat", "lng", "at")),      # live location shares of the last day
+    "myplaces": (["{u}"], lambda v: {"places": __import__("app.my_places", fromlist=["opened"]).opened(v)}),      # Home, Work and others
+    "liveloc": (["{u}:*"], lambda v: {**some("until", "end", "lat", "lng", "at")(v), **({"openedAt": sorted(v["seen"].values())} if v.get("seen") else {})}),      # live location shares of the last day
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),

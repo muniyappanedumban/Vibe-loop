@@ -5,7 +5,7 @@ The renewal date stays. A cheaper plan still starts at the next renewal (POST /m
 The order's note is "change:<subscription>:<plan before>:<order before>:<full price of the new plan>", so a full refund puts the earlier plan back."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -50,7 +50,8 @@ def choices(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .routes_subs import current_sub
     s = current_sub(db, u.id)
-    return {"items": [q for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True))) if (q := quote(db, u, s, p))] if s else []}
+    from .plan_terms import may_buy
+    return {"items": [q for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True))) if may_buy(db, p.id) and (q := quote(db, u, s, p))] if s else []}
 
 # ---------------------------------------------------------------- the plan page: this month's use, and what a smaller plan takes away (vibeloop8 UX, planUsage OFF)
 BASE["features"].setdefault("planUsage", False); META["planUsage"] = ("both", "vibeloop8", "normal", [])
@@ -114,6 +115,7 @@ def on_paid(db: Session, o: M.Order) -> bool:
         from .pay_orders import alert
         alert(db, o, "paid for a plan change, but the plan had been renewed, changed or ended by then: refund it"); return True
     s.plan_id, s.order_id = o.ref_id, o.id; lc = life(db, s); lc.pending_plan_id = None; lc.renewal_order_id = None
+    from .plan_terms import keep; keep(db, s)
     event(db, s, "plan_changed", f"{x[1]} -> {o.ref_id}, order {o.id}, renews {fmt(s.renews_at)}"); return True
 
 def money_back(db: Session, o: M.Order, by: str) -> None:
@@ -123,7 +125,7 @@ def money_back(db: Session, o: M.Order, by: str) -> None:
         for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")):
             s.plan_id, s.order_id = x[1], x[2]; event(db, s, "plan_changed", f"change refunded, back to {x[1]}", by)
         db.flush(); return
-    for s in db.scalars(select(M.Subscription).where(M.Subscription.user_id == o.user_id, M.Subscription.status == "active")):
+    for s in db.scalars(select(M.Subscription).where(or_(M.Subscription.user_id == o.user_id, M.Subscription.order_id.in_(select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == "subscription"))), M.Subscription.status == "active")):      # also one they handed over (plan_give)
         top, seen = db.get(M.Order, s.order_id) if s.order_id else None, 0
         while top and (y := parts(top.note)) and seen < 20:
             if y[2] == o.id: s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by); break

@@ -27,6 +27,7 @@ import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
 import { PaperTiles, type Paper as Tile, type PaperSend } from './PaperTiles';
 import { RingSetup, ReadAloudRow, useRingOn } from './Ring';
+import { useOwnQuestions } from './OwnQuestions';
 import { Pic, guidesFirst, photosUp } from './storeKit';
 import { sharing, useLiftWork, wakeLift } from '../lift/driveNow';
 import { here, loadJobs, useDrive, wake } from './driveNow';
@@ -63,7 +64,7 @@ const tileOf = (p: Paper): Tile => { const soon = p.state === 'accepted' && p.un
   return { what: p.kind, name: PAPER[p.kind].name, note: PAPER[p.kind].why, need: 'must', state: soon ? 'again' : ({ missing: 'add', added: 'checking', renewing: 'checking', accepted: 'right', again: 'wrong', ended: 'ended' } as const)[p.state],
     reason: soon ? $t(K + 'ends_soon', 'It ends on {d}. Add the new one, the old one counts until then.').replace('{d}', day(p.until!)) : p.reason, ends: p.until ? day(p.until) : null, asks: ['photo', 'number', ...(p.kind === 'vehicle_papers' ? [] : ['ends' as const])] }; };
 export function DriverJoin({ navigation }: any) {
-  const xl = useSwitch('parcelXL');
+  const xl = useSwitch('parcelXL'), own = useOwnQuestions('driver');
   const { on, me, setMe, err, load } = useMe(navigation); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [f, setF] = useState<{ pin: string; name: string; phone: string; km: string } | null>(null);
   useEffect(() => { if (me && !f) setF({ pin: me.pin, name: me.helper?.name ?? '', phone: me.helper?.phone ?? '', km: String(me.km) }); }, [me]);
@@ -78,7 +79,7 @@ export function DriverJoin({ navigation }: any) {
     const phone = digitsOf(f.phone); if (f.name.trim().length < 2 || !validPhone(phone)) return show($t(K + 'helper_bad', 'Add a name and a phone number of someone to call in trouble.'), 'err');
     b.helper = { name: f.name.trim(), phone }; put(b, $t(K + 'saved', 'Saved'));
   };
-  const send = async () => { if (busy) return; setBusy(true); try { setMe(await call<Me>('POST', '/me/driver/send')); } catch (e) { if (!guidesFirst(e, navigation, 'driver')) show(say(e), 'err'); } finally { setBusy(false); } };
+  const send = async () => { if (busy) return; setBusy(true); try { await own.save(); setMe(await call<Me>('POST', '/me/driver/send')); } catch (e) { if (!guidesFirst(e, navigation, 'driver')) show(say(e), 'err'); } finally { setBusy(false); } };
   const paper = (p: Paper) => { const x = PAPER[p.kind]; if (!x) return; const open = ['missing', 'again', 'ended'].includes(p.state) || (p.state === 'accepted' && p.until != null && p.until - Date.now() < 30 * 86_400_000);
     return <Row key={p.kind} icon={p.state === 'accepted' ? 'check' : p.state === 'added' || p.state === 'renewing' ? 'clock' : 'plus'} tint={['again', 'ended'].includes(p.state) ? C.danger : undefined} title={x.name}
       sub={[p.state === 'missing' ? x.why : PSTATE[p.state], p.reason, p.until && p.state !== 'ended' ? $t(K + 'ends', 'Ends on {d}').replace('{d}', day(p.until)) : ''].filter(Boolean).join('. ')}
@@ -107,7 +108,7 @@ export function DriverJoin({ navigation }: any) {
       <Card style={gap}><Text style={T.h3}>{$t(K + 'papers', 'Papers')}</Text><Text style={[T.small, { marginVertical: 4 }]}>{$t(K + 'papers_note', 'Locked, and opened only by the staff who check them. We remind you 30 days before one ends.')}</Text>{me.papers.filter(p => !tiled(p)).map(paper)}</Card>
       {me.papers.some(tiled) ? <View style={gap}><PaperTiles items={me.papers.filter(tiled).map(tileOf)} onSend={sendPaper} /></View> : null}
       <Card style={gap}><Text style={T.h3}>{$t(K + 'pay', 'What you pay')}</Text><Text style={T.small}>{$t(K + 'pay_note', 'LoopVib shows you every amount here before you pay. Nothing is asked now. Paying is not the final yes: staff decide.')}</Text></Card>
-      {free ? <><Btn title={$t(K + 'send', 'Send to LoopVib')} disabled={busy || me.missing.length > 0} onPress={send} />
+      {free ? <>{own.card}<Btn style={gap} title={$t(K + 'send', 'Send to LoopVib')} disabled={busy || me.missing.length > 0} onPress={send} />
         {me.missing.length ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'missing', 'Still missing: {m}').replace('{m}', missingLine(me.missing))}</Text> : null}</> : null}</>}
     {toast}</Screen>;
 }

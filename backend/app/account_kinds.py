@@ -25,7 +25,7 @@ def rows(db: Session) -> list[dict]:
     out.append({"id": "verified", "name": "Verified", "starts": "They ask, staff check the papers. " + ("Some checks cost something; the money is for the check, not for a yes." if checks else "The check is free now."),
                 "opens": ["The mark on their profile"], "ends": "On the last day of the mark, or when staff take it away.", "on": True, "page": "trustdesk"})
     ads = False
-    for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True), M.Plan.demo.is_(False)).order_by(M.Plan.sort, M.Plan.name)):
+    for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True), M.Plan.demo.is_(False), M.Plan.id.not_like("%--%")).order_by(M.Plan.sort, M.Plan.name)):
         keys = plan_features(db, p.id); ads = ads or "ads_manager" in keys
         out.append({"id": f"plan:{p.id}", "name": f"Plan {p.name}", "starts": f"They pay for {PERIOD.get(p.period, p.period)}.", "opens": [k.replace("_", " ").capitalize() for k in keys] or ["Nothing yet: choose what this plan opens"], "ends": "At the end of the paid time.", "on": True, "page": "plans"})
     out.append({"id": "ads", "name": "Ads Manager, app and website", "starts": "A plan or a level opens both." if ads else "Every business can use it now.", "opens": ["Make ads, see results and bills"], "ends": "With the plan or the level." if ads else "When the business is stopped.", "on": True, "page": "adsdesk"})

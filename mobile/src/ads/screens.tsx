@@ -15,7 +15,8 @@ import { KindTag, SayTag, statusText } from './adExtras';
 import { isFreeAd } from './adWords';
 import { CampaignDetail } from './readScreens';
 import { Fx, useMotion } from '../lib/motion';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
+import { RoundPart } from '../components/MoneyTop';
 import { num } from '../lib/locale';
 
 const TONE_COLOR: Record<Tone, string> = { ok: C.violet, warn: C.pink, bad: C.pink, muted: C.inkSoft };
@@ -53,6 +54,12 @@ function SpendBar({ sky, spent, budget }: { sky: Sky; spent: number; budget: num
   const f = budget > 0 ? Math.min(1, Math.max(0, spent / budget)) : 0;
   return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(f * 100) }} style={{ height: 6, borderRadius: 3, backgroundColor: sky.c.surface2, overflow: 'hidden', marginTop: 8 }}>
     <View style={{ width: `${f * 100}%`, height: 6, borderRadius: 3, backgroundColor: sky.c.accent }} /></View>;
+}
+/** The LoopVib look (features.loopLook): how much of the budget is used, as our ring with the number in it. Nothing for a free ad. */
+function BudgetRing({ spent, budget }: { spent: number; budget: number }) {
+  const on = useSwitch('loopLook'); if (!on || !(budget > 0)) return null; const f = Math.min(1, Math.max(0, spent / budget)), p = Math.round(f * 100);
+  return <View accessible accessibilityRole="progressbar" accessibilityLabel={$t('app.ads.screens.budget_used', 'Budget used')} accessibilityValue={{ min: 0, max: 100, now: p, text: `${p}%` }} style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}><RoundPart part={f} size={64} />
+    <Text style={[T.small, { position: 'absolute', color: C.ink, fontWeight: '800' }]}>{p}%</Text></View>;
 }
 const FILTERS = [['all', 'All'], ['active', 'Running'], ['review', 'In review'], ['paused', 'Paused']] as const;
 const inFilter = (k: string, st: string) => k === 'all' || (k === 'review' ? st === 'pending' || st === 'changes' : st === k);
@@ -100,7 +107,7 @@ export function CampaignsScreen() {
   const campaigns = useLoad<Campaign[]>(loadCampaigns);
   const [open, setOpen] = useState<string | null>(null);   // R176 row 3 (bg vibeloop4): a campaign opens its detail, read only
   const pick = open ? campaigns.data?.find(c => c.id === open) : null;
-  const sky = useSkyline('glow'); const [f, setF] = useState<string>('all');
+  const sky = useSkyline('glow'); const [f, setF] = useState<string>('all'); const ring = useSwitch('loopLook');
   if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
   if (sky) { const rows = campaigns.data ?? []; return (
     <Screen>
@@ -111,11 +118,12 @@ export function CampaignsScreen() {
       {rows.filter(c => inFilter(f, c.status)).map(c => (
         <Card key={c.id} onPress={() => setOpen(c.id)}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: sky.space.md }}>
+            <BudgetRing spent={c.spent} budget={c.budget} />
             <Text style={[sky.type.label, { color: sky.c.ink, flex: 1, fontWeight: '700', fontSize: vfs(16) }]} numberOfLines={1}>{c.name}</Text>
             <KindTag c={c as any} />{(c as any).say ? <SayTag c={c as any} upper /> : <StatusTag status={statusOf(c)} />}
           </View>
           <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2 }]} numberOfLines={1}>{c.objective}</Text>
-          <SpendBar sky={sky} spent={c.spent} budget={c.budget} />
+          {ring ? null : <SpendBar sky={sky} spent={c.spent} budget={c.budget} />}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
             <Text style={[sky.type.small, { color: sky.c.ink }]}>{isFreeAd(c as any) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : `${rupees(c.spent)} of ${rupees(c.budget)}`}</Text>
             {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{$t("app.ads.screens.n_seen", "{n} seen").replace('{n}', () => num(c.impressions!))}</Text> : null}

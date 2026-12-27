@@ -11,7 +11,7 @@ export const appsOf = (ps: { module?: string }[]): App[] => (['glow', 'hush', 'b
 /** How many of these fall in this month, by the clock in India. */
 export const thisMonth = (times: number[], now: number): number => { const m = (t: number) => new Date(t + 19_800_000).toISOString().slice(0, 7); return times.filter(t => m(t) === m(now)).length; };
 export const day = (ms: number | null | undefined): string => { if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return 'an unknown date'; const d = new Date(ms); return Number.isNaN(d.getTime()) ? 'an unknown date' : date(d, { day: 'numeric', month: 'long', year: 'numeric' }); };
-export const every = (p: string): string => { if (p === 'month' || p === 'week' || p === 'year') return `per ${p}`; if (p === 'once') return 'once, for good'; const m = /^([1-9]\d{0,3})d$/.exec(p ?? ''); return m ? (m[1] === '1' ? 'for 1 day' : `for ${m[1]} days`) : ''; };
+export const every = (p: string): string => { if (p === 'month' || p === 'week' || p === 'year') return `per ${p}`; if (p === 'quarter') return 'for 3 months'; if (p === 'once') return 'once, for good'; const m = /^([1-9]\d{0,3})d$/.exec(p ?? ''); return m ? (m[1] === '1' ? 'for 1 day' : `for ${m[1]} days`) : ''; };
 /** A trial ends without a charge: the server says so in its history, not in the plan. */
 export const isTrial = (history: { kind: string }[]): boolean => history.some(h => /^trial/.test(h.kind)) && !history.some(h => h.kind === 'renewed' || h.kind === 'renewal_link');
 /** Paid through Google Play (play_billing.py): paying, changing and stopping happen there, never here. */
@@ -40,7 +40,7 @@ export function offer(s: Sub, payments: boolean, now: number, shown?: Plan | nul
 }
 export const others = (s: Sub, plans: Plan[]): Plan[] => byPlay(s) ? [] : plans.filter(p => p.id !== s.planId && p.id !== s.pendingPlan?.id && !!p.price);
 export const changeWords = (p: Plan, s: Sub): string => `${p.name}, ${p.price!.display} ${every(p.period)}: from ${s.status === 'past_due' ? 'your next payment' : day(s.renewsAt)}. Until then your plan stays as it is. Nothing is charged now.`;
-const WORDS: Record<string, string> = { renewed: 'Renewed', renewal_due: 'Renewal possible', renewal_link: 'Payment begun', past_due: 'Payment needed', cancel_scheduled: 'Cancelled', cancelled: 'Cancelled', resumed: 'Cancelling taken back', plan_change: 'Plan change chosen', expired: 'Ended', trial_ended: 'Free trial ended', admin_extend: 'Extended by LoopVib', admin_cancel_now: 'Ended by LoopVib', admin_reactivate: 'Started again by LoopVib' };
+const WORDS: Record<string, string> = { renewed: 'Renewed', renewal_due: 'Renewal possible', renewal_link: 'Payment begun', past_due: 'Payment needed', cancel_scheduled: 'Cancelled', cancelled: 'Cancelled', resumed: 'Cancelling taken back', plan_change: 'Plan change chosen', expired: 'Ended', trial_ended: 'Free trial ended', given: 'Handed over to you', paused: 'Paused', unpaused: 'Started again', price_moves: 'Told about a new price', admin_extend: 'Extended by LoopVib', admin_cancel_now: 'Ended by LoopVib', admin_reactivate: 'Started again by LoopVib' };
 /** The server's own details hold order and plan ids: not for a person to read. */
 export const historyWords = (kind: string): string | null => WORDS[kind] ?? null;
 export const isSub = (x: any): x is Sub => !!x && typeof x === 'object' && typeof x.planName === 'string' && typeof x.status === 'string' && typeof x.renewsAt === 'number' && typeof x.cancelAtPeriodEnd === 'boolean';

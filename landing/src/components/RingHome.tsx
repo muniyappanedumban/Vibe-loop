@@ -2,6 +2,7 @@
    the day as a ring, a name as a pattern, five feelings. Loaded only while the switch is on. People: our own 3D figures, nobody real. */
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { CtaLink } from './ui';
+import { SiteFestival } from './SiteFestival';
 import { SiteTagline } from './SiteTagline';
 import { MADE_IN } from '../content/company';
 import { storeState } from './StoreBadges';
@@ -22,6 +23,7 @@ export function RingHero({ look }: { look: SiteLook | null }) {
       <span className="rhero__seam" aria-hidden="true"><Mark /></span>
       <div className="rhero__copy">
         <span className="pill"><span className="pill__dot" aria-hidden="true" /> {MADE_IN}</span>
+        <SiteFestival />
         <SiteTagline />
         <h1 id="hero-title">{say(look, 'home.heroTitle', 'Loud in Glow. Quiet in Hush.')}</h1>
         <p className="lead">{say(look, 'home.heroLead', 'One app for what you show the world, and for what you tell one person.')}</p>
@@ -37,9 +39,9 @@ export function RingHero({ look }: { look: SiteLook | null }) {
 }
 
 /** "Not for everyone yet": the same words as the parts list, until the app's own switch is on for everybody. */
-const Soon = ({ on }: { on: boolean }) => (on ? null : <p className="fine">A demo. In the app it is not on for everyone yet.</p>);
+export const Soon = ({ on }: { on: boolean }) => (on ? null : <p className="fine">A demo. In the app it is not on for everyone yet.</p>);
 
-function DayRing() {
+export function DayRing() {
   const [h, setH] = useState(HOURS[6].h); const box = useRef<HTMLDivElement>(null); const drag = useRef(false);
   const i = nearest(h), cur = HOURS[i], S = sky(h), [sx, sy] = place(h);
   const move = (e: PointerEvent) => { const r = box.current!.getBoundingClientRect(); setH(hourAt((e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100)); };

@@ -37,6 +37,31 @@ def test_each_vehicle_asks_its_own_way(client, riya, on, road):
     w = r.json()["ways"][0]
     assert (w["km"], w["min"], w["toll"], w["line"]) == (1.63, 4, False, "abc") and [s["turn"] for s in w["steps"]] == ["start", "left", "end"] and w["steps"][1]["m"] == 1490 and r.json()["live"] is False
 
+def test_stops_on_the_way(client, riya, on, road, monkeypatch):
+    via = [{"lat": 11.41, "lng": 76.70}]; assert ask(client, riya, via=via).status_code == 403 and not road[0]      # its own switch
+    assert client.get("/travel/map", headers=riya).json()["stops"] is False
+    monkeypatch.setitem(BASE["features"], "routeStops", True); cache.clear()
+    one, two = [(11_408600, 76_695600), (11_410000, 76_700000)], [(11_410000, 76_700000), (11_411000, 76_699000), (11_413000, 76_704200)]
+    leg = lambda pts, km, sec: {"shape": _raw(pts), "summary": {"length": km, "time": sec}, "maneuvers": [{"type": 1, "instruction": "Go.", "length": km, "time": sec, "begin_shape_index": 0}, {"type": 4, "instruction": "There.", "length": 0, "time": 0, "begin_shape_index": len(pts) - 1}]}
+    road[1]["json"] = {"trip": {"summary": {"length": 3, "time": 600}, "legs": [leg(one, 1, 120), leg(two, 2, 480)]}}
+    r = ask(client, riya, via=via); assert r.status_code == 200, r.text
+    body, w = road[0][-1][1], r.json()["ways"][0]; assert [x["lat"] for x in body["locations"]] == [A["lat"], 11.41, B["lat"]] and "alternates" not in body
+    n = R._nums(w["line"]); y = x = 0; pts = []
+    for i in range(0, len(n), 2): y += n[i]; x += n[i + 1]; pts.append((y, x))
+    assert pts == one + two and [s["at"] for s in w["steps"]] == [0, 1, 2, 4] and w["stops"] == [{"km": 1.0, "min": 2}, {"km": 2.0, "min": 8}]
+    assert ask(client, riya, via=via * 9).status_code == 422 and ask(client, riya, by="walk", via=[{"lat": 28.6, "lng": 77.2}]).status_code == 422      # nine; and a walk by way of Delhi
+
+def _raw(pts):
+    """The road server's own way of writing a line, written here once more so the test does not lean on the code it checks."""
+    out, la, ln = "", 0, 0
+    for y, x in pts:
+        for v in (y - la, x - ln):
+            v = ~(v << 1) if v < 0 else v << 1
+            while v >= 32: out += chr((32 | (v & 31)) + 63); v >>= 5
+            out += chr(v + 63)
+        la, ln = y, x
+    return out
+
 def test_avoid_tolls_and_limits(client, riya, on, road):
     assert ask(client, riya, avoidTolls=True).status_code == 200 and road[0][-1][1]["costing_options"] == {"auto": {"use_tolls": 0.0}}
     n = len(road[0])

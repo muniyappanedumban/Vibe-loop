@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
-import { downloadCsv, useApi } from '../api';
+import { api, downloadCsv, useApi } from '../api';
 
 type Who = { person: string; name: string } | string | null;
 type Row = { kind: string; kindName: string; id: string; number: string; wordName: string; person: Who; store: { id: string; name: string } | null; driver: Who; at: number; begins: number; amount: number | null; place: string | null; zone: string | null };
@@ -53,10 +53,24 @@ export function BookingsAll() {
       </tbody></table></div> : <p className="small">No bookings fit.</p>}
       <div className="row mt">{after ? <button className="btn sm ghost" onClick={() => setAfter(Math.max(0, after - 50))}>Before</button> : null}{d.next != null ? <button className="btn sm ghost" onClick={() => setAfter(d.next!)}>More</button> : null}</div>
     </Card>; }}</Gate>
+    <TellPeople key={qs} qs={qs} />
     {open ? <Gate rs={[o]}>{() => { const x = o.data!; return <Card title={`${x.kindName} ${x.number}`}>
       <p>{x.wordName}{x.payment ? `. Payment: ${x.payment.status}, ${rs(x.payment.amount)}` : ''}</p>{x.back?.map(b => <p key={b.id} className="small">Money back {rs(b.amount)}: {b.status}, {when(b.at)}</p>)}
       <ol className="small">{x.steps.map((s, i) => <li key={i}>{s.word}, {when(s.at)}</li>)}</ol>
       <div className="row">{x.links.map(k => <a key={k.href} className="btn sm" href={k.href}>{k.name}</a>)}<button className="btn sm ghost" onClick={() => setOpen(null)}>Close</button></div>
     </Card>; }}</Gate> : null}
   </div>;
+}
+
+/** A message to everybody with a booking of this list that is still open (booking_notices.py; bookingNotices, OFF): a store is closed, a road is shut. Each person gets it once. */
+function TellPeople({ qs }: { qs: string }) {
+  const { Card } = KIT; const [n, setN] = useState<number | null>(null); const [key, setKey] = useState(''); const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [reason, setReason] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setMsg(''); try { await f(); } catch (e) { setMsg((e as Error).message); setN(null); } finally { setBusy(false); } };
+  const look = () => run(async () => { const r = await api<{ people: number; most: number }>(`/admin/bookings/tell?${qs}`); setKey(`t_${crypto.randomUUID()}`); if (r.people > r.most) { setMsg(`${r.people} people are too many for one message. Choose a place, a store or a day first.`); return; } setN(r.people); });
+  const send = () => run(async () => { const r = await api<{ told: number; already: boolean }>(`/admin/bookings/tell?${qs}`, { method: 'POST', body: { key, title: title.trim(), body: body.trim(), reason: reason.trim(), people: n } }); setMsg(r.already ? 'This message was sent already.' : `${r.told} people were told.`); setN(null); setTitle(''); setBody(''); setReason(''); });
+  return <Card title="Tell people with a booking"><p className="small">For example when a store is closed or a road is shut. It goes to everybody in the list above whose booking is still open, once for each person, in the app and on the phone.</p><SwitchHere k="bookingNotices" />
+    <div style={{ display: 'grid', gap: 8 }}><label className="small">Title <input value={title} maxLength={100} onChange={e => setTitle(e.target.value)} /></label><label className="small">Text <textarea value={body} maxLength={300} rows={3} onChange={e => setBody(e.target.value)} /></label>
+      <label className="small">Reason, for our history <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
+      <div className="row"><button className="btn sm ghost" disabled={busy} onClick={look}>How many people?</button>{n != null ? <button className="btn sm" disabled={busy || !n || title.trim().length < 3 || body.trim().length < 3 || reason.trim().length < 3} onClick={send}>{n ? `Tell ${n} ${n === 1 ? 'person' : 'people'}` : 'Nobody has such a booking'}</button> : null}</div>
+      {msg ? <p className="small" role="status">{msg}</p> : null}</div></Card>;
 }

@@ -6,6 +6,7 @@ import { Btn, Header, LoadState, Row, Screen, useToast } from '../components/UI'
 import { Card } from '../components/CompactCard';
 import { Text } from './rjiKit';
 import { PlanBuy } from '../components/PlanBuy';
+import { PartsOffer } from '../components/PayParts';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
@@ -79,7 +80,7 @@ function Page({ a, navigation, next, wasClosed = true }: { a: ReturnType<typeof 
           <Text style={T.h2}>{o.price.display}<Text style={T.small}> / {o.period}</Text></Text>
           {o.price.gstIncluded ? <Text style={T.small}>{$t(K + 'gst', 'GST inside: ₹{a} ({p}%)').replace('{a}', (o.price.gstIncluded / 100).toFixed(2)).replace('{p}', String(o.price.gstPercent))}</Text> : null}
           {o.perks.map(x => <Text key={x} style={[T.small, { marginTop: 4 }]}>{x}</Text>)}
-          <PlanBuy planId={o.id} price={o.price.display} onBuy={b => { void checkout('/money/subscribe', b, show).then(load); }} /></Card>)}
+          <PlanBuy planId={o.id} price={o.price.display} onBuy={b => { void checkout('/money/subscribe', b, show).then(load); }} /><PartsOffer kind="subscription" amount={o.price.amount} path="/money/subscribe" body={{ planId: o.id }} show={show} /></Card>)}
       </> : null}
       <Btn kind="ghost" title={$t(K + 'free', 'Your campaigns, results and bills')} onPress={() => navigation.navigate('Business')} style={{ marginTop: S.md }} />
       <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'always', 'Looking, pausing and stopping are always open, without a plan.')}</Text>

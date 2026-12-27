@@ -83,6 +83,8 @@
     "name": "Driver order",
     "line": "Drivers with good stars are asked a little sooner. The admin sets how many metres a star counts for; nearest first stays the rule."
   },
+  "zoneMoves": {"name": "Look before moving places", "line": "On the Zones page staff see which places, how many accounts and which settings change before they save."},
+  "zoneParents": {"name": "Settings from the zone above", "line": "A zone also gets the settings of the zone it is part of, never prices or payments. Its own settings always win."},
   "zoneHeat": {
     "name": "Zone heat",
     "line": "Staff see Lift and delivery counts by zone, and where asks go unmet. Small counts are hidden; nobody is shown."
@@ -366,6 +368,26 @@
   "sharedBoard": {
     "name": "Shared board",
     "line": "People of a chat, a call or a class draw together on one board. It is sealed: LoopVib never sees the drawing."
+  },
+  "myPlaces": {
+    "name": "Home, Work and other places",
+    "line": "A person keeps places to choose from later. Only they see the list. The addresses saved in the Shop are offered beside it, not copied."
+  },
+  "pinMove": {
+    "name": "Movable pin",
+    "line": "After choosing a place, people move the map under the pin until the spot is right: for a ride, an address or a place in a chat."
+  },
+  "routeStops": {
+    "name": "Stops on a way",
+    "line": "Up to eight places on the way in VibeMap directions, in the order the person chose, with the distance and time of each part."
+  },
+  "placeWay": {
+    "name": "Send a way in a chat",
+    "line": "A card with the start and the end of a way, sent in one chat. One tap opens the directions."
+  },
+  "liveSeen": {
+    "name": "Who opened my live location",
+    "line": "A person who shares where they are sees who of the chat opened it. It goes one day after the end."
   },
   "liveLocation": {
     "name": "Live location in a chat",
@@ -4129,6 +4151,12 @@
   "payBankTransfer": {"name": "Pay by bank transfer", "line": "Shows the company bank account and IFSC, typed by the admin, only to people this is on for."},
   "payConfigGuard": {"name": "Guarded business payment details", "line": "UPI ID, QR and bank account change only with a second finance person and a waiting time."},
   "payDailyChecks": {"name": "Daily money checks", "line": "One finance page each day: unbalanced books, duplicates, stale payments, late refunds and open tickets."},
+  "auditFields": {"name": "Action log with more columns", "line": "Each change staff make keeps the role, the value before and after, the record, the second person's request and its source."},
+  "payMatch": {"name": "Compare payments each day", "line": "Asks the payment companies about each payment and refund, and keeps bank lines nobody can explain."},
+  "payStatuses": {"name": "One word for each payment", "line": "The list of transactions says where each payment stands, also a refund on its way or a dispute, and filters by it."},
+  "planLengths": {"name": "Plans by month, 3 months or year", "line": "One plan sold for a month, three months and a year, each at the price you type; also RAJI and My Day."},
+  "planAgreed": {"name": "Keep the agreed plan price", "line": "A renewal costs what was agreed. A higher price counts from a day you choose, and people are told 30 days before."},
+  "planGrace": {"name": "Days to pay late, by plan", "line": "Each plan can have its own number of days to pay a renewal late before it ends."},
   "payStrictApprovals": {"name": "Two people for book corrections", "line": "Reversing a journal entry needs a second finance person to approve it."},
   "leadPriceRules": {
     "name": "Leads: price rules",
@@ -6470,16 +6498,49 @@
   "mapGoogleAddress": {"name": "Google: name of an area", "line": "Asked only when our own post office list doesn't know the area."},
   "mapGooglePicture": {"name": "Google: small map picture", "line": "The small map on a post with a place."},
   "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."},
+  "staffFormFields": {"name": "Own questions on forms", "line": "Staff add a question to the form for opening a store or delivering, and it shows at once. Off: only the usual form."},
+  "shopStaffRoles": {"name": "Restaurant, vendor and driver managers", "line": "The owner can give staff one of three narrower roles: only restaurants, only other stores, or only drivers. Off: they are not offered."},
   "bookingDesk": {"name": "All bookings in one list", "line": "Staff see orders, tables, visits, rides and parcels in one list with common words, a search, filters and the day's numbers."},
+  "problemDesk": {"name": "All problems in one list", "line": "Staff see problems with orders, payments, lifts and visits in one list, take one, and keep notes only staff read."},
+  "shopPriceMany": {"name": "All prices at once", "line": "A store changes all its prices by a percent after a look, puts them back, and sees its lowest price of 30 days."},
+  "shopAgreements": {"name": "Agreements", "line": "Staff write agreements with stores, delivery people and partners. A second person approves, and the other side says yes in the app."},
   "shopDays": {"name": "Special days of a store", "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."},
   "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
   "shopFoodFind": {"name": "Finding food", "line": "People find places with food near them by cuisine, veg, open now, a table, or where they can collect the order."},
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
   "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
+  "planTransfer": {"name": "Hand a plan to another person", "line": "A person offers their paid plan to somebody, who says yes or no. The paid days go along. No money moves."},
+  "ruleChanges": {"name": "Plan price changes by day", "line": "Staff write new prices, see now and after, a second person says yes, and it counts from the day they chose. It can go back."},
+  "couponWhy": {"name": "Why a code fails", "line": "A coupon that is real but does not work here says why: ended, not begun yet, or for another plan. A wrong code still says only no."},
+  "payParts": {"name": "Pay in parts", "line": "People pay a dear thing in parts and begin each one. It opens when all is paid. Staff set the numbers for each kind. No credit, no interest."},
   "rajiHelpers": {"name": "RAJI: 15 helpers for staff", "line": "Each helper counts what stands still in one part: bookings, lifts, prices, bills. It changes nothing. Each one has its own on and off."},
   "rajiBookingHelp": {"name": "Help pages: bookings and bills", "line": "Help pages about bookings, lifts, prices, GST, opening a store and driving. Only pages a person published are shown."},
   "shopContact": {"name": "Contact person of a store", "line": "A new store names who we may call. Staff see stores with the same details and can ask for a paper from the same page."},
   "storeJoinStop": {"name": "No new stores", "line": "Stops new stores everywhere, in chosen places or for some kinds. Stores that are open go on."},
   "priceJump": {"name": "Warning when a price jumps", "line": "A store is asked once more when a price moves a lot, and staff see it in a list. You set the percent."},
-  "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."}
+  "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."},
+  "storeReviews": {"name": "Reviews of stores and deliveries", "line": "After an order or a visit people can rate the store and how it was brought."},
+  "reviewRules": {"name": "Rules for reviews", "line": "Staff take a review down only for a written reason. The writer is told why and can ask again."},
+  "moreRewards": {"name": "Points: visits, lifts, plans, campaigns", "line": "Points also for visits, lifts and parcels, more for members or in a campaign. Limits and places are set by admin."},
+  "friendRewards": {"name": "Points for bringing a friend", "line": "Both get points once, after the new person's first order or booking. Points are not money."},
+  "plannedWork": {"name": "Planned maintenance", "line": "Staff set a start and an end to pause the app, one part or one feature, everywhere or in some zones. People are told before."},
+  "sectionsBuild": {"name": "Build the sections of a page", "line": "Staff move the sections of an app page and add their own, with words and a button to a page from Page Studio."},
+  "salesSplit": {"name": "Sales by place, plan and time", "line": "Staff see money by month, quarter or year, by place, slab and plan, with renewals ahead and plans that ended."},
+  "bookingReports": {"name": "More shop reports", "line": "Staff see more reports of bookings, tables, stores, drivers, offers and payments, and can save them as files."},
+  "phoneAllows": {"name": "What the phone lets us do", "line": "On the privacy page people see camera, microphone, notifications and place in one list, and can allow or change each."},
+  "bigOnWifi": {"name": "Big posts only on Wi-Fi", "line": "In the Outbox a person can choose that waiting posts with a big file go only on Wi-Fi. Messages go at once."},
+  "shopDineKinds": {"name": "Restaurants and cafes", "line": "A store can open as a restaurant or a cafe with tables. It needs a food licence."},
+  "shopGallery": {"name": "Pictures of the store", "line": "A store shows more pictures of itself on its page. You choose how many, and staff can take them away."},
+  "shopStoreStars": {"name": "Stars of a store", "line": "People see the stars of a store on its page, made from the reviews of its products."},
+  "shopHomeBookings": {"name": "Bookings on the first page", "line": "A store sees on its first page which bookings wait, how many come today and which is next."},
+  "shopStoreArea": {"name": "Delivery area set by staff", "line": "Staff set the km and PIN codes for the quick orders of one store. The store sees it and cannot change it."},
+  "shopDishTimes": {"name": "Time to make a dish", "line": "A store says how long each dish takes and how many it makes at once. Order times follow it."},
+  "shopBigOrders": {"name": "Notice for big orders", "line": "From a set number of pieces an order needs some hours of notice, so the kitchen can prepare."},
+  "shopCookSteps": {"name": "See your food being made", "line": "People see when the kitchen starts and when it is ready, and are told once if it runs late."},
+  "shopCookFirst": {"name": "Put an order first", "line": "The kitchen marks one order to be made before the others."},
+  "shopGroupCart": {"name": "Order together from one store", "line": "In a chat everyone adds products of one store to one list. One person takes it into the cart and pays."},
+  "shopQuickCheckout": {"name": "Quick checkout", "line": "People who ordered before see address, delivery and payment as last time on one page with one button."},
+  "myBookings": {"name": "All my bookings", "line": "One page with everything a person booked: food, orders, tables, helpers, rides, parcels and trips, coming and earlier."},
+  "bookingNotices": {"name": "Notices about bookings", "line": "Staff choose the words and the way of notices about orders, tables, helpers and lifts. The same one is never sent twice."},
+  "noticeLanguages": {"name": "Notices in the person's language", "line": "Staff write a notice in another language too. People whose app is in that language get it. Nothing is translated by a machine."}
 }

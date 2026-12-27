@@ -49,7 +49,7 @@ class Look:
         self.places([s for _, _, s in rows]); self.stock |= K.rows(self.db, [(i, "") for i in ids])
         from . import shop_more as MR
         self.own = MR.own(self.db)
-        if any(self.on(k, s) for s in {s.id: s for _, _, s in rows}.values() for k in MR.PARTS): self.more |= MR.rows(self.db, ids)
+        if any(self.on(k, s) for s in {s.id: s for _, _, s in rows}.values() for k in (*MR.PARTS, "shopDishTimes")): self.more |= MR.rows(self.db, ids)
         from . import shop_flash as F
         if not hasattr(self, "_flash"): self._flash = {}
         self._fstore = {**getattr(self, "_fstore", {}), **{p.id: s for _, p, s in rows}}

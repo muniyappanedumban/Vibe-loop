@@ -12,6 +12,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { openLink, openRoute } from '../lib/guard';
 import { useTravelOn } from '../lib/travel';
+import { openMapApp, type Goal } from '../lib/openMapApp';
 import { Ev } from '../lib/motionEvent';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
@@ -44,22 +45,33 @@ export function RichText({ text, me, onMention, scale = 1 }: { text: string; me:
 }
 
 // ---------- token cards ----------
-export type Token = { t: 'mystery'; text: string } | { t: 'timer'; at: number; label: string } | { t: 'place'; lat: number; lng: number; name: string } | { t: 'id'; handle: string; name: string } | EngineCard;
+export type Token = { t: 'mystery'; text: string } | { t: 'timer'; at: number; label: string } | { t: 'place'; lat: number; lng: number; name: string } | { t: 'way'; from: Goal; to: Goal } | { t: 'id'; handle: string; name: string } | EngineCard;
 export function parseToken(text: string): Token | null {
   let m = /^\[\[mystery:([\s\S]{1,500})\]\]$/.exec(text); if (m) return { t: 'mystery', text: m[1] };
   m = /^\[\[timer:(\d{10,14})\|([^\]]{0,60})\]\]$/.exec(text); if (m) return { t: 'timer', at: Number(m[1]), label: m[2] };
   m = /^\[\[place:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\|([^\]]{0,80})\]\]$/.exec(text); if (m) return { t: 'place', lat: Number(m[1]), lng: Number(m[2]), name: m[3] };
+  m = /^\[\[way:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\|([^\]|]{0,80})\|([^\]|]{0,80})\]\]$/.exec(text); if (m) return { t: 'way', from: { lat: Number(m[1]), lng: Number(m[2]), name: m[5] }, to: { lat: Number(m[3]), lng: Number(m[4]), name: m[6] } };
   m = /^\[\[id:(@[a-z0-9._]{3,20})\|([^\]]{0,40})\]\]$/i.exec(text); if (m) return { t: 'id', handle: m[1], name: m[2] };
   return parseEngine(text);      // touch, bouncing stickers, a beat, a kolam, a game (engines26)
 }
 export const tok = {
   mystery: (text: string) => `[[mystery:${text}]]`, timer: (at: number, label: string) => `[[timer:${at}|${label.replace(/[\]|]/g, '')}]]`,
+  way: (a: Goal, b: Goal) => `[[way:${a.lat.toFixed(4)},${a.lng.toFixed(4)},${b.lat.toFixed(4)},${b.lng.toFixed(4)}|${(a.name ?? '').replace(/[\]|]/g, '').slice(0, 80)}|${(b.name ?? '').replace(/[\]|]/g, '').slice(0, 80)}]]`,
   place: (lat: number, lng: number, name: string) => `[[place:${lat.toFixed(4)},${lng.toFixed(4)}|${name.replace(/[\]|]/g, '')}]]`, id: (handle: string, name: string) => `[[id:${handle}|${name.replace(/[\]|]/g, '')}]]`,
 };
 /** R154: what is near a place somebody sent. Asked only on a tap, and only about the area (about 1 km): the exact point stays in the chat. */
 function NearPlace({ p, color }: { p: { lat: number; lng: number; name: string }; color: string }) {
   const on = useTravelOn('travel', 'hush'); if (!on) return null;
   return <Pressable onPress={() => openRoute('TravelPlace', { name: p.name || 'Place', lat: Math.round(p.lat * 100) / 100, lng: Math.round(p.lng * 100) / 100 })} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color, fontWeight: '700' }}>{$t("app.chat.smart.what_s_near", "What’s near")}</Text></Pressable>;
+}
+/** A way from one place to another: a tap opens VibeMap when that is on for this person, else the phone's own map. */
+function WayCard({ tk, me }: { tk: { from: Goal; to: Goal }; me: boolean }) {
+  const own = useTravelOn('travelMap', 'hush'), fg = me ? '#fff' : CC.ink, soft = me ? 'rgba(255,255,255,.8)' : CC.inkSoft;
+  const go = () => (own ? openRoute('CityMap', { side: 'hush', lat: tk.to.lat, lng: tk.to.lng, routeTo: tk.to }) : openMapApp(tk.to, 'phone'));
+  return <Pressable onPress={go} accessibilityRole="button" style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="pin" size={20} color={me ? '#fff' : CC.teal} /></View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.way", "The way")}</Text><Text style={{ color: soft }}>{$t("app.chat.smart.way_from", "From {p}").replace('{p}', tk.from.name ?? '')}</Text><Text style={{ color: soft }}>{$t("app.chat.smart.way_to", "To {p}").replace('{p}', tk.to.name ?? '')}</Text>
+      <Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: vfs(12) }}>{$t("app.chat.smart.way_open", "Show me the way")}</Text></View></Pressable>;
 }
 function Countdown({ at }: { at: number }) {
   const [now, setNow] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
@@ -75,6 +87,7 @@ export function TokenCard({ tk, me, onOpenId, fresh, convId }: { tk: Token; me: 
       <Ev motionKey="hush.mystery_drop" kind="pop" trigger={open}><Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: vfs(15) }}>{open ? tk.text : 'Tap to reveal'}</Text></Ev>
     </Pressable>);
   if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><Ev motionKey="hush.together_timer" kind="pop"><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View></Ev><Text style={{ color: soft, fontSize: vfs(11) }}>{dateTime(tk.at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text></View>;
+  if (tk.t === 'way') return <WayCard tk={tk} me={me} />;
   if (tk.t === 'place') return (<>
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <Ev motionKey="hush.location_message" kind="pop"><View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View></Ev>

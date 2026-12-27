@@ -10,6 +10,8 @@ import { Btn, Chip, Field, Header, LoadState, Row, ToggleRow, useToast } from '.
 import { FieldRow } from '../../components/FieldRow';
 import { Card } from '../../components/CompactCard';      // the compact look when lookCompact is on; the same card when off
 import { Icon } from '../../components/Icon';
+import { HubTiles, type Door } from '../../components/HubTiles';
+import { PrintCard } from '../../engines/AreaLook';
 import { PlacesMap } from '../../components/PlacesMap';
 import { SpeakToSearch } from '../../components/SpeakToSearch';
 import { askPlace } from '../../lib/placePerm';
@@ -46,20 +48,31 @@ export function ShopHome({ navigation }: any) {
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
   const goodsFirst = useSwitch('shopGoodsFirst');      // 26 Dec: food, offers and products first, the person's own pages after them
+  const loop = useSwitch('loopLook');      // LoopVib look: what the shop can do for you as tiles; the person's own pages stay a list
+  const doors = ([
+    finding && { key: 'finding', icon: 'flame', title: $t('app.shop.FoodFind.title', 'Food near me'), sub: $t('app.shop.FoodFind.sub', 'By cuisine, veg, open now'), open: () => navigation.navigate('ShopNear', { food: true }) },
+    finding && collect && { key: 'collect', icon: 'pin', title: $t('app.shop.FoodFind.collect_near', 'Collect near me'), sub: $t('app.shop.FoodFind.collect_sub', 'Order here, fetch it yourself'), open: () => navigation.navigate('ShopNear', { way: 'collect' }) },
+    gifts && { key: 'gifts', icon: 'gift', title: $t('app.shop.gifts.title', 'Gift cards'), sub: $t('app.shop.gifts.row', 'Your balance, buy one or send one'), open: () => navigation.navigate('ShopGifts') },
+    print && { key: 'print', icon: 'book', title: $t('app.shop.print', 'Print and Xerox'), open: () => navigation.navigate('ShopPrint') },
+    parcel && { key: 'parcel', icon: 'layers', title: $t('app.shop.Parcel.list', 'Parcels'), open: () => navigation.navigate('ShopParcels') },
+    book && { key: 'book', icon: 'calendar', title: $t('app.shop.book', 'Book a visit'), open: () => navigation.navigate('ShopBook') },
+    brands && { key: 'brands', icon: 'star', title: $t('app.shop.brands', 'Brands'), sub: $t('app.shop.brands_sub', 'Opens their own page'), open: () => navigation.navigate('ShopBrandList') },
+    raji && { key: 'raji', icon: 'spark', title: $t("app.screens.shop.Find.ask_raji", "Ask RAJI"), sub: $t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help"), open: () => navigation.navigate('RjiAi') },
+  ] as (Door | false)[]).filter((x): x is Door => !!x);
   const own = (d: ShopHomeData) => <Card style={{ paddingVertical: vsp(4) }}>
         <TourSpot id="shop.orders"><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} /></TourSpot>
         <Row icon="shop" title={$t("app.screens.shop.Find.my_shops", "My shops")} sub={count(d.counts.shops)} onPress={() => navigation.navigate('ShopMine')} />
         {wishes ? <Row icon="heart" title={$t("app.screens.shop.Find.my_wishes", "My wishes")} onPress={() => navigation.navigate('ShopWishes')} /> : null}
-        {finding ? <Row icon="flame" title={$t('app.shop.FoodFind.title', 'Food near me')} sub={$t('app.shop.FoodFind.sub', 'By cuisine, veg, open now')} onPress={() => navigation.navigate('ShopNear', { food: true })} /> : null}
-        {finding && collect ? <Row icon="pin" title={$t('app.shop.FoodFind.collect_near', 'Collect near me')} sub={$t('app.shop.FoodFind.collect_sub', 'Order here, fetch it yourself')} onPress={() => navigation.navigate('ShopNear', { way: 'collect' })} /> : null}
+        {!loop && finding ? <Row icon="flame" title={$t('app.shop.FoodFind.title', 'Food near me')} sub={$t('app.shop.FoodFind.sub', 'By cuisine, veg, open now')} onPress={() => navigation.navigate('ShopNear', { food: true })} /> : null}
+        {!loop && finding && collect ? <Row icon="pin" title={$t('app.shop.FoodFind.collect_near', 'Collect near me')} sub={$t('app.shop.FoodFind.collect_sub', 'Order here, fetch it yourself')} onPress={() => navigation.navigate('ShopNear', { way: 'collect' })} /> : null}
         {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}
         {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
-        {gifts ? <Row icon="gift" title={$t('app.shop.gifts.title', 'Gift cards')} sub={$t('app.shop.gifts.row', 'Your balance, buy one or send one')} onPress={() => navigation.navigate('ShopGifts')} /> : null}
-        {print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
-        {parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}
-        {book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
-        {brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
-        {raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
+        {!loop && gifts ? <Row icon="gift" title={$t('app.shop.gifts.title', 'Gift cards')} sub={$t('app.shop.gifts.row', 'Your balance, buy one or send one')} onPress={() => navigation.navigate('ShopGifts')} /> : null}
+        {!loop && print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
+        {!loop && parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}
+        {!loop && book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
+        {!loop && brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
+        {!loop && raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
         <ShopDoor kind="shopAisle" navigation={navigation} /><ShopDoor kind="surpriseDish" navigation={navigation} />
       </Card>;
   const goods = (d: ShopHomeData) => <>
@@ -82,6 +95,7 @@ export function ShopHome({ navigation }: any) {
     {d ? <>
       {quick ? <Card style={{ paddingVertical: vsp(4), marginBottom: S.md }}><Row icon="clock" title={$t('app.shop.quick_t', 'Quick store')} sub={$t('app.shop.quick_s', 'Daily things and groceries from stores near you')} onPress={() => navigation.navigate('ShopSearch', { reach: 'today', name: $t('app.shop.quick_t', 'Quick store') })} /></Card> : null}
       {warm && d.kinds.length ? <WarmTiles items={[...d.kinds.slice(0, 5).map(k => ({ key: k.id, name: k.name, icon: iconOf(k.icon), onPress: () => navigation.navigate('ShopSearch', { kind: k.id, name: k.name }) })), { key: 'all', name: $t('app.shop.all', 'All'), icon: iconOf('all'), onPress: () => navigation.navigate('ShopKinds') }]} /> : null}
+      {loop && doors.length ? <View style={gap}><HubTiles doors={doors}><></></HubTiles></View> : null}
       {goodsFirst ? <>{d.counts.coming > 0 ? <Card style={{ paddingVertical: vsp(4) }}><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={$t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming))} onPress={() => navigation.navigate('ShopOrders')} /></Card> : null}{goods(d)}<View style={gap}>{own(d)}</View></> : <>{own(d)}{goods(d)}</>}
       <Card style={{ marginTop: S.lg, paddingVertical: vsp(4) }}><Row icon="gear" title={$t("app.screens.shop.Find.what_i_want_to_see", "What I want to see")} sub={$t("app.screens.shop.Find.add_or_remove_parts_of_the_shop", "Add or remove parts of the shop")} onPress={() => navigation.navigate('ShopSettings')} /><Row icon="bulb" title={$t("app.screens.shop.Find.help_with_an_order", "Help with an order")} onPress={() => navigation.navigate('ShopOrders', { help: true })} /></Card>
     <ShopBanners page="side" pin={d.address?.pin} /><ShopBanners page="foot" pin={d.address?.pin} /></> : null}
@@ -174,7 +188,8 @@ export function ShopNear({ route, navigation }: any) {
   const { d, load, state } = useLoad(() => shop.near(at, km, ask), [at, km, ask]); const live = useLive(navigation, at, km); const mins = (id: string) => live?.stores.find(s => s.id === id)?.minutes;
   const here = async () => { try { if (!(await askPlace(Location)).granted) { show($t('app.shop.no_place', 'LoopVib may not use your place. Your address is used.'), 'err'); return; } const p = await placeNow(Location as any); if (p) setAt({ lat: p.lat, lng: p.lng }); else show($t('app.shop.place_slow', 'Your place wasn’t found. Try again outside.'), 'err'); } catch (e) { show(failed(e), 'err'); } };
   const pins = (d?.items ?? []).filter((s): s is Store & { lat: number; lng: number } => s.lat !== null && s.lng !== null).slice(0, 20); const mid = at ?? pins[0];
-  const open = (s: { id: string }) => toStore(navigation, s.id);
+  const open = (s: { id: string }) => toStore(navigation, s.id); const loop = useSwitch('loopLook');      // LoopVib look: each store a wide card with the print of its name
+  const about = (s: Store) => [s.open ? (s.until === '24:00' ? $t('app.shop.open_midnight', 'Open until midnight') : s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.collect ? s.collect.open ? $t('app.shop.FoodFind.collect_now', 'You can collect now') : s.collect.why ?? '' : '', s.km === null ? '' : kmText(s.km), (s.cuisines ?? []).join(', '), mins(s.id) ? spanText(mins(s.id)!, $t) : ''].filter(Boolean).join(', ');
   if (!on) return <ShopPage><Header title={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
   return <ShopPage onRefresh={load} toast={toast}><Header title={title} right={<CartButton navigation={navigation} />} />
     <View style={wrap}>{[1, 3, 10].map(k => <Chip key={k} label={`${k} km`} active={km === k} onPress={() => setKm(k)} />)}<Chip icon="pin" label={$t("app.screens.shop.Find.use_where_i_am", "Use where I am")} active={!!at} onPress={here} /></View>
@@ -183,6 +198,7 @@ export function ShopNear({ route, navigation }: any) {
     {live ? <LiveCard live={live} failed={m => show(m, 'err')} /> : null}
     <ShopDoor kind="kitchenCity" navigation={navigation} />
     <View style={gap}>{state}{d && !d.items.length ? <LoadState empty={ask && (ask.open || ask.way || ask.cuisine || ask.veg || ask.q) ? $t('app.shop.FoodFind.none', 'Nothing fits this near. Look further away or choose less.') : $t('app.shop.near_none', 'No shop this near. Look further away.')} /> : null}</View>
-    {d?.items.length ? <Card style={{ paddingVertical: vsp(4) }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? (s.until === '24:00' ? $t('app.shop.open_midnight', 'Open until midnight') : s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.collect ? s.collect.open ? $t('app.shop.FoodFind.collect_now', 'You can collect now') : s.collect.why ?? '' : '', s.km === null ? '' : kmText(s.km), (s.cuisines ?? []).join(', '), mins(s.id) ? spanText(mins(s.id)!, $t) : ''].filter(Boolean).join(', ')} onPress={open(s)} />)}</Card> : null}
+    {d?.items.length ? loop ? d.items.map(s => { const to = open(s); return to ? <PrintCard key={s.id} who={s.name} title={s.name} line={about(s)} onPress={to} /> : <Card key={s.id} style={{ marginBottom: S.sm }}><Text style={bold()}>{s.name}</Text><Text style={T.small}>{about(s)}</Text></Card>; })
+      : <Card style={{ paddingVertical: vsp(4) }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={about(s)} onPress={open(s)} />)}</Card> : null}
   </ShopPage>;
 }

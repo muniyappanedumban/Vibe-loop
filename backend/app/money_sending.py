@@ -16,8 +16,8 @@ import hashlib
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import exists, func, or_, select
+from sqlalchemy.orm import Session, aliased
 from . import makerchecker as MC, models as M, models_shop as S, shop_admin as SA, shop_papers as PA, shop_pay as SP
 from .config_resolver import BASE
 from .db import get_db
@@ -148,13 +148,29 @@ def came_back(db: Session, side: str, who: str, ref: str, why: str, by: str) -> 
             if x: x.sums = {**x.sums, "sent": x.sums.get("sent", 0) - n, "backAt": now}; x.amount += n; x.ref = ""; x.state = "held" if x.state == "held" else "ready"
         SP.post(db, "shop_payout_back", [(SP.OWED_TO, who, -v["n"]), ("gateway_clearing", None, v["online"]), ("bank", None, v["n"] - v["online"])], f"shopback:{who}:{_mark(ref)}", who, ref, v["test"], by)
     else:
-        for i, n, till, k in v["rows"]: SP.post(db, "shop_job_back", [(SP.CARRY, None, -n), (till, None, n)], f"shopjobback:{i}:{k}", who, ref, v["test"], by)
+        for i, n, till, k, *acc in v["rows"]: SP.post(db, "shop_job_back", [("driver_payable", who, -n) if acc[:1] == ["driver_payable"] else (SP.CARRY, None, -n), (till, None, n)], f"shopjobback:{i}:{k}", who, ref, v["test"], by)
         if more: SP.post(db, "shop_fix_back", [("driver_payable", who, -more), ("bank", None, more)], f"shopfixback:{who}:{_mark(ref)}", who, ref, False, by)
     for key, *_ in v["fixes"]:
         if f := db.get(M.KV, (NS, key), with_for_update=True, populate_existing=True): f.value = {**f.value, "sent": None}
     r.value = {**v, "state": "back", "backAt": now, "backWhy": why[:300], "backBy": by}
     if u := _person(db, side, who): db.add(M.Notice(user_id=u, kind="payment", title="A payment to you came back", body=f"₹{PA.rupees(v['n'])}, reference {ref}. Look at your bank account or UPI ID, then we send it again.", route="PayoutDetails"))
     db.flush(); return v["n"]
+
+def book_issues(db: Session) -> list[dict]:
+    """Daily check: what the books owe each store and each delivery person, against their orders, jobs and corrections that weren't sent yet."""
+    from .journal import balances
+    from .models_shop_drivers import ShopJob as J
+    from .journal import JournalEntry as E
+    X = aliased(E); b = balances(db, include_test=True, party=True); owe: dict = {("shop_payable", s): int(n or 0) for s, n in db.execute(select(SE.store_id, func.sum(SE.amount)).group_by(SE.store_id))}
+    out = exists().where(X.idem == "shopjob:" + J.id).correlate(J); again = turns(db)
+    for d, i, n, gone in db.execute(select(J.driver_id, J.id, J.pay_paise, out).join(E, E.idem == "shopearn:" + J.id).where(or_(~out, J.id.in_(list(again) or [""])))):
+        if gone and db.scalar(select(E.id).where(E.idem == f"shopjob:{i}:{again[i]}")): continue      # sent once more after it came back
+        k = ("driver_payable", d); owe[k] = owe.get(k, 0) + int(n or 0)
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("fix:%"))):
+        if r.value and not r.value.get("sent"): _, side, who, *_ = r.key.split(":"); k = ("shop_payable" if side == "store" else "driver_payable", who); owe[k] = owe.get(k, 0) + r.value["n"]
+    have = {k: -v for k, v in b.items() if k[0] in ("shop_payable", "driver_payable")}
+    return [{"kind": "store_books_differ" if a == "shop_payable" else "driver_books_differ", "severity": "error", "orderId": None, "ref": p, "detail": f"{'Store' if a == 'shop_payable' else 'Delivery person'} {p}: the books owe {have.get((a, p), 0)}, the orders and corrections {owe.get((a, p), 0)}"}
+            for a, p in sorted(set(have) | set(owe)) if have.get((a, p), 0) != owe.get((a, p), 0)]
 
 def turns(db: Session, uid: str | None = None) -> dict[str, int]:
     """How often the pay of a job came back (job -> times)."""

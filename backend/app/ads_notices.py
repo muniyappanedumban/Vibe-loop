@@ -26,8 +26,9 @@ def _once(db: Session, key: str) -> bool:
 
 def paused_for_money(db: Session, c) -> None:
     if _once(db, f"paused:{c.id}"):
-        from .notice_words import say
-        _send(db, c.advertiser_id, *say(db, "ads.paused", campaign=c.name, amount=f"₹{c.budget / 100:g}"))
+        from .models_ads import Advertiser
+        from .notice_words import lang_of, say
+        _send(db, c.advertiser_id, *say(db, "ads.paused", lang_of(db, o.owner_id if (o := db.get(Advertiser, c.advertiser_id)) else None), campaign=c.name, amount=f"₹{c.budget / 100:g}"))
 
 
 def resumed(db: Session, c) -> None:

@@ -15,6 +15,7 @@ import { ChangeNow } from '../components/ChangeNow';
 import { PaySaved } from '../components/PaySaved';
 import { PlanSeats } from '../components/PlanSeats';
 import { PlanPause } from '../components/PlanPause';
+import { PlanGive } from '../components/PlanGive';
 import { canCancel, appOf, canResume, cancelWords, changeWords, day, every, fill, historyWords, isSub, isTrial, offer, others, says, thisMonth, usedWords, type Plan, type Sub, type Use } from '../lib/myPlan';
 
 /** R67: payments and receipts are the tabs beside this one (MoneyTabs), never a second list here. */
@@ -53,6 +54,7 @@ function PlanBody({ navigation }: any) {
         {money ? <Btn title={$t("app.screens.MyPlan.see_the_plans", "See the plans")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('BackstagePass')} /> : null}
         <PaySaved show={show} />
         <PlanPause changed={load} />
+        <PlanGive changed={load} />
       </>) : (<>
         <Card>
           <PrintBand who={s.planName} />
@@ -74,6 +76,7 @@ function PlanBody({ navigation }: any) {
         <PaySaved show={show} onAuto={setAuto} />
         <PlanSeats />
         <PlanPause changed={load} />
+        <PlanGive changed={load} />
         {rest.length ? <Section title={$t("app.screens.MyPlan.change_my_plan", "Change my plan")}>{rest.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.name}</Text><Text style={T.small}>{p.price!.display} {every(p.period)}</Text>
           {ask !== null && ask !== 'cancel' && ask.id === p.id ? <><Text style={[T.body, { marginVertical: 8 }]}>{changeWords(p, s)}</Text>{useOn && use?.lose[p.id]?.length ? <View accessible style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.sm, marginBottom: 8 }}><Text style={[T.body, { fontWeight: '700' }]}>{$t('app.plan.you_lose', 'With this plan you no longer have')}</Text>{use.lose[p.id].map(x => <Text key={x} style={[T.small, { marginTop: 2 }]}>• {x}</Text>)}</View> : null}<ChangeNow planId={p.id} busy={busy} pay={(path, body) => checkout(path, body, show)} /><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={busy ? $t('app.MyPlan.saving', 'Saving…') : $t('app.MyPlan.choose_it', 'Choose it')} disabled={busy} onPress={() => act('change', { planId: p.id }, () => `${p.name} from your next payment.`)} /><Btn small kind="ghost" title={$t("app.screens.MyPlan.back", "Back")} disabled={busy} onPress={() => setAsk(null)} /></View></>
             : <Btn small kind="ghost" title={$t("app.screens.MyPlan.choose", "Choose")} disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(p)} />}</Card>)}</Section> : null}

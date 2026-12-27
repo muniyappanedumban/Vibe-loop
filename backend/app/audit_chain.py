@@ -10,7 +10,7 @@ isn't in it. No row is ever changed by this; switching it off stops new anchors 
 
   GET  /admin/audit/chain            (audit.read) → {on, anchors, rowsAnchored, notYetAnchored, broken: null | {fromId, toId, at}}
   POST /admin/audit/chain/anchor     (audit.read + owner or security role) anchors now, for a check before an export"""
-import hmac, hashlib
+import hmac, hashlib, json
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -34,7 +34,7 @@ def _key() -> bytes:
 
 def _digest(prev: str, rows) -> str:
     h = hmac.new(_key(), prev.encode(), hashlib.sha256)
-    for r in rows: h.update(f"\x1e{r.id}\x1f{r.at}\x1f{r.actor}\x1f{r.action}\x1f{r.detail or ''}".encode())
+    for r in rows: h.update(f"\x1e{r.id}\x1f{r.at}\x1f{r.actor}\x1f{r.action}\x1f{r.detail or ''}".encode() + (b"\x1f" + json.dumps(r.more, sort_keys=True).encode() if r.more else b""))      # more: only lines that have it, so older anchors stay as they are
     return h.hexdigest()
 
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Linked } from '../components/Linked';
 import { On } from '../lib/siteLook';
 import { Navigate, useParams } from 'react-router-dom';
@@ -10,8 +11,16 @@ import { ThemedTour } from '../components/ThemedTour';
 import { pathHidden, ringOn, say, useSiteLook, withText } from '../lib/siteLook';
 
 
+type Ring = typeof import('../components/RingFeature');
+/** The new look's pictures and demos (landingRing, OFF): fetched only while it is on; if they don't come, the present page stays. */
+function useRingParts(on: boolean): Ring | null {
+  const [ring, setRing] = useState<Ring | null>(null);
+  useEffect(() => { let live = true; if (on) import('../components/RingFeature').then(m => { if (live) setRing(m); }).catch(() => undefined); return () => { live = false; }; }, [on]);
+  return on ? ring : null;
+}
+
 export function FeaturesIndex() {
-  const look = useSiteLook();      // B30
+  const look = useSiteLook(); const ring = useRingParts(ringOn(look));      // B30
   return (
     <>
       <Crumbs trail={[{ label: 'Features' }]} />
@@ -30,7 +39,8 @@ export function FeaturesIndex() {
         <section key={g.title} className="section section--tight" aria-labelledby={`g-${g.title}`}>
           <div className="container">
             <h2 id={`g-${g.title}`} style={{ fontSize: '1.5rem', marginBottom: 'var(--s-5)' }}>{g.title}</h2>
-            <div className="grid grid--3">{g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => <FeatureCard key={s} f={withText(look, featureBySlug(s)!)} />)}</div>
+            {ring ? <ring.RingTiles items={g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => withText(look, featureBySlug(s)!))} />
+              : <div className="grid grid--3">{g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => <FeatureCard key={s} f={withText(look, featureBySlug(s)!)} />)}</div>}
           </div>
         </section>
       ))}
@@ -41,14 +51,14 @@ export function FeaturesIndex() {
 
 export function FeatureDetail() {
   const { slug = '' } = useParams();
-  const look = useSiteLook(); const built = featureBySlug(slug); const f = built ? withText(look, built) : built;      // B30: staff's tagline/summary
+  const look = useSiteLook(); const ring = useRingParts(ringOn(look)); const built = featureBySlug(slug); const f = built ? withText(look, built) : built;      // B30: staff's tagline/summary
   useSeo(f ? `/features/${f.slug}` : '/404');
   if (!f) return <Navigate to="/404" replace />;
   const related = f.related.filter(s => !pathHidden(look, `/features/${s}`)).map(featureBySlug).filter(Boolean);
   return (
     <>
       <Crumbs trail={[{ to: '/features', label: 'Features' }, { label: f.name }]} />
-      <section className={`container page-hero ${f.visuals[0] ? 'page-hero--split' : ''}`}>
+      <section className={`container page-hero ${f.visuals[0] || ring ? 'page-hero--split' : ''}`}>
         <div>
           <span className="eyebrow"><Icon name={f.icon} size={16} /> {f.name}</span>
           <h1>{f.tagline}</h1>
@@ -63,7 +73,9 @@ export function FeatureDetail() {
         {f.visuals[0] && <div style={{ display: 'grid', justifyItems: 'center' }}>
           <Visual v={f.visuals[0]} eager className="phone--sm" />
         </div>}
+        {ring && !f.visuals[0] ? <div className="ring-pic"><ring.Scene slug={f.slug} eager /></div> : null}
       </section>
+      {ring ? <ring.FeatureDemo key={f.slug} slug={f.slug} look={look} /> : null}
       <ShortAnswer path={`/features/${f.slug}`} />
       {PROMO_PAGES.includes(f.slug) ? <WebPromo key={f.slug} page={f.slug} /> : null}
 

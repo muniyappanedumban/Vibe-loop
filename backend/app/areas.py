@@ -61,10 +61,10 @@ _cache = {"at": -1e9, "on": False}
 def _any_closed() -> bool:
     """Is an area closed for anybody (any layer or schedule)? No question to the database for each request."""
     if time.monotonic() - _cache["at"] < CHECK_SEC: return _cache["on"]
-    from . import config_resolver as R, feature_schedule as FS
+    from . import config_resolver as R, feature_schedule as FS, planned_work as PW
     from .db import SessionLocal
     db = SessionLocal()
-    try: _cache["on"] = any(closed(v) for v in R.layers(db).values() if isinstance(v, dict)) or any(str(s.get("feature")).startswith(SCHEDULE) for s in FS.items(db))
+    try: _cache["on"] = any(closed(v) for v in R.layers(db).values() if isinstance(v, dict)) or any(str(s.get("feature")).startswith(SCHEDULE) for s in FS.items(db)) or any(str(w.get("what")).startswith(SCHEDULE) for w in PW.items(db))
     except Exception: pass      # the last answer stands
     finally: db.close()
     _cache["at"] = time.monotonic(); return _cache["on"]

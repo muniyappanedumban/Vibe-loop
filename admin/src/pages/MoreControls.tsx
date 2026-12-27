@@ -18,7 +18,7 @@ const whole = (s: string) => Number(s.replace(/\D/g, '') || 0);
 const Load = ({ q }: { q: { error: string | null; data: unknown } }) => q.data ? null : <p className="muted" role="status">Loading…</p>;
 
 export function MoreControls() {
-  return <><Points /><InviteAsks /><BrandCards /><AdCredit /><HouseAds /><PlaceStops /><Connections /><OwnComputer /><Meaning /><AnswerSorter /><NightQuestions /><Steps /><SiteReports /><People /><TaxMonth /></>;
+  return <><Points /><MorePoints /><InviteAsks /><BrandCards /><AdCredit /><HouseAds /><PlaceStops /><Connections /><OwnComputer /><Meaning /><AnswerSorter /><NightQuestions /><Steps /><SiteReports /><People /><TaxMonth /></>;
 }
 
 type Rules = { on: boolean; per100: number; cap: number; days: number; worth: number };
@@ -29,6 +29,33 @@ function Points() {
     <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={v.on} disabled={busy} onChange={e => setF({ ...v, on: e.target.checked })} /> Shops may give points</label>
     <div className="grid" style={{ gap: 8 }}>{box('per100', 'Points for each ₹100')}{box('cap', 'Most points for one order')}{box('days', 'Days the points last')}<label>One point is worth (₹)<input inputMode="decimal" disabled={busy} value={rupees ?? (v ? String(v.worth / 100) : '')} onChange={e => { if (v) { setRupees(e.target.value); setF({ ...v, worth: toPaise(e.target.value) || 0 }); } }} /></label></div>
     {say}<button className="btn mt" disabled={busy || !f || f.days < 1 || f.worth < 1} onClick={() => void save('Change the points from shops.', () => api('/admin/shop/loyalty', { method: 'PUT', body: v }))}>Save</button></>}</Card>;
+}
+
+type Camp = { name: string; fromAt: number; untilAt: number; percent: number; services: string[]; places: string[] };
+type More = { visit: number; home: number; lift: number; parcel: number; waitHours: number; places: string[]; plans: Record<string, number>; campaigns: Camp[]; least: number; mostUse: number; mostMonth: number; friend: { on: boolean; by: number; friend: number; days: number; least: number; month: number }; planNames: Record<string, string> };
+const SERVICE: [string, string][] = [['order', 'Orders'], ['visit', 'Visits'], ['home', 'Visits at home'], ['lift', 'Lifts'], ['parcel', 'Parcels']];
+const placesOf = (s: string) => s.split(/[\s,]+/).filter(Boolean);
+const isoDay = (ms: number) => new Date(ms + 330 * 60_000).toISOString().slice(0, 10);
+/** Points for more than orders, for members, in campaigns, with limits; and for bringing a friend (shop_rewards.py, both OFF). */
+function MorePoints() {
+  const { Card } = KIT; const q = useApi<More>('/admin/shop/rewards'); const [f, setF] = useState<More | null>(null); const [where, setWhere] = useState<string | null>(null); const { busy, save, say } = useSave(() => { q.reload(); setF(null); setWhere(null); }); const v = f ?? q.data;
+  const set = (x: Partial<More>) => { if (v) setF({ ...v, ...x }); };
+  const box = (label: string, n: number, on: (n: number) => void) => <label>{label}<input inputMode="numeric" disabled={busy} value={String(n)} onChange={e => on(whole(e.target.value))} /></label>;
+  const camp = (i: number, x: Partial<Camp>) => { if (v) set({ campaigns: v.campaigns.map((c, k) => (k === i ? { ...c, ...x } : c)) }); };
+  const send = () => { if (!v) return; const { planNames: _, ...body } = v; void save('Change how people get points.', () => api('/admin/shop/rewards', { method: 'PUT', body: { ...body, places: where === null ? v.places : placesOf(where) } })); };
+  return <Card title="More ways to get points"><p className="muted">0 means none, or no limit. Points are never money. Every point given, used or taken back is in Shop, Points given and used.</p><SwitchHere k={['moreRewards', 'friendRewards']} />{q.error ? <Off r={q} /> : !v ? <Load q={q} /> : <>
+    <div className="grid" style={{ gap: 8 }}>{box('Points for a visit', v.visit, visit => set({ visit }))}{box('Points for a visit at home', v.home, home => set({ home }))}{box('Points for a lift', v.lift, lift => set({ lift }))}{box('Points for a parcel', v.parcel, parcel => set({ parcel }))}{box('Hours to wait after it is finished', v.waitHours, waitHours => set({ waitHours }))}
+      {box('Fewest points used at once', v.least, least => set({ least }))}{box('Most points used at once', v.mostUse, mostUse => set({ mostUse }))}{box('Most points used in a month', v.mostMonth, mostMonth => set({ mostMonth }))}</div>
+    <label>Only in these states or districts, like TN or TN:dharmapuri. Empty: everywhere<input disabled={busy} value={where ?? v.places.join(', ')} onChange={e => { setWhere(e.target.value); set({}); }} /></label>
+    {Object.keys(v.planNames).length ? <><h4>More points for members, in percent</h4><div className="grid" style={{ gap: 8 }}>{Object.entries(v.planNames).map(([id, name]) => <div key={id}>{box(name, v.plans[id] ?? 0, n => set({ plans: { ...v.plans, [id]: n } }))}</div>)}</div></> : null}
+    <h4>Campaigns</h4>{v.campaigns.map((c, i) => <fieldset key={i} disabled={busy}><legend>{c.name || 'New campaign'}</legend><div className="grid" style={{ gap: 8 }}><label>Name<input value={c.name} maxLength={60} onChange={e => camp(i, { name: e.target.value })} /></label>
+      <label>First day<input type="date" value={isoDay(c.fromAt)} onChange={e => e.target.value && camp(i, { fromAt: ist(e.target.value) })} /></label><label>Last day<input type="date" value={isoDay(c.untilAt)} onChange={e => e.target.value && camp(i, { untilAt: ist(e.target.value, true) })} /></label>{box('More points, in percent', c.percent, percent => camp(i, { percent }))}</div>
+      <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>{SERVICE.map(([k, n]) => <label key={k} className="row" style={{ gap: 4 }}><input type="checkbox" checked={c.services.includes(k)} onChange={e => camp(i, { services: e.target.checked ? [...c.services, k] : c.services.filter(s => s !== k) })} /> {n}</label>)}</div><p className="muted">Nothing ticked: for all of them.</p>
+      <button className="btn sm ghost" onClick={() => set({ campaigns: v.campaigns.filter((_, k) => k !== i) })}>Remove</button></fieldset>)}
+    <button className="btn sm ghost" disabled={busy || v.campaigns.length >= 30} onClick={() => { const d = isoDay(Date.now()); set({ campaigns: [...v.campaigns, { name: '', fromAt: ist(d), untilAt: ist(d, true), percent: 10, services: [], places: [] }] }); }}>Add a campaign</button>
+    <h4>Bringing a friend</h4><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={v.friend.on} disabled={busy} onChange={e => set({ friend: { ...v.friend, on: e.target.checked } })} /> Both get points after the new person's first order or booking</label>
+    <div className="grid" style={{ gap: 8 }}>{box('Points for the person who invited', v.friend.by, by => set({ friend: { ...v.friend, by } }))}{box('Points for the new person', v.friend.friend, friend => set({ friend: { ...v.friend, friend } }))}{box('Days after joining it counts', v.friend.days, days => set({ friend: { ...v.friend, days } }))}{box('Smallest first order (whole ₹)', Math.round(v.friend.least / 100), n => set({ friend: { ...v.friend, least: n * 100 } }))}{box('Most friends in a month', v.friend.month, month => set({ friend: { ...v.friend, month } }))}</div>
+    {say}<button className="btn mt" disabled={busy || !f || v.waitHours < 1 || v.friend.days < 1 || v.friend.month < 1 || v.campaigns.some(c => c.name.trim().length < 2 || c.untilAt <= c.fromAt || c.percent < 1)} onClick={send}>Save</button></>}</Card>;
 }
 
 type Ask = { key: string; handle: string | null; label: string; cost: number; at: number; done: boolean };

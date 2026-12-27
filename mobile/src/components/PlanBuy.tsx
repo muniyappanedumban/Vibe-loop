@@ -11,7 +11,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { money } from '../lib/compare';
 import { buyStep, type Buy } from '../lib/planCode';
 
-type Offer = { code: string; amount: number; was: number; currency: string; note: string };
+type Offer = { code: string; amount: number; was: number; currency: string; note: string; about?: string };
 
 export function PlanBuy({ planId, price, onBuy }: { planId: string; /** as shown on the card */ price: string; onBuy: (body: Buy) => void }) {
   const on = useConfig(x => (x.cfg.features as any).coupons === true); const [open, setOpen] = useState(false);
@@ -31,7 +31,7 @@ export function PlanBuy({ planId, price, onBuy }: { planId: string; /** as shown
       <Btn small kind="ghost" title={$t("app.components.PlanBuy.check", "Check the code")} disabled={busy || !code.trim()} onPress={check} />
       {use ? <View accessibilityLiveRegion="polite" style={{ marginTop: 8 }}>
         <Text style={T.h3}>{money(use.amount, use.currency)}  <Text accessibilityLabel={sayWith($t('app.components.PlanBuy.instead_of', "instead of {x}"), money(use.was, use.currency))} style={[T.small, { textDecorationLine: 'line-through' }]}>{money(use.was, use.currency)}</Text></Text>
-        <Text style={T.small}>{use.note}</Text></View> : null}
+        {use.about ? <Text style={T.small}>{use.about}</Text> : null}<Text style={T.small}>{use.note}</Text></View> : null}
       {err ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginTop: 8 }]}>{err} {$t("app.components.PlanBuy.or_without", "Clear the field to buy without a code.")}</Text> : null}
     </Card>}
   </View>;

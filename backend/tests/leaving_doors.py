@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Agreements with stores and delivery people (shop_agreements.py, vl10, 27 Dec, shopAgreements OFF): shop_admin._names gives the name of a state or a district, never of a person; the answers hold only the caller's own agreement": [
+        "GET /shop/agreements", "GET /shop/agreements/{rid}", "POST /shop/agreements/{rid}/no", "POST /shop/agreements/{rid}/yes"],
     "Money sent to a store or a delivery person (money_sending.py, vl15, 27 Dec, shopSettle OFF): a store's money opens only for its own people with the accounts role (_store asks shop_base.store_of), a delivery person's only for themselves (u.id). The answers hold amounts, days, reasons and references; the handle of the staff member stays in the kept row and is not in _all, ask_json or statement": [
         "GET /shop/driver/money/sent", "GET /shop/driver/money/statement", "POST /shop/driver/money/ask", "GET /shop/stores/{sid}/money", "GET /shop/stores/{sid}/money/sent", "GET /shop/stores/{sid}/money/statement", "POST /shop/stores/{sid}/money/ask"],
     "Walk me home (walk_home.py, vl15, 26 Dec, walkHome OFF; tests/test_live27_city.py). Every name passes walk_home._with, which asks gone_for and the block. One exception, as in Help in danger: while a walk runs, the walker is still shown to the friends they chose for it, also when they are leaving LoopVib (never erased or stopped): an alarm must not open an empty page. After its end gone_for holds again": [
@@ -129,7 +131,7 @@ KEPT = {
         "PUT /shop/stores/{sid}/contact", "GET /shop/trials", "GET /shop/trials/{sid}", "POST /shop/trials/{sid}/orders", "POST /shop/trials/{sid}/orders/{oid}/{step}"],
     "special days and free times (shop_days.py, LoopVib15, shopDays / shopSlotPlan OFF): the names are of days (a festival, a holiday), typed by the store or by staff; nobody's person name": ["GET /shop/stores/{sid}/days", "GET /shop/stores/{sid}/slots", "PUT /shop/stores/{sid}/days"],
     "suppliers (shop_supply.py, vibeloop8): names and phones of a store's own suppliers, typed by that store's managers, shown only to its stock people": ["PUT /shop/stores/{sid}/suppliers"],
-    "loyalty points (shop_loyalty.py, vibeloop10): the only name is the store's own, on the caller's own points line; a store that left or is closed gets 404": ["POST /shop/points/spend", "GET /shop/points/stores"],
+    "loyalty points (shop_loyalty.py, vibeloop10): the only name is the store's own, on the caller's own points line; a store that left or is closed gets 404": ["GET /shop/points/stores"],
     "chat engines (engine_chat.py, vibeloop10, all OFF): get_conv/get_msg let only the members in; the only name is the caller's own, in the chat's own system line; the flame names the other member as the chat's own streak page does": ["PUT /conv/{cid}/vanish", "POST /conv/{cid}/flame/freeze"],
     "crowd choir (engine_chat.py, LoopVib15, crowdChoir OFF): get_conv lets only the members in and the answer leaves out who is blocked or away (Away); hiding and taking back name nobody, and one's own voice can be taken back after leaving": ["PUT /conv/{cid}/choir", "PUT /conv/{cid}/choir/{uid}/hide", "DELETE /conv/{cid}/choir/{uid}"],
     "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
@@ -183,6 +185,10 @@ KEPT = {
         "POST /onetap/requests/{rid}/answer"],
     "a shop order's delivery (shop_shipping.py, vibeloop4): only the buyer or the seller of that order; the address is the buyer's own, and the chat note goes into their existing order chat through publish_msg, whose rules hold": [
         "PUT /biz-orders/{oid}/address", "POST /biz-orders/{oid}/shipped", "POST /biz-orders/{oid}/received"],
+    "a plan handed over (plan_give.py, vibeloop5): both names come from _to and _got, which ask gone_for first; whoever left is not named and the offer counts no more": [
+        "GET /me/subscription/give", "DELETE /me/subscription/give"],
+    "pay in parts (pay_parts.py, vibeloop5): the next part of the caller's own order; create_order answers with that order only and names nobody": [
+        "POST /me/orders/{oid}/parts/pay"],
     "creator early access (L1415, early_access.py, vibeloop4): the buyer pays for one Drop; create_order answers with the caller's own order only, and a leaving or blocked author's Drop is never offered": [
         "POST /posts/{pid}/early-access/buy"],
     "share groups (chosen_posts.py): the only name written here is the group's own, as its owner typed it; the people are picked() and listed by _people(), which leave out who is leaving": [
@@ -513,9 +519,9 @@ KEPT = {
     "Wed 12:00 cut (15 Dec), read by vibeloop8. Pet care answers the pet's owner with their own pet and the feelings they kept (_own: owner only)": [
         "GET /pets/care/{pid}"],
     "the shop's reviews (shop_reviews.py, vibeloop8): every list is filtered by _open(), which asks away_sql, suspended and deletedAt of the writer before a name is read; a store's own list too": [
-        "GET /shop/products/{pid}/reviews", "GET /shop/stores/{sid}/reviews"],
+        "GET /shop/products/{pid}/reviews", "GET /shop/stores/{sid}/reviews", "GET /shop/stores/{sid}/ratings", "GET /shop/ratings/{about}/{ref}", "POST /shop/ratings"],
     "Shop (16 Dec), read by vibeloop3. What a buyer sees of stores and products: every list and page asks shop_view.visible or shop_base.seller_gone first, which leave out a store whose owner is blocked either way, suspended or leaving; a line in the cart keeps only the product's name and says it isn't sold any more": [
-        "GET /shop/cart", "GET /shop/home", "GET /shop/kinds", "GET /shop/my-shops", "GET /shop/near", "GET /shop/offers", "GET /shop/points", "GET /shop/stores/{sid}", "POST /shop/checkout", "POST /shop/orders", "PUT /shop/cart", "POST /rji/reel-list/add", "PUT /shop/cart/lines", "POST /shop/addresses"],
+        "GET /shop/cart", "DELETE /shop/cart/group", "GET /shop/quick", "GET /shop/home", "GET /shop/kinds", "GET /shop/my-shops", "GET /shop/near", "GET /shop/offers", "GET /shop/points", "GET /shop/stores/{sid}", "POST /shop/checkout", "POST /shop/orders", "PUT /shop/cart", "POST /rji/reel-list/add", "PUT /shop/cart/lines", "POST /shop/addresses"],
     "Shop, read by vibeloop3. A store and its own people (shop_base.store_of, the same 404 for everybody else): their own store, products and sizes; a buyer's name in an order goes through gone_for (routes_shop_store.part_json). A buyer may still cancel an order that was begun": [
         "GET /shop/mine", "GET /shop/stores/{sid}/products", "PATCH /shop/stores/{sid}", "PATCH /shop/stores/{sid}/products/{pid}", "POST /shop/stores", "POST /shop/stores/{sid}/close", "POST /shop/stores/{sid}/open", "POST /shop/stores/{sid}/orders/{pid}/{step}", "POST /shop/stores/{sid}/pause", "POST /shop/stores/{sid}/products", "POST /shop/stores/{sid}/products/many", "POST /shop/stores/{sid}/send", "PUT /shop/stores/{sid}/products/{pid}/variants", "POST /shop/orders/{oid}/parts/{pid}/cancel"],
     "Shop for a business's own program, read by vibeloop3: a key reaches only the stores of its business, never one whose owner is leaving (shop_keys._store), and an order shows no name, address or phone": [
@@ -523,7 +529,7 @@ KEPT = {
     "Photos of a chat order, read by vibeloop3: only its buyer and its shop, and a write asks gone_for and blocks first (shop_proof._open)": [
         "POST /biz-orders/{oid}/proof", "POST /biz-orders/{oid}/proof/answer"],
     "Around our own apps (own_people.py, vibeloop8): _near asks gone_for and blocks before a family member is named, and a list in a chat names a person only after the same question, else it says Somebody": [
-        "GET /family", "PUT /family/asks", "POST /family/{uid}/answer", "PUT /family/share", "PUT /family/{uid}/rel", "GET /own-family", "PUT /own-family/asks", "GET /own-together/{cid}", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
+        "GET /family", "PUT /family/asks", "POST /family/{uid}/answer", "PUT /family/share", "PUT /family/{uid}/rel", "GET /own-family", "PUT /own-family/asks", "GET /own-together/{cid}", "POST /own-together/{cid}/cart", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
     "Banners, other brands and our own apps, read by vibeloop3 (16 Dec): the answers name stores, brands and apps, never a person; a store's banner is left out when its owner is leaving (shop_base.seller_gone), and a store's own list, places and report open only for its own people (shop_base.store_of)": [
         "GET /apps/family", "GET /inapp/messages", "GET /shop/brands", "GET /shop/brands/{bid}", "GET /shop/stores/{sid}/banners/report"],
     "Shop, read by vibeloop9 (16 Dec). A customer reaches a store only through store_for or near, which ask seller_gone and the owner's suspension first; what comes back is the store, its services and times, never a person": [
@@ -533,7 +539,7 @@ KEPT = {
         "GET /shop/orders/{oid}/bill", "GET /shop/stores/{sid}/orders/{pid}/bill", "GET /shop/help", "POST /shop/help/ask", "POST /shop/help/voice"],
     "Shop, read by vibeloop9. A store and its own people (shop_base.store_of, the same 404 for everybody else): names of places, plans, packages, offers, dishes and report columns, words the store typed in its own cash book, and its own staff in the list of who is rung": [
         "GET /shop/plans", "POST /shop/plans/{pid}/take", "POST /shop/wallet/add", "GET /shop/stores/{sid}/alerts", "PUT /shop/stores/{sid}/alerts", "GET /shop/stores/{sid}/banners", "POST /shop/stores/{sid}/banners", "GET /shop/stores/{sid}/banners/places", "POST /shop/stores/{sid}/banners/{bid}/cancel", "POST /shop/stores/{sid}/banners/{bid}/stop", "PUT /shop/stores/{sid}/banners/{bid}/creative", "PUT /shop/stores/{sid}/booking",
-        "GET /shop/stores/{sid}/cash", "POST /shop/stores/{sid}/cash", "GET /shop/stores/{sid}/kitchen", "POST /shop/stores/{sid}/kitchen", "PUT /shop/stores/{sid}/kitchen/busy", "PUT /shop/stores/{sid}/kitchen/finished", "GET /shop/stores/{sid}/level", "GET /shop/stores/{sid}/offers", "POST /shop/stores/{sid}/offers", "POST /shop/stores/{sid}/offers/{oid}/stop", "GET /shop/stores/{sid}/reports/{name}", "POST /shop/stores/{sid}/papers/read", "PUT /shop/stores/{sid}/print"],
+        "GET /shop/stores/{sid}/cash", "POST /shop/stores/{sid}/cash", "GET /shop/stores/{sid}/kitchen", "POST /shop/stores/{sid}/kitchen", "PUT /shop/stores/{sid}/kitchen/busy", "PUT /shop/stores/{sid}/kitchen/finished", "POST /shop/stores/{sid}/kitchen/first", "PUT /shop/stores/{sid}/kitchen/limits", "GET /shop/stores/{sid}/level", "GET /shop/stores/{sid}/offers", "POST /shop/stores/{sid}/offers", "POST /shop/stores/{sid}/offers/{oid}/stop", "GET /shop/stores/{sid}/reports/{name}", "POST /shop/stores/{sid}/papers/read", "PUT /shop/stores/{sid}/print"],
     "Shop, read by vibeloop9. Who brings the order now: the first name and the vehicle, only for the buyer and the store of that job and only while it is on the way (shop_drivers._of, moving)": ["GET /shop-jobs/of/{ref}"],
     "Shop banners, read by vibeloop9: a brand's name and logo; a store's banner is left out when its owner is gone (shop_banners._open_stores asks seller_gone)": ["GET /shop/banners"],
     "Read by vibeloop9. One's own name and settings (reads.known); numbers of one's own links, the product's title and no buyer (creator_affiliate._counts)": ["GET /me/known", "GET /affiliate/links"],

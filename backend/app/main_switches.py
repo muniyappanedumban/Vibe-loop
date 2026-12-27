@@ -116,7 +116,33 @@ def hidden_pages(db: Session) -> list[str]:
     r = db.get(M.KV, PAGES_KEY); return sorted(set((r.value if r else None) or {}) - ALWAYS)
 
 @router.get("/admin/hidden-pages")
-def pages_get(a: M.User = Depends(perm()), db: Session = Depends(get_db)): return {"hidden": hidden_pages(db), "always": sorted(ALWAYS)}
+def pages_get(a: M.User = Depends(perm()), db: Session = Depends(get_db)): return {"hidden": hidden_pages(db), "always": sorted(ALWAYS), **menu(db)}
+
+# Another name for a page, or another place in the menu: right after a page that stays where it is (27 Dec). Only the menu, the search and the title say it; rights stay with the page.
+MENU_KEY = ("admin", "menu"); _PAGE = re.compile(r"[a-z0-9]{2,30}")
+
+def menu(db: Session) -> dict:
+    v = ((r.value if (r := db.get(M.KV, MENU_KEY)) else None) or {}); return {"names": v.get("names") or {}, "after": v.get("after") or {}}
+
+class MenuIn(BaseModel):
+    names: dict[str, str] = Field(max_length=300); after: dict[str, str] = Field(max_length=300); was: dict; reason: str = Field(min_length=5, max_length=300)
+
+@router.put("/admin/menu")
+def menu_put(b: MenuIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    names = {k: " ".join(v.split()) for k, v in b.names.items() if v.strip()}; new = {"names": names, "after": b.after}
+    if any(not _PAGE.fullmatch(k) for k in [*names, *b.after, *b.after.values()]): raise HTTPException(422, "That isn't a page name")
+    if (bad := sorted((set(names) | set(b.after)) & ALWAYS)): raise HTTPException(422, f"These pages keep their name and place: {', '.join(bad)}")
+    if any(not 2 <= len(v) <= 40 or not v.isprintable() for v in names.values()): raise HTTPException(422, "A name has 2 to 40 letters")
+    if len({v.casefold() for v in names.values()}) != len(names): raise HTTPException(422, "Two pages can't have the same name")
+    if (bad := sorted(k for k, v in b.after.items() if v == k or v in b.after)): raise HTTPException(422, f"{', '.join(bad)}: choose a page that is not moved itself")
+    r = kv_lock(db, *MENU_KEY, {}); now = menu(db)
+    if {"names": b.was.get("names") or {}, "after": b.was.get("after") or {}} != now: db.rollback(); raise HTTPException(409, "Somebody changed this list since. Load the page again")
+    r.value = new
+    for w, say in (("names", "name"), ("after", "stands after")):
+        for k in sorted({*now[w], *new[w]}):
+            if now[w].get(k) != new[w].get(k): audit(db, a.handle, "admin.menu", f"{k}: {say} {now[w].get(k) or 'as built'} -> {new[w].get(k) or 'as built'} ({b.reason})"[:300])
+    db.commit(); return new
 
 class PagesIn(BaseModel):
     hidden: list[str] = Field(max_length=300); was: list[str] = Field(max_length=300); reason: str = Field(min_length=5, max_length=300)

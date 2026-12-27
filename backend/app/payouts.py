@@ -16,7 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
 from . import crypto_store as C
-from .notice_words import say
+from .notice_words import lang_of, say
 from .security import current_user, audit
 from .perms import perm
 
@@ -194,10 +194,10 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
             if x["available"] + x["held"] < 0:
                 _alert(db, p, f"paid after all; the creator now has {-(x['available'] + x['held'])} paise too much paid or asked for, and is on hold")
                 _hold(db, p, "paid after it was called failed, more went out than there was")
-        n, tax = PT.words(db, p); db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.sent", amount=n, reference=tax + (f" · ref {ref}" if ref else "")))[0], body=w[1], route="Earnings"))
+        n, tax = PT.words(db, p); db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.sent", lang_of(db, p.creator_id), amount=n, reference=tax + (f" · ref {ref}" if ref else "")))[0], body=w[1], route="Earnings"))
     else:
         L.settle_payout(db, p.id, "reversed"); p.status = "failed"
-        db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.failed", amount=f"₹{p.amount:g}", reason=reason))[0], body=w[1], route="Earnings"))
+        db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.failed", lang_of(db, p.creator_id), amount=f"₹{p.amount:g}", reason=reason))[0], body=w[1], route="Earnings"))
     if t: t.status, t.settled_at, t.error = status, M.now_ms(), (reason if status != "paid" else "")[:300]
     if t and ref: t.ref = ref[:80]
     audit(db, by, f"payout.{p.status}", f"{p.id} ref {ref or '-'} {reason}"[:300])

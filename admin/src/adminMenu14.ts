@@ -1,6 +1,6 @@
 /* The owner's 14 parts (17 Dec), a second order of the same pages: switch adminMenu14, OFF. adminSections.ts stays the one list of pages. Here stands only where each of
    its sub-sections, or a single page, goes. A new page follows its sub-section by itself; test/adminMenu14.test.ts fails if a sub-section has no part. */
-import { SECTIONS, SECTION_OF, sectionOf, subOf, subsOf } from './adminSections';
+import { SECTIONS, SECTION_OF, sectionOf, spot, subOf, subsOf } from './adminSections';
 export type Menu = { parts: readonly string[]; of: (k: string) => string; sub: (k: string) => string; subs: (p: string) => string[] };
 /** Categories are dropdowns of their own only where a section has more than one. */
 export const hasFolders = (m: Menu, part: string): boolean => m.subs(part).length > 1;
@@ -21,7 +21,7 @@ const SUB: Record<string, number> = {
 };
 /** Single pages that belong somewhere else than the rest of their sub-section. Pages of parts still being built join here (special accounts, ambassadors, family). */
 const PAGE: Record<string, number> = { shopdelivery: 7, shopdispatch: 7, adspricing: 11, trends: 8, pulse: 1, peopledesk: 1, systemcheck: 14, earlyaccess: 14, explog: 14, settings: 1, grievance: 13, legaldesk: 13, companylegal: 13, location: 7, travel: 7, vibemap: 7, geo: 7, zones: 7, countries: 7, languages: 8, i18n: 8, appfamily: 6, branddesk: 6, earn: 2, monetization: 2, badges: 2, coupons: 12, promos: 12, accessdesk: 14, accounttools: 10, privacyctl: 10, creators: 2 };
-export const part14 = (k: string): number => PAGE[k] ?? SUB[subOf(k)] ?? 0;
+export const part14 = (k: string): number => PAGE[spot(k)] ?? SUB[subOf(k)] ?? 0;
 const of = (k: string) => PARTS14[part14(k) - 1] ?? 'Other';
 export const MENU14: Menu = { parts: PARTS14, of, sub: subOf, subs: p => [...new Set(Object.keys(SECTION_OF).filter(k => of(k) === p).map(subOf))] };
 export const subsWithoutPart = () => [...new Set(Object.keys(SECTION_OF).map(subOf))].filter(s => !SUB[s]);

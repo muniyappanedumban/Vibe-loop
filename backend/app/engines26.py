@@ -43,6 +43,8 @@ ENGINES = [
     ("liveWallpaper", "both", "normal", [], "Live wallpaper", "The home screen follows the time of day: the sky, an own photo or an own video. Moves on Android; a picture to save elsewhere."),
     ("buttonTips", "both", "normal", [], "Names of buttons", "A button with only a picture says its name: when the mouse rests on it, or when it is held on a phone. Buttons also answer the mouse."),
     ("knowIt", "both", "normal", [], "Know it", "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone."),
+    ("phoneAllows", "both", "normal", [], "What the phone lets us do", "On the privacy page people see camera, microphone, notifications and place in one list, and can allow or change each."),
+    ("bigOnWifi", "both", "normal", [], "Big posts only on Wi-Fi", "In the Outbox a person can choose that waiting posts with a big file go only on Wi-Fi. Messages go at once."),
     # the new app look the owner sent on 26 Dec 2026 (steps 57 and 59), tab vibeloop14
     ("dayArc", "glow", "normal", [], "Day arc", "Stories of the last 24 hours stand on a ring at the hour they were posted. Pull the sun to move through the day. The same people see them."),
     ("loopPrint", "glow", "normal", [], "Loop print and My card", "Each @name draws its own pattern: behind a profile without a cover picture, and on My card (switch Share profile card) to save as a picture."),

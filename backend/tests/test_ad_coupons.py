@@ -35,7 +35,7 @@ def test_ad_coupons(client, admin, riya, monkeypatch):
         from app.journal import JournalEntry, JournalLine
         e = db.scalar(select(JournalEntry).where(JournalEntry.idem == f"adpromo:LAUNCH:{adv['id']}"))
         lines = {(l.account, l.amount) for l in db.scalars(select(JournalLine).where(JournalLine.entry_id == e.id))}
-        assert lines == {("adjustments_expense", 50_000), ("advertiser_wallet", -50_000)}
+        assert lines == {("offer_funding", 50_000), ("advertiser_wallet", -50_000)}
         assert db.scalar(select(A.AdWalletEntry.kind).where(A.AdWalletEntry.idem == f"promo:LAUNCH:{adv['id']}")) == "promo"
         v = db.get(M.KV, (C.ADNS, "LAUNCH")).value; v.update(used=2); db.get(M.KV, (C.ADNS, "LAUNCH")).value = dict(v); db.commit()
     assert client.post("/business/promo", headers=riya, json={"code": "NOPE1"}).status_code == 409

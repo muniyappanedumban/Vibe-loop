@@ -10,7 +10,7 @@ from .kvutil import kv_put
 NAMES = {"fssai": "FSSAI licence or registration", "gstin": "GST number", "udyam": "Udyam", "business_reg": "Business registration", "regulator_licence": "Licence for this kind", "professional_licence": "Professional licence", "shop_proof": "Photo of the shop"}
 CHECKS = ("raji", "person", "both"); NS = "shoppaper"
 # Where neither the kind nor one above it says anything. Keys: the first word of a kind's code or of a store's kind.
-START = {**{k: {"papers": {"fssai": "needed", "gstin": "optional"}, "by": "both"} for k in ("food", "homefood", "home-food", "kitchen", "cloud-kitchen", "restaurant", "bakery", "sweets")},
+START = {**{k: {"papers": {"fssai": "needed", "gstin": "optional"}, "by": "both"} for k in ("food", "homefood", "home-food", "kitchen", "cloud-kitchen", "restaurant", "cafe", "bakery", "sweets")},
          **{k: {"papers": {"regulator_licence": "needed"}, "by": "person", "closed": True} for k in ("medicine", "pharmacy", "health-medicine")}}
 BRAND_FIRST = ("fashion", "clothes", "shoes", "phones", "electronics", "watches", "bags", "beauty")      # where nothing is said: copies are common here. Other kinds: no hold, the report button and a look after a report
 PLAIN = {"papers": {"gstin": "optional"}, "by": "raji", "closed": False}

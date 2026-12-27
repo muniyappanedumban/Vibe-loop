@@ -168,7 +168,9 @@ def told(uid: str, b: ToldIn, u: M.User = Depends(write_limit("react")), db: Ses
 # ---------------------------------------------------------------- order together: one list in a chat, at most one at a time
 def _chat(db: Session, cid: str, u: M.User) -> M.Conv:
     from .routes_chat import get_conv
-    need(db, u, "together"); return get_conv(db, cid, u)
+    from . import shop_group as SG
+    if not (may(db, u, "together") or SG.on(db, u)): raise HTTPException(404, "Not available")
+    return get_conv(db, cid, u)
 def _rows(db: Session, kind: str, cid: str) -> list[M.KV]: return list(db.scalars(select(M.KV).where(M.KV.ns == TO, M.KV.key.startswith(f"{kind}:{cid}:", autoescape=True)).order_by(M.KV.key)))
 def _order(db: Session, cid: str) -> M.KV | None:
     o = next(iter(_rows(db, "o", cid)), None)
@@ -186,19 +188,20 @@ def shown(db: Session, c: M.Conv, u: M.User) -> dict:
         p = db.get(M.User, uid); return "Somebody" if not p or p.suspended or gone_for(u, p) else p.name or p.handle
     for r in _rows(db, "r", c.id):
         uid = r.key.split(":")[-1]
-        if uid in inside and (r.value or {}).get("order") == v["id"]: x = _open(r.value.get("enc")); rows.append({"id": uid, "name": name(uid), "mine": uid == u.id, "text": x.get("text", ""), "amount": x.get("amount")})
+        if uid in inside and (r.value or {}).get("order") == v["id"]: x = _open(r.value.get("enc")); rows.append({"id": uid, "name": name(uid), "mine": uid == u.id, "text": x.get("text", ""), "amount": x.get("amount"), **({"items": x["items"]} if x.get("items") else {})})
     s = _open(v.get("enc")); fee = s.get("fee"); n = len(rows); known = [x["amount"] for x in rows if x["amount"] is not None]
     # The delivery is shared in whole paise; what is left over by rounding is the starter's.
     share = fee // n if fee and n else None
     return {"order": {"id": v["id"], "app": v["app"], "place": s.get("place", ""), "ends": v.get("ends"), "open": v.get("open") is not False and not (v.get("ends") and v["ends"] < M.now_ms()), "by": {"id": by, "name": name(by)}, "mine": by == u.id, "fee": fee,
-                      "share": share, "typed": sum(known) if known else None, "missing": n - len(known), "rows": rows}}
+                      "share": share, "typed": sum(known) if known else None, "missing": n - len(known), "rows": rows, **({"store": {"id": s["store"], "name": s.get("place", "")}, "done": v.get("done")} if s.get("store") else {})}}
 
 @router.get("/own-together/{cid}")
 def together(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return shown(db, _chat(db, cid, u), u)
 
-class StartIn(BaseModel): app: str = Field(pattern=r"^[a-z][a-z0-9]{1,30}$"); place: str = Field("", max_length=80); ends: int | None = Field(None, ge=0); fee: int | None = Field(None, ge=0, le=10_000_000)
+class StartIn(BaseModel): app: str = Field(pattern=r"^[a-z][a-z0-9]{1,30}$"); storeId: str | None = Field(None, max_length=40); place: str = Field("", max_length=80); ends: int | None = Field(None, ge=0); fee: int | None = Field(None, ge=0, le=10_000_000)
 class ChangeIn(BaseModel): place: str | None = Field(None, max_length=80); ends: int | None = Field(None, ge=0); fee: int | None = Field(None, ge=0, le=10_000_000); open: StrictBool | None = None
-class LineIn(BaseModel): text: str = Field(min_length=1, max_length=200); amount: int | None = Field(None, ge=0, le=100_000_000)
+class ItemIn(BaseModel): productId: str = Field(max_length=40); variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=1, le=99); picks: list[str] = Field(default_factory=list, max_length=20)
+class LineIn(BaseModel): text: str = Field("", max_length=200); items: list[ItemIn] | None = Field(None, max_length=20); amount: int | None = Field(None, ge=0, le=100_000_000)
 
 def _lock(db: Session, c: M.Conv) -> None: db.execute(select(M.Conv.id).where(M.Conv.id == c.id).with_for_update())
 def _ends(db: Session, ends: int | None) -> int | None:
@@ -207,7 +210,13 @@ def _ends(db: Session, ends: int | None) -> int | None:
 
 @router.post("/own-together/{cid}")
 def start(cid: str, b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    c = _chat(db, cid, u); a = OA.row_of(db, b.app)
+    from . import shop_group as SG
+    c = _chat(db, cid, u)
+    if b.app == SG.APP:      # a store of our own shop: real products, one cart
+        s = SG.store(db, u, b.storeId or ""); _lock(db, c)
+        if (o := _order(db, c.id)) and not o.value.get("done"): raise HTTPException(409, "This chat has an order already. Add your food to it")
+        _clear(db, c.id); db.add(M.KV(ns=TO, key=f"o:{c.id}:{u.id}", value={"id": "owt_" + secrets.token_hex(8), "app": b.app, "at": M.now_ms(), "ends": _ends(db, b.ends), "open": True, "enc": _seal({"place": s.name, "fee": None, "store": s.id})})); db.commit(); return shown(db, c, u)
+    need(db, u, "together"); a = OA.row_of(db, b.app)
     if OA.CODE.get(b.app) == "ride": raise HTTPException(422, "Choose an app with food")
     if not any(x["id"] == b.app and x["here"] for x in OA.listed(db, u, "android")["items"]): raise HTTPException(409, f"{a['name']} isn't open in your area")
     _lock(db, c)
@@ -222,7 +231,12 @@ def _own_order(db: Session, c: M.Conv, u: M.User) -> M.KV:
 
 @router.patch("/own-together/{cid}")
 def change(cid: str, b: ChangeIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from . import shop_group as SG
     c = _chat(db, cid, u); o = _own_order(db, c, u); v = dict(o.value); s = _open(v.get("enc")); said = b.model_fields_set
+    if v.get("done"): raise HTTPException(409, "It is ordered already")
+    if s.get("store"):
+        said = said - {"place", "fee"}      # the store's own name and price
+        if b.open: SG.empty(db, u, v["id"])      # open again: it comes out of the cart, so nothing is ordered twice
     if "place" in said: s["place"] = (b.place or "").strip()
     if "fee" in said: s["fee"] = b.fee
     if "ends" in said: v["ends"] = _ends(db, b.ends)
@@ -233,17 +247,34 @@ def change(cid: str, b: ChangeIn, u: M.User = Depends(write_limit("post")), db: 
 
 @router.delete("/own-together/{cid}")
 def end(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = _chat(db, cid, u); _own_order(db, c, u); _clear(db, c.id); db.commit(); return {"order": None}
+    from . import shop_group as SG
+    c = _chat(db, cid, u); o = _own_order(db, c, u); SG.empty(db, u, o.value["id"]); _clear(db, c.id); db.commit(); return {"order": None}
+
+@router.post("/own-together/{cid}/cart")
+def into_cart(cid: str, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
+    """A list of a LoopVib store: closed, and all of it in the starter's cart. The price, the stock and the age are asked again there and at the order."""
+    from . import shop_group as SG
+    c = _chat(db, cid, u); o = _own_order(db, c, u); s = _open(o.value.get("enc")); now = shown(db, c, u)["order"]
+    if not s.get("store"): raise HTTPException(404, "Not available")
+    if o.value.get("done"): raise HTTPException(409, "It is ordered already")
+    SG.store(db, u, s["store"]); rows = [r["items"] for r in now["rows"] if r.get("items")]
+    if not rows: raise HTTPException(409, "Nobody added anything yet")
+    o.value = {**o.value, "open": False}; SG.fill(db, u, c.id, o.value["id"], s["store"], rows); db.commit(); return shown(db, c, u)
 
 @router.put("/own-together/{cid}/mine")
 def put_line(cid: str, b: LineIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     c = _chat(db, cid, u); _lock(db, c); now = shown(db, c, u)["order"]
     if not now: raise HTTPException(404, "This order is over")
     if not now["open"]: raise HTTPException(409, "It is closed. Ask the person who orders")
-    text = " ".join(b.text.split())
+    from . import shop_group as SG
+    items = None; amount = b.amount; text = " ".join(b.text.split())
+    if now.get("store"):
+        SG.store(db, u, now["store"]["id"])
+        if not b.items: raise HTTPException(422, "Choose what you want from the store")
+        items, amount = SG.priced(db, u, now["store"]["id"], [x.model_dump() for x in b.items]); text = ", ".join(f"{x['qty']} × {x['name']}" for x in items)[:600]
     if not text: raise HTTPException(422, "Write what you want")
     if not any(x["mine"] for x in now["rows"]) and len(now["rows"]) >= limit(db, "ownTogetherPeople"): raise HTTPException(409, "This order is full")
-    r = kv_lock(db, TO, f"r:{c.id}:{u.id}"); r.value = {"order": now["id"], "at": M.now_ms(), "enc": _seal({"text": text, "amount": b.amount})}; db.commit(); return shown(db, c, u)
+    r = kv_lock(db, TO, f"r:{c.id}:{u.id}"); r.value = {"order": now["id"], "at": M.now_ms(), "enc": _seal({"text": text, "amount": amount, **({"items": items} if items else {})})}; db.commit(); return shown(db, c, u)
 
 @router.delete("/own-together/{cid}/mine")
 def drop_line(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
