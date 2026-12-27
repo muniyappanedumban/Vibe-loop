@@ -4709,8 +4709,8 @@
     "screen": "QrPairApprove"
   },
   "reelSuggest": {
-    "name": "Reel suggestions",
-    "purpose": "Hashtag and caption ideas while making a reel, worked out on our server from recent public posts; no paid AI, no face recognition",
+    "name": "Short-video suggestions",
+    "purpose": "Hashtag and caption ideas while making a short video, worked out on our server from recent public posts; no paid AI, no face recognition",
     "category": "utility",
     "place": "Glow",
     "screen": "Studio"
