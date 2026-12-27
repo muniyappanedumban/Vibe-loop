@@ -49,3 +49,41 @@ def test_the_clock(client, riya, out, monkeypatch):
 def test_nothing_rings_when_the_order_was_not_saved(client, out):
     with SessionLocal() as db: R.start(db, "j9", ["usr_riya"], "order", "ShopStoreOrders", {"id": "x"}, 60); db.rollback()
     assert out == []
+
+
+@pytest.fixture()
+def calls(out, monkeypatch):
+    """A call from riya to u1, who is away: phone a can ring calls, phone b has an older app that only knows orders."""
+    from app import realtime as RT
+    from app.cache import cache
+    for k in ("calls", "callRinging"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear(); monkeypatch.setattr(RT.hub, "online", lambda uid: False)
+    with SessionLocal() as db:
+        db.execute(delete(M.PushToken)); db.execute(delete(M.Call))
+        for t, c in (("ExponentPushToken[a]", ["orders_ring", "calls_ring"]), ("ExponentPushToken[b]", ["orders_ring"])): db.add(M.PushToken(token=t, user_id="u1", platform="android", provider="expo")); P._keep_caps(db, t, c)
+        w = db.get(M.User, "u1"); w.settings = {k: v for k, v in (w.settings or {}).items() if k != "hush"}; db.commit()
+    from app import calls as C
+    def say(who, **msg):
+        with SessionLocal() as db: return C.handle(db, db.get(M.User, who), msg["type"], msg)
+    return say
+
+def _rung():
+    with SessionLocal() as db: return [k for k in db.scalars(select(M.KV.key).where(M.KV.ns == "ring"))]
+
+def test_a_call_rings_a_phone_that_is_away_until_it_is_answered(client, out, calls):
+    r = calls("usr_riya", type="call.invite", callId="ring_1", to="u1", media="audio", sdp="v=0"); assert r["type"] == "call.ringing" and _rung() == ["u1:ring_1"]
+    by = {m["to"][-2]: m for m in out}; assert by["a"]["channelId"] == "calls_ring" and by["a"]["data"]["ringId"] == "ring_1" and by["a"]["data"]["kind"] == "call_invite" and by["a"]["ttl"] <= 60
+    assert by["b"]["channelId"] == "calls" and "ringId" not in by["b"]["data"] and by["b"]["data"]["params"] == {"callId": "ring_1"} and "is calling" in by["b"]["title"]      # it would have said "New order"
+    out.clear(); calls("u1", type="call.answer", callId="ring_1", sdp="v=0"); assert _rung() == [] and [m["data"] for m in out if "ringStop" in m["data"]] == [{"ringStop": "ring_1"}] * 2
+
+@pytest.mark.parametrize("who,how", [("u1", "call.reject"), ("usr_riya", "call.end")])
+def test_a_no_or_a_hang_up_stops_it(client, out, calls, who, how):
+    calls("usr_riya", type="call.invite", callId="ring_2", to="u1", media="video", sdp="v=0"); out.clear(); calls(who, type=how, callId="ring_2"); assert _rung() == [] and {"ringStop": "ring_2"} in [m["data"] for m in out]
+
+def test_without_the_switch_or_with_their_own_no_it_is_the_usual_notice(client, out, calls, monkeypatch):
+    from app.cache import cache
+    with SessionLocal() as db: w = db.get(M.User, "u1"); w.settings = {**(w.settings or {}), "hush": {"callParts": {"callRinging": False}}}; db.commit()
+    calls("usr_riya", type="call.invite", callId="ring_3", to="u1", media="audio", sdp="v=0"); assert _rung() == [] and {m["channelId"] for m in out} == {"calls"} and not [m for m in out if "ringId" in m["data"]]
+    with SessionLocal() as db: w = db.get(M.User, "u1"); w.settings = {k: v for k, v in w.settings.items() if k != "hush"}; db.commit()
+    calls("usr_riya", type="call.end", callId="ring_3"); out.clear(); monkeypatch.setitem(BASE["features"], "callRinging", False); cache.clear()
+    calls("usr_riya", type="call.invite", callId="ring_4", to="u1", media="audio", sdp="v=0"); assert _rung() == [] and out and not [m for m in out if "ringId" in m["data"]]

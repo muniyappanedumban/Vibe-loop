@@ -44,7 +44,14 @@ def settle(db: Session, c: M.Call) -> M.Call:
 def move(db: Session, c: M.Call, frm: str, to: str) -> bool:
     """One UPDATE on the status it had: an answer, a decline, a hang-up and the end of the ringing can come at the same moment, and only one of them counts."""
     n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == frm).values(status=to, ended_at=M.now_ms()).execution_options(synchronize_session=False)).rowcount
-    db.refresh(c); return n == 1
+    db.refresh(c)
+    if n == 1 and frm == "ringing": _quiet(db, c.id)
+    return n == 1
+
+def _quiet(db: Session, cid: str) -> None:
+    """The ringing is over: the phones that ring for it stop, after the commit (ring.py; nothing to do while callRinging is off)."""
+    from . import ring
+    ring.stop(db, cid)
 
 def missed(db: Session, c: M.Call):
     from .v2common import chat_notice
@@ -70,6 +77,7 @@ def end_between(db: Session, a: str, b: str) -> int:
     rows = db.execute(update(M.Call).where(M.Call.status.in_(("ringing", "answered")),
                                            or_(and_(M.Call.caller_id == a, M.Call.callee_id == b), and_(M.Call.caller_id == b, M.Call.callee_id == a)))
                       .values(status="ended", ended_at=M.now_ms()).returning(M.Call.id).execution_options(synchronize_session=False)).all()
+    for (cid,) in rows: _quiet(db, cid)
     db.commit()
     for (cid,) in rows: publish([a, b], {"type": "call.end", "callId": cid, "status": "ended"})   # no "by": the app shows an ordinary hang-up
     return len(rows)
@@ -108,7 +116,10 @@ def _invite(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     if not hub.online(to.id) and not silent:
         from . import push
         from .vault_privacy import hides
-        push.queue(to.id, "call_invite", "LoopVib" if hides(db, to.id, u.id) else f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
+        from . import ring
+        words = ("LoopVib" if hides(db, to.id, u.id) else f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call")
+        if ring.start(db, cid, [to.id], "call", "Call", {"callId": cid}, RING_TIMEOUT_MS // 1000, words): db.commit()      # callRinging (OFF): it rings until it is answered or over
+        else: push.queue(to.id, "call_invite", *words, {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
     return {"type": "call.ringing", "callId": cid}
 
 
@@ -133,6 +144,7 @@ def _answer(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> 
     if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
     n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == "ringing").values(status="answered", answered_at=M.now_ms())
                    .execution_options(synchronize_session=False)).rowcount
+    if n: _quiet(db, c.id)
     db.commit(); db.refresh(c)
     if not n: return err("bad_state", f"Call is {c.status}", t)   # ended (hang-up or block) while this answer was on its way
     publish([peer, u.id], {"type": "call.answer", "callId": c.id, "sdp": msg.get("sdp"), "by": u.id}); return None
