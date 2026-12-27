@@ -30003,5 +30003,7 @@
   "app.shop.store.tr_no_store": "You have no test store right now.",
   "app.components.engines.LivePhoto.slow": "The drawing is slow to start. Check the connection, or try again.",
   "app.components.engines.LivePhoto.drawing": "Drawing…",
-  "app.shop.driver.offline": "Offline · showing the last list"
+  "app.shop.driver.offline": "Offline · showing the last list",
+  "app.components.engines.LivePhoto.use_hint": "Takes the drawing as it is now, as a picture for your post",
+  "app.components.engines.LivePhoto.clip_hint": "Records the drawing for a few seconds, as a clip for your post"
 }
