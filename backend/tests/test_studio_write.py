@@ -47,3 +47,17 @@ def test_no_model_no_answer_and_the_stops(client, riya, on, monkeypatch):
     monkeypatch.delenv("WRITE_URL"); assert client.get("/studio/write", headers=riya).json()["ready"] is False and ask(client, riya).status_code == 503
     monkeypatch.setenv("WRITE_URL", "http://writer"); monkeypatch.setattr(W.ai_stop, "stopped", lambda db: True)
     assert client.get("/studio/write", headers=riya).json()["ready"] is False and ask(client, riya).json()["detail"] == W.ai_stop.WORDS
+
+
+def test_brand_voice_goes_to_the_model_and_a_slipped_word_is_named(client, riya, on, monkeypatch):
+    """brandVoice (27 Dec): the kit's tone and never-words are told to the model; a never-word in the answer is named, the text still comes back."""
+    heard = {}
+    monkeypatch.setattr(W, "ask", lambda base, kind, idea: heard.update(idea=idea) or "Yummy lemon rice from the pan.")
+    for k in ("brandKit", "brandVoice"): monkeypatch.setitem(BASE["features"], k, True)
+    client.put("/me/brand-kit", headers=riya, json={"colours": [], "font": "", "tone": "warm and short", "avoid": ["yummy", "deal"]})
+    r = ask(client, riya).json()
+    assert "The brand speaks like this: warm and short." in heard["idea"] and "Never use these words: yummy, deal." in heard["idea"] and IDEA in heard["idea"]
+    assert r["text"].startswith("Yummy") and r["voiceNote"] == "It used a word your brand avoids: yummy"
+    monkeypatch.setitem(BASE["features"], "brandVoice", False); cache.clear(); heard.clear()
+    r = ask(client, riya).json(); assert heard["idea"] == IDEA and "voiceNote" not in r      # switch off: nothing of the voice is sent or said
+    assert W.slipped("A good deal, dealers say", {"avoid": ["deal"]}) == ["deal"] and W.voice_lines({}) == ""
