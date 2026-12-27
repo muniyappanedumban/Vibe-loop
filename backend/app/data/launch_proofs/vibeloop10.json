@@ -237,7 +237,7 @@
   "searchMore": {"server": ["test_search_more.py"], "seen": ""},
   "secretChat": {"server": ["test_secret_chat.py"], "seen": ""},
   "shopAgreements": {"server": ["test_shop_agreements.py"], "seen": ""},
-  "shopLoyalty": {"server": ["test_shop_loyalty.py", "test_shop_rewards.py"], "seen": ""},
+  "shopLoyalty": {"server": ["test_shop_loyalty.py", "test_shop_rewards.py"], "seen": "a store turning points on and off at 390 in a browser on a local copy, 27 Dec; earning and spending not seen"},
   "shopPriceMany": {"server": ["test_shop_price_many.py"], "seen": ""},
   "sideBySide": {"app": ["specialPay.test.ts"], "seen": ""},
   "skyTheme": {"server": ["test_chat_engines.py"], "seen": "", "also": ["chatParts.test.ts"]},

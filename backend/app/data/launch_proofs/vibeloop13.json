@@ -1,7 +1,7 @@
 {
   "dineIn": {"app": ["appSwitches.test.ts"], "seen": ""},
   "homeTrust": {"server": ["test_switch_home.py"], "seen": ""},
-  "orderSplit": {"server": ["test_shop_gap5.py"], "seen": ""},
+  "orderSplit": {"server": ["test_shop_gap5.py"], "seen": "two packets to the end, and one piece taken out by the buyer, at 390 in a browser on a local copy, 27 Dec"},
   "parcelProof": {"server": ["test_shop_gap5.py"], "seen": ""},
   "parcelReturns": {"server": ["test_shop_gap5.py"], "seen": ""},
   "parcelSize": {"server": ["test_shop_gap5.py"], "seen": ""},
