@@ -231,7 +231,7 @@ export function NewPost({ navigation, route }: any) {
   // Quiet Share is a Drop-only audience; a Blink is either public or Circle, so never let 'quiet' fall through to public.
   useEffect(() => { if (mode === 'story' && audience === 'quiet') setAudience('circle'); }, [mode, audience]);
   // Quick photo (Vibe Tap / CAT10K M094.A03): open straight into the camera once.
-  useEffect(() => { const c = route?.params?.captured; if (Array.isArray(c) && c.length) { tray.add(c); const l = route?.params?.lens; if (typeof l === 'string' && l) setLens(l); navigation.setParams({ captured: undefined, lens: undefined }); } }, [route?.params?.captured]);   // R171: what the Make camera took
+  useEffect(() => { const c = route?.params?.captured; if (Array.isArray(c) && c.length) { tray.add(c); const l = route?.params?.lens; if (typeof l === 'string' && l) setLens(l); if (route.params.mode === 'story') setMode('story'); navigation.setParams({ captured: undefined, lens: undefined, mode: undefined }); } }, [route?.params?.captured]);   // R171: what the Make camera took
   useEffect(() => { const m = handedOn(route?.params?.mediaUrl, mediaUri); if (!m) return; tray.appendRemote([m]); navigation.setParams({ mediaUrl: undefined }); }, [route?.params?.mediaUrl]);   // eslint-disable-line react-hooks/exhaustive-deps   // "In a post": a picture or film that is on the server already
   // 21 Dec (vibeloop8): "Use this layout" from a post (postTemplate, OFF) and the person's brand colours in the caption picker (brandKit, OFF).
   useEffect(() => { const t = route?.params?.template; if (!t || typeof t !== 'object') return; if (typeof t.lens === 'string' && t.lens) setLens(t.lens); if (typeof t.hue === 'number') setHue(t.hue);

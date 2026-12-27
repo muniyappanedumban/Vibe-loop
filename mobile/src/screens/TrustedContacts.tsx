@@ -13,9 +13,9 @@ import { useConfig } from '../lib/config';
 
 type P = { id: string; name?: string | null; handle?: string | null };
 export function TrustedContacts({ navigation }: any) {
-  const { toast, show } = useToast(); const [mine, setMine] = useState<string[] | null>(null); const [friends, setFriends] = useState<P[] | null>(null);   // null = not read yet: a tap saves the whole list, so nobody can be chosen over a list that was not read
+  const { toast, show } = useToast(); const [mine, setMine] = useState<string[] | null>(null), [was, setWas] = useState<P[]>([]); const [friends, setFriends] = useState<P[] | null>(null);   // null = not read yet: a tap saves the whole list, so nobody can be chosen over a list that was not read
   const [asks, setAsks] = useState<any[]>([]); const [most, setMost] = useState(5); const [err, setErr] = useState<string | null>(null);
-  const load = () => { setErr(null); call<any>('GET', '/me/trusted-contacts').then(r => { setMine(r.contacts.map((c: P) => c.id)); setMost(r.most); }).catch(e => setErr(e?.message ?? $t('app.screens.TrustedContacts.err', 'Could not load. Try again.')));
+  const load = () => { setErr(null); call<any>('GET', '/me/trusted-contacts').then(r => { setMine(r.contacts.map((c: P) => c.id)); setWas(r.contacts); setMost(r.most); }).catch(e => setErr(e?.message ?? $t('app.screens.TrustedContacts.err', 'Could not load. Try again.')));
     call<any>('GET', '/friends').then(r => setFriends(Array.isArray(r) ? r : r?.friends ?? [])).catch(e => setErr(e?.message ?? $t('app.screens.TrustedContacts.err', 'Could not load. Try again.')));
     call<any>('GET', '/me/vouch-asks').then(r => setAsks(r.asks)).catch(() => setAsks([])); };
   useEffect(load, []);
@@ -30,9 +30,9 @@ export function TrustedContacts({ navigation }: any) {
       {asks.map(a => <View key={a.rid} style={{ gap: 8 }}><Text style={T.body}>{$t('app.screens.TrustedContacts.ask', 'Support asks: is @{h} really your friend trying to get back into their account? Only answer if you are sure.').replace('{h}', a.handle ?? '')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small kind="ink" title={$t('app.screens.TrustedContacts.yes', 'Yes, it is them')} onPress={() => answer(a.rid, true)} /><Btn small kind="ghost" title={$t('app.screens.TrustedContacts.no', "I'm not sure")} onPress={() => answer(a.rid, false)} /></View></View>)}
       <Text style={T.body}>{$t('app.screens.TrustedContacts.how', 'Pick up to {n} friends. If you ever lose your account, support can ask them to confirm it is you. They never see your messages or your password.').replace('{n}', String(most))}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{mine && friends?.map(f => { const on = mine.includes(f.id); return <Chip key={f.id} label={f.name || f.handle || f.id} active={on}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{mine && friends && [...friends, ...was.filter(c => !friends.some(f => f.id === c.id))].map(f => { const on = mine.includes(f.id); return <Chip key={f.id} label={f.name || f.handle || f.id} active={on}
         onPress={() => save(on ? mine.filter(x => x !== f.id) : mine.length >= most ? mine : [...mine, f.id])} />; })}</View>
       {swOn || kept ? <SafeWordPart chosen={mine ? mine.length : null} show={show} /> : null}
-      {friends && !friends.length ? <Text style={T.small}>{$t('app.screens.TrustedContacts.none', 'Trusted contacts must be friends who follow you back.')}</Text> : null}
+      {friends && !friends.length ? <Text style={T.small}>{$t('app.screens.TrustedContacts.none', 'You have no friends here yet. Add a friend first, then choose them here.')}</Text> : null}
     </ScrollView>{toast}</Screen>;
 }

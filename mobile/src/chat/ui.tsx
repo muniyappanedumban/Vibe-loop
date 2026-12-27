@@ -156,13 +156,13 @@ export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { n
   );
 }
 /** onLongPress goes to the card's own button: a Pressable around the card never gets the touch. */
-export function CCard({ children, style, onPress, onLongPress, hint, holds, dim }: { dim?: boolean; holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void; onLongPress?: () => void; hint?: string }) {
+export function CCard({ children, style, onPress, onLongPress, hint, holds, dim, label }: { /** said by a screen reader: the whole card is one button */ label?: string; dim?: boolean; holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void; onLongPress?: () => void; hint?: string }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const lone = React.isValidElement(children) && children.type === CRow;   // one row brings its own space above and below
   const sky = useSkyline('hush'); const glass = sky?.glass ? glassCard(sky.glass) : null;
   const shape = sky ? { backgroundColor: sky.c.surface, borderColor: sky.c.line, borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild (Hush): the kit's card      // R190 glass: frosted panel (blur on web; native waits for a blur package)
   const body = sky?.glass ? <><GlassBlur blur={sky.glass.blur} />{children}</> : children;
-  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, shape, glass, lone && s.lone, style]}>{body}</PressScale> : <View style={[s.card, shape, glass, lone && s.lone, style]}>{body}</View>;
+  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(label ? { accessibilityRole: 'button' as const, accessibilityLabel: label } : null)} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, shape, glass, lone && s.lone, style]}>{body}</PressScale> : <View style={[s.card, shape, glass, lone && s.lone, style]}>{body}</View>;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
   const sky = useSkyline('hush');

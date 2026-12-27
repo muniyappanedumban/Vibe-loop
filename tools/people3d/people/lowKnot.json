@@ -1,0 +1,137 @@
+{
+ "id": "lowKnot",
+ "age": 25,
+ "says": "Dark hair tied low at the back, bell earrings and a purple top with a gold-edged stole",
+ "body": "female",
+ "mix": [
+  0.28,
+  0.22,
+  0.5
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.35,
+  "nose/nose-scale-horiz": 0.3,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.65,
+  "mouth/mouth-lowerlip-volume": 0.6,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.6,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": 0.1,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": 0.2,
+  "head/head-scale-horiz": -0.05,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "nose/nose-width3": 0.35,
+  "head/head-rectangular": 0.4
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.28,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.42,
+ "headSize": 1.1,
+ "turn": [
+  8,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#8F5A3B",
+  "flush": 0.4,
+  "lips": 0.75,
+  "lipTone": "#9A3B45"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.34,
+  "arch": 0.25,
+  "thick": 0.25,
+  "angle": 0.04,
+  "colour": "#3E281D",
+  "long": 0.8
+ },
+ "hair": {
+  "colour": "#1A0F0B",
+  "comb": "to",
+  "at": [
+   0,
+   0.98,
+   0.2
+  ],
+  "long": [
+   2.2,
+   2.2,
+   2.2
+  ],
+  "lift": 0.06,
+  "volume": 0.03,
+  "curl": 0,
+  "fall": 0.2,
+  "clump": 0.25,
+  "uneven": 0,
+  "soft": 0,
+  "baby": 0.45,
+  "even": 3,
+  "line": -0.05,
+  "part": 0,
+  "tails": [
+   {
+    "kind": "bun",
+    "at": [
+     0,
+     0.98,
+     0.2
+    ],
+    "wide": 0.3
+   }
+  ]
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#5A2B7A",
+   "kind": "silk",
+   "loose": 0.05,
+   "band": 0.05,
+   "bandColour": "#E8B54A"
+  },
+  {
+   "piece": "drape",
+   "how": "dupatta",
+   "colour": "#6E3A92",
+   "kind": "silk",
+   "border": "#E8B54A",
+   "out": 0.98,
+   "wide": 0.42,
+   "pleats": 4
+  },
+  {
+   "piece": "earrings",
+   "kind": "jhumka"
+  },
+  {
+   "piece": "nosepin"
+  },
+  {
+   "piece": "dot"
+  }
+ ],
+ "seed": 45,
+ "light": {
+  "power": 1.05
+ }
+}
