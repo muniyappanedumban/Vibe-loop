@@ -12,7 +12,7 @@ from .perms import perm
 
 router = APIRouter(tags=["models-engines"])
 READ = perm("config.read")
-PAGES = {"talk": "rjiModels", "studio": "studioadmin", "captions": "studioadmin", "search": "search", "render": "studioadmin", "magic": "studioadmin", "phone": "rjiModels"}
+PAGES = {"talk": "rjiModels", "studio": "studioadmin", "captions": "studioadmin", "search": "search", "render": "studioadmin", "magic": "studioadmin", "phone": "rjiModels", "camera": "switchdesk", "indian": "switchdesk", "voices": "switchdesk"}
 # files the owner keeps on the Mac (.coord/MODELS_INVENTORY.md); copying them to the server is the release step, never done from here
 INVENTORY = [
     {"id": "whisper-small", "name": "Whisper small (speech to words)", "job": "Auto captions of a film", "licence": "MIT", "source": "huggingface.co/ggerganov/whisper.cpp", "group": "captions", "switch": "autoCaptions", "place": "server"},
@@ -57,6 +57,30 @@ def rows(db: Session) -> list[dict]:
     for t in sorted(magic_edit.WAITING):
         out.append(_row(id="magic-" + t, name={"picture": "Picture from words", "change": "Change a part of a picture"}[t], job="Magic tools", licence="none free yet", source="", group="magic", switch=magic_edit.TOOLS[t],
                         present=False, waits="No free program does this well enough yet. The paid lock stays closed, so the tool stays off."))
+    # 28 Dec (vibeloop13): the rows the other admin pages already know, so this one page shows every free model and program once.
+    # Read from their own modules; no new switch, nothing fetched. The four local files already listed above keep their inventory row.
+    from . import engine_packs, local_ai, models_local, own_places
+    seen = {r["id"] for r in out} | {"qwen-phone", "whisper-small", "selfie-segmenter", "ffmpeg-lgpl"}      # qwen-phone is the inventory's qwen2.5-1.5b-q4
+    for l in models_local.local(db):
+        if l["id"] in seen: continue
+        wake = l["id"] == "raji-wake-words"
+        out.append(_row(id=l["id"], name=l["name"], job=l["job"], licence=l["licence"], source=l["folder"], group="phone" if wake else "talk", switch=l["switches"][0], switches=l["switches"],
+                        place="phone" if wake else "server", present=bool(l["present"]), size=f"{l['mb']} MB" if l.get("mb") else "", waits=("; ".join(l["waits"]) + ".") if l["waits"] else None))
+    for pk, (pname, uses, files) in engine_packs.PACKS.items():
+        here = engine_packs.here(pk); lic = engine_packs.LICENCES.get(pk) or ("", "Apache-2.0, said in the model card of each file", "")
+        out.append(_row(id="pack-" + pk, name=lic[0] or pname, job=pname + " (" + ", ".join(uses) + ")", licence=lic[1], source=", ".join(sorted({f[0].split("/")[2] for f in files.values()})), group="camera", switch=uses[0], switches=list(uses),
+                        place="server" if pk in engine_packs.SERVER else "phone", present=here, size=f"{round(engine_packs.bytes_of(pk) / 1e6)} MB",
+                        waits=None if here else "The server fetches the files once from their fixed addresses when a staff member turns the pack on (page Files for the camera)."))
+    places = own_places._rows(db)
+    for k, (sw, prog, lic, src, langs, words) in own_places.PLACES.items():
+        here = bool(places.get(k))
+        out.append(_row(id="indian-" + k, name=prog, job=words.split(".")[0], licence=lic, source=src.replace("https://", ""), group="indian", switch=sw, present=here, size=f"{len(langs)} languages",
+                        waits=None if here else "A machine of our own that runs it, its address entered on the Switch desk, and the switch on."))
+    pb, voices, kb = local_ai.piper_bin(), local_ai.voice_files(), local_ai.second_bin()
+    out.append(_row(id="piper", name="Piper", job="RAJI's voice and Read aloud, made on this server", licence="MIT (program); each voice names its own data set", source="github.com/rhasspy/piper", group="voices", switch="speechOutput",
+                    present=bool(pb and voices), size=f"{len(voices)} voice file{'' if len(voices) == 1 else 's'}", waits=None if pb and voices else "The piper program (PIPER_BIN) and a folder of voices (PIPER_VOICES) on the server."))
+    out.append(_row(id="kokoro", name="Kokoro 82M", job="A second speaker for English and Hindi", licence="Apache-2.0 (code and voices); espeak-ng (GPL) for Hindi is a program of its own", source="huggingface.co/hexgrad/Kokoro-82M", group="voices", switch="secondVoice",
+                    present=bool(kb), waits=None if kb else "A small start file (KOKORO_BIN) that runs the kokoro package on the server, with its voices and about 1.2 GB of memory while it speaks."))
     return out
 
 
