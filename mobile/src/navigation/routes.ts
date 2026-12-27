@@ -379,6 +379,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ShopStoreOffers', folder: '66o-shopstoreoffers' },
   { name: 'ShopStorePage', folder: '66p-shopstorepage' },
   { name: 'ShopHelp', folder: '66q-shophelp' },
+  { name: 'BizContentPlan', folder: '66q2-bizcontentplan' },
   { name: 'ShopStorePapers', folder: '66r-shopstorepapers' },
   { name: 'PostChoices', folder: '31z1-post-choices', query: 'id=p1' },
   { name: 'CommentLinks', folder: '31j-comment-a-word' },

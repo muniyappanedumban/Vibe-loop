@@ -269,6 +269,62 @@
     "place": "The shop",
     "status": "development"
   },
+  "leadDoors": {
+    "name": "Where buyers come from",
+    "purpose": "One word on an order says where the buyer found the store: the shop, a chat, a post, a QR code, a friend. The buyer may answer one question after an order. The store sees only the word",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "growthView": {
+    "name": "Growth of a store",
+    "purpose": "On Grow my store: buyers by where they came from, and what changed since the days before. Small numbers are hidden so nobody can be picked out",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "contentPlan": {
+    "name": "12 weeks of posts",
+    "purpose": "Three post ideas a week for a business: teach, prove, invite. RAJI writes a first text from the business's own facts. The person changes it and posts it; nothing is posted by itself. Reminders also need RAJI scheduling (rjiScheduling)",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopInHush": {
+    "name": "Order in the store's chat",
+    "purpose": "In the Hush chat that a buyer opened from a store, the store sends its products, and the buyer orders with the shop's own cart and pay page and follows the order there. Nothing in groups, sealed or secret chats",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopChatCart": {
+    "name": "Order inside the chat",
+    "purpose": "A product in a store's chat opens over the chat with size, how many and add to cart. A bar shows what is in the cart from this store",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopChatCard": {
+    "name": "Live order card in the chat",
+    "purpose": "An order in a store's chat is one card whose steps move. While off, it is a plain line that leads to the order",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopChatMenu": {
+    "name": "Store's menu on hello",
+    "purpose": "When a buyer writes to a store, the store's greeting and some products come, once a day for each buyer, only if the store turned it on",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopChatRaji": {
+    "name": "RAJI help in the store's chat",
+    "purpose": "The buyer asks RAJI about an order, price, stock or delivery in a sheet only they see. Money, safety and complaints go to a person",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
   "shopOrderChat": {
     "name": "Chat for each order",
     "purpose": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order. The delivery person isn't in it",
@@ -5811,5 +5867,11 @@
     "category": "future",
     "place": "Help",
     "status": "development"
+  },
+  "guideDone": {
+    "name": "Finished guides",
+    "purpose": "Finished marks on creator guides and a certificate per section",
+    "category": "utility",
+    "place": "Extensions"
   }
 }

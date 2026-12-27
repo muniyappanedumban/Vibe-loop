@@ -9,9 +9,9 @@ test('Ads Manager entry: a new person lands on the business sign-up, an advertis
 test('the entry shows on the switch alone (not only for advertisers), in Profile, Settings and Earn', () => {
   const s = src('../src/ads/section.ts');
   assert.match(s, /adsManagerApp === true && sectionOn\('Business', f\)/);
-  assert.match(s, /return \{ show: on,/);
-  assert.match(src('../src/screens/Money.tsx'), /navigation\.navigate\(ads\.route\)/);
-  assert.match(src('../src/screens/Earn.tsx'), /ads\.show \? <Card[^]*navigation\.navigate\(ads\.route\)/);
+  assert.match(s, /return \{ show: on,/); assert.match(s, /const open = [^]*loadAccount\(\)[^]*adsEntryRoute\(has\)/); assert.doesNotMatch(s, /useEffect/);      // asked at the press, not at every page
+  assert.match(src('../src/screens/Money.tsx'), /onPress=\{\(\) => ads\.open\(navigation\)\}/);
+  assert.match(src('../src/screens/Earn.tsx'), /ads\.show \? <Card[^]*ads\.open\(navigation\)/);
   assert.match(src('../src/screens/MeSections.tsx'), /key: 'ads', label: 'Ads Manager'[^\n]*route: 'Business', label: 'Ads Manager'/);
   assert.match(src('../src/screens/SettingsFinder.tsx'), /t: 'Ads Manager'[^\n]*route: 'Business'/);
 });

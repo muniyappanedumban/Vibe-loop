@@ -80,6 +80,11 @@ export const useChatTranslate = create<TrState & { set: (v: Omit<TrState, 'since
 const seen = new Map<string, string>();      // this session only, in memory: a translation is never written to the phone either
 onLeave(() => { seen.clear(); useChatTranslate.setState({ convId: null, target: null, locked: false, since: 0 }); });      // a shared phone: the next account sees none of these
 
+/** "Translate" is shown under this message: its bubble is not one button then, or a screen reader could not reach it. */
+export function useTranslates(m: { id?: string; kind?: string; text?: string; deleted?: boolean }, me: boolean) {
+  const on = useConfig(s => s.cfg.features?.translation === true), locked = useChatTranslate(s => s.locked);
+  return on && !locked && !me && !m.deleted && m.kind === 'text' && !!m.id && !!m.text?.trim() && m.text.length <= 5000;
+}
 export function MsgTranslate({ msgId, text, at }: { msgId: string; text: string; at?: number }) {
   const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang(); const { target: chosen, locked, since } = useChatTranslate(); const auto = chosen && (at ?? 0) >= since - 300_000 ? chosen : null;      // 5 minutes: the phone's clock may run ahead of the server's      // only what arrives after the choice: scrolling up never spends the day's translations
   const target = chosen || (TR_LANGS.includes(lang) ? lang : 'en'); const key = `${msgId}:${target}`;

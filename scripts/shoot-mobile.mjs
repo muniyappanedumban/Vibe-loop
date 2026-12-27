@@ -30,6 +30,9 @@ const apiJ = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: {
 const ADM = (await apiJ('POST', '/auth/login', { email: 'admin@vibeloop.app', password: process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })() })).token;
 const moneyBefore = await apiJ('GET', '/admin/money/settings', null, ADM);
 const SWITCH = process.env.KEEP_SWITCHES !== '1';      // on a copy that others use too, no switch is touched
+// whatever happens after this, the switches go back: at the end, after an error, and when somebody stops the script
+let back = !SWITCH; const putBack = async () => { if (back) return; back = true; const r = await fetch(API + '/admin/money/settings', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ADM }, body: JSON.stringify(moneyBefore) }); if (!r.ok) console.error(`The money switches are NOT back as they were (${r.status}). Look at them in admin.`); };
+for (const [e, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGALRM', 142], ['uncaughtException', 1], ['unhandledRejection', 1]]) process.on(e, x => { if (code === 1) console.error(x); putBack().catch(y => console.error('The money switches are NOT back as they were:', y.message)).finally(() => process.exit(code)); });
 if (SWITCH) await apiJ('PUT', '/admin/money/settings', { ...moneyBefore, money: true, subscriptions: true, store: true, tips: true, ads: true, platformFees: true }, ADM);
 const browser = await chromium.launch({ channel: 'chrome' });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
@@ -66,5 +69,5 @@ if (!only) {
   }
   await api('PATCH', '/me/profile', { country: 'IN' }, T);
 }
-if (SWITCH) await apiJ('PUT', '/admin/money/settings', moneyBefore, ADM);
+await putBack();
 await browser.close(); server.close(); process.exit(!lock.check() ? 2 : failures ? 1 : 0);

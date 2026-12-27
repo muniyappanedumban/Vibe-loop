@@ -16,6 +16,7 @@ from . import models as M, models_ads as A, ad_hold as HOLD
 from .db import get_db
 from .realtime import feature
 from .security import audit, current_user
+from .ratelimit import write_limit
 
 log = logging.getLogger("vibeloop.shopads")
 router = APIRouter(tags=["ads-shop"])
@@ -231,7 +232,7 @@ def place_targeting(p: Place) -> dict:
     return {"countries": ["IN"], "radius": {"lat": p.lat, "lng": p.lng, "km": p.km, "label": p.label}}
 
 @router.post("/business/ads/easy")
-def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def easy(b: EasyIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     """An ordinary draft: everything the long form checks is checked here by the same code. Nothing is sent for review or charged."""
     from . import routes_ad_creatives as CRV
     from .ads_quote import QuoteIn, quote
@@ -324,7 +325,7 @@ def moved_end(db: Session, c: A.Campaign, since: int | None, now: int) -> int:
     return max(c.end_at, min(c.end_at + held, first + MOST_ADDED * DAY))
 
 @router.post("/business/campaigns/{cid}/hold")
-def hold(cid: str, b: HoldIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def hold(cid: str, b: HoldIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     from .kvutil import kv_put
     from .routes_advertisers import act_campaign, cmp_json
     need(db, u, "hold"); a, c = _open(db, u, cid); now = M.now_ms()
@@ -351,7 +352,7 @@ def _run(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, end: str) -> No
     c.end_at = to
 
 @router.post("/business/campaigns/{cid}/run-again")
-def run_again(cid: str, b: RunIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def run_again(cid: str, b: RunIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     from .routes_advertisers import cmp_json
     need(db, u, "hold"); a, c = _open(db, u, cid)
     _run(db, u, a, c, b.endDate); db.commit(); return cmp_json(c)

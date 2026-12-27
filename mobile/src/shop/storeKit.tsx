@@ -1,5 +1,6 @@
 import { MissingParam } from '../components/RouteGuard';
 import { usePageWindow } from '../lib/pageWidth';
+import { OffNote } from '../components/OffNote';
 import { SmallPic } from '../components/SmallPic';
 // The store's own side: what its pages share. A phone shows one page at a time; from 960 wide the store's menu stays on the left (the same pages, no second app).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -40,7 +41,7 @@ export function useStore(id: string) {
 
 type Door = { to: string; icon: IconName; name: string; page: Parameters<typeof sees>[1]; sw?: string };
 export const DOORS = (): Door[] => [
-  { to: 'ShopStoreOneList', icon: 'layers', name: $t(K + 'ol_title', 'All orders in one list'), page: 'orders', sw: 'ownStore' }, { to: 'ShopStoreGrow', icon: 'chart', name: $t(K + 'gr_title', 'Grow my store'), page: 'products', sw: 'ownGrow' },
+  { to: 'ShopStoreOneList', icon: 'layers', name: $t(K + 'ol_title', 'All orders in one list'), page: 'orders', sw: 'ownStore' }, { to: 'ShopStoreGrow', icon: 'chart', name: $t(K + 'gr_title', 'Grow my store'), page: 'products', sw: 'ownGrow|growthView|contentPlan' },
   { to: 'ShopStoreOrders', icon: 'archive', name: $t(K + 'orders', 'Orders'), page: 'orders' }, { to: 'ShopStoreProducts', icon: 'shop', name: $t(K + 'products', 'Products'), page: 'products' }, { to: 'ShopStoreStock', icon: 'layers', name: $t(K + 'stock', 'Stock'), page: 'stock' },
   { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopPrints', icon: 'archive', name: $t(K + 'print_jobs', 'Printing'), page: 'visits', sw: 'shopPrint' }, { to: 'HomeSetup', icon: 'home', name: $t('app.home.my_page', 'My own page as a helper'), page: 'visits', sw: 'shopHome' }, { to: 'ShopBookings', icon: 'calendar', name: $t(K + 'visits', 'Bookings'), page: 'visits', sw: 'shopBookings' },
   { to: 'ShopStorePrices', icon: 'chart', name: $t(K + 'pm_title', 'Prices'), page: 'products', sw: 'shopPriceMany' }, { to: 'ShopAgreements', icon: 'check', name: $t('app.shop.agr.list', 'Agreements'), page: 'people', sw: 'shopAgreements' }, { to: 'ShopStoreDays', icon: 'calendar', name: $t(K + 'sd_title', 'Special days'), page: 'settings', sw: 'shopDays' }, { to: 'ShopStorePantry', icon: 'layers', name: $t('app.shop.pantry.title', 'Ingredients'), page: 'stock', sw: 'shopPantry' }, { to: 'ShopStorePickups', icon: 'shop', name: $t(K + 'pu_title', 'To be collected'), page: 'orders', sw: 'shopPickupPlan' },
@@ -52,7 +53,7 @@ export const DOORS = (): Door[] => [
 ];
 /** Printing and bookings are pages of their own: there `id` is one job, so the store goes as storeId. */
 export const doorTo = (to: string, id: string) => (to === 'LoopPassport' ? { page: 'store', storeId: id } : to === 'ShopPrints' || to === 'ShopBookings' ? { storeId: id } : { id });
-export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x.cfg.features as any); return s ? DOORS().filter(d => sees(s.role, d.page) && (d.to !== 'HomeSetup' || s.kind.startsWith('home_')) && (!d.sw || f[d.sw] === true)) : []; }
+export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x.cfg.features as any); return s ? DOORS().filter(d => sees(s.role, d.page) && (d.to !== 'HomeSetup' || s.kind.startsWith('home_')) && (!d.sw || d.sw.split('|').some(k => f[k] === true))) : []; }
 
 /** Every page of one store. `page`: its route, to mark it in the menu. */
 export function Frame({ id, page, store, title, sub, right, children, footer, keep }: { id: string; page: string; store: MyStore | null; title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; /** UX lane 1 kept place (keptPlace, OFF) */ keep?: string }) {
@@ -79,7 +80,7 @@ export async function sureOf<X>(go: (sure: boolean) => Promise<X>): Promise<X | 
 }
 /** Waiting, no connection, or what went wrong. null = the page can be drawn. */
 export const Wait = ({ v, err, load }: { v: unknown; err: string | null; load: () => void }) => (v && !err ? null : <LoadState loading={!v && !err} err={err} onRetry={load} offline={!online()} />);
-export function Off({ title }: { title: string }) { return <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>; }
+export function Off({ title }: { title: string }) { return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "This isn't available right now.")} /></Screen>; }      // the one look for a switched-off screen (components/OffNote)
 
 export const Pic = ({ uri, size = 56, label }: { uri?: string | null; size?: number; label?: string }) => { const [bad, setBad] = useState<string | null>(null); return uri && uri !== bad ? <SmallPic uri={showUrl(uri) ?? uri} side={size} style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft }} accessible={!!label} accessibilityLabel={label} onError={() => setBad(uri)} />
   : <View style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="image" size={size / 2.6} color={C.inkSoft} /></View>; };   // a picture that fails to load shows the quiet tile

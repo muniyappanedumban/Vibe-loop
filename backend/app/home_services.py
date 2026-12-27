@@ -445,7 +445,7 @@ def _ours(db: Session, u: M.User, bid: str, lock: bool = False) -> tuple[BK, boo
 def one(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): r, store = _ours(db, u, bid); return view(db, r, u, store)
 
 @router.post("/home/bookings/{bid}/{step}")
-def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     """Running bookings go on when the switch is off. What may be done now is in `can`, and asked again here."""
     from . import ring
     from .routes_meetings import check_words

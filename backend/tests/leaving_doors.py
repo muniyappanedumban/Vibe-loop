@@ -594,4 +594,9 @@ KEPT = {
         "GET /shop/addresses/reach", "PUT /shop/stores/{sid}/products/{pid}/in-stock", "POST /shop/stores/{sid}/cancel-ask/{pid}", "GET /shop/stores/{sid}/setup"],
     "A discount of LoopVib that a store shares (code_desk.py, vibeloop5, 27 Dec; nobody else read it yet): the owner of the store only (shop_base.store_of, the same 404 for everybody else); the answer has offers and the store's own yes or no, nobody is named": [
         "POST /shop/stores/{sid}/offers/{oid}/share"],
+    "A store's Hush chat (shop_hush.py, vibeloop2 and vibeloop5, 27 Dec, shopInHush OFF): room() asks shop_base.seller_gone (leaving, stopped, blocked) at every door and at every reading of a card; the answers name the store, its products and the order, never a person. Starred, found and recent messages show the same card": [
+        "GET /conv/{cid}/shop", "GET /conv/{cid}/shop/products", "POST /conv/{cid}/shop/row", "POST /shop/stores/{sid}/chat", "GET /me/files/recent", "GET /me/starred", "GET /search/messages", "POST /messages/{mid}/star", "PUT /messages/{mid}/star-label"],
+    "The store's menu on hello (shop_chat_order.py, vibeloop5, 27 Dec, shopChatMenu OFF): the store's owner only (_own_store); the answer is their own greeting with the store's name": ["GET /shop/stores/{sid}/chat-menu", "PUT /shop/stores/{sid}/chat-menu"],
+    "Where buyers come from (shop_doors.py, LoopVib15, read by vibeloop5, 27 Dec, both OFF): the stores of one's own order; and for the store's people counted groups of 20 or more, nobody is named": ["GET /shop/orders/{oid}/door", "GET /shop/stores/{sid}/growth"],
+    "A finished section of the creator guides (learn_done.py, vibeloop5, 27 Dec, guideDone OFF): the caller's own certificate with their own name on it, nobody else's; the public check of the number (internships.verify) never gives the name": ["GET /learn/sections/{key}/certificate"],
 }

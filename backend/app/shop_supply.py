@@ -157,7 +157,7 @@ def _given(x: Supplier) -> dict:
     return {k: v for k, v in x.model_dump(exclude_unset=True).items() if k != "id"}
 
 @router.put("/shop/stores/{sid}/suppliers")
-def set_suppliers(sid: str, b: SuppliersIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def set_suppliers(sid: str, b: SuppliersIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s = _store(db, u, sid, "manager", lock=True); had = {r.id: r for r in db.scalars(select(SP).where(SP.store_id == s.id))}; keep = [x.id for x in b.items if x.id]
     if len(set(keep)) != len(keep): raise HTTPException(422, "The same supplier twice")
     for r in had.values():
@@ -219,7 +219,7 @@ def _what(db: Session, s: S.ShopStore, x: Line) -> dict:
     r = PY._item(db, s, x.item); return {"sku": r.name, "item": r.id, "unit": r.unit, "qty": x.qty, "cost": x.cost, "came": 0, "name": r.name}      # sku: what an older phone shows and sends back
 
 @router.post("/shop/stores/{sid}/supply-orders")
-def order(sid: str, b: OrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def order(sid: str, b: OrderIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s = _store(db, u, sid, lock=True); key = f"order:{b.key}"
     if same := db.scalar(select(PA).where(PA.store_id == s.id, PA.key == key)): return _order(same)      # the same key again
     _one(db, s, b.supplier); ls = [_what(db, s, x) for x in b.lines]
@@ -241,7 +241,7 @@ class Came(BaseModel): sku: str = Field("", max_length=80); item: str = Field(""
 class ReceiveIn(BaseModel): lines: list[Came] = Field(min_length=1, max_length=60); key: str = Field(pattern=KEY)
 
 @router.post("/shop/stores/{sid}/supply-orders/{poid}/receive")
-def receive(sid: str, poid: str, b: ReceiveIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def receive(sid: str, poid: str, b: ReceiveIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s = _store(db, u, sid); o = _po(db, s, poid)
     if any(x.get("key") == b.key for x in o.steps or []): return _order(o)      # the same key again
     if o.state != "open": raise HTTPException(409, "This order is closed")
@@ -260,7 +260,7 @@ def receive(sid: str, poid: str, b: ReceiveIn, u: M.User = Depends(current_user)
     db.flush(); audit(db, u.handle, "shop.supply.receive", f"{s.id} {poid}"); out = _order(o); db.commit(); return out
 
 @router.post("/shop/stores/{sid}/supply-orders/{poid}/cancel")
-def cancel(sid: str, poid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def cancel(sid: str, poid: str, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s = _store(db, u, sid, "manager"); o = _po(db, s, poid)
     if o.state != "open": raise HTTPException(409, "This order is closed")
     o.state, o.state_at = "cancelled", M.now_ms(); audit(db, u.handle, "shop.supply.cancel", f"{s.id} {poid}"); out = _order(o); db.commit(); return out
@@ -404,7 +404,7 @@ def return_of(db: Session, rid: str) -> dict | None:
 class PickupIn(BaseModel): how: Literal["buyer_brings", "store_collects", "courier"]; when: int | None = Field(None, ge=0)
 
 @router.post("/shop/stores/{sid}/orders/{pid}/problem/{rid}/pickup")
-def pickup(sid: str, pid: str, rid: str, b: PickupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def pickup(sid: str, pid: str, rid: str, b: PickupIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s, p, r = _problem(db, u, sid, pid, rid); x = db.get(M.KV, (BACK, rid), with_for_update=True)
     if x and x.value.get("came"): raise HTTPException(409, "The product is back already")
     v = {"how": b.how, "when": b.when, "at": M.now_ms(), "came": None}
@@ -416,7 +416,7 @@ def pickup(sid: str, pid: str, rid: str, b: PickupIn, u: M.User = Depends(curren
 class CameIn(BaseModel): fine: bool; note: str = Field("", max_length=200); key: str = Field(pattern=KEY)
 
 @router.post("/shop/stores/{sid}/orders/{pid}/problem/{rid}/received")
-def received(sid: str, pid: str, rid: str, b: CameIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def received(sid: str, pid: str, rid: str, b: CameIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s, p, r = _problem(db, u, sid, pid, rid); x = db.get(M.KV, (BACK, rid), with_for_update=True)
     if x and x.value.get("came"): return x.value      # once
     ln = db.get(S.ShopOrderLine, r.line_id); it = db.get(S.ShopItem, ln.product_id) if ln else None

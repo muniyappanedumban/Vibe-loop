@@ -27,7 +27,7 @@ export function ShopCorner({ navigation, route }: any) {
   const shop = useSwitch('shop'); const part = useSwitch('shopCreators'); const on = shop && part; const me = useSession(s => s.activeId); const id: string = route?.params?.id ?? me ?? ''; const { toast, show } = useToast(); const [d, setD] = useState<Corner | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { if (!on || !id) return; setErr(null); call<Corner>('GET', `/shop/corner/${encodeURIComponent(id)}`).then(setD).catch(e => setErr(failed(e))); }, [on, id]); useEffect(() => { load(); return navigation?.addListener?.('focus', load); }, [load, navigation]);
   const off = async (x: Item) => { if (busy) return; setBusy(true); try { await call('PUT', '/shop/corner/picks', { productId: x.id, on: false }); load(); } catch (e) { show(failed(e), 'err'); } setBusy(false); };
-  const title = d && !d.mine ? $t(K + 'of', '{name}’s corner').replace('{name}', d.user.name) : $t(K + 'mine', 'My shop corner'); const go = (x: Item) => navigation.navigate('ShopProduct', { id: x.id });
+  const title = d && !d.mine ? $t(K + 'of', '{name}’s corner').replace('{name}', d.user.name) : $t(K + 'mine', 'My shop corner'); const go = (x: Item) => navigation.navigate('ShopProduct', { id: x.id, door: 'post' });
   if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This isn’t open here now.')} of={['shop', 'shopCreators']} /></Screen>;
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={title} />
     {!d ? <LoadState loading={!err} err={err ?? undefined} onRetry={load} /> : <>

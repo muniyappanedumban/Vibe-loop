@@ -14,6 +14,7 @@
 "BeatMaker": {"t":"Beat maker","needs":["beatMaker"]},
 "BizApiPeople": {"t":"Businesses that can message me","needs":["bizApiPeople"]},
 "BizChatTools": {"t":"Business chat tools","needs":["bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast|bizCatalog|bizBooking"],"side":"chat"},
+"BizContentPlan": {"t":"Content plan","needs":["contentPlan"]},
 "BizInbox": {"t":"Team inbox","needs":["bizInbox"],"side":"chat"},
 "BizOrders": {"t":"Orders and bookings","needs":["bizCatalog|bizBooking"],"side":"chat"},
 "BlinkArchive": {"t":"Story archive","needs":[],"side":"social"},

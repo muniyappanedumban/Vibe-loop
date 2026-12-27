@@ -143,7 +143,7 @@ def edit(vid: str, b: VehicleEdit, u: M.User = Depends(write_limit("post")), db:
     db.commit(); return own(v)
 
 @router.delete("/org/vehicles/{vid}")
-def drop(vid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def drop(vid: str, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     from .mobility import _close_asked, held
     v = _own(db, vid, _shop(db, u))
     if held(db, v.id): raise HTTPException(409, "Somebody has this vehicle or it is promised. Hide it, and remove it afterwards")

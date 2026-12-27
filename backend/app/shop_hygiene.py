@@ -25,6 +25,7 @@ from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
 from .security import current_user
+from .ratelimit import write_limit
 
 router = APIRouter(tags=["shop-hygiene"])
 PART, NS, CK = "shopHygiene", "hygiene", "hygck"
@@ -98,7 +99,7 @@ class PhotoIn(BaseModel):
     url: str = Field(..., min_length=8, max_length=300); sha256: str | None = Field(None, pattern=r"^[0-9a-f]{64}$"); takenAt: int; camera: bool
 
 @router.put("/shop/stores/{sid}/hygiene/{cid}/photos/{slot}")
-def photo(sid: str, cid: str, slot: int, b: PhotoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def photo(sid: str, cid: str, slot: int, b: PhotoIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s, k = _mine(db, u, sid, cid); v = k.value; r = rules(db); retake = v["status"] == "fix" and M.now_ms() < (v.get("decidedAt") or 0) + int(r["retakeHours"]) * B.HOUR
     if v["status"] != "open" and not retake: raise HTTPException(409, "This check is closed")
     if not 0 <= slot < len(v["slots"]): raise HTTPException(404, "Not found")
@@ -130,7 +131,7 @@ def first_look(db: Session, sid: str, cid: str, v: dict) -> list[dict]:
     return out
 
 @router.post("/shop/stores/{sid}/hygiene/{cid}/send")
-def send(sid: str, cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def send(sid: str, cid: str, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):
     s, k = _mine(db, u, sid, cid); v = k.value
     if v["status"] != "open": raise HTTPException(409, "This check is closed")
     miss = [n for n in v["slots"] if n not in v["photos"]]
@@ -140,7 +141,7 @@ def send(sid: str, cid: str, u: M.User = Depends(current_user), db: Session = De
 class WhyIn(BaseModel): why: str = Field(..., min_length=3, max_length=500)
 
 @router.post("/shop/stores/{sid}/hygiene/{cid}/appeal")
-def appeal(sid: str, cid: str, b: WhyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def appeal(sid: str, cid: str, b: WhyIn, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):
     s, k = _mine(db, u, sid, cid); v = k.value
     if v["status"] not in ("fix", "late"): raise HTTPException(409, "Only a check that needs fixing can be looked at again")
     k.value = {**v, "status": "appeal", "appeal": {"why": b.why, "at": M.now_ms(), "by": u.id, "firstBy": v.get("decidedBy")}}; db.commit(); return {"ok": True}

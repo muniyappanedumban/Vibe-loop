@@ -190,7 +190,7 @@ class QuoteIn(BaseModel):
 def _out(q: dict) -> dict: return {k: v for k, v in q.items() if k != "_fee"}
 
 @router.post("/shop/stores/{sid}/booking/quote")
-def get_quote(sid: str, b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def get_quote(sid: str, b: QuoteIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s = store_for(db, u, sid, BK.PART); return _out(quote(db, u, s, BK._service(s, b.service), b.at, b.people, BK.wish(b.marks), b.table, b.code))
 
 def begin(db: Session, u: M.User, s: S.ShopStore, svc: dict, b) -> tuple[str, dict]:

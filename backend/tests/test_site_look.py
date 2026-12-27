@@ -77,17 +77,20 @@ def test_reviewed_language_words(client, admin, monkeypatch):
     cur = client.get("/admin/site-look", headers=admin).json()
     land = {"texts": {"languages.reviewed": "ta", "ta:home.heroTitle": "ஒரு ஆப், இரண்டு பக்கம்", "home.heroTitle": "Two sides"}}
     r = put(client, admin, "landing", was=cur["landing"], **land); assert r.status_code == 200, r.text
-    for bad in ({"languages.reviewed": "ta,xx"}, {"fr:home.heroTitle": "x"}, {"ta:home.nope": "x"}, {"ta:web.signOut": "x"}):
+    r = put(client, admin, "landing", was=r.json(), texts={**land["texts"], "ta:nav.features": "அம்சங்கள்"}); assert r.status_code == 200, r.text      # 27 Dec: menu and footer words too
+    for bad in ({"languages.reviewed": "ta,xx"}, {"fr:home.heroTitle": "x"}, {"ta:home.nope": "x"}, {"ta:web.signOut": "x"}, {"nav.features": "x"}, {"ta:nav.nope": "x"}):
         assert put(client, admin, "landing", was=r.json(), texts=bad).status_code == 422, bad      # only listed codes and keys; web words belong to the Ads Manager
     ads = put(client, admin, "adsPortal", was=cur["adsPortal"], texts={"languages.reviewed": "hi", "hi:web.nav.campaigns": "कैंपेन", "hi:brand.maker": "LoopVib का"}); assert ads.status_code == 200, ads.text
     assert put(client, admin, "adsPortal", was=ads.json(), texts={"web.signOut": "Leave"}).status_code == 422      # English stays as built
     assert put(client, admin, "adsPortal", was=ads.json(), texts={"hi:home.heroTitle": "x"}).status_code == 422      # landing words stay on the landing
+    assert put(client, admin, "adsPortal", was=ads.json(), texts={"hi:nav.features": "x"}).status_code == 422      # the landing menu's words too
     from app.site_look import shown
     from app.db import SessionLocal
     with SessionLocal() as db:
         cache.clear(); assert shown(db, "landing")["texts"] == {"home.heroTitle": "Two sides"} and shown(db, "adsPortal") is None      # OFF: English only, as today
         monkeypatch.setitem(BASE["features"], "landingLanguages", True); monkeypatch.setitem(BASE["features"], "webLanguages", True); cache.clear()
         assert shown(db, "landing")["texts"]["ta:home.heroTitle"] == "ஒரு ஆப், இரண்டு பக்கம்" and shown(db, "adsPortal")["texts"]["hi:web.nav.campaigns"] == "कैंपेन"
+        assert shown(db, "landing")["texts"]["ta:nav.features"] == "அம்சங்கள்"
     cache.clear(); assert put(client, admin, "landing", was=r.json()).status_code == 200 and put(client, admin, "adsPortal", was=ads.json()).status_code == 200
 
 
