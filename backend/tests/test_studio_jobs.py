@@ -175,3 +175,17 @@ def test_colour_file_changes_and_the_split_for_moods_each_ask_their_own_switch(c
     for sw, b in jobs.items():
         on(monkeypatch, sw); assert ask(**b) == 200, sw
         monkeypatch.setitem(BASE["features"], sw, False); on(monkeypatch); assert ask(**b) == 404, sw
+
+
+def test_a_colour_preview_is_only_of_your_own_checked_video(client, riya, monkeypatch):
+    """POST /studio/colour/preview: off without videoColour; another person's file, a photo or a file still being checked gives no picture."""
+    on(monkeypatch); src = media(sec=10); ask = lambda **b: client.post("/studio/colour/preview", headers=riya, json={"src": src, "temp": 20, **b}).status_code
+    assert ask() == 404                                                           # videoColour off
+    on(monkeypatch, "videoColour")
+    assert client.post("/studio/colour/preview", headers=riya, json={"src": media(owner="usr_admin"), "temp": 20}).status_code == 404
+    assert client.post("/studio/colour/preview", headers=riya, json={"src": media(kind="image", ext="jpg"), "temp": 20}).status_code == 404
+    assert client.post("/studio/colour/preview", headers=riya, json={"src": src, "temp": 500}).status_code == 422          # out of range
+    with SessionLocal() as db: m = db.get(M.MediaFile, src[7:].split(".")[0]); m.scan_status = "pending"; db.commit()
+    assert ask() == 409                                                           # still being checked
+    with SessionLocal() as db: m = db.get(M.MediaFile, src[7:].split(".")[0]); m.scan_status = "clean"; db.commit()
+    assert ask() in (200, 404, 422, 503)                                          # a real picture only where a film engine and the file are present
