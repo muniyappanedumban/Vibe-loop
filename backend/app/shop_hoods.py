@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, town_board as TB, town_common as C
 from .db import get_db
 from .ratelimit import write_limit
-from .security import audit, current_user
+from .security import audit
 
 router = APIRouter(tags=["shop", "towns"]); PART, CFG = "shopHoods", "townboardshop"; DEF = {"products": "none", "paid": True}
 B.NUMBERS.update({"hoodProducts": (3, 1, 20, "Products one store can have on one Hood's board")})

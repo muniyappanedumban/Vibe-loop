@@ -12,7 +12,7 @@ from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, s
 from .db import get_db
 from .perms import perm
 from .ratelimit import write_limit
-from .security import audit, current_user
+from .security import audit
 
 router = APIRouter(tags=["shop-hubs"])
 ST, I = S.ShopStore, S.ShopItem

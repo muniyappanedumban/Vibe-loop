@@ -14,7 +14,6 @@ from sqlalchemy.orm.attributes import flag_modified
 from . import models as M, models_shop as S, shop_base as B
 from .db import get_db
 from .ratelimit import write_limit
-from .security import current_user
 
 router = APIRouter(tags=["shop"]); WRITE = write_limit("shop"); P, O, LN = S.ShopOrderPart, S.ShopOrder, S.ShopOrderLine
 

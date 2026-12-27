@@ -72,7 +72,7 @@ def put_menu(sid: str, b: MenuIn, u: M.User = Depends(write_limit("pref")), db: 
     from .routes_meetings import check_words
     if b.greeting: check_words(b.greeting)      # it goes to many people: no links, phone numbers, scams or abuse
     mine = set(db.scalars(select(S.ShopItem.product_id).where(S.ShopItem.store_id == s.id, S.ShopItem.product_id.in_(b.products or ["-"]))))
-    if (bad := [x for x in b.products if x not in mine]): raise HTTPException(422, "Only your own store's products can be in the menu")
+    if any(x not in mine for x in b.products): raise HTTPException(422, "Only your own store's products can be in the menu")
     kv_put(db, MENU_NS, s.id, {"owner": s.owner_id, "on": b.on, "greeting": b.greeting, "products": list(dict.fromkeys(b.products))}); db.commit(); return get_menu(sid, u, db)
 
 
