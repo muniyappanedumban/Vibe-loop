@@ -2699,6 +2699,14 @@
     "name": "Hero posters",
     "line": "Film-poster scenes on the person's own photo with a drawn crew: ten kinds of person, as a poster and a story. Needs the Design library."
   },
+  "mapClusters": {
+    "name": "VibeMap pins in groups",
+    "line": "With many places close together, the map shows one round pin with the count; a tap on it looks closer. Nothing is sent."
+  },
+  "mapSavedFilters": {
+    "name": "VibeMap saved filters",
+    "line": "A filter choice on the map can be kept on the phone under its own words and used again with one tap. Nothing is sent."
+  },
   "mapGround": {
     "name": "VibeMap ground in the app",
     "line": "With no map background set, the phone draws its own ground (land and a zoom grid) under the places, never an empty box."

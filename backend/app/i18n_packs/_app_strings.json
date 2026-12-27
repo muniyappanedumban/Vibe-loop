@@ -30152,5 +30152,10 @@
   "app.chat.screens.HushSettings.fx_play": "Play effects sent to me",
   "app.chat.screens.HushSettings.fx_play_sub": "Off: a message with an effect arrives as plain text on this phone. You can still send effects.",
   "app.screens.DesignMaker.to_mood": "Share as a Mood",
-  "app.screens.DesignMaker.to_video": "Make a short video"
+  "app.screens.DesignMaker.to_video": "Make a short video",
+  "app.screens.CityMap.f_dropped": "Saved filter removed",
+  "app.screens.CityMap.f_save": "Save this filter",
+  "app.screens.CityMap.f_saved": "Filter saved on this phone",
+  "app.screens.CityMap.group_pins": "places here, tap to look closer",
+  "app.screens.CityMap.open_settings": "Open phone settings for location"
 }
