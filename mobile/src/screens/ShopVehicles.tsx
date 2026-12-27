@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Screen, Header, Btn, Chip, Field, LoadState, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, R, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -18,7 +19,7 @@ import { bodyOf, FUELS, fuelWord, kindLine, missing, nextForm, rentalsUrl, rentL
 const K = 'app.screens.ShopVehicles.';
 const useOn = () => useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true);
 const failed = (e: any) => e?.message ?? $t(K + 'failed', "That didn't work. Try again.");
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', "This isn't available right now.")} of={of} /></Screen>;
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm } as const;
 const Pic = ({ uri }: { uri: string }) => <Image source={{ uri: mediaUri(uri) ?? uri }} style={{ width: '100%', height: 170, borderRadius: R.md, marginBottom: S.sm }} accessible={false} />;
 
@@ -35,7 +36,7 @@ export function ShopVehicles() {
   const on = useOn(); const { toast, show } = useToast(); const [list, setList] = useState<Mine[] | null>(null); const [asked, setAsked] = useState<Paper[]>([]); const [rec, setRec] = useState(false); const [err, setErr] = useState<string | null>(null); const [f, setF] = useState<Form | null>(null); const [sure, setSure] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { if (!on) return; setErr(null); call<{ items: Mine[]; record?: { on: boolean; papers: Paper[] } }>('GET', '/org/vehicles').then(r => { setList(r.items); setRec(!!r.record?.on); setAsked(r.record?.papers ?? []); }).catch(e => setErr(failed(e))); }, [on]);
   useEffect(load, [load]);
-  const title = $t(K + 'title', 'Vehicles for rent'); if (!on) return <Off title={title} />;
+  const title = $t(K + 'title', 'Vehicles for rent'); if (!on) return <Off title={title} of={['loopvibBusiness', 'shopVehicles']} />;
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const lack = f ? missing(f) ?? (rec && paperLack(f, asked, Date.now()) ? 'paper' : null) : null; const setPaper = (k: Paper, x: { number?: string; until?: string }) => setF(y => y && { ...y, papers: { ...y.papers, [k]: { number: '', until: '', ...y.papers[k], ...x } } }); const set = (x: Partial<Form>) => setF(y => y && { ...y, ...x });
   const NEED: Record<string, string> = { name: $t(K + 'need_name', 'Give the vehicle a name.'), seats: $t(K + 'need_seats', 'How many can sit? 1 to 20.'), day: $t(K + 'need_day', 'Type the rent for one day.'), hour: $t(K + 'need_hour', 'The rent for an hour is not an amount.'),
@@ -87,7 +88,7 @@ export function RentVehicles({ route }: any) {
   const [flt, setFlt] = useState<{ wheels?: number; fuel?: string }>({}); const [d, setD] = useState<{ items: ForRent[]; note: string; canAsk?: boolean } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const url = on && at ? rentalsUrl(at, flt) : null; const [again, setAgain] = useState(0);
   useEffect(() => { if (!url) return; let live = true; setErr(null); setD(null); call<{ items: ForRent[]; note: string; canAsk?: boolean }>('GET', url).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(failed(e)); }); return () => { live = false; }; }, [url, again]);
-  const title = $t(K + 'rent_title', 'Rent a vehicle'); if (!on) return <Off title={title} />;
+  const title = $t(K + 'rent_title', 'Rent a vehicle'); if (!on) return <Off title={title} of={['loopvibBusiness', 'shopVehicles']} />;
   const find = async () => { if (busy) return; setBusy(true); try { const x = await here(show); if (x) setAt(x); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const write = async (v: ForRent) => { if (busy) return; setBusy(true); try { const r = await call<{ convId: string }>('POST', `/companies/${v.shop.id}/message`); navigation.navigate('ChatRoom', { id: r.convId }); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   return <View style={{ flex: 1 }}><Screen>

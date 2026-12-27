@@ -17,7 +17,7 @@ import '../lib/installRandom';
 import { count } from '../lib/plural';
 
 const useOn = () => useConfig(x => gamesOn(x.cfg.features));
-const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><OffNote text={$t("app.screens.Games.games_are_turned_off", "Games are turned off.")} /></Screen>;
+const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><OffNote text={$t("app.screens.Games.games_are_turned_off", "Games are turned off.")} of={['chatGames']} /></Screen>;
 const cell = { width: 84, height: 84, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const };
 
 // 1-100 with no bias (bytes of 200 and over are drawn again); tweetnacl, as a phone's engine has no globalThis.crypto

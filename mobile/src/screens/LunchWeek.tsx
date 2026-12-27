@@ -21,7 +21,7 @@ export function LunchWeek() {
   const on = useSwitch('ownWeek'), title = $t(K + 'title', 'My lunch week'), { toast, show } = useToast(); const [w, setW] = useState<Week | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [p, setP] = useState<Record<string, string>>({}), [limit, setLimit] = useState(''), [dirty, setDirty] = useState(false);
   const take = (r: Week) => { setW(r); setP(Object.fromEntries(WORK.map(d => [d, r.days[d].price != null ? String(r.days[d].price! / 100) : '']))); setLimit(r.limit ? String(r.limit / 100) : ''); setDirty(false); };
   const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null); call<Week>('GET', '/me/lunch-week').then(r => { if (same(me)) take(r); }).catch(e => { if (same(me)) setErr(e.message); }); }, [on]); useEffect(load, [load]); usePulled(load);
-  if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This isn’t available right now.')} /></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This isn’t available right now.')} of={['ownWeek']} /></Screen>;
   const set = (d: Day, o: Partial<Lunch>) => { setDirty(true); setW(x => (x ? { ...x, days: { ...x.days, [d]: { ...x.days[d], ...o } } } : x)); };
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const cost = (d: Day) => (p[d]?.trim() ? toPaise(p[d]) : null); const sum = w ? WORK.reduce((n, d) => n + (w.days[d].what.trim() && !w.days[d].skip ? cost(d) || 0 : 0), 0) : 0; const most = limit.trim() ? toPaise(limit) : null;

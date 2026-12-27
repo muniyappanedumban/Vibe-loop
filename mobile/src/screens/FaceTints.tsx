@@ -12,6 +12,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { fromDetector, offered, type Face, type LensId } from '../lib/faceLens';
 import { FaceLensLayer } from '../components/FaceLensLayer';
 import { Btn, Chip, Header, Screen } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { useLens30 } from '../lib/lensList';
 import { LensCamera } from './LensCamera';
 import { S, T } from '../theme/tokens';
@@ -25,7 +26,7 @@ function DrawnTints() {
   const low = useLowEdge(40);
   const have = useConfig(useShallow(s => offered(s.cfg.features))); const focused = useIsFocused();
   const perm = useCameraPermission(); const device = useCameraDevice('front'); const [lens, setLens] = useState<LensId | null>(null); const [faces, setFaces] = useState<Face[]>([]);
-  if (!have.length) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} /><Text style={T.small}>{$t("app.screens.FaceTints.off", "Face tints aren't available right now.")}</Text></Screen>;
+  if (!have.length) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} /><OffNote text={$t("app.screens.FaceTints.off", "Face tints aren't available right now.")} /></Screen>;
   if (!perm.hasPermission) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} />
     <Text style={T.body}>{$t("app.screens.FaceTints.why_camera", "Face tints use your front camera. Your face is found on this phone only and is never sent anywhere.")}</Text>
     <Btn title={$t("app.screens.FaceTints.allow", "Allow camera")} onPress={() => { perm.requestPermission().catch(() => {}); }} style={{ marginTop: S.md }} /></Screen>;

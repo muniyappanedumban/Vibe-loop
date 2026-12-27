@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Btn, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { mediaUri } from '../components/AudioPlayer';
 import { C, S, T } from '../theme/tokens';
@@ -23,7 +24,7 @@ const ICON = { chat: 'comment', page: 'text', draft: 'image', note: 'bookmark', 
 
 export function RajiFolders({ route, navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rajiFolders === true); const id = route?.params?.id as string | undefined, page = route?.params?.page as string | undefined;
-  if (!on) return <Screen><Header title={w('title', 'Folders')} /><Text style={T.small}>{w('off', 'Folders are not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={w('title', 'Folders')} /><OffNote text={w('off', 'Folders are not available right now.')} of={['rji', 'rajiFolders']} /></Screen>;
   return page ? <OnePage key={page} id={page} /> : id ? <OneFolder key={id} id={id} navigation={navigation} /> : <All navigation={navigation} />;
 }
 

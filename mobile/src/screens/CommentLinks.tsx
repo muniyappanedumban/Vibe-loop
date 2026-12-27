@@ -20,12 +20,12 @@ type Counts = { words: number; sent: number; opened: number };
 type WordSet = { on: boolean; word: string; answer: string; message: string; url: string; follow: boolean };
 type Item = { post: { id: string; text: string; picture: string | null; at: number }; set: WordSet | null; counts: Counts | null };
 export const wordStats = (c: Counts) => [{ label: $t(K + 'words', 'Word used'), value: String(c.words) }, { label: $t(K + 'sent', 'Link sent'), value: String(c.sent) }, { label: $t(K + 'opened', 'Opened'), value: String(c.opened) }];
-const off = (title: string) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This isn’t available right now.')} /></Screen>;
+const off = (title: string, of?: string[]) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This isn’t available right now.')} of={of} /></Screen>;
 
 export function CommentLinks({ navigation, route }: any) {
   const on = useSwitch('commentLink'), title = $t(K + 'title', 'Comment a word'), { toast, show } = useToast(); const [items, setItems] = useState<Item[] | null>(null), [err, setErr] = useState<string | null>(null), [open, setOpen] = useState<string | null>(route?.params?.postId ?? null), [perDay, setPerDay] = useState(0);
   const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null); call<{ items: Item[]; perDay: number }>('GET', '/me/word-links').then(r => { if (same(me)) { setItems(r.items); setPerDay(r.perDay); } }).catch(e => { if (same(me)) setErr(e.message); }); }, [on]); useEffect(load, [load]); usePulled(load);
-  if (!on) return off(title); const one = items?.find(x => x.post.id === open);
+  if (!on) return off(title, ['commentLink']); const one = items?.find(x => x.post.id === open);
   const put = (x: Item) => setItems(l => (l ?? []).map(y => (y.post.id === x.post.id ? x : y)));
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'sub', 'Your link goes by private message')} onBack={one && !route?.params?.postId ? () => setOpen(null) : undefined} />
     <LoadState loading={!items && !err} err={err} onRetry={load} offline={!online()} empty={items && !items.length ? $t(K + 'empty', 'When you have posted something, you can set a word for it here.') : null} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} />

@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { call, online } from '../lib/api';
 import { PersonPick } from '../components/PersonPick';
 import { pickMedia } from '../lib/media';
@@ -37,7 +38,7 @@ export function PhotoMaker({ navigation, route }: any) {
   const [mv, setMv] = useState('back');
   const save = (as: SaveAs) => { if (ready) keep(as); };
   const title = $t(K + 'title', 'Photo Maker');
-  if (off || (d && !d.status.on)) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "Photo Maker isn't available right now.")}</Text></Screen>;
+  if (off || (d && !d.status.on)) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "Photo Maker isn't available right now.")} /></Screen>;
   const shown = Math.min(width - 48, 420); const may = !!d && (counted || canMake(d.status)); const go = ready && may && !busy && !ask && (counted || online()); const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={title} sub={$t(K + 'sub', 'Your photo stays on this phone while you make it.')} />

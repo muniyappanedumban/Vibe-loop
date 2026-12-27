@@ -8,6 +8,7 @@ import { Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Toggle, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Seal } from '../components/Seal';
 import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
@@ -18,7 +19,7 @@ import { uploadTrustFile, TRUST_MIME } from '../lib/trustUpload';
 import { BUSINESS, CHECKS, DOCS, SLABS, againDocs, checkBody, checkLine, decided, docBody, docLine, docProblem, usable, type Catalogue, type Check, type Doc, type Draft, type MySeal } from '../lib/trust';
 
 const on = (k: string) => (x: any) => x.cfg.features.trust === true && x.cfg.features[k] === true;
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.MyTrust.this_isn_t_available_yet", "This isn’t available yet.")}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.MyTrust.this_isn_t_available_yet", "This isn’t available yet.")} of={of} /></Screen>;
 
 export function MyTrust({ navigation }: any) {
   const vault = useConfig(on('trustVault')), seals = useConfig(on('realmark')), prof = useConfig(on('professionPlans')); const hist = useSwitch('trustHistory'); const account = useSession(s => s.activeId); const { toast, show } = useToast();

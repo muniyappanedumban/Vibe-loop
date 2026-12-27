@@ -10,6 +10,7 @@ import { t as $t } from '../lib/config'; import { reactionName } from '../lib/vi
 import { liveSheet } from '../theme/liveSheet';
 import { clipSource } from '../lib/showUrl';
 import { FixedFooter, FooterHost } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
 import { lensOf } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
@@ -113,7 +114,7 @@ function WatchPartyScreen({ navigation, route }: any) {
   const burst = (moji: number) => { const k = Date.now() + Math.random(); setBursts(b => [...b.slice(-6), { k, moji }]); setTimeout(() => setBursts(b => b.filter(x => x.k !== k)), 1600); };
   const stamp = useRef(Date.now()); useEffect(() => { stamp.current = Date.now(); }, [state]);
   const sync = (playing: boolean, pos: number) => { setState((s: any) => (s ? { ...s, playing, pos } : s)); rtSend({ type: 'party.sync', convId, playing, pos }); };
-  if (!on) return <Screen><Header title={$t("app.screens.Chains.watch_party", "Watch-party")} /><Text style={T.small}>{$t("app.screens.Chains.watch_party_is_switched_off", "Watch-party is switched off.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.Chains.watch_party", "Watch-party")} /><OffNote text={$t("app.screens.Chains.watch_party_is_switched_off", "Watch-party is switched off.")} of={['watchParty']} /></Screen>;
   return (
     <><Screen bottom={40}>
       <TourSpot id="party.watch"><Header title={$t('app.screens.PartyJoin.title', 'Party')} sub={state?.title ?? (startPost && !refused ? $t('app.screens.Chains.starting', 'Starting…') : $t('app.screens.PartyJoin.sub', 'Watch together at the same moment'))}
@@ -201,7 +202,7 @@ export function Personas({ navigation }: any) {
   const on = useFeature('personas'); const [d, setD] = useState<any>(null); const { toast, show } = useToast();
   const [no, setNo] = useState<string | null>(null); const [closeOn, setCloseOn] = useState(false); const [workOn, setWorkOn] = useState(false);
   const load = () => { setNo(null); if (on && online()) call<any>('GET', '/me/personas').then(r => { setD(r); setCloseOn(!!r.close); setWorkOn(!!r.work); }).catch(e => setNo(e?.message || 'Could not load')); }; useEffect(load, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{$t("app.screens.Chains.personas_are_switched_off", "Personas are switched off.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><OffNote text={$t("app.screens.Chains.personas_are_switched_off", "Personas are switched off.")} of={['personas']} /></Screen>;
   if (!d) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} />{no ? <LoadState err={no} onRetry={load} /> : <Text style={T.small}>{online() ? 'Loading…' : 'Go online to edit your Personas.'}</Text>}</Screen>;
   const face = (k: 'close' | 'work') => d[k] ?? { name: '', bio: '' };
   const set = (k: 'close' | 'work', patch: any) => setD({ ...d, [k]: { ...face(k), ...patch } });

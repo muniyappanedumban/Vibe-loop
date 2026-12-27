@@ -16,6 +16,7 @@ import { RajiFestLine } from '../components/FestivalDay';
 import { RajiWait } from '../components/RajiWait';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Care } from './rjiKit';
 import { call, online } from '../lib/api';
 import { PlacesMap } from '../components/PlacesMap';
@@ -66,7 +67,7 @@ export function RajiAsk({ navigation, route }: any) {
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); await send(q, { lat: +c.coords.latitude.toFixed(4), lng: +c.coords.longitude.toFixed(4) });
     } catch { setErr($t(K + 'no_fix', "Couldn't find your place. Name the town in your question instead.")); } };
   const mine = (on: boolean) => call<{ mine: boolean }>('PUT', '/raji/me', { on }).then(r => setSt(s => (s ? { ...s, mine: r.mine } : s))).catch(e => setErr(e?.message ?? $t('app.screens.RajiAsk.fb2', 'That did not work. Try again.')));
-  if (st && !st.on) return <Screen><Header title={as.name} /><Text style={T.small}>{$t(K + 'off', "RAJI isn't available right now.")}</Text></Screen>;
+  if (st && !st.on) return <Screen><Header title={as.name} /><OffNote text={$t(K + 'off', "RAJI isn't available right now.")} /></Screen>;
   return (
     <Screen>
       <Header title={as.label} sub={isDefault(as, 'line') ? $t(K + 'sub', 'Your personal agent, 24/7') : as.line} />

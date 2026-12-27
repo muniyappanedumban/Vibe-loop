@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Btn, Chip, Field, LoadState, Row, Section, Segmented, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text, Care } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
@@ -33,7 +34,7 @@ export function RjiCreate() {
   const loadTools = () => { setToolsErr(null); Promise.all([part<Tool>('/rji/studio/edits'), part<Vis>('/rji/vision/capabilities')]).then(([a, b]) => { setVis(b); setTools(a); }).catch((e: any) => setToolsErr(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again."))); };
   useEffect(() => { if (cur === 'tools' && !tools) loadTools(); }, [cur, tools]);
   const title = $t('app.screens.RjiCreate.title', 'Create with RAJI');
-  if (!cur) return <Screen><Header title={title} /><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.off', 'Create is not available right now.')}</Text></Screen>;
+  if (!cur) return <Screen><Header title={title} /><OffNote text={$t('app.screens.RjiCreate.off', 'Create is not available right now.')} of={['rjiSocial', 'rjiVideo', 'rjiEditor']} /></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.RjiCreate.not_done', 'Not done'));
   const run = (p: Promise<any>) => { setBusy(true); return p.catch(fail).finally(() => setBusy(false)); };
   const copy = (s: string) => Clipboard.setStringAsync(s).then(() => show($t('app.screens.RjiCreate.copied', 'Copied')));

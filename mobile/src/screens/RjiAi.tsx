@@ -49,6 +49,7 @@ import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Share, View, ScrollView, Linking, Platform } from 'react-native';
 import { syncAlways, setupNow, modelReady } from '../lib/rjiAlways';
 import { Screen, Header, Btn, Chip, Field, Row, ToggleRow, Tag, useToast, LoadState } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { FieldRow } from '../components/FieldRow';
 import { Card, Text, Head, Care } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
@@ -270,7 +271,7 @@ export function RjiSettings({ navigation, route }: any) {
   const [s, setS] = useState<Settings | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = () => call<Settings>('GET', '/rji/settings').then(setS).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb6', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_settings", "RAJI Settings")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_settings", "RAJI Settings")} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   // What was tapped shows at once; when the server says no, its own answer is shown again.
   const save = (body: Partial<Settings> & { switches?: Record<string, boolean> }) => { setBusy(true); setS(x => (x ? { ...x, ...body, switches: { ...x.switches, ...(body.switches ?? {}) } } : x));
     return call<Settings>('PUT', '/rji/settings', body).then(setS).catch(e => { setErr(e?.message ?? $t('app.screens.RjiAi.fb7', 'Not saved')); return call<Settings>('GET', '/rji/settings').then(setS).catch(() => {}); }).finally(() => setBusy(false)); };
@@ -331,7 +332,7 @@ export function RjiPlans({ navigation }: any) {
   const [p, setP] = useState<Plans | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = () => call<Plans>('GET', '/rji/plans').then(setP).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb8', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   const trial = (tier: string) => { setBusy(true); call('POST', '/rji/trial', { tier }).then(() => { show($t('app.screens.RjiAi.trial_started', 'Trial started')); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb9', 'No trial'))).finally(() => setBusy(false)); };
   const buy = (tier: string, period: 'month' | 'quarter' | 'year') => { setBusy(true); call<any>('POST', '/rji/subscribe', { tier, period }).then(o => { if (o?.payUrl) { Linking.openURL(o.payUrl).catch(() => show($t('app.screens.RjiAi.payment_page_not_opened', 'The payment page didn’t open. Please try again.'))); if (o.orderId) openPaymentResult(o.orderId); } else show($t('app.screens.RjiAi.payment_page_not_yet', 'Paying isn’t open yet.')); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb10', 'Not available'))).finally(() => setBusy(false)); };
   const cancel = () => call<any>('POST', '/rji/cancel').then(r => { show(r.message); return load(); }).catch(e => setErr(e?.message));
@@ -436,7 +437,7 @@ export function RjiInbox({ navigation }: any) {
   const [items, setItems] = useState<InboxItem[] | null>(null); const [err, setErr] = useState<string | null>(null); const [edit, setEdit] = useState<Record<string, string>>({}); const [picked, setPicked] = useState<Picked[]>([]); const autoIds = picked.map(x => x.id); const [bound, setBound] = useState(false); const [busy, setBusy] = useState(''); const [again, setAgain] = useState(0);
   const load = () => { call<{ convIds: string[]; chats?: Picked[] }>('GET', '/rji/autochat').then(r => setPicked(r.chats ?? r.convIds.map(id => ({ id })))).catch(() => {}); return call<{ items: InboxItem[]; bound?: boolean }>('GET', '/rji/inbox').then(r => { setItems(r.items); setBound(r.bound === true); setAgain(n => n + 1); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb13', 'Could not load'))); };
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   const act = (id: string, m: 'PUT' | 'DELETE', path: string, body: object | undefined, done: string) => { if (busy) return; setBusy(id); setErr(null); call(m, path, body).then(() => show(done)).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb14', 'Not done'))).finally(() => { setBusy(''); load(); }); };
   const pick = (id: string, on: boolean) => act(id, 'PUT', `/rji/autochat/${id}`, { on }, on ? $t('app.screens.RjiInbox.picked', 'RAJI may answer in this chat') : $t('app.screens.RjiInbox.unpicked', 'RAJI asks you first in this chat again'));
   const drop = (it: InboxItem) => { answeredRaji(it.kind, false); return act(it.id, 'DELETE', `/rji/inbox/${it.id}`, undefined, $t('app.screens.RjiInbox.dropped', 'Thrown away')); };
@@ -483,7 +484,7 @@ export function RjiRules({ navigation }: any) {
   const load = () => call<{ items: Rule[]; limit: number | string; runs?: RuleRun[] }>('GET', '/rji/rules').then(r => { setItems(r.items); setRuns(r.runs ?? []); setLimit(r.limit); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb16', 'Could not load')));
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_rules", "RAJI Rules")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_rules", "RAJI Rules")} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   const run = (p: () => Promise<unknown>, done: string, after?: () => void) => { if (busy) return; setBusy(true); setErr(null); p().then(() => { show(done); after?.(); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb17', 'Not saved'))).finally(() => setBusy(false)); };
   const save = (r: Partial<Rule>, after?: () => void) => run(() => call('PUT', '/rji/rules', { ...r, keywords: r.keywords ?? [] }), $t('app.screens.RjiAi.saved', 'Saved'), after);
   const words = kw.split(',').map(x => x.trim()).filter(Boolean);
@@ -519,7 +520,7 @@ export function RjiTasks() {
   const add = () => { if (busy || !at.trim()) return; setBusy(true); setErr(null);
     call('POST', '/rji/tasks', { action: text.trim() ? 'remind' : 'summary', when: at.trim(), text: text.trim(), trigger: daily ? 'daily' : 'at', ...(extra.full ? { priority: more.priority, ...(more.deadline.trim() ? { deadline: more.deadline.trim() } : {}), ...(daily && more.untilDays ? { untilDays: more.untilDays } : {}) } : {}) })
       .then(() => { show($t('app.screens.RjiAi.planned', 'Planned')); setText(''); setAt(''); setMore(NO_MORE); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb19', 'Not planned'))).finally(() => setBusy(false)); };
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_tasks", "RAJI Tasks")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_tasks", "RAJI Tasks")} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_tasks", "RAJI Tasks")} sub={$t('app.screens.RjiTasks.sub_short', 'RAJI reminds you at the time you choose.')} />
     <RajiOwnWords onStarted={rule => { show(rule ? $t('app.screens.RajiOwn.rule', 'Started. You find it under RAJI Rules.') : $t('app.screens.RajiOwn.started', 'Started')); load(); }} />
@@ -541,7 +542,7 @@ export function RjiIntegrations({ navigation }: any) {
   const [items, setItems] = useState<Integration[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => call<{ items: Integration[] }>('GET', '/rji/integrations').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb20', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.connected_apps", "Connected apps")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.connected_apps", "Connected apps")} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.connected_apps", "Connected apps")} sub={$t('app.screens.RjiIntegrations.sub_short', 'What RAJI may read and reply to. An app can be connected here as soon as it really works.')} />
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} />
@@ -561,7 +562,7 @@ export function RjiShield() {
   const [text, setText] = useState(''); const [kind, setKind] = useState<'message' | 'payment' | 'document' | 'link' | 'contact'>('message'); const [v, setV] = useState<Verdict | null>(null); const [busy, setBusy] = useState(false);
   const load = () => call<{ items: Flag[]; limits: string }>('GET', '/rji/shield').then(r => { setItems(r.items); setLimits(r.limits); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb23', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_shield", "RAJI Shield")} /><Text style={T.small}>{$t('app.screens.RjiShield.off', 'RAJI Shield is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_shield", "RAJI Shield")} /><OffNote text={$t('app.screens.RjiShield.off', 'RAJI Shield is not available right now.')} of={['rji', 'rjiShield']} /></Screen>;
   const tone = (l: string) => l === 'danger' ? C.pink : l === 'warning' ? C.warn : k.accent;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_shield", "RAJI Shield")} sub={$t('app.screens.RjiShield.subtitle', 'Scam, phishing and threat signs in what you receive. Fixed rules; nothing of yours is read beyond what LoopVib already stores.')} />
@@ -630,7 +631,7 @@ export function RjiSupport({ route }: any) {
   const write = () => nav.navigate('ContactSupport', { module: 'glow', category: suggestCategory(q) ?? undefined, subject: q.trim().slice(0, 120), details: q.trim() });
   const writeUs = () => <Btn small kind="ghost" icon="flag" title={a && !err ? $t('app.screens.RjiSupport.not_helped', 'Did not help? Write to our team') : $t('app.screens.RjiSupport.write', 'Write to our team')} style={{ marginTop: 8 }} onPress={write} />;
   useEffect(() => () => { Speech.stop(); }, []);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.help_by_rji_ai", "Help by RAJI")} /><Text style={T.small}>{$t('app.screens.RjiSupport.off', 'Help by RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.help_by_rji_ai", "Help by RAJI")} /><OffNote text={$t('app.screens.RjiSupport.off', 'Help by RAJI is not available right now.')} of={['rji', 'rjiSupport']} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.help_by_rji_ai", "Help by RAJI")} sub={$t('app.screens.RjiSupport.sub', 'Ask in your language, by text or voice.')} />
     <Card><Field placeholder={$t('app.screens.RjiSupport.ph', 'What do you need help with?')} value={q} onChangeText={setQ} multiline />
@@ -670,7 +671,7 @@ export function RjiStudio() {
     call<Clip & { monthLeft: number }>('POST', '/rji/studio/avatar', person ? { ...(photo ? { photoUrl: photo } : {}), who: person.who, wear: person.wear, script: script.trim() } : { photoUrl: photo, script: script.trim(), likeness, character }).then(r => { show($t('app.screens.RjiAi.queued_left', 'It’s being made. {n} left this month.').replace('{n}', String(r.monthLeft))); setScript(''); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb33', 'Not queued'))).finally(() => setBusy(false)); };
   const recSample = useVoiceRecorder(async f => { try { setBusy(true); const up = await uploadMedia(f.uri, 'audio/m4a', 'sample.m4a');
     await call('POST', '/rji/studio/voice-sample', { url: up.url, consentText: 'This is my own voice and I allow RAJI to clone it for my clips.' }); show($t('app.screens.RjiAi.sample_kept', 'Your voice sample is kept, as you allowed')); await load(); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb34', 'Not kept')); } finally { setBusy(false); } }, m => setErr(m), 90);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} /><Text style={T.small}>{$t('app.screens.RjiStudio.off', 'RAJI Studio is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} /><OffNote text={$t('app.screens.RjiStudio.off', 'RAJI Studio is not available right now.')} of={['rji', 'rjiStudio']} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} sub={person ? $t('app.screens.RjiStudio.sub_person', 'A drawn person says your words in our voice, with subtitles. The mouth moves with the loudness of the voice. Marked as made with RAJI.') : $t('app.screens.RjiStudio.sub', 'A talking clip from your own photo and our voice, with subtitles. Marked as made with RAJI. Lips do not move yet.')} />
     <LoadState loading={!cap && !err} err={err} onRetry={() => { setErr(null); load(); }} />
@@ -706,7 +707,7 @@ export function RjiAds({ navigation, route }: any) {
   const [newBudget, setNewBudget] = useState<Record<string, string>>({}); const [confirmCid, setConfirmCid] = useState<string | null>(null);
   const load = () => call<AdsOverview>('GET', '/rji/ads/overview').then(setOv).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb36', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_advertising", "RAJI Advertising")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_advertising", "RAJI Advertising")} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   const makeDraft = () => {
     const b = parseInt(budget, 10); if (!idea.trim() || !b) { setErr($t('app.screens.RjiAi.idea_and_budget_first', 'Write an idea and a budget first')); return; }
     setBusy(true); setErr(null);
@@ -758,7 +759,7 @@ export function RjiWrite() {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiAssist === true); const k = useSky(); const { toast, show } = useToast();
   const [text, setText] = useState(''); const [kind, setKind] = useState('summary'); const [tone, setTone] = useState('friendly'); const [doc, setDoc] = useState('email'); const [out, setOut] = useState<Assist | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const xlateOn = useConfig(x => (x.cfg.features as any).rjiTranslate === true); const manyOn = useConfig(x => (x.cfg.features as any).rajiManyLangs === true); const [to, setTo] = useState('hi'); const isX = kind === 'translate' || kind === 'script';
-  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.writing_help", "Writing help")} /><Text style={T.small}>{$t('app.screens.RjiWrite.off', 'Writing help by RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.RjiAi.writing_help", "Writing help")} /><OffNote text={$t('app.screens.RjiWrite.off', 'Writing help by RAJI is not available right now.')} of={['rji', 'rjiAssist']} /></Screen>;
   const go = () => { if (busy) return; setBusy(true); setErr(null); setOut(null);
     (isX ? call<{ available: boolean; text: string | null; note: string | null }>('POST', kind === 'translate' ? '/rji/translate' : '/rji/transliterate', { text: text.trim(), to }).then(r => ({ kind, items: [], ...r } as Assist))
       : call<Assist>('POST', '/rji/assist', { kind, text: text.trim(), ...(kind === 'tone' ? { tone } : {}), ...(kind === 'draft' ? { doc } : {}) }, 60000)).then(setOut).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb39', 'Not done'))).finally(() => setBusy(false)); };
