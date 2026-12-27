@@ -240,6 +240,9 @@ def _quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: l
         goods = sum(i["gross"] for i in items); whole(goods, "Products"); on = {"base": goods, "metres": whole(p.get("metres") or 0, "Distance"), "grams": whole(p.get("grams") or 0, "Weight"), "pieces": sum(i["qty"] for i in items)}
         carry = None if p["service"] == "collect" else "courier" if p["service"] == "courier" else "delivery"
         extra = {k: l for k in ("packing", carry, "pickup" if p["service"] == "collect" and p.get("pickup") else None) if k and (l := line(rules, k, w, at, gst or not (k in HOME or own), **on))}; missing |= {k for k, l in extra.items() if l.get("notSet")}
+        if (st := p.get("street")) and carry == "delivery" and p["service"] == "standard" and carry in extra and whole(st["fee"], "Delivery") < extra[carry]["gross"]:      # homes of one street share one fee (shop_street.py)
+            extra[carry] = {**extra[carry], "gross": st["fee"], "tax": tax_in(st["fee"], extra[carry]["bps"])}
+        else: st = None
         carried = extra[carry]["gross"] if carry in extra else 0; ours_pays: list[dict] = []
         if carry == "delivery" and not own:
             more, ours_pays = _times(rules, w, at, on); extra |= {l["kind"]: l for l in more}
@@ -251,7 +254,7 @@ def _quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: l
         if free: extra[carry] = {**extra[carry], "full": carried, "gross": 0, "tax": 0}
         sale = None if p.get("ours") else line(rules, "sale_fee", w, at, base=goods - (off if not o or o.get("by") != "loopvib" else 0))
         out.append({"store": p["store"], "service": p["service"], "way": w["way"], "gst": gst, "selfDelivery": own, "items": items, "goods": goods, "off": off, "freeDelivery": free, "offer": {"id": o["id"], "by": o.get("by") or "store"} if o else None,
-                    "extra": list(extra.values()), "saleFee": sale, **({"storePays": ours_pays} if ours_pays else {}), "total": goods - off + sum(l["gross"] for l in extra.values())})
+                    "extra": list(extra.values()), "saleFee": sale, **({"storePays": ours_pays} if ours_pays else {}), **({"street": {"run": st["run"], "homes": st["homes"]}} if st else {}), "total": goods - off + sum(l["gross"] for l in extra.values())})
     ways = [p["way"] for p in out]; paid = [p for p in out if p["way"] == "loopvib"] or out; buyer = line(rules, "buyer_fee", {**where, "way": ways}, at, base=sum(p["goods"] for p in paid))
     if buyer and buyer.get("notSet"): missing.add("buyer_fee")
     if (easy := line(rules, "convenience", {**where, "way": ways}, at, base=sum(p["total"] for p in paid), pieces=sum(i["qty"] for p in paid for i in p["items"]))) and easy["gross"]:      # both are LoopVib's: one sum in the books, two lines for the buyer

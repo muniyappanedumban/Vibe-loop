@@ -6568,5 +6568,6 @@
   "jobEarly": {"name": "Call before the food is ready", "line": "A delivery person is called some minutes before the food is ready."},
   "jobGotIt": {"name": "I have it", "line": "At the door the buyer can say they have it, and no code is needed. Not when there is cash to give."},
   "orderSteps": {"name": "Every step of an order", "line": "The buyer sees each step with its real time: accepted, being made, ready, picked up, delivered."},
-  "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."}
+  "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."},
+  "shopStreetFee": {"name": "One delivery fee for a street", "line": "Homes close to each other order from one store at the same time and share one delivery fee. Only numbers are shown."}
 }

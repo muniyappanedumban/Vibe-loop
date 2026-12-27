@@ -2079,6 +2079,7 @@ from . import route_index as _route_index; _route_index.install(app.router)  # l
 from . import bookings_all as _bookings_all; app.include_router(_bookings_all.router)  # owner 27 Dec: all bookings in one list, first page numbers (bookingDesk OFF, staff)
 from . import my_bookings as _my_bookings; app.include_router(_my_bookings.router)  # booking list C8: all my bookings (myBookings OFF)
 from . import booking_notices as _booking_notices; app.include_router(_booking_notices.router)  # booking list C8: words, ways and once for notices about bookings (bookingNotices OFF)
+from . import shop_street as _shop_street; app.include_router(_shop_street.router)  # booking list D2: one delivery fee for a street (shopStreetFee OFF)
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
