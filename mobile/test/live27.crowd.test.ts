@@ -134,6 +134,10 @@ test('a game that waits for a player is joined, not started a second time', asyn
   assert.equal(mayStart(g({ players: ['a', 'b'] }), 'lightHockey'), true); assert.equal(waitsAlready(g({ game: 'guess', seats: 1, minPlayers: 1 }), 'guess'), false); assert.equal(waitsAlready(g({ game: 'chess' }), 'chess'), true);
   assert.equal(mayStart(g({ game: 'ghostRun', seats: 12, minPlayers: 1 }), 'ghostRun'), false);
 });
+test('a ring of the secret door goes to the server where it stops, not at every tap', async () => {
+  const { readFileSync } = await import('node:fs'); const s = readFileSync(new URL('../src/components/engines/live27/play.tsx', import.meta.url), 'utf8');
+  assert.match(s, /if \(a === 'set'\) put\(t\)/); assert.match(s, /setTimeout\(flush, 450\)/); assert.match(s, /useEffect\(\(\) => flush, \[flush\]\)/);
+});
 test('a game without a free seat offers no Join', async () => {
   const { hasSeat } = await import('../src/lib/chatGames'); const { readFileSync } = await import('node:fs');
   assert.equal(hasSeat({ players: ['a'], seats: 1 }), false); assert.equal(hasSeat({ players: ['a'], seats: 2 }), true); assert.equal(hasSeat({ players: ['a', 'b'] }), false);
