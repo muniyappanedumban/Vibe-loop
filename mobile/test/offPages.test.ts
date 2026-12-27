@@ -15,5 +15,6 @@ test('an off page is never bare words under a title', () => {
   const later = ['screens/MakeCamera.tsx', 'screens/AppPin.tsx'];      // the camera is being rebuilt; the PIN page says that this phone can't do it, which is no switch
   assert.deepEqual(screens.filter(f => !later.includes(f) && bare.test(src(f))), []);
   for (const f of ['CreatorGrowth', 'VideoTimeline', 'Winners', 'RjiMore', 'BusinessMore', 'VibePulse']) assert.match(src(`screens/${f}.tsx`), /<OffNote /, f);
+  for (const f of ['AdPictures', 'DesignMaker', 'StoryMaker', 'PhotoMaker', 'PlayerSettings', 'FaceTints', 'LensCamera', 'MyTrust', 'Privacy', 'RajiAsk']) assert.match(src(`screens/${f}.tsx`), / (?:of|page)=[{"]/, f);      // staff read which switch is off on these too
   assert.match(src('components/Gate.tsx'), /<OffNote of=/); assert.match(src('components/TravelOff.tsx'), /<OffNote /); assert.match(src('components/OffNote.tsx'), /nav\.goBack\(\)/);
 });

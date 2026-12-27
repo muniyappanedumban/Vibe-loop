@@ -49,7 +49,7 @@ export function LensCamera({ navigation, list, start, to }: { navigation: any; l
   const pan = useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_e, g) => (now.current.still ? Math.hypot(g.dx, g.dy) > 4 : Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4), onPanResponderTerminationRequest: () => false, onPanResponderGrant: () => { now.current.from = { ...shift.current }; },
     onPanResponderMove: (_e, g) => { if (now.current.still) shift.current = { x: now.current.from.x + g.dx, y: now.current.from.y + g.dy }; }, onPanResponderRelease: (_e, g) => { if (now.current.still || !now.current.id) return; const go = letGo(g.dx, g.vx, 260); if (go) setId(swiped(now.current.keys, now.current.id, go)); } })).current;
   const title = $t(K + 'title', 'Face lenses');
-  if (!cur) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "Face lenses aren't available right now.")} /></Screen>;
+  if (!cur) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "Face lenses aren't available right now.")} of={['faceLenses', 'faceLens30']} /></Screen>;
   if (!pic && !perm.hasPermission) return <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'why_camera', 'Face lenses use your camera. Your face is found on this phone only and is never sent anywhere.')}</Text>
     <Btn title={$t(K + 'allow', 'Allow camera')} onPress={() => { perm.requestPermission().catch(() => {}); }} style={{ marginTop: S.md }} /><Btn title={$t(K + 'from_gallery', 'Use a photo you have')} kind="ghost" onPress={choose} style={{ marginTop: S.sm }} /></Screen>;
   const word13 = { color: '#fff', fontSize: vfs(13), textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 } as const;
