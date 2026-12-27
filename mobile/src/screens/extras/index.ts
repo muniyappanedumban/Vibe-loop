@@ -660,3 +660,5 @@ import { RajiLife } from '../RajiLife';
 Object.assign(ADDON_SCREENS, { RajiLife });
 import { MyDayBudget, MyDayCommute, MyDayGratitude, MyDayStudy, MyDayTimes, MyDayWeekend } from '../MyDayExtra';      // My Day ideas (21 Dec), one switch each, OFF
 Object.assign(ADDON_SCREENS, { MyDayBudget, MyDayCommute, MyDayGratitude, MyDayStudy, MyDayTimes, MyDayWeekend });
+import { CateringBook, CateringBooking, CateringCompare, CateringDesk, CateringFind, CateringHome, CateringProvider, CateringSetup } from '../../catering';      // Food, Catering & Events (28 Dec), OFF behind `catering`
+Object.assign(ADDON_SCREENS, { CateringHome, CateringFind, CateringProvider, CateringBook, CateringBooking, CateringCompare, CateringSetup, CateringDesk });

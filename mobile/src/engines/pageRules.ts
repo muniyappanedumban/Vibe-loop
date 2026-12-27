@@ -4,7 +4,7 @@ export type Row = { route: string; label: string; sub?: string; icon?: string };
 export type AreaKey = 'day' | 'shop' | 'go' | 'play' | 'work' | 'make' | 'earn' | 'money' | 'biz' | 'safe';
 export const AREAS: { key: AreaKey; icon: string; tint: string; first: string[]; has: RegExp }[] = [
   { key: 'day', icon: 'sun', tint: '#B4530A', first: ['MyDay'], has: /^(MyDay|CalmSounds|PoseCoach|LiveWall|StarMap|HandWrite|KnowIt|MathSteps|StudyDecks|SwaraTutor|Learn$)/ },
-  { key: 'shop', icon: 'shop', tint: '#C2264A', first: ['ShopHome'], has: /^(Shop|HomeServices|WorthIt|CartHere|VibeMarket|OneTap)/ },
+  { key: 'shop', icon: 'shop', tint: '#C2264A', first: ['ShopHome'], has: /^(Shop|HomeServices|Catering|WorthIt|CartHere|VibeMarket|OneTap)/ },
   { key: 'go', icon: 'compass', tint: '#2F6BFF', first: ['TravelHome', 'LiftGo', 'CityMap'], has: /^(Travel(?!Settings)|Lift|CityMap|MistMap|Trip|NearNow|TownAsk|AreaCuts|StreetIssues|TownWall|GlowNearby)/ },
   { key: 'play', icon: 'trophy', tint: '#7A3FE0', first: ['GamesHub', 'GameMaker'], has: /^(Game|KolamMaker|BeatMaker|StoryBook|CapsulePair|MoodDrop|BubbleMoji|Sticker|LoveTrail)/ },
   { key: 'work', icon: 'archive', tint: '#0B6FA8', first: ['Jobs', 'MyWork'], has: /^(Jobs|MyWork|Institutions|SkillPairs|ScriptTogether|CreatorTeam|CrossPost|PostTimes|Scheduled)/ },
