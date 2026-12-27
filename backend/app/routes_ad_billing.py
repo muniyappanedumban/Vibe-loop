@@ -163,7 +163,7 @@ def inv_json(i: AdInvoice, db: Session, full: bool = False) -> dict:
          "igst": i.igst, "tax": i.cgst + i.sgst + i.igst, "taxInvoice": i.tax_invoice, "buyerGstin": i.buyer_gstin, "placeOfSupply": i.place_of_supply,
          "dueAt": i.due_at, "at": i.at, "advertiserId": i.advertiser_id}
     if full:
-        s = gst.settings(db); adv = db.get(A.Advertiser, i.advertiser_id)
+        adv = db.get(A.Advertiser, i.advertiser_id)
         d["seller"] = gst.seller_for(db, f"adinv:{i.advertiser_id}:{i.month}")      # R111: as when the invoice was made
         d["buyer"] = {"name": (adv.legal_name or adv.business_name) if adv else "", "address": adv.address if adv else "", "gstin": i.buyer_gstin}
         d["sac"] = "998365"  # SAC: sale of internet advertising space
