@@ -5,6 +5,7 @@
 //   API_URL=http://127.0.0.1:8000 node scripts/a11y-app.mjs [report.json]
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
+import { signInWeb } from './web-sign-in.mjs';
 import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
@@ -21,15 +22,7 @@ const HUSH = /^(Chat|Chats|Friends|Vibes|Towns|Town|Hush|Call|Group|Channel|Stat
 const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const lock = await lockToLocal(ctx); const pg = await ctx.newPage();
 const byRule = {}; const perScreen = {}; let scanned = 0;
 try {
-  await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
-  await pg.getByRole('textbox').first().fill('@riya.makes'); await pg.getByRole('button', { name: 'Send login code' }).click();
-  await pg.getByText('Demo mode', { exact: false }).first().waitFor({ timeout: 15000 }); await pg.getByRole('button', { name: 'Use', exact: true }).click();
-  await pg.getByRole('button', { name: 'Skip for now' }).click({ timeout: 8000 }).catch(() => {});
-  if (await pg.getByText('Before you start').isVisible({ timeout: 5000 }).catch(() => false)) {
-    for (const box of await pg.getByRole('checkbox').all()) if ((await box.getAttribute('aria-checked')) !== 'true') await box.click();
-    await pg.getByRole('button', { name: 'Accept and continue' }).click();
-  }
-  await pg.getByText('Hub', { exact: true }).first().waitFor({ timeout: 20000 });
+  await signInWeb(pg, base, API);
   for (const s of screens) {
     const space = HUSH.test(s.name) ? 'hush' : 'glow';
     try {

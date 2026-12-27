@@ -5,6 +5,7 @@
 // Writes scripts/../crawl-report.json and prints a summary. Exit 1 if any Glow issue is found.
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
+import { signInWeb } from './web-sign-in.mjs';
 import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,6 +51,7 @@ page.on('response', async r => {
   if (!r.url().startsWith(API) || r.status() < 400) return;
   let body = ''; try { body = (await r.text()).slice(0, 160); } catch {}
   if (r.status() === 403 && /disabled|switched off|not enabled|turned off|feature/i.test(body)) return;   // intended
+  if (r.status() === 401 && /\/taglines\?/.test(r.url())) return;   // asked before the sign-in is back, then the public list is used; signing in again for it used up the codes
   // Business-rule refusals the UI surfaces as a toast (payments not set up by admin, Real Talk needs a purchase): logged as expected.
   if ((r.status() === 409 || r.status() === 403) && /Payments not configured|for people who bought/i.test(body)) { ev.push({ t: 'expected', m: `${r.status()} ${r.request().method()} ${r.url().slice(API.length).split('?')[0]} ${body}` }); return; }
   ev.push({ t: 'http', m: `${r.status()} ${r.request().method()} ${r.url().slice(API.length).split('?')[0]} ${body}` });
@@ -62,14 +64,7 @@ async function signIn(tries = 4) {
 }
 async function signInOnce() {
   await waitApi();
-  await page.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
-  await page.evaluate(api => { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state.apiUrl = api; localStorage.setItem(k, JSON.stringify(s)); }, API);
-  await page.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
-  await page.getByPlaceholder('@riya.makes').fill('@riya.makes');
-  await page.getByRole('button', { name: 'Send login code' }).click();
-  await page.getByText('Demo mode', { exact: false }).waitFor({ timeout: 10000 });
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
-  await page.waitForTimeout(2500);
+  await signInWeb(page, base, API);
 }
 list = onlyReachable(list, s => s.n, s => Q[s.n]);
 await signIn();
@@ -80,14 +75,7 @@ const open = async (s, again = true) => { await waitApi(); ev = []; await page.g
   if (again && ev.some(e => /^401 |ERR_CONNECTION_REFUSED/.test(e.m))) { await signIn(); return open(s, false); } };
 const SKIP = /sign out|log ?out|delete|remove|block|report|discard|unfollow|leave|end call|hang|clear|reset|wipe|deactivate|pay|send money|withdraw|request payout|publish|post it|share now|go live/i;
 const report = [];
-// Static pass: every navigate('X') / route: 'X' in app source must be a registered screen (prod builds swallow the runtime error).
-const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
-const unregTargets = [];
-for (const f of [path.join(root, 'mobile/App.tsx'), ...walk(path.join(root, 'mobile/src')).filter(f => /\.tsx?$/.test(f))]) {
-  const t = fs.readFileSync(f, 'utf8');
-  for (const m of t.matchAll(/(?:navigation|nav|navRef|n)\.(?:navigate|replace|push)\(\s*'([A-Z]\w+)'|route: '(\w+)'|go\('([A-Z]\w+)'/g)) { const n = m[1] ?? m[2] ?? m[3]; if (!REGISTERED.has(n) && n !== 'Admin') unregTargets.push(`${n} in ${path.relative(root, f)}`); }
-}
-console.log(unregTargets.length ? `✗ unregistered navigation targets: ${[...new Set(unregTargets)].join(', ')}` : '✓ all static navigation targets are registered');
+// Whether every name the app goes to is a real screen is checked by mobile/scripts/check-nav.mjs (GitHub runs it).
 for (const s of list) {
   await open(s);
   const text = await visibleText();
@@ -115,7 +103,7 @@ for (const s of list) {
   console.log(`${n ? '✗' : '✓'} [${r.owner}] ${s.n}${r.blank ? ' BLANK' : ''}${r.errors.length ? `\n   open: ${r.errors.map(e => e.m).slice(0, 4).join('\n         ')}` : ''}${r.clicks.map(c => `\n   click "${c.label}": ${c.blankAfter ? 'BLANK ' : ''}${c.errors.slice(0, 2).join(' | ')}`).join('')}`);
 }
 const REPORT = process.env.REPORT ? path.resolve(process.env.REPORT) : path.join(root, 'crawl-report.json');
-fs.writeFileSync(REPORT, JSON.stringify({ unregTargets: [...new Set(unregTargets)], screens: report }, null, 1));
+fs.writeFileSync(REPORT, JSON.stringify({ screens: report }, null, 1));
 const issues = o => report.filter(r => r.owner === o && (r.blank || r.errors.length || r.clicks.length));
 console.log(`\nGlow screens with issues: ${issues('glow').length} · Hush screens with issues: ${issues('hush').length} · report → ${path.relative(root, REPORT)}`);
 await browser.close(); server.close(); process.exit(!lock.check() ? 2 : issues('glow').length ? 1 : 0);

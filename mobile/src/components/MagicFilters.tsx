@@ -41,7 +41,7 @@ export function MagicFilters({ tray, onError, onSwap }: { tray: any; onError: (m
     <View style={{ marginVertical: 8 }}>
       <Text style={[T.small, { marginBottom: 4 }]}>{$t("app.components.MagicFilters.magic_filters_applied_to_your_first_phot", "Magic filters — applied to your first photo")}</Text>
       {list.length > 8 ? <Field placeholder={$t('app.components.MagicFilters.search', 'Search looks')} value={q} onChangeText={setQ} maxLength={30} /> : null}
-      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>{STRENGTH.map(([v, l]) => <Chip key={v} label={$t('app.components.MagicFilters.s' + v * 10, l)} active={str === v} onPress={() => setStr(v)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>{STRENGTH.map(([v, l]) => <Chip key={v} label={$t('app.components.MagicFilters.s' + v * 10, l)} active={str === v} onPress={() => setStr(v)} />)}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {list.filter(m => !q.trim() || m.label.toLowerCase().includes(q.trim().toLowerCase())).map(m => <Pressable key={m.id} disabled={!!busy || tray.locked} onPress={() => apply(m.id)} accessibilityRole="button" accessibilityLabel={`Magic filter ${m.label}`}
           style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: vsp(12), paddingVertical: vsp(7), borderRadius: 999, backgroundColor: C.violetSoft }}><Text style={{ color: C.ink, fontWeight: '600' }}>{busy === m.id ? '…' : m.label}</Text></Pressable>)}

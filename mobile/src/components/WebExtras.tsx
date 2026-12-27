@@ -108,12 +108,16 @@ export function WebExtras() {
     for (const n of fresh.slice(0, 3)) { const x = new N(n.title, { body: n.body, icon: '/loopvib-icon.png', tag: n.id }); x.onclick = () => { (globalThis as any).focus?.(); x.close(); }; }
   }, [notices, noticesOn]);
   const N: any = WEB ? (globalThis as any).Notification : null;
-  const [ask, setAsk] = useState(() => { if (!N || N.permission !== 'default') return false; try { return askAgain(Number((globalThis as any).localStorage?.getItem(NO_KEY)), Date.now()); } catch { return true; } });      // "Not now" is remembered: it came back with every reload
+  const mayAsk = useRef<boolean | null>(null); if (mayAsk.current === null) mayAsk.current = (() => { if (!N || N.permission !== 'default') return false; try { return askAgain(Number((globalThis as any).localStorage?.getItem(NO_KEY)), Date.now()); } catch { return true; } })(); const [ask, setAsk] = useState(false);      // "Not now" is remembered: it came back with every reload
   const notNow = () => { setAsk(false); try { (globalThis as any).localStorage?.setItem(NO_KEY, String(Date.now())); } catch { /* storage off */ } };
   const signedIn = useSession(s => s.mode === 'online' && !!s.activeId); useRoute(s => s.name); const narrow = useWindowDimensions().width < DESK_MIN;      // not on the sign-in page, not over a call or a payment; above the tab bar in a narrow window
   const vault = useVaultForCounts(); const waiting = useChat(s => (WEB ? hushUnread(s.convs, vault) : 0));
   useEffect(() => { if (WEB) (globalThis as any).document.title = tabName(waiting); }, [waiting]);
   useEffect(() => startWebRows(), []);
+  /* one question a day, like the place question and the others (lib/push): two at once lay on top of each other */
+  useEffect(() => { if (!noticesOn || !signedIn || !mayAsk.current) return; let live = true; const P = require('../lib/push') as typeof import('../lib/push');
+    const t = setTimeout(async () => { if (quiet() || await P.askedToday() || !live) return; mayAsk.current = false; await P.markAsked(); if (live) setAsk(true); }, 8000);
+    return () => { live = false; clearTimeout(t); }; }, [noticesOn, signedIn]);
 
   if (!WEB) return null;
   return <>

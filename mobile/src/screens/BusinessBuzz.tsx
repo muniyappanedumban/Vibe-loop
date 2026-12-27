@@ -79,7 +79,7 @@ export function OrgUpdates() {
     <Header title={$t("app.screens.BusinessBuzz.business_updates", "Business updates")} sub={$t("app.screens.BusinessBuzz.shown_to_people_in_your_state", "Shown to people in your state")} />
     {err ? <LoadError msg={err} onRetry={load} /> : <>
       <Card style={{ marginBottom: 10 }}>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>{(['news', 'offer', 'event'] as const).map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>{(['news', 'offer', 'event'] as const).map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
         <Field value={text} onChangeText={setText} placeholder={$t("app.screens.BusinessBuzz.what_s_new_5_500_characters", "What's new? (5–500 characters)")} maxLength={500} multiline />
         <Field value={days} onChangeText={setDays} placeholder={kind === 'news' ? 'Show for days (optional)' : 'Ends in days (1–90)'} keyboardType="number-pad" maxLength={2} />
         {events && kind === 'event' ? <><ToggleRow label={$t(B + 'has_start', 'Say when and where (people can say “I am coming”)')} value={at !== null} onChange={v => setAt(v ? (Math.floor(Date.now() / 1_800_000) + 2) * 1_800_000 : null)} />

@@ -618,7 +618,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
     if not c.group:
         for t in c.members:
             if t != u.id and not quiet and (not is_muted(my_state(c, t)) or priority(db, t, u.id)):
-                body = {"viewonce": "View-once message", "snap": "Sent you a Quick Look", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else notice_words(text))
+                body = {"viewonce": "View-once message", "snap": "Sent you a Quick Look", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else "Sent a card" if not text and (m.ref or {}).get("type") == "thing" else notice_words(text))
                 if enc: body = "New message"  # E2EE: never put content in notices / pushes
                 elif isinstance(m.meta, dict) and m.meta.get("fx") in _HIDE_FX: body = "Hidden message"      # chatSendFx hide group: hidden until opened, so never in a notice
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
@@ -1301,7 +1301,7 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
         kind, ref = "post", ref_to_share(db, u, b.id)
     elif b.type == "thing":   # a booking, order, ride, ticket, event or offer of my own (chatThings, OFF)
         from .chat_things import ref_to_share as thing
-        kind, ref = "post", thing(db, u, b.id)
+        kind, ref = "post", thing(db, u, b.id, c)
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only

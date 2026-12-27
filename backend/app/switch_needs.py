@@ -11,6 +11,14 @@ ALSO: dict[str, tuple[str, ...]] = {
                      "sitesDomains", "sitesSeo", "sitesAnalytics", "sitesForms"), ("sites",)),
     "abuseRadar": ("zoneHeat",), "entRji": ("rji",), "farmerMap": ("businessList",), "linkStats": ("shortLinks",),
     "matchRooms": ("matchVibes",), "partnerReviews": ("priceCompare",), "shopLiveMap": ("shopDrivers",),
+    # doors that only save
+    **dict.fromkeys(("adCreditGift", "adHealth", "footfallAds"), ("adsManager",)),
+    **dict.fromkeys(("festivalMaker", "makerRaji", "rajiPriceWatch", "rajiScript", "rajiSiteWords"), ("rji", "rjiChat")),
+    **dict.fromkeys(("rajiGifts", "rajiReelCart"), ("shop",)),
+    "autoEdits": ("videoTimeline",), "billReader": ("rji", "rjiVision"), "bizKhataNudge": ("shopKhata",), "creatorRooms": ("creatorTeams",),
+    "driverCash": ("shop", "shopDrivers"), "groupStage": ("groupCallRooms",), "maskedContact": ("leadForms",), "placeClaimSms": ("businessList",),
+    "sfCustomTemplates": ("smartFilters",), "shopHoods": ("townBoard",), "siteReport": ("publicSite.discover",), "splitBill": ("chatUpi",),
+    "townIdentity": ("hoodFind",),
 }
 
 for _k, _more in ALSO.items():

@@ -79,3 +79,28 @@ def test_a_parcel_says_only_the_way_and_the_state(client, two, monkeypatch):
     with SessionLocal() as db: x = db.get(M.KV, (P.NS, "u1:pcct1")); x.value = {**x.value, "state": "got"}; db.commit()
     assert ref(client, b, cid, m["id"])["state"] == "got"      # the card follows to the end
     flags(monkeypatch, "shopParcels", on=False); assert ref(client, b, cid, m["id"])["gone"]
+
+
+def test_a_visit_at_home_names_no_helper_and_a_door_only_where_one_may_go(client, two, monkeypatch):
+    a, b, cid, k = two; m = send(client, a, cid, f"booking:{k}").json(); assert ref(client, b, cid, m["id"])["store"] == ID
+    with SessionLocal() as db: db.get(S.ShopStore, ID).state = "closed"; db.commit()
+    try: assert ref(client, b, cid, m["id"])["store"] is None      # the store closed: the card stays, its door goes
+    finally:
+        with SessionLocal() as db: db.get(S.ShopStore, ID).state = "open"; x = db.get(S.ShopBooking, k); x.data = {**(x.data or {}), "home": {"kind": "home_cook", "pin": "636001"}}; db.commit()
+    r = ref(client, b, cid, m["id"]); assert r["store"] is None and "home" not in r and "Hill" not in str(r) and "636001" not in str(r); assert ref(client, a, cid, m["id"])["home"] is True
+
+
+def test_the_notice_the_group_and_one_who_left(client, two, monkeypatch):
+    a, b, cid, k = two; say = lambda: client.get("/notices", headers=b).text
+    m = send(client, a, cid, f"booking:{k}").json(); t = say(); assert "Sent a card" in t and "Hill View" not in t
+    g = client.post("/conv", headers=a, json={"members": ["u2", "u3"], "group": True, "title": "Three"}); assert g.status_code == 200, g.text
+    g = g.json()["id"]; n = send(client, a, g, f"booking:{k}").json(); r = ref(client, u(client, 3), g, n["id"]); assert r["state"] and not {"id", "mine"} & set(r)
+    with SessionLocal() as db: c = db.get(M.Conv, g); c.state = {**c.state, "_g": {**(c.state.get("_g") or {}), "sealedAt": 1}}; db.commit()
+    assert send(client, a, g, f"booking:{k}").status_code == 409      # a sealed group
+    with SessionLocal() as db: db.get(S.ShopBooking, k).user_id = "u3"; db.commit()
+    try: assert ref(client, b, cid, m["id"])["gone"]      # it isn't the sender's any more
+    finally:
+        with SessionLocal() as db: db.get(S.ShopBooking, k).user_id = "u1"; db.get(M.User, "u1").suspended = True; db.commit()
+    try: assert ref(client, b, cid, m["id"])["gone"]
+    finally:
+        with SessionLocal() as db: db.get(M.User, "u1").suspended = False; db.commit()

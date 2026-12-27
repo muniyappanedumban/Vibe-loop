@@ -12,6 +12,11 @@ export function worthOffering(d: LocalDraft | null | undefined, now: number): d 
   return !!(String(b.text ?? '').trim() || String(b.pollQ ?? '').trim() || (d.media ?? []).length);
 }
 
+/** "Continue" goes on with the same saved draft, not a second copy of it. Only when that draft wasn't changed anywhere else after this copy was
+ *  written (a minute for clocks that differ and for our own last save); otherwise a new draft, so neither is lost. Pure. */
+export const sameDraft = <D extends { id: string; device: string; updatedAt: number }>(d: LocalDraft, saved: D[], device: string): D | null =>
+  saved.find(x => x.id === d.draftId && x.device === device && x.updatedAt <= d.at + 60_000) ?? null;
+
 
 // ---- UX gap 16 (features.formResume, OFF): long set-up forms (store, business) keep what was typed on this phone ----
 /** One copy per ACCOUNT and form, like the composer's. Pure. */

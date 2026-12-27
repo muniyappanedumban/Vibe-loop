@@ -960,7 +960,7 @@
   },
   "bizApi": {
     "name": "Business Messaging API",
-    "line": "Checked businesses get keys so their own systems can message customers who said yes or wrote first. Keys are shown once."
+    "line": "Checked businesses get keys so their systems can message customers who said yes. Making a key also needs the Ads Manager."
   },
   "bizApiTemplates": {
     "name": "Business message templates",
@@ -1557,7 +1557,7 @@
   },
   "glowBusiness": {
     "name": "Glow business settings",
-    "line": "A business gets its own public-side settings, such as who can see its page and whether it takes enquiries."
+    "line": "A business gets its own public-side settings, such as who can see its page. Setting them also needs the Ads Manager."
   },
   "glowProfileTabs": {
     "name": "Saved and Liked tabs",
@@ -4434,7 +4434,7 @@
   },
   "hoodSponsor": {
     "name": "A community with a sponsor",
-    "line": "A checked business asks, the community's owner says yes, then the team. Nothing is paid here."
+    "line": "A checked business asks, the community's owner says yes, then the team. Nothing is paid here. Asking also needs the Ads Manager."
   },
   "quickHide": {
     "name": "Hide at once",
@@ -4630,7 +4630,7 @@
   },
   "memberGifts": {
     "name": "Give a membership",
-    "line": "People can give a creator's membership to somebody who follows them and takes presents."
+    "line": "People can give a creator's membership to somebody who follows them and takes presents. Giving also needs Earn."
   },
   "incomePage": {
     "name": "One income page",
@@ -4838,7 +4838,7 @@
   },
   "leadPlus": {
     "name": "Leads: team, welcome, quality",
-    "line": "New leads go to the team in turn, consenting people get a Hush welcome, and lead downloads are limited and logged."
+    "line": "New leads go to the team in turn and may get a Hush welcome; lead downloads are limited and logged. It also needs Lead forms."
   },
   "adHealth": {
     "name": "Ad health score",
@@ -4982,7 +4982,7 @@
   },
   "mkLanding": {
     "name": "Ads: simple landing page",
-    "line": "A campaign gets a simple page with a lead form, marked Sponsored."
+    "line": "A campaign gets a simple page with a lead form, marked Sponsored. Making it also needs the Ads Manager."
   },
   "mkRetention": {
     "name": "Ads: returning buyers",
@@ -5174,7 +5174,7 @@
   },
   "rajiPayHelp": {
     "name": "RAJI: help with payments",
-    "line": "RAJI reads your order and, after you say yes, cancels, sends your UPI reference or reports a problem. It never pays."
+    "line": "RAJI reads your order and, after your yes, cancels or reports a problem. It never pays. Its help list also needs Payment help centre."
   },
   "rajiOwnComputer": {
     "name": "RAJI: its own computer",

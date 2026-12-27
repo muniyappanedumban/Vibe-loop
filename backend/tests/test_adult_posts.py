@@ -63,7 +63,7 @@ def test_admin_chooses_kinds_and_age(client, riya, admin, post):
 
 def test_section_age(client, riya, admin):
     from app import section_age as SA
-    assert SA.section_of("/conv/x") == "hush" and SA.section_of("/blinks") == "blink" and SA.section_of("/search/v2") == "drift" and SA.section_of("/posts/1") == "glow"
+    assert SA.section_of("/conv/x") == "hush" and SA.section_of("/blinks") == SA.section_of("/sparks/s1") == "blink" and SA.section_of("/search/v2") == "drift" and SA.section_of("/posts/1") == "glow"
     assert SA.section_of("/conversion") is None and SA.section_of("/me") is None
     assert client.put("/admin/config/base", headers=admin, json={"features": {"sectionAge": True}, "safety": {"minAgeBlink": 21}}).status_code == 200
     SA._cache["at"] = 0.0
@@ -75,6 +75,9 @@ def test_section_age(client, riya, admin):
             assert SA.too_young(db, u, "blink") == (None if old >= 21 else 21)
             assert SA.too_young(db, u, "hush") is None
             assert SA.too_young(db, None, "blink") is None
+            kept = u.profile; u.profile = {k: v for k, v in kept.items() if k != "birthDate"}      # no known age: every section says its age, before anything is made
+            assert SA.closed(db, u, {"sectionAge": True})["blink"] == 21 and SA.closed(db, u, {}) == {} and SA.closed(db, None, {"sectionAge": True}) == {}
+            db.rollback()
     finally:
         assert client.put("/admin/config/base", headers=admin, json={"features": {"sectionAge": False}, "safety": {"minAgeBlink": 18}}).status_code == 200
         SA._cache["at"] = 0.0

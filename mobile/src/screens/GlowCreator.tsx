@@ -77,7 +77,7 @@ export function ContactNote({ route }: any) {
     {!on ? <Off /> : !d ? <LoadState loading={!bad && !!uid} err={bad} onRetry={load} /> : <Card>
       <Field value={d.nick} onChangeText={nick => setD({ ...d, nick })} placeholder={$t("app.screens.GlowCreator.nickname", "Nickname")} maxLength={40} />
       <Field value={d.note} onChangeText={note => setD({ ...d, note })} placeholder={$t("app.screens.GlowCreator.note", "Note")} maxLength={500} multiline />
-      <View style={{ flexDirection: 'row', marginVertical: S.sm }}>{COLORS.map(c => <Chip key={c} label={c === d.color ? '*' : ' '} color={c} active={c === d.color} onPress={() => setD({ ...d, color: c === d.color ? null : c })} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: S.sm }}>{COLORS.map(c => <Chip key={c} label={c === d.color ? '*' : ' '} color={c} active={c === d.color} onPress={() => setD({ ...d, color: c === d.color ? null : c })} />)}</View>
       <Btn title={$t("app.screens.GlowCreator.save", "Save")} onPress={save} />
       {msg ? <Text style={T.small}>{msg}</Text> : null}
     </Card>}</Screen>;

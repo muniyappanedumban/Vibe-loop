@@ -4,13 +4,14 @@
 import { plainState } from '../lib/plainState';
 import { DayField } from '../components/DayField';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Image, Share, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/UI';
 import { call } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
 import { t as $t, useSwitch } from '../lib/config';
 import { clockTime, dateTime } from '../lib/locale';
 import { pickMedia, uploadPicked } from '../lib/media';
+import { mediaUri } from '../lib/mediaUri';
 import { parseWhen, showIsoDate } from '../lib/whenField';
 import { S, T } from '../theme/tokens';
 import { shop } from './api';
@@ -194,6 +195,7 @@ export function LiftOrderMore({ order, show, reload }: { order: Order; show: Sho
     {order.state !== 'riding' && (bag || pet || spot) ? <Card style={gap}><Head t={$t(K + 'for_driver', 'For the driver')} />
       {bag ? <View style={[wrap, gap]}><Text style={T.small}>{$t(K + 'bag', 'Bag')}</Text>{(['S', 'M', 'L'] as const).map(b => <Chip key={b} label={b} active={n.bag === b} onPress={() => note({ bag: b })} />)}</View> : null}
       {pet ? <View style={[wrap, gap]}><Chip icon="heart" label={$t(K + 'pet', 'A pet comes with me')} active={!!n.pet} onPress={() => note({ pet: !n.pet })} /></View> : null}
+      {spot && n.spot ? <Image source={{ uri: mediaUri(n.spot) ?? n.spot }} accessibilityLabel={$t(K + 'spot', 'Photo of the pick-up spot')} style={{ width: 96, height: 72, borderRadius: 12, marginTop: S.sm }} /> : null}
       {spot ? <Btn small kind="ghost" icon="camera" style={gap} title={n.spot ? $t(K + 'spot_again', 'Change the pick-up photo') : $t(K + 'spot', 'Photo of the pick-up spot')} disabled={busy} onPress={() => run(async () => { const p = await pickMedia('camera', 'images'); if (!p) return; const up = await uploadPicked(p); await call('POST', `${u}/notes`, { spot: up.url }); reload(); }, done)} /> : null}
     </Card> : null}
   </>;

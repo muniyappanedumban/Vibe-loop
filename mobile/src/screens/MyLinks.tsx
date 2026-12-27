@@ -27,7 +27,7 @@ export function MyLinks({ navigation }: any) {
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.md, gap: S.sm }}>
       {styleOn ? <Card>
         <Text style={T.h3}>{$t('app.screens.MyLinks.look', 'How link cards look')}</Text>
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: S.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>
           {([['big', $t('app.screens.MyLinks.big', 'Big')], ['small', $t('app.screens.MyLinks.small', 'Small')], ['text', $t('app.screens.MyLinks.text', 'Text only')]] as const).map(([k, n]) =>
             <Btn key={k} small kind={style === k ? undefined : 'ghost'} title={n} onPress={() => act(() => call('PUT', '/me/link-card', { style: k }), $t('app.screens.MyLinks.saved', 'Saved'))} />)}
         </View>

@@ -88,4 +88,5 @@ def test_what_the_builders_show_is_true_and_marks_nothing(client, admin):
                     if not {k, k.removeprefix("addons.").split(".")[-1] if k.startswith("addons.") else k} & w: bad.append(f"{f.name}: {t} does not name {k}")
     assert not bad, "\n".join(bad[:40])
     k = next(iter(seen)); assert got[k]["built"] and got[k]["mark"] == "pending" and got[k]["state"] != "ready"
+    assert not [w for w in (x.get("built") or "" for x in got.values()) if "test_" in w or ".test." in w]      # said in words, no file names
     assert "What the builders can show" in client.get("/admin/launch/report.csv", headers=admin).text

@@ -363,7 +363,10 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
   const sky = useSkyline('hush');   // R190 full rebuild: under Skyline the rows sit in one rounded card, split by hairlines
   const other = c.members[0]; const look = chatRowLook(partOf('chats'), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const lc = useFeature('lookCompact');      // 19 Dec compact look: 60 px rows, 44 px faces (lookCompact OFF = today)
   const loop = loopWorn() && !!sky, av = loop ? LOOP_ROW.face : lc ? 44 : look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
-  const fresh = !!(c.unread || marked);
+  const fresh = !!(c.unread || marked), hushed = !!c.last && isHideFx(c.last.effect) && c.last.from !== 'me';
+  const lastSays = !c.last ? '' : parseToken(c.last.text || '') ? 'Sent a card' : /^\[\[(v|b|s):/.test(c.last.text || '') ? 'Sent a sticker' : lastLine(c.last, here, $t, CANT_OPEN);
+  // read out: the name, how many are unread, the last words (never those of a locked chat or a hidden message) and when. Before, only the name was read
+  const said = [c.title, fresh && `${$t('app.chat.screens.Chats.smart_unread', 'Unread')} ${c.unread || ''}`.trim(), c.locked ? 'Locked chat' : c.request ? 'Message request' : hushed ? '' : lastSays, c.last && when(c.last.at)].filter(Boolean).join(', ');
   const body = (<>
       {picked !== undefined ? <Mo motionKey="hush.r72_hush_chats_multi_select_check_in" trigger={picked}><View accessible accessibilityLabel={picked ? 'Selected' : 'Not selected'} style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: picked ? CC.teal : CC.line, backgroundColor: picked ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{picked ? <ChatIcon name="check" size={14} color={inkOn(CC.teal)} /> : null}</View></Mo> : null}
       {c.group && loop ? <View style={{ width: av, height: av, borderRadius: LOOP_ROW.group, overflow: 'hidden' }}><LoopPrint who={c.id} cols={3} rows={3} /></View> : c.group ? <LinearGradient colors={AQUA as any} style={{ width: av, height: av, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={av} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}
@@ -373,7 +376,7 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
           {c.pinned ? <Fx on={moPin} kind="pop" changesOnly trigger={c.pinned}><ChatIcon name="pin" size={13} color={CC.teal} /></Fx> : null}{c.locked ? <ChatIcon name="lock" size={13} color={CC.ink} /> : null}{c.muted ? <Ev motionKey="hush.r72_hush_chats_muted_icon_settle" kind="rise" trigger={c.muted}><Fx on={moMute} kind="pop" changesOnly trigger={c.muted}><ChatIcon name="mute" size={13} color={CC.inkSoft} /></Fx></Ev> : null}<Mo motionKey="hush.r72_hush_messages_disappearing_timer_icon" trigger={c.fadeSec ?? 0}>{c.fadeSec ? <ChatIcon name="fade" size={13} color={CC.aqua} /> : null}</Mo>
         </View>
         {draft ? <Mo motionKey="hush.r72_hush_chats_draft_label_fade"><Text style={[ct.tiny, { color: CC.coral }]}>{$t("app.chat.screens.Chats.draft", "Draft")}</Text></Mo> : null}
-        <Text style={[ct.small, loop && { fontSize: vfs(LOOP_ROW.last) }, loop && fresh && { color: CC.ink, fontWeight: '600' }]} numberOfLines={loop ? 1 : look?.lines ?? 1}>{c.locked ? 'Locked chat' : c.request ? 'Message request · tap to review' : c.last ? <>{c.last.from === 'me' && c.last.kind !== 'system' ? 'You: ' : ''}<MoodLine s={parseToken(c.last.text || '') ? 'Sent a card' : /^\[\[(v|b|s):/.test(c.last.text || '') ? 'Sent a sticker' : lastLine(c.last, here, $t, CANT_OPEN)} hushed={isHideFx(c.last.effect) && c.last.from !== 'me'} size={16} /></> : 'Say hi'}</Text>
+        <Text style={[ct.small, loop && { fontSize: vfs(LOOP_ROW.last) }, loop && fresh && { color: CC.ink, fontWeight: '600' }]} numberOfLines={loop ? 1 : look?.lines ?? 1}>{c.locked ? 'Locked chat' : c.request ? 'Message request · tap to review' : c.last ? <>{c.last.from === 'me' && c.last.kind !== 'system' ? 'You: ' : ''}<MoodLine s={lastSays} hushed={hushed} size={16} /></> : 'Say hi'}</Text>
       </View>
       <View style={[{ alignItems: 'flex-end', gap: S.xs }, look?.side]}>
         <Text style={[ct.small, { fontSize: vfs(loop ? LOOP_ROW.at : 11) }]}>{c.last ? when(c.last.at) : ''}</Text>
@@ -381,7 +384,7 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
       </View>
     </>);
   return (
-    <MoodRow><Ev motionKey="hush.r72_hush_chats_chat_moved_to_top" kind="slide" trigger={c.last?.at}>{sky ? <PressScale accessibilityRole="button" accessibilityLabel={c.title} onPress={onPress} onLongPress={onLong} delayLongPress={450} dim={moDim} scaleTo={0.99} accessibilityHint={picked !== undefined ? (picked ? $t('app.chat.screens.Chats.selected_tap_to_unselect', 'Selected. Tap to unselect') : $t('app.chat.screens.Chats.tap_to_select', 'Tap to select')) : onLong ? 'Hold for more choices' : undefined}
+    <MoodRow><Ev motionKey="hush.r72_hush_chats_chat_moved_to_top" kind="slide" trigger={c.last?.at}>{sky ? <PressScale accessibilityRole="button" accessibilityLabel={said} onPress={onPress} onLongPress={onLong} delayLongPress={450} dim={moDim} scaleTo={0.99} accessibilityHint={picked !== undefined ? (picked ? $t('app.chat.screens.Chats.selected_tap_to_unselect', 'Selected. Tap to unselect') : $t('app.chat.screens.Chats.tap_to_select', 'Tap to select')) : onLong ? 'Hold for more choices' : undefined}
       style={{ flexDirection: 'row', alignItems: 'center', gap: loop ? LOOP_ROW.gap : lc ? LOOK.rowGap + 4 : sky.space.md, minHeight: loop ? LOOP_ROW.minHeight : lc ? LOOK.listRow + 4 : 64, paddingVertical: loop || lc ? vsp(LOOK.rowGap) : sky.space.md, borderTopWidth: first || loop ? 0 : StyleSheet.hairlineWidth, borderTopColor: sky.c.line }}>{body}</PressScale> : <CCard onPress={onPress} onLongPress={onLong} dim={moDim} hint={picked !== undefined ? (picked ? $t('app.chat.screens.Chats.selected_tap_to_unselect', 'Selected. Tap to unselect') : $t('app.chat.screens.Chats.tap_to_select', 'Tap to select')) : onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: vsp(10), flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>{body}</CCard>}</Ev></MoodRow>
   );
 }
@@ -1239,7 +1242,8 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
         <CChip icon="bell" label={$t("app.chat.screens.Chats.mark_unread", "Mark unread")} onPress={() => { useChatPrefs.getState().toggleUnread(c.id, true); show($t('app.chat.screens.Chats.marked_unread', 'Marked unread')); }} />
       </View>
       </CollapsibleSection>
-      {safetyOn && hasSafety(c) ? <CollapsibleSection hush screen="ChatInfo" id="safety" index={4} title={$t("app.chat.ChatSafety.title", "Safety")}><ChatSafety c={c} show={show} /></CollapsibleSection> : null}
+      {safetyOn && hasSafety(c) ? <CollapsibleSection hush screen="ChatInfo" id="safety" index={4} title={$t("app.chat.ChatSafety.title", "Safety")}><ChatSafety c={c} show={show} /></CollapsibleSection>
+        : !c.group && !c.self && !c.request && c.members[0]?.id ? <CRow icon="shield" title={$t("app.chat.ChatSafety.report_or_block", "Report or block")} onPress={() => { onDone(); nav.navigate('SpeakUp', { target: { type: 'user', id: c.members[0].id } }); }} /> : null}{/* without the section there is still a way */}
       <CBtn small kind="ghost" title={$t("app.chat.screens.Chats.done", "Done")} onPress={onDone} />
     </CCard>
   );

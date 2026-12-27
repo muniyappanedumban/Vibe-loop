@@ -135,7 +135,8 @@ def check_json(db: Session, c: B17SilentCheck, u: M.User) -> dict:
 @router.get("/addons/b17/silent")
 def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     called = db.scalar(select(B17SilentCheck.id).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - DAY, cast(B17SilentCheck.alerted, String).contains(u.id)).limit(1))
-    if not called: need(db, u, F_SC, "Silent Check")      # whoever was called for help finds the call, also with the module off
+    mine = db.scalar(select(B17SilentCheck.id).where(B17SilentCheck.target_id == u.id, or_(B17SilentCheck.answer.is_(None) & (B17SilentCheck.at >= now_ms() - DAY), (B17SilentCheck.answer == "need_help") & (B17SilentCheck.answered_at >= now_ms() - DAY))).limit(1))
+    if not called and not mine: need(db, u, F_SC, "Silent Check")      # whoever was called for help finds the call, whoever was asked can answer, and whoever asked for help sees how it stands: also with the module off
     since = now_ms() - 30 * DAY
     incoming = db.scalars(select(B17SilentCheck).where(B17SilentCheck.target_id == u.id, B17SilentCheck.asker_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
     sent = db.scalars(select(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.target_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
@@ -193,6 +194,21 @@ def silent_reply(chk: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
         P._submit(deadletter.now, letters)      # at once; whatever happens to this process, the loop finishes it
         later_aside(db, held)
     if asker_ok and b.answer != "need_help" and first: push(asker, title, body, "SilentCheck")      # after the commit: whoever opens it finds it
+    return check_json(db, c, u)
+
+@router.post("/addons/b17/silent/{chk}/end")
+def silent_end(chk: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """"I'm fine now", also after a wrong tap. Always possible; what is still on its way to a helper isn't sent any more (safe_arrival.still_true). As SafeCircle's end."""
+    from ..loop_sessions import hidden_from
+    from ..push import queue
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # as the reply: first the person, then the check
+    c = db.get(B17SilentCheck, chk, with_for_update=True, populate_existing=True)
+    if not c or c.target_id != u.id or c.asker_id == u.id: raise HTTPException(404, "Check not found")
+    first = c.answer == "need_help"; gone = hidden_from(db, u, c.alerted or []); to = [i for i in c.alerted or [] if i not in gone]
+    if first: c.answer = "ok"; c.note = ""
+    db.commit()
+    if first:
+        for i in to: queue(i, "addon", f"{u.name[:60]} ended their call for help", "Call them if you're unsure", {"route": "SilentCheck", "params": {}, "must": True})
     return check_json(db, c, u)
 
 @router.delete("/addons/b17/silent/{chk}")
