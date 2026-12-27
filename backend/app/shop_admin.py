@@ -44,7 +44,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopFood": ("Home food", "Home cooks and cloud kitchens sell food.", "Ways to deliver"),
     "shopParcels": ("Parcels", "People send a parcel with a delivery person.", "Ways to deliver"),
     "shopPrint": ("Printing and Xerox", "People send a file and collect the pages. The file is deleted after that.", "Ways to deliver"),
-    "shopRide": ("NXA Ride", "A button that opens the NXA Ride app.", "Ways to deliver"),
+    "shopRide": ("NXA Ride", "Nothing is behind it yet: Nxa Ride opens from the page of our own apps.", "Ways to deliver"),
     "shopOnLoopvib": ("Order on LoopVib", "Buyers pay and follow the order here.", "Who takes the order"),
     "shopLinks": ("Order on the store's own website or app", "We open the store's page. The store takes the money and delivers.", "Who takes the order"),
     "shopToStore": ("Order straight from the store", "The order goes to the store in a chat. The store takes the money.", "Who takes the order"),
