@@ -61,7 +61,8 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"rajiScreenShot",      # the screenshot just taken is offered to RAJI on the phone only, nothing read until Ask (vibeloop3, 28 Dec)
+FINE = {"cateringStaff",       # serving staff a caterer adds to a quote, a price line, no safety part (vibeloop5, 28 Dec)
+        "rajiScreenShot",      # the screenshot just taken is offered to RAJI on the phone only, nothing read until Ask (vibeloop3, 28 Dec)
         "areaScreens",      # looks only (26 Dec): rings, cards and pictures on the area pages; off, the same pages stand as before, with every help button
         "shopStaffRoles", "bookingReports", "zoneParents", "staffFormFields",      # work of our staff (27 Dec): ready roles, more reports, zones above zones, own questions on forms; none protects a person
         "adsReportPdf",      # the report of a campaign as a PDF (page 99, 26 Dec): numbers of ads, no safety report
