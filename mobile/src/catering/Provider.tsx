@@ -8,14 +8,16 @@ import { t as $t } from '../lib/config';
 import { inr } from '../lib/locale';
 import { mediaUri } from '../lib/mediaUri';
 import { bold, useLoad, wrap } from '../screens/shop/bits';
-import { api, Head, K, LicenceBadges, Stars, useCateringOn, useRun, WebsiteButtons } from './kit';
-import { ASPECTS, aspectWord, groupWord, kindWord, perWord, roleWord, showsItems, typeWord, vegWord, type Kind, type Menu, type Provider } from './rules';
+import { api, Head, K, LicenceBadges, Stars, useCateringOn, useRun, WebsiteButtons, when } from './kit';
+import { ASPECTS, aspectWord, menuFrom, groupWord, kindWord, perWord, roleWord, showsItems, typeWord, vegWord, type Kind, type Menu, type Provider } from './rules';
 
 export function MenuCard({ m, chosen, onPick }: { m: Menu; chosen?: boolean; onPick?: () => void }) {
-  return <Card style={{ marginTop: S.sm }} onPress={onPick}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={bold()}>{m.name}</Text><Text style={bold()}>{$t(K + 'per_guest_p', '{p} a guest').replace('{p}', inr(m.perGuest))}</Text></View>
-    <Text style={T.small}>{vegWord(m.veg, $t)}{m.items.length ? ' · ' + m.items.join(', ') : ''}</Text>
+  const from = menuFrom(m);
+  return <Card style={{ marginTop: S.sm }} onPress={onPick}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={bold()}>{m.name}</Text><Text style={bold()}>{from != null ? $t(K + 'from_per_guest', 'from {p} a guest').replace('{p}', inr(from)) : $t(K + 'quote_only', 'Price on quote')}</Text></View>
+    <Text style={T.small}>{vegWord(m.kind, $t)}{m.perGuest?.veg != null && m.perGuest?.nonveg != null ? ` · ${$t(K + 'veg', 'Veg')} ${inr(m.perGuest.veg)} · ${$t(K + 'nonveg', 'Non-veg')} ${inr(m.perGuest.nonveg)}` : ''}{m.items.length ? ' · ' + m.items.join(', ') : ''}</Text>
+    {m.about ? <Text style={T.small}>{m.about}</Text> : null}
     {m.includes?.length ? <Text style={T.small}>{$t(K + 'includes', 'Includes')}: {m.includes.join(', ')}</Text> : null}
-    {m.slabs?.length ? <Text style={T.tiny}>{m.slabs.map(s => `${s.from}${s.to ? '–' + s.to : '+'}: ${inr(s.perGuest)}`).join(' · ')}</Text> : null}
+    {m.slabs?.length ? <Text style={T.tiny}>{m.slabs.map(s => `${s.from}${s.to ? '–' + s.to : '+'}: ${[s.veg != null ? inr(s.veg) : '', s.nonveg != null ? inr(s.nonveg) : ''].filter(Boolean).join(' / ')}`).join(' · ')}</Text> : null}
     {chosen ? <Tag label={$t(K + 'chosen', 'Chosen')} /> : null}</Card>;
 }
 
@@ -51,11 +53,12 @@ export function CateringProvider({ navigation, route }: any) {
           {items.length ? <><Head>{$t(K + 'extras', 'Extras')}</Head>{items.map(i => <Row key={i.id} icon="gift" title={i.name} sub={`${groupWord(i.group, $t)} · ${inr(i.amount)} ${perWord(i.per, $t)}`} />)}</> : null}</>}</> : null}
     {tab === 'team' ? (d.team.length ? d.team.map((m, i) => <Card key={i} style={{ marginTop: S.sm }}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Avatar name={m.name} uri={m.photo ? mediaUri(m.photo) : null} size={48} /><View style={{ flex: 1 }}><Text style={bold()}>{m.name}</Text>
       <Text style={T.small}>{[roleWord(m.role, $t), m.experience, m.languages.join(', ')].filter(Boolean).join(' · ')}</Text>{m.skills.length ? <Text style={T.small}>{m.skills.join(', ')}</Text> : null}</View></View></Card>) : <LoadState empty={$t(K + 'no_team', 'No team listed yet.')} />) : null}
-    {tab === 'photos' ? <>{d.gallery.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>{d.gallery.map((g, i) => <View key={i}><Image source={{ uri: mediaUri(g.url) ?? g.url }} style={{ width: 160, height: 120, borderRadius: 12, backgroundColor: C.line }} accessibilityLabel={g.kind} /><Text style={T.tiny}>{g.kind}</Text></View>)}</ScrollView> : null}
-      {d.portfolio.length ? <><Head>{$t(K + 'past_events', 'Past events')}</Head>{d.portfolio.map((e, i) => <Row key={i} icon="star" title={e.event} sub={$t(K + 'past_line', '{n} guests · {d}').replace('{n}', String(e.guests)).replace('{d}', e.day)} />)}</> : null}
+    {tab === 'photos' ? <>{d.gallery.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>{d.gallery.map((g, i) => <View key={i}><Image source={{ uri: mediaUri(g.url) ?? g.url }} style={{ width: 160, height: 120, borderRadius: 12, backgroundColor: C.line }} accessibilityLabel={g.kind} /><Text style={T.tiny}>{g.caption || g.kind}</Text></View>)}</ScrollView> : null}
+      {d.portfolio.length ? <><Head>{$t(K + 'past_events', 'Past events')}</Head>{d.portfolio.map((e, i) => <Row key={i} icon="star" title={e.event} sub={$t(K + 'past_line', '{n} guests · {d}').replace('{n}', String(e.guests)).replace('{d}', when(e.day))} />)}</> : null}
       {!d.gallery.length && !d.portfolio.length ? <LoadState empty={$t(K + 'no_photos', 'No photos yet.')} /> : null}</> : null}
     {tab === 'reviews' ? (d.reviews.count ? <Card style={{ marginTop: S.sm }}><Stars big n={d.reviews.stars ?? 0} after={` · ${$t(K + 'n_reviews', '{n} reviews').replace('{n}', String(d.reviews.count))}`} />
       {ASPECTS.filter(a => d.reviews.aspects?.[a] != null).map(a => <View key={a} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}><Text style={T.small}>{aspectWord(a, $t)}</Text><Stars n={d.reviews.aspects[a]} /></View>)}
+      {(d.reviews.recent ?? []).map((r, i) => <View key={i} style={{ marginTop: S.sm, borderTopWidth: 1, borderTopColor: C.line, paddingTop: S.sm }}><View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}>{r.stars?.overall != null ? <Stars n={r.stars.overall} /> : null}<Text style={T.tiny}>{when(r.at)}</Text></View>{r.text ? <Text style={T.body}>{r.text}</Text> : null}{r.reply ? <Text style={T.small}>{$t(K + 'reply_label', 'Provider')}: {r.reply}</Text> : null}</View>)}
       <Text style={T.tiny}>{$t(K + 'reviews_real', 'Only people whose event was completed can write a review.')}</Text></Card> : <LoadState empty={$t(K + 'no_reviews', 'No reviews yet.')} />) : null}
     {tab === 'policy' ? <Card style={{ marginTop: S.sm }}><Text style={bold()}>{$t(K + 'cancel_policy', 'Cancellation')}</Text><Text style={T.body}>{d.policy.cancel || '—'}</Text><Text style={[bold(), { marginTop: S.sm }]}>{$t(K + 'terms', 'Terms')}</Text><Text style={T.body}>{d.policy.terms || '—'}</Text></Card> : null}
     <LicenceBadges notice={d.notice} footer />

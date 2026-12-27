@@ -7,10 +7,10 @@ import { Icon } from '../components/Icon';
 import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { inr } from '../lib/locale';
+import { dateTime, inr } from '../lib/locale';
 import { mediaUri } from '../lib/mediaUri';
 import { bold, failed } from '../screens/shop/bits';
-import { ASPECTS, aspectWord, kindWord, linesFor, lineWord, stars, toWord, typeWord, type Card as PCard, type Licence, type Line as PLine, type Need, type Price, type Setup, type Start, type View as BView } from './rules';
+import { ASPECTS, aspectWord, kindWord, linesFor, lineWord, stars, toWord, typeWord, type Card as PCard, type Licence, type Line as PLine, type Need, type Price, type Setup, type SetupWrap, type Start, type View as BView } from './rules';
 
 export const K = 'app.catering.';
 const e = encodeURIComponent;
@@ -20,7 +20,8 @@ export const api = {
   provider: (sid: string) => call<any>('GET', `/catering/providers/${e(sid)}`),
   days: (sid: string, month: string) => call<{ days: { day: string; free: boolean; why?: string }[]; earliest: string | null }>('GET', `/catering/providers/${e(sid)}/days?month=${e(month)}`),
   price: (sid: string, need: Need) => call<Price>('POST', `/catering/providers/${e(sid)}/price`, need),
-  book: (sid: string, need: Need, quote: boolean, note: string) => call<BView>('POST', `/catering/providers/${e(sid)}/book`, { ...need, quote, note }),
+  /** key: one random word per wizard, so a repeated tap never books twice; total: the price the customer saw, which the server checks. */
+  book: (sid: string, need: Need, quote: boolean, note: string, key: string, total: number) => call<BView>('POST', `/catering/providers/${e(sid)}/book`, { ...need, quote, note, key, total }),
   bookings: (side: 'mine' | 'store', storeId?: string, past?: boolean, skip = 0) => call<{ rows: BView[] }>('GET', `/catering/bookings?side=${side}${storeId ? `&storeId=${e(storeId)}` : ''}${past ? '&past=1' : ''}${skip ? `&skip=${skip}` : ''}`),
   booking: (bid: string) => call<BView>('GET', `/catering/bookings/${e(bid)}`),
   step: (bid: string, step: string, body: Record<string, unknown>) => call<BView>('POST', `/catering/bookings/${e(bid)}/${e(step)}`, body),
@@ -29,8 +30,8 @@ export const api = {
   save: (ids: string[]) => call<{ ids: string[] }>('PUT', '/catering/saved', { ids }),
   papers: (bid: string) => call<{ kind: string; no: string; at: number; v: number }[]>('GET', `/catering/bookings/${e(bid)}/papers`),
   paperPath: (bid: string, kind: string) => `/catering/bookings/${e(bid)}/papers/${e(kind)}.pdf`,
-  setup: (sid: string) => call<Setup>('GET', `/catering/stores/${e(sid)}`),
-  saveSetup: (sid: string, s: Setup) => call<Setup>('PUT', `/catering/stores/${e(sid)}`, s),
+  setup: (sid: string) => call<SetupWrap>('GET', `/catering/stores/${e(sid)}`),
+  saveSetup: (sid: string, s: Setup) => call<{ setup: Setup }>('PUT', `/catering/stores/${e(sid)}`, s),
   licences: (sid: string) => call<{ licences: Licence[]; notice: { text: string } | null }>('GET', `/catering/licences/${e(sid)}`),
   desk: (sid: string) => call<import('./rules').Desk>('GET', `/catering/stores/${e(sid)}/desk`),
 };
@@ -51,7 +52,7 @@ export const Line = ({ a, b, sub, strong }: { a: string; b: string; sub?: string
 /** A rating as the star icon and the number (no glyph as an icon). */
 export const Stars = ({ n, after, big }: { n: number; after?: string; big?: boolean }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Icon name="star" size={big ? 16 : 12} /><Text style={big ? [T.body, bold()] : T.small}>{n.toFixed(1)}{after ?? ''}</Text></View>;
 export const Head = ({ children }: { children: string }) => <Text style={[T.h3, { marginTop: S.lg, marginBottom: S.sm }]} accessibilityRole="header">{children}</Text>;
-export const when = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+export const when = (ms: number | null | undefined) => (ms ? dateTime(ms) : '—');
 
 /** Every line of a price as the server sent it, with who pays whom. The customer's total goes to the provider; the fees go to LoopVib. */
 export function Money({ p, lines, side, total, fees }: { p?: Price | null; lines?: PLine[]; side: 'customer' | 'provider'; total?: number; fees?: number }) {
