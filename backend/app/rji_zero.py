@@ -268,7 +268,10 @@ def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: flo
 
 MAKER_SWITCH = {"DesignMaker": "designMaker", "PosterMaker": "posterMaker"}
 
-TRIP_STORY = re.compile(r"\b(trip|travel|route|journey|road ?trip)\s+(video|story|reel|map)\b|\bmake my trip\b", re.I)
+TRIP_STORY = re.compile(r"\b(trip|travel|route|journey|road ?trip)\s+(video|story|reel|map|timeline)\b|\bmake my trip\b", re.I)
+# Owner 27 Dec: the travel timeline kinds of the same maker (map_notes.KINDS). The first that fits; one the admin has not offered falls back to the loop map.
+TRIP_KINDS = [("months", r"\bmonth by month\b|\bmonthly\b|\beach month\b"), ("photos", r"\bphoto (line|cards?|timeline)\b"), ("year", r"\bsummary\b|\btotals?\b|\bin numbers\b|\bone card\b"),
+              ("run", r"\btimeline\b|\bwhole year\b|\bthis year\b|\brunning map\b|\bkm count")]
 TRIP_MODES = {"bike": "bike", "motorbike": "bike", "train": "train", "bus": "bus", "flight": "flight", "plane": "flight", "walk": "walk", "trek": "walk", "boat": "boat", "ferry": "boat", "metro": "metro", "cycle": "cycle", "bicycle": "cycle", "auto": "auto", "taxi": "auto", "car": "car"}
 
 
@@ -276,9 +279,15 @@ def trip_story_answer(db: Session, u: M.User, q: str) -> dict | None:
     """Owner 21 Dec: "make my trip video" opens the trip story maker (features.routeStory) with the way of travelling the person named."""
     if not TRIP_STORY.search(q) or feature(db, u, "routeStory") is not True: return None
     mode = next((v for k, v in TRIP_MODES.items() if re.search(rf"\b{k}\b", q, re.I)), "car")
-    days = int(m.group(1)) if (m := re.search(r"\b(\d{1,2})\s*days?\b", q)) else 3
-    return {"kind": "make", "tool": "tripStory", "canMakeItself": False, "open": "TripStory", "params": {"mode": mode, "days": max(1, min(days, 31))},
-            "say": "I'll open the trip story maker with your own posts that have a place. Check the stops, then post it."}
+    from .user_app import setting
+    kind = next((k for k, pat in TRIP_KINDS if re.search(pat, q, re.I)), "loop")
+    if kind not in (setting(db, "defaults.travel.routeKinds", u) or ["loop"]): kind = "loop"
+    line = kind != "loop"; named = re.search(r"\b(\d{1,3})\s*days?\b", q); months = re.search(r"\b(\d{1,2})\s*months?\b", q)
+    days = int(named.group(1)) if named else int(months.group(1)) * 30 if months and line else 365 if line else 3
+    out = {"kind": "make", "tool": "tripStory", "canMakeItself": False, "open": "TripStory", "params": {"mode": mode, "days": max(1, min(days, 366 if line else 31))},
+           "say": "I'll open the trip story maker with your own posts that have a place. Check the stops, then post it."}
+    if line: out["params"]["kind"] = kind; out["say"] = "I'll open your travel timeline, made from your own posts that have a place. Check the stops, then post it."
+    return out
 
 
 HERO_ASK = re.compile(r"\b(hero|mass|birthday|director|police|doctor|teacher|farmer|chef|cook|builder|engineer|cricket|player|singer|business)\b", re.I)

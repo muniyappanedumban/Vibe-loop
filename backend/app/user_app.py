@@ -35,6 +35,8 @@ SETTINGS = [
     _s("limits.teenQuietFrom", "hush", "Teen quiet hours: from (hour, India time)", "int", 22, True, "features.teenQuiet: no 1:1 messages to under-18s from non-mutual followers at night.", min=0, max=23),
     _s("limits.teenQuietTo", "hush", "Teen quiet hours: until (hour, India time)", "int", 6, True, "features.teenQuiet", min=0, max=23),
     _s("limits.routeStoryStops", "glow", "Trip story maker: most stops", "int", 20, True, "features.routeStory (owner 21 Dec).", min=2, max=30),
+    _s("defaults.travel.routeKinds", "glow", "Trip story maker: kinds of story people get", "multi", ["loop"], True, "features.routeStory (owner 27 Dec): the loop map, the running map of a whole year, month by month, the photo line, the summary card. Tap one to offer it or take it away; an empty list leaves the loop map.", options=["loop", "run", "months", "photos", "year"]),
+    _s("limits.routeLineStops", "glow", "Travel timeline: most stops", "int", 60, True, "features.routeStory (owner 27 Dec): the four timeline kinds may cover up to a year; more posts than this are thinned evenly, the first and the last kept.", min=2, max=120),
     _s("limits.routeStoryVideos", "glow", "Trip story video: most a day", "int", 3, True, "features.routeStoryVideo (owner 21 Dec).", min=0, max=20),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),

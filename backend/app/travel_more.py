@@ -120,7 +120,9 @@ def route_video(body: MN.StoryIn, u: M.User = Depends(current_user), db: Session
     import base64, shutil, tempfile
     from .city3d import FPS, join
     from .user_app import setting
-    MN._on(db, u, "routeStory"); MN._on(db, u, "routeStoryVideo"); ts = MN.story_of(db, u, body)
+    MN._on(db, u, "routeStory"); MN._on(db, u, "routeStoryVideo")
+    if body.kind != "loop": raise HTTPException(400, "The video is made from the loop map. Pick the loop map to save a video.")      # 27 Dec: the timeline kinds are drawn in the app only
+    ts = MN.story_of(db, u, body)
     day = M.now_ms() // 86_400_000; key = f"{u.id}:{day}"; used = (db.get(M.KV, ("tripvideo", key)) or M.KV(value={})).value or {}
     most = int(setting(db, "limits.routeStoryVideos", u) or 3)
     if used.get("n", 0) >= most: raise HTTPException(429, f"You've made today's {most} trip videos. Please come back tomorrow.")
