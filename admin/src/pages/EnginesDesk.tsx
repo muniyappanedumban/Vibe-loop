@@ -58,7 +58,7 @@ export function EnginesDesk() {
         <div className="tabs">{['', ...ENGINE_GROUPS.map(g => g[0])].map(g => <button key={g || 'all'} className={group === g ? 'on' : ''} aria-pressed={group === g} onClick={() => setGroup(g)}>{g || 'All'}</button>)}</div>
         <label className="small">See it as <select value={as} onChange={e => setAs(e.target.value as Seen)}>{SEEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label></div>
       {msg ? <p role="status">{msg}</p> : null}
-      <p className="small muted">The 30 photo filters have their own list in the <a className="link" href="#/filtermanager">Filter Manager</a>, the 30 face lenses are ticked under “30 face lenses” here, and message effects are on the <a className="link" href="#/effects">Effects</a> page.</p></Card>
+      <p className="small muted">The photo filters have their own list in the <a className="link" href="#/filtermanager">Filter Manager</a>, the 30 face lenses are ticked under “30 face lenses” here, and message effects are on the <a className="link" href="#/effects">Effects</a> page.</p></Card>
     {ENGINE_GROUPS.map(([g]) => { const es = shown.filter(e => e.group === g), whole = ENGINES.filter(e => e.group === g), on = whole.filter(e => by.look.get(e.k)?.on).length; if (!es.length) return null;
       return <Card key={g} title={`${g} · ${on} of ${whole.length} on`} extra={<Toggle label={`All of ${g}`} on={on === whole.length} disabled={busy} onClick={() => void many(whole, on !== whole.length, g)} />}>
         {es.map(e => { const l = by.look.get(e.k); const s = state(e), no = whyNot(e, s, as), pick = whoPick(s.rule, s.onlyOwner), run1 = runNow(base, e.k); if (!l) return null;

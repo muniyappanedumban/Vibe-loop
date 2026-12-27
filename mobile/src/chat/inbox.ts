@@ -36,6 +36,11 @@ export function moodRows<S extends { by: string | { id: string }; at: number; se
   return [...by].map(([id, l]) => { const all = l.sort((a, b) => a.at - b.at); return { id, all, fresh: all.filter(s => !s.seen).length, open: all.find(s => !s.seen) ?? all[0], last: all[all.length - 1] }; })
     .sort((a, b) => Number(b.fresh > 0) - Number(a.fresh > 0) || b.last.at - a.last.at);
 }
+/** Opened on this phone: "account:mood" and when that Mood ends. */
+export type Opened = Record<string, number>;
+export const stillOpen = (ids: Opened, now: number): Opened => Object.fromEntries(Object.entries(ids).filter(([, until]) => until > now));
+/** The list as this phone knows it: seen when the server says so, or when this account opened it here. */
+export const withOpened = <S extends { id: string; seen?: boolean }>(list: readonly S[], ids: Opened, me: string | null | undefined): S[] => list.map(s => (!s.seen && me && ids[`${me}:${s.id}`] ? { ...s, seen: true } : s));
 export function moodPeople<S extends { by: string | { id: string }; at: number }>(list: readonly S[], me: string | null | undefined): { mine: S[]; others: S[] } {
   const own = (s: S) => typeof s.by === 'string' || s.by.id === me; const seen = new Set<string>(); const others: S[] = [];
   for (const s of [...list].sort((a, b) => b.at - a.at)) { if (own(s)) continue; const id = (s.by as { id: string }).id; if (!seen.has(id)) { seen.add(id); others.push(s); } }
