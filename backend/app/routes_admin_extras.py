@@ -30,14 +30,15 @@ def _csv(rows: list[list], head: list[str], name: str) -> Response:
 
 
 @router.get("/admin/audit.csv")
-def audit_csv(q: str = Query("", max_length=100), since: int | None = None, limit: int = Query(5000, ge=1, le=50000),
+def audit_csv(q: str = Query("", max_length=100), since: int | None = None, limit: int = Query(5000, ge=1, le=50000), ref: str = Query("", max_length=80), role: str = Query("", max_length=40),
               a: M.User = Depends(perm("audit.read")), db: Session = Depends(get_db)):
     s = select(M.Audit).order_by(M.Audit.id.desc()).limit(limit)
     if since: s = s.where(M.Audit.at >= since)
-    if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%")))
-    rows = [[x.id, x.at, x.actor, x.action, x.detail] for x in db.scalars(s)]
+    if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%"), M.Audit.more["ref"].as_string() == q))
+    from . import audit_fields as AF
+    more = AF.on(db); rows = [[x.id, x.at, x.actor, x.action, x.detail, *(AF.cells(x) if more else [])] for x in db.scalars(s.where(*AF.where(ref, role)))]
     audit(db, a.handle, "audit.export", f"{len(rows)} rows q={q[:40]}"); db.commit()  # exporting the log is itself logged
-    return _csv(rows, ["id", "at_ms", "actor", "action", "detail"], "loopvib-audit.csv")
+    return _csv(rows, ["id", "at_ms", "actor", "action", "detail", *(AF.COLS if more else [])], "loopvib-audit.csv")
 
 
 @router.get("/admin/roles.csv")

@@ -105,6 +105,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True,
                                                             "prices": {c: v + 100 for c, v in p["prices"].items()} if p is p0 else p["prices"]} for p in ps])
     client.put(f"/admin/money/plans/{p0['id']}/meta", headers=admin, json={"trialDays": 9})
+    from app.config_resolver import BASE as _B; from app.cache import cache as _c; import datetime as _dt      # 27 Dec: the agreed price of a plan, a change of prices by day, pay in parts
+    for k in ("planAgreed", "ruleChanges", "payParts"): monkeypatch.setitem(_B["features"], k, True)
+    _c.clear(); assert client.put(f"/admin/money/plan-moves/{p0['id']}", headers=admin, json={"day": (_dt.date.today() + _dt.timedelta(days=60)).isoformat(), "reason": "gate calls"}).status_code == 202
+    x = client.post("/admin/rule-changes", headers=admin, json={"kind": "plans", "values": {f"{p0['id']}.price": 12300}, "reason": "gate calls"}); assert x.status_code == 200, x.text; assert client.post(f"/admin/rule-changes/{x.json()['items'][0]['id']}/ask", headers=admin).status_code == 202
+    assert client.put("/admin/money/parts/subscription", headers=admin, json={"on": True, "least": 5000, "count": 3, "first": 40, "days": 30, "wait": 5, "reason": "gate calls"}).status_code == 202
     from app.models import now_ms
     # staff sweep, 4 Dec: weaker checks, free plan days and what reaches many people (none waits while approvals are off)
     from app import models as M
@@ -217,6 +222,9 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         cache.clear()
         with SessionLocal() as db: who = db.get(_Mo.User, "u3").handle
         q = client.post("/admin/ads/gift", headers=admin, json={"to": who, "days": 7, "viewsADay": 1000, "places": ["feed"], "useWithinDays": 30, "reason": "gate calls"}); assert q.status_code == 202, q.text
+    client.put("/admin/integrations", headers=admin, json={"maps": {"provider": "google", "key": "k-gate"}})      # the second map costs money (vibemap): always a second person
+    client.put("/admin/connect/plugs/maps", headers=admin, json={"dailyCallQuota": 2, "callCostPaise": 100, "monthlySpendCapPaise": 100_000, "reason": "gate calls"})
+    q = client.put("/admin/vibemap/switch", headers=admin, json={"key": "mapGoogle", "on": True}); assert q.status_code == 202, q.text
     with monkeypatch.context() as mp:      # what a RAJI helper wrote down (raji_helpers): always a second person
         for k in ("rji", "rjiAdmin", "rajiHelpers"): mp.setitem(BASE["features"], k, True)
         cache.clear(); from app import models_shop as _S

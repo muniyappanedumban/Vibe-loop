@@ -36,6 +36,16 @@ def test_share_see_move_stop(client, riya, admin, monkeypatch):
     assert client.get(f"/live-location/{sid2}", headers=admin).status_code == 404 and client.post("/me/live-location/stop", headers=riya).json()["stopped"] == 1      # stopping always works
     assert "lat" not in row(sid2) and "to" not in row(sid2)
 
+def test_the_map_page_names_the_chat_and_keeps_a_locked_one_to_itself(client, riya, monkeypatch):
+    on(monkeypatch); cid = chat(); begin(client, riya, cid); names = lambda: [x["name"] for x in client.get("/me/live-location", headers=riya).json()["sharing"]]
+    with SessionLocal() as db: want = db.get(M.User, "usr_admin").name
+    assert want and names() == [want]
+    with SessionLocal() as db: c = db.get(M.Conv, cid); kept = c.state; c.state = {**(kept or {}), "usr_riya": {**(kept or {}).get("usr_riya", {}), "locked": True}}; db.commit()
+    try: assert names() == [""]
+    finally:
+        with SessionLocal() as db: db.get(M.Conv, cid).state = kept; db.commit()
+        client.post("/me/live-location/stop", headers=riya)
+
 def test_nobody_else(client, riya, admin, monkeypatch):
     on(monkeypatch); cid = chat(); sid = begin(client, riya, cid).json()["id"]
     with SessionLocal() as db: other = db.get(M.User, "u2").email
@@ -72,3 +82,18 @@ def test_on_my_way_ends_when_there(client, riya, admin, monkeypatch):
     d = client.get(f"/live-location/{sid}", headers=admin).json(); assert d["goal"]["name"] == "Home" and 1000 < d["metres"] < 1300
     assert client.put(f"/live-location/{sid}", headers=riya, json={"lat": 13.0922, "lng": 80.2707}).json() == {"live": False, "there": True} and "lat" not in row(sid) and "goal" not in row(sid)
     assert client.get(f"/conv/{cid}/messages", headers=admin).text.count("I have arrived") == 1 and client.put(f"/live-location/{sid}", headers=riya, json=AT).json() == {"live": False}
+
+def test_who_opened_it_is_said_to_the_sharer_only(client, riya, admin, monkeypatch):
+    on(monkeypatch); cid = chat(); sid = begin(client, riya, cid).json()["id"]; at = lambda h: client.get(f"/live-location/{sid}", headers=h).json()
+    at(admin); assert "seen" not in row(sid) and "seen" not in at(riya)      # OFF: nothing is written
+    monkeypatch.setitem(BASE["features"], "liveSeen", True); from app.cache import cache; cache.clear()
+    assert at(riya)["seen"] == [] and at(admin)["tells"] is True; first = row(sid)["seen"]["usr_admin"]
+    at(admin); assert row(sid)["seen"] == {"usr_admin": first} and "seen" not in at(admin) and len(at(riya)["seen"]) == 1      # once, and never to the others
+    client.post(f"/live-location/{sid}/stop", headers=riya); v = row(sid); assert v["seen"] == {"usr_admin": first} and "lat" not in v and "to" not in v
+    assert len(at(riya)["seen"]) == 1 and "seen" not in at(admin)
+    with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", target="usr_admin", kind="block")); db.commit()
+    assert at(riya)["seen"] == []
+    with SessionLocal() as db: db.execute(M.Edge.__table__.delete().where(M.Edge.user_id == "usr_riya", M.Edge.target == "usr_admin", M.Edge.kind == "block")); db.commit()
+    real = M.now_ms; monkeypatch.setattr(M, "now_ms", lambda: real() + 25 * 3_600_000)
+    with SessionLocal() as db: L.sweep(db)
+    assert row(sid) is None

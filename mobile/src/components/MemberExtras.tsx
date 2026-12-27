@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, ToggleRow } from './UI';
 import { RefundRule } from './RefundRule';
+import { PartsOffer } from './PayParts';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { payTitle, usePayShown } from '../lib/payShown';
@@ -40,7 +41,7 @@ function JoinOrGiveShown({ tier, creatorId, show }: { tier: Tier; creatorId: str
   if (give) return <View style={{ marginTop: 8 }}>{pick}<Field label={$t(K + 'to', 'Their username')} value={to} onChangeText={setTo} autoCapitalize="none" autoCorrect={false} maxLength={60} /><Field label={$t(K + 'msg', 'A few words, if you like')} value={message} onChangeText={setMessage} maxLength={80} />
     <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'give_rule', 'You can give it to somebody who follows you. They get it when your payment is confirmed. It isn’t renewed by itself.')}</Text><RefundRule creatorId={creatorId} />
     <View style={row}><Btn small title={$t(K + 'give_for', 'Give it for {sum}').replace('{sum}', rupees(l.price))} disabled={to.trim().replace(/^@/, '').length < 2} onPress={() => checkout('/earn/memberships/gift', { tierId: tier.id, to: to.trim(), message: message.trim(), ...extra }, show)} /><Btn small kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setGive(false)} /></View></View>;
-  return <>{tier.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t('app.screens.Memberships.you_have_this_one', 'You have this one.')}</Text> : <>{pick}<RefundRule creatorId={creatorId} /><Btn small title={payTitle(rupees(l.price))} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: tier.id, ...extra }, show)} /></>}
+  return <>{tier.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t('app.screens.Memberships.you_have_this_one', 'You have this one.')}</Text> : <>{pick}<RefundRule creatorId={creatorId} /><Btn small title={payTitle(rupees(l.price))} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: tier.id, ...extra }, show)} /><PartsOffer kind="membership" amount={l.price} path="/earn/memberships/join" body={{ tierId: tier.id, ...extra }} show={show} /></>}
     {gifts ? <Btn small kind="ghost" title={$t(K + 'give', 'Give it to somebody')} style={{ marginTop: 8 }} onPress={() => setGive(true)} /> : null}</>;
 }
 

@@ -10,7 +10,7 @@ export const MONEY_PAGES: [string, string, string][] = [
   ['approvals', 'Approvals', 'Approvals'], ['settingsapprovals', 'Settings Approvals', 'Approvals'],
 ];
 type Line = { account: string; label: string; amount: number };
-export type Statements = { pnl: { income: Line[]; costs: Line[]; totalIncome: number; totalCosts: number; profit: number }; bs: { assets: Line[]; liabilities: Line[]; profitKept: number; totalAssets: number; totalLiabilities: number; balanced: boolean } };
+export type Statements = { pnl: { income: Line[]; costs: Line[]; totalGivenBack?: number; totalIncome: number; totalCosts: number; profit: number }; bs: { assets: Line[]; liabilities: Line[]; profitKept: number; totalAssets: number; totalLiabilities: number; balanced: boolean } };
 export const rupees = (p: number) => `${p < 0 ? '−' : ''}₹${(Math.abs(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** Today in India as YYYY-MM-DD. */
 export const todayIST = (now = Date.now()) => new Date(now + 330 * 60_000).toISOString().slice(0, 10);

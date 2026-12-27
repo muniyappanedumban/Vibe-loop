@@ -25,10 +25,12 @@ def erase(db: Session, uid: str) -> None:
     db.execute(update(Job).where(Job.sender_id == uid).values(from_addr="", from_lat=None, from_lng=None), execution_options={"synchronize_session": False})      # where their store was
     db.execute(update(Job).where(Job.driver_id == uid, Job.state == "taken").values(state="open", driver_id=None))      # not picked up yet: another driver can take it
     db.execute(update(S.ShopBanner).where(S.ShopBanner.person_id == uid).values(creative={}, change=None, words=[]))
+    from .shop_store_reviews import forget; forget(db, select(Review.id).where(Review.author_id == uid))      # what their reviews said before
     rated = list(db.scalars(select(Review.target_id).where(Review.author_id == uid, Review.type == "product")))      # their reviews go, and their stars with them
     db.execute(delete(Review).where(Review.author_id == uid, Review.type == "product"), execution_options={"synchronize_session": False})
     from .shop_reviews import recount
     for pid in sorted(rated): recount(db, pid)
+    from .shop_rewards import erase as friends; friends(db, uid)
     from .models import KV; db.execute(delete(KV).where(KV.ns == "shopquiet", KV.key.like(f"{uid}:%")))      # their choice about ringing orders
     stores = select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)
     from .shop_trial import left; left(db, uid)      # test stores they could use, and the test of their own store
@@ -37,6 +39,9 @@ def erase(db: Session, uid: str) -> None:
     from .models_food import SpecialDay as Day
     db.execute(update(Day).where(Day.store_id.in_(stores)).values(state="gone", name="", data={}, by_id=None), execution_options={"synchronize_session": False}); db.execute(update(Day).where(Day.by_id == uid).values(by_id=None), execution_options={"synchronize_session": False})      # special days of their stores, and who wrote one
     from .shop_brands import erase as brands; brands(db, uid)      # papers of a brand
+    from .shop_problems import erase as problems; problems(db, uid)      # staff's notes about their orders, lifts and visits
+    from .shop_price_many import erase as prices; prices(db, uid)      # the last change of all their prices
+    from .shop_agreements import erase as agreements; agreements(db, uid)      # what was not agreed goes; what was stays without the person
     from .shop_banners import erase as banners; banners(db, uid)      # their banners stop; the days and the price stay as a money record
 
 def copy(db: Session, uid: str) -> list[dict]:

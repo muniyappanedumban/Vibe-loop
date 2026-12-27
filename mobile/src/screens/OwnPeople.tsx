@@ -17,15 +17,16 @@ import { chat, useChat } from '../chat/useChat';
 import { PartEnd } from '../chat/PartEnd';
 import { useShown } from '../chat/vault';
 import { withVault } from '../components/VaultGate';
-import { eats, foodLine, lostText, nextTimes, NONE, paise, spice, togetherText, without, type Family, type Me, type Notes, type Together, type Who } from '../lib/ownPeople';
+import { eats, foodLine, lostText, nextTimes, NONE, paise, spice, togetherText, withItem, without, type Family, type GroupItem, type Me, type Notes, type Together, type Who } from '../lib/ownPeople';
 import { mediaUri } from '../lib/mediaUri';
 import { bold, failed, gap, head, useLoad, wrap } from './shop/bits';
 import { ownApi, type OwnApp } from './OwnApp';
+import { useShop } from '../shop/api';
 
 const e = encodeURIComponent;
 /** The page's frame: its switch, one thing at a time, a word when something failed. */
-function usePage(part: string) {
-  const a = useSwitch('ownApps'), b = useSwitch(part); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const on = a && b;
+function usePage(part: string, other = '') {
+  const a = useSwitch('ownApps'), b = useSwitch(part), c = useSwitch(other || part) && !!other; const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const on = (a && b) || c;
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (x) { show(failed(x), 'err'); } finally { setBusy(false); } };
   const page = (title: string, sub: string | undefined, body: React.ReactNode, load?: () => Promise<void>) => <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={title} sub={sub} />{on ? body : <LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} />}</Screen>{toast}</View>;
   const copy = async (text: string) => { await Clipboard.setStringAsync(text); show($t('app.own.p.copied', 'Copied. Paste it in the app.')); };
@@ -36,23 +37,48 @@ const useApps = (on: boolean) => useLoad(() => (on ? ownApi.list().then(r => r.i
 const take = (a: OwnApp, copy: (t: string) => Promise<void>, text: string) => async () => { if (text) await copy(text); await openOwnApp(a); };
 
 // ---------------------------------------------------------------- order together
+/** The list of a LoopVib store (shopGroupCart, OFF): real products with today's price; the starter takes all of it into the cart. */
+function StoreList({ o, cid, p, send, navigation }: { o: Together; cid: string; p: ReturnType<typeof usePage>; send: (m: string, path: string, body?: object) => Promise<void>; navigation: any }) {
+  const me = o.rows.find(r => r.mine), store = o.store!;
+  const put = (x: GroupItem, n: number) => { const items = withItem(me?.items ?? [], x, n).map(({ productId, variantId, qty, picks }) => ({ productId, variantId, qty, picks })); return items.length ? send('PUT', '/mine', { items }) : send('DELETE', '/mine'); };
+  const choose = () => { useShop.setState({ group: { chat: cid, store: store.id } }); navigation.navigate('ShopStorePage', { id: store.id }); };
+  const cart = () => p.run(async () => { await call('POST', `/own-together/${e(cid)}/cart`); useShop.setState({ group: null }); navigation.navigate('ShopCart'); });
+  return <>
+    <Card><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}><Text style={[bold(), { flex: 1 }]}>{$t('app.own.p.orders', '{n} orders for everyone').replace('{n}', o.by.name)}</Text><Tag label={o.done ? $t('app.own.p.done', 'Ordered') : !o.open ? $t('app.own.p.closed', 'Closed') : o.ends ? $t('app.own.p.till', 'Until {t}').replace('{t}', clockTime(o.ends)) : $t('app.own.p.open', 'Open')} /></View>
+      {!o.rows.length ? <Text style={[T.small, gap]}>{$t('app.own.p.nobody', 'Nobody added anything yet')}</Text> : null}
+      {o.rows.map(r => <View key={r.id} style={{ marginTop: S.md }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}><Avatar name={r.name} size={36} /><Text style={[bold(), { flex: 1 }]}>{r.name}</Text>{r.amount !== null ? <Text style={bold()}>{inr(r.amount)}</Text> : null}</View>
+        {(r.items ?? []).map((x, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs, minHeight: r.mine && o.open ? 48 : undefined }}><Text style={[T.body, { flex: 1, minWidth: 120 }]}>{x.qty} × {x.name}</Text>
+          {r.mine && o.open ? <><Chip label="−" says={`${$t('app.shop.one_less', 'One less')}, ${x.name}`} onPress={p.busy ? undefined : () => put(x, x.qty - 1)} /><Chip label="+" says={`${$t('app.shop.one_more', 'One more')}, ${x.name}`} onPress={p.busy || x.qty >= 99 ? undefined : () => put(x, x.qty + 1)} /></> : null}</View>)}</View>)}
+      {o.typed !== null ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: S.md }}><Text style={[T.body, { flex: 1 }]}>{$t('app.own.p.together_sum', 'Together')}</Text><Text style={[bold(), { fontSize: vfs(18) }]}>{inr(o.typed)}</Text></View> : null}
+      <Text style={[T.small, gap]}>{$t('app.own.p.store_price', 'Prices of when it was added. The cart shows the price of now, with delivery.')}</Text></Card>
+    {o.open ? <Btn style={gap} icon="plus" title={$t('app.own.p.choose', 'Choose from the store')} disabled={p.busy} onPress={choose} /> : null}
+    {o.mine && !o.done ? <Card style={gap}><Text style={bold()}>{$t('app.own.p.you_order', 'You order')}</Text><Text style={T.small}>{$t('app.own.p.you_pay_sub', 'The list closes and lies in your cart. You choose how it comes and pay for all.')}</Text>
+      <View style={[wrap, gap]}><Btn small title={$t('app.own.p.into_cart', 'Take it into my cart')} disabled={p.busy || !o.rows.some(r => r.items?.length)} onPress={cart} /><Btn small kind="ghost" title={o.open ? $t('app.own.p.close', 'Close the list') : $t('app.own.p.reopen', 'Open it again')} disabled={p.busy} onPress={() => send('PATCH', '', { open: !o.open })} /><Btn small kind="ghost" title={$t('app.own.p.end', 'Take the list away')} disabled={p.busy} onPress={() => send('DELETE', '')} /></View></Card> : null}
+    <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="cash" title={$t('app.own.p.who_pays', 'Who pays what')} sub={$t('app.own.p.who_pays_sub', 'Share the cost in Hush Tab')} onPress={() => navigation.navigate('HushTab', { convId: cid })} /></Card>
+  </>;
+}
 function OwnTogetherScreen({ route, navigation }: any) {
-  const p = usePage('ownTogether'); const cid = route?.params?.convId ? String(route.params.convId) : null; const url = `/own-together/${e(cid ?? '')}`; const apps = useApps(p.on).filter(a => a.id !== RIDE);
+  const p = usePage('ownTogether', 'shopGroupCart'); const own = useSwitch('ownApps'), ownList = useSwitch('ownTogether'), shopList = useSwitch('shopGroupCart'); const sid = shopList && route?.params?.storeId ? String(route.params.storeId) : null; const cid = route?.params?.convId ? String(route.params.convId) : null; const url = `/own-together/${e(cid ?? '')}`; const apps = useApps(own && ownList).filter(a => a.id !== RIDE);
   const { d, load, put, state } = useLoad(() => (p.on && cid ? call<{ order: Together | null }>('GET', url) : Promise.resolve({ order: null })), [p.on, cid]);
   const convs = useChat(s => s.convs), shown = useShown(); const chats = convs.filter(c => shown(c.id) && !c.request && !(c as any).self);      // a private chat is never listed here
   React.useEffect(() => { if (p.on && !cid) chat.refreshConvs().catch(() => {}); }, [p.on, cid]);
   const [app, setApp] = useState<string | null>(null), [place, setPlace] = useState(''), [fee, setFee] = useState(''), [ends, setEnds] = useState<number | null>(null), [mine, setMine] = useState<string | null>(null), [amount, setAmount] = useState('');
   const title = $t('app.own.p.together', 'Order together'); const o = d?.order ?? null; const mineNow = o?.rows.find(r => r.mine); const choice = app ?? apps[0]?.id ?? null; const theApp = apps.find(a => a.id === o?.app);
   const send = (m: string, path: string, body?: object) => p.run(async () => { put(await call<{ order: Together | null }>(m, url + path, body)); });
-  if (!cid) return p.page(title, $t('app.own.p.which_chat', 'In which chat?'), !chats.length ? <PartEnd part="convs" none={<LoadState empty={$t('app.own.p.no_chats', 'No chats yet.')} />} /> : <Card style={{ paddingVertical: vsp(4) }}>{[...chats].sort((a, b) => Number(!!b.group) - Number(!!a.group)).slice(0, 60).map(c => <Row key={c.id} icon={c.group ? 'users' : 'user'} title={c.title} onPress={() => navigation.push('OwnTogether', { convId: c.id })} />)}</Card>);
+  if (!cid) return p.page(title, $t('app.own.p.which_chat', 'In which chat?'), !chats.length ? <PartEnd part="convs" none={<LoadState empty={$t('app.own.p.no_chats', 'No chats yet.')} />} /> : <Card style={{ paddingVertical: vsp(4) }}>{[...chats].sort((a, b) => Number(!!b.group) - Number(!!a.group)).slice(0, 60).map(c => <Row key={c.id} icon={c.group ? 'users' : 'user'} title={c.title} onPress={() => navigation.push('OwnTogether', { convId: c.id, ...(sid ? { storeId: sid, storeName: route.params.storeName } : null) })} />)}</Card>);
   if (!d) return p.page(title, undefined, state, load);
+  if (sid && (!o || (o.done && o.store?.id !== sid))) return p.page(title, String(route.params.storeName ?? ''), <Card>
+      <Text style={T.small}>{$t('app.own.p.until', 'Add food until')}</Text><View style={[wrap, { marginTop: S.sm }]}><Chip label={$t('app.own.p.no_time', 'I close it myself')} active={ends === null} onPress={() => setEnds(null)} />{nextTimes(Date.now()).map(x => <Chip key={x} label={clockTime(x)} active={ends === x} onPress={() => setEnds(x)} />)}</View>
+      <Btn style={gap} title={$t('app.own.p.start', 'Start the list')} disabled={p.busy} onPress={() => send('POST', '', { app: 'loopvib', storeId: sid, ends })} />
+      <Text style={[T.small, gap]}>{$t('app.own.p.store_note', 'Everyone in this chat chooses from the store. You take the list into your cart and pay for all of it.')}</Text></Card>, load);
   if (!o) return p.page(title, $t('app.own.p.together_sub', 'Everyone adds their own, one person orders'), <Card>
-    {!apps.length ? <Text style={T.body}>{$t('app.own.p.no_app', 'No app is open in your area yet.')}</Text> : <>
+    {shopList ? <Btn kind="ghost" icon="shop" style={{ marginBottom: S.md }} title={$t('app.own.p.pick_store', 'Choose a store on LoopVib')} onPress={() => navigation.navigate('ShopHome')} /> : null}{!apps.length ? shopList ? <Text style={T.small}>{$t('app.own.p.pick_store_sub', 'On the page of the store, press “Order together”.')}</Text> : <Text style={T.body}>{$t('app.own.p.no_app', 'No app is open in your area yet.')}</Text> : <>
       {apps.length > 1 ? <View style={[wrap, { marginBottom: S.md }]}>{apps.map(a => <Chip key={a.id} label={a.name} active={choice === a.id} onPress={() => setApp(a.id)} />)}</View> : <Text style={[bold(), { marginBottom: S.md }]}>{apps[0].name}</Text>}
       <Field label={$t('app.own.p.place', 'From which restaurant or shop?')} value={place} onChangeText={setPlace} maxLength={80} />
       <Field label={$t('app.own.p.fee', 'Delivery cost ₹, if you know it')} value={fee} onChangeText={setFee} keyboardType="decimal-pad" maxLength={9} />
       <Text style={T.small}>{$t('app.own.p.until', 'Add food until')}</Text><View style={[wrap, { marginTop: S.sm }]}><Chip label={$t('app.own.p.no_time', 'I close it myself')} active={ends === null} onPress={() => setEnds(null)} />{nextTimes(Date.now()).map(x => <Chip key={x} label={clockTime(x)} active={ends === x} onPress={() => setEnds(x)} />)}</View>
       <Btn style={gap} title={$t('app.own.p.start', 'Start the list')} disabled={p.busy || !choice || (!!fee.trim() && paise(fee) === null)} onPress={() => send('POST', '', { app: choice, place: place.trim(), ends, fee: fee.trim() ? paise(fee) : null })} /></>}</Card>, load);
+  if (o.store) return p.page(title, o.store.name, <StoreList o={o} cid={cid} p={p} send={send} navigation={navigation} />, load);
   const text = mine ?? mineNow?.text ?? ''; const list = togetherText(o, $t, inr);
   return p.page(title, [theApp?.name, o.place].filter(Boolean).join(', ') || undefined, <>
     <Card><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}><Text style={[bold(), { flex: 1 }]}>{$t('app.own.p.orders', '{n} orders for everyone').replace('{n}', o.by.name)}</Text><Tag label={!o.open ? $t('app.own.p.closed', 'Closed') : o.ends ? $t('app.own.p.till', 'Until {t}').replace('{t}', clockTime(o.ends)) : $t('app.own.p.open', 'Open')} /></View>

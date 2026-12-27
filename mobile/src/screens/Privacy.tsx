@@ -25,6 +25,7 @@ import { canServer } from '../lib/capabilities';
 import { useConfig, useFeature } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { ShopCasesRow } from './shop/Cases';
+import { ShopAgreementsRow } from './shop/Agreements';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -157,7 +158,7 @@ export function MyData() {
 }
 
 type Appeal = { id: string; kind: string; target: string; reason: string; status: string; note: string; at: number };
-type Standing = { suspended: boolean; restrictedUntil: number | null; appealsOn: boolean; removedPosts: { id: string; text: string; at: number }[]; removedItems?: { id: string; text: string; at: number }[]; heldMedia: { id: string; kind: string; status: string; note: string | null; at: number }[]; appeals: Appeal[];
+type Standing = { suspended: boolean; restrictedUntil: number | null; appealsOn: boolean; removedPosts: { id: string; text: string; at: number }[]; removedItems?: { id: string; text: string; at: number }[]; removedReviews?: { id: string; text: string; at: number }[]; heldMedia: { id: string; kind: string; status: string; note: string | null; at: number }[]; appeals: Appeal[];
   limits?: { kind: 'suspended' | 'limited'; until: number | null; works: string[]; paused: string[] } | null };      // UX gap 11 (standingWhatWorks, OFF): from the same marks the server obeys
 /** UX gap 11: what the server's limit keys mean, in plain words. */
 const WORKS = (k: string): string => ({ standing: $t('app.screens.Privacy.w_standing', 'This page: why, and your appeals'), appeal: $t('app.screens.Privacy.w_appeal', 'Appealing the decision'), export: $t('app.screens.Privacy.w_export', 'Downloading your data'),
@@ -199,8 +200,10 @@ export function AccountStanding({ navigation }: any) {
             <Text style={[T.small, { marginTop: S.sm }]}>{d.limits.until ? $t('app.screens.Privacy.back_on', 'Everything comes back on {when}.').replace('{when}', dateTime(d.limits.until)) : d.limits.kind === 'suspended' ? $t('app.screens.Privacy.no_end', 'There is no end date. An appeal is the way back.') : ''}</Text>
           </Card> : null}
           {d.suspended ? null : <ShopCasesRow navigation={navigation} />}
+          {d.suspended ? null : <ShopAgreementsRow navigation={navigation} />}
           {d.removedPosts.length ? <Section title={$t("app.screens.Privacy.removed_posts", "Removed posts")}><Card>{d.removedPosts.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text || 'Post'} sub={ago(p.at)} right={<AppealBtn kind="post" target={p.id} />} />)}</Card></Section> : null}
           {d.removedItems?.length ? <Section title={$t("app.screens.Privacy.removed_items", "Also taken down")}><Card>{d.removedItems.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text} sub={ago(p.at)} right={<AppealBtn kind="item" target={p.id} />} />)}</Card></Section> : null}
+          {d.removedReviews?.length ? <Section title={$t('app.screens.Privacy.removed_reviews', 'Reviews taken down')}><Card>{d.removedReviews.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text} sub={ago(p.at)} right={<AppealBtn kind="review" target={p.id} />} />)}</Card></Section> : null}
           {d.heldMedia.length ? <Section title={$t("app.screens.Privacy.held_or_removed_files", "Held or removed files")}><Card>{d.heldMedia.map(m => <Row key={m.id} icon={m.status === 'pending' ? 'clock' : 'flag'} tint={m.status === 'pending' ? C.tangerine : C.danger} title={m.status === 'pending' ? `${m.kind} waiting for a safety check` : `${m.kind} removed`} sub={`${m.note ?? ''} · ${ago(m.at)}`} right={m.status === 'blocked' ? <AppealBtn kind="media" target={m.id} /> : undefined} />)}</Card></Section> : null}
           {open ? (
             <Card style={{ marginTop: S.md, borderColor: C.violet }}>

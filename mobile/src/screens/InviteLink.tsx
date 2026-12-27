@@ -1,5 +1,6 @@
 // My invite link (features.inviteAttribution, OFF): one link to share, how many joined with it (a count, never who), a new link when the old
 // one got around, and, in the first 7 days, who invited me. Server: invite_links.py.
+import { FriendPoints } from '../shop/FriendPoints';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -71,7 +72,7 @@ export function InviteLink() {
         <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t('app.screens.InviteLink.copy', 'Copy link')} icon="link" onPress={() => Clipboard.setStringAsync(m.link).then(() => show($t('app.screens.InviteLink.copied', 'Link copied')))} />
       </Card>
       {m.gift ? <InviteGift g={m.gift} busy={busy} onShow={v => run(async () => { const r = await call<{ show: boolean }>('PUT', '/me/invite/frame', { show: v }); setM(x => (x?.gift ? { ...x, gift: { ...x.gift, show: r.show } } : x)); })} /> : null}
-      <InvitePoints show={show} />
+      <InvitePoints show={show} /><FriendPoints />
       <Card style={{ marginTop: S.md }}>
         <Text style={T.body}>{m.fewerThan5 ? $t('app.screens.InviteLink.few', 'Fewer than 5 people joined with your code.') : $t('app.screens.InviteLink.many', 'At least {n} people joined with your code.').replace('{n}', String(m.joined))}</Text>
         <Text style={[T.small, { marginTop: S.xs }]}>{$t('app.screens.InviteLink.private', 'Counted once a day. You never see who, to protect them.')}</Text>

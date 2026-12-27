@@ -223,12 +223,12 @@ def settle(db: Session, uid: str, tok: str, by: str) -> dict:
 
 def _stop(db: Session, uid: str, tok: str, h: str, k: dict, c: dict) -> dict:
     """The account is being deleted. What is paid stays open to its end; should the person come back, they can turn the plan on again in the app store."""
-    from .notice_words import say
+    from .notice_words import lang_of, say
     db.commit(); GP.stop(k, c["package"], tok)      # when Google doesn't answer: look() comes again
     r = kv_lock(db, NS, h); old = dict(r.value); now = M.now_ms()
     v = {**old, "auto": False, "state": "cancelled" if old["state"] in ("active", "grace") else old["state"], "next": now + 10 * MIN}      # Google is asked once more then: its word counts
     _state(db, split(v["item"])[0], v, None, now); r.value = v
-    title, body = say(db, "play.stopped"); db.add(M.Notice(user_id=uid, kind="subscription", title=title, body=body[:500], route="Subscription" if split(v["item"])[0] == "subscription" else "RjiPlans"))
+    title, body = say(db, "play.stopped", lang_of(db, uid)); db.add(M.Notice(user_id=uid, kind="subscription", title=title, body=body[:500], route="Subscription" if split(v["item"])[0] == "subscription" else "RjiPlans"))
     audit(db, "payments", "play.stopped", f"{uid} {v['item']}: the account is being deleted"); db.commit(); return v
 
 def _write(db: Session, uid: str, tok: str, h: str, got: dict | None, bills: list, c: dict, by: str) -> dict:
@@ -303,10 +303,10 @@ def _state(db: Session, kind: str, v: dict, was: str | None, now: int) -> None:
     if was and was != v["state"]: event(db, s, f"play_{v['state']}", "Google Play"); _tell(db, v)
 
 def _tell(db: Session, v: dict) -> None:
-    from .notice_words import say
+    from .notice_words import lang_of, say
     k = {"grace": "play.grace", "hold": "play.hold", "paused": "play.hold", "expired": "plan.closed"}.get(v["state"])
     if not k: return
-    title, body = say(db, k); db.add(M.Notice(user_id=v["user"], kind="subscription", title=title, body=body[:500], route="Subscription" if split(v["item"])[0] == "subscription" else "RjiPlans"))
+    title, body = say(db, k, lang_of(db, v["user"])); db.add(M.Notice(user_id=v["user"], kind="subscription", title=title, body=body[:500], route="Subscription" if split(v["item"])[0] == "subscription" else "RjiPlans"))
 
 
 # ---------------------------------------------------------------- money that went back at Google
@@ -439,7 +439,7 @@ def _all_items(db: Session) -> list[dict]:
     from .rji_plans import plans as rji
     out = [{"item": f"plan:{p.id}", "name": p.name, "period": p.period, "amount": (p.prices or {}).get("IN"), "on": p.active}
            for p in db.scalars(select(M.Plan).order_by(M.Plan.id)) if p.period != "once"]
-    return out + [{"item": f"rji:{t}:{per}", "name": f"{p['name']}", "period": per, "amount": p[per], "on": p["on"]} for t, p in rji(db).items() if t in ("plus", "pro", "business") for per in ("month", "year")]
+    return out + [{"item": f"rji:{t}:{per}", "name": f"{p['name']}", "period": per, "amount": p[per], "on": p["on"]} for t, p in rji(db).items() if t in ("plus", "pro", "business") for per in ("month", "quarter", "year") if per != "quarter" or p[per]]
 
 def admin_json(db: Session) -> dict:
     k = key(db); c = conf(db); rows = db.scalars(select(M.KV).where(M.KV.ns == NS)).all(); count: dict = {}

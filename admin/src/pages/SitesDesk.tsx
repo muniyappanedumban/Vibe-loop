@@ -1,7 +1,7 @@
 /* LoopVib Sites (vl9, 21 Dec): every site people made, hide or show one, free download formats, sites per person, and the custom domains
    waiting to be connected. Switches stay on the Switch desk; prices stay on the Prices page (section "sites"). Nothing here charges anyone. */
 import { useState } from 'react';
-import { KIT } from '../App';
+import { KIT, useMay } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 import { codeWord } from '../plainWords';
@@ -14,7 +14,7 @@ const SW = ['sites', 'sitesResume', 'sitesBusiness', 'sitesBio', 'sitesCards', '
 export function SitesDesk() {
   const { Card, Pill, ApiErr, Search } = KIT;
   const [q, setQ] = useState(''); const [at, setAt] = useState(0); const [msg, setMsg] = useState('');
-  const r = useApi<List>(`/admin/sites?q=${encodeURIComponent(q)}&offset=${at}`); const d = useApi<Dom>('/admin/sites/domains');
+  const r = useApi<List>(`/admin/sites?q=${encodeURIComponent(q)}&offset=${at}`); const seeDomains = useMay()('config.read'); const d = useApi<Dom>(seeDomains ? '/admin/sites/domains' : null);
   const [free, setFree] = useState<string[] | null>(null); const [max, setMax] = useState<number | null>(null);
   const s = r.data?.settings; const f = free ?? s?.free ?? []; const m = max ?? s?.max ?? 20;
   const run = async (p: Promise<unknown>, ok: string) => { try { await p; setMsg(ok); r.reload(); } catch (e) { setMsg('Error: ' + (e as Error).message); } };
@@ -40,13 +40,13 @@ export function SitesDesk() {
       {r.data && !r.data.sites.length ? <p className="muted">{q.trim() ? 'No site found.' : 'No sites yet.'}</p> : null}
       {r.data && r.data.total > 200 ? <div className="row small"><span className="muted">{at + 1} to {Math.min(at + 200, r.data.total)} of {r.data.total}</span>{at ? <button className="btn sm ghost" onClick={() => setAt(at - 200)}>Back</button> : null}{at + 200 < r.data.total ? <button className="btn sm ghost" onClick={() => setAt(at + 200)}>Next 200</button> : null}</div> : null}
     </Card>
-    <Card title="Custom domains">
+    {seeDomains ? <Card title="Custom domains">
       <p className="note">A web address shows “verified” when its owner has proved it is theirs. Staff then connect it by hand.</p>
       {d.error ? <ApiErr msg={d.error} off={d.off} retry={d.reload} /> : null}
       <table><thead><tr><th>Domain</th><th>Site</th><th>State</th></tr></thead><tbody>
         {(d.data?.domains ?? []).map(x => <tr key={x.domain}><td>{x.domain}</td><td>/s/{x.slug}</td><td>{x.state === 'verified' ? <Pill tone="mint">verified</Pill> : <Pill tone="gray">waiting</Pill>}</td></tr>)}
       </tbody></table>
       {d.data && !d.data.domains.length ? <p className="muted">No domains yet.</p> : null}
-    </Card>
+    </Card> : null}
   </>;
 }

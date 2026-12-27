@@ -15,6 +15,7 @@ import * as Location from 'expo-location';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Field, Tag } from './UI';
 import { Icon } from './Icon';
+import { KeepPlace, MyPlaceChips, PinMove, usePlaceTools } from './PlaceTools';
 import { call, online, useSession, ApiError } from '../lib/api';
 import { areaName } from '../lib/smallRules';
 
@@ -50,11 +51,12 @@ export function MapPreview({ lat, lng, name, h = 150, zoom = 14 }: { lat: number
   );
 }
 
-export function LocationPicker({ visible, onClose, onPick, current }: { visible: boolean; onClose: () => void; onPick: (p: PickedPlace | null) => void; current?: PickedPlace | null }) {
+/** exact: the page needs the very spot (a ride, an address, a place sent in a chat): my own places and the movable pin are offered. A post never gets it. */
+export function LocationPicker({ visible, onClose, onPick, current, exact }: { exact?: boolean; visible: boolean; onClose: () => void; onPick: (p: PickedPlace | null) => void; current?: PickedPlace | null }) {
   const [q, setQ] = useState(''); const [hits, setHits] = useState<Hit[]>([]); const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(''); const [area, setArea] = useState<{ lat: number; lng: number } | null>(null);
   const [sel, setSel] = useState<PickedPlace | null>(current ?? null); const [off, setOff] = useState(false); const [unnamed, setUnnamed] = useState(false);   // "use my area" found the spot but no name: the typed name belongs to that spot
-  const seq = useRef(0);
+  const seq = useRef(0); const tools = usePlaceTools(visible && exact === true);
   useEffect(() => { if (visible) { setSel(current ?? null); setNote(''); setUnnamed(false); } }, [visible]);
 
   useEffect(() => {   // debounced search (server: our own places first; Google only when the admin switched it on, and then a name without a position)
@@ -98,6 +100,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
           <ScrollView contentContainerStyle={{ paddingHorizontal: S.lg, gap: S.md }} keyboardShouldPersistTaps="handled">
             {off ? <Text style={T.small}>{$t("app.components.LocationPicker.location_features_are_switched_off_right", "Location features are switched off right now. You can still type a place name.")}</Text> : null}
             <Field placeholder={$t("app.components.LocationPicker.search_a_place_caf_park_area", "Search a place — café, park, area…")} value={q} onChangeText={setQ} autoCorrect={false} accessibilityLabel={$t("app.components.LocationPicker.search_places", "Search places")} />
+            {tools.places ? <MyPlaceChips items={tools.places.items} onErr={setNote} onPick={p => { setUnnamed(false); setSel({ place: p.name, lat: p.lat, lng: p.lng, approximate: false }); }} /> : null}
             {!off ? <Pressable onPress={useMyArea} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: C.surface, borderRadius: R.lg, padding: S.md }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="compass" size={18} color={C.violet} /></View>
               <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.LocationPicker.use_my_area", "Use my area")}</Text><Text style={T.small}>{$t("app.components.LocationPicker.approximate_about_1_km_your_exact_spot_i", "Approximate (about 1 km) — your exact spot is never shared.")} {$t("app.components.LocationPicker.map_service", "Your position goes to your phone maker’s map service to find the place’s name.")}</Text></View>
@@ -117,8 +120,9 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
                 <Text style={[T.body, { color: linkInk() }]}>{$t("app.components.LocationPicker.use", "Use “")}{typed.slice(0, 80)}” as the place name</Text>
               </Pressable>) : null}
             {sel ? <View style={{ gap: S.sm, marginTop: S.sm }}>
-              <MapPreview lat={sel.lat} lng={sel.lng} name={sel.place} />
-              <Text style={T.small}>{sel.lat == null ? 'Only the name will be shown.' : sel.approximate ? 'Shown as an approximate area.' : 'Public place — shown on the map.'}</Text>
+              {exact && tools.map && sel.lat != null && sel.lng != null ? <><Text style={T.h3} numberOfLines={2}>{sel.place}</Text><PinMove at={{ lat: sel.lat, lng: sel.lng }} map={tools.map} onMove={p => setSel(s => (s ? { ...s, ...p, approximate: false } : s))} /></> : <MapPreview lat={sel.lat} lng={sel.lng} name={sel.place} />}
+              {tools.places && sel.lat != null && sel.lng != null && !tools.places.items.some(p => p.lat === sel.lat && p.lng === sel.lng) ? <KeepPlace name={sel.place} at={{ lat: sel.lat, lng: sel.lng }} onErr={setNote} /> : null}
+              <Text style={T.small}>{sel.lat == null ? 'Only the name will be shown.' : sel.approximate ? 'Shown as an approximate area.' : exact ? $t('app.components.LocationPicker.exact', 'This exact spot is used.') : 'Public place — shown on the map.'}</Text>
             </View> : null}
           </ScrollView>
           <View style={{ flexDirection: 'row', gap: S.md, paddingHorizontal: S.lg, paddingTop: S.md }}>

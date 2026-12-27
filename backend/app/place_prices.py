@@ -33,9 +33,9 @@ def others(db: Session) -> list[SimpleNamespace]:
     for p in db.scalars(select(M.Plan).order_by(M.Plan.sort, M.Plan.id)): add(f"plan:{p.id}", f"{p.name}, {p.period}", (price_for(db, p.prices or {}, "IN") or {}).get("amount"), p.active)
     for t, x in RP.plans(db).items():
         if t != "free" and not x["custom"]:
-            for k in ("month", "year"): add(f"rji:{t}:{k}", f"{x['name']}, {k}", x.get(k), x["on"])
+            for k in ("month", "quarter", "year"): add(f"rji:{t}:{k}", f"{x['name']}, {k}", x.get(k), x["on"])
     c = MD.config(db)
-    for k in ("month", "year"): add(f"myday:plan:{k}", f"My Day plan, {k}", MD.plan_price(c["plan"], k), c["plan"]["on"])
+    for k in ("month", "quarter", "year"): add(f"myday:plan:{k}", f"My Day plan, {k}", MD.plan_price(c["plan"], k), c["plan"]["on"])
     for p in MD.PARTS: add(f"myday:part:{p}", f"My Day: {p}, one day", c["parts"][p]["price"], c["parts"][p]["access"] == "paid")
     for g in db.scalars(select(E.GiftItem).order_by(E.GiftItem.sort, E.GiftItem.price)): add(f"gift:{g.id}", g.name, g.price, g.active)
     add("early:drop", "Early access to a Drop", EA.settings(db)["pricePaise"])

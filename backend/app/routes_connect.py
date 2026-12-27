@@ -57,6 +57,7 @@ class PolicyIn(BaseModel):
     enabled: bool | None = None; timeoutSec: int | None = Field(default=None, ge=1, le=120); retries: int | None = Field(default=None, ge=0, le=5)
     ratePerMin: int | None = Field(default=None, ge=0, le=100_000); dailyCallQuota: int | None = Field(default=None, ge=0, le=10_000_000)
     dailySpendCapPaise: int | None = Field(default=None, ge=0); monthlySpendCapPaise: int | None = Field(default=None, ge=0)
+    callCostPaise: int | None = Field(default=None, ge=0, le=100_000)
     modules: list[str] | None = Field(default=None, max_length=30); zones: list[str] | None = Field(default=None, max_length=200)
     reason: str = Field(min_length=3, max_length=300)
 

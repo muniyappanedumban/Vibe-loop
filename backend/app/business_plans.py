@@ -41,7 +41,7 @@ def tiers(db: Session, u: M.User) -> list[dict]:
     from sqlalchemy import select
     from .plan_extras import meta, offered
     from .routes_money import country_of, plan_json
-    plans = [p for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True)))]
+    plans = [p for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True), M.Plan.id.not_like("%--%")))]
     out = []
     for k in TIER_NAMES:
         p = next((p for p in plans if (m := meta(db, p.id))["type"] == "business" and m.get("tier") == k and offered(db, u, p.id, m)), None)

@@ -19,6 +19,7 @@ export function StatusNoticesPage() {
   const set = (i: number, k: keyof N, v: any) => setList(l => l.map((n, j) => (j === i ? { ...n, [k]: v } : n)));
   return <>
     <Card title="Public status right now"><Gate rs={[pub]}>{() => <p><b>{pub.data.overall}</b> · {Object.entries(pub.data.parts).map(([k, v]) => `${k}: ${v === 'operational' && !pub.data.checked?.includes(k) ? 'not checked' : v}`).join(' · ')}</p>}</Gate></Card>
+    <p className="small muted">Maintenance that pauses the app, one part or one zone between two times: <a href="#/schedules">Scheduled switches</a>. It is listed here by itself.</p>
     <Card title="Notices" extra={<span className="muted small">Shown to everyone, signed in or not. Don't include internal details.</span>}>
       <Gate rs={[r]}>{() => <>
         {list.map((n, i) => <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>

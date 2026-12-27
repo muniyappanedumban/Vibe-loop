@@ -36,7 +36,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["my-day"])
 NS, ENT, USE, RECIPE = "myday", "myday_ent", "myday_use", "myday_recipe"
 DAY = 86_400_000
-PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY}
+PERIOD_MS = {"month": 30 * DAY, "quarter": 91 * DAY, "year": 365 * DAY}      # quarter: plan_terms planLengths (OFF)
 ADS = False                                   # step 1: no ads in My Day. Health data never chooses an ad (Google and Apple rules); not a setting
 # part id -> (its switch, the switches it also needs)
 PARTS = {
@@ -61,7 +61,7 @@ for _id, (_sw, _needs) in PARTS.items():
 NOT_DOCTOR = "My Day gives general tips only. It is not a doctor. For pain, pregnancy, illness or any medicine, see a doctor."
 DEFAULT_PART = {"access": "free", "freeUses": 0, "price": 0, "minAge": 18}      # owner 14 Dec: 18 to start, as sign-up is today; the admin may lower a part (never calories)
 DEFAULT = {"parts": {p: dict(DEFAULT_PART) for p in PARTS},
-           "plan": {"on": False, "month": 0, "year": 0, "trialDays": 0, "discountPct": 0},
+           "plan": {"on": False, "month": 0, "quarter": 0, "year": 0, "trialDays": 0, "discountPct": 0},
            "pinHome": False, "tradition": "thirukanitha", "notDoctor": NOT_DOCTOR}
 
 
@@ -187,7 +187,7 @@ def trial(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 class SubscribeIn(BaseModel):
-    what: Literal["plan", "part"]; period: Literal["month", "year"] = "month"; part: str | None = Field(default=None, max_length=20)
+    what: Literal["plan", "part"]; period: Literal["month", "quarter", "year"] = "month"; part: str | None = Field(default=None, max_length=20)
     provider: Literal["razorpay", "cashfree"] | None = None
 
 def plan_price(p: dict, period: str) -> int:
@@ -198,6 +198,8 @@ def plan_price(p: dict, period: str) -> int:
 def _plan_here(db: Session, u: M.User, p: dict) -> dict:
     """The plan with the prices of where this person lives. A yearly price for a place has the discount in it already."""
     from .place_prices import price_at
+    from .plan_terms import periods
+    p = {**p, "quarter": price_at(db, u, "myday:plan:quarter", p["quarter"])} if "quarter" in periods(db) else {k: v for k, v in p.items() if k != "quarter"}
     base = plan_price(p, "year"); year = price_at(db, u, "myday:plan:year", base); m = price_at(db, u, "myday:plan:month", p["month"])
     return {**p, "month": m} if year == base else {**p, "month": m, "year": year, "discountPct": 0}
 
@@ -208,7 +210,8 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     from .place_prices import price_at
     cfg = config(db)
     if b.what == "plan":
-        if not cfg["plan"]["on"]: raise HTTPException(404, "The My Day plan is not offered right now")
+        from .plan_terms import periods
+        if not cfg["plan"]["on"] or b.period not in periods(db): raise HTTPException(404, "The My Day plan is not offered right now")
         amount = price_at(db, u, f"myday:plan:{b.period}", plan_price(cfg["plan"], b.period)); ref = f"plan:{b.period}"; words = f"My Day plan ({b.period})"
     else:
         if b.part not in PARTS or cfg["parts"][b.part]["access"] != "paid": raise HTTPException(404, "Not available")
@@ -375,7 +378,7 @@ class PriceIn(BaseModel):
     price: int = Field(ge=0, le=10_000_000)        # paise, for one day of one part
 
 class PlanIn(BaseModel):
-    on: bool | None = None; month: int | None = Field(default=None, ge=0, le=100_000_000); year: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    on: bool | None = None; month: int | None = Field(default=None, ge=0, le=100_000_000); quarter: int | None = Field(default=None, ge=0, le=300_000_000); year: int | None = Field(default=None, ge=0, le=1_000_000_000)
     trialDays: int | None = Field(default=None, ge=0, le=90); discountPct: int | None = Field(default=None, ge=0, le=90)
 
 class PricesIn(BaseModel):
@@ -390,7 +393,7 @@ def put_prices(b: PricesIn, a: M.User = Depends(FIN), db: Session = Depends(get_
     v["parts"] = parts
     if b.plan: v["plan"] = {**(v.get("plan") or {}), **b.plan.model_dump(exclude_none=True)}
     new = {**DEFAULT["plan"], **(v.get("plan") or {})}
-    if new["on"] and not (new["month"] or new["year"]): raise HTTPException(400, "Give the plan a price before offering it")
+    if new["on"] and not (new["month"] or new["quarter"] or new["year"]): raise HTTPException(400, "Give the plan a price before offering it")
     r.value = v; audit(db, a.handle, "myday.prices", f"parts {sorted(b.parts)} plan {b.plan.model_dump(exclude_none=True) if b.plan else '-'} {b.reason}"[:300]); db.commit()
     return config(db)
 

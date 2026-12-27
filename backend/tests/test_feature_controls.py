@@ -62,6 +62,7 @@ def test_every_push_screen_has_its_add_on():
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
 FINE = {"areaScreens",      # looks only (26 Dec): rings, cards and pictures on the area pages; off, the same pages stand as before, with every help button
+        "shopStaffRoles", "bookingReports", "zoneParents", "staffFormFields",      # work of our staff (27 Dec): ready roles, more reports, zones above zones, own questions on forms; none protects a person
         "adsReportPdf",      # the report of a campaign as a PDF (page 99, 26 Dec): numbers of ads, no safety report
         "handySafe", "safeWord", "lookColourSafe", "staffBuild", "studioSafeZone", "rajiScreen", "rivalBlock", "leadConsent",   # vibeloop4 21 Dec: ad ordering between businesses, not a safety block
              # vibeloop10, 17 Dec: showing RAJI one's own screen; OFF = the button isn't there and nothing can be shown. No protection is switched off

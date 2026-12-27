@@ -1,7 +1,7 @@
 // My Day admin page: the words and small rules, kept apart from the page so they can be tested.
 export type Access = 'free' | 'paid' | 'plan';
 export type Part = { access: Access; freeUses: number; price: number; minAge: 13 | 16 | 18 };
-export type Plan = { on: boolean; month: number; year: number; trialDays: number; discountPct: number };
+export type Plan = { on: boolean; month: number; quarter?: number; year: number; trialDays: number; discountPct: number };
 export type MyDayCfg = { parts: Record<string, Part>; plan: Plan; pinHome: boolean; tradition: 'thirukanitha' | 'vakya'; notDoctor: string; switches: Record<string, string>; needs: Record<string, string[]>;
   adultOnly: string[]; ads: boolean; paymentsOpen: boolean; recipes: { all: number; shown: number; waiting: number }; note: string };
 export type Recipe = { slug: string; title: string; diet: string; region: string; minutes: number; goals: string[]; servings: number; ingredients: { name: string; qty: number | null; unit: string }[];

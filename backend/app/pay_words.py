@@ -67,6 +67,7 @@ def phase(db: Session, o: M.Order, back: int = 0) -> str:
     if o.status in OVER: return OVER[o.status]
     from .money_limits import pending_ttl_ms
     from .pay_direct import NS, PROVIDER
+    if o.status == "created" and o.provider == "parts": return "unpaid"      # goes on for weeks: its parts have their own days (pay_parts.py)
     age, old = M.now_ms() - o.at, pending_ttl_ms(db)
     if o.status == "created" and o.provider == PROVIDER:      # our own UPI ID: no page that closes and nobody to ask but our team
         r = db.get(M.KV, (NS, o.id)); return {"waiting": "utr", "refused": "utr_refused"}.get(((r.value if r else None) or {}).get("state"), "unpaid")

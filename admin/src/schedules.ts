@@ -19,6 +19,22 @@ export function scheduleProblem(rows: Sched[], zones?: string[]): string | null 
   return null;
 }
 
+/** Planned maintenance (planned_work.py): what = "app", "area:<id>" or a feature. */
+export type Planned = { key: string; what: string; title: string; body: string; startAt: number; endAt: number; zones: string[] };
+/** What the server would refuse, said before saving; null when fine. Rows that ended are left alone. */
+export function plannedProblem(rows: Planned[], now: number): string | null {
+  for (const w of rows) {
+    const n = w.title.trim() || 'New row'; if (w.endAt <= now && w.startAt < w.endAt && w.title) continue;
+    if (w.title.trim().length < 3) return 'Write a title of 3 letters or more: people read it';
+    if (!w.what) return `${n}: choose what is paused`;
+    if (w.endAt <= w.startAt) return `${n}: the end must be after the start`;
+    if (w.endAt <= now) return `${n}: the end has passed already`;
+    if (w.endAt - w.startAt > 7 * 86_400_000) return `${n}: at most 7 days`;
+  }
+  return null;
+}
+export const plannedState = (w: Planned, now: number) => (w.endAt <= now ? 'Over' : w.startAt <= now ? 'Running now' : 'Planned');
+
 /** "5, 10 ,20" → ["5","10","20"] (empty parts dropped). */
 export const parseList = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean);
 

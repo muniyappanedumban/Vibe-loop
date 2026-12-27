@@ -61,7 +61,7 @@ def has(db: Session, u: M.User | None, key: str, rules: bool = True) -> bool:
     if key in COMPLETE:      # LoopVib's own tools belong to the Complete plan too; other creators' content and group boosts don't
         from .routes_subs import current_sub, entitled, settle_time
         settle_time(db, u.id)
-        if (s := current_sub(db, u.id)) and s.plan_id == "std_all" and entitled(s): return True
+        if (s := current_sub(db, u.id)) and s.plan_id.split("--")[0] == "std_all" and entitled(s): return True
     g = ((db.get(M.KV, (NS, u.id)) or M.KV(value={})).value or {}).get(key) or {}
     if bool(g) and (g.get("until") is None or g["until"] > M.now_ms()): return True
     from .special_accounts import gives; return key not in FEATURE_KEYS and gives(db, u, key)      # the plan keys were asked in has_feature

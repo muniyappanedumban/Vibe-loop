@@ -7,6 +7,8 @@ export const daysFrom = (now: number, ahead: number, closed: string[]): string[]
 const say = (ms: number, o: Intl.DateTimeFormatOptions) => dateTime(new Date(ms), { timeZone: 'Asia/Kolkata', ...o });
 export const timeOf = (ms: number) => say(ms, { hour: 'numeric', minute: '2-digit' });
 export const dayShort = (d: string) => say(Date.parse(`${d}T06:30:00Z`), { weekday: 'short', day: 'numeric', month: 'short' });
+/** The parts of a day for a tile. */
+export const dayBits = (d: string) => { const at = Date.parse(`${d}T06:30:00Z`); return { week: say(at, { weekday: 'short' }), day: say(at, { day: 'numeric' }), month: say(at, { month: 'short' }) }; };
 export const whenOf = (ms: number) => `${dayShort(dayOf(ms))}, ${timeOf(ms)}`;
 /** A closed day typed by the store: 2026-12-25, or 25-12-2026 as people write it. */
 export const dateIn = (raw: string): string | null => {

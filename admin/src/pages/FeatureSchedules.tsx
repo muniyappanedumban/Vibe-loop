@@ -9,6 +9,7 @@ import { api } from '../api';
 import { istToMs, msToIst, scheduleProblem, type Sched } from '../schedules';
 import { codeWord } from '../plainWords';
 import { areaSchedule, type Area } from '../areas';
+import { PlannedWork } from './PlannedWork';
 
 type Reg = { key: string; default: boolean; sensitivity?: string };
 
@@ -33,7 +34,7 @@ export function FeatureSchedules() {
     try { setRows(await api<Sched[]>('/admin/feature-schedules', { method: 'PUT', body: rows })); setMsg('Saved and kept in the history: live at the set times.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const now = Date.now();
-  return <Card title={`Scheduled switches (India time) · ${rows.length}`}>
+  return <div className="grid"><PlannedWork feats={feats.filter(f => !names[f])} /><Card title={`Scheduled switches (India time) · ${rows.length}`}>
     <p className="muted small">Turn a feature on or off between two times, for everyone or only some zones. When the time ends the normal switch value returns.
       Switches that protect people can't be scheduled, and emergency kill switches stay separate and instant.</p>
     <table className="tbl"><thead><tr><th>Name</th><th>Feature</th><th>Set to</th><th>From (IST)</th><th>Until (IST)</th><th>Zones</th><th>Note</th><th /></tr></thead><tbody>
@@ -54,5 +55,5 @@ export function FeatureSchedules() {
     <div className="row mt"><button className="btn sm ghost" disabled={busy || rows.length >= 100 || !feats.length} onClick={() => setRows([...rows, { key: `s${rows.length + 1}`, feature: feats[0], on: false, startAt: Date.now(), endAt: Date.now() + 3_600_000, zones: [], note: '' }])}>Add schedule</button>
       <button className="btn sm" disabled={busy || !!problem} onClick={save}>Save</button></div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-  </Card>;
+  </Card></div>;
 }

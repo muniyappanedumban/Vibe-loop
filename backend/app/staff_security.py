@@ -103,7 +103,7 @@ RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill
            ("/admin/ledger/creators/", "cid", lambda: (M.User, "id")), ("/admin/earn/creators/", "cid", lambda: (M.User, "id")), ("/admin/books/statements/", "cid", lambda: (M.User, "id")),
            ("/admin/onetap/orders/", "oid", lambda: (__import__("app.models_onetap", fromlist=["OneTapOrder"]).OneTapOrder, "user_id")), ("/admin/subscriptions/", "sid", lambda: (M.Subscription, "user_id")),
            ("/admin/support/tickets/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/speakup/", "tid", lambda: (M.Ticket, "reporter_id")),
-           ("/admin/money/refund-requests/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/money/orders/", "oid", lambda: (M.Order, "user_id")),
+           ("/admin/money/refund-requests/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/money/orders/", "oid", lambda: (M.Order, "user_id")), ("/admin/money/parts/", "oid", lambda: (M.Order, "user_id")),
            ("/admin/emergency/requests/", "rid", lambda: (__import__("app.emergency", fromlist=["EmergencyRequest"]).EmergencyRequest, "user_id")),
            ("/admin/trust/docs/", "did", lambda: (__import__("app.trust_models", fromlist=["TrustDoc"]).TrustDoc, "user_id")),
            ("/admin/trust/checks/", "cid", lambda: (__import__("app.trust_models", fromlist=["TrustCheck"]).TrustCheck, "user_id")),
@@ -284,7 +284,7 @@ SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles
  search/synonyms site/settings smart-filters/templates speakup/canned status/notices subscriptions/settings support/contacts support/departments support/hours support/reasons support/routing trust/rules
  web-properties break-glass approvals/settings
  bookings bookings.csv bookings/one bookings/numbers bookings/words
- shop/dispatch shop/hubs shop/stores/{}/reconcile"""      # no people in these; the shop's own ask shop_admin.where_of for the places (tests/test_shop_places_guard.py)
+ shop/reports/{} shop/dispatch shop/hubs shop/stores/{}/reconcile"""      # no people in these; the shop's own ask shop_admin.where_of for the places (tests/test_shop_places_guard.py)
 OPEN = re.compile("/admin/(?:" + "|".join(re.escape(x).replace(r"\{\}", "[^/]+") for x in (PEOPLE_PAGES + " " + SETTINGS_PAGES).split()) + ")/?")
 def may_read(request: Request, path: str) -> bool:
     p = request.path_params

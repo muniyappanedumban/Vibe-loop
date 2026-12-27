@@ -1,9 +1,11 @@
 """C/77: the words of the notices people get about money and plans. Staff change them; the app says when they are sent.
 
-  say(db, key, **values) → (title, body)         in the caller's transaction; anything wrong with a staff text falls back to the one here
+  say(db, key, lang, **values) → (title, body)   in the caller's transaction; anything wrong with a staff text falls back to the one here. lang: lang_of(db, person)
   GET    /admin/notice-words                     every notice: its words now, the words here, and what can be put in
-  PUT    /admin/notice-words/{key} {title, body, reason}     a text must keep every value it has here: nobody loses the amount or the date
-  DELETE /admin/notice-words/{key}?reason=       back to the words here
+  PUT    /admin/notice-words/{key} {title, body, reason, lang?}     a text must keep every value it has here: nobody loses the amount or the date
+  DELETE /admin/notice-words/{key}?reason=&lang= back to the words here
+
+features.noticeLanguages (OFF): staff may also write a notice in another language; a person whose app is in that language (and it is on for people) gets it. Nothing is translated by a machine.
 
 In-app notices only: nothing here sends an SMS or an email. features.moneyReminders (OFF): the two notices nobody sent before."""
 import re
@@ -14,10 +16,12 @@ from sqlalchemy.orm import Session, aliased
 from . import models as M, models_ads as A
 from .config_resolver import BASE
 from .db import get_db
+from .feature_registry import META
 from .perms import perm
 from .security import audit
 
-BASE["features"].setdefault("moneyReminders", False)
+BASE["features"].setdefault("moneyReminders", False); BASE["features"].setdefault("noticeLanguages", False); META["noticeLanguages"] = ("core", "vibeloop4", "normal", ["languagePacks"])
+NEEDS: dict[str, str] = {}      # key -> the switch without which these words are not used (booking_notices.py)
 
 router = APIRouter(tags=["notice words"])
 NS = "notice_words"; TOKEN = re.compile(r"\{([a-z]+)\}")
@@ -27,6 +31,7 @@ WORDS = {
     "plan.unpaid": ("A renewal wasn't paid", "Renewal payment needed", "Pay by {date} to keep your plan."),
     "plan.ended": ("A plan ended because it wasn't paid", "Your subscription has ended", "Renewal wasn't paid in time."),
     "plan.renewed": ("A plan was renewed", "Subscription renewed", "Next renewal {date}."),
+    "plan.price": ("A plan you have will cost something else", "The price of {plan} changes", "From {date} it is {price}. Until then you pay what you pay now. You can stop the plan any time."),
     "plan.trial": ("A free trial ended", "Your free trial has ended", "Nothing was charged. Pick a plan any time to continue."),
     "plan.closed": ("A cancelled plan reached its end", "Your subscription has ended", ""),
     "play.grace": ("The app store couldn't take a plan's payment yet", "Your plan's payment didn't go through", "The app store tries again. Check your way to pay in the app store so your plan goes on."),
@@ -61,8 +66,16 @@ WORDS = {
 }
 def rs(paise: int) -> str: return f"₹{paise / 100:g}"
 
-def say(db: Session, key: str, **v) -> tuple[str, str]:
+def lang_of(db: Session, reader: M.User | str | None) -> str | None:
+    """The language of this person's app, if notices may be sent in it. None: English."""
+    from .config_resolver import language_on
+    from .feature_center import may
+    u = db.get(M.User, reader) if isinstance(reader, str) else reader; lang = str((u.settings or {}).get("lang") or "en").lower() if u else "en"
+    return lang if lang != "en" and may(db, u, "noticeLanguages") and language_on(db, lang) else None
+
+def say(db: Session, key: str, lang: str | None = None, **v) -> tuple[str, str]:
     _, title, body = WORDS[key]; r = db.get(M.KV, (NS, key)); own = r.value if r and isinstance(r.value, dict) else {}
+    if lang and (there := (own.get("langs") or {}).get(lang)): own = there
     if own.get("title") and not problem(key, str(own["title"]), str(own.get("body") or "")): title, body = str(own["title"]), str(own.get("body") or "")
     fill = lambda s: TOKEN.sub(lambda m: str(v.get(m[1], "")), s)  # noqa: E731     one pass: what a person typed is never read as a value's name
     return fill(title)[:200], fill(body).strip()[:500]
@@ -83,7 +96,7 @@ def remind(db: Session, now: int | None = None) -> int:
     def tell(uid, key, once, route, **v):
         u = db.get(M.User, uid)
         if not u or not feature(db, u, "moneyReminders") or not _once(db, once): return 0
-        t, b = say(db, key, **v); db.add(M.Notice(user_id=uid, kind="payment", title=t, body=b, route=route)); return 1
+        t, b = say(db, key, lang_of(db, u), **v); db.add(M.Notice(user_id=uid, kind="payment", title=t, body=b, route=route)); return 1
     Q, newer = ServiceQuote, aliased(ServiceQuote)      # every price check saves a quote: only the person's newest one counts, so nothing after they looked again or paid
     for q in db.scalars(select(Q).where(Q.order_id.is_(None), Q.total > 0, Q.expires_at > now + 60_000, Q.expires_at <= now + 10 * 60_000,
                                         ~select(newer.id).where(newer.user_id == Q.user_id, or_(newer.at > Q.at, and_(newer.at == Q.at, newer.id > Q.id))).exists(),
@@ -97,7 +110,17 @@ def remind(db: Session, now: int | None = None) -> int:
 
 # ---------- staff ----------
 class WordsIn(BaseModel):
-    title: str = Field(min_length=3, max_length=120); body: str = Field(default="", max_length=400); reason: str = Field(min_length=3, max_length=300)
+    title: str = Field(min_length=3, max_length=120); body: str = Field(default="", max_length=400); reason: str = Field(min_length=3, max_length=300); lang: str = Field(default="en", max_length=8)
+
+def _lang(db: Session, lang: str) -> str:
+    from .config_resolver import ALL_LANGS
+    if lang not in ALL_LANGS: raise HTTPException(422, "Unknown language")
+    if lang != "en" and not _on(db, "noticeLanguages"): raise HTTPException(409, "Notices in other languages are off")
+    return lang
+
+def _on(db: Session, flag: str) -> bool:
+    from .config_resolver import resolve
+    return resolve(db, None, narrow=False)["features"].get(flag) is True
 
 def _key(key: str) -> str:
     if key not in WORDS: raise HTTPException(404, "No such notice")
@@ -106,16 +129,26 @@ def _key(key: str) -> str:
 @router.get("/admin/notice-words")
 def every(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     own = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS))}
-    return {"items": [{"key": k, "when": w, "title": (own.get(k) or {}).get("title", t), "body": (own.get(k) or {}).get("body", b), "changed": k in own,
+    from .config_resolver import ALL_LANGS
+    on = {f: _on(db, f) for f in {*NEEDS.values(), "noticeLanguages"}}
+    return {"languages": [x for x in ALL_LANGS if x != "en"] if on["noticeLanguages"] else [], "items": [{"key": k, "langs": (own.get(k) or {}).get("langs") or {}, "off": k in NEEDS and not on[NEEDS[k]], "when": w, "title": (own.get(k) or {}).get("title", t), "body": (own.get(k) or {}).get("body", b), "changed": bool((own.get(k) or {}).get("title")),
                        "first": {"title": t, "body": b}, "values": sorted(set(TOKEN.findall(t + b)))} for k, (w, t, b) in WORDS.items()]}
 
 @router.put("/admin/notice-words/{key}")
 def put(key: str, b: WordsIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
     if why := problem(_key(key), b.title, b.body): raise HTTPException(422, why)
-    db.merge(M.KV(ns=NS, key=key, value={"title": b.title.strip(), "body": b.body.strip()})); audit(db, a.handle, "notice.words", f"{key}: {b.title} / {b.body} ({b.reason})"[:900]); db.commit()
+    lang = _lang(db, b.lang); r = kv_lock(db, NS, key); own = {"title": b.title.strip(), "body": b.body.strip()}
+    r.value = {**(r.value or {}), **own} if lang == "en" else {**(r.value or {}), "langs": {**((r.value or {}).get("langs") or {}), lang: own}}
+    audit(db, a.handle, "notice.words", f"{key}{'' if lang == 'en' else f' [{lang}]'}: {b.title} / {b.body} ({b.reason})"[:900]); db.commit()
     return {"ok": True}
 
 @router.delete("/admin/notice-words/{key}")
-def back(key: str, reason: str = Query(min_length=3, max_length=300), a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
-    if r := db.get(M.KV, (NS, _key(key))): db.delete(r); audit(db, a.handle, "notice.words", f"{key}: back to the first words ({reason})"[:900]); db.commit()
+def back(key: str, reason: str = Query(min_length=3, max_length=300), lang: str = Query("en", max_length=8), a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    """Taking a language away works while the switch is off, too."""
+    if r := db.get(M.KV, (NS, _key(key)), with_for_update=True, populate_existing=True):
+        langs = {k: v for k, v in ((r.value or {}).get("langs") or {}).items() if k != lang}; keep = {} if lang == "en" else {k: v for k, v in (r.value or {}).items() if k in ("title", "body")}
+        if keep or langs: r.value = {**keep, **({"langs": langs} if langs else {})}
+        else: db.delete(r)
+        audit(db, a.handle, "notice.words", f"{key}{'' if lang == 'en' else f' [{lang}]'}: back to the first words ({reason})"[:900]); db.commit()
     return {"ok": True}

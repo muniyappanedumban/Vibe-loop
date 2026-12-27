@@ -93,7 +93,7 @@ def table_of(kinds: list[str]):
 
 def kinds_for(db: Session, a: M.User, w: SA.Where, area: str | None = None) -> list[str]:
     mine = None if a.role == "owner" else user_perms(db, a)
-    return [k for k, x in KINDS.items() if (mine is None or f"{area or x.area}.read" in mine) and (x.by_place or w.all)]
+    return [k for k, x in KINDS.items() if (mine is None or f"{area or x.area}.read" in mine) and (x.by_place or w.all) and w.sees(k)]
 
 def near(t, w: SA.Where, state: str = "", district: str = "", zone: str = "") -> list:
     return [x for x in (w.sql(t.c.state, t.c.district), t.c.state == state if state else None, t.c.district == district if district else None, t.c.zone == zone if zone else None) if x is not None]
@@ -219,7 +219,7 @@ def numbers_of(db: Session, w: SA.Where, have: set | None) -> list[dict]:
     if can("shop_drivers"):
         f = [DR.state_code.in_({*w.states, *(d.split(":")[0] for d in w.districts)})] if not w.all else []; by = dict(db.execute(select(DR.state, func.count()).where(*f, DR.state != "draft").group_by(DR.state)).all()); any_ = bool(by)
         group("Drivers", [("Allowed", by.get("open", 0) if any_ else None, "count", "#/shop?desk=drivers"), ("Waiting for a check", by.get("waiting", 0) if any_ else None, "count", "#/shop?desk=drivers"), ("On duty now", count(select(func.count()).select_from(DR).where(*f, DR.state == "open", DR.on_since.is_not(None))) if any_ else None, "count", "#/shop?desk=drivers")])
-    kinds = [k for k, x in KINDS.items() if can(x.area) and (x.by_place or w.all)]
+    kinds = [k for k, x in KINDS.items() if can(x.area) and (x.by_place or w.all) and w.sees(k)]
     if (t := table_of(kinds)) is not None:
         by = {k: (n, op, td, ps) for k, n, op, td, ps in db.execute(select(t.c.kind, func.count(), func.count().filter(t.c.word.not_in(OVER)), func.count().filter(t.c.at >= today), func.count().filter(t.c.later.is_(True), t.c.begins > now, t.c.word.not_in(OVER))).where(t.c.kind.in_(kinds), *near(t, w)).group_by(t.c.kind))}
         group("Bookings, open now", [(KINDS[k].name, by[k][1] if k in by else None, "count", f"#/bookall?kind={k}&word=open") for k in kinds]); group("Bookings made today", [(KINDS[k].name, by[k][2] if k in by else None, "count", f"#/bookall?kind={k}") for k in kinds])

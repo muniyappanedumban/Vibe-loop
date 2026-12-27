@@ -334,8 +334,8 @@ def _money_back(db: Session, o: M.Order, why: str) -> None:
 
 def _tell(db: Session, uid: str, key: str, route: str) -> None:
     """In the app (and by push, like every notice). The words are the admin's (notice words). E-mail goes by pay_notices; nothing goes by SMS."""
-    from .notice_words import say
-    title, body = say(db, key); db.add(M.Notice(user_id=uid, kind="account", title=title, body=body, route=route))
+    from .notice_words import lang_of, say
+    title, body = say(db, key, lang_of(db, uid)); db.add(M.Notice(user_id=uid, kind="account", title=title, body=body, route=route))
 
 def on_paid(db: Session, o: M.Order) -> None:
     """From mark_paid only, under the order's lock: the gateway has told the server. The second message of one payment never gets here."""

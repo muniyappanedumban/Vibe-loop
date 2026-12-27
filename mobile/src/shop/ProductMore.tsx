@@ -14,23 +14,25 @@ const K = 'app.shop.store.';
 type Row = { id: string; name: string; price: string };
 export function ProductMore({ id, product }: { id: string; product: string }) {
   const l = useLoad(() => keep.more(id, product), [id, product]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const [ch, setCh] = useState<Row[]>([]), [a, setA] = useState(''), [b, setB] = useState(''), [from, setFrom] = useState(''), [n, setN] = useState(''), [only, setOnly] = useState(''), [sec, setSec] = useState(''), [veg, setVeg] = useState<'veg' | 'egg' | 'nonveg' | null>(null);
-  const take = (m: More) => { setCh(m.choices.map(c => ({ id: c.id, name: c.name, price: c.price ? fromPaise(c.price) : '' }))); setA(m.hours?.from ?? ''); setB(m.hours?.to ?? ''); setFrom(dayText(m.from)); setN(m.pieces == null ? '' : String(m.pieces)); setOnly(m.only.join(', ')); setSec(m.section ?? ''); setVeg(m.veg ?? null); };
+  const [ch, setCh] = useState<Row[]>([]), [a, setA] = useState(''), [b, setB] = useState(''), [from, setFrom] = useState(''), [n, setN] = useState(''), [only, setOnly] = useState(''), [sec, setSec] = useState(''), [mins, setMins] = useState(''), [veg, setVeg] = useState<'veg' | 'egg' | 'nonveg' | null>(null);
+  const take = (m: More) => { setCh(m.choices.map(c => ({ id: c.id, name: c.name, price: c.price ? fromPaise(c.price) : '' }))); setA(m.hours?.from ?? ''); setB(m.hours?.to ?? ''); setFrom(dayText(m.from)); setN(m.pieces == null ? '' : String(m.pieces)); setOnly(m.only.join(', ')); setSec(m.section ?? ''); setVeg(m.veg ?? null); setMins(m.makeMin == null ? '' : String(m.makeMin)); };
   useEffect(() => { if (l.v) take(l.v); }, [l.v]);
-  const m = l.v; if (!m || (!m.menu && !m.editions)) return null;
+  const m = l.v; if (!m || (!m.menu && !m.editions && !m.times)) return null;
   const bad = (x: string) => show(x, 'err');
   const save = async () => {
     const day = from.trim() ? readDay(from) : null;
     if (ch.some(c => !c.name.trim() || (c.price.trim() !== '' && toPaise(c.price) === undefined))) return bad($t(K + 'choice_bad', 'Give each choice a name. The price can stay empty when it is free.'));
     if ((a || b) && !(isTime(a) && isTime(b))) return bad($t(K + 'hours_bad', 'Write both times like 07:00 and 11:00.'));
     if (day === undefined) return bad($t(K + 'day_bad', 'Write the first day like 2026-12-24 10:00.'));
+    if (m.times && Number(mins) > 1440) return bad($t(K + 'make_bad', 'At most 1440 minutes, one day.'));
     setBusy(true);
     try {
-      take(await keep.setMore(id, product, { ...(m.menu ? { choices: ch.map(c => ({ id: c.id, name: c.name.trim(), price: toPaise(c.price) || 0 })), hours: a ? { from: a, to: b } : null, section: sec.trim() || null, veg } : {}), ...(m.editions ? { from: day, pieces: Number(n) || null, only: m.ours ? only.split(',').map(x => x.trim()).filter(Boolean) : [] } : {}) }));
+      take(await keep.setMore(id, product, { ...(m.menu ? { choices: ch.map(c => ({ id: c.id, name: c.name.trim(), price: toPaise(c.price) || 0 })), hours: a ? { from: a, to: b } : null, section: sec.trim() || null, veg } : {}), ...(m.editions ? { from: day, pieces: Number(n) || null, only: m.ours ? only.split(',').map(x => x.trim()).filter(Boolean) : [] } : {}), ...(m.times ? { makeMin: Number(mins) || null } : {}) }));
       show($t(K + 'saved', 'Saved'));
     } catch (e) { bad(failed(e)); } finally { setBusy(false); }
   };
   return <View>
+    {m.times ? <Section title={$t(K + 'make', 'Time to make it')}><Card><Field label={$t(K + 'make_min', 'Minutes')} value={mins} keyboardType="number-pad" onChangeText={x => setMins(x.replace(/\D/g, '').slice(0, 4))} /><Text style={T.small}>{$t(K + 'make_note', 'Buyers see this time. In an order the longest one counts. Empty: the usual time of your store.')}</Text></Card></Section> : null}
     {m.menu ? <Section title={$t(K + 'choices', 'Choices and hours')}><Card>
       <Field label={$t(K + 'section', 'Menu section, like Starters or Mains')} value={sec} onChangeText={setSec} maxLength={30} />
       <View style={{ flexDirection: 'row', gap: S.xs, marginBottom: S.sm }}>{([['veg', $t(K + 'veg', 'Veg')], ['egg', $t(K + 'egg', 'Egg')], ['nonveg', $t(K + 'nonveg', 'Non-veg')]] as const).map(([k, l]) => <Chip key={k} label={l} active={veg === k} onPress={() => setVeg(v => v === k ? null : k)} />)}</View>

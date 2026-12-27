@@ -20,3 +20,7 @@ test('creator and business pages: tiles and prints only with the look on, every 
   const h = file('components/HubTiles.tsx'); assert.match(h, /useSwitch\('loopLook'\); if \(!on\) return children/); for (const f of ['BusinessHub', 'StudioHub']) assert.match(file(`screens/${f}.tsx`), /<HubTiles doors=/, f);
   for (const f of ['CreatorHub', 'CreatorBooks']) assert.match(file(`screens/${f}.tsx`), /<MoneyTop /, f); assert.match(file('components/UI.tsx'), /const tiles = useSwitchUI\('loopLook'\)/);
 });
+test('the newest pattern on work pages: rings and tall cards only with the look on, the old bar without it', () => {
+  const a = file('ads/screens.tsx'), o = file('screens/OutboxScreen.tsx'); assert.match(a, /ring \? null : <SpendBar/); assert.match(a, /if \(!on \|\| !\(budget > 0\)\) return null/); assert.match(o, /looped \? null : <Bar /);
+  for (const f of ['screens/BusinessTeam.tsx', 'screens/OutboxScreen.tsx', 'components/StudioProjects.tsx']) assert.match(file(f), /looped = useSwitch\('loopLook'\)/, f);
+});

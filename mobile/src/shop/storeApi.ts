@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { Hours, ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
+import type { Hours, ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, KitchenLimits, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -11,6 +11,7 @@ export type HelpAnswer = { say: string; rows: HelpRow[]; chips: { label: string;
 export type StorePapersJson = { papers: { paper: string; name: string; how: 'needed' | 'optional'; state: 'missing' | 'looking' | 'again' | 'ended' | 'right'; until: number | null; why: string | null; doc: string | null; ask?: string | null; due?: number | null; photo?: boolean; number?: boolean; ends?: boolean; tries?: number; second?: boolean }[]; by: string; closed: boolean; ok: boolean };
 export type SpecialDay = { id: string; area?: string; name: string; from: string; to: string; closed: boolean; hours: string[][]; services: string[]; cutoffMin: number | null; most: number | null; offers: string[] | null; notice: string };
 export type StoreDays = { items: SpecialDay[]; staff: SpecialDay[]; names: { date: string; name: string }[]; services: { id: string; name: string }[] };
+export type StorePlace = { gallery: { items: string[]; most: number } | null; area: { km: number; pins: string[] } | null };      // shopGallery, shopStoreArea (OFF)
 export type StoreContact = { name: string; role: 'owner' | 'partner' | 'manager' | 'other'; phone: string; email: string };      // shopContact (OFF)
 export type TrialStep = 'accept' | 'refuse' | 'packed' | 'picked_up' | 'delivered' | 'cancel';
 export type TrialOrder = { id: string; number: string; state: 'placed' | 'accepted' | 'refused' | 'packed' | 'picked_up' | 'delivered' | 'cancelled'; way: string; lines: { productId: string; name: string; size: string; qty: number; price: number }[]; total: number; note: string; at: number; who: string; mine: boolean; next: TrialStep[]; test: true };
@@ -30,6 +31,8 @@ export const keep = {
   open: (id: string) => call<MyStore>('POST', at(id, '/open'), {}),
   close: (id: string) => call<MyStore>('POST', at(id, '/close'), {}),
   today: (id: string) => call<Today>('GET', at(id, '/today')),
+  place: (id: string) => call<StorePlace>('GET', at(id, '/place')),
+  setGallery: (id: string, urls: string[]) => call<{ gallery: { items: string[]; most: number } }>('PUT', at(id, '/gallery'), { urls }),
   contact: (id: string) => call<{ contact: StoreContact | null }>('GET', at(id, '/contact')),
   setContact: (id: string, b: StoreContact) => call<{ contact: StoreContact | null }>('PUT', at(id, '/contact'), b),
   trials: () => call<{ items: { id: string; name: string; logo: string | null; until: number }[] }>('GET', '/shop/trials'),
@@ -47,12 +50,15 @@ export const keep = {
   people: (id: string) => call<Person[]>('GET', at(id, '/staff')),
   setPerson: (id: string, who: string, role: Role) => call('PUT', at(id, `/staff/${e(who)}`), { role }),
   dropPerson: (id: string, who: string) => call('DELETE', at(id, `/staff/${e(who)}`)),
+  prices: (id: string) => call<import('./storeTypes').Prices>('GET', at(id, '/prices')),
+  pricesChange: (id: string, b: { percent: number; key: string; seen?: string }) => call<import('./storeTypes').PricePlan>('POST', at(id, '/prices/change'), b),
+  pricesUndo: (id: string) => call<{ n: number; left: number }>('POST', at(id, '/prices/undo'), {}),
   products: (id: string, state: string, q: string, cursor?: string | null) => call<{ items: Item[]; total: number; next: string | null }>('GET', at(id, `/products${ask({ state, q: q.trim(), cursor })}`)),
   add: (id: string, b: ItemBody & { name: string; key: string }) => call<Item>('POST', at(id, '/products'), b),
   many: (id: string, items: ItemBody[], key: string) => call<{ items: { ok: boolean; id?: string; why?: string }[] }>('POST', at(id, '/products/many'), { items, key }, 60000),
   edit: (id: string, pid: string, b: ItemBody) => call<Item>('PATCH', at(id, `/products/${e(pid)}`), b),
   more: (id: string, pid: string) => call<ProductMore>('GET', at(id, `/products/${e(pid)}/more`)),
-  setMore: (id: string, pid: string, b: Partial<Pick<ProductMore, 'choices' | 'hours' | 'from' | 'pieces' | 'only'>>) => call<ProductMore>('PUT', at(id, `/products/${e(pid)}/more`), b),
+  setMore: (id: string, pid: string, b: Partial<Pick<ProductMore, 'choices' | 'hours' | 'from' | 'pieces' | 'only' | 'makeMin'>>) => call<ProductMore>('PUT', at(id, `/products/${e(pid)}/more`), b),
   sizes: (id: string, pid: string, variants: Partial<Size>[], sure?: boolean) => call<Item>('PUT', at(id, `/products/${e(pid)}/variants`), { variants, ...(sure ? { sure } : {}) }),
   stock: (id: string, low: boolean, q: string, cursor?: string | null) => call<{ items: StockRow[]; next: string | null }>('GET', at(id, `/stock${ask({ low: low ? '1' : null, q: q.trim(), cursor })}`)),
   inStock: (id: string, pid: string, b: { on: boolean; qty?: number; key: string }) => call<Item>('PUT', at(id, `/products/${e(pid)}/in-stock`), b),      // shopQuickStock (OFF)
@@ -78,6 +84,8 @@ export const keep = {
   names: (id: string, words: string, kind: string) => call<{ ideas: { name: string; taken: boolean }[] }>('GET', at(id, `/names${ask({ words, kind })}`)),
   kitchen: (id: string) => call<Cooking>('GET', at(id, '/kitchen')),
   cook: (id: string, b: { partId: string; do: 'start' | 'ready' | 'undo'; minutes?: number }) => call<Cooking>('POST', at(id, '/kitchen'), b),
+  cookFirst: (id: string, partId: string, first: boolean) => call<Cooking>('POST', at(id, '/kitchen/first'), { partId, first }),
+  kitchenLimits: (id: string, b: KitchenLimits) => call<Cooking>('PUT', at(id, '/kitchen/limits'), b),
   busy: (id: string, minutes: number) => call<Cooking>('PUT', at(id, '/kitchen/busy'), { minutes }),
   finished: (id: string, b: { productId: string; finished: boolean; qty?: number; key: string }) => call<Cooking>('PUT', at(id, '/kitchen/finished'), b),
   money: (id: string, cursor?: number | null) => call<{ coming: number; ready: number; next: number | null; items: MoneyRow[] }>('GET', at(id, `/money${cursor ? `?cursor=${cursor}` : ''}`)),

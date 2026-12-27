@@ -14,6 +14,7 @@ from .perms import perm
 
 router = APIRouter(tags=["config"])
 TARGET = "config.layer"
+PLANNED = "planned-work"      # planned_work.py, kept the same way as the schedules
 SCHEDULES = "schedules"      # not a layer: the list of feature schedules, by key, with its order (the order decides between two)
 
 
@@ -53,10 +54,10 @@ def gate(db: Session, a: M.User, layer: str, before, after, why: str = ""):
     if not changes: return None
     from . import settings_guard as SG
     base = layer == "base"
-    if layer == SCHEDULES: money = any(s.get("feature") in SG.money_switches() for side in (before, after) for k, s in side["items"].items() if before["items"].get(k) != after["items"].get(k))
+    if layer in (SCHEDULES, PLANNED): money = any((s.get("feature") or s.get("what")) in SG.money_switches() for side in (before, after) for k, s in side["items"].items() if before["items"].get(k) != after["items"].get(k))
     else: money = bool(SG._changed(before, after, "fees", base) or any(k.split(".")[-1] in SG.money_switches() for k in SG._changed(before, after, "features", base)))
     names = ", ".join(".".join(c["path"]) or "everything" for c in changes[:4]) + (f" and {len(changes) - 4} more" if len(changes) > 4 else "")
-    return MC.gate(db, a, "settings", TARGET, {"layer": layer, "changes": changes, "by": a.id, "money": money, "why": why}, 0, f"{'Feature schedules' if layer == SCHEDULES else f'Settings {layer}'}: {names}" + (f" ({why})" if why else ""), always=True)
+    return MC.gate(db, a, "settings", TARGET, {"layer": layer, "changes": changes, "by": a.id, "money": money, "why": why}, 0, f"{'Feature schedules' if layer == SCHEDULES else 'Planned maintenance' if layer == PLANNED else f'Settings {layer}'}: {names}" + (f" ({why})" if why else ""), always=True)
 
 
 @MC.register(TARGET)
@@ -66,6 +67,9 @@ def _run(db: Session, p: dict, approver: M.User) -> dict:
     u = db.get(M.User, p["by"])
     if not u or u.suspended or (u.role != "owner" and "config.write" not in user_perms(db, u)): raise HTTPException(403, "Whoever asked for this can't change settings any more")
     SG.hold_settings(db)
+    if p["layer"] == PLANNED:
+        from . import planned_work as PW
+        x = apply(by_key(PW.items(db)), p["changes"]); return {"ok": True, "rows": len(PW.save(db, u, [x["items"][k] for k in x["order"] if k in x["items"]]))}
     if p["layer"] == SCHEDULES:
         from . import feature_schedule as FS
         x = apply(by_key(FS.items(db)), p["changes"]); return {"ok": True, "schedules": len(FS.save(db, u, [x["items"][k] for k in x["order"] if k in x["items"]]))}

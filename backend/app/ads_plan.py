@@ -54,7 +54,9 @@ def _plans(db: Session, u: M.User) -> list[tuple[int, M.Plan, dict]]:
     from .routes_subs import plan_features
     out = []
     if not sold(db, u): return out
+    from .plan_terms import may_buy
     for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True)).order_by(M.Plan.sort, M.Plan.at)):
+        if not may_buy(db, p.id): continue
         if KEY not in plan_features(db, p.id): continue
         m = meta(db, p.id)
         if offered(db, u, p.id, m) and (n := (area_price(db, u, p.id, price_for(db, p.prices or {}, country_of(u)), m) or {}).get("amount")): out.append((n, p, m))
