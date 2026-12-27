@@ -36,6 +36,7 @@ def on(client, monkeypatch):
 def ids(r): assert r.status_code == 200, r.text; return [p["id"] for p in r.json()["items"]]
 
 def test_all_off_by_default(client, riya):
+    assert {"desiVibes"} <= set(G.SWITCHES)
     for k in G.SWITCHES: assert G.BASE["features"][k] is False
     assert client.get("/glow/most", headers=riya).status_code == 404 and client.get("/glow/festival?state=TN", headers=riya).status_code == 404
 

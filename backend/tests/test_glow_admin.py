@@ -10,6 +10,7 @@ def on(client, monkeypatch):
     for k in G.SWITCHES: monkeypatch.setitem(G.BASE["features"], k, True)
 
 def test_all_off_by_default(client, admin, riya):
+    assert {"creatorCosts", "productExperiments", "rankingSimulator"} <= set(G.SWITCHES)
     for k in G.SWITCHES: assert G.BASE["features"][k] is False
     assert client.post("/admin/ranking/simulate", headers=admin, json={"weights": {"recency": 2}}).status_code == 404
     assert client.get("/me/experiments", headers=riya).json() == {}
