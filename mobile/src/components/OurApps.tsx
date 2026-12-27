@@ -35,7 +35,7 @@ onLeave(() => { cache = null; });   // the list depends on who is signed in (R11
 function useFamily() {
   const [data, setData] = useState<Family | null>(cache?.data ?? null);
   useEffect(() => {
-    if (cache && Date.now() - cache.at < 60_000) return;
+    if (cache && Date.now() - cache.at < 60_000) { setData(cache.data); return; }
     const who = scope(); sharedGet(`family:${who.account}:${who.n}`, () => call<Family>('GET', `/apps/family?platform=${PLATFORM}`)).then(d => { if (!same(who)) return; cache = { at: Date.now(), data: d }; setData(d); }).catch(() => setData(null));
   }, []);
   return data?.enabled && data.items.length ? data : null;

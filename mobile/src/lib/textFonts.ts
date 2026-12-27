@@ -36,7 +36,8 @@ export function loadFont(font: string): Promise<boolean> {
 /** The family to draw with, or undefined while it isn't here (the usual font is drawn). */
 export function useTextFont(font?: string | null): string | undefined {
   const [, again] = useState(0);
-  useEffect(() => { if (!font || ready.has(font)) return; let live = true; loadFont(font).then(ok => { if (ok && live) again(n => n + 1); }); return () => { live = false; }; }, [font]);
+  const had = !!font && ready.has(font);      // it may come between this drawing and the effect: then draw again
+  useEffect(() => { if (!font) return; if (ready.has(font)) { if (!had) again(n => n + 1); return; } let live = true; loadFont(font).then(ok => { if (ok && live) again(n => n + 1); }); return () => { live = false; }; }, [font]);
   return font && ready.has(font) ? familyOf(font) : undefined;
 }
 /** What this person may use here, or null: switched off, offline, or not known yet. */
