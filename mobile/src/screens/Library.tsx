@@ -33,7 +33,7 @@ export function Library({ navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Library.asset_locker", "Asset Locker")} sub={`${st.assets.length} assets · every version kept`} right={<IconBtn name="graph" label={$t("app.screens.Library.memory_graph", "Memory Graph")} onPress={() => navigation.navigate('Memory')} />} />
       <Pressable accessibilityRole="button" onPress={memoryOn ? () => navigation.navigate('Memory') : undefined} disabled={!memoryOn}>
-        <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
+        <LinearGradient colors={skyHero(PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{st.insights.length} {$t("app.screens.Library.insights", "insights ·")} {st.loops.length} {$t("app.screens.Library.loops_learned_from", "Loops learned from")}</Text>
