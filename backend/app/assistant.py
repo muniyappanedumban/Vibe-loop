@@ -74,7 +74,8 @@ INTENTS = {  # lower-case keywords; romanised Hinglish / Tanglish included
     "hours": ("support hours", "timing", "open now", "available now", "when can i", "सपोर्ट समय", "kab khula", "நேரம்", "eppo open", "office time"),
     "human": ("human", "agent", "person", "talk to someone", "customer care", "insaan se baat", "aal kitta pesanum", "मनुष्य", "ஆள்"),
 }
-SECRET_RE = re.compile(r"(?i:\b(pass(word)?|pwd|otp|pin(?!\s?code)|cvv)\b\s*[:=is]*\s*\S+)|\b(?:\d[ -]?){13,19}\b")
+# "How do I change my password?": the sign after the word is no password. Something with a letter or a number in it is, and so are three signs or more.
+SECRET_RE = re.compile(r"(?i:\b(pass(word)?|pwd|otp|pin(?!\s?code)|cvv)\b\s*[:=is]*\s*(?:\S*[^\W_]\S*|\S{3,}))|\b(?:\d[ -]?){13,19}\b")
 # Four to eight digits can be a code, but also an amount, a year or a place's PIN code. They are hidden when the message is nothing but the number,
 # or when it talks about a code or a sign-in; an amount (₹2500, 2500 rupees) never is.
 CODE_RE = re.compile(r"(?<![\d.,])(?<!₹)(?<!₹ )(?<!rs )(?<!rs\. )(?<!rs\.)\b\d{4,8}\b(?!\s?(?:rupees|rs\b|/-))", re.I)
