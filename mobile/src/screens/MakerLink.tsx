@@ -39,7 +39,7 @@ export function MakerLink({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.MakerLink.make_from_a_link", "Make from a link")} sub={$t("app.screens.MakerLink.sub", "Paste a link. We read its words and you make your own.")} />
-      <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
         {st?.design.on ? <Chip label={$t("app.screens.MakerLink.design", "Design")} active={tool === 'design'} onPress={() => setTool('design')} /> : null}
         {st?.story.on ? <Chip label={$t("app.screens.MakerLink.story", "Story")} active={tool === 'story'} onPress={() => setTool('story')} /> : null}
       </View>

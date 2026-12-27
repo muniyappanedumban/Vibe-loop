@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Live bids (shop_bids.py, vl14, 27 Dec, shopBids OFF): products and stores through shop_view.many (visible, away_sql); a bidder is never named, only 'mine' or not": ["GET /shop/bids"],
+    "What waits for a home helper (home_more.requests): the store's own people only (store_of); what, when, postcode and price, never the customer's name; the discounts it reads are rules, no person": ["GET /home/requests"],
     "Agreements with stores and delivery people (shop_agreements.py, vl10, 27 Dec, shopAgreements OFF): shop_admin._names gives the name of a state or a district, never of a person; the answers hold only the caller's own agreement": [
         "GET /shop/agreements", "GET /shop/agreements/{rid}", "POST /shop/agreements/{rid}/no", "POST /shop/agreements/{rid}/yes"],
     "Tables, waiting list and booking rules (shop_tables.py, shop_wait.py, shop_book_more.py, vl15, 27 Dec, all OFF). For the store's people only after shop_base.store_of: a guest is named by shop_wait.shape and shop_book.view, both ask gone_for first; a name typed at the door is the store's own. _row and drawing name days and tables. look, again, quote and pay answer a customer about the store and their own place or booking (shop_book._mine)": [

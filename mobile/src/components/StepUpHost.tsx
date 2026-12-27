@@ -41,7 +41,7 @@ export function StepUpHost() {
           {byCode && !sent ? <Btn small kind="ghost" title={method === 'sms_code' ? 'Text me a code' : 'Email me a code'} onPress={sendCode} /> : null}
           {!byCode || sent ? <Field value={v} onChangeText={setV} placeholder={method === 'password' ? 'Password' : '6-digit code'} secureTextEntry={method === 'password'} keyboardType={method === 'password' ? 'default' : 'number-pad'} maxLength={method === 'password' ? 200 : 6} /> : null}
           {err ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginTop: 6 }]}>{err}</Text> : null}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
             <Btn small title={busy ? 'Checking…' : 'Confirm'} disabled={busy || !v.trim()} onPress={confirm} />
             <Btn small kind="ghost" title={$t("app.components.StepUpHost.cancel", "Cancel")} onPress={() => done(null)} />
           </View>

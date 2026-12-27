@@ -27,7 +27,7 @@ function RajiWords({ uri, now, onUse }: { uri: string; now: string; onUse: (v: s
   const full = (now.trim() ? `${now.trim()} ${words}` : words).slice(0, ALT_MAX);
   return <View style={{ marginBottom: S.md }}>
     {words ? <><Text style={T.body}>{words}</Text><Text style={[T.small, { marginVertical: S.xs }]}>{$t("app.components.AltTexts.raji_note", "RAJI only names colours, counts faces and reads words. It can be wrong. Check it, and add what the picture shows.")}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.components.AltTexts.raji_use", "Use these words")} onPress={() => { onUse(full); setWords(''); }} /><Btn small kind="ghost" title={$t("app.components.AltTexts.raji_no", "No, thanks")} onPress={() => setWords('')} /></View></>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t("app.components.AltTexts.raji_use", "Use these words")} onPress={() => { onUse(full); setWords(''); }} /><Btn small kind="ghost" title={$t("app.components.AltTexts.raji_no", "No, thanks")} onPress={() => setWords('')} /></View></>
       : <Btn small kind="ghost" disabled={busy} title={$t("app.components.AltTexts.raji", "Let RAJI help")} onPress={ask} style={{ alignSelf: 'flex-start' }} />}
     {err ? <Text style={T.small}>{err}</Text> : null}
   </View>;

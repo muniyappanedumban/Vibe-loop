@@ -1,6 +1,6 @@
 // Simple LoopVib (owner, 13 Dec, point 6): Settings in at most 8 groups with search on top. Every row opens an existing page; the search
 // finds every other setting, and "All settings" opens the full page, so nothing is lost. Rules in lib/settingsSimple.ts.
-// The same page on both sides (Hush draws it with the Hush kit); "More tools" is last: people come here for their account.
+// The same page on both sides (Hush draws it with the Hush kit); "More tools" and Sign out are last: people come here for their account.
 import { t as $t } from '../lib/config';
 import React, { useMemo } from 'react';
 import { Text } from 'react-native';
@@ -15,6 +15,7 @@ import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { tabAlias } from '../lib/tabs';
 import { useConfig, useFeature } from '../lib/config';
 import { MoreTools } from '../components/MoreTools';
+import { SignOutButton } from '../components/SignOutButton';
 import { CScreen, CHeader, CCard, CRow, ct } from '../chat/ui';
 import { SkySide } from '../theme/skylineHooks';
 
@@ -38,7 +39,7 @@ export function SettingsSimple({ navigation, side = 'glow' }: { navigation: any;
         <CRow title={helpT} onPress={() => navigation.navigate('ContentHub')} />
         <CRow title={allT} sub={allSub} onPress={all} />
       </CCard>
-      <SkySide.Provider value="hush"><MoreTools /></SkySide.Provider>
+      <SkySide.Provider value="hush"><MoreTools /><SignOutButton navigation={navigation} /></SkySide.Provider>
     </CScreen>
   );
   return (
@@ -56,6 +57,7 @@ export function SettingsSimple({ navigation, side = 'glow' }: { navigation: any;
         <Row icon="gear" title={allT} sub={allSub} onPress={all} />
       </Card>
       <MoreTools />
+      <SignOutButton navigation={navigation} />
     </Screen>
   );
 }

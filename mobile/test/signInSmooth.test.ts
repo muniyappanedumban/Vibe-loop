@@ -17,7 +17,7 @@ test('the code step of the new sign-in can send a new code, in both looks, after
 test('the reason stays on the page, and a wrong code does not wipe its own words', () => {
   assert.match(N, /const failed = \(e: any\) => \{ setNote\(e\.message\); show\(e\.message, 'err'\); \}/);
   assert.match(P, /if \(code \|\| emailCode\) setErr\(''\)/); assert.doesNotMatch(P, /setErr\(''\)[^\n]*\}, \[step[^\]]*code/);
-  assert.equal(S.split('{whyLine}').length - 1, 3);
+  assert.equal(S.split('{whyLine}').length - 1, 4);      // the fourth: the two codes of a sign-up
 });
 test('a proof of the number that ran out has a way on, with the details kept', () => {
   assert.match(P, /mobile number again\/i/); assert.match(P, /setStep\('phone'\); \}\} accessibilityRole="button"/);

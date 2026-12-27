@@ -55,7 +55,9 @@ def _text(v, most: int) -> str:
 @router.get("/people/{handle}/more")
 def profile_more(handle: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = _person(db, u, handle); v = _kv(db, p.id); mine = p.id == u.id; out: dict = {}
-    if _on(db, u, "introVideo") and v.get("intro"): out["intro"] = v["intro"]
+    if _on(db, u, "introVideo") and v.get("intro"):
+        from .town_common import visible_file
+        if (mf := visible_file(db, v["intro"])) and mf.owner_id == p.id: out["intro"] = v["intro"]      # gone or held by the safety check: not shown
     if _on(db, u, "pinnedQ") and v.get("q"):
         ans = [a for a in v.get("answers", []) if not a.get("hidden") or mine]
         out["question"] = {"text": v["q"], "answers": ans[-20:], "canAnswer": not mine and _follows(db, u.id, p.id)}
@@ -73,6 +75,11 @@ def put_profile_more(b: dict = Body(...), u: M.User = Depends(current_user), db:
     if "intro" in b:
         _need(db, u, "introVideo"); url = b["intro"]
         if url and not (isinstance(url, str) and re.fullmatch(r"/media/[\w./-]{1,200}\.(mp4|webm|mov)", url)): raise HTTPException(422, "Upload the video in LoopVib first")
+        if url:
+            from .routes_media import mark_public
+            from .town_common import own_file
+            if own_file(db, u, url).kind != "video": raise HTTPException(422, "Choose a video")
+            mark_public(db, url, u)      # whoever may see the profile can play it; never a file that was sent to somebody in private
         v["intro"] = url or None
     if "question" in b:
         _need(db, u, "pinnedQ"); q = b["question"]

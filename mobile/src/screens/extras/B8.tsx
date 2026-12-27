@@ -89,7 +89,7 @@ export function EmergencyCard({ route }: any) {
     </Card> : <>
       {d.card ? <><CardView c={d.card} /><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B8.shared_with", "Shared with:")} {d.card.sharedWith?.map(x => x?.name).join(', ') || 'nobody yet'}</Text></>
         : <Card><Text style={T.body}>{$t("app.screens.extras.B8.you_haven_t_set_up_your_card_yet", "You haven't set up your card yet.")}</Text></Card>}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}><Btn title={d.card ? 'Edit card' : 'Create card'} icon="shield" onPress={startEdit} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}><Btn title={d.card ? 'Edit card' : 'Create card'} icon="shield" onPress={startEdit} />
         {d.card ? <Btn kind="danger" title={$t("app.screens.extras.B8.delete", "Delete")} onPress={remove} /> : null}</View>
       <CollapsibleSection screen="EmergencyCard" id="cards-shared-with-you" index={0} title={$t("app.screens.extras.B8.cards_shared_with_you", "Cards shared with you")}><Card>
         {d.sharedWithMe.map(s => <Row key={s.user?.id} icon="shield" tint={C.pink} title={s.user?.name ?? 'Friend'} sub={`Updated ${ago(s.updatedAt)}`} onPress={() => open(s.user!.id)} />)}

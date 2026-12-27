@@ -64,7 +64,7 @@ function MonthView({ show }: { show: any }) {
         {a!.items.length ? a!.items.map(x => <Card key={x.at} style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={T.body}>{rupees(x.amount)}</Text>{x.note ? <Text style={T.small}>{x.note}</Text> : null}</View>
             {ask?.at === x.at ? null : <Btn small kind="ghost" title={$t("app.screens.CreatorBooks.remove", "Remove")} disabled={busy} onPress={() => setAsk(x)} />}</View>
-          {ask?.at === x.at ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="danger" title={$t("app.screens.CreatorBooks.yes_remove", "Yes, remove it")} disabled={busy} onPress={() => send('DELETE', `/me/earn/costs/${x.at}`, undefined, $t("app.screens.CreatorBooks.removed", "Removed"), () => setAsk(null))} /><Btn small kind="ghost" title={$t("app.screens.CreatorBooks.keep", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View> : null}
+          {ask?.at === x.at ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small kind="danger" title={$t("app.screens.CreatorBooks.yes_remove", "Yes, remove it")} disabled={busy} onPress={() => send('DELETE', `/me/earn/costs/${x.at}`, undefined, $t("app.screens.CreatorBooks.removed", "Removed"), () => setAsk(null))} /><Btn small kind="ghost" title={$t("app.screens.CreatorBooks.keep", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View> : null}
         </Card>) : <Text style={T.small}>{$t("app.screens.CreatorBooks.no_costs", "No costs written down for this month.")}</Text>}
       </Section>
       <Section title={$t("app.screens.CreatorBooks.add_a_cost", "Add a cost")}>

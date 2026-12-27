@@ -128,7 +128,7 @@ export function SearchAll({ navigation, route }: any) {
       <View style={sk ? sk.bar : undefined}>{sk ? <Icon name="search" size={18} color={sk.icon} /> : null}
       <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => remember(q)} returnKeyType="search" placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
         accessibilityLabel={$t(K + 'title', 'Search')} style={sk ? sk.input : { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} /></View>
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => { const p = !priv; setPriv(p); if (p) kv.set({ q }, false); }} />
         {feats.rji === true && feats.rjiEverywhere === true ? <Chip label={$t(K + 'ask_rji', 'Ask RAJI')} onPress={() => navigation.navigate('RjiSupport', { screen: 'Search', q: q.trim() || undefined })} /> : null}
       </View>
@@ -149,7 +149,7 @@ export function SearchAll({ navigation, route }: any) {
         {parts.map(p => <Row key={p.route} icon={p.icon as any} title={lexName(p.label)} sub={p.sub} onPress={() => { remember(q); navigation.navigate(p.route); }} />)}</Card> : null}
       {filtersOn && q.trim() ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{FILTERS.map(([k, id, name]) => <Chip key={k} label={$t(K + id, name)} active={flt.includes(k)} onPress={() => setFlt(l => (l.includes(k) ? l.filter(x => x !== k) : [...l, k]))} />)}</View> : null}
       {d?.instead && q.trim() ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: S.md }]}>{$t(K + 'instead', 'Nothing for “{q}”. Showing “{w}”.').replace('{q}', d.q).replace('{w}', d.instead)}</Text> : null}
-      {bestOn && q.trim() && cats.length ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label={$t(K + 'sort_best', 'Best match')} active={sort === 'best'} onPress={() => setSort('best')} /><Chip label={$t(K + 'sort_new', 'Newest')} active={sort === 'new'} onPress={() => setSort('new')} /></View> : null}
+      {bestOn && q.trim() && cats.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}><Chip label={$t(K + 'sort_best', 'Best match')} active={sort === 'best'} onPress={() => setSort('best')} /><Chip label={$t(K + 'sort_new', 'Newest')} active={sort === 'new'} onPress={() => setSort('new')} /></View> : null}
       {q.trim() && d && tab === 'all' && !author ? <FitCategories d={d.categories} open={openCat} look={sk} /> : null}
       {d && !cats.length && !parts.length && !d.categories?.fits.length ? noneHelp ? <NoneHelp q={d.q} sugg={sugg} trend={trend} pick={setQ} sk={sk} /> : <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={sk ? sk.card : { marginBottom: S.md }}>

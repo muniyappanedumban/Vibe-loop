@@ -53,7 +53,7 @@ export function BizCatalogue() {
     {list?.map(x => <CCard key={x.id} dim={!x.active} style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', gap: S.md }}>
       {x.picture ? <Image source={{ uri: mediaUri(x.picture) ?? x.picture }} style={{ width: 64, height: 64, borderRadius: 12 }} accessible={false} /> : null}
       <View style={{ flex: 1 }}><Text style={ct.h3}>{x.title}</Text><Text style={ct.small}>{rupeesOf(x.price) ?? $t('app.chat.BizShop.ask_price', 'Ask for the price')}{x.stock === null ? '' : ` · ${$t('app.chat.BizCatalogue.left', '{n} left').replace('{n}', String(x.stock))}`}{x.active ? '' : ` · ${$t('app.chat.BizCatalogue.hidden', 'Not shown')}`}</Text></View></View>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
         <CBtn small kind="ghost" title={$t('app.chat.BizCatalogue.change', 'Change')} onPress={() => setF({ id: x.id, title: x.title, price: x.price ? String(x.price / 100) : '', desc: x.desc, stock: x.stock === null ? '' : String(x.stock), picture: x.picture })} />
         <CBtn small kind="ghost" title={x.active ? $t('app.chat.BizCatalogue.hide', 'Take off') : $t('app.chat.BizCatalogue.show', 'Show again')} disabled={busy} onPress={() => run(async () => { await call('PATCH', `/store/products/${x.id}`, { active: !x.active }); load(); })} /></View></CCard>)}
   </CScreen>{toast}</View>;

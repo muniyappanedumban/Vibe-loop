@@ -28,7 +28,7 @@ export function PartyJoin({ navigation, route }: any) {
       {bad ? <LoadError msg={$t(K + 'load_failed', 'Your invites and your choice could not be loaded.')} onRetry={load} style={{ marginTop: S.md }} /> : null}
       {invites.length ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'invites', 'Invites')}</Text>
         {invites.map(i => <View key={i.convId} style={{ marginTop: S.sm }}><Row icon="users" title={i.title || $t(K + 'a_party', 'A party')} sub={i.from.name} />
-          <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t(K + 'accept', 'Join')} onPress={() => answer(i, true)} /><Btn small kind="ghost" title={$t(K + 'decline', 'No thanks')} onPress={() => answer(i, false)} /></View></View>)}</Card> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t(K + 'accept', 'Join')} onPress={() => answer(i, true)} /><Btn small kind="ghost" title={$t(K + 'decline', 'No thanks')} onPress={() => answer(i, false)} /></View></View>)}</Card> : null}
       <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'who', 'Who can invite me')}</Text>
         <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>{[['everyone', $t(K + 'who_everyone', 'Everyone')], ['contacts', $t(K + 'who_contacts', 'My contacts')], ['nobody', $t(K + 'who_nobody', 'Nobody')]].map(([v, l]) => <Btn key={v} small kind={who === v ? 'prism' : 'ghost'} title={l} onPress={() => pick(v)} />)}</View>
         <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'who_note', 'Invites by mobile number reach you only if you allow them, and you always choose to join. Nobody is told whose number it is.')}</Text></Card>

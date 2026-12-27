@@ -54,7 +54,7 @@ export function AccountMode({ navigation }: any) {
           <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.AccountMode.confirm_it_s_you", "Confirm it's you")}</Text>
           <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.AccountMode.enter_your_password_or_the_6_digit_code_", "Enter your password, or the 6-digit code from your authenticator app.")}</Text>
           <Field value={secret} onChangeText={setSecret} placeholder={$t("app.screens.AccountMode.password_or_6_digit_code", "Password or 6-digit code")} secureTextEntry />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title={$t("app.screens.AccountMode.confirm", "Confirm")} disabled={busy || !secret.trim()} onPress={confirmSend} /><Btn small kind="ghost" title={$t("app.screens.AccountMode.cancel", "Cancel")} onPress={() => { setConfirm(null); setSecret(''); }} /></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small title={$t("app.screens.AccountMode.confirm", "Confirm")} disabled={busy || !secret.trim()} onPress={confirmSend} /><Btn small kind="ghost" title={$t("app.screens.AccountMode.cancel", "Cancel")} onPress={() => { setConfirm(null); setSecret(''); }} /></View>
         </Card> : null}
         {multi ? <MultiIdentity key={am.mode} show={show} /> : null}
         {am.mode !== 'general' ? <Section title={$t("app.screens.AccountMode.context", "Context")}><Card>

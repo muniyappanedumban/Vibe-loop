@@ -85,7 +85,7 @@ export function OrgUpdates() {
         {events && kind === 'event' ? <><ToggleRow label={$t(B + 'has_start', 'Say when and where (people can say “I am coming”)')} value={at !== null} onChange={v => setAt(v ? (Math.floor(Date.now() / 1_800_000) + 2) * 1_800_000 : null)} />
           {at !== null ? <><When at={at} set={setAt} /><Field value={place} onChangeText={setPlace} placeholder={$t(B + 'place', 'Where (optional)')} maxLength={120} /></> : null}</> : null}
         <Field value={link} onChangeText={setLink} placeholder={$t("app.screens.BusinessBuzz.https_link_optional", "https:// link (optional)")} autoCapitalize="none" />
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind="ghost" title={img ? 'Change photo' : 'Add photo'} onPress={pick} /><Btn small title={busy ? '…' : 'Post update'} disabled={busy || text.trim().length < 5} onPress={post} /></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}><Btn small kind="ghost" title={img ? 'Change photo' : 'Add photo'} onPress={pick} /><Btn small title={busy ? '…' : 'Post update'} disabled={busy || text.trim().length < 5} onPress={post} /></View>
       </Card>
       {rows?.map(u => <View key={u.id}><UpdateCard u={u} /><Btn small kind="ghost" title={$t("app.screens.BusinessBuzz.delete", "Delete")} onPress={() => del(u.id)} style={{ alignSelf: 'flex-end', marginTop: -4, marginBottom: 8 }} /></View>)}
     </>}

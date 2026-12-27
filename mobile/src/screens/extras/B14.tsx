@@ -111,7 +111,7 @@ function HushGroupRolesScreen({ route }: any) {
           {m.isAdmin ? <Tag label={$t("app.screens.extras.B14.admin", "ADMIN")} color={C.ink} bg={C.lime} /> : null}
           {m.role ? <Ev motionKey="hush.r72_squad_moods_hoods_role_badge_swap" kind="rise" trigger={m.role}><Tag label={m.role.toUpperCase()} /></Ev> : null}
         </View>
-        {d.iAmAdmin && edit !== m.user?.id ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {d.iAmAdmin && edit !== m.user?.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <Btn small kind="ghost" title={m.role ? 'Change role' : 'Give a role'} onPress={() => { setEdit(m.user!.id); setLabel(m.role ?? ''); }} />
           {m.role ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.remove", "Remove")} onPress={() => quiet(act('DELETE', `/addons/b14/convs/${cid}/roles/${m.user!.id}`, undefined, 'Role removed'))} /> : null}
         </View> : null}
@@ -119,7 +119,7 @@ function HushGroupRolesScreen({ route }: any) {
         {edit === m.user?.id ? <View style={{ marginTop: 8 }}>
           <Field value={label} onChangeText={setLabel} maxLength={24} placeholder={$t("app.screens.extras.B14.treasurer", "Treasurer")} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{[...new Set([...d.labels, ...ROLE_IDEAS])].slice(0, 10).map(x => <Chip key={x} label={x} active={label === x} onPress={() => setLabel(x)} />)}</View>
-          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t("app.screens.extras.B14.save", "Save")} disabled={!label.trim()} onPress={() => assign(m.user!.id)} /><Btn small kind="ghost" title={$t("app.screens.extras.B14.cancel", "Cancel")} onPress={() => setEdit(null)} /></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={$t("app.screens.extras.B14.save", "Save")} disabled={!label.trim()} onPress={() => assign(m.user!.id)} /><Btn small kind="ghost" title={$t("app.screens.extras.B14.cancel", "Cancel")} onPress={() => setEdit(null)} /></View>
         </View> : null}
       </Card>)}
     </>}
@@ -188,7 +188,7 @@ function HushDeadlinePollsScreen({ route }: any) {
     <Card>
       <Field label={$t("app.screens.extras.B14.question", "Question")} value={q} onChangeText={setQ} maxLength={140} placeholder={$t("app.screens.extras.B14.where_should_we_eat_on_saturday", "Where should we eat on Saturday?")} />
       {opts.map((o, i) => <Field key={i} label={`Option ${i + 1}`} value={o} maxLength={60} onChangeText={t => setOpts(opts.map((x, j) => j === i ? t : x))} placeholder={i ? 'Another choice' : 'First choice'} />)}
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         {opts.length < 10 ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.add_option", "Add option")} onPress={() => setOpts([...opts, ''])} /> : null}
         {opts.length > 2 ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.remove_last", "Remove last")} onPress={() => setOpts(opts.slice(0, -1))} /> : null}
       </View>
@@ -233,13 +233,13 @@ function HushVoiceNoteNotesScreen({ route }: any) {
       </View>
       {edit === v.msgId ? <View style={{ marginTop: 8 }}>
         <Field value={text} onChangeText={setText} maxLength={1000} multiline placeholder={$t("app.screens.extras.B14.what_this_voice_note_says_in_a_line_or_t", "What this voice note says, in a line or two")} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn small title={$t("app.screens.extras.B14.save_note", "Save note")} disabled={!text.trim()} onPress={() => quiet(act('PUT', `/addons/b14/messages/${v.msgId}/voice-note`, { text: text.trim() }, 'Note saved').then(() => setEdit(null)))} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B14.cancel", "Cancel")} onPress={() => setEdit(null)} />
         </View>
       </View> : <>
         {v.note ? <Text style={[T.body, { marginTop: 8, color: C.inkSoft }]}>“{v.note.text}”</Text> : <Text style={[T.small, { marginTop: 8 }]}>{v.mine ? 'No note yet.' : 'No note from the sender.'}</Text>}
-        {v.mine ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {v.mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <Btn small kind="ghost" title={v.note ? 'Edit note' : 'Add note'} onPress={() => { setEdit(v.msgId); setText(v.note?.text ?? ''); }} />
           {v.note ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.remove", "Remove")} onPress={() => quiet(act('DELETE', `/addons/b14/messages/${v.msgId}/voice-note`, undefined, 'Note removed'))} /> : null}
         </View> : null}

@@ -60,7 +60,10 @@ export function bg<T = any>(method: string, path: string, body?: any, apply?: (r
 export async function must<T = any>(method: string, path: string, body?: any): Promise<T> { return call<T>(method, path, body); }
 
 export const replaceLoop = (l: any) => useStore.setState(s => ({ loops: s.loops.some(x => x.id === l.id) ? s.loops.map(x => (x.id === l.id ? l : x)) : [l, ...s.loops] }));
-export const replacePost = (p: any) => useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === p.id ? p : x)) }));
+const watchers = new Set<(p: any) => void>();
+/** A page with its own copy of a post (opened from a profile, a search or a link, so not in the feed's list) hears the server's new version of it. */
+export const onPost = (id: string, f: (p: any) => void) => { const g = (p: any) => { if (p?.id === id) f(p); }; watchers.add(g); return () => { watchers.delete(g); }; };
+export const replacePost = (p: any) => { useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === p.id ? p : x)) })); watchers.forEach(f => f(p)); };
 export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats.map(x => (x.id === c.id ? c : x)) }));
 
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });

@@ -57,7 +57,7 @@ export function CreatorTeam({ navigation }: any) {
       <Text style={T.h3}>{$t('app.screens.CreatorTeam.teams_im_on', 'Teams you’re on')}</Text>
       {d.on.map(x => <View key={x.id} style={{ marginTop: S.sm, gap: 4 }}>
         <Text style={T.body}>{x.name} (@{x.handle}) · {roleWord(x.role)}</Text>
-        <View style={{ flexDirection: 'row', gap: S.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
           {x.status === 'invited' ? <Btn small title={$t('app.screens.CreatorTeam.yes', 'Yes, join')} disabled={busy} onPress={() => go(call('POST', `/me/team/of/${x.id}/accept`), $t('app.screens.CreatorTeam.joined', 'You joined the team'))} /> : null}
           <Btn small kind="ghost" title={x.status === 'invited' ? $t('app.screens.CreatorTeam.no', 'No thanks') : $t('app.screens.CreatorTeam.leave', 'Leave')} disabled={busy}
             onPress={() => go(call('DELETE', `/me/team/of/${x.id}`), $t('app.screens.CreatorTeam.left', 'Done'))} />

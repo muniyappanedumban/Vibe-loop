@@ -185,6 +185,12 @@ def daily_loop(stop):
         except Exception: pass      # the next round tries again
 
 
+def _prepaid(db: Session, adv_id: str) -> int:
+    """What can be given: money that was paid in. A credit line is LoopVib's trust in one business and never goes to another."""
+    from .routes_ad_billing import spendable
+    from .routes_advertisers import wallet
+    return min(spendable(db, adv_id), wallet(db, adv_id))
+
 class GiftIn(BaseModel): to: str = Field(max_length=40); amount: int = Field(ge=100, le=10_000_000); note: str = Field("", max_length=120)
 
 
@@ -194,8 +200,7 @@ def gift(b: GiftIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if not _on(db, u, "adCreditGift"): raise HTTPException(404, "Not available")
     mine = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id).limit(1))
     if not mine or not db.get(A.Advertiser, b.to) or b.to == mine.id: raise HTTPException(400, "Pick another business")
-    from .routes_ad_billing import spendable
-    if spendable(db, mine.id) < b.amount: raise HTTPException(400, "Not enough ad balance")
+    if _prepaid(db, mine.id) < b.amount: raise HTTPException(400, "Not enough ad balance")
     gid = "gft_" + __import__("secrets").token_hex(6)
     kv_put(db, GIFT, gid, {"from": mine.id, "to": b.to, "amount": b.amount, "note": b.note.strip(), "status": "waiting", "by": u.id, "at": M.now_ms()})
     audit(db, u.handle, "ads.gift.ask", f"{gid} {b.amount}"); db.commit()
@@ -215,10 +220,10 @@ def decide(gid: str, b: DecideIn, a: M.User = Depends(perm("finance.write")), db
     r = db.get(M.KV, (GIFT, gid), with_for_update=True)
     if not r or r.value.get("status") != "waiting": raise HTTPException(404, "No waiting gift")
     v = dict(r.value)
+    if a.id in (v.get("by"), *(x.owner_id for i in (v["from"], v["to"]) if (x := db.get(A.Advertiser, i)))): raise HTTPException(403, "Somebody else decides a gift of your own business")
     if b.yes:
-        from .routes_ad_billing import spendable
         db.get(A.Advertiser, v["from"], with_for_update=True)
-        if spendable(db, v["from"]) < v["amount"]: raise HTTPException(400, "The giver's balance is too low now")
+        if _prepaid(db, v["from"]) < v["amount"]: raise HTTPException(400, "The giver's balance is too low now")
         name = lambda i: (x.business_name if (x := db.get(A.Advertiser, i)) else i)[:150]      # noqa: E731  both read it in their ad wallet
         db.add(A.AdWalletEntry(advertiser_id=v["from"], kind="adjust", amount=-v["amount"], idem=f"gift-out:{gid}", note=f"Gift to {name(v['to'])}"))
         db.add(A.AdWalletEntry(advertiser_id=v["to"], kind="adjust", amount=v["amount"], idem=f"gift-in:{gid}", note=f"Gift from {name(v['from'])}"))

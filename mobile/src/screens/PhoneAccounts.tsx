@@ -25,7 +25,7 @@ export function PhoneAccounts({ navigation }: any) {
   const answer = (a: Who, yes: boolean) => run(() => call<Mine>('POST', `/me/phone/accounts/${encodeURIComponent(a.id)}`, { yes }), yes ? $t("app.screens.PhoneAccounts.added", "Added") : $t("app.screens.PhoneAccounts.refused", "Refused"));
   const leave = (id: string) => run(() => call<Mine>('DELETE', `/me/phone/accounts/${encodeURIComponent(id)}`), $t("app.screens.PhoneAccounts.removed", "Removed"));
   const ending = (id: string, words: string) => (sure === id
-    ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}><Btn small kind="danger" title={$t("app.screens.PhoneAccounts.yes_remove", "Yes, remove")} disabled={busy} onPress={() => leave(id)} /><Btn small kind="ghost" title={$t("app.screens.PhoneAccounts.keep", "Keep")} onPress={() => setSure(null)} /></View>
+    ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}><Btn small kind="danger" title={$t("app.screens.PhoneAccounts.yes_remove", "Yes, remove")} disabled={busy} onPress={() => leave(id)} /><Btn small kind="ghost" title={$t("app.screens.PhoneAccounts.keep", "Keep")} onPress={() => setSure(null)} /></View>
     : <Btn small kind="ghost" title={words} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} onPress={() => setSure(id)} />);
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -35,7 +35,7 @@ export function PhoneAccounts({ navigation }: any) {
         {d.asks.length ? <Section title={$t("app.screens.PhoneAccounts.requests", "Requests")}><Card>
           <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.PhoneAccounts.only_yes", "They entered an SMS code sent to your number. Say yes only if you know who it is.")}</Text>
           {d.asks.map(a => <View key={a.id}><Row icon="user" title={a.name} sub={a.handle} />
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}><Btn small title={$t("app.screens.PhoneAccounts.allow", "Allow")} disabled={busy} onPress={() => answer(a, true)} /><Btn small kind="ghost" title={$t("app.screens.PhoneAccounts.refuse", "Refuse")} disabled={busy} onPress={() => answer(a, false)} /></View></View>)}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}><Btn small title={$t("app.screens.PhoneAccounts.allow", "Allow")} disabled={busy} onPress={() => answer(a, true)} /><Btn small kind="ghost" title={$t("app.screens.PhoneAccounts.refuse", "Refuse")} disabled={busy} onPress={() => answer(a, false)} /></View></View>)}
         </Card></Section> : null}
         {d.sharedBy ? <Card><Row icon="user" title={d.sharedBy.name} sub={d.sharedBy.handle} /><Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.PhoneAccounts.their_number", "You sign in with this person's mobile number. They can end it at any time, so keep your email up to date.")}</Text>{ending('me', $t("app.screens.PhoneAccounts.leave", "Leave this number"))}</Card>
           : d.phone ? <Card>
