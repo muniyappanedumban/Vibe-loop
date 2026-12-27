@@ -17,13 +17,13 @@ export async function signInWeb(pg, base, api, { who = process.env.SIGN_IN_AS ||
     await button('Use').click();
     const gate = button('Accept and continue'), hub = pg.getByRole('tablist').or(pg.getByText(/^(Hub|Home)$/)).first(); let calm = 0;
     for (const end = Date.now() + 40000; calm < 8 && Date.now() < end; await pg.waitForTimeout(400)) {      // whatever is on top, until the tab bar has been the top thing for 3 seconds
-      const no = await up(button('Not now')) ? button('Not now') : await up(button('Skip for now')) ? button('Skip for now') : null;
+      const no = await up(button('Not now')) ? button('Not now') : await up(button('Skip for now')) ? button('Skip for now') : null; const hubUp = await up(hub);
       if (await up(gate)) {
         calm = 0;
         for (const box of await pg.getByRole('checkbox').all()) if ((await box.getAttribute('aria-checked')) !== 'true') await box.click({ timeout: 3000 }).catch(() => {});
         await gate.click({ timeout: 3000 }).catch(() => {});
-      } else if (no) { calm = 0; await no.click({ timeout: 3000 }).catch(() => {}); }
-      else calm = (await up(hub)) ? calm + 1 : 0;
+      } else if (no) { calm = hubUp ? calm + 1 : 0; await no.click({ timeout: 3000 }).catch(() => {}); }      // a notice on top of the tab bar (a new order every minute, "add your phone") is closed and does not hold the sign-in
+      else calm = hubUp ? calm + 1 : 0;
     }
     if (calm < 8) throw new Error('the tab bar did not come');
   } catch (e) { throw new Error(`Sign-in: ${e.message.split('\n')[0]}. The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)}`); }
