@@ -10,7 +10,7 @@ spec = importlib.util.spec_from_file_location("people3d_check", D / "check.py");
 
 
 def test_every_recipe_is_a_dressed_grown_up_and_was_checked():
-    assert len(RECIPES) == 24
+    assert len(RECIPES) == 48
     for f in RECIPES:
         p = json.loads(f.read_text()); assert p["id"] == f.stem and 18 <= p["age"] <= 30 and p["headSize"] <= 1.15, f.stem
         assert {w["piece"] for w in p["wear"]} & {"tee", "kurta", "shirt", "hoodie"} and not re.search(r"hindu|muslim|sikh|christian|tamil|punjabi|hijab|north|south", p["says"].lower()), f.stem

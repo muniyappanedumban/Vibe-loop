@@ -1,0 +1,113 @@
+{
+ "id": "shortFringe",
+ "age": 23,
+ "says": "Short dark hair with a small fringe and a brick-red hoodie",
+ "body": "male",
+ "mix": [
+  0.02,
+  0.88,
+  0.1
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.5,
+  "nose/nose-scale-horiz": -0.2,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.3,
+  "mouth/mouth-lowerlip-volume": 0.3,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": -0.35,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.4,
+  "chin/chin-width": -0.2,
+  "chin/chin-bones": -0.2,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "eyes/*-eye-epicanthus": -0.3,
+  "cheek/*-cheek-bones": 0.6,
+  "chin/chin-triangle": 0.1,
+  "head/head-scale-horiz": -0.25,
+  "nose/nose-point": 0.3,
+  "head/head-round": 0.5
+ },
+ "smile": 0.52,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.62
+ },
+ "eyeSize": 1.5,
+ "headSize": 1.08,
+ "turn": [
+  -7,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#C08C66",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#99594E",
+  "stubble": 0
+ },
+ "eyes": {
+  "colour": "#33200F"
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.15,
+  "thick": 0.34,
+  "angle": 0.05,
+  "long": 0.8,
+  "colour": "#2B1C14"
+ },
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.3
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "hair": {
+  "colour": "#140D0A",
+  "comb": "crown",
+  "part": 0.15,
+  "sweep": 0.5,
+  "long": [
+   0.42,
+   0.1,
+   0.08
+  ],
+  "volume": 0.03,
+  "lift": 0.42,
+  "hold": 1.2,
+  "fall": 2.2,
+  "curl": 0.022,
+  "wave": 0.22,
+  "curlFrom": 0.02,
+  "clump": 0.7,
+  "locks": 1600,
+  "temple": 0.06,
+  "line": -0.04,
+  "fringe": {
+   "long": 0.42,
+   "width": 44,
+   "deep": 0.25,
+   "over": true,
+   "open": [
+    0,
+    0.6
+   ]
+  }
+ },
+ "wear": [
+  {
+   "piece": "hoodie",
+   "colour": "#A5342E",
+   "loose": 0.18
+  }
+ ],
+ "seed": 58
+}
