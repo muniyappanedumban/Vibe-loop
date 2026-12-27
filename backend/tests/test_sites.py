@@ -78,6 +78,9 @@ def test_kinds_files_raji_admin(client, admin):
     put(client, admin, sitesCards=False)
     assert client.get(f"/me/sites/{card['id']}/download/png", headers=h).status_code == 404
     client.put("/admin/sites/settings", json={"free": [], "max": 20}, headers=admin)
+    with SessionLocal() as db:      # grade 27 Dec: hiding a site and changing the settings leave a history line
+        from sqlalchemy import select
+        assert {x.action for x in db.scalars(select(M.Audit).where(M.Audit.action.in_(["sites.hide", "sites.settings"])))} == {"sites.hide", "sites.settings"}
 
 
 def test_search_engines(client, admin, monkeypatch):

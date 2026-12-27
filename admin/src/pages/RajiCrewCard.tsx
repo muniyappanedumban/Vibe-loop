@@ -35,7 +35,7 @@ export default function RajiCrewCard() {
       <button type="button" className="btn sm" onClick={() => setD({ ...d, added: d.added.filter((_, j) => j !== i) })}>Remove</button></div>)}
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
       <input aria-label="Skill name" placeholder="Skill name" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
-      <select value={act} onChange={e => setAct(e.target.value)}>{ACTS.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
+      <select aria-label="Action" value={act} onChange={e => setAct(e.target.value)}>{ACTS.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
       <input aria-label="What, e.g. bakery in Salem" placeholder="What, e.g. bakery in Salem" value={arg} maxLength={200} onChange={e => setArg(e.target.value)} />
       <button type="button" className="btn sm" disabled={name.trim().length < 2} onClick={() => { setD({ ...d, added: [...d.added, { name: name.trim(), steps: [{ do: act, arg }] }] }); setName(''); setArg(''); }}>Add</button>
     </div>

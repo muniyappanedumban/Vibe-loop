@@ -85,9 +85,9 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
     {x.mergedInto && <p className="note">Merged into {x.mergedInto}.</p>}
     {x.rating && <p className="note">Rated {x.rating.stars}/5{x.rating.note ? ` — “${x.rating.note}”` : ''}</p>}
     <div className="row wrap">
-      <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select>
-      <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select>
-      <select value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      <select aria-label="Status" value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select>
+      <select aria-label="Priority" value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select>
+      <select aria-label="Department" value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     </div>
     <div className="row wrap mt">
       <span className="small">Assigned to <b>{x.assignee ?? 'nobody'}</b></span>
@@ -101,9 +101,9 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
     {x.conversation.length === 0 ? <p className="muted small">No messages yet.</p> : x.conversation.map((m, i) =>
       <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.from === 'raji' ? 'RAJI (automatic, from the help pages)' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
     <div className="row wrap mt">
-      <select value={cid} onChange={e => setCid(e.target.value)}><option value="">Write a reply…</option>{canned.data?.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
+      <select aria-label="Reply template" value={cid} onChange={e => setCid(e.target.value)}><option value="">Write a reply…</option>{canned.data?.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
       {cid && <select aria-label="Language" value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>}
-      {!cid && <textarea value={text} onChange={e => setText(e.target.value)} rows={3} style={{ minWidth: 320 }} />}
+      {!cid && <textarea aria-label="Reply" value={text} onChange={e => setText(e.target.value)} rows={3} style={{ minWidth: 320 }} />}
       <label className="row"><input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} />Internal note</label>
       <label className="row"><input type="checkbox" checked={wait} disabled={internal} onChange={e => setWait(e.target.checked)} />Wait for member</label>
       <button className="btn prism" disabled={sending || (!cid && !text.trim())} onClick={reply}>{internal ? 'Add note' : 'Send'}</button>
@@ -128,10 +128,10 @@ function Setup({ go }: { go: Go }) {
   const [dText, setD] = useState<string | null>(null); const [rText, setR] = useState<string | null>(null);
   return <Gate rs={[d, r]}>{() => <>
     <Card title="Departments"><p className="note">One per line: <code>id, Name</code></p>
-      <textarea rows={6} style={{ width: '100%' }} value={dText ?? d.data!.map(x => `${x.id}, ${x.name}`).join('\n')} onChange={e => setD(e.target.value)} />
+      <textarea rows={6} style={{ width: '100%' }} aria-label="Departments" value={dText ?? d.data!.map(x => `${x.id}, ${x.name}`).join('\n')} onChange={e => setD(e.target.value)} />
       <button className="btn prism" disabled={dText === null} onClick={() => go(() => api('/admin/support/departments', { method: 'PUT', body: (dText ?? '').split('\n').filter(l => l.trim()).map(l => { const [id, ...n] = l.split(','); return { id: id.trim(), name: n.join(',').trim() }; }) }), 'Saved successfully.', () => { setD(null); d.reload(); })}>Save</button></Card>
     <Card title="Routing rules"><p className="note">One per line: <code>department, category?, module?, keyword?, priority?, tags?</code>. The first match picks the department. Leave a part empty to match anything. Priority can only be <code>high</code>; separate tags with spaces. A # in front switches a rule off. Priority and tags work only while the switch “supportRules” is on. Then tickets that sound like danger skip all rules and come first, for a person.</p>
-      <textarea rows={6} style={{ width: '100%' }} value={rText ?? r.data!.map(x => [(x.on === false ? '#' : '') + (x.department ?? ''), x.category ?? '', x.module ?? '', x.keyword ?? '', x.priority ?? '', (x.tags ?? []).join(' ')].join(', ').replace(/[, ]+$/, '')).join('\n')} onChange={e => setR(e.target.value)} />
+      <textarea rows={6} style={{ width: '100%' }} aria-label="Rules" value={rText ?? r.data!.map(x => [(x.on === false ? '#' : '') + (x.department ?? ''), x.category ?? '', x.module ?? '', x.keyword ?? '', x.priority ?? '', (x.tags ?? []).join(' ')].join(', ').replace(/[, ]+$/, '')).join('\n')} onChange={e => setR(e.target.value)} />
       <button className="btn prism" disabled={rText === null} onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const off = l.trim().startsWith('#'); const [department, category, module, keyword, priority, tags] = l.trim().replace(/^#/, '').split(',').map(s => s.trim()); return { department: department || null, category: category || null, module: module || null, keyword: keyword || null, priority: priority || null, tags: (tags ?? '').split(/\s+/).filter(Boolean), on: !off }; }) }), 'Saved successfully.', () => { setR(null); r.reload(); })}>Save</button></Card>
   </>}</Gate>;
 }
