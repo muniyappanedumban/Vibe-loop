@@ -172,7 +172,7 @@ def silent_ask(b: AskIn, u: M.User = Depends(current_user), db: Session = Depend
 class ReplyIn(BaseModel): answer: str = Field(pattern=r"^(ok|not_now|need_help)$"); note: str = Field(default="", max_length=140)
 @router.post("/addons/b17/silent/{chk}/reply")
 def silent_reply(chk: str, b: ReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_SC, "Silent Check")
+    if db.scalar(select(B17SilentCheck.target_id).where(B17SilentCheck.id == chk)) != u.id: need(db, u, F_SC, "Silent Check")      # who was asked can still say "I need help" when the part was switched off since
     db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # first the person (as an erasure does), then the check: two calls of theirs are counted one after the other
     c = db.get(B17SilentCheck, chk, with_for_update=True, populate_existing=True)      # two taps at once ask for help once
     if not c or c.target_id != u.id: raise HTTPException(404, "Check not found")

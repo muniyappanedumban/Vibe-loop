@@ -4,11 +4,14 @@ Extends shop_orders / routes_shop: an order already has one part per store; this
   POST /shop/orders/{oid}/parts/{pid}/lines/{lid}/cancel      {qty}  the buyer, before the store packs it
   POST /shop/stores/{sid}/parts/{pid}/lines/{lid}/cancel      {qty, why}  the store (out of stock), before it is picked up
   POST /shop/stores/{sid}/parts/{pid}/split                   {lineIds, why, days}  these lines come later, in a second packet
+  POST /shop/stores/{sid}/parts/{pid}/later                   {state: sent|brought}  how far the second packet is; the buyer is told. Also after the switch was turned off
   GET  /shop/orders/{oid}/parts/{pid}/ships                   the packets and what was cut
+Both order pages carry the same as "packets" (packets_of) when an order was cut or split, whatever the switch says now.
 
 A paid order gets back what was cut through the refunds page (shop_pay.start_refund): staff send it, nothing moves from here.
 """
 from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -84,6 +87,22 @@ def split(sid: str, pid: str, b: SplitIn, u: M.User = Depends(WRITE), db: Sessio
     if len(later) >= len(lines): raise HTTPException(409, "At least one product goes now")
     q = dict(p.quote or {}); q["later"] = {"lines": later, "why": b.why.strip(), "by": M.now_ms() + b.days * B.DAY, "at": M.now_ms(), "state": "waiting"}; p.quote = q
     o = db.get(S.ShopOrder, p.order_id); B.tell(db, o.buyer_id, "Your order comes in two packets", b.why.strip(), "ShopOrder", o.id); audit(db, u.handle, "shop.order.split", f"{p.id} {len(later)}"); db.commit(); return ships_of(db, p)
+
+class LaterIn(BaseModel): state: Literal["sent", "brought"]
+@router.post("/shop/stores/{sid}/parts/{pid}/later")
+def later_step(sid: str, pid: str, b: LaterIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    st = B.store_of(db, u, sid, "orders"); p = _lock(db, pid); lt = (p.quote or {}).get("later")
+    if p.store_id != st.id or not lt: raise HTTPException(404, "Not found")
+    if p.state in S.OVER and p.state != "delivered": raise HTTPException(409, "This order has ended")
+    if (lt["state"], b.state) not in (("waiting", "sent"), ("sent", "brought")): raise HTTPException(409, "That step isn't next")
+    now = M.now_ms(); p.quote = {**p.quote, "later": {**lt, "state": b.state, "stateAt": now}}
+    if b.state == "brought" and p.state == "delivered": p.report_days = (p.report_days or B.rule(db, "reportDays", st)) + (now - p.state_at) // B.DAY      # the days to say that something is wrong count from the second packet
+    o = db.get(S.ShopOrder, p.order_id); B.tell(db, o.buyer_id, "Your second packet is on the way" if b.state == "sent" else "Your second packet has come", o.number if b.state == "sent" else f"{o.number}. Didn't get it? Open the order and tell the store", "ShopOrder", o.id)
+    audit(db, u.handle, "shop.order.later", f"{p.id} {b.state}"); db.commit(); return ships_of(db, p)
+
+def packets_of(db: Session, p: S.ShopOrderPart) -> dict:
+    """For both order pages: nothing for an ordinary order."""
+    return {"packets": ships_of(db, p)} if (p.quote or {}).get("later") or (p.quote or {}).get("cut") else {}
 
 def ships_of(db: Session, p: S.ShopOrderPart) -> dict:
     q = p.quote or {}; lt = q.get("later"); lines = list(db.scalars(select(S.ShopOrderLine).where(S.ShopOrderLine.part_id == p.id)))

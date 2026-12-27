@@ -1,7 +1,7 @@
 """Loyalty points in the shop (owner 19 Dec). Extends the shop's existing points (ShopPointLine, GET /shop/points, switch shopRewards);
 no second points system. New switch shopLoyalty OFF (needs shopRewards). Admin sets the rules; each store opts in.
   GET/PUT /admin/shop/loyalty            {on, per100, cap, days, worth}: points per Rs 100 delivered, most points per order, days they last, paise per point
-  PUT /shop/stores/{sid}/loyalty {on}    the store's owner or manager opts the store in or out
+  GET/PUT /shop/stores/{sid}/loyalty {on}  the store's owner or manager opts the store in or out
   POST /shop/points/spend {storeId, points}  makes a one-use code worth points*worth at that store, only for this person (an offer the store
                                           gives, so the existing offer money rules settle it); the points leave at once
 Earn: when a part of an order from an opted-in store is delivered, its buyer gets points once (key earn:<part>), never for a test or a refused one."""
@@ -79,6 +79,11 @@ def put_rules(b: RulesIn, a: M.User = Depends(perm("config.write")), db: Session
 
 class OptIn(BaseModel): on: bool
 
+
+@router.get("/shop/stores/{sid}/loyalty")
+def opt_state(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not _on(db, u): raise HTTPException(404, "Not available")
+    r = rules(db); return {"loyalty": opted(B.store_of(db, u, sid, "manager")), "per100": r["per100"], "days": r["days"]}
 
 @router.put("/shop/stores/{sid}/loyalty")
 def opt_in(sid: str, b: OptIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

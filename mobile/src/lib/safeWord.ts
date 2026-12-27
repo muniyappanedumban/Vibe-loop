@@ -5,7 +5,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { call, onForgetAccount, online, useSession } from './api';
-import { useConfig } from './config';
 import { useOutbox } from './outbox';
 import { lateBy, nextTry, shown, tried, written, type Alarm } from './safeAlarm';
 
@@ -42,7 +41,7 @@ async function once() {
 }
 /** Called with every text the person sends. */
 export async function checkSafeWord(text: string) {
-  if ((useConfig.getState().cfg.features as any)?.safeWord !== true || !isSafeWord(text, await getSafeWord())) return;
+  if (!isSafeWord(text, await getSafeWord())) return;      // a word that was saved works also when the switch was turned off since: the person counts on it
   const id = who(); await keep(id, written(await read(id), Date.now())); await sendAlarm();
 }
 useOutbox.subscribe((s, was) => { if (s.online && !was.online) sendAlarm(); });
