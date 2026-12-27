@@ -133,8 +133,8 @@ def _who(db: Session, a: M.User, f: BA.Find) -> tuple:
     return t, [*c, t.c.person.is_not(None)] if t is not None else []
 
 @router.get("/admin/bookings/tell")
-def count(f: BA.Find = Depends(BA._find), a: M.User = Depends(BA._any), db: Session = Depends(get_db)):
-    t, c = _who(db, a, f); return {"people": db.scalar(select(func.count(func.distinct(t.c.person))).where(*c)) if t is not None else 0, "most": MOST}
+def count(f: BA.Find = Depends(BA._find), a: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    BA._any(a, db); t, c = _who(db, a, f); return {"people": db.scalar(select(func.count(func.distinct(t.c.person))).where(*c)) if t is not None else 0, "most": MOST}
 
 @router.post("/admin/bookings/tell")
 def tell(b: TellIn, f: BA.Find = Depends(BA._find), a: M.User = Depends(perm()), db: Session = Depends(get_db)):
