@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { readBody } from './bodyRead';
 import { dropShared } from './sharedGet';
-import { plainError, refusal } from './plainError';
+import { plainError, refusal, withRef } from './plainError';
 const plainNames = (s: string): string => { try { return require('./config').plain(s); } catch { return s; } };   // config.ts imports this file, so it is asked for only when needed
 import { create } from 'zustand';
 import { reading } from './pulled';
@@ -196,7 +196,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
       if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok, false, extra);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
-    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, plainNames(refusal(r.status, data.detail)), isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
+    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, withRef(r.status, plainNames(refusal(r.status, data.detail)), r.headers.get('x-request-id')), isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
     // Paid to the company's own UPI ID (backend pay_direct): there is no payment page to open, so every way of buying ends on the one page with the QR and the UPI apps.
     const own = data?.payUrl === null ? data : data?.pay?.payUrl === null ? data.pay : null;      // a shop order and a lift carry the payment inside their own answer
     if (method === 'POST' && typeof own?.orderId === 'string' && !path.startsWith('/me/orders/') && !path.startsWith('/me/join/')) { try { require('./payResult').openPaymentResult(own.orderId); } catch { /* not mounted yet */ } }
