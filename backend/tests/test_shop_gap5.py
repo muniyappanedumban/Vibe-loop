@@ -32,7 +32,9 @@ def test_size_rules_forbidden_and_value(x, admin, monkeypatch):
 
 def test_proof_pick_code_and_door_photo(x, monkeypatch):
     monkeypatch.setitem(BASE["features"], "parcelProof", True); price(); online(x); p = book(x); code = p["pickCode"]; assert code and len(code) == 4
-    j = _job(x); go(x.c, x.d, j, "picked", 400, cashPaise=4000); go(x.c, x.d, j, "picked", 400, cashPaise=4000, code="0000" if code != "0000" else "1111")
+    j = _job(x); mine = lambda: next(i for i in x.c.get("/shop-jobs", headers=x.d).json()["running"] if i["id"] == j)      # noqa: E731
+    assert mine()["needs"]["handover"] is True and mine()["proof"] == {"photo": False, "done": [], "takenBy": None}      # the driver's page asks for the sender's code
+    go(x.c, x.d, j, "picked", 400, cashPaise=4000); go(x.c, x.d, j, "picked", 400, cashPaise=4000, code="0000" if code != "0000" else "1111")
     ok(x.c.post(f"/shop-jobs/{j}/parcel-proof", headers=x.d, json={"stage": "pick", "photo": photo(x.c, x.d)}))
     go(x.c, x.d, j, "picked", cashPaise=4000, code=code); assert x.c.get(f"/shop/parcels/{p['id']}", headers=x.me).json()["pickCode"] is None
     go(x.c, x.d, j, "at_door"); d = x.c.get(f"/shop-jobs/of/{p['id']}", headers=x.me).json()["code"]

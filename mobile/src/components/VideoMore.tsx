@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
-import { play } from '../lib/playingNow';
+import { play, playerCfg } from '../lib/playingNow';
 import { flash } from '../lib/flash';
 import { siteBase } from '../lib/links';
 import { openRoute } from '../lib/guard';
@@ -64,5 +64,5 @@ export function ChannelTrailer({ handle }: { handle: string }) {
   const on = useConfig(s => (s.cfg.features as any).vidTrailer === true); const [c, setC] = useState<Card | null>(null);
   useEffect(() => { setC(null); if (!on || !handle) return; call<{ trailer: Card | null }>('GET', `/people/${encodeURIComponent(handle)}/trailer`).then(r => setC(r.trailer)).catch(() => {}); }, [on, handle]);
   if (!c) return null;
-  return <Btn small kind="ghost" icon="play" title={$t(K + 'watch_trailer', 'Watch the channel trailer')} onPress={() => play({ key: `post:${c.id}`, uri: mediaUri(c.mediaUrl)!, title: c.text || '', kind: 'video', post: c.id } as any)} />;
+  return <Btn small kind="ghost" icon="play" title={$t(K + 'watch_trailer', 'Watch the channel trailer')} onPress={() => { if (playerCfg()?.everywhere) play({ key: `post:${c.id}`, uri: mediaUri(c.mediaUrl)!, title: c.text || '', kind: 'video', post: c.id } as any); else openRoute('PostDetail', { id: c.id }); }} />;      // without the app's own player: the post itself
 }

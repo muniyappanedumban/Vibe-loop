@@ -38,3 +38,10 @@ export function templateOn(t: SfTemplate, sw: Record<string, unknown>): boolean 
   return sw[`sf${t.type[0].toUpperCase()}${t.type.slice(1)}`] === true;   // server 6ce6b216: one switch per type
 }
 export const autoFill = (sw: Record<string, unknown>) => ({ time: sw.sfAutoTime === true, place: sw.sfAutoLocation === true, weather: sw.weatherInfo === true && sw.sfWeatherInfo === true });
+
+// A person's own lines (sfCustomTemplates, OFF).
+export const MOST_LINES = 10, LONGEST_LINE = 60;
+export const cleanLine = (t: string): string => t.replace(/\s+/g, ' ').trim().slice(0, LONGEST_LINE);
+/** Newest first, each line once. */
+export const withLine = (list: string[], t: string): string[] => { const v = cleanLine(t); return v ? [v, ...list.filter(x => x !== v)].slice(0, MOST_LINES) : list; };
+export const lineLook = (t: string): SfTemplate => ({ id: `own:${t}`, type: 'smartText', name: t, text: { en: t }, style: { size: 28 } }) as SfTemplate;
