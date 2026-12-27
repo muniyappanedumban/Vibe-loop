@@ -13,9 +13,32 @@ AUDIO = {"aac": ("aac", "audio/mp4", "m4a"), "wav": ("pcm_s16le", "audio/wav", "
 TIMEOUT = int(os.environ.get("STUDIO_TIMEOUT_SEC", "1800"))
 
 
+SET: dict = {"path": None}      # the path staff set on the admin Studio page (studio_engine.py; KV studio_engine/path); None: the server's STUDIO_FFMPEG
+DEFAULT_PATH = "/usr/bin/ffmpeg"      # what production's compose points at
+
+
 def binary() -> str | None:
-    p = os.environ.get("STUDIO_FFMPEG") or ""
-    return p if p and os.path.isfile(p) and os.access(p, os.X_OK) else None
+    """The engine in use: the path staff set, else the server's STUDIO_FFMPEG; only when the file is there and may run."""
+    for p in (SET.get("path") or "", os.environ.get("STUDIO_FFMPEG") or ""):
+        if p and os.path.isfile(p) and os.access(p, os.X_OK): return p
+    return None
+
+
+def answers(path: str | None) -> tuple[bool, str]:
+    """Does the engine truly answer? (True, its first version line) or (False, why not)."""
+    if not path: return False, "no engine path"
+    if not os.path.isfile(path): return False, "there is no file at that path"
+    if not os.access(path, os.X_OK): return False, "the file may not be run"
+    try: r = subprocess.run([path, "-hide_banner", "-version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as e: return False, f"it did not answer: {type(e).__name__}"
+    line = (r.stdout or r.stderr or "").strip().splitlines()[:1]
+    return (True, line[0][:120]) if r.returncode == 0 and line and "ffmpeg" in line[0].lower() else (False, "it answered, but not as FFmpeg")
+
+
+def sync(db) -> None:
+    """Called by the queue each tick (any worker): takes the path staff set, so every server uses the same engine."""
+    r = db.get(M.KV, ("studio_engine", "path")); p = (r.value or {}).get("path") if r else None
+    if p != SET.get("path"): SET["path"] = p; install(again=True)
 
 
 @functools.lru_cache(maxsize=4)
@@ -203,7 +226,10 @@ def _keep(job: dict, final: str, mid: str, ext: str, mime: str, kind: str, what=
     return {"out": f"/media/{mid}.{ext}", "size": size}
 
 
-def install():
-    """Called at start: the engine is switched in only when the binary exists (the feature switch is asked by the queue per job)."""
+def install(again: bool = False):
+    """Called at start: the engine is switched in only when the binary exists (the feature switch is asked by the queue per job).
+    again: the path changed while running (staff set it): switched in or back to the stub, and the encoder list is read afresh."""
     from . import studio_jobs as SJ
     if binary(): SJ.ENGINE.update({"fn": run, "name": "ffmpeg"})
+    elif again: SJ.ENGINE.update({"fn": SJ._stub, "name": "stub"})
+    if again: encoders.cache_clear()
