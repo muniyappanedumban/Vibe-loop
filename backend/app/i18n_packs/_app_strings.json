@@ -30176,5 +30176,6 @@
   "app.screens.LensCamera.g_flat": "Drawn",
   "app.screens.LensCamera.g_deep": "Solid",
   "app.screens.LensCamera.g_tint": "Colour",
-  "app.screens.LensCamera.g_thirty": "Classic"
+  "app.screens.LensCamera.g_thirty": "Classic",
+  "app.chat.OldChats.none": "No messages in this old chat."
 }
