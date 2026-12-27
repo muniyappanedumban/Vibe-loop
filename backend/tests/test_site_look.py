@@ -144,7 +144,7 @@ def test_a_language_is_offered_only_when_complete(client, admin, monkeypatch):
     assert len(missing_words("landing", one, "ta")) == len(COPY_KEYS) - 1
     full = {LANG_LIST: "ta,hi", **{f"ta:{k}": f"த {k}" for k in COPY_KEYS}, "hi:home.heroTitle": "एक ऐप"}
     assert complete_langs("landing", full) == ["ta"]
-    assert complete_langs("landing", {**full, "brand.maker": "by Dendo"}) == []                       # a shown brand line needs its words too
+    assert complete_langs("landing", {**full, "brand.maker": "by the maker"}) == []                       # a shown brand line needs its words too
     assert complete_langs("landing", {**full, "brand.maker": "-"}) == ["ta"]                           # "-" = not shown: nothing to translate
     r = put(client, admin, "landing", was=r.json(), texts=full); assert r.status_code == 200, r.text
     with SessionLocal() as db:

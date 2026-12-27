@@ -1,4 +1,4 @@
-"""Finishing a Studio film, three parts (owner 28 Dec, from the Dendo video pipeline as reference only; all OFF, admin + per-person):
+"""Finishing a Studio film, three parts (owner 28 Dec, from the owner's own video pipeline as reference only; all OFF, admin + per-person):
   studioCutSounds  a short own sound (pop, whoosh or ding) on every cut of the film, made by the engine itself, no file needed.
   studioEndCard    a closing card of three seconds: the person's name, one line of their own and the LoopVib mark.
   studioAllShapes  one film made in the other shapes too (9:16, 4:5, 1:1, 16:9) in one go: one job for each shape.
