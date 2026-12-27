@@ -11,5 +11,5 @@ test('every way to a photo, a file or a voice note asks first', () => { const c 
   const send = c.slice(c.indexOf('const sendMedia = '), c.indexOf('const sendMany = ')); assert.ok(send.indexOf('shutNow(mediaShut)') < send.indexOf('pickMany('));
   assert.match(c, /filesShut = !!shutBefore\(c, 'photo'\), mediaShut = !sealMedia && filesShut/); });
 test('the rows that could only refuse are not offered, and one rule decides', () => { const c = src('chat/screens/Chats.tsx'), g = src('chat/sealGate.ts'), u = src('chat/useChat.ts');
-  assert.equal((c.match(/mediaOn && !onceNoMedia && !mediaShut/g) ?? []).length, 6); assert.match(c, /multiOn && !sealed && !filesShut \?/);
+  assert.equal((c.match(/mediaOn && !onceNoMedia && !mediaShut/g) ?? []).length, 6); assert.match(c, /multiOn && !sealed && !filesShut \?/); assert.match(c, /\(k !== 'later' \|\| !laterShut\)/); assert.match(c, /secOn\('later'\) && !laterShut \?/); assert.match(c, /\{mediaShut \? null : <CChip icon="clip" label=\{`File \(up to/);
   assert.match(g, /const no = shutBefore\(c, kind\); if \(no\) throw new Error\(no\);/); assert.equal((g.match(/unsealedSendBlock\(/g) ?? []).length, 1); assert.match(u, /toMyself\(get\(\)\.convs\.find\(x => it\.path === `\/conv\/\$\{x\.id\}\/messages`\)\) \? null : OLD_PLAIN/); });
