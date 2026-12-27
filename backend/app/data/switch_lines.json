@@ -95,14 +95,8 @@
     "name": "Driver order",
     "line": "Drivers with good stars are asked a little sooner. The admin sets how many metres a star counts for; nearest first stays the rule."
   },
-  "zoneMoves": {
-    "name": "Look before moving places",
-    "line": "On the Zones page staff see which places, how many accounts and which settings change before they save."
-  },
-  "zoneParents": {
-    "name": "Settings from the zone above",
-    "line": "A zone also gets the settings of the zone it is part of, never prices or payments. Its own settings always win."
-  },
+  "zoneMoves": {"name": "Look before moving places", "line": "On the Zones page staff see which places, how many accounts and which settings change before they save."},
+  "zoneParents": {"name": "Settings from the zone above", "line": "A zone also gets the settings of the zone it is part of, never prices or payments. Its own settings always win."},
   "zoneHeat": {
     "name": "Zone heat",
     "line": "Staff see Lift and delivery counts by zone, and where asks go unmet. Small counts are hidden; nobody is shown."
@@ -611,10 +605,7 @@
     "name": "Products first in the Shop",
     "line": "The Shop opens with kinds, products near you and offers. Your own pages come after."
   },
-  "adworks.ringLook": {
-    "name": "New look of the Ads Manager website",
-    "line": "The Ads Manager and business pages on the web in the new colours and letters, in light, dark and glass. Off: they look as before."
-  },
+  "adworks.ringLook": {"name": "New look of the Ads Manager website", "line": "The Ads Manager and business pages on the web in the new colours and letters, in light, dark and glass. Off: they look as before."},
   "adworks.simple": {
     "name": "Simpler Ads Manager",
     "line": "A short first form, a menu of five parts, and the ad shown beside the form."
@@ -991,10 +982,7 @@
     "name": "Business API webhook events",
     "line": "The business's webhook hears when a message is sent and when a person says yes or stop."
   },
-  "bizApiMonthPlan": {
-    "name": "Business API monthly plan",
-    "line": "The monthly Business API price is taken from the business's ad wallet once a month."
-  },
+  "bizApiMonthPlan": {"name": "Business API monthly plan", "line": "The monthly Business API price is taken from the business's ad wallet once a month."},
   "bizApiSandbox": {
     "name": "Business API test keys",
     "line": "Test keys reach only the business's own team and are never billed."
@@ -2707,10 +2695,6 @@
     "name": "Slow motion part",
     "line": "People can make one part of their own video slower or faster, with the rest left as filmed."
   },
-  "heroPosters": {
-    "name": "Hero posters",
-    "line": "Film-poster scenes on the person's own photo with a drawn crew: ten kinds of person, as a poster and a story. Needs the Design library."
-  },
   "placeLooks": {
     "name": "Looks by place",
     "line": "Place looks in the one-tap list: hill station, sea, temple town, old city, tea garden, backwaters, desert fort, city night. Own drawings."
@@ -4195,74 +4179,23 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
-  "vidFeedSound": {
-    "name": "Feed videos keep your sound choice",
-    "line": "After you turn the sound on, the next feed video keeps it on. Off until the admin switches it on."
-  },
-  "affiliatePayout": {
-    "name": "Affiliate commission payouts",
-    "line": "Affiliate commission goes to LoopVib Earn after delivery and the return window, is taken back on refund, with a monthly statement."
-  },
-  "utrStatementMatch": {
-    "name": "UPI paid from the bank statement",
-    "line": "Finance imports the bank statement; a credit with the same UTR and amount pays the waiting UPI order."
-  },
-  "utrStatementOnly": {
-    "name": "UPI paid only with the statement",
-    "line": "Staff cannot mark a UPI payment paid unless the bank statement already shows that UTR and amount."
-  },
-  "payHelpDesk": {
-    "name": "Payment help centre",
-    "line": "A person sees why a payment failed, refund state, statement and invoices, and can write to finance."
-  },
-  "payBankTransfer": {
-    "name": "Pay by bank transfer",
-    "line": "Shows the company bank account and IFSC, typed by the admin, only to people this is on for."
-  },
-  "payConfigGuard": {
-    "name": "Guarded business payment details",
-    "line": "UPI ID, QR and bank account change only with a second finance person and a waiting time."
-  },
-  "payDailyChecks": {
-    "name": "Daily money checks",
-    "line": "One finance page each day: unbalanced books, duplicates, stale payments, late refunds and open tickets."
-  },
-  "auditFields": {
-    "name": "Action log with more columns",
-    "line": "Each change staff make keeps the role, the value before and after, the record, the second person's request and its source."
-  },
-  "payMatch": {
-    "name": "Compare payments each day",
-    "line": "Asks the payment companies about each payment and refund, and keeps bank lines nobody can explain."
-  },
-  "payStatuses": {
-    "name": "One word for each payment",
-    "line": "The list of transactions says where each payment stands, also a refund on its way or a dispute, and filters by it."
-  },
-  "planLengths": {
-    "name": "Plans by month, 3 months or year",
-    "line": "One plan sold for a month, three months and a year, each at the price you type; also RAJI and My Day."
-  },
-  "driverStars": {
-    "name": "What people say about the driver",
-    "line": "A driver sees their own stars and how often people picked each ready sentence. No names, and never one star alone."
-  },
-  "planSeatSteps": {
-    "name": "Prices for more people on a plan",
-    "line": "People buy more places on a plan. You type each step: up to how many people, and the price for one."
-  },
-  "planAgreed": {
-    "name": "Keep the agreed plan price",
-    "line": "A renewal costs what was agreed. A higher price counts from a day you choose, and people are told 30 days before."
-  },
-  "planGrace": {
-    "name": "Days to pay late, by plan",
-    "line": "Each plan can have its own number of days to pay a renewal late before it ends."
-  },
-  "payStrictApprovals": {
-    "name": "Two people for book corrections",
-    "line": "Reversing a journal entry needs a second finance person to approve it."
-  },
+  "vidFeedSound": {"name": "Feed videos keep your sound choice", "line": "After you turn the sound on, the next feed video keeps it on. Off until the admin switches it on."},
+  "affiliatePayout": {"name": "Affiliate commission payouts", "line": "Affiliate commission goes to LoopVib Earn after delivery and the return window, is taken back on refund, with a monthly statement."},
+  "utrStatementMatch": {"name": "UPI paid from the bank statement", "line": "Finance imports the bank statement; a credit with the same UTR and amount pays the waiting UPI order."},
+  "utrStatementOnly": {"name": "UPI paid only with the statement", "line": "Staff cannot mark a UPI payment paid unless the bank statement already shows that UTR and amount."},
+  "payHelpDesk": {"name": "Payment help centre", "line": "A person sees why a payment failed, refund state, statement and invoices, and can write to finance."},
+  "payBankTransfer": {"name": "Pay by bank transfer", "line": "Shows the company bank account and IFSC, typed by the admin, only to people this is on for."},
+  "payConfigGuard": {"name": "Guarded business payment details", "line": "UPI ID, QR and bank account change only with a second finance person and a waiting time."},
+  "payDailyChecks": {"name": "Daily money checks", "line": "One finance page each day: unbalanced books, duplicates, stale payments, late refunds and open tickets."},
+  "auditFields": {"name": "Action log with more columns", "line": "Each change staff make keeps the role, the value before and after, the record, the second person's request and its source."},
+  "payMatch": {"name": "Compare payments each day", "line": "Asks the payment companies about each payment and refund, and keeps bank lines nobody can explain."},
+  "payStatuses": {"name": "One word for each payment", "line": "The list of transactions says where each payment stands, also a refund on its way or a dispute, and filters by it."},
+  "planLengths": {"name": "Plans by month, 3 months or year", "line": "One plan sold for a month, three months and a year, each at the price you type; also RAJI and My Day."},
+  "driverStars": {"name": "What people say about the driver", "line": "A driver sees their own stars and how often people picked each ready sentence. No names, and never one star alone."},
+  "planSeatSteps": {"name": "Prices for more people on a plan", "line": "People buy more places on a plan. You type each step: up to how many people, and the price for one."},
+  "planAgreed": {"name": "Keep the agreed plan price", "line": "A renewal costs what was agreed. A higher price counts from a day you choose, and people are told 30 days before."},
+  "planGrace": {"name": "Days to pay late, by plan", "line": "Each plan can have its own number of days to pay a renewal late before it ends."},
+  "payStrictApprovals": {"name": "Two people for book corrections", "line": "Reversing a journal entry needs a second finance person to approve it."},
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
@@ -5451,10 +5384,7 @@
     "name": "Keyword and title help before posting",
     "line": "Title ideas, caption shapes, 3-5 hashtags and a findability score; the creator chooses. Off as shipped."
   },
-  "keywordSignal": {
-    "name": "Search: posts about the words first",
-    "line": "Search shows the posts that are really about the searched words first, then the newest. Off as shipped."
-  },
+  "keywordSignal": {"name": "Search: posts about the words first", "line": "Search shows the posts that are really about the searched words first, then the newest. Off as shipped."},
   "rajiBillDue": {
     "name": "Bills coming up",
     "line": "RAJI guesses the next date of a bill you pay every month, from your own payments. Off as shipped."
@@ -5619,10 +5549,7 @@
     "name": "Party best moments",
     "line": "Counts reactions in a watch party by the minute of the video and shows the top moments."
   },
-  "rankingProfiles": {
-    "name": "Home and Videos with their own numbers",
-    "line": "Staff give Home and Videos their own numbers for the order of posts, next to the main ones."
-  },
+  "rankingProfiles": {"name": "Home and Videos with their own numbers", "line": "Staff give Home and Videos their own numbers for the order of posts, next to the main ones."},
   "commentMood": {
     "name": "Comment mood",
     "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list."
@@ -6167,1358 +6094,353 @@
     "name": "Automatic Hush messages",
     "line": "Hush messages sent by the owner's own rules when an order moves or a friend joins."
   },
-  "tripFacts": {
-    "name": "Trip story facts",
-    "line": "Heights, tolls, tunnels, weather, tides and checkposts on a trip story, from tables our team fills in."
-  },
-  "rajiEverywhere": {
-    "name": "RAJI button on every page",
-    "line": "One small RAJI button over every module on phones: Ask RAJI, the personal agent, Talk. The person's own AI switch hides it. Off as shipped."
-  },
-  "placeClaimSms": {
-    "name": "Claim a place by SMS code",
-    "line": "A code to the phone number listed for a place proves it is yours; staff photo check stays the other way."
-  },
-  "rajiTicketRules": {
-    "name": "RAJI rule for refund requests",
-    "line": "Reminds or tells a shop owner when a buyer asks for a refund. Never writes to the buyer. Off as shipped."
-  },
-  "rajiHeatCheck": {
-    "name": "RAJI heat check",
-    "line": "While an Android phone is hot, RAJI rests its on-phone model and the server answers instead."
-  },
-  "askTown": {
-    "name": "Ask my town",
-    "line": "Ask a question and people of the same town who joined answer it. No place is sent, only the town name."
-  },
-  "voiceMode": {
-    "name": "Voice mode",
-    "line": "Speak to post, search, call or message. RAJI reads the screen aloud and always asks before it does something."
-  },
-  "nearNow": {
-    "name": "Right now nearby",
-    "line": "Public posts of the last hours in the person's own town, grouped by place name. Never a home, and gone after a day."
-  },
-  "chatPlan": {
-    "name": "Plan in one chat",
-    "line": "A group calls RAJI and gets one plan with route, costs and tasks. Nothing counts as agreed until everybody says yes."
-  },
-  "dubTracks": {
-    "name": "Hear it in my language",
-    "line": "A checked translated voice beside the original sound of a video, always labelled. The original is one tap away."
-  },
-  "videoBuy": {
-    "name": "Buy from the video",
-    "line": "Products of a video under it, and a question to the shop in Hush while it plays. Ordering stays hidden until payments are on."
-  },
-  "elderCare": {
-    "name": "Medicine and home check",
-    "line": "Medicine reminders, I took it, and I reached home, in Elder Mode. The person picks who is told. No medical advice."
-  },
-  "shieldMore": {
-    "name": "Scam help buttons",
-    "line": "A clearer scam warning with block, ask someone I trust, I know this person, and the helpline number."
-  },
-  "skillPairs": {
-    "name": "Skill swap pairs",
-    "line": "Shows only people who teach what I want and want what I teach. Adults only."
-  },
-  "capsulePair": {
-    "name": "Memory capsule for two",
-    "line": "Two friends close a memory and open it together, on its date, with both on the page."
-  },
-  "crossPost": {
-    "name": "Post once everywhere",
-    "line": "A post also goes to the person's own pages in other apps, chosen each time."
-  },
-  "crossInbox": {
-    "name": "One inbox for all apps",
-    "line": "Comments and messages of the linked apps on one page. RAJI drafts, the person presses Send. Hush chats stay apart."
-  },
-  "captionCheck": {
-    "name": "Captions in six languages",
-    "line": "A caption in more languages shows only after the author checked that language."
-  },
-  "bestTime": {
-    "name": "Best time to post",
-    "line": "The hours when a whole town or language is most active, as counts only. With too few people it says so."
-  },
-  "shopWords": {
-    "name": "Comment opens a chat",
-    "line": "A shop's own word list. A comment with one of the words opens one Hush chat with the shop's answer."
-  },
-  "creditRepost": {
-    "name": "Repost with credit",
-    "line": "Our official accounts ask first, then repost with the author's name. The author can take the yes back at any time."
-  },
-  "waTaps": {
-    "name": "Chat button with counts",
-    "line": "A person's own chat button that counts taps. Only taps are counted, never who or what was written."
-  },
-  "cartHere": {
-    "name": "My cart is here",
-    "line": "A moving seller shows the street they are in while they keep it on. The seller never sees where buyers are."
-  },
-  "areaCuts": {
-    "name": "Is it only my house?",
-    "line": "Power, water or network gone: how many in the same area say so. Only numbers, never which home."
-  },
-  "bloodHelp": {
-    "name": "Blood help nearby",
-    "line": "People who joined are asked when a named checker has phoned and approved a request. Never money, and numbers stay hidden until a yes."
-  },
-  "storyBook": {
-    "name": "Grandparents' story book",
-    "line": "One question a week, the answer in their own voice, only for the family they pick, kept as a book."
-  },
-  "crossTelegram": {
-    "name": "Post to the channel app",
-    "line": "The person may link their own channel app and send a post there too. Needs the app keys the admin enters."
-  },
-  "crossInstagram": {
-    "name": "Post to the photo app",
-    "line": "The person may link their own photo app and send a post there too. Needs the app keys the admin enters."
-  },
-  "crossFacebook": {
-    "name": "Post to the social page",
-    "line": "The person may link their own social page and send a post there too. Needs the app keys the admin enters."
-  },
-  "crossThreads": {
-    "name": "Post to the short posts app",
-    "line": "The person may link their own short posts app and send a post there too. Needs the app keys the admin enters."
-  },
-  "crossYoutube": {
-    "name": "Post to the video site",
-    "line": "The person may link their own video site and send a post there too. Needs the app keys the admin enters."
-  },
-  "creatorHubCards": {
-    "name": "Creator hub: your week",
-    "line": "Creator hub shows this week's planned posts, posts that didn't go out, brand work due and money waiting vs paid"
-  },
-  "briefProgress": {
-    "name": "Partnerships: offer progress",
-    "line": "A business sees a ready check before an offer goes live, who hasn't answered, how far the work is and why staff removed one"
-  },
-  "adsPhonePreview": {
-    "name": "Ads app: ad in three sizes",
-    "line": "The Ads Manager app shows the ad in feed, story and reel sizes and says when a picture, headline or link is missing"
-  },
-  "adProblemCards": {
-    "name": "Ads: problem cards",
-    "line": "A campaign says when its budget is used up, the ad wallet is short or numbers aren't shown yet, with what to do next"
-  },
-  "finalLabels": {
-    "name": "Final or estimated numbers",
-    "line": "Income and ad numbers say Final once the server has closed that month or day, and Estimated until then"
-  },
-  "trustHistory": {
-    "name": "Trust: decision history",
-    "line": "My trust page lists every decision on a check with its day and reason, and a check that was not approved can be sent again"
-  },
-  "statusPage": {
-    "name": "Status page on the web",
-    "line": "The websites show how LoopVib is doing, part by part with staff notices, and point there when the service is busy"
-  },
-  "openInApp": {
-    "name": "Shared links: open in the app",
-    "line": "Shared posts and profiles on the web have an Open in the app button; without the app it goes to the app store or stays on the page"
-  },
-  "webLanguages": {
-    "name": "Ads Manager website languages",
-    "line": "A language picker on the Ads Manager website. It shows only languages staff marked as checked by a native speaker."
-  },
-  "reportFiles": {
-    "name": "Report files: CSV, Excel, PDF",
-    "line": "Buttons on the admin's reports that save what the page shows as a CSV, Excel or PDF file. Each download is in the action log."
-  },
-  "effectsEngine": {
-    "name": "Effects engine",
-    "line": "The 2,000+ effects (42 named, 3D, the motion kit) play where admin sets them. Each side, group and effect has its own switch."
-  },
-  "adEffects": {
-    "name": "Effects on ads",
-    "line": "Advertisers choose one entrance and one highlight effect for their ad picture. Choosing also needs the Ads Manager."
-  },
-  "openingPlan": {
-    "name": "One idea, four openings",
-    "line": "While making a Video, people get a first line, words, a first picture and a first sound that fit together, and a look before posting."
-  },
-  "openingResults": {
-    "name": "How the first 3 seconds did",
-    "line": "Creators see how many people stayed past 3 seconds on their own post, from 50 people on, and one thing to try next."
-  },
-  "actingAsChip": {
-    "name": "Acting as: name and picture",
-    "line": "When a person uses another of their accounts, its name and picture show on the top bars and in Make. A tap switches."
-  },
-  "pastAnnouncements": {
-    "name": "Past messages from LoopVib",
-    "line": "People can read the messages from LoopVib they saw before, from Settings and Help, with when they closed each one."
-  },
-  "maintenanceHeadsUp": {
-    "name": "Note before planned work",
-    "line": "Before planned work starts, the app shows a small note that can be closed, using the start time on the status notices."
-  },
-  "standingWhatWorks": {
-    "name": "What still works when limited",
-    "line": "A limited or suspended account sees a short list of what still works and what is paused, from the real limits."
-  },
-  "ticketPhotos": {
-    "name": "Screenshots on help requests",
-    "line": "People can add up to 3 screenshots or photos from their phone to a help request."
-  },
-  "feedbackAnytime": {
-    "name": "Send feedback any time",
-    "line": "People can rate the app and write a note from Settings or Help whenever they want. Three a week at most."
-  },
-  "consentHistory": {
-    "name": "Every consent with dates",
-    "line": "The Consents page lists every version a person agreed to or withdrew, with dates, not only the latest."
-  },
-  "activityChanges": {
-    "name": "Profile and settings changes in activity",
-    "line": "Account activity lists profile and settings changes next to sign-ins. Only what changed, never the values."
-  },
-  "avatarFallback": {
-    "name": "First letter when a picture fails",
-    "line": "A profile picture that can't load shows the first letter of the name instead of an empty circle."
-  },
-  "formResume": {
-    "name": "Long forms keep what was typed",
-    "line": "Store and business set-up keep what was typed on the phone and start where the person stopped. Cleared once sent."
-  },
-  "publishFinalCheck": {
-    "name": "Last look before posting",
-    "line": "Before a post goes out: which account, who sees it, when, where else, and any missing photo or broken link."
-  },
-  "postDidntGo": {
-    "name": "Posts that didn't go out",
-    "line": "A post that failed on our side says Didn't go out, with Try again and Open. Planned posts and video effects."
-  },
-  "txLines": {
-    "name": "Payment lines",
-    "line": "One payment shows its lines: price, delivery, fees, GST, discount, how it was paid, its reference and time. Only what the bill says."
-  },
-  "shopRefundSteps": {
-    "name": "Refund steps",
-    "line": "On a shop order the buyer sees money going back step by step: asked, on the way, refunded, each with its day."
-  },
-  "shopCancelAsk": {
-    "name": "Ask to cancel",
-    "line": "After the store said yes, a buyer may ask to cancel. The order says “Cancellation asked” until the store says yes or no."
-  },
-  "planUsage": {
-    "name": "Plan use and what you lose",
-    "line": "My plan shows this month's use against the plan's limits, and before a smaller plan, what the person would no longer have."
-  },
-  "shopAddressReach": {
-    "name": "Delivers to this address?",
-    "line": "When a buyer saves or picks an address, each store in the cart says at once whether it delivers there, from the store's own area."
-  },
-  "shopSetupList": {
-    "name": "Store set-up list",
-    "line": "After opening, the owner sees what is still missing: photo and name, hours, delivery area, first products, payout details."
-  },
-  "shopQuickStock": {
-    "name": "Sold out with one tap",
-    "line": "In the list of products a store marks one sold out or back in stock with one tap. The count before is kept."
-  },
-  "shopFailReasons": {
-    "name": "Why it couldn't be delivered",
-    "line": "A driver who brings an order back picks why: nobody at home, address not found, refused, not safe, other. Store and buyer read it."
-  },
-  "liftDriverDesk": {
-    "name": "Lift driver's papers and earnings",
-    "line": "Lift drivers see how their papers stand and what lifts brought today, this week or this month, as Shop drivers do."
-  },
-  "shopSetupReview": {
-    "name": "Store set-up summary",
-    "line": "Before a new store is sent, the last page lists every answer with an Edit link."
-  },
-  "bizSetupReview": {
-    "name": "Business set-up summary",
-    "line": "Before a business page opens, the last page lists every answer with an Edit link."
-  },
-  "keptPlace": {
-    "name": "Keep my place",
-    "line": "Coming back to Notifications, Search or a shop list finds its filters, words and scroll as they were, with a Reset."
-  },
-  "lookDensity": {
-    "name": "Spacing: comfortable or compact",
-    "line": "In Appearance, people pick Comfortable spacing (as today) or Compact, which fits more on each screen."
-  },
-  "lessMotion": {
-    "name": "Less motion",
-    "line": "In Appearance, one Less motion choice for the whole app. The phone's own Reduce Motion still counts as well."
-  },
-  "noticeSides": {
-    "name": "Glow and Hush tabs on Pings",
-    "line": "Pings get All, Glow and Hush tabs, so people see one side's notifications at a time."
-  },
-  "noticeGone": {
-    "name": "Say when a ping's page is gone",
-    "line": "Tapping a notification whose page was removed shows “This isn’t available” instead of doing nothing."
-  },
-  "newMark": {
-    "name": "NEW mark on new parts",
-    "line": "A small NEW mark beside a new part of the app, shown the first time a person sees it, then gone."
-  },
-  "searchNoneHelp": {
-    "name": "Help when search finds nothing",
-    "line": "A search with no results offers fewer words, close names and what many look for today."
-  },
-  "whatsNew": {
-    "name": "What's new page",
-    "line": "A What's new page lists the Megaphone announcements staff pick for it. Staff pick them on the Megaphone page."
-  },
-  "stackTools": {
-    "name": "Organise saved collections",
-    "line": "People can rename and reorder their collections, move saved posts between them, and make one private."
-  },
-  "linkGone": {
-    "name": "Links: open after sign-in, say when gone",
-    "line": "A link tapped while signed out opens after sign-in, with a short note; a link to a removed post or profile says it isn’t available."
-  },
+  "tripFacts": {"name": "Trip story facts", "line": "Heights, tolls, tunnels, weather, tides and checkposts on a trip story, from tables our team fills in."},
+  "rajiEverywhere": {"name": "RAJI button on every page", "line": "One small RAJI button over every module on phones: Ask RAJI, the personal agent, Talk. The person's own AI switch hides it. Off as shipped."},
+  "placeClaimSms": {"name": "Claim a place by SMS code", "line": "A code to the phone number listed for a place proves it is yours; staff photo check stays the other way."},
+  "rajiTicketRules": {"name": "RAJI rule for refund requests", "line": "Reminds or tells a shop owner when a buyer asks for a refund. Never writes to the buyer. Off as shipped."},
+  "rajiHeatCheck": {"name": "RAJI heat check", "line": "While an Android phone is hot, RAJI rests its on-phone model and the server answers instead."},
+  "askTown": {"name": "Ask my town", "line": "Ask a question and people of the same town who joined answer it. No place is sent, only the town name."},
+  "voiceMode": {"name": "Voice mode", "line": "Speak to post, search, call or message. RAJI reads the screen aloud and always asks before it does something."},
+  "nearNow": {"name": "Right now nearby", "line": "Public posts of the last hours in the person's own town, grouped by place name. Never a home, and gone after a day."},
+  "chatPlan": {"name": "Plan in one chat", "line": "A group calls RAJI and gets one plan with route, costs and tasks. Nothing counts as agreed until everybody says yes."},
+  "dubTracks": {"name": "Hear it in my language", "line": "A checked translated voice beside the original sound of a video, always labelled. The original is one tap away."},
+  "videoBuy": {"name": "Buy from the video", "line": "Products of a video under it, and a question to the shop in Hush while it plays. Ordering stays hidden until payments are on."},
+  "elderCare": {"name": "Medicine and home check", "line": "Medicine reminders, I took it, and I reached home, in Elder Mode. The person picks who is told. No medical advice."},
+  "shieldMore": {"name": "Scam help buttons", "line": "A clearer scam warning with block, ask someone I trust, I know this person, and the helpline number."},
+  "skillPairs": {"name": "Skill swap pairs", "line": "Shows only people who teach what I want and want what I teach. Adults only."},
+  "capsulePair": {"name": "Memory capsule for two", "line": "Two friends close a memory and open it together, on its date, with both on the page."},
+  "crossPost": {"name": "Post once everywhere", "line": "A post also goes to the person's own pages in other apps, chosen each time."},
+  "crossInbox": {"name": "One inbox for all apps", "line": "Comments and messages of the linked apps on one page. RAJI drafts, the person presses Send. Hush chats stay apart."},
+  "captionCheck": {"name": "Captions in six languages", "line": "A caption in more languages shows only after the author checked that language."},
+  "bestTime": {"name": "Best time to post", "line": "The hours when a whole town or language is most active, as counts only. With too few people it says so."},
+  "shopWords": {"name": "Comment opens a chat", "line": "A shop's own word list. A comment with one of the words opens one Hush chat with the shop's answer."},
+  "creditRepost": {"name": "Repost with credit", "line": "Our official accounts ask first, then repost with the author's name. The author can take the yes back at any time."},
+  "waTaps": {"name": "Chat button with counts", "line": "A person's own chat button that counts taps. Only taps are counted, never who or what was written."},
+  "cartHere": {"name": "My cart is here", "line": "A moving seller shows the street they are in while they keep it on. The seller never sees where buyers are."},
+  "areaCuts": {"name": "Is it only my house?", "line": "Power, water or network gone: how many in the same area say so. Only numbers, never which home."},
+  "bloodHelp": {"name": "Blood help nearby", "line": "People who joined are asked when a named checker has phoned and approved a request. Never money, and numbers stay hidden until a yes."},
+  "storyBook": {"name": "Grandparents' story book", "line": "One question a week, the answer in their own voice, only for the family they pick, kept as a book."},
+  "crossTelegram": {"name": "Post to the channel app", "line": "The person may link their own channel app and send a post there too. Needs the app keys the admin enters."},
+  "crossInstagram": {"name": "Post to the photo app", "line": "The person may link their own photo app and send a post there too. Needs the app keys the admin enters."},
+  "crossFacebook": {"name": "Post to the social page", "line": "The person may link their own social page and send a post there too. Needs the app keys the admin enters."},
+  "crossThreads": {"name": "Post to the short posts app", "line": "The person may link their own short posts app and send a post there too. Needs the app keys the admin enters."},
+  "crossYoutube": {"name": "Post to the video site", "line": "The person may link their own video site and send a post there too. Needs the app keys the admin enters."},
+  "creatorHubCards": {"name": "Creator hub: your week", "line": "Creator hub shows this week's planned posts, posts that didn't go out, brand work due and money waiting vs paid"},
+  "briefProgress": {"name": "Partnerships: offer progress", "line": "A business sees a ready check before an offer goes live, who hasn't answered, how far the work is and why staff removed one"},
+  "adsPhonePreview": {"name": "Ads app: ad in three sizes", "line": "The Ads Manager app shows the ad in feed, story and reel sizes and says when a picture, headline or link is missing"},
+  "adProblemCards": {"name": "Ads: problem cards", "line": "A campaign says when its budget is used up, the ad wallet is short or numbers aren't shown yet, with what to do next"},
+  "finalLabels": {"name": "Final or estimated numbers", "line": "Income and ad numbers say Final once the server has closed that month or day, and Estimated until then"},
+  "trustHistory": {"name": "Trust: decision history", "line": "My trust page lists every decision on a check with its day and reason, and a check that was not approved can be sent again"},
+  "statusPage": {"name": "Status page on the web", "line": "The websites show how LoopVib is doing, part by part with staff notices, and point there when the service is busy"},
+  "openInApp": {"name": "Shared links: open in the app", "line": "Shared posts and profiles on the web have an Open in the app button; without the app it goes to the app store or stays on the page"},
+  "webLanguages": {"name": "Ads Manager website languages", "line": "A language picker on the Ads Manager website. It shows only languages staff marked as checked by a native speaker."},
+  "reportFiles": {"name": "Report files: CSV, Excel, PDF", "line": "Buttons on the admin's reports that save what the page shows as a CSV, Excel or PDF file. Each download is in the action log."},
+  "effectsEngine": {"name": "Effects engine", "line": "The 2,000+ effects (42 named, 3D, the motion kit) play where admin sets them. Each side, group and effect has its own switch."},
+  "adEffects": {"name": "Effects on ads", "line": "Advertisers choose one entrance and one highlight effect for their ad picture. Choosing also needs the Ads Manager."},
+  "openingPlan": {"name": "One idea, four openings", "line": "While making a Video, people get a first line, words, a first picture and a first sound that fit together, and a look before posting."},
+  "openingResults": {"name": "How the first 3 seconds did", "line": "Creators see how many people stayed past 3 seconds on their own post, from 50 people on, and one thing to try next."},
+  "actingAsChip": {"name": "Acting as: name and picture", "line": "When a person uses another of their accounts, its name and picture show on the top bars and in Make. A tap switches."},
+  "pastAnnouncements": {"name": "Past messages from LoopVib", "line": "People can read the messages from LoopVib they saw before, from Settings and Help, with when they closed each one."},
+  "maintenanceHeadsUp": {"name": "Note before planned work", "line": "Before planned work starts, the app shows a small note that can be closed, using the start time on the status notices."},
+  "standingWhatWorks": {"name": "What still works when limited", "line": "A limited or suspended account sees a short list of what still works and what is paused, from the real limits."},
+  "ticketPhotos": {"name": "Screenshots on help requests", "line": "People can add up to 3 screenshots or photos from their phone to a help request."},
+  "feedbackAnytime": {"name": "Send feedback any time", "line": "People can rate the app and write a note from Settings or Help whenever they want. Three a week at most."},
+  "consentHistory": {"name": "Every consent with dates", "line": "The Consents page lists every version a person agreed to or withdrew, with dates, not only the latest."},
+  "activityChanges": {"name": "Profile and settings changes in activity", "line": "Account activity lists profile and settings changes next to sign-ins. Only what changed, never the values."},
+  "avatarFallback": {"name": "First letter when a picture fails", "line": "A profile picture that can't load shows the first letter of the name instead of an empty circle."},
+  "formResume": {"name": "Long forms keep what was typed", "line": "Store and business set-up keep what was typed on the phone and start where the person stopped. Cleared once sent."},
+  "publishFinalCheck": {"name": "Last look before posting", "line": "Before a post goes out: which account, who sees it, when, where else, and any missing photo or broken link."},
+  "postDidntGo": {"name": "Posts that didn't go out", "line": "A post that failed on our side says Didn't go out, with Try again and Open. Planned posts and video effects."},
+  "txLines": {"name": "Payment lines", "line": "One payment shows its lines: price, delivery, fees, GST, discount, how it was paid, its reference and time. Only what the bill says."},
+  "shopRefundSteps": {"name": "Refund steps", "line": "On a shop order the buyer sees money going back step by step: asked, on the way, refunded, each with its day."},
+  "shopCancelAsk": {"name": "Ask to cancel", "line": "After the store said yes, a buyer may ask to cancel. The order says “Cancellation asked” until the store says yes or no."},
+  "planUsage": {"name": "Plan use and what you lose", "line": "My plan shows this month's use against the plan's limits, and before a smaller plan, what the person would no longer have."},
+  "shopAddressReach": {"name": "Delivers to this address?", "line": "When a buyer saves or picks an address, each store in the cart says at once whether it delivers there, from the store's own area."},
+  "shopSetupList": {"name": "Store set-up list", "line": "After opening, the owner sees what is still missing: photo and name, hours, delivery area, first products, payout details."},
+  "shopQuickStock": {"name": "Sold out with one tap", "line": "In the list of products a store marks one sold out or back in stock with one tap. The count before is kept."},
+  "shopFailReasons": {"name": "Why it couldn't be delivered", "line": "A driver who brings an order back picks why: nobody at home, address not found, refused, not safe, other. Store and buyer read it."},
+  "liftDriverDesk": {"name": "Lift driver's papers and earnings", "line": "Lift drivers see how their papers stand and what lifts brought today, this week or this month, as Shop drivers do."},
+  "shopSetupReview": {"name": "Store set-up summary", "line": "Before a new store is sent, the last page lists every answer with an Edit link."},
+  "bizSetupReview": {"name": "Business set-up summary", "line": "Before a business page opens, the last page lists every answer with an Edit link."},
+  "keptPlace": {"name": "Keep my place", "line": "Coming back to Notifications, Search or a shop list finds its filters, words and scroll as they were, with a Reset."},
+  "lookDensity": {"name": "Spacing: comfortable or compact", "line": "In Appearance, people pick Comfortable spacing (as today) or Compact, which fits more on each screen."},
+  "lessMotion": {"name": "Less motion", "line": "In Appearance, one Less motion choice for the whole app. The phone's own Reduce Motion still counts as well."},
+  "noticeSides": {"name": "Glow and Hush tabs on Pings", "line": "Pings get All, Glow and Hush tabs, so people see one side's notifications at a time."},
+  "noticeGone": {"name": "Say when a ping's page is gone", "line": "Tapping a notification whose page was removed shows “This isn’t available” instead of doing nothing."},
+  "newMark": {"name": "NEW mark on new parts", "line": "A small NEW mark beside a new part of the app, shown the first time a person sees it, then gone."},
+  "searchNoneHelp": {"name": "Help when search finds nothing", "line": "A search with no results offers fewer words, close names and what many look for today."},
+  "whatsNew": {"name": "What's new page", "line": "A What's new page lists the Megaphone announcements staff pick for it. Staff pick them on the Megaphone page."},
+  "stackTools": {"name": "Organise saved collections", "line": "People can rename and reorder their collections, move saved posts between them, and make one private."},
+  "linkGone": {"name": "Links: open after sign-in, say when gone", "line": "A link tapped while signed out opens after sign-in, with a short note; a link to a removed post or profile says it isn’t available."},
   "postBackground": {
     "name": "Post while using the app",
     "line": "A post or story with one photo or video is sent while the person goes on using the app. Home shows how far it is."
   },
-  "trueFilters": {
-    "name": "New filters",
-    "line": "One new filter list for posts, stories, Studio and both cameras. The old filters leave the pickers, and old posts keep a matching look."
-  },
-  "artFilters": {
-    "name": "44 photo filters",
-    "line": "Filters that remake a photo on the phone, like night flash, long exposure, red halo and studio skin, each with its own control."
-  },
-  "faceLens30": {
-    "name": "30 face lenses",
-    "line": "Thirty moving lenses that follow your face, live or on a photo you have. They take the place of the 12 drawn tints."
-  },
-  "twoWayPhoto": {
-    "name": "Two-way photo",
-    "line": "Front and back photo as one: drag the small one, tap it to swap, and it swaps by itself. The author picks its shape."
-  },
-  "cutoutBorder": {
-    "name": "Cut-out sticker border",
-    "line": "Stickers from a photo get a white border, and people choose how closely the photo is cut."
-  },
-  "photoBooth": {
-    "name": "Photo booth",
-    "line": "Counts down, takes two to four photos and makes a strip with your words on it."
-  },
-  "autoCollage": {
-    "name": "Collage",
-    "line": "Two to eight photos laid out by themselves. Each tap gives another layout."
-  },
-  "mirrorLens": {
-    "name": "Mirror lens",
-    "line": "Folds a photo into a turning pattern that people move with a finger."
-  },
-  "bounceClip": {
-    "name": "Bounce clip",
-    "line": "Short clips that play forward and back, with a trail behind what moves."
-  },
-  "adsFree": {
-    "name": "Free ads",
-    "line": "An ad without paying. Staff set how many, how long, where and how often. Checked like any ad; it never touches money."
-  },
-  "adsGift": {
-    "name": "Give a free ad",
-    "line": "Staff give one business or person an ad without a charge. A second staff person says yes. Shown as a gift, never as income."
-  },
-  "adsByAccount": {
-    "name": "Who may make ads",
-    "line": "One table: nine kinds of account, and for each one free ads yes or no, paid ads yes or no, and its own limits."
-  },
-  "adsTagline": {
-    "name": "Tagline, offer and hashtags",
-    "line": "Extra words on every ad: a tagline, an offer line, a brand name and up to five hashtags. All of them can stay empty."
-  },
-  "adsAccess": {
-    "name": "Ads for everybody",
-    "line": "What the picture shows, for people who can't see it, lines under an ad video, and the same words in more languages."
-  },
-  "adsLinkKinds": {
-    "name": "Links of ads",
-    "line": "An ad may have a link, and none needs one. Staff tick which kinds are open. The page is shown before the ad is sent."
-  },
-  "adsMoreButtons": {
-    "name": "More buttons on ads",
-    "line": "Visit website, Explore now, View profile, Register now, Watch now, Follow us and Join now."
-  },
-  "adsOrder": {
-    "name": "Which ad comes first",
-    "line": "When several ads fit, staff choose the order: ads we give, paid, free, our own small ones. A free one never pushes a paid one out by itself."
-  },
-  "adsHelpAsk": {
-    "name": "Help about one ad",
-    "line": "On an ad's page: the numbers look wrong, money problem, look at my ad again, refund. Opens a help ticket with that ad attached."
-  },
-  "adsTaglineIdeas": {
-    "name": "Ideas for ad lines",
-    "line": "Ready lines to pick from, and new ones RAJI writes from one sentence (RAJI ads limit). Every word can be changed. Never “No. 1”."
-  },
-  "adsOutside": {
-    "name": "Outside ad services",
-    "line": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent."
-  },
-  "adsVersionDates": {
-    "name": "Dates for one version of an ad",
-    "line": "The festival picture from Friday to Sunday, the usual one before and after. The ad goes on and its versions change by themselves."
-  },
-  "adsMoreDays": {
-    "name": "Staff give an ad more days",
-    "line": "People who check ads can let one run up to 90 days longer, with a reason the business reads. No money moves."
-  },
-  "privateGuard": {
-    "name": "Private number check",
-    "line": "The phone spots a card, Aadhaar, PAN or one-time code before a message, comment or post goes, and offers to hide it. We never see it."
-  },
-  "touchMessages": {
-    "name": "Touch messages",
-    "line": "A heartbeat, a knock, a hug, rain or a wave. The other person sees it move and can feel it on Android. Both need the newest app."
-  },
-  "stickerBounce": {
-    "name": "Bouncing stickers",
-    "line": "Stickers fall, bounce and pile up inside the chat bubble. A tap throws them up again. Both need the newest app."
-  },
-  "kolamMaker": {
-    "name": "Kolam maker",
-    "line": "Draws a new dot kolam in one line, or the one that belongs to a name. To post, save or send in a chat. Made on the phone."
-  },
-  "beatMaker": {
-    "name": "Beat maker",
-    "line": "Taps on a grid make an original loop of drum, tabla, shaker and flute. A friend can change it in the chat and send it back."
-  },
-  "fairDraw": {
-    "name": "Free draws under a post",
-    "line": "A creator gives something away. Entering is free and anybody can check how the winner was drawn. Adults only, opened state by state."
-  },
-  "fairQueue": {
-    "name": "Waiting room for flash sales",
-    "line": "Everybody who comes before the sale starts has the same chance, and a few people at a time get their turn to buy at the sale price."
-  },
-  "stockForecast": {
-    "name": "Stock forecast",
-    "line": "Tells a store which products will run out, on which day and why, from its own sales, its closed days and the festivals of its state."
-  },
-  "pathStats": {
-    "name": "Which way people choose",
-    "line": "The creator of a choose-what-happens-next story sees its map and how many people took each way. Only numbers, never who."
-  },
-  "streetIssues": {
-    "name": "Street problems",
-    "line": "A photo of a broken light, a hole in the road, rubbish or a leak. The town confirms it, and the app writes to the office in charge."
-  },
-  "townWall": {
-    "name": "Town wall",
-    "line": "One picture that a whole town makes, a few coloured tiles a day. Whoever starts it chooses its size and last day."
-  },
-  "gameMaker": {
-    "name": "Game maker",
-    "line": "People make a small game without code: catch, jump, tap fast or a quiz race, and share it in a chat or on Glow."
-  },
-  "stepDown": {
-    "name": "Rest heavy parts under strain",
-    "line": "When the servers are busy, heavy parts rest in the order you set and come back when it is calm. Chats, calls and payments never rest."
-  },
-  "whatIf": {
-    "name": "What would this switch do?",
-    "line": "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads."
-  },
-  "ifThen": {
-    "name": "Rules in plain words",
-    "line": "A rule without code: when something happens too often, tell staff or hold payouts. It is tested on the last 30 days first."
-  },
-  "refundSend": {
-    "name": "Refunds from the admin panel",
-    "line": "A button on the Refunds page sends a refund back through the payment company, after a second question. Off: staff send it by hand."
-  },
-  "playBilling": {
-    "name": "Payment through the app store",
-    "line": "People who have the app from the app store can pay for a plan there. Your own UPI stays first everywhere else."
-  },
-  "payoutTax": {
-    "name": "Tax held back on creators' payouts (TDS)",
-    "line": "Holds back income tax from creators' payouts by the rule finance sets, with the CA's reference. No rule: nothing is held back."
-  },
-  "taxCare": {
-    "name": "Tax rates need the accountant",
-    "line": "No GST, TDS or TCS rate is saved without the accountant's reference. Also works out a price with GST from one without."
-  },
-  "taxHanded": {
-    "name": "Tax paid to the government",
-    "line": "Finance writes down GST and TDS it has paid, with the challan number, so what is owed goes down in the books. It moves no money."
-  },
-  "myServiceCredits": {
-    "name": "My service credits in the app",
-    "line": "In My money tools: how many service credits a person has, what is held, and the last ten changes. Off: they work, but aren't shown."
-  },
+  "trueFilters": {"name": "New filters", "line": "One new filter list for posts, stories, Studio and both cameras. The old filters leave the pickers, and old posts keep a matching look."},
+  "artFilters": {"name": "44 photo filters", "line": "Filters that remake a photo on the phone, like night flash, long exposure, red halo and studio skin, each with its own control."},
+  "faceLens30": {"name": "30 face lenses", "line": "Thirty moving lenses that follow your face, live or on a photo you have. They take the place of the 12 drawn tints."},
+  "twoWayPhoto": {"name": "Two-way photo", "line": "Front and back photo as one: drag the small one, tap it to swap, and it swaps by itself. The author picks its shape."},
+  "cutoutBorder": {"name": "Cut-out sticker border", "line": "Stickers from a photo get a white border, and people choose how closely the photo is cut."},
+  "photoBooth": {"name": "Photo booth", "line": "Counts down, takes two to four photos and makes a strip with your words on it."},
+  "autoCollage": {"name": "Collage", "line": "Two to eight photos laid out by themselves. Each tap gives another layout."},
+  "mirrorLens": {"name": "Mirror lens", "line": "Folds a photo into a turning pattern that people move with a finger."},
+  "bounceClip": {"name": "Bounce clip", "line": "Short clips that play forward and back, with a trail behind what moves."},
+  "adsFree": {"name": "Free ads", "line": "An ad without paying. Staff set how many, how long, where and how often. Checked like any ad; it never touches money."},
+  "adsGift": {"name": "Give a free ad", "line": "Staff give one business or person an ad without a charge. A second staff person says yes. Shown as a gift, never as income."},
+  "adsByAccount": {"name": "Who may make ads", "line": "One table: nine kinds of account, and for each one free ads yes or no, paid ads yes or no, and its own limits."},
+  "adsTagline": {"name": "Tagline, offer and hashtags", "line": "Extra words on every ad: a tagline, an offer line, a brand name and up to five hashtags. All of them can stay empty."},
+  "adsAccess": {"name": "Ads for everybody", "line": "What the picture shows, for people who can't see it, lines under an ad video, and the same words in more languages."},
+  "adsLinkKinds": {"name": "Links of ads", "line": "An ad may have a link, and none needs one. Staff tick which kinds are open. The page is shown before the ad is sent."},
+  "adsMoreButtons": {"name": "More buttons on ads", "line": "Visit website, Explore now, View profile, Register now, Watch now, Follow us and Join now."},
+  "adsOrder": {"name": "Which ad comes first", "line": "When several ads fit, staff choose the order: ads we give, paid, free, our own small ones. A free one never pushes a paid one out by itself."},
+  "adsHelpAsk": {"name": "Help about one ad", "line": "On an ad's page: the numbers look wrong, money problem, look at my ad again, refund. Opens a help ticket with that ad attached."},
+  "adsTaglineIdeas": {"name": "Ideas for ad lines", "line": "Ready lines to pick from, and new ones RAJI writes from one sentence (RAJI ads limit). Every word can be changed. Never “No. 1”."},
+  "adsOutside": {"name": "Outside ad services", "line": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent."},
+  "adsVersionDates": {"name": "Dates for one version of an ad", "line": "The festival picture from Friday to Sunday, the usual one before and after. The ad goes on and its versions change by themselves."},
+  "adsMoreDays": {"name": "Staff give an ad more days", "line": "People who check ads can let one run up to 90 days longer, with a reason the business reads. No money moves."},
+  "privateGuard": {"name": "Private number check", "line": "The phone spots a card, Aadhaar, PAN or one-time code before a message, comment or post goes, and offers to hide it. We never see it."},
+  "touchMessages": {"name": "Touch messages", "line": "A heartbeat, a knock, a hug, rain or a wave. The other person sees it move and can feel it on Android. Both need the newest app."},
+  "stickerBounce": {"name": "Bouncing stickers", "line": "Stickers fall, bounce and pile up inside the chat bubble. A tap throws them up again. Both need the newest app."},
+  "kolamMaker": {"name": "Kolam maker", "line": "Draws a new dot kolam in one line, or the one that belongs to a name. To post, save or send in a chat. Made on the phone."},
+  "beatMaker": {"name": "Beat maker", "line": "Taps on a grid make an original loop of drum, tabla, shaker and flute. A friend can change it in the chat and send it back."},
+  "fairDraw": {"name": "Free draws under a post", "line": "A creator gives something away. Entering is free and anybody can check how the winner was drawn. Adults only, opened state by state."},
+  "fairQueue": {"name": "Waiting room for flash sales", "line": "Everybody who comes before the sale starts has the same chance, and a few people at a time get their turn to buy at the sale price."},
+  "stockForecast": {"name": "Stock forecast", "line": "Tells a store which products will run out, on which day and why, from its own sales, its closed days and the festivals of its state."},
+  "pathStats": {"name": "Which way people choose", "line": "The creator of a choose-what-happens-next story sees its map and how many people took each way. Only numbers, never who."},
+  "streetIssues": {"name": "Street problems", "line": "A photo of a broken light, a hole in the road, rubbish or a leak. The town confirms it, and the app writes to the office in charge."},
+  "townWall": {"name": "Town wall", "line": "One picture that a whole town makes, a few coloured tiles a day. Whoever starts it chooses its size and last day."},
+  "gameMaker": {"name": "Game maker", "line": "People make a small game without code: catch, jump, tap fast or a quiz race, and share it in a chat or on Glow."},
+  "stepDown": {"name": "Rest heavy parts under strain", "line": "When the servers are busy, heavy parts rest in the order you set and come back when it is calm. Chats, calls and payments never rest."},
+  "whatIf": {"name": "What would this switch do?", "line": "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads."},
+  "ifThen": {"name": "Rules in plain words", "line": "A rule without code: when something happens too often, tell staff or hold payouts. It is tested on the last 30 days first."},
+  "refundSend": {"name": "Refunds from the admin panel", "line": "A button on the Refunds page sends a refund back through the payment company, after a second question. Off: staff send it by hand."},
+  "playBilling": {"name": "Payment through the app store", "line": "People who have the app from the app store can pay for a plan there. Your own UPI stays first everywhere else."},
+  "payoutTax": {"name": "Tax held back on creators' payouts (TDS)", "line": "Holds back income tax from creators' payouts by the rule finance sets, with the CA's reference. No rule: nothing is held back."},
+  "taxCare": {"name": "Tax rates need the accountant", "line": "No GST, TDS or TCS rate is saved without the accountant's reference. Also works out a price with GST from one without."},
+  "taxHanded": {"name": "Tax paid to the government", "line": "Finance writes down GST and TDS it has paid, with the challan number, so what is owed goes down in the books. It moves no money."},
+  "myServiceCredits": {"name": "My service credits in the app", "line": "In My money tools: how many service credits a person has, what is held, and the last ten changes. Off: they work, but aren't shown."},
   "landingSearch": {
     "name": "Website: search",
     "line": "A search on the website that finds its pages and answers; what people type stays in their browser"
   },
-  "chatMoodSet": {
-    "name": "Mood emoji in chats",
-    "line": "Our own 5,376 drawn mood emoji: inside messages, big on their own, as reactions, and in the picker beside normal emoji."
-  },
-  "chatSendFx": {
-    "name": "Send effects",
-    "line": "People can send a message with an effect such as ember, paper plane or foggy window. Each of the 37 effects has its own switch."
-  },
-  "chatRoomMood": {
-    "name": "Chat mood",
-    "line": "A person picks a mood for a chat and that chat takes its colours, wallpaper pattern and picture, for them only."
-  },
-  "chatMenuList": {
-    "name": "Message menu as a list",
-    "line": "A long press on a chat message opens one list beside it, with the emoji row on top and every rarer choice under More."
-  },
-  "chatAskRaji": {
-    "name": "Ask RAJI about a message",
-    "line": "Ask RAJI in the message menu opens RAJI with that message as the question. In an encrypted chat the person agrees first."
-  },
-  "chatMagicWords": {
-    "name": "Magic words",
-    "line": "A phrase from the admin's list, such as happy birthday, in a new message plays its effect full screen, once, when it arrives."
-  },
-  "storyTurns": {
-    "name": "Story turns",
-    "line": "Stories turn into each other as a cube, a slide or a fade, and photos move slowly closer."
-  },
-  "pollLive": {
-    "name": "Live poll bar",
-    "line": "People can put a poll on a story. It is one bar with two answers that keeps moving while friends vote."
-  },
-  "hypeSlider": {
-    "name": "Hype slider",
-    "line": "The slider sticker is dragged with a finger. The mark grows, and then the friends' average shows."
-  },
-  "flipCountdown": {
-    "name": "Flip countdown",
-    "line": "The countdown sticker gets digits that flip, in three colours, with a reminder."
-  },
-  "addYoursWall": {
-    "name": "Add yours wall",
-    "line": "The answers to a story land on a wall of photos, a little crooked."
-  },
-  "capsuleGather": {
-    "name": "Capsule for friends",
-    "line": "A memory capsule for up to five friends. It opens when enough of them are there, or after a wait."
-  },
-  "clipFeedPlus": {
-    "name": "Video feed extras",
-    "line": "Two taps on a video burst into hearts where the finger is, and the next video can come by itself."
-  },
-  "beatCuts": {
-    "name": "Beat cuts",
-    "line": "Join clips on the drum: punch, whip, flash or split, on every beat, every second or each half."
-  },
-  "captionStyles": {
-    "name": "Moving captions",
-    "line": "Captions that move with the voice: pop, karaoke, typewriter and bounce."
-  },
-  "duetPlus": {
-    "name": "Duet extras",
-    "line": "Both dancers on one stage, a score for how well they move together, and a fix for a late start."
-  },
-  "speedCurve": {
-    "name": "Speed curve",
-    "line": "Slow down the best second of a video by dragging a dip on a line, with the rest faster."
-  },
-  "liveHearts": {
-    "name": "Live hearts",
-    "line": "Hearts that fly over a live show, a count for fast taps, slow mode and hidden spam for the host."
-  },
-  "vanishLook": {
-    "name": "Vanishing messages",
-    "line": "Messages of a chat of two go a few seconds after they are read: they turn to dust, melt or burn up."
-  },
-  "voiceLooks": {
-    "name": "Voice bubble",
-    "line": "Voice notes show their sound as bars, a wave or dots. Drag to jump, tap to speed up, and the words light up."
-  },
-  "fourInRow": {
-    "name": "Four in a row",
-    "line": "A new chat game for two, and against the phone in three levels."
-  },
-  "drawGlow": {
-    "name": "Draw together extras",
-    "line": "Neon and rainbow pens, mirrors and lines that fade on the shared board, drawn live with a name."
-  },
-  "peekHold": {
-    "name": "Hold to peek",
-    "line": "A photo that is seen once shows only while a finger holds the screen."
-  },
-  "flamePage": {
-    "name": "Friend flame",
-    "line": "The Chat Flame as a real flame that grows, with the hours left today and a pass that freezes it."
-  },
-  "skyTheme": {
-    "name": "Living theme",
-    "line": "A chat background with hills, sea or a city under a sky that follows the time of day."
-  },
-  "friendMapAreas": {
-    "name": "Friend map areas",
-    "line": "Friends who share their place show as an area of a few hundred metres, never the exact spot, unless you allow it here."
-  },
-  "friendOrbit": {
-    "name": "Friend orbit",
-    "line": "Your friends circle round you: the more you write to each other, the closer they are."
-  },
-  "loopCode": {
-    "name": "Loop code",
-    "line": "The friend code as a round picture that another phone reads with its camera, also when part of it is covered."
-  },
-  "dailyMoment": {
-    "name": "Daily moment",
-    "line": "Once a day, at the same surprise minute, friends take one photo each. You see theirs after you post yours."
-  },
-  "weekRecap": {
-    "name": "Week recap",
-    "line": "Four moving cards about your own week: what you made, your people, your minutes together and your vibe."
-  },
-  "avatarMoods": {
-    "name": "Avatar with moods",
-    "line": "A drawn you with eight hairstyles that blinks, winks and laughs. It can become the profile photo."
-  },
-  "vibeDeck": {
-    "name": "Vibe deck",
-    "line": "Adults who joined swipe through people who like the same things. Both have to say hi before anybody is told."
-  },
-  "audioRoomPlus": {
-    "name": "Audio room look",
-    "line": "Voice rooms as a stage: rings while somebody speaks, a raised hand to join, and taking turns."
-  },
-  "handy": {
-    "name": "Handy answers",
-    "line": "240 small answers for every part of LoopVib. The main switch: while it is off, nobody sees any of them."
-  },
-  "handyFeed": {
-    "name": "Handy answers: Glow feed",
-    "line": "The ten answers for Glow home, Find and comments. Each has its own on and off in Handy answers."
-  },
-  "handyVideo": {
-    "name": "Handy answers: Stories and videos",
-    "line": "The ten answers for Stories, Videos and series. Each has its own on and off in Handy answers."
-  },
-  "handyMake": {
-    "name": "Handy answers: Create",
-    "line": "The ten answers for the camera and the photo, video and design makers. Each has its own on and off in Handy answers."
-  },
-  "handyChat": {
-    "name": "Handy answers: Hush chat",
-    "line": "The ten answers for one-to-one chats. Worked out on the phone; we read no message. Each has its own on and off in Handy answers."
-  },
-  "handyCall": {
-    "name": "Handy answers: Calls",
-    "line": "The ten answers for voice, video and group calls. Each has its own on and off in Handy answers."
-  },
-  "handyGroup": {
-    "name": "Handy answers: Groups and communities",
-    "line": "The ten answers for Hush groups, local groups and events. Worked out on the phone. Each has its own on and off in Handy answers."
-  },
-  "handyRaji": {
-    "name": "Handy answers: RAJI",
-    "line": "The ten answers for RAJI in chat, by voice and inside every page. Each has its own on and off in Handy answers."
-  },
-  "handyDay": {
-    "name": "Handy answers: My Day",
-    "line": "The ten answers for My Day. What a person writes stays on the phone. Each has its own on and off in Handy answers."
-  },
-  "handyFamily": {
-    "name": "Handy answers: Family and elders",
-    "line": "The ten answers for My family, Elder Mode and family groups. Each has its own on and off in Handy answers."
-  },
-  "handyShop": {
-    "name": "Handy answers: Shop and stores",
-    "line": "The ten answers for the Shop, VIBE STORE and store pages. Each has its own on and off in Handy answers."
-  },
-  "handyMove": {
-    "name": "Handy answers: Delivery and Lift",
-    "line": "The ten answers for drivers, parcels and Lift. Each has its own on and off in Handy answers."
-  },
-  "handyTrip": {
-    "name": "Handy answers: Travel and VibeMap",
-    "line": "The ten answers for trips, VibeMap and the local guide. Each has its own on and off in Handy answers."
-  },
-  "handyWork": {
-    "name": "Handy answers: Jobs, learning, colleges",
-    "line": "The ten answers for Jobs, Learn and colleges. Each has its own on and off in Handy answers."
-  },
-  "handyPlay": {
-    "name": "Handy answers: Games and watching",
-    "line": "The ten answers for chat games, competitions and Party. Each has its own on and off in Handy answers."
-  },
-  "handyCreator": {
-    "name": "Handy answers: Creators",
-    "line": "The ten answers for Creator Studio, earnings and brand work. Each has its own on and off in Handy answers."
-  },
-  "handyBiz": {
-    "name": "Handy answers: Business and leads",
-    "line": "The ten answers for business pages, leads and bookings. Each has its own on and off in Handy answers."
-  },
-  "handyAds": {
-    "name": "Handy answers: Ads Manager",
-    "line": "The ten answers for Ads Manager in the app and on the website. Ads stay on Glow only. Each has its own on and off in Handy answers."
-  },
-  "handyPay": {
-    "name": "Handy answers: Payments and money",
-    "line": "The ten answers for payments, plans, bills and My money. They only calculate; no money moves. Each has its own on and off in Handy answers."
-  },
-  "handySafe": {
-    "name": "Handy answers: Safety and privacy",
-    "line": "The ten answers for the Safety centre, sign-in and reports. Each has its own on and off in Handy answers."
-  },
-  "handySet": {
-    "name": "Handy answers: Notices and settings",
-    "line": "The ten answers for notifications, the Control Room and languages. Each has its own on and off in Handy answers."
-  },
-  "handyWeb": {
-    "name": "Handy answers: Web app and websites",
-    "line": "The ten answers for the web app, the public website and LoopVib Sites. Each has its own on and off in Handy answers."
-  },
-  "handyAdmin": {
-    "name": "Handy answers: Admin and staff",
-    "line": "The ten answers for the admin panel. Only staff see these. Each has its own on and off in Handy answers."
-  },
-  "handyFast": {
-    "name": "Handy answers: Speed, offline, quality",
-    "line": "The ten answers for how quick and smooth every page is. Each has its own on and off in Handy answers."
-  },
-  "handyHome": {
-    "name": "Handy answers: Home, services, pets",
-    "line": "The ten answers for Home services, the home part of My Day and Pet Corner. Each has its own on and off in Handy answers."
-  },
-  "doodleSnap": {
-    "name": "Clean shapes and doodle stickers",
-    "line": "A circle or square drawn by hand becomes a clean one, and a doodle becomes a sticker. Worked out on the phone."
-  },
-  "photoColours": {
-    "name": "Colours from a photo",
-    "line": "The colours of a photo become a person's look in the app, chats, profile or ad. The photo stays on the phone."
-  },
-  "spinView": {
-    "name": "Turn it round",
-    "line": "A store takes 8 to 36 photos around a product and the buyer turns it. You choose the stores and check the photos first."
-  },
-  "liveSky": {
-    "name": "The sky as it is now",
-    "line": "Sun, moon, stars and rain of this hour behind Home, My Day, trips and chats. Warnings come from your sky desk."
-  },
-  "exploreFog": {
-    "name": "My map in the mist",
-    "line": "The city map lies in mist and clears where the person has walked. The path stays on the phone, nobody else sees it."
-  },
-  "starMap": {
-    "name": "Star map",
-    "line": "Hold the phone up and see the names of stars and planets, also the Indian ones. Works without internet."
-  },
-  "spaceSaver": {
-    "name": "Make space on the phone",
-    "line": "Finds double, blurred and dark photos, old screenshots and big videos. The person chooses what goes; nothing is sent."
-  },
-  "calmSounds": {
-    "name": "Calm sounds",
-    "line": "Rain, sea, night, tanpura and more, mixed by the person, with a timer that fades out. Works without internet."
-  },
-  "mathSteps": {
-    "name": "Maths in steps",
-    "line": "Type a sum or take a photo of it and see every step with the reason. The answer is reckoned, never guessed."
-  },
-  "swaraTutor": {
-    "name": "Swara tutor",
-    "line": "Sing Sa Re Ga Ma and see whether each note is right, with lessons in eight ragas. The voice is not kept or sent."
-  },
-  "deckShare": {
-    "name": "Shared study cards",
-    "line": "Study cards go to a friend or, after your staff looked, to everybody. You choose whether only checked teachers may."
-  },
-  "soundAlert": {
-    "name": "Sound alerts for people hard of hearing",
-    "line": "While its page is open, the phone shows a smoke alarm, a crying baby or a door bell. Nothing is recorded. No safety device."
-  },
-  "lowSignal": {
-    "name": "Light mode on a weak signal",
-    "line": "On a weak network pictures come small and videos wait for a tap. The person can always have it, or never."
-  },
-  "handWrite": {
-    "name": "Write by hand",
-    "line": "Write one letter at a time with a finger and it becomes text, in seven Indian scripts and English. All on the phone."
-  },
-  "nearbyMesh": {
-    "name": "Nearby chat without internet",
-    "line": "Phones in the same Wi-Fi or hotspot chat without internet. Two codes join them, messages hop on. Nothing is kept."
-  },
-  "dayArc": {
-    "name": "Day arc",
-    "line": "Stories of the last 24 hours stand on a ring at the hour they were posted. Pull the sun to move through the day. The same people see them."
-  },
-  "loopPrint": {
-    "name": "Loop print and My card",
-    "line": "Each @name draws its own pattern: behind a profile without a cover picture, and on My card (switch Share profile card) to save as a picture."
-  },
-  "loopLook": {
-    "name": "New LoopVib colours",
-    "line": "The new colours and rounder corners on every screen, in light, dark and glass. The app starts again once when this is switched."
-  },
-  "loopLetters": {
-    "name": "New LoopVib letters",
-    "line": "The Anek letters, made for nine Indian scripts and English. Each phone fetches only the file for its own language (0.1 to 0.7 MB)."
-  },
-  "hangout": {
-    "name": "Hangout: walk near to hear",
-    "line": "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone."
-  },
-  "msgMarksLoop": {
-    "name": "Status style: the loop",
-    "line": "Half a ring when sent, the open ring of the logo when delivered; it closes round a small sun when seen."
-  },
-  "chainFilm": {
-    "name": "Chain film",
-    "line": "A story chain plays as one film: each friend is one piece of a ring, with pause, replay and a tap to a friend's part. Needs story chains."
-  },
-  "quietPages": {
-    "name": "Quiet pages",
-    "line": "Pings, drafts, saved posts, help and your numbers open with a loop print and one clear line; drafts show their picture."
-  },
-  "areaScreens": {
-    "name": "Area screens",
-    "line": "My Day as rings, jobs one card at a time, a help button and phone numbers in the Safety centre, pets and local groups as picture cards."
-  },
-  "allPages": {
-    "name": "All of LoopVib",
-    "line": "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown."
-  },
-  "fiveFeels": {
-    "name": "Five feelings",
-    "line": "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."
-  },
-  "moodWheel": {
-    "name": "Mood wheel in search",
-    "line": "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood."
-  },
-  "friendRings": {
-    "name": "Friend rings",
-    "line": "A ring round each friend over the chat list closes when both wrote on the same day. Nothing is lost when it stays open."
-  },
-  "liveWallpaper": {
-    "name": "Live wallpaper",
-    "line": "The home screen follows the time of day: the sky, an own photo or an own video. Moves on Android; a picture to save elsewhere."
-  },
-  "buttonTips": {
-    "name": "Names of buttons",
-    "line": "A button with only a picture says its name: when the mouse rests on it, or when it is held on a phone. Buttons also answer the mouse."
-  },
-  "knowIt": {
-    "name": "Know it",
-    "line": "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone."
-  },
-  "poseCoach": {
-    "name": "Pose coach",
-    "line": "Counts squats and push-ups and says whether a yoga pose is right. The picture stays on the phone and is not kept."
-  },
-  "handSigns": {
-    "name": "Hand signs in Videos",
-    "line": "A hand moved up brings the next video, an open palm stops it, a thumb up likes it. The picture stays on the phone."
-  },
-  "pictureWords": {
-    "name": "Pictures in words",
-    "line": "Says what is on a picture for people who use a screen reader. People can say it is wrong, the author can write their own."
-  },
-  "editedSigns": {
-    "name": "May be edited",
-    "line": "A picture with signs of an editing tool gets a quiet note. It is a hint, not a proof; the author can ask your staff."
-  },
-  "searchBestFirst": {
-    "line": "A search shows the best match first, and a typing slip finds the word that was meant.",
-    "name": "Search: Best match first"
-  },
-  "searchCategories": {
-    "line": "A search also shows the categories that fit: popular, trending, new, top rated and related, by counted numbers.",
-    "name": "Search: Top categories"
-  },
-  "securityMail": {
-    "name": "Safety alerts by e-mail",
-    "line": "New sign-ins and changes to sign-in also go by e-mail, to a confirmed address. Needs a mail server."
-  },
+  "chatMoodSet": {"name": "Mood emoji in chats", "line": "Our own 5,376 drawn mood emoji: inside messages, big on their own, as reactions, and in the picker beside normal emoji."},
+  "chatSendFx": {"name": "Send effects", "line": "People can send a message with an effect such as ember, paper plane or foggy window. Each of the 37 effects has its own switch."},
+  "chatRoomMood": {"name": "Chat mood", "line": "A person picks a mood for a chat and that chat takes its colours, wallpaper pattern and picture, for them only."},
+  "chatMenuList": {"name": "Message menu as a list", "line": "A long press on a chat message opens one list beside it, with the emoji row on top and every rarer choice under More."},
+  "chatAskRaji": {"name": "Ask RAJI about a message", "line": "Ask RAJI in the message menu opens RAJI with that message as the question. In an encrypted chat the person agrees first."},
+  "chatMagicWords": {"name": "Magic words", "line": "A phrase from the admin's list, such as happy birthday, in a new message plays its effect full screen, once, when it arrives."},
+  "storyTurns": {"name": "Story turns", "line": "Stories turn into each other as a cube, a slide or a fade, and photos move slowly closer."},
+  "pollLive": {"name": "Live poll bar", "line": "People can put a poll on a story. It is one bar with two answers that keeps moving while friends vote."},
+  "hypeSlider": {"name": "Hype slider", "line": "The slider sticker is dragged with a finger. The mark grows, and then the friends' average shows."},
+  "flipCountdown": {"name": "Flip countdown", "line": "The countdown sticker gets digits that flip, in three colours, with a reminder."},
+  "addYoursWall": {"name": "Add yours wall", "line": "The answers to a story land on a wall of photos, a little crooked."},
+  "capsuleGather": {"name": "Capsule for friends", "line": "A memory capsule for up to five friends. It opens when enough of them are there, or after a wait."},
+  "clipFeedPlus": {"name": "Video feed extras", "line": "Two taps on a video burst into hearts where the finger is, and the next video can come by itself."},
+  "beatCuts": {"name": "Beat cuts", "line": "Join clips on the drum: punch, whip, flash or split, on every beat, every second or each half."},
+  "captionStyles": {"name": "Moving captions", "line": "Captions that move with the voice: pop, karaoke, typewriter and bounce."},
+  "duetPlus": {"name": "Duet extras", "line": "Both dancers on one stage, a score for how well they move together, and a fix for a late start."},
+  "speedCurve": {"name": "Speed curve", "line": "Slow down the best second of a video by dragging a dip on a line, with the rest faster."},
+  "liveHearts": {"name": "Live hearts", "line": "Hearts that fly over a live show, a count for fast taps, slow mode and hidden spam for the host."},
+  "vanishLook": {"name": "Vanishing messages", "line": "Messages of a chat of two go a few seconds after they are read: they turn to dust, melt or burn up."},
+  "voiceLooks": {"name": "Voice bubble", "line": "Voice notes show their sound as bars, a wave or dots. Drag to jump, tap to speed up, and the words light up."},
+  "fourInRow": {"name": "Four in a row", "line": "A new chat game for two, and against the phone in three levels."},
+  "drawGlow": {"name": "Draw together extras", "line": "Neon and rainbow pens, mirrors and lines that fade on the shared board, drawn live with a name."},
+  "peekHold": {"name": "Hold to peek", "line": "A photo that is seen once shows only while a finger holds the screen."},
+  "flamePage": {"name": "Friend flame", "line": "The Chat Flame as a real flame that grows, with the hours left today and a pass that freezes it."},
+  "skyTheme": {"name": "Living theme", "line": "A chat background with hills, sea or a city under a sky that follows the time of day."},
+  "friendMapAreas": {"name": "Friend map areas", "line": "Friends who share their place show as an area of a few hundred metres, never the exact spot, unless you allow it here."},
+  "friendOrbit": {"name": "Friend orbit", "line": "Your friends circle round you: the more you write to each other, the closer they are."},
+  "loopCode": {"name": "Loop code", "line": "The friend code as a round picture that another phone reads with its camera, also when part of it is covered."},
+  "dailyMoment": {"name": "Daily moment", "line": "Once a day, at the same surprise minute, friends take one photo each. You see theirs after you post yours."},
+  "weekRecap": {"name": "Week recap", "line": "Four moving cards about your own week: what you made, your people, your minutes together and your vibe."},
+  "avatarMoods": {"name": "Avatar with moods", "line": "A drawn you with eight hairstyles that blinks, winks and laughs. It can become the profile photo."},
+  "vibeDeck": {"name": "Vibe deck", "line": "Adults who joined swipe through people who like the same things. Both have to say hi before anybody is told."},
+  "audioRoomPlus": {"name": "Audio room look", "line": "Voice rooms as a stage: rings while somebody speaks, a raised hand to join, and taking turns."},
+  "handy": {"name": "Handy answers", "line": "240 small answers for every part of LoopVib. The main switch: while it is off, nobody sees any of them."},
+  "handyFeed": {"name": "Handy answers: Glow feed", "line": "The ten answers for Glow home, Find and comments. Each has its own on and off in Handy answers."},
+  "handyVideo": {"name": "Handy answers: Stories and videos", "line": "The ten answers for Stories, Videos and series. Each has its own on and off in Handy answers."},
+  "handyMake": {"name": "Handy answers: Create", "line": "The ten answers for the camera and the photo, video and design makers. Each has its own on and off in Handy answers."},
+  "handyChat": {"name": "Handy answers: Hush chat", "line": "The ten answers for one-to-one chats. Worked out on the phone; we read no message. Each has its own on and off in Handy answers."},
+  "handyCall": {"name": "Handy answers: Calls", "line": "The ten answers for voice, video and group calls. Each has its own on and off in Handy answers."},
+  "handyGroup": {"name": "Handy answers: Groups and communities", "line": "The ten answers for Hush groups, local groups and events. Worked out on the phone. Each has its own on and off in Handy answers."},
+  "handyRaji": {"name": "Handy answers: RAJI", "line": "The ten answers for RAJI in chat, by voice and inside every page. Each has its own on and off in Handy answers."},
+  "handyDay": {"name": "Handy answers: My Day", "line": "The ten answers for My Day. What a person writes stays on the phone. Each has its own on and off in Handy answers."},
+  "handyFamily": {"name": "Handy answers: Family and elders", "line": "The ten answers for My family, Elder Mode and family groups. Each has its own on and off in Handy answers."},
+  "handyShop": {"name": "Handy answers: Shop and stores", "line": "The ten answers for the Shop, VIBE STORE and store pages. Each has its own on and off in Handy answers."},
+  "handyMove": {"name": "Handy answers: Delivery and Lift", "line": "The ten answers for drivers, parcels and Lift. Each has its own on and off in Handy answers."},
+  "handyTrip": {"name": "Handy answers: Travel and VibeMap", "line": "The ten answers for trips, VibeMap and the local guide. Each has its own on and off in Handy answers."},
+  "handyWork": {"name": "Handy answers: Jobs, learning, colleges", "line": "The ten answers for Jobs, Learn and colleges. Each has its own on and off in Handy answers."},
+  "handyPlay": {"name": "Handy answers: Games and watching", "line": "The ten answers for chat games, competitions and Party. Each has its own on and off in Handy answers."},
+  "handyCreator": {"name": "Handy answers: Creators", "line": "The ten answers for Creator Studio, earnings and brand work. Each has its own on and off in Handy answers."},
+  "handyBiz": {"name": "Handy answers: Business and leads", "line": "The ten answers for business pages, leads and bookings. Each has its own on and off in Handy answers."},
+  "handyAds": {"name": "Handy answers: Ads Manager", "line": "The ten answers for Ads Manager in the app and on the website. Ads stay on Glow only. Each has its own on and off in Handy answers."},
+  "handyPay": {"name": "Handy answers: Payments and money", "line": "The ten answers for payments, plans, bills and My money. They only calculate; no money moves. Each has its own on and off in Handy answers."},
+  "handySafe": {"name": "Handy answers: Safety and privacy", "line": "The ten answers for the Safety centre, sign-in and reports. Each has its own on and off in Handy answers."},
+  "handySet": {"name": "Handy answers: Notices and settings", "line": "The ten answers for notifications, the Control Room and languages. Each has its own on and off in Handy answers."},
+  "handyWeb": {"name": "Handy answers: Web app and websites", "line": "The ten answers for the web app, the public website and LoopVib Sites. Each has its own on and off in Handy answers."},
+  "handyAdmin": {"name": "Handy answers: Admin and staff", "line": "The ten answers for the admin panel. Only staff see these. Each has its own on and off in Handy answers."},
+  "handyFast": {"name": "Handy answers: Speed, offline, quality", "line": "The ten answers for how quick and smooth every page is. Each has its own on and off in Handy answers."},
+  "handyHome": {"name": "Handy answers: Home, services, pets", "line": "The ten answers for Home services, the home part of My Day and Pet Corner. Each has its own on and off in Handy answers."},
+  "doodleSnap": {"name": "Clean shapes and doodle stickers", "line": "A circle or square drawn by hand becomes a clean one, and a doodle becomes a sticker. Worked out on the phone."},
+  "photoColours": {"name": "Colours from a photo", "line": "The colours of a photo become a person's look in the app, chats, profile or ad. The photo stays on the phone."},
+  "spinView": {"name": "Turn it round", "line": "A store takes 8 to 36 photos around a product and the buyer turns it. You choose the stores and check the photos first."},
+  "liveSky": {"name": "The sky as it is now", "line": "Sun, moon, stars and rain of this hour behind Home, My Day, trips and chats. Warnings come from your sky desk."},
+  "exploreFog": {"name": "My map in the mist", "line": "The city map lies in mist and clears where the person has walked. The path stays on the phone, nobody else sees it."},
+  "starMap": {"name": "Star map", "line": "Hold the phone up and see the names of stars and planets, also the Indian ones. Works without internet."},
+  "spaceSaver": {"name": "Make space on the phone", "line": "Finds double, blurred and dark photos, old screenshots and big videos. The person chooses what goes; nothing is sent."},
+  "calmSounds": {"name": "Calm sounds", "line": "Rain, sea, night, tanpura and more, mixed by the person, with a timer that fades out. Works without internet."},
+  "mathSteps": {"name": "Maths in steps", "line": "Type a sum or take a photo of it and see every step with the reason. The answer is reckoned, never guessed."},
+  "swaraTutor": {"name": "Swara tutor", "line": "Sing Sa Re Ga Ma and see whether each note is right, with lessons in eight ragas. The voice is not kept or sent."},
+  "deckShare": {"name": "Shared study cards", "line": "Study cards go to a friend or, after your staff looked, to everybody. You choose whether only checked teachers may."},
+  "soundAlert": {"name": "Sound alerts for people hard of hearing", "line": "While its page is open, the phone shows a smoke alarm, a crying baby or a door bell. Nothing is recorded. No safety device."},
+  "lowSignal": {"name": "Light mode on a weak signal", "line": "On a weak network pictures come small and videos wait for a tap. The person can always have it, or never."},
+  "handWrite": {"name": "Write by hand", "line": "Write one letter at a time with a finger and it becomes text, in seven Indian scripts and English. All on the phone."},
+  "nearbyMesh": {"name": "Nearby chat without internet", "line": "Phones in the same Wi-Fi or hotspot chat without internet. Two codes join them, messages hop on. Nothing is kept."},
+  "dayArc": {"name": "Day arc", "line": "Stories of the last 24 hours stand on a ring at the hour they were posted. Pull the sun to move through the day. The same people see them."},
+  "loopPrint": {"name": "Loop print and My card", "line": "Each @name draws its own pattern: behind a profile without a cover picture, and on My card (switch Share profile card) to save as a picture."},
+  "loopLook": {"name": "New LoopVib colours", "line": "The new colours and rounder corners on every screen, in light, dark and glass. The app starts again once when this is switched."},
+  "loopLetters": {"name": "New LoopVib letters", "line": "The Anek letters, made for nine Indian scripts and English. Each phone fetches only the file for its own language (0.1 to 0.7 MB)."},
+  "hangout": {"name": "Hangout: walk near to hear", "line": "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone."},
+  "msgMarksLoop": {"name": "Status style: the loop", "line": "Half a ring when sent, the open ring of the logo when delivered; it closes round a small sun when seen."},
+  "chainFilm": {"name": "Chain film", "line": "A story chain plays as one film: each friend is one piece of a ring, with pause, replay and a tap to a friend's part. Needs story chains."},
+  "quietPages": {"name": "Quiet pages", "line": "Pings, drafts, saved posts, help and your numbers open with a loop print and one clear line; drafts show their picture."},
+  "areaScreens": {"name": "Area screens", "line": "My Day as rings, jobs one card at a time, a help button and phone numbers in the Safety centre, pets and local groups as picture cards."},
+  "allPages": {"name": "All of LoopVib", "line": "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown."},
+  "fiveFeels": {"name": "Five feelings", "line": "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."},
+  "moodWheel": {"name": "Mood wheel in search", "line": "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood."},
+  "friendRings": {"name": "Friend rings", "line": "A ring round each friend over the chat list closes when both wrote on the same day. Nothing is lost when it stays open."},
+  "liveWallpaper": {"name": "Live wallpaper", "line": "The home screen follows the time of day: the sky, an own photo or an own video. Moves on Android; a picture to save elsewhere."},
+  "buttonTips": {"name": "Names of buttons", "line": "A button with only a picture says its name: when the mouse rests on it, or when it is held on a phone. Buttons also answer the mouse."},
+  "knowIt": {"name": "Know it", "line": "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone."},
+  "poseCoach": {"name": "Pose coach", "line": "Counts squats and push-ups and says whether a yoga pose is right. The picture stays on the phone and is not kept."},
+  "handSigns": {"name": "Hand signs in Videos", "line": "A hand moved up brings the next video, an open palm stops it, a thumb up likes it. The picture stays on the phone."},
+  "pictureWords": {"name": "Pictures in words", "line": "Says what is on a picture for people who use a screen reader. People can say it is wrong, the author can write their own."},
+  "editedSigns": {"name": "May be edited", "line": "A picture with signs of an editing tool gets a quiet note. It is a hint, not a proof; the author can ask your staff."},
+  "searchBestFirst": {"line": "A search shows the best match first, and a typing slip finds the word that was meant.", "name": "Search: Best match first"},
+  "searchCategories": {"line": "A search also shows the categories that fit: popular, trending, new, top rated and related, by counted numbers.", "name": "Search: Top categories"},
+  "securityMail": {"name": "Safety alerts by e-mail", "line": "New sign-ins and changes to sign-in also go by e-mail, to a confirmed address. Needs a mail server."},
   "shopPicks": {
     "name": "Chosen by our team",
     "line": "Products our team chose, in their own row on the first page of the shop. Nobody pays for it."
   },
-  "rackFocus": {
-    "name": "Move the focus",
-    "line": "Tap the person or what is behind them, and the sharp part of the photo moves there, like a film camera."
-  },
-  "stepInside": {
-    "name": "Step inside a photo",
-    "line": "Drag to look around inside one flat photo. The person stands in front and the place moves behind."
-  },
-  "lightMixer": {
-    "name": "Light mixer",
-    "line": "Four lights on one photo, each pushed up or down after it was taken. The same photo can be night, dawn or party."
-  },
-  "cinemagraph": {
-    "name": "One moving part",
-    "line": "People paint over the part of a photo that should move. The rest stays still."
-  },
-  "studioLight": {
-    "name": "Studio light",
-    "line": "A lamp to hold and move around the face, in any colour, with a light from the back."
-  },
-  "hologram": {
-    "name": "Hologram",
-    "line": "The person in a photo stands in a beam of light. Drag to look around them."
-  },
-  "portalWindow": {
-    "name": "Window in a photo",
-    "line": "A round window in a photo that looks into another place. It can be moved and made bigger."
-  },
-  "materialMe": {
-    "name": "Gold, glass or marble me",
-    "line": "Turns the person in a photo into chrome, gold, glass, marble, neon or pearl."
-  },
-  "timeSlice": {
-    "name": "A day in strips",
-    "line": "One photo cut into strips, each in the light of another hour from sunrise to midnight."
-  },
-  "titleBehind": {
-    "name": "Title behind you",
-    "line": "A word that stands behind the person in a photo, like a film title."
-  },
-  "multiMe": {
-    "name": "Many of me",
-    "line": "Tap a spot and the person of the photo stands there too, up to the number you set."
-  },
-  "longExposure": {
-    "name": "Draw with light",
-    "line": "The photo is dark and a finger is the torch. What the light touches can be seen."
-  },
-  "innerWorld": {
-    "name": "A place inside a person",
-    "line": "A lake, a street or a room seen inside the shape of the person."
-  },
-  "colourWheels": {
-    "name": "Colour wheels",
-    "line": "Three wheels for the shadows, the middle and the lights of a photo, as film people use them."
-  },
-  "filmPoster": {
-    "name": "Film poster",
-    "line": "Turns a photo into a film poster, with six layouts and the person's own title."
-  },
-  "dollyZoom": {
-    "name": "World rushes in",
-    "line": "The person stays the same size while the place behind them comes closer or goes away."
-  },
-  "struckMedal": {
-    "name": "Struck medal",
-    "line": "Type the words, hit it once, and a metal medal is struck for somebody. It is a picture and has no money value."
-  },
-  "holoPass": {
-    "name": "Shiny card",
-    "line": "A card with the person inside it and foil that shines where the finger is. It is a picture, not a ticket."
-  },
-  "chromeName": {
-    "name": "Name in metal",
-    "line": "A name in liquid metal, with a light that people move around it."
-  },
-  "signGlass": {
-    "name": "Sign the photo",
-    "line": "A person signs their own photo with ink that follows the speed of the hand."
-  },
-  "photoTrailer": {
-    "name": "Trailer from photos",
-    "line": "Four to twelve photos become a short film trailer, cut on the beat, with the person's own lines and title."
-  },
-  "photoTable": {
-    "name": "Photos on a table",
-    "line": "People's own photos lie on a table. They push them, pile them up, and tap one to pick it up."
-  },
-  "photoCuts": {
-    "name": "Film cuts by hand",
-    "line": "A finger slides from one photo to the next in one of eight film cuts, such as whip, ink or melt."
-  },
-  "wallPaint": {
-    "name": "Try a wall colour",
-    "line": "Roll a new colour on a photo of your own wall. The light of the room stays on it. It is a picture, not a promise of the shade."
-  },
-  "sceneWords": {
-    "name": "A scene from one line",
-    "line": "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."
-  },
-  "weekAura": {
-    "name": "Your week as a glow",
-    "line": "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."
-  },
-  "livingTicket": {
-    "name": "Shiny travel keepsake",
-    "line": "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."
-  },
-  "voiceSculpture": {
-    "name": "Voice note as a shape",
-    "line": "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."
-  },
-  "photoTunnel": {
-    "name": "Fly through a chat's photos",
-    "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."
-  },
-  "crowdLights": {
-    "name": "Your word in crowd lights",
-    "line": "A drawn stadium crowd holds up its lights and writes a person's word. Tap to send a wave through it."
-  },
-  "groupSkyline": {
-    "name": "A group as a city skyline",
-    "line": "In a group's info page: every member is a tower, taller with more messages on this phone. For looking only."
-  },
-  "liveDial": {
-    "name": "Radio dial for live",
-    "line": "The lives that are on now as stations on a dial, with static between them. One tap goes in."
-  },
-  "liquidVote": {
-    "name": "Votes as liquid",
-    "line": "A poll of a post, a local group or a live, shown as glass tanks that fill. The same poll and the same votes."
-  },
-  "crowdCharge": {
-    "name": "Charge the live together",
-    "line": "In a live: every reaction charges one core, and a full core bursts into light. A tap sends an ordinary heart."
-  },
-  "roomRadar": {
-    "name": "Voice rooms on a radar",
-    "line": "Voice rooms that are open now, as waves to wander between. A local group's own rooms only show on that group's page."
-  },
-  "blindPick": {
-    "name": "Pick a film without looking",
-    "line": "In a chat's watch list: titles behind curtains with three hints. The votes are those of the list."
-  },
-  "groupMosaic": {
-    "name": "A group as one big picture",
-    "line": "In a group's info page: the profile pictures its members show there become one picture to zoom into."
-  },
-  "trendStorm": {
-    "name": "Trends as weather",
-    "line": "What people in one's state look at, as storms: the more people, the bigger the storm. A tap opens the posts."
-  },
-  "mindFloor": {
-    "name": "A debate on the floor",
-    "line": "In a take duel: every take is a person on the floor, on the side they chose, with the best arguments above."
-  },
-  "contextLens": {
-    "name": "A lens for the facts of a post",
-    "line": "On a post: slide a glass lens over it to see when, where and how it was made, as far as that is known."
-  },
-  "replyGalaxy": {
-    "name": "Comments as a galaxy",
-    "line": "In the comments of a post: every reply is a star that circles the one it answers."
-  },
-  "captionClash": {
-    "name": "Two captions, one picture",
-    "line": "A post with a picture and a poll of two answers: votes are light thrown at one of them. The same poll."
-  },
-  "thirdUmpire": {
-    "name": "Third umpire game",
-    "line": "A game: say out or not out, then the drawn ball is tracked. No real match, no money, no points."
-  },
-  "nextBall": {
-    "name": "Next ball game",
-    "line": "A game: call the next drawn ball and build a streak. No real match, no money, no points."
-  },
-  "dayInSixty": {
-    "name": "The day in sixty seconds",
-    "line": "What waits today and what is looked at nearby, as moving words cut to a beat. For the person's own eyes."
-  },
-  "hotSeat": {
-    "name": "Hot seat for live questions",
-    "line": "In a live: the questions people asked fly in from the dark, and the host catches the next one to answer."
-  },
-  "rajiOrb": {
-    "name": "RAJI as a light",
-    "line": "In the talk with RAJI a living light shows whether it listens, thinks or answers. Tap it to start or to stop the answer."
-  },
-  "holdYes": {
-    "name": "Hold to say yes",
-    "line": "A request that waits for your yes on one page: the words, the place, the cost. Hold the light and it goes out, as with the button."
-  },
-  "circleAsk": {
-    "name": "Circle and ask",
-    "line": "Draw a circle on your own photo. RAJI says which colours it finds in that part and which words it can read there."
-  },
-  "wayRace": {
-    "name": "Race of the ways",
-    "line": "The ways of your trip run side by side: the quickest, the cheapest, the shortest. Tap one to see it in Ways to go."
-  },
-  "nightCurve": {
-    "name": "Draw your evening",
-    "line": "Draw a line for the mood of your evening. High places fill with loud things to do, low places with calm ones."
-  },
-  "washFloor": {
-    "name": "Clean with a finger",
-    "line": "Wash a dirty floor clean with your finger. Funny on your own photo too, and it opens the cleaning help."
-  },
-  "pointRoom": {
-    "name": "Point at the trouble",
-    "line": "Point at a thing in a drawn room and see which home help there is for it."
-  },
-  "stickyMarks": {
-    "name": "Marks that stick",
-    "line": "Draw on a photo of your room. The marks stay on the thing while the picture moves, so it is clear what you mean."
-  },
-  "doorEye": {
-    "name": "Look through the door",
-    "line": "Your booked helper as seen through the door eye: small on the way, clear once they said they are at your door."
-  },
-  "lampMood": {
-    "name": "Room in another light",
-    "line": "See your own room in the light of a film night, a party or a calm morning. Only the picture changes, not your lamps."
-  },
-  "hallSeat": {
-    "name": "Try a cinema seat",
-    "line": "Tap a seat in a drawn hall and see how big the screen is from there, for you alone or for friends together."
-  },
-  "filmChoices": {
-    "name": "You direct the film",
-    "line": "The choices of a post with several ways, shown like a film that stops and asks. Tap one and its post opens."
-  },
-  "scoreScene": {
-    "name": "Music for a scene",
-    "line": "Slide a finger over a scene. It becomes calm, uneasy or a storm, and the sound and the light follow."
-  },
-  "cameraRail": {
-    "name": "Camera on rails",
-    "line": "Draw a path and the camera rides along it over your photo, slow at both ends."
-  },
-  "foleyPads": {
-    "name": "Make the sounds",
-    "line": "A silent little film and four sounds under your thumbs. Tap a step just when the foot lands."
-  },
-  "frontRow": {
-    "name": "Stand in the front row",
-    "line": "Walk through a drawn hall with your finger, from the stage to the back. The view and the sound change with you."
-  },
-  "endlessDive": {
-    "name": "Endless dive",
-    "line": "Fall from one of your photos into the next, on and on. Hold for more speed."
-  },
-  "peakRibbon": {
-    "name": "Ribbon of best parts",
-    "line": "Your long video as a ribbon: it runs past the calm parts and stops at the lively ones. Tap one to mark it."
-  },
-  "photoWall": {
-    "name": "Wall of photos",
-    "line": "The newest photos of your feed on a curved wall around you. Turn it with a finger and tap one to open the post."
-  },
-  "stageLights": {
-    "name": "Lights of the crowd",
-    "line": "In a live show the hearts and claps of everybody move the lights. Tap a light and your reaction goes out."
-  },
-  "doorClock": {
-    "name": "Door clock",
-    "line": "An order on its way as a clock: each step lights up when the shop or the driver really marks it."
-  },
-  "partyBox": {
-    "name": "Party in a box",
-    "line": "Say how many people and what kind of night, and about the right amount of everything flies out of a box."
-  },
-  "shopAisle": {
-    "name": "Endless aisle",
-    "line": "Walk through a neon street of real products from the shop. A tap puts one into the cart."
-  },
-  "groupStreet": {
-    "name": "Street deal",
-    "line": "A group buy as a small street: one window lights up for each person who joined."
-  },
-  "fridgeLight": {
-    "name": "Fridge light",
-    "line": "Tick what is at home, slide a light over the fridge and see which checked recipes fit it now."
-  },
-  "cartBeat": {
-    "name": "Cart beat",
-    "line": "Each thing in the cart is an instrument, and together they play a small tune."
-  },
-  "productDuel": {
-    "name": "Two in the ring",
-    "line": "Two products side by side, one round for each fact their shops give: price, stars, distance."
-  },
-  "unboxMoment": {
-    "name": "Unbox",
-    "line": "Cut the tape with a finger and the present rises in light, with a photo of your own if you like."
-  },
-  "dishApart": {
-    "name": "Take it apart",
-    "line": "A checked recipe pulled apart in the air. Leave parts out and put the rest on the shopping list."
-  },
-  "craveMap": {
-    "name": "Craving map",
-    "line": "Put a finger between soft and crunchy, calm and fire, and a dish comes to you."
-  },
-  "surpriseDish": {
-    "name": "Lift the lid",
-    "line": "Lift a silver lid and find a dish that a kitchen near you sells."
-  },
-  "warmClock": {
-    "name": "Since the kitchen",
-    "line": "How many minutes ago the food of an order was packed, shown as a glow that fades."
-  },
-  "kitchenCity": {
-    "name": "Kitchen city",
-    "line": "Fly over the town at night. Each glowing tower is a kitchen near you that is open now."
-  },
-  "dishTable": {
-    "name": "Group table",
-    "line": "The shared bill of a group chat on a round table: choose who shares which dish, and each part counts itself."
-  },
-  "flameDial": {
-    "name": "Spice dial",
-    "line": "Turn a flame to choose the spice of a dish. Your own photo can feel the heat too."
-  },
-  "pauseShop": {
-    "name": "Pause and look",
-    "line": "The products tagged on a video, one at a time. Holding the button opens one."
-  },
-  "hourMenu": {
-    "name": "Hour menu",
-    "line": "Turn a clock, and the room, the light and the dish change with the hour."
-  },
-  "chatCinema": {
-    "name": "Chat as a film",
-    "line": "The newest messages of a chat play back as a film scene on the phone. Inside that chat only, and only for looking."
-  },
-  "roundTable": {
-    "name": "Round table for calls",
-    "line": "People of a group voice call sit around a table, and the light follows whoever speaks. The call itself stays the same."
-  },
-  "nightOut": {
-    "name": "Free hours in a group plan",
-    "line": "In a group's plan people give their free hours. The app shows the time that suits all of them and what fits into it."
-  },
-  "typedAlive": {
-    "name": "Typed alive",
-    "line": "A line plays back the way it was typed: fast letters are light, slow ones are heavy. It becomes a picture or a clip."
-  },
-  "bubbleStuff": {
-    "name": "Messages of glass and wood",
-    "line": "The last messages of a chat made of glass, steel, velvet, neon, pearl or wood. A tap changes one. Only for looking."
-  },
-  "touchSync": {
-    "name": "Touch together",
-    "line": "Two people of a chat hold the same place on the glass at the same time until a light opens. Nothing of it is stored."
-  },
-  "litWindows": {
-    "name": "Lit windows",
-    "line": "Friends who are online are lit windows of one house at night. It shows only what people let their friends see."
-  },
-  "tripGlobe": {
-    "name": "My trips on a globe",
-    "line": "A person's own trips as lines of light on a turning planet. Only stops chosen from the list of places have a point."
-  },
-  "dreamPlace": {
-    "name": "A place by feeling",
-    "line": "Move sea, snow, hills and night life, and a drawn land follows. Real places come only from the list of places."
-  },
-  "goldenSeat": {
-    "name": "The golden window seat",
-    "line": "Two places, a day and an hour: which window gets the low sun. Counted for a straight way; the real way may bend."
-  },
-  "balconyView": {
-    "name": "A balcony at any hour",
-    "line": "A drawn room with a drawn view of sea, hills or city, at any hour and floor. It says it is not a real room."
-  },
-  "dronePreview": {
-    "name": "Fly over a drawn land",
-    "line": "Two thumbs fly over a drawn valley, coast or city. It is a game and shows no real place."
-  },
-  "routeFilm": {
-    "name": "Trip as a film",
-    "line": "A planned trip as a flight, day by day, with the stops people wrote. The land is drawn and only follows the kind of stop."
-  },
-  "nightRide": {
-    "name": "The way home as a film",
-    "line": "While a lift is on its way, the minutes that are left on a drawn night road. It shows no speed, as the app does not know it."
-  },
-  "findEachOther": {
-    "name": "Find each other",
-    "line": "Two people who share their live place see the same three colours, how far it is and the direction. Nothing new is shared."
-  },
-  "fitsRide": {
-    "name": "People and bags on a ride",
-    "line": "Put bags on a bike, an auto or a car and see which one takes them. Rough limits, the same as in Handy."
-  },
-  "beatRain": {
-    "name": "Beat the rain",
-    "line": "A person says what falls and how long the way is. The app says how much longer it takes, and when. It is no forecast."
-  },
-  "brightWay": {
-    "name": "The way with working lights",
-    "line": "Ways to a place, with the broken street lights people of the town reported on them. Other lights are not known."
-  },
-  "riderHud": {
-    "name": "Next turn on the road",
-    "line": "The next turn of a way in big letters on a drawn road, following the person's place while the page is open."
-  },
-  "wayTogether": {
-    "name": "Ways that run together",
-    "line": "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."
-  },
-  "fareWave": {
-    "name": "Busy hours as a wave",
-    "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."
-  },
-  "searchFilters": {
-    "line": "On the search page: only checked accounts, people I follow, this week, or my state.",
-    "name": "Search: Filters"
-  },
-  "ai_raji_topic": {
-    "name": "RAJI finds the topic",
-    "line": "When no fixed rule knows a request, RAJI names its topic and the steps. Unsure: three buttons. Never for money or safety."
-  },
-  "rajiTopicLines": {
-    "name": "Sentences people give RAJI",
-    "line": "After a yes, one sentence at a time is kept without numbers or links so RAJI sorts better. People can take them back."
-  },
-  "rajiPlan": {
-    "name": "RAJI plans",
-    "line": "A wish becomes a list of steps the person can read, move, add to or take away."
-  },
-  "rajiConductor": {
-    "name": "RAJI goes through a plan",
-    "line": "One step for each tap, with a stop and a way to go on later. RAJI asks for a yes before it posts anything."
-  },
-  "rajiStory": {
-    "name": "RAJI short stories",
-    "line": "A short story in two to six parts from the person's own idea."
-  },
-  "rajiMarks": {
-    "name": "RAJI marks each change",
-    "line": "When RAJI makes a text better, people see every changed word and take or keep each one."
-  },
-  "rajiManyLangs": {
-    "name": "One text in many languages",
-    "line": "People pick up to eight languages and get the same text in each, one after the other."
-  },
-  "rajiSiteWords": {
-    "name": "RAJI writes website words",
-    "line": "A business gets a first draft for each box of its website page from its own points. Our team still checks the page."
-  },
-  "rajiFindFault": {
-    "name": "RAJI finds the fault",
-    "line": "Three short questions with buttons, then one clear next step."
-  },
-  "rajiTechHelp": {
-    "name": "RAJI technical help",
-    "line": "For “the camera is not working”, RAJI gives the steps and says when the fault is on our side."
-  },
-  "rajiFairTests": {
-    "name": "Fair questions for RAJI",
-    "line": "Staff ask every installed free writer the same questions and compare the right answers and the time."
-  },
-  "rajiTextVersions": {
-    "name": "Versions of RAJI's first lines",
-    "line": "Staff change how RAJI introduces itself. Each version is tested before it goes live and can go back in one tap."
-  },
-  "trainTwoPeople": {
-    "name": "Second person for training",
-    "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."
-  },
+  "rackFocus": {"name": "Move the focus", "line": "Tap the person or what is behind them, and the sharp part of the photo moves there, like a film camera."},
+  "stepInside": {"name": "Step inside a photo", "line": "Drag to look around inside one flat photo. The person stands in front and the place moves behind."},
+  "lightMixer": {"name": "Light mixer", "line": "Four lights on one photo, each pushed up or down after it was taken. The same photo can be night, dawn or party."},
+  "cinemagraph": {"name": "One moving part", "line": "People paint over the part of a photo that should move. The rest stays still."},
+  "studioLight": {"name": "Studio light", "line": "A lamp to hold and move around the face, in any colour, with a light from the back."},
+  "hologram": {"name": "Hologram", "line": "The person in a photo stands in a beam of light. Drag to look around them."},
+  "portalWindow": {"name": "Window in a photo", "line": "A round window in a photo that looks into another place. It can be moved and made bigger."},
+  "materialMe": {"name": "Gold, glass or marble me", "line": "Turns the person in a photo into chrome, gold, glass, marble, neon or pearl."},
+  "timeSlice": {"name": "A day in strips", "line": "One photo cut into strips, each in the light of another hour from sunrise to midnight."},
+  "titleBehind": {"name": "Title behind you", "line": "A word that stands behind the person in a photo, like a film title."},
+  "multiMe": {"name": "Many of me", "line": "Tap a spot and the person of the photo stands there too, up to the number you set."},
+  "longExposure": {"name": "Draw with light", "line": "The photo is dark and a finger is the torch. What the light touches can be seen."},
+  "innerWorld": {"name": "A place inside a person", "line": "A lake, a street or a room seen inside the shape of the person."},
+  "colourWheels": {"name": "Colour wheels", "line": "Three wheels for the shadows, the middle and the lights of a photo, as film people use them."},
+  "filmPoster": {"name": "Film poster", "line": "Turns a photo into a film poster, with six layouts and the person's own title."},
+  "dollyZoom": {"name": "World rushes in", "line": "The person stays the same size while the place behind them comes closer or goes away."},
+  "struckMedal": {"name": "Struck medal", "line": "Type the words, hit it once, and a metal medal is struck for somebody. It is a picture and has no money value."},
+  "holoPass": {"name": "Shiny card", "line": "A card with the person inside it and foil that shines where the finger is. It is a picture, not a ticket."},
+  "chromeName": {"name": "Name in metal", "line": "A name in liquid metal, with a light that people move around it."},
+  "signGlass": {"name": "Sign the photo", "line": "A person signs their own photo with ink that follows the speed of the hand."},
+  "photoTrailer": {"name": "Trailer from photos", "line": "Four to twelve photos become a short film trailer, cut on the beat, with the person's own lines and title."},
+  "photoTable": {"name": "Photos on a table", "line": "People's own photos lie on a table. They push them, pile them up, and tap one to pick it up."},
+  "photoCuts": {"name": "Film cuts by hand", "line": "A finger slides from one photo to the next in one of eight film cuts, such as whip, ink or melt."},
+  "wallPaint": {"name": "Try a wall colour", "line": "Roll a new colour on a photo of your own wall. The light of the room stays on it. It is a picture, not a promise of the shade."},
+  "sceneWords": {"name": "A scene from one line", "line": "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."},
+  "weekAura": {"name": "Your week as a glow", "line": "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."},
+  "livingTicket": {"name": "Shiny travel keepsake", "line": "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."},
+  "voiceSculpture": {"name": "Voice note as a shape", "line": "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."},
+  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."},
+  "crowdLights": {"name": "Your word in crowd lights", "line": "A drawn stadium crowd holds up its lights and writes a person's word. Tap to send a wave through it."},
+  "groupSkyline": {"name": "A group as a city skyline", "line": "In a group's info page: every member is a tower, taller with more messages on this phone. For looking only."},
+  "liveDial": {"name": "Radio dial for live", "line": "The lives that are on now as stations on a dial, with static between them. One tap goes in."},
+  "liquidVote": {"name": "Votes as liquid", "line": "A poll of a post, a local group or a live, shown as glass tanks that fill. The same poll and the same votes."},
+  "crowdCharge": {"name": "Charge the live together", "line": "In a live: every reaction charges one core, and a full core bursts into light. A tap sends an ordinary heart."},
+  "roomRadar": {"name": "Voice rooms on a radar", "line": "Voice rooms that are open now, as waves to wander between. A local group's own rooms only show on that group's page."},
+  "blindPick": {"name": "Pick a film without looking", "line": "In a chat's watch list: titles behind curtains with three hints. The votes are those of the list."},
+  "groupMosaic": {"name": "A group as one big picture", "line": "In a group's info page: the profile pictures its members show there become one picture to zoom into."},
+  "trendStorm": {"name": "Trends as weather", "line": "What people in one's state look at, as storms: the more people, the bigger the storm. A tap opens the posts."},
+  "mindFloor": {"name": "A debate on the floor", "line": "In a take duel: every take is a person on the floor, on the side they chose, with the best arguments above."},
+  "contextLens": {"name": "A lens for the facts of a post", "line": "On a post: slide a glass lens over it to see when, where and how it was made, as far as that is known."},
+  "replyGalaxy": {"name": "Comments as a galaxy", "line": "In the comments of a post: every reply is a star that circles the one it answers."},
+  "captionClash": {"name": "Two captions, one picture", "line": "A post with a picture and a poll of two answers: votes are light thrown at one of them. The same poll."},
+  "thirdUmpire": {"name": "Third umpire game", "line": "A game: say out or not out, then the drawn ball is tracked. No real match, no money, no points."},
+  "nextBall": {"name": "Next ball game", "line": "A game: call the next drawn ball and build a streak. No real match, no money, no points."},
+  "dayInSixty": {"name": "The day in sixty seconds", "line": "What waits today and what is looked at nearby, as moving words cut to a beat. For the person's own eyes."},
+  "hotSeat": {"name": "Hot seat for live questions", "line": "In a live: the questions people asked fly in from the dark, and the host catches the next one to answer."},
+  "rajiOrb": {"name": "RAJI as a light", "line": "In the talk with RAJI a living light shows whether it listens, thinks or answers. Tap it to start or to stop the answer."},
+  "holdYes": {"name": "Hold to say yes", "line": "A request that waits for your yes on one page: the words, the place, the cost. Hold the light and it goes out, as with the button."},
+  "circleAsk": {"name": "Circle and ask", "line": "Draw a circle on your own photo. RAJI says which colours it finds in that part and which words it can read there."},
+  "wayRace": {"name": "Race of the ways", "line": "The ways of your trip run side by side: the quickest, the cheapest, the shortest. Tap one to see it in Ways to go."},
+  "nightCurve": {"name": "Draw your evening", "line": "Draw a line for the mood of your evening. High places fill with loud things to do, low places with calm ones."},
+  "washFloor": {"name": "Clean with a finger", "line": "Wash a dirty floor clean with your finger. Funny on your own photo too, and it opens the cleaning help."},
+  "pointRoom": {"name": "Point at the trouble", "line": "Point at a thing in a drawn room and see which home help there is for it."},
+  "stickyMarks": {"name": "Marks that stick", "line": "Draw on a photo of your room. The marks stay on the thing while the picture moves, so it is clear what you mean."},
+  "doorEye": {"name": "Look through the door", "line": "Your booked helper as seen through the door eye: small on the way, clear once they said they are at your door."},
+  "lampMood": {"name": "Room in another light", "line": "See your own room in the light of a film night, a party or a calm morning. Only the picture changes, not your lamps."},
+  "hallSeat": {"name": "Try a cinema seat", "line": "Tap a seat in a drawn hall and see how big the screen is from there, for you alone or for friends together."},
+  "filmChoices": {"name": "You direct the film", "line": "The choices of a post with several ways, shown like a film that stops and asks. Tap one and its post opens."},
+  "scoreScene": {"name": "Music for a scene", "line": "Slide a finger over a scene. It becomes calm, uneasy or a storm, and the sound and the light follow."},
+  "cameraRail": {"name": "Camera on rails", "line": "Draw a path and the camera rides along it over your photo, slow at both ends."},
+  "foleyPads": {"name": "Make the sounds", "line": "A silent little film and four sounds under your thumbs. Tap a step just when the foot lands."},
+  "frontRow": {"name": "Stand in the front row", "line": "Walk through a drawn hall with your finger, from the stage to the back. The view and the sound change with you."},
+  "endlessDive": {"name": "Endless dive", "line": "Fall from one of your photos into the next, on and on. Hold for more speed."},
+  "peakRibbon": {"name": "Ribbon of best parts", "line": "Your long video as a ribbon: it runs past the calm parts and stops at the lively ones. Tap one to mark it."},
+  "photoWall": {"name": "Wall of photos", "line": "The newest photos of your feed on a curved wall around you. Turn it with a finger and tap one to open the post."},
+  "stageLights": {"name": "Lights of the crowd", "line": "In a live show the hearts and claps of everybody move the lights. Tap a light and your reaction goes out."},
+  "doorClock": {"name": "Door clock", "line": "An order on its way as a clock: each step lights up when the shop or the driver really marks it."},
+  "partyBox": {"name": "Party in a box", "line": "Say how many people and what kind of night, and about the right amount of everything flies out of a box."},
+  "shopAisle": {"name": "Endless aisle", "line": "Walk through a neon street of real products from the shop. A tap puts one into the cart."},
+  "groupStreet": {"name": "Street deal", "line": "A group buy as a small street: one window lights up for each person who joined."},
+  "fridgeLight": {"name": "Fridge light", "line": "Tick what is at home, slide a light over the fridge and see which checked recipes fit it now."},
+  "cartBeat": {"name": "Cart beat", "line": "Each thing in the cart is an instrument, and together they play a small tune."},
+  "productDuel": {"name": "Two in the ring", "line": "Two products side by side, one round for each fact their shops give: price, stars, distance."},
+  "unboxMoment": {"name": "Unbox", "line": "Cut the tape with a finger and the present rises in light, with a photo of your own if you like."},
+  "dishApart": {"name": "Take it apart", "line": "A checked recipe pulled apart in the air. Leave parts out and put the rest on the shopping list."},
+  "craveMap": {"name": "Craving map", "line": "Put a finger between soft and crunchy, calm and fire, and a dish comes to you."},
+  "surpriseDish": {"name": "Lift the lid", "line": "Lift a silver lid and find a dish that a kitchen near you sells."},
+  "warmClock": {"name": "Since the kitchen", "line": "How many minutes ago the food of an order was packed, shown as a glow that fades."},
+  "kitchenCity": {"name": "Kitchen city", "line": "Fly over the town at night. Each glowing tower is a kitchen near you that is open now."},
+  "dishTable": {"name": "Group table", "line": "The shared bill of a group chat on a round table: choose who shares which dish, and each part counts itself."},
+  "flameDial": {"name": "Spice dial", "line": "Turn a flame to choose the spice of a dish. Your own photo can feel the heat too."},
+  "pauseShop": {"name": "Pause and look", "line": "The products tagged on a video, one at a time. Holding the button opens one."},
+  "hourMenu": {"name": "Hour menu", "line": "Turn a clock, and the room, the light and the dish change with the hour."},
+  "chatCinema": {"name": "Chat as a film", "line": "The newest messages of a chat play back as a film scene on the phone. Inside that chat only, and only for looking."},
+  "roundTable": {"name": "Round table for calls", "line": "People of a group voice call sit around a table, and the light follows whoever speaks. The call itself stays the same."},
+  "nightOut": {"name": "Free hours in a group plan", "line": "In a group's plan people give their free hours. The app shows the time that suits all of them and what fits into it."},
+  "typedAlive": {"name": "Typed alive", "line": "A line plays back the way it was typed: fast letters are light, slow ones are heavy. It becomes a picture or a clip."},
+  "bubbleStuff": {"name": "Messages of glass and wood", "line": "The last messages of a chat made of glass, steel, velvet, neon, pearl or wood. A tap changes one. Only for looking."},
+  "touchSync": {"name": "Touch together", "line": "Two people of a chat hold the same place on the glass at the same time until a light opens. Nothing of it is stored."},
+  "litWindows": {"name": "Lit windows", "line": "Friends who are online are lit windows of one house at night. It shows only what people let their friends see."},
+  "tripGlobe": {"name": "My trips on a globe", "line": "A person's own trips as lines of light on a turning planet. Only stops chosen from the list of places have a point."},
+  "dreamPlace": {"name": "A place by feeling", "line": "Move sea, snow, hills and night life, and a drawn land follows. Real places come only from the list of places."},
+  "goldenSeat": {"name": "The golden window seat", "line": "Two places, a day and an hour: which window gets the low sun. Counted for a straight way; the real way may bend."},
+  "balconyView": {"name": "A balcony at any hour", "line": "A drawn room with a drawn view of sea, hills or city, at any hour and floor. It says it is not a real room."},
+  "dronePreview": {"name": "Fly over a drawn land", "line": "Two thumbs fly over a drawn valley, coast or city. It is a game and shows no real place."},
+  "routeFilm": {"name": "Trip as a film", "line": "A planned trip as a flight, day by day, with the stops people wrote. The land is drawn and only follows the kind of stop."},
+  "nightRide": {"name": "The way home as a film", "line": "While a lift is on its way, the minutes that are left on a drawn night road. It shows no speed, as the app does not know it."},
+  "findEachOther": {"name": "Find each other", "line": "Two people who share their live place see the same three colours, how far it is and the direction. Nothing new is shared."},
+  "fitsRide": {"name": "People and bags on a ride", "line": "Put bags on a bike, an auto or a car and see which one takes them. Rough limits, the same as in Handy."},
+  "beatRain": {"name": "Beat the rain", "line": "A person says what falls and how long the way is. The app says how much longer it takes, and when. It is no forecast."},
+  "brightWay": {"name": "The way with working lights", "line": "Ways to a place, with the broken street lights people of the town reported on them. Other lights are not known."},
+  "riderHud": {"name": "Next turn on the road", "line": "The next turn of a way in big letters on a drawn road, following the person's place while the page is open."},
+  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."},
+  "fareWave": {"name": "Busy hours as a wave", "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."},
+  "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
+  "ai_raji_topic": {"name": "RAJI finds the topic", "line": "When no fixed rule knows a request, RAJI names its topic and the steps. Unsure: three buttons. Never for money or safety."},
+  "rajiTopicLines": {"name": "Sentences people give RAJI", "line": "After a yes, one sentence at a time is kept without numbers or links so RAJI sorts better. People can take them back."},
+  "rajiPlan": {"name": "RAJI plans", "line": "A wish becomes a list of steps the person can read, move, add to or take away."},
+  "rajiConductor": {"name": "RAJI goes through a plan", "line": "One step for each tap, with a stop and a way to go on later. RAJI asks for a yes before it posts anything."},
+  "rajiStory": {"name": "RAJI short stories", "line": "A short story in two to six parts from the person's own idea."},
+  "rajiMarks": {"name": "RAJI marks each change", "line": "When RAJI makes a text better, people see every changed word and take or keep each one."},
+  "rajiManyLangs": {"name": "One text in many languages", "line": "People pick up to eight languages and get the same text in each, one after the other."},
+  "rajiSiteWords": {"name": "RAJI writes website words", "line": "A business gets a first draft for each box of its website page from its own points. Our team still checks the page."},
+  "rajiFindFault": {"name": "RAJI finds the fault", "line": "Three short questions with buttons, then one clear next step."},
+  "rajiTechHelp": {"name": "RAJI technical help", "line": "For “the camera is not working”, RAJI gives the steps and says when the fault is on our side."},
+  "rajiFairTests": {"name": "Fair questions for RAJI", "line": "Staff ask every installed free writer the same questions and compare the right answers and the time."},
+  "rajiTextVersions": {"name": "Versions of RAJI's first lines", "line": "Staff change how RAJI introduces itself. Each version is tested before it goes live and can go back in one tap."},
+  "trainTwoPeople": {"name": "Second person for training", "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."},
   "landingStudio": {
     "name": "Website: Studio page sections",
     "line": "The Studio page gets its own sections for picture, video, voice and 3D person; needs the new look"
@@ -7527,748 +6449,194 @@
     "name": "Website: new look",
     "line": "Home page with Glow beside Hush, a day ring, name patterns and five feelings; new colours and letters on every page"
   },
-  "shareApps": {
-    "name": "Choose the apps for sharing",
-    "line": "Share shows our own short list: a chat in Hush, copy, and only the apps switched on here. Off: the phone shows its own list of every app."
-  },
-  "shareWhatsapp": {
-    "name": "Share to a chat app",
-    "line": "The chat app is in the Share list. The person sees the message and sends it there."
-  },
-  "shareInstagram": {
-    "name": "Share to the photo app",
-    "line": "The photo app is in the Share list. The words are copied first, because that app takes none from outside."
-  },
-  "shareYoutube": {
-    "name": "Share to the video site",
-    "line": "The video site is in the Share list. The words are copied first, because that app takes none from outside."
-  },
-  "shareFacebook": {
-    "name": "Share to the social page",
-    "line": "The social page is in the Share list. The person sees the message and sends it there."
-  },
-  "shareTelegram": {
-    "name": "Share to the channel app",
-    "line": "The channel app is in the Share list. The person sees the message and sends it there."
-  },
-  "shareX": {
-    "name": "Share to the short posts app",
-    "line": "The short posts app is in the Share list. The person sees the message and sends it there."
-  },
-  "shareSms": {
-    "name": "Share to SMS",
-    "line": "SMS is in the Share list. The person sees the message and sends it there."
-  },
-  "shareMail": {
-    "name": "Share to e-mail",
-    "line": "E-mail is in the Share list. The person sees the message and sends it there."
-  },
-  "shareOther": {
-    "name": "Share to all other apps of the phone",
-    "line": "All other apps of the phone is in the Share list. The person sees the message and sends it there."
-  },
-  "myAvatar": {
-    "name": "My own avatar",
-    "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."
-  },
-  "festivalLooks": {
-    "name": "Festival days and looks",
-    "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."
-  },
-  "festivalScene": {
-    "name": "Festival scene",
-    "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."
-  },
-  "festivalNotice": {
-    "name": "Festival: greeting on the phone",
-    "line": "One greeting on the festival's own day, by the person's state. Checked words only, never on a quiet day or in quiet hours."
-  },
-  "festivalRemind": {
-    "name": "Festival: remind staff",
-    "line": "Staff get a notice when a festival day is near and nobody, or only one person, has checked it."
-  },
-  "festivalPlans": {
-    "name": "Festival: planned looks",
-    "line": "Staff plan a festival look from one minute to another: for all, one state, one language or new people."
-  },
-  "festivalDistricts": {
-    "name": "Festival: days of a district",
-    "line": "Staff add days of one district. People see them after they choose that district themselves."
-  },
-  "festivalRaji": {
-    "name": "Festival: RAJI's first line",
-    "line": "On the festival's day RAJI opens with the checked greeting, once. Each person can switch it off."
-  },
-  "festivalMaker": {
-    "name": "Festival: words by RAJI",
-    "line": "RAJI drafts a post, carousel, reel, subtitles or hashtags for a festival. Nothing is posted by itself."
-  },
-  "festivalMotion": {
-    "name": "Festival: page opening and loading",
-    "line": "Pages open a little differently and lists load with the festival's small picture. Not with less motion."
-  },
-  "festivalSite": {
-    "name": "Festival: website",
-    "line": "One line, one colour and a small picture on the website's home page on a festival day of all India."
-  },
-  "festivalAdmin": {
-    "name": "Festival: admin's first page",
-    "line": "The admin's first page shows the festival of the day in one line."
-  },
-  "avatarUse": {
-    "name": "People in what you make",
-    "line": "My avatar or one of our drawn people in films, stickers, stories and ad pictures. No new photo is needed each time."
-  },
-  "studioVoice": {
-    "name": "Words to voice",
-    "line": "Studio reads your words aloud in one of our own voices and gives the times for the captions. It always carries the label."
-  },
-  "avatarPeople": {
-    "name": "3D people",
-    "line": "People can pick one of our ready 3D characters with a background colour as their Glow or Hush photo."
-  },
-  "cleanCut": {
-    "name": "Finer cut-outs",
-    "line": "Stickers and pictures without a background are cut finer, also at hair. Needs its file; without it, as before."
-  },
-  "newBackground": {
-    "name": "New background",
-    "line": "The person in an own photo gets a new background: a colour, another own photo or the colours of a festival."
-  },
-  "enlargePhoto": {
-    "name": "Enlarge a photo",
-    "line": "Makes an own photo twice as wide and high. No detail is made up, and the app says so."
-  },
-  "thingPlaces": {
-    "name": "Things in a photo",
-    "line": "Shows what is in an own photo and where, from eighty kinds of things. Never who somebody is. Needs its file."
-  },
-  "farBlur": {
-    "name": "Blur by distance",
-    "line": "Background blur grows with the distance, as with a big camera. Needs its file; without it, as before."
-  },
-  "pictureCheck": {
-    "name": "Picture check",
-    "line": "Before posting: size, light, sharpness, shape, whose picture it is and what its file says. Hints only."
-  },
-  "brandCheck": {
-    "name": "Brand check",
-    "line": "Looks whether the colours, the logo and the words of a person's brand kit are on their picture."
-  },
-  "soundCheck": {
-    "name": "Sound check",
-    "line": "Says before posting whether a recording is too loud, too quiet or noisy. Hints only, nothing is kept."
-  },
-  "openingGuess": {
-    "name": "First three seconds",
-    "line": "Before posting: an estimate of how strong the start of a video is, with the reasons. No promise of views."
-  },
-  "voiceTurns": {
-    "name": "Whose turn is it",
-    "line": "Splits a talk into Voice 1 and Voice 2 by pauses and loudness. An estimate; it never says who somebody is."
-  },
-  "noteFiner": {
-    "name": "Finer voice notes",
-    "line": "Takes more noise out of voice notes of up to 20 seconds. Needs its file; without it, the usual clean-up."
-  },
-  "secondVoice": {
-    "name": "Second reading voice",
-    "line": "People can hear a text in another voice, in English and Hindi. Needs its program on the server."
-  },
-  "ghostRun": {
-    "name": "Ghost run game",
-    "line": "A run through 24 gates of light, against one's own last run or one a friend showed in a chat. Nothing to win."
-  },
-  "shadowPose": {
-    "name": "Shadow pose game",
-    "line": "A wall of light with a shape cut in it: move the hands and feet of a drawn figure to fit through."
-  },
-  "voiceFlyer": {
-    "name": "Voice flyer game",
-    "line": "A bird flown by voice or finger. Only how loud it is counts, on the phone. No sound is recorded or sent."
-  },
-  "secretDoor": {
-    "name": "Secret door game",
-    "line": "In a chat: two to four people each turn their own rings of one heavy door. It opens when all four are set."
-  },
-  "lightHockey": {
-    "name": "Light hockey game",
-    "line": "Two phones of one chat become one table for a puck of light. Also alone against the phone. No stakes."
-  },
-  "towerOfUs": {
-    "name": "Tower of us game",
-    "line": "A tower of photo blocks: this week's photos of a chat, or one's own. The photos stay on the phone."
-  },
-  "laserLine": {
-    "name": "Laser line puzzle",
-    "line": "One small puzzle a day: turn mirrors until the light arrives. It can be sent to a chat."
-  },
-  "crossAccounts": {
-    "name": "Several accounts in one other app",
-    "line": "A person links more than one account of the same app, says which is for the business, and picks one for each post."
-  },
-  "crossNumbers": {
-    "name": "Numbers of my other apps",
-    "line": "The person's own numbers from the apps they linked, in one table and as those apps count them. No estimates."
-  },
-  "crossRivals": {
-    "name": "Compare with other accounts",
-    "line": "Followers and answers of up to ten public accounts beside your own, as those apps give them. Needs their review first."
-  },
-  "crossHide": {
-    "name": "Hide comments in other apps",
-    "line": "A comment under your own post in a linked app can be hidden or shown again. The person says yes each time."
-  },
-  "crossMentions": {
-    "name": "Who named me in other apps",
-    "line": "Posts and photos where a linked account was named or tagged, only read. Each app must allow it first."
-  },
-  "adsPictureArea": {
-    "name": "Picture and area check of ads",
-    "line": "Looks at size, light and words of an ad's pictures, and follows the staff's own rules on which ads may run in which states."
-  },
-  "adsReportPdf": {
-    "name": "Ad report as a PDF",
-    "line": "The report of a campaign on paper, with the same numbers as the CSV file."
-  },
-  "adsOutsideDraft": {
-    "name": "Draft for ads in other apps",
-    "line": "Shows how a campaign would look in other ad services, and what is missing. Only a draft: it can't send or pay."
-  },
-  "leadListLink": {
-    "name": "New leads into my own list",
-    "line": "A business links the customer list app it uses. Only the owner can, with a key. The form tells people, before they agree."
-  },
-  "papersTable": {
-    "name": "Many papers to one table",
-    "line": "Photos of bills or forms become rows. The person checks every row, then gets an Excel or CSV file."
-  },
-  "speechIndian": {
-    "name": "Listening in more Indian languages",
-    "line": "Captions and voice typing in languages like Odia and Maithili, from a program on a machine of our own."
-  },
-  "voiceIndian": {
-    "name": "A voice in more Indian languages",
-    "line": "Read aloud and RAJI speak languages that have no voice yet, from a program on a machine of our own."
-  },
-  "voiceOwnPlace": {
-    "name": "My own voice, on our machine",
-    "line": "RAJI Studio speaks with the person's own voice, only from their own sample and after their own yes."
-  },
-  "translateIndian": {
-    "name": "Translation in all 22 languages",
-    "line": "Translation for all 22 languages of India from a program on a machine of our own."
-  },
-  "fitFilm": {
-    "name": "Fit film",
-    "line": "A person puts the cloth of a product on their own photo. It is a drawing, not the real fit, and the photo stays on their phone."
-  },
-  "clothTouch": {
-    "name": "Cloth touch",
-    "line": "The photo of a cloth in the shop becomes cloth that folds under the finger."
-  },
-  "jewelLight": {
-    "name": "Jewel light",
-    "line": "A stone to turn in the light, drawn from the stone, size and metal the shop wrote on the product."
-  },
-  "livingWindow": {
-    "name": "Living shopfront",
-    "line": "The page of a store gets a shop window with its own things in it. A tap picks one up."
-  },
-  "playableAd": {
-    "name": "Playable ad",
-    "line": "An approved ad can hold a small game with its own picture. It always says it is an ad. Only for known adults, no reward."
-  },
-  "dropCurtain": {
-    "name": "Curtain before the start",
-    "line": "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."
-  },
-  "lanternSky": {
-    "name": "Lantern sky",
-    "line": "On a festival of lamps people let one light go with a short wish. Everybody sees how many there are today, never whose they are."
-  },
-  "colourStorm": {
-    "name": "Colour storm",
-    "line": "On a festival of colours people throw colour at their own photo, or at the profile picture of a friend who allows it."
-  },
-  "kiteDuel": {
-    "name": "Kite duel",
-    "line": "On a kite festival two people of a chat cross their strings, live. No score is kept and nothing can be won."
-  },
-  "candleBlow": {
-    "name": "Blow the candles",
-    "line": "A birthday cake in the dark. Blow at the phone, or hold a finger. The sound only becomes a number on the phone, nothing is recorded."
-  },
-  "petStar": {
-    "name": "Pet star",
-    "line": "A person's own pet as the star of four small films, from its page in Pet Corner or from a photo they choose."
-  },
-  "storyLamp": {
-    "name": "Story lamp",
-    "line": "While a voice note plays, a lamp throws one of two shadow stories on the wall. It opens at the note, inside its chat only."
-  },
-  "familyFrame": {
-    "name": "Family frame",
-    "line": "An old photo in a gold frame gets its colour back under a finger. A person may hang one for their family and take it down any time."
-  },
-  "callWindow": {
-    "name": "One window in a call",
-    "line": "Both people of a call wipe and write on the same cold glass. The lines live only inside the call and are not stored."
-  },
-  "callStage": {
-    "name": "Call as a film",
-    "line": "A running call looks like a film on your own phone: a tap is the next camera. Nothing is sent or recorded."
-  },
-  "streetStage": {
-    "name": "Street stage",
-    "line": "A live show whose host said it is for their neighbourhood group stands on a stage. A tap sends a real reaction. No place is shown."
-  },
-  "walkHome": {
-    "name": "Walk me home",
-    "line": "Chosen friends stay with a person on the way. Whoever lets go of the button is asked first, then the friends are told."
-  },
-  "fanRiver": {
-    "name": "Fan river",
-    "line": "A person's real followers as lights in a river. A name is shown only for a follower who said yes to it."
-  },
-  "skillReel": {
-    "name": "Skill film",
-    "line": "Photos of your own work become a short opening like in a film, with your name and your craft. Nothing leaves the phone."
-  },
-  "roomKey": {
-    "name": "Room key",
-    "line": "A stay the owner said yes to, shown as a key of glass over the real photo. It opens no real door, and says so."
-  },
-  "avatarWorkshop": {
-    "name": "3D workshop",
-    "line": "Staff can have invented 3D people drawn on our own server by a free program, one at a time. People see nothing of it."
-  },
-  "avatarMove": {
-    "name": "Moving 3D people",
-    "line": "One or two invented 3D people walk, talk, work or dance, and say typed words with moving lips."
-  },
-  "crowdChoir": {
-    "name": "Crowd choir",
-    "line": "Short voice clips that people of a chat gave for it sing together. Move your hand: across picks the voices, up makes them loud."
-  },
-  "danceTrail": {
-    "name": "Dance trail",
-    "line": "Hands and feet of a dancer leave light in the air. Lead it with a finger, or with your own dance in front of the camera."
-  },
-  "beatRelay": {
-    "name": "Beat relay",
-    "line": "One round track goes from friend to friend in a chat. Each adds one part and passes it on."
-  },
-  "scratchDeck": {
-    "name": "Scratch deck",
-    "line": "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."
-  },
-  "bassRoom": {
-    "name": "Bass room",
-    "line": "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."
-  },
-  "duetLine": {
-    "name": "Duet line",
-    "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."
-  },
-  "answerSorter": {
-    "name": "Second look at search answers",
-    "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."
-  },
-  "mapGoogle": {
-    "name": "A second map beside VibeMap",
-    "line": "A second source for what our own map doesn't know. Needs a Google key and a number of questions a day first. Google charges for it."
-  },
-  "mapGoogleSearch": {
-    "name": "Google: search for a place",
-    "line": "Asked only when our own places have no answer. Shown as words with the Google Maps credit."
-  },
-  "mapGoogleAddress": {
-    "name": "Google: name of an area",
-    "line": "Asked only when our own post office list doesn't know the area."
-  },
-  "mapGooglePicture": {
-    "name": "Google: small map picture",
-    "line": "The small map on a post with a place."
-  },
-  "supportKinds": {
-    "name": "Help by kind of request",
-    "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."
-  },
-  "staffFormFields": {
-    "name": "Own questions on forms",
-    "line": "Staff add a question to the form for opening a store or delivering, and it shows at once. Off: only the usual form."
-  },
-  "shopStaffRoles": {
-    "name": "Restaurant, vendor and driver managers",
-    "line": "The owner can give staff one of three narrower roles: only restaurants, only other stores, or only drivers. Off: they are not offered."
-  },
-  "bookingDesk": {
-    "name": "All bookings in one list",
-    "line": "Staff see orders, tables, visits, rides and parcels in one list with common words, a search, filters and the day's numbers."
-  },
-  "problemDesk": {
-    "name": "All problems in one list",
-    "line": "Staff see problems with orders, payments, lifts and visits in one list, take one, and keep notes only staff read."
-  },
-  "shopPriceMany": {
-    "name": "All prices at once",
-    "line": "A store changes all its prices by a percent after a look, puts them back, and sees its lowest price of 30 days."
-  },
-  "shopAgreements": {
-    "name": "Agreements",
-    "line": "Staff write agreements with stores, delivery people and partners. A second person approves, and the other side says yes in the app."
-  },
-  "shopDays": {
-    "name": "Special days of a store",
-    "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."
-  },
-  "shopPickupPlan": {
-    "name": "Collect at the store",
-    "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."
-  },
-  "shopCookFor": {
-    "name": "What will you cook",
-    "line": "A checked recipe for so many people: its ingredients from a store near you. The buyer chooses each one."
-  },
-  "shopFoodFind": {
-    "name": "Finding food",
-    "line": "People find places with food near them by cuisine, veg, open now, a table, or where they can collect the order."
-  },
-  "shopSlotPlan": {
-    "name": "Only free times to choose",
-    "line": "At checkout people see only the times that still have a free place, and the next free time."
-  },
-  "shopSettle": {
-    "name": "When money is sent",
-    "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."
-  },
-  "planTransfer": {
-    "name": "Hand a plan to another person",
-    "line": "A person offers their paid plan to somebody, who says yes or no. The paid days go along. No money moves."
-  },
-  "ruleChanges": {
-    "name": "Plan price changes by day",
-    "line": "Staff write new prices, see now and after, a second person says yes, and it counts from the day they chose. It can go back."
-  },
-  "couponWhy": {
-    "name": "Why a code fails",
-    "line": "A coupon that is real but does not work here says why: ended, not begun yet, or for another plan. A wrong code still says only no."
-  },
-  "payParts": {
-    "name": "Pay in parts",
-    "line": "People pay a dear thing in parts and begin each one. It opens when all is paid. Staff set the numbers for each kind. No credit, no interest."
-  },
-  "rajiHelpers": {
-    "name": "RAJI: 15 helpers for staff",
-    "line": "Each helper counts what stands still in one part: bookings, lifts, prices, bills. It changes nothing. Each one has its own on and off."
-  },
-  "rajiBookingHelp": {
-    "name": "Help pages: bookings and bills",
-    "line": "Help pages about bookings, lifts, prices, GST, opening a store and driving. Only pages a person published are shown."
-  },
-  "shopContact": {
-    "name": "Contact person of a store",
-    "line": "A new store names who we may call. Staff see stores with the same details and can ask for a paper from the same page."
-  },
-  "storeJoinStop": {
-    "name": "No new stores",
-    "line": "Stops new stores everywhere, in chosen places or for some kinds. Stores that are open go on."
-  },
-  "priceJump": {
-    "name": "Warning when a price jumps",
-    "line": "A store is asked once more when a price moves a lot, and staff see it in a list. You set the percent."
-  },
-  "shopBids": {
-    "name": "Live bids",
-    "line": "A store sells one piece to the person who offers the most. Nobody is charged by a bid. The winner orders it as usual."
-  },
-  "storeTrial": {
-    "name": "Test store",
-    "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."
-  },
-  "storeReviews": {
-    "name": "Reviews of stores and deliveries",
-    "line": "After an order or a visit people can rate the store and how it was brought."
-  },
-  "reviewRules": {
-    "name": "Rules for reviews",
-    "line": "Staff take a review down only for a written reason. The writer is told why and can ask again."
-  },
-  "moreRewards": {
-    "name": "Points: visits, lifts, plans, campaigns",
-    "line": "Points also for visits, lifts and parcels, more for members or in a campaign. Limits and places are set by admin."
-  },
-  "friendRewards": {
-    "name": "Points for bringing a friend",
-    "line": "Both get points once, after the new person's first order or booking. Points are not money."
-  },
-  "plannedWork": {
-    "name": "Planned maintenance",
-    "line": "Staff set a start and an end to pause the app, one part or one feature, everywhere or in some zones. People are told before."
-  },
-  "sectionsBuild": {
-    "name": "Build the sections of a page",
-    "line": "Staff move the sections of an app page and add their own, with words and a button to a page from Page Studio."
-  },
-  "salesSplit": {
-    "name": "Sales by place, plan and time",
-    "line": "Staff see money by month, quarter or year, by place, slab and plan, with renewals ahead and plans that ended."
-  },
-  "bookingReports": {
-    "name": "More shop reports",
-    "line": "Staff see more reports of bookings, tables, stores, drivers, offers and payments, and can save them as files."
-  },
-  "phoneAllows": {
-    "name": "What the phone lets us do",
-    "line": "On the privacy page people see camera, microphone, notifications and place in one list, and can allow or change each."
-  },
-  "bigOnWifi": {
-    "name": "Big posts only on Wi-Fi",
-    "line": "In the Outbox a person can choose that waiting posts with a big file go only on Wi-Fi. Messages go at once."
-  },
-  "shopDineKinds": {
-    "name": "Restaurants and cafes",
-    "line": "A store can open as a restaurant or a cafe with tables. It needs a food licence."
-  },
-  "shopGallery": {
-    "name": "Pictures of the store",
-    "line": "A store shows more pictures of itself on its page. You choose how many, and staff can take them away."
-  },
-  "shopStoreStars": {
-    "name": "Stars of a store",
-    "line": "People see the stars of a store on its page, made from the reviews of its products."
-  },
-  "shopHomeBookings": {
-    "name": "Bookings on the first page",
-    "line": "A store sees on its first page which bookings wait, how many come today and which is next."
-  },
-  "shopStoreArea": {
-    "name": "Delivery area set by staff",
-    "line": "Staff set the km and PIN codes for the quick orders of one store. The store sees it and cannot change it."
-  },
-  "shopDishTimes": {
-    "name": "Time to make a dish",
-    "line": "A store says how long each dish takes and how many it makes at once. Order times follow it."
-  },
-  "shopBigOrders": {
-    "name": "Notice for big orders",
-    "line": "From a set number of pieces an order needs some hours of notice, so the kitchen can prepare."
-  },
-  "shopCookSteps": {
-    "name": "See your food being made",
-    "line": "People see when the kitchen starts and when it is ready, and are told once if it runs late."
-  },
-  "shopCookFirst": {
-    "name": "Put an order first",
-    "line": "The kitchen marks one order to be made before the others."
-  },
-  "shopGroupCart": {
-    "name": "Order together from one store",
-    "line": "In a chat everyone adds products of one store to one list. One person takes it into the cart and pays."
-  },
-  "shopQuickCheckout": {
-    "name": "Quick checkout",
-    "line": "People who ordered before see address, delivery and payment as last time on one page with one button."
-  },
-  "myBookings": {
-    "name": "All my bookings",
-    "line": "One page with everything a person booked: food, orders, tables, helpers, rides, parcels and trips, coming and earlier."
-  },
-  "bookingNotices": {
-    "name": "Notices about bookings",
-    "line": "Staff choose the words and the way of notices about orders, tables, helpers and lifts. The same one is never sent twice."
-  },
-  "noticeLanguages": {
-    "name": "Notices in the person's language",
-    "line": "Staff write a notice in another language too. People whose app is in that language get it. Nothing is translated by a machine."
-  },
-  "tablePlan": {
-    "name": "Tables and floor plan",
-    "line": "A restaurant draws its tables; each booking gets a real table that nobody else can have at that time."
-  },
-  "tableWait": {
-    "name": "Waiting list for a table",
-    "line": "When a restaurant is full, people stand in line in the app and hear when a table is free for them."
-  },
-  "bookRules": {
-    "name": "Booking rules",
-    "line": "How many people, how early, how late, conditions and missed visits; full times are shown as full."
-  },
-  "bookFee": {
-    "name": "Booking fee",
-    "line": "A booking may cost the fee set in Shop, Fees; it is paid in full before the place is kept for good."
-  },
-  "bookAgain": {
-    "name": "Book as last time",
-    "line": "People book a store again with the same people and hour, after they see the price and the conditions."
-  },
-  "arriveSpots": {
-    "name": "Entrance, parking, pickup point",
-    "line": "A store shows on the map where to go in, park and collect. People with a booking there see it."
-  },
-  "bookingWay": {
-    "name": "The way kept with a booking",
-    "line": "A person keeps how they get to a visit, and the booking says when to leave. The store does not see it."
-  },
-  "bookDays": {
-    "name": "Booking days for the store",
-    "line": "A store sees its bookings by day and week, and the next ones on its first page."
-  },
-  "shopPantry": {
-    "name": "Ingredients",
-    "line": "A store keeps its ingredients, end dates and waste. By its choice a dish turns itself off when one runs out."
-  },
-  "feeMore": {
-    "name": "More kinds of fees",
-    "line": "Fees by way of paying, account, minute, guest or piece, with a priority, an own name and fees that don't go together."
-  },
-  "cancelRules": {
-    "name": "Rules for cancelling",
-    "line": "Free time, percent back and a late fee for each kind of order. The person reads it before the yes, and the order keeps it."
-  },
-  "zoneRules": {
-    "name": "Zones: services and hours",
-    "line": "A drawn zone can be switched off and can have its own services, vehicles and hours."
-  },
-  "zoneClosed": {
-    "name": "Not here, and closed days",
-    "line": "Places where nothing new can be asked for, for good or between two dates."
-  },
-  "rideFares": {
-    "name": "Lift: least fare, time and night",
-    "line": "A least fare, a price for the minutes, night and special days, and prices that begin on a day."
-  },
-  "rideWaiting": {
-    "name": "Lift: waiting is added",
-    "line": "Waiting after the free minutes is added to the fare when the ride starts. It is said before the yes."
-  },
-  "rideKinds": {
-    "name": "Lift: kinds of vehicle",
-    "line": "The team keeps the list of vehicle kinds, by name and seats, each with its own prices if wanted."
-  },
-  "rideNewTime": {
-    "name": "Lift: another time",
-    "line": "For a planned ride either side can ask for another time. It changes only when the other side says yes."
-  },
-  "rideRounds": {
-    "name": "Lift: ask again in rounds",
-    "line": "A planned request asks drivers again in rounds. After the last round the team looks for one."
-  },
-  "chatGo": {
-    "name": "Chat: lift, visit, food, parcel",
-    "line": "From a chat people begin a lift, a table, food or a parcel. A place somebody sent becomes the goal of a lift."
-  },
-  "driverTown": {
-    "name": "Driver: my town and fares",
-    "line": "A driver sees what is open around their PIN code and how a fare is made."
-  },
-  "driverCash": {
-    "name": "Driver: no cash jobs",
-    "line": "A driver can say no to jobs where cash is taken."
-  },
-  "driverKeep": {
-    "name": "Driver: weak network",
-    "line": "A step that couldn't be sent waits on the open page and is sent again by itself."
-  },
-  "rideHours": {
-    "name": "Lift: a driver's weekly hours",
-    "line": "Drivers say when they drive in a week. People see hours with some, few or no free drivers."
-  },
-  "rideCaps": {
-    "name": "Lift: how many rides",
-    "line": "The most rides for one person on a day and for a district in an hour."
-  },
-  "jobAuto": {
-    "name": "Deliveries given by themselves",
-    "line": "A delivery nobody took goes to the nearest free delivery person, who can give it back."
-  },
-  "jobRounds": {
-    "name": "Deliveries: ask again",
-    "line": "A delivery nobody took asks again in rounds. After the last one the team and the store hear of it."
-  },
-  "jobPriority": {
-    "name": "Deliveries: put one first",
-    "line": "The team can put a delivery first in every list."
-  },
-  "jobEarly": {
-    "name": "Call before the food is ready",
-    "line": "A delivery person is called some minutes before the food is ready."
-  },
-  "jobGotIt": {
-    "name": "I have it",
-    "line": "At the door the buyer can say they have it, and no code is needed. Not when there is cash to give."
-  },
-  "orderSteps": {
-    "name": "Every step of an order",
-    "line": "The buyer sees each step with its real time: accepted, being made, ready, picked up, delivered."
-  },
-  "doorQr": {
-    "name": "Door code as a picture",
-    "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."
-  },
-  "shopStreetFee": {
-    "name": "One delivery fee for a street",
-    "line": "Homes close to each other order from one store at the same time and share one delivery fee. Only numbers are shown."
-  },
-  "platformGst": {
-    "name": "GST that LoopVib pays itself",
-    "line": "For food that stores cook and for our delivery: LoopVib pays the GST, not the store. Empty until your accountant gives the rate."
-  },
-  "gstPriceSteps": {
-    "name": "GST by the price of one piece",
-    "line": "One GST rate up to a price and another above it, for each kind of product. Empty until your accountant gives the numbers."
-  },
+  "shareApps": {"name": "Choose the apps for sharing", "line": "Share shows our own short list: a chat in Hush, copy, and only the apps switched on here. Off: the phone shows its own list of every app."},
+  "shareWhatsapp": {"name": "Share to a chat app", "line": "The chat app is in the Share list. The person sees the message and sends it there."},
+  "shareInstagram": {"name": "Share to the photo app", "line": "The photo app is in the Share list. The words are copied first, because that app takes none from outside."},
+  "shareYoutube": {"name": "Share to the video site", "line": "The video site is in the Share list. The words are copied first, because that app takes none from outside."},
+  "shareFacebook": {"name": "Share to the social page", "line": "The social page is in the Share list. The person sees the message and sends it there."},
+  "shareTelegram": {"name": "Share to the channel app", "line": "The channel app is in the Share list. The person sees the message and sends it there."},
+  "shareX": {"name": "Share to the short posts app", "line": "The short posts app is in the Share list. The person sees the message and sends it there."},
+  "shareSms": {"name": "Share to SMS", "line": "SMS is in the Share list. The person sees the message and sends it there."},
+  "shareMail": {"name": "Share to e-mail", "line": "E-mail is in the Share list. The person sees the message and sends it there."},
+  "shareOther": {"name": "Share to all other apps of the phone", "line": "All other apps of the phone is in the Share list. The person sees the message and sends it there."},
+  "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
+  "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
+  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."},
+  "festivalNotice": {"name": "Festival: greeting on the phone", "line": "One greeting on the festival's own day, by the person's state. Checked words only, never on a quiet day or in quiet hours."},
+  "festivalRemind": {"name": "Festival: remind staff", "line": "Staff get a notice when a festival day is near and nobody, or only one person, has checked it."},
+  "festivalPlans": {"name": "Festival: planned looks", "line": "Staff plan a festival look from one minute to another: for all, one state, one language or new people."},
+  "festivalDistricts": {"name": "Festival: days of a district", "line": "Staff add days of one district. People see them after they choose that district themselves."},
+  "festivalRaji": {"name": "Festival: RAJI's first line", "line": "On the festival's day RAJI opens with the checked greeting, once. Each person can switch it off."},
+  "festivalMaker": {"name": "Festival: words by RAJI", "line": "RAJI drafts a post, carousel, reel, subtitles or hashtags for a festival. Nothing is posted by itself."},
+  "festivalMotion": {"name": "Festival: page opening and loading", "line": "Pages open a little differently and lists load with the festival's small picture. Not with less motion."},
+  "festivalSite": {"name": "Festival: website", "line": "One line, one colour and a small picture on the website's home page on a festival day of all India."},
+  "festivalAdmin": {"name": "Festival: admin's first page", "line": "The admin's first page shows the festival of the day in one line."},
+  "avatarUse": {"name": "People in what you make", "line": "My avatar or one of our drawn people in films, stickers, stories and ad pictures. No new photo is needed each time."},
+  "studioVoice": {"name": "Words to voice", "line": "Studio reads your words aloud in one of our own voices and gives the times for the captions. It always carries the label."},
+  "avatarPeople": {"name": "3D people", "line": "People can pick one of our ready 3D characters with a background colour as their Glow or Hush photo."},
+  "cleanCut": {"name": "Finer cut-outs", "line": "Stickers and pictures without a background are cut finer, also at hair. Needs its file; without it, as before."},
+  "newBackground": {"name": "New background", "line": "The person in an own photo gets a new background: a colour, another own photo or the colours of a festival."},
+  "enlargePhoto": {"name": "Enlarge a photo", "line": "Makes an own photo twice as wide and high. No detail is made up, and the app says so."},
+  "thingPlaces": {"name": "Things in a photo", "line": "Shows what is in an own photo and where, from eighty kinds of things. Never who somebody is. Needs its file."},
+  "farBlur": {"name": "Blur by distance", "line": "Background blur grows with the distance, as with a big camera. Needs its file; without it, as before."},
+  "pictureCheck": {"name": "Picture check", "line": "Before posting: size, light, sharpness, shape, whose picture it is and what its file says. Hints only."},
+  "brandCheck": {"name": "Brand check", "line": "Looks whether the colours, the logo and the words of a person's brand kit are on their picture."},
+  "soundCheck": {"name": "Sound check", "line": "Says before posting whether a recording is too loud, too quiet or noisy. Hints only, nothing is kept."},
+  "openingGuess": {"name": "First three seconds", "line": "Before posting: an estimate of how strong the start of a video is, with the reasons. No promise of views."},
+  "voiceTurns": {"name": "Whose turn is it", "line": "Splits a talk into Voice 1 and Voice 2 by pauses and loudness. An estimate; it never says who somebody is."},
+  "noteFiner": {"name": "Finer voice notes", "line": "Takes more noise out of voice notes of up to 20 seconds. Needs its file; without it, the usual clean-up."},
+  "secondVoice": {"name": "Second reading voice", "line": "People can hear a text in another voice, in English and Hindi. Needs its program on the server."},
+  "ghostRun": {"name": "Ghost run game", "line": "A run through 24 gates of light, against one's own last run or one a friend showed in a chat. Nothing to win."},
+  "shadowPose": {"name": "Shadow pose game", "line": "A wall of light with a shape cut in it: move the hands and feet of a drawn figure to fit through."},
+  "voiceFlyer": {"name": "Voice flyer game", "line": "A bird flown by voice or finger. Only how loud it is counts, on the phone. No sound is recorded or sent."},
+  "secretDoor": {"name": "Secret door game", "line": "In a chat: two to four people each turn their own rings of one heavy door. It opens when all four are set."},
+  "lightHockey": {"name": "Light hockey game", "line": "Two phones of one chat become one table for a puck of light. Also alone against the phone. No stakes."},
+  "towerOfUs": {"name": "Tower of us game", "line": "A tower of photo blocks: this week's photos of a chat, or one's own. The photos stay on the phone."},
+  "laserLine": {"name": "Laser line puzzle", "line": "One small puzzle a day: turn mirrors until the light arrives. It can be sent to a chat."},
+  "crossAccounts": {"name": "Several accounts in one other app", "line": "A person links more than one account of the same app, says which is for the business, and picks one for each post."},
+  "crossNumbers": {"name": "Numbers of my other apps", "line": "The person's own numbers from the apps they linked, in one table and as those apps count them. No estimates."},
+  "crossRivals": {"name": "Compare with other accounts", "line": "Followers and answers of up to ten public accounts beside your own, as those apps give them. Needs their review first."},
+  "crossHide": {"name": "Hide comments in other apps", "line": "A comment under your own post in a linked app can be hidden or shown again. The person says yes each time."},
+  "crossMentions": {"name": "Who named me in other apps", "line": "Posts and photos where a linked account was named or tagged, only read. Each app must allow it first."},
+  "adsPictureArea": {"name": "Picture and area check of ads", "line": "Looks at size, light and words of an ad's pictures, and follows the staff's own rules on which ads may run in which states."},
+  "adsReportPdf": {"name": "Ad report as a PDF", "line": "The report of a campaign on paper, with the same numbers as the CSV file."},
+  "adsOutsideDraft": {"name": "Draft for ads in other apps", "line": "Shows how a campaign would look in other ad services, and what is missing. Only a draft: it can't send or pay."},
+  "leadListLink": {"name": "New leads into my own list", "line": "A business links the customer list app it uses. Only the owner can, with a key. The form tells people, before they agree."},
+  "papersTable": {"name": "Many papers to one table", "line": "Photos of bills or forms become rows. The person checks every row, then gets an Excel or CSV file."},
+  "speechIndian": {"name": "Listening in more Indian languages", "line": "Captions and voice typing in languages like Odia and Maithili, from a program on a machine of our own."},
+  "voiceIndian": {"name": "A voice in more Indian languages", "line": "Read aloud and RAJI speak languages that have no voice yet, from a program on a machine of our own."},
+  "voiceOwnPlace": {"name": "My own voice, on our machine", "line": "RAJI Studio speaks with the person's own voice, only from their own sample and after their own yes."},
+  "translateIndian": {"name": "Translation in all 22 languages", "line": "Translation for all 22 languages of India from a program on a machine of our own."},
+  "fitFilm": {"name": "Fit film", "line": "A person puts the cloth of a product on their own photo. It is a drawing, not the real fit, and the photo stays on their phone."},
+  "clothTouch": {"name": "Cloth touch", "line": "The photo of a cloth in the shop becomes cloth that folds under the finger."},
+  "jewelLight": {"name": "Jewel light", "line": "A stone to turn in the light, drawn from the stone, size and metal the shop wrote on the product."},
+  "livingWindow": {"name": "Living shopfront", "line": "The page of a store gets a shop window with its own things in it. A tap picks one up."},
+  "playableAd": {"name": "Playable ad", "line": "An approved ad can hold a small game with its own picture. It always says it is an ad. Only for known adults, no reward."},
+  "dropCurtain": {"name": "Curtain before the start", "line": "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."},
+  "lanternSky": {"name": "Lantern sky", "line": "On a festival of lamps people let one light go with a short wish. Everybody sees how many there are today, never whose they are."},
+  "colourStorm": {"name": "Colour storm", "line": "On a festival of colours people throw colour at their own photo, or at the profile picture of a friend who allows it."},
+  "kiteDuel": {"name": "Kite duel", "line": "On a kite festival two people of a chat cross their strings, live. No score is kept and nothing can be won."},
+  "candleBlow": {"name": "Blow the candles", "line": "A birthday cake in the dark. Blow at the phone, or hold a finger. The sound only becomes a number on the phone, nothing is recorded."},
+  "petStar": {"name": "Pet star", "line": "A person's own pet as the star of four small films, from its page in Pet Corner or from a photo they choose."},
+  "storyLamp": {"name": "Story lamp", "line": "While a voice note plays, a lamp throws one of two shadow stories on the wall. It opens at the note, inside its chat only."},
+  "familyFrame": {"name": "Family frame", "line": "An old photo in a gold frame gets its colour back under a finger. A person may hang one for their family and take it down any time."},
+  "callWindow": {"name": "One window in a call", "line": "Both people of a call wipe and write on the same cold glass. The lines live only inside the call and are not stored."},
+  "callStage": {"name": "Call as a film", "line": "A running call looks like a film on your own phone: a tap is the next camera. Nothing is sent or recorded."},
+  "streetStage": {"name": "Street stage", "line": "A live show whose host said it is for their neighbourhood group stands on a stage. A tap sends a real reaction. No place is shown."},
+  "walkHome": {"name": "Walk me home", "line": "Chosen friends stay with a person on the way. Whoever lets go of the button is asked first, then the friends are told."},
+  "fanRiver": {"name": "Fan river", "line": "A person's real followers as lights in a river. A name is shown only for a follower who said yes to it."},
+  "skillReel": {"name": "Skill film", "line": "Photos of your own work become a short opening like in a film, with your name and your craft. Nothing leaves the phone."},
+  "roomKey": {"name": "Room key", "line": "A stay the owner said yes to, shown as a key of glass over the real photo. It opens no real door, and says so."},
+  "avatarWorkshop": {"name": "3D workshop", "line": "Staff can have invented 3D people drawn on our own server by a free program, one at a time. People see nothing of it."},
+  "avatarMove": {"name": "Moving 3D people", "line": "One or two invented 3D people walk, talk, work or dance, and say typed words with moving lips."},
+  "crowdChoir": {"name": "Crowd choir", "line": "Short voice clips that people of a chat gave for it sing together. Move your hand: across picks the voices, up makes them loud."},
+  "danceTrail": {"name": "Dance trail", "line": "Hands and feet of a dancer leave light in the air. Lead it with a finger, or with your own dance in front of the camera."},
+  "beatRelay": {"name": "Beat relay", "line": "One round track goes from friend to friend in a chat. Each adds one part and passes it on."},
+  "scratchDeck": {"name": "Scratch deck", "line": "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."},
+  "bassRoom": {"name": "Bass room", "line": "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."},
+  "duetLine": {"name": "Duet line", "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."},
+  "answerSorter": {"name": "Second look at search answers", "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."},
+  "mapGoogle": {"name": "A second map beside VibeMap", "line": "A second source for what our own map doesn't know. Needs a Google key and a number of questions a day first. Google charges for it."},
+  "mapGoogleSearch": {"name": "Google: search for a place", "line": "Asked only when our own places have no answer. Shown as words with the Google Maps credit."},
+  "mapGoogleAddress": {"name": "Google: name of an area", "line": "Asked only when our own post office list doesn't know the area."},
+  "mapGooglePicture": {"name": "Google: small map picture", "line": "The small map on a post with a place."},
+  "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."},
+  "staffFormFields": {"name": "Own questions on forms", "line": "Staff add a question to the form for opening a store or delivering, and it shows at once. Off: only the usual form."},
+  "shopStaffRoles": {"name": "Restaurant, vendor and driver managers", "line": "The owner can give staff one of three narrower roles: only restaurants, only other stores, or only drivers. Off: they are not offered."},
+  "bookingDesk": {"name": "All bookings in one list", "line": "Staff see orders, tables, visits, rides and parcels in one list with common words, a search, filters and the day's numbers."},
+  "problemDesk": {"name": "All problems in one list", "line": "Staff see problems with orders, payments, lifts and visits in one list, take one, and keep notes only staff read."},
+  "shopPriceMany": {"name": "All prices at once", "line": "A store changes all its prices by a percent after a look, puts them back, and sees its lowest price of 30 days."},
+  "shopAgreements": {"name": "Agreements", "line": "Staff write agreements with stores, delivery people and partners. A second person approves, and the other side says yes in the app."},
+  "shopDays": {"name": "Special days of a store", "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."},
+  "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
+  "shopCookFor": {"name": "What will you cook", "line": "A checked recipe for so many people: its ingredients from a store near you. The buyer chooses each one."},
+  "shopFoodFind": {"name": "Finding food", "line": "People find places with food near them by cuisine, veg, open now, a table, or where they can collect the order."},
+  "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
+  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
+  "planTransfer": {"name": "Hand a plan to another person", "line": "A person offers their paid plan to somebody, who says yes or no. The paid days go along. No money moves."},
+  "ruleChanges": {"name": "Plan price changes by day", "line": "Staff write new prices, see now and after, a second person says yes, and it counts from the day they chose. It can go back."},
+  "couponWhy": {"name": "Why a code fails", "line": "A coupon that is real but does not work here says why: ended, not begun yet, or for another plan. A wrong code still says only no."},
+  "payParts": {"name": "Pay in parts", "line": "People pay a dear thing in parts and begin each one. It opens when all is paid. Staff set the numbers for each kind. No credit, no interest."},
+  "rajiHelpers": {"name": "RAJI: 15 helpers for staff", "line": "Each helper counts what stands still in one part: bookings, lifts, prices, bills. It changes nothing. Each one has its own on and off."},
+  "rajiBookingHelp": {"name": "Help pages: bookings and bills", "line": "Help pages about bookings, lifts, prices, GST, opening a store and driving. Only pages a person published are shown."},
+  "shopContact": {"name": "Contact person of a store", "line": "A new store names who we may call. Staff see stores with the same details and can ask for a paper from the same page."},
+  "storeJoinStop": {"name": "No new stores", "line": "Stops new stores everywhere, in chosen places or for some kinds. Stores that are open go on."},
+  "priceJump": {"name": "Warning when a price jumps", "line": "A store is asked once more when a price moves a lot, and staff see it in a list. You set the percent."},
+  "shopBids": {"name": "Live bids", "line": "A store sells one piece to the person who offers the most. Nobody is charged by a bid. The winner orders it as usual."},
+  "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."},
+  "storeReviews": {"name": "Reviews of stores and deliveries", "line": "After an order or a visit people can rate the store and how it was brought."},
+  "reviewRules": {"name": "Rules for reviews", "line": "Staff take a review down only for a written reason. The writer is told why and can ask again."},
+  "moreRewards": {"name": "Points: visits, lifts, plans, campaigns", "line": "Points also for visits, lifts and parcels, more for members or in a campaign. Limits and places are set by admin."},
+  "friendRewards": {"name": "Points for bringing a friend", "line": "Both get points once, after the new person's first order or booking. Points are not money."},
+  "plannedWork": {"name": "Planned maintenance", "line": "Staff set a start and an end to pause the app, one part or one feature, everywhere or in some zones. People are told before."},
+  "sectionsBuild": {"name": "Build the sections of a page", "line": "Staff move the sections of an app page and add their own, with words and a button to a page from Page Studio."},
+  "salesSplit": {"name": "Sales by place, plan and time", "line": "Staff see money by month, quarter or year, by place, slab and plan, with renewals ahead and plans that ended."},
+  "bookingReports": {"name": "More shop reports", "line": "Staff see more reports of bookings, tables, stores, drivers, offers and payments, and can save them as files."},
+  "phoneAllows": {"name": "What the phone lets us do", "line": "On the privacy page people see camera, microphone, notifications and place in one list, and can allow or change each."},
+  "bigOnWifi": {"name": "Big posts only on Wi-Fi", "line": "In the Outbox a person can choose that waiting posts with a big file go only on Wi-Fi. Messages go at once."},
+  "shopDineKinds": {"name": "Restaurants and cafes", "line": "A store can open as a restaurant or a cafe with tables. It needs a food licence."},
+  "shopGallery": {"name": "Pictures of the store", "line": "A store shows more pictures of itself on its page. You choose how many, and staff can take them away."},
+  "shopStoreStars": {"name": "Stars of a store", "line": "People see the stars of a store on its page, made from the reviews of its products."},
+  "shopHomeBookings": {"name": "Bookings on the first page", "line": "A store sees on its first page which bookings wait, how many come today and which is next."},
+  "shopStoreArea": {"name": "Delivery area set by staff", "line": "Staff set the km and PIN codes for the quick orders of one store. The store sees it and cannot change it."},
+  "shopDishTimes": {"name": "Time to make a dish", "line": "A store says how long each dish takes and how many it makes at once. Order times follow it."},
+  "shopBigOrders": {"name": "Notice for big orders", "line": "From a set number of pieces an order needs some hours of notice, so the kitchen can prepare."},
+  "shopCookSteps": {"name": "See your food being made", "line": "People see when the kitchen starts and when it is ready, and are told once if it runs late."},
+  "shopCookFirst": {"name": "Put an order first", "line": "The kitchen marks one order to be made before the others."},
+  "shopGroupCart": {"name": "Order together from one store", "line": "In a chat everyone adds products of one store to one list. One person takes it into the cart and pays."},
+  "shopQuickCheckout": {"name": "Quick checkout", "line": "People who ordered before see address, delivery and payment as last time on one page with one button."},
+  "myBookings": {"name": "All my bookings", "line": "One page with everything a person booked: food, orders, tables, helpers, rides, parcels and trips, coming and earlier."},
+  "bookingNotices": {"name": "Notices about bookings", "line": "Staff choose the words and the way of notices about orders, tables, helpers and lifts. The same one is never sent twice."},
+  "noticeLanguages": {"name": "Notices in the person's language", "line": "Staff write a notice in another language too. People whose app is in that language get it. Nothing is translated by a machine."},
+  "tablePlan": {"name": "Tables and floor plan", "line": "A restaurant draws its tables; each booking gets a real table that nobody else can have at that time."},
+  "tableWait": {"name": "Waiting list for a table", "line": "When a restaurant is full, people stand in line in the app and hear when a table is free for them."},
+  "bookRules": {"name": "Booking rules", "line": "How many people, how early, how late, conditions and missed visits; full times are shown as full."},
+  "bookFee": {"name": "Booking fee", "line": "A booking may cost the fee set in Shop, Fees; it is paid in full before the place is kept for good."},
+  "bookAgain": {"name": "Book as last time", "line": "People book a store again with the same people and hour, after they see the price and the conditions."},
+  "arriveSpots": {"name": "Entrance, parking, pickup point", "line": "A store shows on the map where to go in, park and collect. People with a booking there see it."},
+  "bookingWay": {"name": "The way kept with a booking", "line": "A person keeps how they get to a visit, and the booking says when to leave. The store does not see it."},
+  "bookDays": {"name": "Booking days for the store", "line": "A store sees its bookings by day and week, and the next ones on its first page."},
+  "shopPantry": {"name": "Ingredients", "line": "A store keeps its ingredients, end dates and waste. By its choice a dish turns itself off when one runs out."},
+  "feeMore": {"name": "More kinds of fees", "line": "Fees by way of paying, account, minute, guest or piece, with a priority, an own name and fees that don't go together."},
+  "cancelRules": {"name": "Rules for cancelling", "line": "Free time, percent back and a late fee for each kind of order. The person reads it before the yes, and the order keeps it."},
+  "zoneRules": {"name": "Zones: services and hours", "line": "A drawn zone can be switched off and can have its own services, vehicles and hours."},
+  "zoneClosed": {"name": "Not here, and closed days", "line": "Places where nothing new can be asked for, for good or between two dates."},
+  "rideFares": {"name": "Lift: least fare, time and night", "line": "A least fare, a price for the minutes, night and special days, and prices that begin on a day."},
+  "rideWaiting": {"name": "Lift: waiting is added", "line": "Waiting after the free minutes is added to the fare when the ride starts. It is said before the yes."},
+  "rideKinds": {"name": "Lift: kinds of vehicle", "line": "The team keeps the list of vehicle kinds, by name and seats, each with its own prices if wanted."},
+  "rideNewTime": {"name": "Lift: another time", "line": "For a planned ride either side can ask for another time. It changes only when the other side says yes."},
+  "rideRounds": {"name": "Lift: ask again in rounds", "line": "A planned request asks drivers again in rounds. After the last round the team looks for one."},
+  "chatGo": {"name": "Chat: lift, visit, food, parcel", "line": "From a chat people begin a lift, a table, food or a parcel. A place somebody sent becomes the goal of a lift."},
+  "driverTown": {"name": "Driver: my town and fares", "line": "A driver sees what is open around their PIN code and how a fare is made."},
+  "driverCash": {"name": "Driver: no cash jobs", "line": "A driver can say no to jobs where cash is taken."},
+  "driverKeep": {"name": "Driver: weak network", "line": "A step that couldn't be sent waits on the open page and is sent again by itself."},
+  "rideHours": {"name": "Lift: a driver's weekly hours", "line": "Drivers say when they drive in a week. People see hours with some, few or no free drivers."},
+  "rideCaps": {"name": "Lift: how many rides", "line": "The most rides for one person on a day and for a district in an hour."},
+  "jobAuto": {"name": "Deliveries given by themselves", "line": "A delivery nobody took goes to the nearest free delivery person, who can give it back."},
+  "jobRounds": {"name": "Deliveries: ask again", "line": "A delivery nobody took asks again in rounds. After the last one the team and the store hear of it."},
+  "jobPriority": {"name": "Deliveries: put one first", "line": "The team can put a delivery first in every list."},
+  "jobEarly": {"name": "Call before the food is ready", "line": "A delivery person is called some minutes before the food is ready."},
+  "jobGotIt": {"name": "I have it", "line": "At the door the buyer can say they have it, and no code is needed. Not when there is cash to give."},
+  "orderSteps": {"name": "Every step of an order", "line": "The buyer sees each step with its real time: accepted, being made, ready, picked up, delivered."},
+  "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."},
+  "shopStreetFee": {"name": "One delivery fee for a street", "line": "Homes close to each other order from one store at the same time and share one delivery fee. Only numbers are shown."},
+  "platformGst": {"name": "GST that LoopVib pays itself", "line": "For food that stores cook and for our delivery: LoopVib pays the GST, not the store. Empty until your accountant gives the rate."},
+  "gstPriceSteps": {"name": "GST by the price of one piece", "line": "One GST rate up to a price and another above it, for each kind of product. Empty until your accountant gives the numbers."},
   "shopOfferMore": {
     "name": "Offers in steps, free pieces",
     "line": "A store's offer can give more from a higher order value, or a piece free: buy 2, get 1."
   },
-  "webOfflineShell": {
-    "name": "Web app opens offline",
-    "line": "The web app opens without a network and shows its own pages; what needs the server waits with a plain line."
-  },
-  "leadDoors": {
-    "name": "Where buyers come from",
-    "line": "One word on an order: where the buyer found the store. The first door counts for 90 days; one question after an order."
-  },
-  "growthView": {
-    "name": "Growth of a store",
-    "line": "On Grow my store: where buyers come from and what changed. Small numbers are hidden."
-  },
-  "contentPlan": {
-    "name": "12 weeks of posts",
-    "line": "Three post ideas a week for a business: with a first text. Nothing is posted by itself. Reminders also need RAJI scheduling."
-  },
-  "shopInHush": {
-    "name": "Order in the store's chat",
-    "line": "In its Hush chat a store shows products; the buyer orders from there with the shop's cart and pay page. Only chats opened from the store."
-  },
-  "shopChatCart": {
-    "name": "Order inside the chat",
-    "line": "A product in a store's chat opens over the chat: size, how many, add to cart. A bar shows what is in the cart from this store."
-  },
-  "shopChatCard": {
-    "name": "Live order card in the chat",
-    "line": "An order in a store's chat is one card that follows each step. Off: a plain line that leads to the order."
-  },
-  "shopChatMenu": {
-    "name": "Store's menu on hello",
-    "line": "When a buyer writes to a store, its greeting and some products come, once a day, if the store turned it on."
-  },
-  "shopChatRaji": {
-    "name": "RAJI help in the store's chat",
-    "line": "The buyer asks RAJI about an order, price or delivery in a sheet only they see. Money and safety go to a person."
-  },
-  "guideDone": {
-    "name": "Finished guides and certificates",
-    "line": "A person marks a guide as finished; when all of a section are done, a certificate with a checkable number. Nothing is posted."
-  },
-  "lookVersions": {
-    "name": "Website look versions",
-    "line": "A website keeps versions of its look: a draft, go live, or go back to an earlier one, with who and when."
-  },
-  "selfieCutout": {
-    "name": "Cut a person out of a photo",
-    "line": "Stickers and backgrounds from the person in a photo, with the selfie model in the models folder. Off until its reader is installed."
-  }
+  "webOfflineShell": {"name": "Web app opens offline", "line": "The web app opens without a network and shows its own pages; what needs the server waits with a plain line."},
+  "leadDoors": {"name": "Where buyers come from", "line": "One word on an order: where the buyer found the store. The first door counts for 90 days; one question after an order."},
+  "growthView": {"name": "Growth of a store", "line": "On Grow my store: where buyers come from and what changed. Small numbers are hidden."},
+  "contentPlan": {"name": "12 weeks of posts", "line": "Three post ideas a week for a business: with a first text. Nothing is posted by itself. Reminders also need RAJI scheduling."},
+  "shopInHush": {"name": "Order in the store's chat", "line": "In its Hush chat a store shows products; the buyer orders from there with the shop's cart and pay page. Only chats opened from the store."},
+  "shopChatCart": {"name": "Order inside the chat", "line": "A product in a store's chat opens over the chat: size, how many, add to cart. A bar shows what is in the cart from this store."},
+  "shopChatCard": {"name": "Live order card in the chat", "line": "An order in a store's chat is one card that follows each step. Off: a plain line that leads to the order."},
+  "shopChatMenu": {"name": "Store's menu on hello", "line": "When a buyer writes to a store, its greeting and some products come, once a day, if the store turned it on."},
+  "shopChatRaji": {"name": "RAJI help in the store's chat", "line": "The buyer asks RAJI about an order, price or delivery in a sheet only they see. Money and safety go to a person."},
+  "guideDone": {"name": "Finished guides and certificates", "line": "A person marks a guide as finished; when all of a section are done, a certificate with a checkable number. Nothing is posted."},
+  "lookVersions": {"name": "Website look versions", "line": "A website keeps versions of its look: a draft, go live, or go back to an earlier one, with who and when."},
+  "selfieCutout": {"name": "Cut a person out of a photo", "line": "Stickers and backgrounds from the person in a photo, with the selfie model in the models folder. Off until its reader is installed."},
+  "heroPosters": {"name": "Hero posters", "line": "Film-poster scenes on the person's own photo with a drawn crew: ten kinds of person, as a poster and a story. Needs the Design library."}
 }
