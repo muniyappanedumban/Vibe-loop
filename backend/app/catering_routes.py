@@ -454,7 +454,7 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
         try:
             from . import catering_money as CM
             CM.outside(db, r, b.which, said[b.which], by=u.handle)
-        except ImportError: pass
+        except (ImportError, HTTPException): pass      # the customer's word is kept on the booking either way; the money module's row is extra
     elif step == "got":
         pay = c.get("pay") or {}; open_ = [k for k in ("advance", "final") if k in pay.get("said", {}) and k not in pay.get("confirmed", {})]; which = b.which if b.which in open_ else (open_[0] if open_ else None)
         if not which: raise HTTPException(409, "Nothing was said paid")
@@ -481,8 +481,9 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
         if pdfs: paper(db, r, s, "invoice", title="Tax invoice" if B.gst_no(db, s) else "Invoice")
         try:
             from . import catering_money as CM
-            CM.on_done(db, r)
+            put(r, settledNote=CM.on_done(db, r))
         except ImportError: pass
+        except HTTPException as e: put(r, settledNote={"why": str(e.detail)[:200]})      # the wallet or payments are not open: finance follows the receivable, the event is still done
     elif step == "review":
         ks = kinds(db); stars = {k: int(v) for k, v in (b.stars or {}).items() if k in ks["aspects"] and isinstance(v, int) and 1 <= v <= 5}
         if "overall" not in stars: raise HTTPException(422, "Give the overall stars")
@@ -503,6 +504,7 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
             from . import catering_money as CM
             if (fo := CM.fees_order(db, db.get(M.User, r.user_id), r)) is not None: put(r, pay={**(c_of(r).get("pay") or {}), "fees": fo})
         except ImportError: pass
+        except HTTPException as e: put(r, pay={**(c_of(r).get("pay") or {}), "fees": {"state": "later", "why": str(e.detail)[:200]}})      # payments not open yet (owner: nothing about payment unless the admin opens it): the booking goes on, the fee stays an open receivable
     elif step in ("quote", "paid", "got", "review", "reply", "gotNo", "change") and to == r.state: put(r, history=[*(c_of(r).get("history") or []), {"state": r.state, "at": now, "by": who, "why": step}][-60:])
     told(db, r, s, step if to == old else to, "customer" if store else "store", note or f"{r.what}, {K.when(r.from_at)}")
     audit(db, u.handle, f"cater.{step}", f"{r.id} store={s.id} {old}>{r.state}" + (f" · Why: {note}" if note else "")); db.commit(); return view(db, r, u, store)
