@@ -62,3 +62,14 @@ def test_nothing_in_a_sealed_or_secret_chat(room, monkeypatch):
 def test_raji_knows_which_order(room, monkeypatch):
     x = room; monkeypatch.setitem(BASE["features"], "shopRaji", True); ok(put(x, x.rice, 1)); o = buy(x); r = ok(x.c.post("/shop/help/ask", headers=x.buyer, json={"text": "Where is my order?", "partId": o["parts"][0]["id"]})); assert r["rows"][0]["params"]["id"] == o["id"]
     assert "Selvi" not in ok(x.c.post("/shop/help/ask", headers=x.other, json={"text": "Where is my order?", "partId": o["parts"][0]["id"]}))["say"]
+
+def test_an_order_is_made_even_when_its_card_fails(room, monkeypatch):
+    x = room; ok(put(x, x.rice, 2))
+    def broken(*a, **k): raise RuntimeError("no card today")
+    monkeypatch.setattr("app.routes_chat.add_message", broken); o = buy(x); assert ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["number"] == o["number"] and look(x)["cart"] is None and not cards(x, x.buyer, "order")
+    do(x, o["parts"][0]["id"], "accept"); assert not cards(x, x.buyer, "order")
+
+def test_the_bar_counts_only_what_can_be_bought(room):
+    x = room; ok(put(x, x.rice, 2)); ok(put(x, x.dal, 1)); assert look(x)["cart"] == {"count": 3, "total": 18000, "others": False}
+    with SessionLocal() as db: db.get(S.ShopItem, x.rice).state = "blocked"; db.commit()
+    assert look(x)["cart"] == {"count": 1, "total": 8000, "others": False}

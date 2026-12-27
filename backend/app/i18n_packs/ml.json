@@ -2769,7 +2769,6 @@
   "app.chat.ChatOrder.count": "{n} തിരഞ്ഞെടുത്തു",
   "app.chat.ChatOrder.more": "ഒന്ന് കൂടി",
   "app.chat.ChatOrder.add": "കാർട്ടിൽ ചേർക്കൂ",
-  "app.chat.ChatOrder.order_now_price": "ഓർഡർ · {p}",
   "app.chat.ChatOrder.order_now": "ഇപ്പോൾ ഓർഡർ ചെയ്യൂ",
   "app.chat.ChatOrder.details": "എല്ലാ വിവരങ്ങളും കാണൂ",
   "app.chat.ChatOrder.item": "{n} സാധനം",

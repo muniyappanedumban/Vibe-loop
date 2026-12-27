@@ -85,7 +85,7 @@ export function OrderSheet({ card, store, onClose, show }: { card: HushItem | nu
     </View> : null}
     <View style={{ flexDirection: 'row', gap: S.sm }}>
       <View style={{ flex: 1 }}><CBtn kind="ghost" icon="plus" title={$t(K + 'add', 'Add to cart')} disabled={!p || busy || out} onPress={() => add(false)} /></View>
-      <View style={{ flex: 1 }}><CBtn title={price !== null && !out ? $t(K + 'order_now_price', 'Order · {p}').replace('{p}', rupeesOf(price * n) ?? '') : $t(K + 'order_now', 'Order now')} disabled={!p || busy || out} onPress={() => add(true)} /></View>
+      <View style={{ flex: 1 }}><CBtn title={$t(K + 'order_now', 'Order now')} disabled={!p || busy || out} onPress={() => add(true)} /></View>
     </View>
     {card ? <Pressable onPress={() => { onClose(); nav.navigate('ShopProduct', { id: card.id, door: 'chat' }); }} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}><Text style={{ color: CC.aqua, fontWeight: '700' }}>{$t(K + 'details', 'See all details')}</Text></Pressable> : null}
   </Sheet>;

@@ -80,7 +80,7 @@ def shop(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     p = _last(db, s, b)
     out["order"] = {"order": p.order_id, "part": p.id} if p else None
     if u.id == b.id:
-        ps = C.view(db, u)[0]["parts"]; mine = next((x for x in ps if x["store"]["id"] == s.id), None); ls = (mine or {}).get("lines") or []; db.rollback()      # view() only counts; nothing of it is kept
+        ps = C.view(db, u)[0]["parts"]; mine = next((x for x in ps if x["store"]["id"] == s.id), None); ls = [x for x in (mine or {}).get("lines") or [] if not x["problem"]]; db.rollback()      # view() only counts; nothing of it is kept
         if ls: out["cart"] = {"count": sum(x["qty"] for x in ls), "total": sum(x["qty"] * (x["price"] or 0) for x in ls), "others": len(ps) > 1}
     return out
 
@@ -131,15 +131,21 @@ def _pair(db: Session, a: M.User, b: M.User) -> M.Conv | None:
 
 def on_move(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, frm: str, to: str) -> None:
     """shop_orders.ON_MOVE, in the same transaction: the card comes with the order, then only its steps move."""
-    from .routes_chat import add_message
     m = db.get(M.ChatMsg, card_id(p.id))
     if m: after_commit(db, _send, m.conv_id, m.id, "message.updated"); return
     if to != "placed" or o.way != "loopvib": return
+    try:
+        with db.begin_nested(): cid = _card(db, o, p)
+    except Exception: OR.log.exception("no chat card for order part %s", p.id); return      # an order or a confirmed payment never waits for its card
+    if cid: after_commit(db, _send, cid, card_id(p.id), "message.new")
+
+def _card(db: Session, o: S.ShopOrder, p: S.ShopOrderPart) -> str | None:
+    from .routes_chat import add_message
     s, b = db.get(S.ShopStore, p.store_id), db.get(M.User, o.buyer_id)
-    if not s or not b or not B.on(db, b, PART, s): return
+    if not s or not b or not B.on(db, b, PART, s): return None
     owner = db.get(M.User, s.owner_id); c = _pair(db, b, owner) if owner else None; x = room(db, c, b) if c else None
-    if not x or x[0].id != s.id: return
-    m = add_message(db, c, b, "text", f"Order {o.number}: {s.name}"[:120], id=card_id(p.id), ref={"type": "shop", "k": "order", "by": b.id, "store": s.id, "part": p.id, "silent": True})      # silent: the store has its own notice of a new order
-    after_commit(db, _send, c.id, m.id, "message.new")
+    if not x or x[0].id != s.id: return None
+    add_message(db, c, b, "text", f"Order {o.number}: {s.name}"[:120], id=card_id(p.id), ref={"type": "shop", "k": "order", "by": b.id, "store": s.id, "part": p.id, "silent": True})      # silent: the store has its own notice of a new order
+    return c.id
 
 OR.ON_MOVE.append(on_move)

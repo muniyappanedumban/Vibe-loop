@@ -30043,7 +30043,6 @@
   "app.chat.ChatOrder.count": "{n} chosen",
   "app.chat.ChatOrder.more": "One more",
   "app.chat.ChatOrder.add": "Add to cart",
-  "app.chat.ChatOrder.order_now_price": "Order · {p}",
   "app.chat.ChatOrder.order_now": "Order now",
   "app.chat.ChatOrder.details": "See all details",
   "app.chat.ChatOrder.item": "{n} item",

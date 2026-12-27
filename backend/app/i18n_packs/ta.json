@@ -7363,7 +7363,6 @@
   "app.chat.ChatOrder.count": "{n} தேர்ந்தெடுத்தாச்சு",
   "app.chat.ChatOrder.more": "இன்னொண்ணு",
   "app.chat.ChatOrder.add": "கார்ட்ல சேர்க்க",
-  "app.chat.ChatOrder.order_now_price": "ஆர்டர் · {p}",
   "app.chat.ChatOrder.order_now": "இப்போ ஆர்டர் பண்ண",
   "app.chat.ChatOrder.details": "எல்லா விவரமும் பார்க்க",
   "app.chat.ChatOrder.item": "{n} பொருள்",
