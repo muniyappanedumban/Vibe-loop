@@ -9,13 +9,13 @@ import type { ChatIconName } from './ChatIcon';
 import { CChip } from './ui';
 
 const K = 'app.chat.ChatGo.';
-const ICON: Record<Go['key'], ChatIconName> = { lift: 'pin', visit: 'clock', parcel: 'send' };
-const WORDS = (k: Go['key']) => (({ lift: $t(K + 'lift', 'Find a lift'), visit: $t(K + 'visit', 'Book a table or visit'), parcel: $t(K + 'parcel', 'Send a parcel') }) as const)[k];
+const ICON: Record<Go['key'], ChatIconName> = { lift: 'pin', visit: 'clock', food: 'pin', parcel: 'send' };
+const WORDS = (k: Go['key']) => (({ lift: $t(K + 'lift', 'Find a lift'), visit: $t(K + 'visit', 'Book a table or visit'), food: $t(K + 'food', 'Find food near by'), parcel: $t(K + 'parcel', 'Send a parcel') }) as const)[k];
 
 /** Chips of the "+" of a chat. */
 export function GoChips({ people, one, close }: { people: number; one: string | null; close: () => void }) {
-  const on = useSwitch('chatGo'), lift = useSwitch('lift'), shop = useSwitch('shop'), visit = useSwitch('shopBookings'), parcel = useSwitch('shopParcels'), nav = useNavigation<any>(); if (!on) return null;
-  return <>{goes({ lift, shop, visit, parcel }, people, one).map(g => <CChip key={g.key} icon={ICON[g.key]} label={WORDS(g.key)} onPress={() => { close(); nav.navigate(g.to, g.params); }} />)}</>;
+  const on = useSwitch('chatGo'), lift = useSwitch('lift'), shop = useSwitch('shop'), visit = useSwitch('shopBookings'), food = useSwitch('shopFoodFind'), parcel = useSwitch('shopParcels'), nav = useNavigation<any>(); if (!on) return null;
+  return <>{goes({ lift, shop, visit, food, parcel }, people, one).map(g => <CChip key={g.key} icon={ICON[g.key]} label={WORDS(g.key)} onPress={() => { close(); nav.navigate(g.to, g.params); }} />)}</>;
 }
 
 /** Under a place or a way somebody sent: a lift there. */

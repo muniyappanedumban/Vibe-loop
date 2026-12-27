@@ -6578,7 +6578,7 @@
   "rideKinds": {"name": "Lift: kinds of vehicle", "line": "The team keeps the list of vehicle kinds, by name and seats, each with its own prices if wanted."},
   "rideNewTime": {"name": "Lift: another time", "line": "For a planned ride either side can ask for another time. It changes only when the other side says yes."},
   "rideRounds": {"name": "Lift: ask again in rounds", "line": "A planned request asks drivers again in rounds. After the last round the team looks for one."},
-  "chatGo": {"name": "Chat: lift, visit, parcel", "line": "From a chat people begin a lift, a table or visit, or a parcel. A place somebody sent becomes the goal of a lift."},
+  "chatGo": {"name": "Chat: lift, visit, food, parcel", "line": "From a chat people begin a lift, a table, food or a parcel. A place somebody sent becomes the goal of a lift."},
   "driverTown": {"name": "Driver: my town and fares", "line": "A driver sees what is open around their PIN code and how a fare is made."},
   "driverCash": {"name": "Driver: no cash jobs", "line": "A driver can say no to jobs where cash is taken."},
   "driverKeep": {"name": "Driver: weak network", "line": "A step that couldn't be sent waits on the open page and is sent again by itself."},

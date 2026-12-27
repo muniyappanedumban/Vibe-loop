@@ -29782,5 +29782,6 @@
   "app.shop.store.o_on_fee": "On the booking fee",
   "app.shop.store.o_for": "What is it for?",
   "app.shop.store.o_for_shop": "What people buy",
-  "app.shop.store.o_for_table": "The booking fee"
+  "app.shop.store.o_for_table": "The booking fee",
+  "app.chat.ChatGo.food": "Find food near by"
 }
