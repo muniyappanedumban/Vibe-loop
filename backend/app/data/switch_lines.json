@@ -6625,5 +6625,6 @@
   "shopOfferMore": {
     "name": "Offers in steps, free pieces",
     "line": "A store's offer can give more from a higher order value, or a piece free: buy 2, get 1."
-  }
+  },
+  "webOfflineShell": {"name": "Web app opens offline", "line": "The web app opens without a network and shows its own pages; what needs the server waits with a plain line."}
 }
