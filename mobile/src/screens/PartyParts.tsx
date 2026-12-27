@@ -67,13 +67,15 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
   const host = !!me && state.host === me; const [code, setCode] = useState(''); const [wait, setWait] = useState<any[]>([]); const [phone, setPhone] = useState(''); const [asked, setAsked] = useState<string[]>([]); const [who, setWho] = useState<string | null>(null); const [ask, setAsk] = useState<'block' | 'report' | null>(null);
   const friends = useChat(x => x.friends) as any[]; const here = new Set(people.map(p => p.id));
   const bad = (e: any) => show(e.message, 'err');
+  // One press at a time: a second tap while the server answers sends no second invite, removal or mute (owner's grade check, 27 Dec).
+  const [busy, setBusy] = useState(false); const once = <T,>(f: () => Promise<T>): Promise<T | void> => { if (busy) return Promise.resolve(); setBusy(true); return f().finally(() => setBusy(false)); };
   const load = () => { if (join && host) call<any>('GET', `/conv/${convId}/party/waiting`).then(r => setWait(r.waiting ?? [])).catch(bad); };
   useEffect(() => { const off = onEvent('party.waiting', e => { if (e.convId === convId) load(); }); return () => { off(); }; }, [convId, host]);
   useEffect(() => { load(); if (join && host) call<any>('POST', `/conv/${convId}/party/code`).then(r => setCode(r.code)).catch(bad); }, [convId, host]);
-  const send = (path: string, body: object) => call('POST', `/conv/${convId}/party/${path}`, body).catch(bad);
+  const send = (path: string, body: object) => once(() => call('POST', `/conv/${convId}/party/${path}`, body).catch(bad));
   const sent = $t('app.screens.Chains.invite_sent', 'Invite sent. If this number is on LoopVib and allows invites, they will see it.');
-  const number = () => call('POST', `/conv/${convId}/party/invite`, { phone: storedPhone(phone) }).then(() => { setPhone(''); show(sent); }).catch(bad);
-  const friend = (id: string) => call('POST', `/conv/${convId}/party/invite`, { userId: id }).then(() => { setAsked(a => [...a, id]); show($t(K + 'asked', 'Invite sent. They choose whether to join.')); }).catch(bad);
+  const number = () => once(() => call('POST', `/conv/${convId}/party/invite`, { phone: storedPhone(phone) }).then(() => { setPhone(''); show(sent); }).catch(bad));
+  const friend = (id: string) => once(() => call('POST', `/conv/${convId}/party/invite`, { userId: id }).then(() => { setAsked(a => [...a, id]); show($t(K + 'asked', 'Invite sent. They choose whether to join.')); }).catch(bad));
   const out = (p: PartyPerson) => (host && p.guest ? send('remove', { userId: p.id }) : Promise.resolve());
   const blockOne = (p: PartyPerson) => block(p.id, true).then(() => { show($t(K + 'blocked', 'Blocked')); setWho(null); setAsk(null); return out(p); }).catch(bad);
   const report = (p: PartyPerson, reason: string) => sendReport(call, p.id, reason, s => { if (s === 'sent') { show($t(K + 'reported', 'Reported. A person on our team looks at it.')); setWho(null); setAsk(null); } }, w => show(w, 'err'));
@@ -87,15 +89,15 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
         <View style={{ flex: 1, gap: S.xs }}><Text style={T.small}>{$t('app.screens.Chains.party_code', 'Party code')}</Text><Text selectable style={[T.h3, { letterSpacing: 3, fontSize: vfs(22) }]}>{code}</Text>
           <Btn small kind="ghost" icon="send" title={$t('app.screens.Chains.share_party', 'Share')} onPress={() => { Share.share({ message: $t('app.screens.Chains.share_text', 'Watch with me on LoopVib. Party code: {code}').replace('{code}', code) + '\n' + linkOf(code) }).catch(() => {}); }} /></View></View> : null}
       {wait.map(w => <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.xs }}><Text style={[T.body, { flex: 1 }]}>{w.name}</Text>
-        <Btn small title={$t('app.screens.Chains.let_in', 'Let in')} onPress={() => send('admit', { userId: w.id, yes: true }).then(load)} /><Btn small kind="ghost" title={$t('app.screens.Chains.no', 'No')} onPress={() => send('admit', { userId: w.id, yes: false }).then(load)} /></View>)}</Card> : null}
+        <Btn small disabled={busy} title={$t('app.screens.Chains.let_in', 'Let in')} onPress={() => send('admit', { userId: w.id, yes: true }).then(load)} /><Btn small kind="ghost" disabled={busy} title={$t('app.screens.Chains.no', 'No')} onPress={() => send('admit', { userId: w.id, yes: false }).then(load)} /></View>)}</Card> : null}
     <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'people', 'People')}</Text>
       {people.map(p => <View key={p.id} style={{ marginTop: S.sm }}>
         <Pressable accessibilityRole="button" disabled={p.id === me} onPress={() => { setWho(who === p.id ? null : p.id); setAsk(null); }} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44 }}>
           <Avatar name={p.name} hue={p.hue} uri={p.avatar} size={36} /><View style={{ flex: 1 }}><Text style={T.body}>{p.id === me ? $t(K + 'you', 'You') : p.name}</Text>
             {p.host || p.muted ? <Text style={T.small}>{[p.host && $t(K + 'host', 'Host'), p.muted && $t(K + 'muted', 'Muted')].filter(Boolean).join(', ')}</Text> : null}</View></Pressable>
         {who === p.id ? <View style={[wrap, { marginTop: S.xs }]}>
-          {!ask ? <>{host ? <Btn small kind="ghost" title={p.muted ? $t(K + 'unmute', 'Unmute') : $t(K + 'mute', 'Mute')} onPress={() => send('mute', { userId: p.id, yes: !p.muted })} /> : null}
-            {host && p.guest ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => send('remove', { userId: p.id })} /> : null}
+          {!ask ? <>{host ? <Btn small kind="ghost" disabled={busy} title={p.muted ? $t(K + 'unmute', 'Unmute') : $t(K + 'mute', 'Mute')} onPress={() => send('mute', { userId: p.id, yes: !p.muted })} /> : null}
+            {host && p.guest ? <Btn small kind="ghost" disabled={busy} title={$t(K + 'remove', 'Remove')} onPress={() => send('remove', { userId: p.id })} /> : null}
             <Btn small kind="ghost" title={$t(K + 'block', 'Block')} onPress={() => setAsk('block')} /><Btn small kind="ghost" title={$t(K + 'report', 'Report')} onPress={() => setAsk('report')} /></>
             : ask === 'block' ? <><Text style={[T.small, { width: '100%' }]}>{$t(K + 'block_ask', 'They can no longer invite, message or call you. They are not told.')}</Text>
               <Btn small kind="danger" title={$t(K + 'block', 'Block')} onPress={() => blockOne(p)} /><Btn small kind="ghost" title={$t(K + 'both', 'Block and report')} onPress={() => both(p)} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setAsk(null)} /></>
@@ -109,9 +111,9 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
         <Text style={T.small}>{$t(K + 'mute_note', 'Muted people can watch, but not react or write here.')}</Text></View> : null}</Card>
     {invite ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'invite', 'Invite')}</Text>
       {(friends ?? []).filter(f => !here.has(f.id)).slice(0, 20).map(f => <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.sm }}><Avatar name={f.name} hue={f.hue} uri={f.avatar} size={32} /><Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{f.name}</Text>
-        <Btn small kind="ghost" disabled={asked.includes(f.id)} title={asked.includes(f.id) ? $t(K + 'sent', 'Sent') : $t(K + 'invite', 'Invite')} onPress={() => friend(f.id)} /></View>)}
+        <Btn small kind="ghost" disabled={busy || asked.includes(f.id)} title={asked.includes(f.id) ? $t(K + 'sent', 'Sent') : $t(K + 'invite', 'Invite')} onPress={() => friend(f.id)} /></View>)}
       <View style={{ marginTop: S.sm }}><PhoneField label={$t('app.screens.Chains.invite_number', 'Invite by mobile number')} value={phone} onChange={setPhone} />
-        <Btn small title={$t('app.screens.Chains.send_invite', 'Send invite')} disabled={phone.replace(/\D/g, '').length < 10} onPress={number} style={{ marginTop: S.xs }} /></View></Card> : null}
+        <Btn small title={$t('app.screens.Chains.send_invite', 'Send invite')} disabled={busy || phone.replace(/\D/g, '').length < 10} onPress={number} style={{ marginTop: S.xs }} /></View></Card> : null}
   </>;
 }
 

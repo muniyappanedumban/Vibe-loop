@@ -71,7 +71,7 @@ const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.ha
 async function finishLogin(r: any) {
   forgetTicket();   // signed in: the sign-up ticket has done its job
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await require('./appPin').signedInAgain(r.user.id); await bootstrap(); void renewPhoneKey(); return r.user;
+  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await require('./appPin').signedInAgain(r.user.id); await require('./signSkip').signedInAgain(require('./keptPlain').kept, r.user.id); await bootstrap(); void renewPhoneKey(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
