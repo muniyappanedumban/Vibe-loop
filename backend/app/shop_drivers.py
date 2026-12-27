@@ -326,7 +326,7 @@ def take(jid: str, u: M.User = Depends(write_limit("shop_driver")), db: Session 
     if why := cannot(db, d, c): raise HTTPException(409, why)
     j = db.scalar(select(ShopJob).where(ShopJob.id == jid).with_for_update().execution_options(populate_existing=True))
     if j and j.driver_id == u.id and j.state in LIVE: return job_view(j, True, None, d.vehicle)      # the same tap again
-    if not j or j.state != "open" or u.id in (j.buyer_id, j.sender_id) or (d.store_id != j.store_id if d.store_id or j.own_only else False) or j.work not in d.allowed or not carries(d.vehicle, j.vehicle) or apart(db, [u.id], [j.buyer_id, j.sender_id]):
+    if not j or j.state != "open" or u.id in (j.buyer_id, j.sender_id) or (d.store_id != j.store_id if d.store_id or j.own_only else False) or j.work not in d.allowed or not carries(d.vehicle, j.vehicle) or apart(db, [u.id], [j.buyer_id, j.sender_id]) or not all(f(db, d, j) for f in FITS):
         raise HTTPException(409, "Somebody else has this one")
     if on_ride(db, [u.id]): raise HTTPException(409, "You have a ride now. Finish it first")
     if db.scalar(select(func.count()).select_from(ShopJob).where(ShopJob.driver_id == u.id, ShopJob.state.in_(LIVE))) + sum(x["state"] in OURS for x in other_apps(db, u)) >= c["atOnce"]: raise HTTPException(409, f"You can bring {c['atOnce']} at once")

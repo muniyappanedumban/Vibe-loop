@@ -2048,6 +2048,7 @@ from . import city_jobs as _city_jobs; app.include_router(_city_jobs.router)  # 
 from . import city_rides as _city_rides; app.include_router(_city_rides.router)  # planned rides: new time, rounds, weekly hours, limits (vibeloop15, OFF)
 from . import city_fare as _city_fare  # noqa: F401  # a ride's price in parts, waiting, kinds of vehicle (vibeloop15, OFF; desks only)
 from . import city_zone as _city_zone; app.include_router(_city_zone.router)  # zones that decide, closed days, one place checked (vibeloop15, OFF)
+from . import city_driver as _city_driver; app.include_router(_city_driver.router)  # pages for drivers: my town and fares, no cash jobs (vibeloop15, OFF)
 from . import lift_rides as _lift_rides; app.include_router(_lift_rides.router)  # busy hours, hour packages, stops, book for someone (vibeloop6, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
 from . import lift_times as _lift_times  # noqa: F401  when the driver comes, the start and the arrival, and which codes are asked (liftTimes OFF)
