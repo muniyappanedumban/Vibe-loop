@@ -1,6 +1,6 @@
 """Owner audit 20 Dec gaps (vl5): weighed lines, best-before, cake days, the fee rule desk."""
 from sqlalchemy import select
-from app import models_shop as S, shop_base as B
+from app import models as M, models_shop as S, shop_base as B
 from app.config_resolver import BASE
 from app.db import SessionLocal
 import pytest
@@ -24,7 +24,21 @@ def test_weighed_line_gives_back_the_difference(shop, monkeypatch):
     assert x.c.post(url, headers=x.buyer, json={"grams": 1500}).status_code == 404
     r = ok(x.c.post(url, headers=x.seller, json={"grams": 1500})); assert r["ordered"] == 2000 and r["back"] == 2500
     assert x.c.post(url, headers=x.seller, json={"grams": 1500}).status_code == 409
-    rc = ok(x.c.get(f"/admin/shop/stores/{x.sid}/reconcile", headers=x.admin)); assert rc["rows"][0]["cutBack"] == 2500
+    rc = ok(x.c.get(f"/admin/shop/stores/{x.sid}/reconcile", headers=x.admin)); assert rc["rows"][0]["cutBack"] == 2500 and "lookAt" not in rc
+
+def test_old_orders_whose_settlement_misses_what_went_back_are_counted(shop, monkeypatch):
+    """Read only: the number is there for an order from before 27 Dec, and not for one of today."""
+    from app import shop_pay as SP
+    monkeypatch.setitem(BASE["features"], "shopWeighed", True); x = shop
+    with SessionLocal() as db: db.get(S.ShopItem, x.rice).grams = 1000; db.commit()
+    ok(put(x, x.rice, 2)); p = buy(x)["parts"][0]["id"]
+    with SessionLocal() as db: lid = db.scalar(select(S.ShopOrderLine.id).where(S.ShopOrderLine.part_id == p))
+    ok(x.c.post(f"/shop/stores/{x.sid}/parts/{p}/lines/{lid}/weighed", headers=x.seller, json={"grams": 1500})); see = lambda: ok(x.c.get(f"/admin/shop/stores/{x.sid}/reconcile", headers=x.admin)).get("lookAt")      # noqa: E731
+    with SessionLocal() as db: db.get(S.ShopOrderPart, p).state = "delivered"; db.commit()
+    assert see() is None
+    with SessionLocal() as db: db.delete(db.get(M.KV, (SP.BACK, p))); db.commit()      # as such an order was kept before
+    assert see() == 1
+    with SessionLocal() as db: assert db.get(M.KV, (SP.BACK, p)) is None
 
 
 def test_best_before_and_short_sign(shop):
