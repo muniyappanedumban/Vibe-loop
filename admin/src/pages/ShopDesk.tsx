@@ -11,6 +11,7 @@ import { WhoForm } from './NewParts';
 import { everyId } from '../bulkPick';
 import { deskOf } from '../exact';
 import LiftAsk from './LiftAsk';
+import { OrderTry } from './OrderTry';
 import { ShopReports } from './ShopReports';
 import { LiftAreas, LiftRides } from './ListDesks';
 import { Quiet } from '../TurnOn';
@@ -196,7 +197,7 @@ export function ShopDesk() {
       {desk?.key.startsWith('lift') ? <><LiftAsk /><LiftRides /><LiftAreas /></> : null}
       {t.key === 'today' ? <Hubs /> : null}
       {t.key === 'today' ? <RajiHelpers quiet /> : null}
-      {t.key === 'today' ? <ParcelRules /> : null}{t.key === 'today' ? <RuleDesk /> : null}
+      {t.key === 'today' ? <ParcelRules /> : null}{t.key === 'today' ? <RuleDesk /> : null}{t.key === 'today' ? <OrderTry /> : null}
       {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key + (deskOf(hash)?.[1] ?? '')} desk={desk} /> : null}
     </div>; }}</KIT.Gate>;
 }

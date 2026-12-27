@@ -169,6 +169,8 @@ def put_staff(sid: str, uid: str, b: RoleIn, u: M.User = Depends(WRITE), db: Ses
     if r: r.role = b.role
     else:
         if db.scalar(select(func.count()).select_from(S.ShopStaff).where(S.ShopStaff.store_id == sid)) >= 50: raise HTTPException(409, "At most 50 people")
+        from .shop_plan_limits import take
+        if not take(db, s, "staff"): raise HTTPException(409, "Your plan has no more places for people in the store")
         db.add(S.ShopStaff(store_id=sid, user_id=uid, role=b.role)); B.tell(db, uid, "You work in a store now", s.name, "ShopStoreHome", sid)
     audit(db, u.handle, "shop.staff", f"{sid} {uid} {b.role}"); db.commit(); return {"ok": True}
 @router.delete("/shop/stores/{sid}/staff/{uid}")

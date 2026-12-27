@@ -180,5 +180,8 @@ def offers(db: Session, what: str = "shop") -> list[dict]:
     for o in rows:
         room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what != "lift" else len(_lift_rows(db, [o.id]))
         sc = {**((o.rule or {}).get("scope") or {}), **({"store": o.store_id} if o.store_id else {})}
+        if o.rule.get("storeBps"):      # shared: only at the stores that said yes to their part
+            sc["store"] = [i for i in sc.get("store") or [] if ((o.rule.get("said") or {}).get(i) or [False])[0]]
+            if not sc["store"]: continue
         out.append({**o.rule, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "room": room, "left": 0 if room == 0 else None if o.most_uses is None else o.most_uses - used, "by": "store" if o.store_id else "loopvib"})
     return out

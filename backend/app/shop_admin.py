@@ -130,6 +130,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopHoods": ("Products on community boards", "Stores show products on a community's board. That community's admins decide.", "Extras"),
     "shopFeatured": ("Shop ads", "A store pays to be shown first. Marked Sponsored.", "Extras"),
     "shopWallet": ("Wallets", "Stores and delivery people keep money for LoopVib's plans and fees only.", "Money"),
+    "shopPlanLimits": ("Limits of a plan", "How many orders, bookings and people in the store a plan carries. Empty in the plan: no limit.", "Money"),
     "shopCash": ("Cash on delivery", "The buyer pays at the door.", "Money"),
     "shopUpi": ("UPI", "Needs a payment company.", "Money"),
     "shopCards": ("Cards and bank", "Needs a payment company.", "Money"),
