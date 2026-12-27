@@ -28,6 +28,10 @@ export async function signInWeb(pg, base, api, { who = process.env.SIGN_IN_AS ||
     if (calm < 8) throw new Error('the tab bar did not come');
   } catch (e) { throw new Error(`Sign-in: ${e.message.split('\n')[0]}. The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)}`); }
 }
+/** Signs this browser out again: a person has room for a few devices only, and with none left the app rightly sends no sealed message. Never fails a run. */
+export const signOutWeb = (pg, api) => pg.evaluate(async a => {
+  for (const k of Object.keys(sessionStorage).filter(x => x.startsWith('vibeloop.token.'))) await fetch(`${a}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${sessionStorage.getItem(k)}`, 'Content-Type': 'application/json' }, body: '{}' });
+}, api).catch(() => {});
 /** The phone the page is looked at on: WIDTH=320 for the narrowest one, TEXT=xl for the app's own largest text (the same choice as in Settings). */
 export const phone = { width: Number(process.env.WIDTH || 390), height: 844 };
 export async function wearText(ctx, text = process.env.TEXT) {
@@ -45,7 +49,7 @@ export const pastTheEdge = pg => pg.evaluate(() => {
   return [...new Set(seen)].slice(0, 8);
 });
 /** Pages a link must not open (web-target.mjs), reached the way a person does: the page to start on, then what is pressed. A name here is used only when SCREENS asks for it. */
-export const BY_TAPPING = { ChatRoom: ['Chats', /^Aanya Rao/], ShopCart: ['ShopHome', /cart/i], ShopOrders: ['ShopHome', /^My orders/], CityMap: ['Me', /^(VibeMap|Map|City view)/] };
+export const BY_TAPPING = { ChatRoom: ['Chats', /^Aanya Rao/], ShopCart: ['ShopHome', /cart/i], ShopOrders: ['ShopHome', /^My orders/], CityMap: ['Me', /^Content/, /^City view/] };
 export const tappedPages = only => Object.keys(BY_TAPPING).filter(n => only?.has(n)).map(name => ({ name, query: '', taps: BY_TAPPING[name] }));
 /** Goes to the page; `ready` is called just before the last press, for scripts that make the server slow or broken from there on. */
 export async function goByTapping(pg, base, [from, ...names], ready) {

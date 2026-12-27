@@ -39,5 +39,5 @@ export function useTagline(place: string): string | null {
 /** One quiet line; draws nothing while off. */
 export function Tagline({ place, style }: { place: string; style?: StyleProp<TextStyle> }) {
   const line = useTagline(place); if (!line) return null;
-  return <Text accessibilityRole="text" style={[T.small, { opacity: 0.75 }, style]} numberOfLines={2}>{line}</Text>;
+  return <Text accessibilityRole="text" style={[T.small, style]} numberOfLines={2}>{line}</Text>;
 }

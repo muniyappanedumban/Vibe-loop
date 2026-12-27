@@ -148,7 +148,7 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
   const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1, ...(Platform.OS === 'web' ? ({ backdropFilter: `blur(${sky.glass.blur}px)`, WebkitBackdropFilter: `blur(${sky.glass.blur}px)` } as any) : null) } : null;   // R190 glass: a frosted card
   const shape = sky ? { ...(dark ? null : { backgroundColor: sky.c.surface, borderColor: sky.c.line }), borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild: the preview's card (solid modes; glass frosts over it)
   const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, shape, frost, style];   // R108: the design's card shape
-  return onPress ? <PressScale {...(holds || tapsInside(children) ? HOLDS : null)} onPress={oneTap(onPress)} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
+  return onPress ? <PressScale {...(holds || tapsInside(children) ? HOLDS : { accessibilityRole: 'button' as const })} onPress={oneTap(onPress)} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
 /** The design's own buttons and chips (the eleven); null = as before. */
