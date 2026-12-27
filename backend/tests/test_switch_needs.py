@@ -22,6 +22,28 @@ DOORS = {
     "shopLiveMap": "/shop/live?lat=11.6&lng=78.1", "siteCheck": "/business/sites", "sitesBio": "/me/sites"}
 
 
+SAVE = {
+    "adCreditGift": ("POST", "/business/ads/gifts", {"to": "nobody", "amount": 100}), "adHealth": ("GET", "/business/campaigns/none/health", None),
+    "autoEdits": ("GET", "/posts/none/suggest", None),
+    "creatorRooms": ("POST", "/me/team/room", {}), "footfallAds": ("GET", "/business/campaigns/none/footfall", None),
+    "groupStage": ("PUT", "/calls/group/none/stage", {}),
+    "loopvibBusiness": ("PUT", "/business/me", {"on": True}), "maskedContact": ("POST", "/lead-forms/none/responses/none/reveal", None),
+    "rajiGifts": ("POST", "/rji/life/gifts", {"likes": ["tea"], "budget": 5000}),
+    "rajiScript": ("POST", "/raji/script", {"topic": "A morning at the tea stall"}), "shopHoods": ("PUT", "/towns/none/board/shop", {})}
+# Doors where a second switch is only one way among others: the switch does work without it.
+OTHER_WAY = {
+    ("POST", "/ads/taglines/ideas"): "the lines are there without RAJI", ("PUT", "/me/avatar/pictures"): "the drawn people work without an own avatar",
+    ("POST", "/media/doodle-sticker"): "clean shapes work without stickers",
+    ("POST", "/me/festivals/sticker"): "the festival looks work without stickers",
+    ("GET", "/business/studio-creatives"): "the studio copy works without the Ads Manager", ("POST", "/admin/lift/raji"): "staff only; the person's side works without RAJI",
+    ("POST", "/conv/{cid}/party/quiz"): "joining a party works without the quiz", ("POST", "/rji/studio/plan-edit"): "the list of tools works without the plan",
+    ("GET", "/business/invoices/{iid}/pdf"): "bills as files also serve buyers", ("GET", "/business/billing/statement"): "the same", ("GET", "/business/billing/receipts/{oid}/pdf"): "the same",
+    ("GET", "/ent/rji"): "entRji is asked in words the reader can't follow; it names all three", ("POST", "/ent/rji/ask"): "the same",
+    ("GET", "/business/plan-tiers"): "the plans have pages of their own", ("GET", "/raji/party/{cid}/suggest"): "the host's tools work without RAJI",
+    ("GET", "/admin/finance/invoices.zip"): "each bill has its own file", ("GET", "/shop/compare/raji"): "comparing works without RAJI",
+    ("GET", "/shop/products/{pid}/raji"): "reviews work without RAJI"}
+
+
 def under(k: str) -> set[str]:
     out, more = {k}, [k]
     while more:
@@ -86,3 +108,20 @@ def test_an_add_on_that_a_part_needs_comes_on_in_its_own_place(client, admin, on
         with SessionLocal() as db:
             db.delete(db.get(M.KV, ("config", "base"))) if old is None else db.merge(M.KV(ns="config", key="base", value=old)); db.commit()
         cache.clear()
+
+
+@pytest.mark.parametrize("key", sorted(SAVE))
+def test_a_door_that_saves_opens_too(client, riya, only, key):      # 503: open, but no writer runs in a test
+    only(under(key)); how, path, body = SAVE[key]; x = client.request(how, path, headers=riya, json=body); said = x.text.lower()
+    assert x.status_code not in (405, 422) and (x.status_code < 500 or x.status_code == 503) and not any(w in said for w in ("available", "switched off", "turned off")), (x.status_code, x.text[:200])
+
+
+def test_every_door_has_a_switch_that_names_the_others():
+    """Read from the code: of the switches a door asks, one must need all the others, so that turning that one on opens it, or say "also needs" on the admin page."""
+    from tests.door_reader import doors
+    seen, bad = 0, []
+    for how, path, ask in doors():
+        off = {k for k in ask if F.get(k) is not True}; seen += bool(ask)
+        if len(off) > 1 and (how, path) not in OTHER_WAY and not any(off <= under(k) for k in off) and not any("also need" in FC.about(k)["purpose"] for k in off): bad.append((how, path, sorted(off)))
+    assert seen > 2000, "the reader no longer finds the switches"
+    assert bad == [], "every page closed without it: name it in app/switch_needs.py; only this one: write 'also needs' in the switch's line"

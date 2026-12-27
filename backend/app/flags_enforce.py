@@ -40,7 +40,7 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle
     # R67 part 4: the Ads Manager master (OFF by default). Its billing records stay open: invoices and reading the account (wallet balance,
     # history), so switching it off never hides what someone was charged.
-    (None, r"^/business/(?!invoices(/[^/]+)?$)(?!account$).+$", "adsManager"),
+    (None, r"^/business/(?!invoices(/[^/]+)?$)(?!account$)(?!(home|me)$).+$", "adsManager"),      # home and me: the list of all business tools, under its own switch (loopvibBusiness)
     ({"POST", "PUT", "PATCH", "DELETE"}, r"^/business/account$", "adsManager"),
     # Parts of the Ads Manager that only the website hid. A running test can always be ended, and its results and the monthly report stay open.
     (None, r"^/business/measure(/keys)?$", "adworks.measure"),
