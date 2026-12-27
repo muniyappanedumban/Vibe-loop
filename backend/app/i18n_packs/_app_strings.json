@@ -30356,5 +30356,12 @@
   "app.screens.CityMap.f_save": "Save this filter",
   "app.screens.CityMap.f_saved": "Filter saved on this phone",
   "app.screens.CityMap.group_pins": "places here, tap to look closer",
-  "app.screens.CityMap.open_settings": "Open phone settings for location"
+  "app.screens.CityMap.open_settings": "Open phone settings for location",
+  "app.components.engines.Me3d.no_net": "The page did not open. Check your connection.",
+  "app.components.engines.Me3d.picture": "Your 3D person. Drag to turn.",
+  "app.components.engines.Me3d.why": "Pick a person, a move and a mood. Type words and the mouth follows. Nothing of you leaves the phone.",
+  "app.components.engines.Me3d.again": "Try again",
+  "app.components.engines.Me3d.hide": "Take this out of my list",
+  "app.screens.Engines.me3d": "My 3D person",
+  "app.screens.Engines.me3d_sub": "One of our 36 people: a move, a mood, your words, their clothes"
 }

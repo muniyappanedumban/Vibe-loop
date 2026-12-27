@@ -6459,6 +6459,7 @@
   "shareSms": {"name": "Share to SMS", "line": "SMS is in the Share list. The person sees the message and sends it there."},
   "shareMail": {"name": "Share to e-mail", "line": "E-mail is in the Share list. The person sees the message and sends it there."},
   "shareOther": {"name": "Share to all other apps of the phone", "line": "All other apps of the phone is in the Share list. The person sees the message and sends it there."},
+  "me3d": {"name": "My 3D person", "line": "A page with our 36 invented 3D people: pick one, a move, a mood, words, clothes or a festival dress. Nothing of the person leaves the phone."},
   "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
   "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
   "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."},
