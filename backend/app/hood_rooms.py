@@ -49,11 +49,12 @@ def clear(rooms: list[str], tid: str, uid: str | None = None):
             if uid and member(db, tid, uid): return      # back already
             cfg = get_config(db, "livekit")
             for v in db.scalars(select(M.LiveEvent).where(M.LiveEvent.id.in_(rooms), M.LiveEvent.status == "live")).all():
-                if uid in (None, v.author_id): L._finish(db, v, "ended"); close.append(v.room)
-                else: out.append(v.room)
+                where = L.media_url(db, cfg, v.room) if cfg else None      # the room's own media server, whichever host this is
+                if uid in (None, v.author_id): L._finish(db, v, "ended"); close.append((v.room, where)); L.forget_media(db, v.room)
+                else: out.append((v.room, where))
             db.commit()
-        for r in close if cfg else []: L.close_room(cfg, r)      # no database connection is held while the media server answers
-        for r in out if cfg else []: L.remove_participant(cfg, r, uid)
+        for r, where in close if cfg else []: L.close_room(L.at(cfg, where), r)      # no database connection is held while the media server answers
+        for r, where in out if cfg else []: L.remove_participant(L.at(cfg, where), r, uid)
     except Exception: log.exception("still in a Hood's room: person %s, Hood %s", uid or "everybody", tid)
 
 def _later(session, tid: str, uid: str | None = None):
