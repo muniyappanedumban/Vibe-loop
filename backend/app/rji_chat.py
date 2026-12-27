@@ -209,8 +209,9 @@ def export_of(db: Session, u: M.User) -> dict:
 
 def _help(db: Session, u: M.User, text: str, lang: str) -> tuple[str, list]:
     try:
-        from .help_center import search
-        found = search(q=text[:80] if len(text) >= 2 else text + " ", module="glow", platform=None, mode=None, lang=lang[:2], state=u.state or None, district=None, appVersion=None, db=db)["items"][:3]
+        from .help_center import _articles, _ctx, ranked, record_miss
+        found = ranked(_articles(db, _ctx("glow", None, None, lang[:2], u.state or None, None, None)), text, share=.6)[:3]      # a page that has most of the question, or none: three pages about something else are no answer
+        if not found: record_miss(db, text[:80])
     except Exception: found = []
     if not found: return raji_said.say("nohelp", lang), [{"label": raji_said.say("person", lang), "route": "ContactSupport"}]
     return raji_said.say("helps", lang), [{"label": x["title"][:40], "route": f"HelpArticle:{x['slug']}"} for x in found]
@@ -302,6 +303,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         parts.append("I remember: " + " · ".join(x["text"] for x in items[-10:]) if items else "I have nothing in memory for you yet. Say “remember …” to add something.")
     elif (total := raji_basics.sums(_flat(text))):      # worked out exactly, never by a model
         reply["intent"] = "sum"; parts.append(total)
+    elif (known := raji_basics.how_to(_flat(text))):      # how to post, sign out, change the profile: the app's own steps, not a model's guess
+        reply["intent"] = "about"; parts.append(known["say"]); reply["actions"].append({"label": "Open it", "route": known["open"]})
     elif raji_trust.on(db, u, "rajiSources") and (got := raji_trust.look(db, u, _flat(text), lang)):      # a page or a rule answers it: that is better than a model's words
         reply["intent"], reply["sources"], reply["agree"] = "sources", got["sources"], got["agree"]; parts.append(got["say"])
     elif (mind := None if had_secret else raji_topics.topic_answer(db, u, text, topic, lang)) and mind["kind"] == "plan":      # no rule knew it: the sorter does, and is sure

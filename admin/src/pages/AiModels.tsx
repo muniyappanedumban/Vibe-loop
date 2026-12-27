@@ -7,6 +7,8 @@ import { api } from '../api';
 type Version = { id: string; name: string; version: number; mode: string; status: string; metrics: { score?: number; elsewhere?: boolean; liveScore?: number; liveVersion?: number; p95ms?: number; n?: number }; trainedAt: number; trainedBy: string; parentVersion: number | null };
 type Got = { registered: { name: string; modes: string[]; floor: number }[]; versions: Version[]; waiting?: Record<string, { handle: string; at: number; reason: string }> };
 const SIDE: Record<string, string> = { hush: 'Hush', glow: 'Glow', both: 'Hush and Glow' };
+/** The server's short name in words. */
+const said = (k: string) => k === 'raji_topic' ? 'RAJI finds the topic' : (k[0].toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 export function AiModels() {
   const { Card, Pill } = KIT;
   const [d, setD] = useState<Got | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [reason, setReason] = useState('');
@@ -21,7 +23,7 @@ export function AiModels() {
     <label className="small">Reason (needed to put a version live or go back) <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
     {d.registered.map(r => { const own = d.versions.filter(v => v.name === r.name); return <section key={r.name}>
       {Object.entries(d.waiting ?? {}).filter(([k]) => k.startsWith(`${r.name}:`)).map(([k, w]) => <p key={k} role="status"><Pill tone="amber">waits for a second person</Pill> Version {k.split(':')[1]}: asked by {w.handle}, “{w.reason}”. Somebody else has to put it live.</p>)}
-      <h4>{r.name} <span className="muted small">lowest score allowed: {r.floor}</span></h4>
+      <h4>{said(r.name)} <span className="muted small">lowest score allowed: {r.floor}</span></h4>
       <div className="row">{r.modes.map(m => <button key={m} className="btn sm" disabled={busy} onClick={() => run(() => api(`/admin/ai/models/${r.name}/train`, { method: 'POST', body: { mode: m } }), 'A new version was trained. It is not live.')}>Train for {SIDE[m] ?? m}</button>)}</div>
       {own.length ? <table className="tbl"><thead><tr><th>Version</th><th>For</th><th>Score</th><th>Speed</th><th>State</th><th /></tr></thead><tbody>
         {own.map(v => <tr key={v.id}><td>{v.version}</td><td>{SIDE[v.mode] ?? v.mode}</td><td>{v.metrics.score ?? '–'}{v.metrics.elsewhere ? <small className="muted"><br />not measured here</small> : v.metrics.liveScore != null ? <small className="muted"><br />version {v.metrics.liveVersion}: {v.metrics.liveScore} on the same sentences</small> : null}</td><td>{v.metrics.p95ms != null ? `${v.metrics.p95ms} ms` : '–'}</td>

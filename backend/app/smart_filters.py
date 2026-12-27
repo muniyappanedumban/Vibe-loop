@@ -14,11 +14,14 @@ Privacy (owner + vibeloop1): no template carries a place or a time of its own. {
 Weather text is decorative unless sfWeatherInfo is on AND a real weather source is connected (no paid API is used)."""
 import copy, re, secrets, time
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
+from .layers import Sticker, check as check_layers
 from .perms import perm
+from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["smart-filters"])
@@ -242,3 +245,48 @@ def catalogue(mode: str = Query("glow", pattern="^(hush|glow)$"), lang: str | No
     elif lang in LANGS: items = sorted(items, key=lambda i: lang not in (i.get("text") or {}))   # the person's language first
     return {"types": sorted(on), "templates": items[:2000],
             "switches": {**sw, "weatherInfo": False}}   # real weather only once a weather source is connected; none is (no paid API)
+
+
+# ---------------------------------------------------------------- a person's own looks (features.sfCustomTemplates, 27 Dec): words and drawings they placed, kept under a name, only for them
+OWN, OWN_MAX = "sfown", 12      # one KV row per person
+
+
+class OwnLook(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=40); layers: list[Sticker] = Field(min_length=1, max_length=8)
+
+
+def _own_on(db: Session, u: M.User):
+    from .realtime import feature
+    if feature(db, u, "smartFilters") is not True or feature(db, u, "sfCustomTemplates") is not True or db.get(M.KV, (USERS, u.id)): raise HTTPException(403, "Own looks aren't available")
+
+
+def _own(db: Session, uid: str, lock: bool = False) -> list[dict]:
+    r = db.get(M.KV, (OWN, uid), with_for_update=lock, populate_existing=lock); return list((r.value.get("items") if r else None) or [])
+
+
+def _own_put(db: Session, uid: str, xs: list[dict]) -> dict:
+    db.merge(M.KV(ns=OWN, key=uid, value={"items": xs})); db.commit(); return {"items": xs, "max": OWN_MAX}
+
+
+@router.get("/smart-filters/mine")
+def own_looks(u: M.User = Depends(current_user), db: Session = Depends(get_db)): _own_on(db, u); return {"items": _own(db, u.id), "max": OWN_MAX}
+
+
+@router.post("/smart-filters/mine")
+def keep_look(b: OwnLook, u: M.User = Depends(write_limit("ownlook")), db: Session = Depends(get_db)):
+    """Only words, drawings and a theme: no place, no photo, no file, so an old look can't bring back where somebody was."""
+    _own_on(db, u); name = b.name.strip()
+    if not name: raise HTTPException(422, "Give the look a name")
+    if any(s.kind not in ("text", "art", "theme") or s.tag for s in b.layers): raise HTTPException(422, "A look keeps words, drawings and a theme, not places or pictures")
+    ls = check_layers(b.layers, True); db.get(M.User, u.id, with_for_update=True); xs = _own(db, u.id, True)
+    if any(x["name"].casefold() == name.casefold() for x in xs): raise HTTPException(409, "You have a look with this name")
+    if len(xs) >= OWN_MAX: raise HTTPException(409, f"You can keep up to {OWN_MAX} looks. Remove one first.")
+    return _own_put(db, u.id, [{"id": "ol_" + secrets.token_hex(5), "name": name, "layers": ls}, *xs])
+
+
+@router.delete("/smart-filters/mine/{lid}")
+def drop_look(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _own_on(db, u); db.get(M.User, u.id, with_for_update=True); xs = _own(db, u.id, True)
+    if not any(x["id"] == lid for x in xs): raise HTTPException(404, "That look is gone")
+    return _own_put(db, u.id, [x for x in xs if x["id"] != lid])

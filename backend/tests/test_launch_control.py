@@ -72,7 +72,7 @@ def test_what_the_builders_show_is_true_and_marks_nothing(client, admin):
     """Every named test file is there and names the switch; every switch is known; one switch stands in one file only."""
     import json, re
     from pathlib import Path
-    root = Path(__file__).parents[2]; have = {"server": {f.name: f for f in (root / "backend/tests").glob("test_*.py")}, "app": {f.name: f for d in ("mobile/test", "admin/test") for f in (root / d).rglob("*.test.ts*")}}
+    root = Path(__file__).parents[2]; have = {"server": {f.name: f for f in (root / "backend/tests").glob("test_*.py")}, "app": {f.name: f for d in ("web/test", "mobile/test", "admin/test") for f in (root / d).rglob("*.test.ts*")}}
     got = items(client, admin); bad, seen, words = [], {}, {}
     for f in sorted(L.BUILT.glob("*.json")):
         for k, v in json.loads(f.read_text()).items():

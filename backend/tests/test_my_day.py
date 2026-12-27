@@ -177,3 +177,13 @@ def test_no_route_takes_health_data():
     # the recipe card: one picture of a published recipe, sent only when the person taps Save PDF (the screen says so); nothing is kept
     assert set(MD.CardIn.model_fields) == {"png"}
     assert sorted(person) == ["/myday/recipes/{slug}/pdf", "/myday/subscribe", "/myday/trial", "/myday/use/{part}"]
+
+
+def test_every_part_needs_my_day_its_own_switch_and_what_it_stands_on(client, cfg, dated):
+    """Each My Day switch really opens and closes its own part, and closes nothing beside the parts that stand on it."""
+    riya = login(client, "riya@vibeloop.app"); shown = lambda: {p for p, v in client.get("/me/myday", headers=riya).json()["parts"].items() if v["on"]}
+    cfg(**ALL, rji=True); assert shown() == set(MD.PARTS)
+    for sw in {s for s, _ in MD.PARTS.values()}:
+        cfg(**{sw: False}); assert shown() == {p for p, (own, needs) in MD.PARTS.items() if sw not in (own, *needs)}, sw
+        cfg(**{sw: True})
+    cfg(myDay=False); assert client.get("/me/myday", headers=riya).status_code == 404

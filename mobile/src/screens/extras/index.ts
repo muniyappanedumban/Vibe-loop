@@ -616,7 +616,8 @@ import { DriverStars } from '../../shop/DriverStars';      // what people say ab
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
 import { ShopParcel, ShopParcelNew, ShopParcels } from '../../shop/ShopParcels';      // parcels (shop_parcels.py, OFF)
 import { ShopTrack } from '../../shop/ShopTrack';
-Object.assign(ADDON_SCREENS, { DriverCard, DriverStars, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
+import { DriverTown } from '../../shop/DriverTown';      // my town and fares (driverTown, OFF)
+Object.assign(ADDON_SCREENS, { DriverCard, DriverStars, DriverTown, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
 import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
 import { ShopAgreement, ShopAgreements } from '../shop/Agreements';      // agreements with stores, delivery people and partners (shop_agreements.py); reading and answering stay open while shopAgreements is off

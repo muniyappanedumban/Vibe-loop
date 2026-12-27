@@ -14,6 +14,7 @@ def post(client, h, **kw):
     r = client.post("/posts", headers=h, json={"kind": "thought", "text": "hi", **kw}); return r
 
 def test_all_off_by_default(client, riya):
+    assert {"profileLayout"} <= set(G.SWITCHES)
     for k in G.SWITCHES: assert G.BASE["features"][k] is False
     assert post(client, riya, text="x" * 2300).status_code == 422
     assert client.get("/me/preview", headers=riya).status_code == 404 and client.get("/users/me/layout", headers=riya).json() == {"layout": "grid"}

@@ -16,3 +16,5 @@ const session = (sdp?: string | null) => /^o=\S+ (\S+)/m.exec(sdp ?? '')?.[1];
 export const otherConnection = (had?: string | null, got?: string | null): boolean => { const a = session(had), b = session(got); return !!a && !!b && a !== b; };
 /** Not in the server's list: after a restart it lists only who came back. Whoever is still heard stays; whoever really left fails by itself. */
 export const notHeard = (listed: boolean, conn: string): boolean => !listed && conn !== 'connected';
+/** Starting a call in a group closes a dead older one there. Its "ended" can arrive before I know the number of my new call, and must not end it. */
+export const closesMine = (mine?: string | null, theirs?: string | null): boolean => !!mine && mine === theirs;

@@ -101,3 +101,7 @@ export const readDay = (x: string): number | undefined => { const m = /^(\d{4})-
 export const dayText = (ms: number | null): string => { if (!ms) return ''; const t = new Date(ms), p = (n: number) => String(n).padStart(2, '0'); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`; };
 /** shopQuickStock: sold out when every size that is on (or the product itself) is counted and none is free. Not counted = in stock. */
 export const soldOut = (i: { stock: number | null; variants: { active: boolean; stock: number | null }[] }): boolean => { const on = i.variants.filter(v => v.active); return on.length ? on.every(v => v.stock === 0) : i.stock === 0; };
+
+export const isHub = (s: MyStore) => s.settings.hub === true;
+/** The stores stock may go to from here: same owner, same main store, and one of the two is a hub. The server has the same rule. */
+export const hubsFor = (s: MyStore, all: MyStore[]): MyStore[] => all.filter(x => x.id !== s.id && (x.parentId ?? x.id) === (s.parentId ?? s.id) && (isHub(x) || isHub(s)));

@@ -11,6 +11,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from . import lift as F, makerchecker as MC, models as M, models_lift as L, shop_admin as SA
 from .geo_india import GeoDistrict, GeoState, ensure_seed
+from .kvutil import kv_lock
 from .models_shop_drivers import ShopDriver as SD
 from .security import audit
 
@@ -29,33 +30,40 @@ def _people(db: Session, ids) -> dict: ids = {i for i in ids if i}; return {u.id
 
 # ---------------------------------------------------------------- what runs now
 def _late(o: O, now: int) -> bool: return o.state in ("booked", "here") and now > o.begin_at + 15 * F.MIN or o.state == "riding" and now > o.end_at + 30 * F.MIN
+def _help(db: Session) -> list[str]:
+    """Lifts where the person said "not OK" (liftCheck) and nobody of the staff has answered yet."""
+    return list(db.scalars(select(M.KV.key).where(M.KV.ns == "lift_check", M.KV.value["open"].as_string() == "true").limit(500)))
 @SA.desk("lift-now", "Lifts and parcels", area="shop_help", group="Lift", busy=lambda db: True)
 def now_(db: Session, a: M.User, q: SA.Ask) -> dict:
-    off, now = _off(q), M.now_ms(); w = [x for x in (q.where.sql(O.state_code, O.district),) if x is not None] + ([O.state_code == q.state] if q.state else []) + ([O.district == q.district] if q.district else []); order = (O.begin_at, O.id)
+    off, now, sos = _off(q), M.now_ms(), _help(db); w = [x for x in (q.where.sql(O.state_code, O.district),) if x is not None] + ([O.state_code == q.state] if q.state else []) + ([O.district == q.district] if q.district else []); order = (O.begin_at, O.id)
     if q.q:      # one that somebody calls about: also a finished one
         w.append(or_(O.number.icontains(q.q, autoescape=True), O.person_id.in_(p := select(M.User.id).where(or_(M.User.name.icontains(q.q, autoescape=True), M.User.handle.icontains(q.q, autoescape=True)))), O.driver_id.in_(p))); order = (O.at.desc(), O.id)
-    elif q.tab == "bad": w.append(or_((O.state.in_(("booked", "here"))) & (O.begin_at < now - 15 * F.MIN), (O.state == "riding") & (O.end_at < now - 30 * F.MIN), O.tries > 2, (O.state == "not_there") & (O.state_at > now - 7 * DAY))); order = (O.begin_at.desc(), O.id)
+    elif q.tab == "bad": w.append(or_((O.state.in_(("booked", "here"))) & (O.begin_at < now - 15 * F.MIN), (O.state == "riding") & (O.end_at < now - 30 * F.MIN), O.tries > 2, O.id.in_(sos), (O.state == "not_there") & (O.state_at > now - 7 * DAY))); order = (O.begin_at.desc(), O.id)
     else: w.append(O.state.not_in(L.OVER))
     rows = list(db.scalars(select(O).where(*w).order_by(*order).offset(off).limit(q.limit + 1))); us = _people(db, [i for o in rows for i in (o.person_id, o.driver_id)])
     return {"tabs": [["", "Now"], ["bad", "Late or a problem"]], "head": ["Number", "Kind", "Person", "Driver", "Way", "Begins", "State"], "next": _page(rows, q, off), "note": "Search finds finished ones too. The door, the codes and the chat are never shown here.",
-            "rows": [{"id": o.id, "cells": [o.number, KIND.get(o.service, o.service), _name(us.get(o.person_id)), _name(us.get(o.driver_id)) if o.driver_id else "Nobody yet", f"{o.from_name} to {o.to_name}", {"at": o.begin_at}, STATE[o.state] + (", late" if _late(o, now) else "")]} for o in rows[:q.limit]]}
+            "rows": [{"id": o.id, "cells": [o.number, KIND.get(o.service, o.service), _name(us.get(o.person_id)), _name(us.get(o.driver_id)) if o.driver_id else "Nobody yet", f"{o.from_name} to {o.to_name}", {"at": o.begin_at}, STATE[o.state] + (", late" if _late(o, now) else "") + (", asked for help" if o.id in sos else "")]} for o in rows[:q.limit]]}
 
 @SA.one("lift-now")
 def now_one(db: Session, a: M.User, rid: str) -> dict | None:
     o = db.get(O, rid)
     if not o: return None
-    us = _people(db, (o.person_id, o.driver_id)); can = lambda to: "A" in F.MOVES.get((o.state, to), "")
-    return {"title": f"{o.number}, {KIND.get(o.service, o.service)}", "tags": [STATE[o.state], *(["Late"] if _late(o, M.now_ms()) else [])], "place": {"state": o.state_code, "district": o.district},
-            "facts": [["Person", "", _name(us.get(o.person_id))], ["Driver", "", _name(us.get(o.driver_id)) if o.driver_id else "Nobody yet"], ["Way", f"{o.km} km", f"{o.from_name} to {o.to_name}"], ["Begins", "", {"at": o.begin_at}], ["Seats", "", o.seats], ["Fare", "From the person to the driver, never through us", {"paise": o.price} if o.price is not None else "Not agreed yet"],
+    chk = db.get(M.KV, ("lift_check", o.id)); chk = (chk.value or {}) if chk else {}; us = _people(db, (o.person_id, o.driver_id)); can = lambda to: "A" in F.MOVES.get((o.state, to), "")
+    return {"title": f"{o.number}, {KIND.get(o.service, o.service)}", "tags": [STATE[o.state], *(["Late"] if _late(o, M.now_ms()) else []), *(["Asked for help"] if chk.get("open") else [])], "place": {"state": o.state_code, "district": o.district},
+            "facts": [*([["Said they aren't OK", "They were shown 112", {"at": chk["help"][-1]}]] if chk.get("help") else []), ["Person", "", _name(us.get(o.person_id))], ["Driver", "", _name(us.get(o.driver_id)) if o.driver_id else "Nobody yet"], ["Way", f"{o.km} km", f"{o.from_name} to {o.to_name}"], ["Begins", "", {"at": o.begin_at}], ["Seats", "", o.seats], ["Fare", "From the person to the driver, never through us", {"paise": o.price} if o.price is not None else "Not agreed yet"],
                       ["Our fee from the person", "", {"paise": o.fee} if o.fee is not None else "None"], ["Wrong codes", "", o.tries], *([["Why", "", o.why]] if o.why else [])],
             "table": {"head": ["When", "What", "Who"], "rows": [[{"at": s["at"]}, STATE.get(s["to"], s["to"]), WHO.get(s.get("who"), "")] for s in o.steps or []]},
-            "actions": [*([{"key": "codes", "name": "Let them try the code again"}] if o.tries and o.state in ("here", "riding") else []), *([{"key": "done", "name": "They have arrived"}] if can("done") else []), *([{"key": "cancelled", "name": "Cancel it, tell both", "danger": True}] if can("cancelled") else [])]}
+            "actions": [*([{"key": "helped", "name": "I have talked to them"}] if chk.get("open") else []), *([{"key": "codes", "name": "Let them try the code again"}] if o.tries and o.state in ("here", "riding") else []), *([{"key": "done", "name": "They have arrived"}] if can("done") else []), *([{"key": "cancelled", "name": "Cancel it, tell both", "danger": True}] if can("cancelled") else [])]}
 
 @SA.act("lift-now")
 def now_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
     o = F.locked(db, rid)
     if not o: raise HTTPException(404, "Not found")
     if a.id in (o.person_id, o.driver_id): raise HTTPException(403, "Somebody else must decide about your own lift")
+    if action == "helped":
+        r = kv_lock(db, "lift_check", o.id, {})
+        if not (r.value or {}).get("open"): raise HTTPException(409, "Somebody has done this already")
+        r.value = {**r.value, "open": False}; return {"said": "Done"}
     if action == "codes": o.tries = 0; return {"said": "They can try again"}
     F.move(db, o, action, "A", a.id, reason if action == "cancelled" else ""); return {"said": "Done. Both were told"}
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { asSeen, HOME_PARTS, inOrder, moved, siteProblem, type OwnQuestion } from '../src/siteParts.ts';
+import { asSeen, HOME_PARTS, inOrder, linkProblem, linksReady, moved, siteProblem, type OwnQuestion } from '../src/siteParts.ts';
 import { siteBuilt } from '../scripts/site-built.mjs';
 
 const read = (p: string) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8'); const KEYS = HOME_PARTS.map(p => p[0]);
@@ -39,4 +39,9 @@ test('a long title ends at a whole word', () => {
 
 test('the Websites page saves with one press: no "Why?" for an ordinary setting (owner, 17 Dec)', () => {
   const s = read('admin/src/pages/SiteLook.tsx'); assert.ok(!/Reason </.test(s) && s.includes('await noted(')); for (const part of ['<HomeParts', '<SiteQuestions', '<PagesInSearch']) assert.ok(s.includes(part), part);
+});
+
+test('an extra link nobody filled in is not saved; a half one is said before saving', () => {
+  const ok = { text: 'Help', link: '/help' }, none = { text: ' ', link: '' }; assert.deepEqual(linksReady([ok, none]), [ok]); assert.equal(linkProblem([ok, none]), null);
+  assert.match(linkProblem([{ text: 'Help', link: '' }])!, /needs both/); assert.match(linkProblem([{ text: 'Bad', link: 'http://x.in' }])!, /starts with \//);
 });

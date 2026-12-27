@@ -236,6 +236,28 @@ def group_open(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     return {"calls": out[:3]}
 
 
+@router.get("/calls/group/mine")
+def group_log(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """groupCallLog (OFF): the group calls of the last 30 days in the call list, in the shape of GET /calls. One I wasn't on counts as missed only
+    if I was already in the group when it rang and its starter and I haven't blocked each other. The app leaves hidden chats out."""
+    from .conv_members import mine
+    from .models_conv_members import ConvMember
+    from .realtime import feature
+    if feature(db, u, "groupCalls") is not True or feature(db, u, "groupCallLog") is not True: raise HTTPException(404, "Not available")
+    rows = db.execute(select(GroupCall, M.Conv.title, ConvMember.joined_at).join(M.Conv, M.Conv.id == GroupCall.conv_id)
+                      .outerjoin(ConvMember, (ConvMember.conv_id == M.Conv.id) & (ConvMember.user_id == u.id))
+                      .where(GroupCall.started_at >= now_ms() - 30 * 86_400_000, M.Conv.group.is_(True), mine(db, u)).order_by(GroupCall.started_at.desc()).limit(50)).all()
+    no = blocked_with(db, u.id, list({c.started_by for c, _, _ in rows})) if rows else set(); out = []
+    for c, title, since in rows:
+        own = [p for p in c.participants or [] if p["id"] == u.id]; out_ = c.started_by == u.id
+        if not own and (c.started_by in no or since is None or since > c.started_at): continue
+        met = own and len({p["id"] for p in c.participants}) > 1
+        out.append({"id": c.id, "group": True, "convId": c.conv_id, "title": title or "Group", "direction": "out" if out_ else "in", "media": c.media,
+                    "status": "ended" if met else "ringing" if c.ended_at is None else "missed", "startedAt": c.started_at,
+                    "answeredAt": own[0]["joinedAt"] if met else None, "endedAt": (own[-1].get("leftAt") or c.ended_at) if own else c.ended_at})
+    return {"calls": out}
+
+
 @router.get("/admin/calls/group")
 def admin_group_calls(staff: M.User = Depends(perm("ops.read")), db: Session = Depends(get_db)):
     """Totals only: no participants, no groups."""

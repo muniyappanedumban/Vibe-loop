@@ -13,6 +13,9 @@ import { usePart } from '../PartEnd';
 import { LoadState } from '../../components/UI';
 import { useShown } from '../vault';
 import { CScreen, CTop, CAvatar, CCard, CInput, CBtn, when as shortWhen } from '../ui';
+import { LoopPrint } from '../../engines/LoopPrint';
+import { LOOP_ROW } from '../loopRoom';
+import { loopWorn } from '../../theme/skyline';
 import { useSkyline } from '../../theme/skylineHooks';
 import { C, R, S, T } from '../../theme/tokens';
 import { t as $t, useFeature } from '../../lib/config';
@@ -25,6 +28,12 @@ const when = (at?: number) => (at ? shortWhen(at) : '');   // today the time, ot
 // a shared post, a photo or a locked message arrives without words: say so, never an empty line
 const preview = (c: Conv, here?: Msg) => (c.last ? lastLine(c.last, here, $t, CANT_OPEN) : $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet'));
 
+
+/** The same face as in the room and the other lists: the person's own picture and colour; a group's own pattern with the new look. */
+function Face({ c, size }: { c: Conv; size: number }) {
+  if (c.group && loopWorn()) return <View style={{ width: size, height: size, borderRadius: LOOP_ROW.group, overflow: 'hidden' }}><LoopPrint who={c.id} cols={3} rows={3} /></View>;
+  const o = c.group ? undefined : c.members[0]; return <CAvatar name={c.title} size={size} {...(o ? { h: o.hue, uri: o.avatar } : {})} online={!!o?.lastSeen && Date.now() - o.lastSeen < 300000} />;
+}
 
 export default function ChatListV2({ navigation, onClassic }: { navigation: any; onClassic: () => void }) {
   const st = useChatParts('convs', 'error'); const read = usePart('convs'); const shown = useShown(); const newest = useNewest(); const [drawn, setDrawn] = useState(30);      // a long list is drawn as you scroll
@@ -49,7 +58,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
         {q ? null : st.error ? <CBtn small kind="ink" title={$t('app.chat.screens.ChatListV2.retry', 'Try again')} onPress={() => chat.loadAll().catch(() => {})} /> : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}</View>
         : <CCard style={{ paddingVertical: sky.space.xs, paddingHorizontal: sky.space.l }}>{rows.slice(0, drawn).map((c, i) => (
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 64, paddingVertical: sky.space.md, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: sky.c.line }, pressed && { opacity: 0.85 }]}>
-          <CAvatar name={c.title} size={46} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
+          <Face c={c} size={46} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={st_.line}>{c.pinned ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sky.c.accent }} accessibilityLabel={$t('app.chat.screens.ChatListV2.pinned', 'Pinned')} /> : null}<Text style={[sky.type.body, { color: sky.c.ink, fontWeight: '700', flex: 1, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{c.title}</Text><Text style={[sky.type.small, { color: c.unread > 0 ? sky.c.accent : sky.c.inkSoft, fontFamily: sky.font.body }]}>{when(c.last?.at)}</Text></View>
             <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{preview(c, newest[c.id])}</Text>
@@ -67,7 +76,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
       {rows.length ? null : q ? <Text style={st_.empty}>{$t('app.chat.screens.ChatListV2.none_found', 'No chats match your search.')}</Text> : st.convs.length || read.got ? <Text style={st_.empty}>{$t('app.chat.screens.ChatListV2.empty', 'No chats yet. Start one from New chat.')}</Text> : <LoadState loading={read.wait} err={read.no ?? st.error} onRetry={read.again} />}
       {rows.slice(0, drawn).map(c => (
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [st_.row, pressed && { opacity: 0.85 }]}>
-          <CAvatar name={c.title} size={48} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
+          <Face c={c} size={48} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={st_.line}><Text style={st_.title} numberOfLines={1}>{c.pinned ? '● ' : ''}{c.title}</Text>{flameOf(flames, c.id) ? <View style={st_.flame} accessibilityLabel={`${flameOf(flames, c.id)} ${$t('app.chat.screens.ChatListV2.flame_days', 'day Flame')}`}><Ev motionKey="hush.squad_streak" kind="shimmer"><Icon name="flame" size={13} color={C.lime} /></Ev><Text style={st_.flameT}>{flameOf(flames, c.id)}</Text></View> : null}<Text style={st_.time}>{when(c.last?.at)}</Text></View>
             <Text style={st_.preview} numberOfLines={1}>{preview(c, newest[c.id])}</Text>

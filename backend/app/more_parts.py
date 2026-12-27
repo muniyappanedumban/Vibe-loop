@@ -222,7 +222,8 @@ def try_answer(sid: str, tid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: 
         if not x or x["state"] != "asked": raise HTTPException(404, "Not found")
         x.update(state="yes" if b.yes else "no", note=b.note); return x["by"]
     who = _put(db, "shop_try", s.id, f)
-    if not gone_for(None, db.get(M.User, who)): F.tell(db, who, s.name, "Yes, the try at home is on" if b.yes else "The store can't do this try at home", s.id, "ShopStorePage"); db.commit(); return {"state": "yes" if b.yes else "no"}
+    if not gone_for(None, db.get(M.User, who)): F.tell(db, who, s.name, "Yes, the try at home is on" if b.yes else "The store can't do this try at home", s.id, "ShopStorePage")
+    db.commit(); return {"state": "yes" if b.yes else "no"}      # also for a buyer who is leaving: the answer is kept, only nobody is told
 
 class SizesIn(BaseModel): sizes: dict[str, str] = Field(max_length=len(SIZES))
 @router.get("/shop/me/sizes")
@@ -360,11 +361,20 @@ def check(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     return {"ask": now - v["movedAt"] > still and v.get("okAt", 0) < now - still}
 @router.post("/lift/orders/{oid}/check")
 def check_answer(oid: str, b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    o = F._of(db, u, oid, "person"); _lift(db, u, "liftCheck", o.state_code, o.district)
-    r = kv_lock(db, "lift_check", o.id, {}); v = dict(r.value or {})
-    if b.ok: v["okAt"] = M.now_ms()
-    else: v.setdefault("help", []).append(M.now_ms()); audit(db, u.handle, "lift.check.help", f"{o.id} {o.number}")
-    r.value = v; db.commit(); return {"call": None if b.ok else "112", "said": "Good. Have a safe ride." if b.ok else "Call 112 now. LoopVib staff have been told about this lift."}
+    o = F._of(db, u, oid, "person")
+    if b.ok or not db.get(M.KV, ("lift_check", o.id)): _lift(db, u, "liftCheck", o.state_code, o.district)      # whoever was asked can still say "help" when the switch was closed since
+    now = M.now_ms(); r = kv_lock(db, "lift_check", o.id, {}); v = dict(r.value or {})
+    if b.ok: v["okAt"] = now; r.value = v; db.commit(); return {"call": None, "said": "Good. Have a safe ride."}
+    from .help_now import LOUD_PER_HOUR, tell_staff
+    from .perms import staff_with
+    calls = list(v.get("help", [])); again = bool(calls and v.get("open") and now - calls[-1] < 120_000); staff = []      # pressed again at once: one notice
+    if not again:
+        v["help"] = [*calls, now][-50:]; v["open"] = True; r.value = v; audit(db, u.handle, "lift.check.help", f"{o.id} {o.number}")
+        staff = [x.id for x in staff_with(db, "shop_help.write", "support.write") if x.id not in (o.person_id, o.driver_id)]      # never the driver it may be about
+        for i in staff: db.add(M.Notice(user_id=i, kind="safety", title="Somebody in a lift isn't OK", body=f"Open Shop, Lifts and parcels, in the admin: {o.number}", route="Notifications"))
+    db.commit()
+    tell_staff(staff, "Somebody in a lift isn't OK", "Open Shop, Lifts and parcels, in the admin", sum(now - t < 3_600_000 for t in calls) < LOUD_PER_HOUR)
+    return {"call": "112", "said": "Call 112 now. LoopVib staff have been told about this lift." if staff or again else "Call 112 now."}
 
 class QueuesIn(BaseModel): items: list[dict] = Field(max_length=200); reason: str = Field(min_length=3, max_length=300)
 @router.get("/admin/lift/queues")
