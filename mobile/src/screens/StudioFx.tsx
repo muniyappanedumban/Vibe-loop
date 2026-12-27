@@ -64,7 +64,7 @@ function Effects({ navigation, route }: any) {
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []); const [jobId, setJobId] = useState<string | null>(null); const [waits, setWaits] = useState('');
   const follow = async (id: string) => {
     setJobId(id); setWaits('');
-    const r = await waitJob(() => call<any>('GET', `/studio/fx/${id}`), { tries: 200, sleep: () => new Promise(z => setTimeout(z, 1500)), here: () => here.current, failed: 'Rendering failed' });
+    const r = await waitJob(() => call<any>('GET', `/studio/fx/${id}`), { tries: 200, sleep: () => new Promise(z => setTimeout(z, 1500)), here: () => here.current, failed: $t('app.screens.StudioFx.rendering_failed', 'Rendering failed') });
     if (r.state === 'left') return; if (r.state === 'waiting') return setWaits(WAITING(r.queued));
     setJobId(null); if (r.state === 'failed') return show(r.say, 'err'); setOut(r.job.mediaUrl);
   };
