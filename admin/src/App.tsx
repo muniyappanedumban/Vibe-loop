@@ -12,7 +12,7 @@ import { riskyChanges } from './settingsDiff';
 import { PEOPLE_FILTERS, PEOPLE_FIRST, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { type Choice } from './savedFilters';
 import { PermCtx, type MyPerms } from './permCtx';
-import { AskWindow, ask, sure, tell, typed } from './Ask';
+import { AskWindow, ask, sure, tell } from './Ask';
 import { WhyDoor } from './WhyDoor';
 import { FormChanges } from './FormChanges';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
@@ -1844,7 +1844,7 @@ function useLayerEditor() {
   const [why, setWhy] = useState(''); useEffect(() => setWhy(''), [savedStr, layer]);
   const risk = useMemo(() => dirty ? riskyChanges(JSON.parse(savedStr), draft, k => reg.data?.find(r => r.key === k)?.sensitivity) : { risky: [], high: [] }, [dirty, savedStr, draft, reg.data]);      // UX 45
   const save = async () => {
-    if (risk.high.length && !await typed(`Save ${risk.high.length} high-impact ${risk.high.length === 1 ? 'switch' : 'switches'} for ${layerName(layer)}: ${risk.high.map(keyInWords).join(', ')}.`, 'SAVE')) return;
+    if (risk.high.length && !await sure(`Save for ${layerName(layer)}: ${risk.high.map(keyInWords).join(', ')}? This touches money, rights or what protects people.`)) return;
     const q = was(lr.data?.layers[layer]), w = risk.risky.length && why.trim() ? `${q ? '&' : '?'}why=${encodeURIComponent(why.trim())}` : '';
     return run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}${q}${w}`, { method: 'PUT', body: tagLike(draft, lr.data?.layers[layer]), asked: true }).catch(e => { setErr((e as Error).message); throw e; }),
       undefined, () => { setErr(null); setWhy(''); toast('Saved successfully.'); lr.reload(); });

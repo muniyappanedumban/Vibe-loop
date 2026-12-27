@@ -60,3 +60,61 @@ def test_many_switches_in_one_answer(client, admin, riya):
     assert [x["key"] for x in many] == ["taxRules", "ads", "adworks.simple"] and many[0] == one and all(x["name"] for x in many)
     assert client.get("/admin/turn-on?keys=ads", headers=riya).status_code == 403
     assert client.get("/admin/turn-on?keys=" + ",".join(f"k{i}" for i in range(201)), headers=admin).status_code == 400
+
+
+# ---- 27 Dec, owner: "everything easy". One press, one Yes at most, Undo, and a group button.
+def _on(c, h, k): return c.get(f"/admin/turn-on/{k}", headers=h).json()["on"]
+
+
+def test_the_one_yes_names_money_and_protection_only(client, admin):
+    from app.settings_guard import money_switches
+    assert client.get("/admin/turn-on/taxRules", headers=admin).json()["asks"] == [] or "taxRules" in money_switches()
+    assert client.get("/admin/turn-on/voiceOnce", headers=admin).json()["asks"] == []
+    k = next(k for k in sorted(money_switches()) if k in BASE["features"] and not BASE["features"][k])
+    assert client.get(f"/admin/turn-on/{k}", headers=admin).json()["asks"][0] == {"key": k, "name": client.get(f"/admin/turn-on/{k}", headers=admin).json()["name"], "why": "money"}
+
+
+def test_undo_takes_back_this_press_and_leaves_what_changed_since(client, admin, riya):
+    key = "storyAddYours"; r = client.put(f"/admin/turn-on/{key}", headers=admin).json(); also = [x["key"] for x in r["also"]]; assert r["on"] and r["undo"]
+    assert client.post("/admin/turn-on-undo", headers=riya, json={"id": r["undo"]}).status_code == 403
+    d = client.post("/admin/turn-on-undo", headers=admin, json={"id": r["undo"]}); assert d.status_code == 200, d.text
+    assert set(d.json()["back"]) == {key, *also} and not any(_on(client, admin, k) for k in (key, *also))
+    assert client.post("/admin/turn-on-undo", headers=admin, json={"id": r["undo"]}).status_code == 409      # once
+    first = client.put("/admin/turn-on/voiceOnce", headers=admin).json()["undo"]; second = client.put(f"/admin/turn-on/{key}", headers=admin).json()["undo"]
+    assert client.post("/admin/turn-on-undo", headers=admin, json={"id": first}).status_code == 409      # nothing older
+    assert client.put(f"/admin/features/center/{key}/switch", headers=admin, json={"on": False, "reason": "somebody else"}).status_code == 200
+    d = client.post("/admin/turn-on-undo", headers=admin, json={"id": second}).json(); assert key in d["left"] and _on(client, admin, "voiceOnce")
+    client.put("/admin/features/center/voiceOnce/switch", headers=admin, json={"on": False, "reason": "clean up"})
+
+
+def test_undo_puts_a_limit_back(client, admin):
+    assert client.put("/admin/features/modes/voiceOnce", headers=admin, json={"mode": "off", "reason": "closed by hand"}).status_code == 200
+    r = client.put("/admin/turn-on/voiceOnce", headers=admin).json(); assert "voiceOnce" not in FR_modes()
+    assert client.post("/admin/turn-on-undo", headers=admin, json={"id": r["undo"]}).status_code == 200 and FR_modes()["voiceOnce"]["mode"] == "off"
+    client.put("/admin/features/modes/voiceOnce", headers=admin, json={"mode": "on", "reason": "clean up"})
+
+
+def FR_modes():
+    from app.db import SessionLocal
+    with SessionLocal() as db: return FR.modes(db)
+
+
+def test_the_group_button_leaves_out_money_held_and_untried_parts(client, admin, riya):
+    from app import launch_control as L
+    from app.db import SessionLocal
+    from app.engines27 import NEW_KEYS
+    from app.settings_guard import money_switches
+    with SessionLocal() as db: rows = {r["id"]: r for r in L.rows(db)}
+    good = next(k for k, r in rows.items() if r["state"] == "needs" and not r["blocks"] and not r["alone"] and not L.held(k) and (r["built"] or "").startswith("Tests:") and not FR.META[k][3])
+    money = next(k for k in sorted(money_switches()) if rows.get(k, {}).get("state") == "needs"); eng = next(k for k in NEW_KEYS if k in rows); body = {"keys": [good, money, eng, "walkHome", "nosuch"]}
+    assert client.post("/admin/turn-on-many", headers=riya, json=body).status_code == 403
+    d = client.post("/admin/turn-on-many", headers=admin, json={**body, "dryRun": True}).json()
+    assert [x["id"] for x in d["on"]] == [good] and {money, eng} <= {x["id"] for x in d["left"]} and all(x["why"] for x in d["left"]) and not _on(client, admin, good)
+    d = client.post("/admin/turn-on-many", headers=admin, json=body).json(); assert _on(client, admin, good) and not _on(client, admin, money) and not _on(client, admin, eng)
+    assert client.post("/admin/turn-on-undo", headers=admin, json={"id": d["undo"]}).json()["back"] and not _on(client, admin, good)
+
+
+def test_a_sign_only_where_it_would_not_work(client, admin):
+    got = {i["id"]: i for i in client.get("/admin/launch", headers=admin).json()["items"]}
+    assert got["voiceOnce"]["state"] == "needs" and got["voiceOnce"]["blocks"] is None      # it works when pressed: no sign
+    assert all(i["blocks"] for i in got.values() if i["why"] == "Not built yet, or no screen uses it") and not any(i["blocks"] for i in got.values() if i["state"] == "on")

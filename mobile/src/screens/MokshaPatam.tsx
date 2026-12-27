@@ -38,14 +38,13 @@ export function Die({ n, spin }: { n: number; spin: Animated.Value }) {
 
 /** Our own banner art: a rising sun over lotus petals. */
 function Banner({ w }: { w: number }) {
-  return <Svg width={w} height={86} viewBox={`0 0 ${w} 86`}>
+  return <View><Svg width={w} height={86} viewBox={`0 0 ${w} 86`}>
     <Defs><LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFB547" /><Stop offset="1" stopColor="#FF7A59" /></LinearGradient></Defs>
     <Rect x={0} y={0} width={w} height={86} rx={20} fill="url(#sky)" />
     <Circle cx={w - 60} cy={70} r={34} fill="#FFE3A3" opacity={0.9} />
     {[-2, -1, 0, 1, 2].map(k => <Ellipse key={k} cx={w - 60 + k * 14} cy={78} rx={9} ry={20} fill="#F7B7C4" stroke="#fff" strokeWidth={1} transform={`rotate(${k * 18} ${w - 60 + k * 14} 78)`} />)}
     <SText fontFamily={svgFace() ?? 'sans-serif'} x={18} y={40} fontSize={26} fontWeight="800" fill="#fff">{$t("app.screens.MokshaPatam.moksha_patam", "Moksha Patam")}</SText>
-    <SText fontFamily={svgFace() ?? 'sans-serif'} x={18} y={62} fontSize={12} fill="#fff">{$t("app.screens.MokshaPatam.climb_the_ladders_dodge_naga_reach_the_l", "Climb the ladders, dodge Naga, reach the lotus")}</SText>
-  </Svg>;
+  </Svg><View pointerEvents="none" style={{ position: 'absolute', left: 18, right: 112, top: 48 }}><Text numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ fontSize: 12, lineHeight: 15, color: '#fff' }}>{$t("app.screens.MokshaPatam.climb_the_ladders_dodge_naga_reach_the_l", "Climb the ladders, dodge Naga, reach the lotus")}</Text></View></View>;
 }
 
 /** route.params.gameId = a game with people on other phones: the server rolls and moves (game_rules/mokshapatam.py). Otherwise one phone is passed round. */

@@ -24,7 +24,7 @@ test('nobody is asked twice, and a note that says "no reason typed" is not a rea
   assert.deepEqual(withReason({ reason: 'mine' }, 'other'), { reason: 'mine' });
 });
 
-test('a high-impact switch is typed from every page, on or off, and a normal one is not', () => {
+test('a high-impact switch is asked about from every page, on or off, and a normal one is not', () => {
   assert.deepEqual(needs('PUT', '/admin/features/center/payments/switch', { on: false, reason: 'Changed in the admin, no reason typed: x' }, {}, sens), { why: true, high: ['payments'], word: 'OFF' });
   assert.deepEqual(needs('PUT', '/admin/turn-on/privateChats', undefined, {}, sens), { why: true, high: ['privateChats'], word: 'ON' });
   assert.deepEqual(needs('PUT', '/admin/turn-on/games', undefined, {}, sens), { why: false, high: [], word: 'ON' });
@@ -46,4 +46,5 @@ test('every page that saves money, keys or rights goes through this door: api() 
   for (const f of files) { const t = readFileSync(new URL(f, dir), 'utf8'); if (f !== 'api.ts' && /asked: true/.test(t)) own.push(f); if (f !== 'api.ts' && /fetch\([^)]*\/admin\/[^)]*method: '(PUT|PATCH|DELETE)'/.test(t)) direct.push(f); }
   assert.deepEqual(own.sort(), ['App.tsx', 'pages/SwitchDesk.tsx']); assert.deepEqual(direct, []);
   assert.match(readFileSync(new URL('App.tsx', dir), 'utf8'), /<AskWindow \/><WhyDoor \/>/);
+  assert.match(readFileSync(new URL('WhyDoor.tsx', dir), 'utf8'), /return await \(master \? typed\(line, n\.word\) : sure\(line\)\)/);      // one window, never two; real money for everyone keeps its word
 });

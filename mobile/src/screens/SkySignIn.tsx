@@ -9,6 +9,9 @@ import React, { useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, TextInput, StyleSheet, KeyboardAvoidingView } from 'react-native';
 import { CodeEntry } from '../components/CodeEntry';
+import { CodeBox, CodeShake } from '../components/CodeBox';
+import { CountryCode } from '../components/CountryCode';
+import { keepIdent, showsCode } from '../lib/signIdent';
 import { LinearGradient } from 'expo-linear-gradient';
 import { mainOf } from '../theme/skyline';
 import { Fx, useMotion } from '../lib/motion';
@@ -50,17 +53,17 @@ export default function SkySignIn(p: P) {
           <Text style={st.by}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
         </LinearGradient>
         </DoorTop>
-        <Fx on={title} kind="rise"><View>
+        <Fx on={title} kind="rise" trigger={p.step}><View>
           <Text style={[type.display, { color: c.ink, fontSize: vfs(30), lineHeight: 38, fontWeight: '900', marginTop: space.sm }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.your_number', 'Your number') : $t('app.screens.SkySignIn.enter_code', 'Enter the code')}</Text>
           <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : sayWith($t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to {x}'), p.sentTo ?? p.ident)}</Text>
         </View></Fx>
         </>}
-        <Fx on={fields} kind="rise"><View style={[panel, { padding: space.l, gap: space.md }]}>
+        <Fx on={fields} kind="rise" trigger={p.step}><View style={[panel, { padding: space.l, gap: space.md }]}>
           {p.step === 'id' ? (<>
             <Text style={[type.label, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.id_label', 'Phone number or email')}</Text>
-            <View {...hv('input')}><TextInput value={p.ident} onChangeText={p.setIdent} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} autoCapitalize="none" autoCorrect={false} autoComplete="username" returnKeyType="send" onSubmitEditing={p.send}
-              placeholder="98765 43210 or you@mail.com" placeholderTextColor={c.inkSoft} accessibilityLabel={$t('app.screens.SkySignIn.id_label', 'Phone number or email')}
-              keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'} style={[st.input, ring, { borderRadius: radius.input + 4, color: c.ink, backgroundColor: c.surface2 }]} /></View>
+            <View {...hv('input')} style={[ring, st.inputRow, { borderRadius: radius.input + 4, backgroundColor: c.surface2 }]}>{showsCode(p.ident) ? <CountryCode color={c.ink} style={{ paddingRight: 0 }} /> : null}<TextInput value={p.ident} onChangeText={v => p.setIdent(keepIdent(v))} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} autoCapitalize="none" autoCorrect={false} autoComplete="username" returnKeyType="send" onSubmitEditing={p.send}
+              placeholder="98765 43210" placeholderTextColor={c.inkSoft} accessibilityLabel={$t('app.screens.SkySignIn.id_label', 'Phone number or email')}
+              keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'} style={[st.input, { flex: 1, minWidth: 0, color: c.ink }]} /></View>
           </>) : (<>
             {p.demoCode ? <Fx on={fields} kind="drop"><View style={[st.demo, { backgroundColor: c.surface2, borderRadius: radius.input }]}>
               <Icon name="flag" size={18} color={c.inkSoft} />
@@ -68,13 +71,13 @@ export default function SkySignIn(p: P) {
                 <Text style={[type.small, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.demo_code', 'Your code is')} <Text style={{ color: c.ink, fontWeight: '800', letterSpacing: 2 }}>{p.demoCode}</Text></Text></View>
               <Pressable onPress={() => p.onCode(p.demoCode!)} accessibilityRole="button" {...hv('usecode')} style={[st.use, { borderRadius: radius.pill, backgroundColor: hover === 'usecode' ? c.accent : c.surface, borderColor: c.accent }]}><Text style={[type.label, { color: hover === 'usecode' ? c.onAccent : c.accent }]}>{$t('app.screens.SkySignIn.use', 'Use')}</Text></Pressable>
             </View></Fx> : null}
-            <CodeEntry boxes={st.boxes} value={p.code} onChangeText={p.onCode} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={$t('app.screens.SkySignIn.code_label', '6-digit code')} keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'}>
+            <CodeShake wrong={p.note}><CodeEntry boxes={st.boxes} value={p.code} onChangeText={p.onCode} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={$t('app.screens.SkySignIn.code_label', '6-digit code')} keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'}>
               {[0, 1, 2, 3, 4, 5].map(i => { const at = p.code.length === i && focus; return (
-                <View key={i} style={[st.box, { borderRadius: radius.input, backgroundColor: c.surface2, borderColor: at || p.code[i] || hover === 'boxes' ? c.accent : c.line, borderWidth: at ? 2 : 1, transform: [{ translateY: at ? -3 : 0 }] },
+                <CodeBox key={i} i={i} digit={p.code[i]} here={at} busy={p.busy} color={c.accent} style={[st.box, { borderRadius: radius.input, backgroundColor: c.surface2, borderColor: at || p.code[i] || hover === 'boxes' ? c.accent : c.line, borderWidth: at ? 2 : 1, transform: [{ translateY: at ? -3 : 0 }] },
                   at && glow ? { shadowColor: c.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null]}>
-                  {p.code[i] ? <Fx on={fields} kind="pop" trigger={p.code[i]}><Text style={[type.title, { color: c.ink }]}>{p.code[i]}</Text></Fx> : null}
-                </View>); })}
-            </CodeEntry>
+                  {p.code[i] ? <Text style={[type.title, { color: c.ink }]}>{p.code[i]}</Text> : null}
+                </CodeBox>); })}
+            </CodeEntry></CodeShake>
           </>)}
           <Pressable onPress={p.step === 'id' ? p.send : p.verify} disabled={p.busy || (p.step === 'code' ? p.code.length !== 6 : !!p.wait)} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} {...hv('cta')}
             accessibilityRole="button" style={{ transform: [{ scale: press && down ? 0.97 : hover === 'cta' ? 1.02 : 1 }, { translateY: hover === 'cta' && !down ? -2 : 0 }], opacity: p.busy ? 0.7 : 1 }}>
@@ -115,6 +118,7 @@ const st = liveSheet(() => StyleSheet.create({
   mark: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
   markT: { fontSize: vfs(26), fontWeight: '800' },
   input: { minHeight: 52, paddingHorizontal: vsp(14), fontSize: vfs(16) },
+  inputRow: { flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
   boxes: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   box: { flex: 1, maxWidth: 52, height: 58, alignItems: 'center', justifyContent: 'center' },
   demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(12) },

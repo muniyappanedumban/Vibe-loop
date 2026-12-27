@@ -177,10 +177,11 @@ def test_row1453_a_new_lead_notice_names_the_form_never_the_person(client, admin
 def test_row1788_reviews_from_blocked_or_suspended_people_are_not_shown_or_counted(client, riya):
     from app import models as M
     from app.db import SessionLocal
+    with SessionLocal() as db: db.get(M.Review, "rv_vouch_riya_u1").author_id = "u2"; db.commit()      # two other people: nobody blocks themselves, and the one who looks is not suspended
     base = client.get("/users/u1/vouches", headers=riya).json(); assert base["count"] == 2
     authors = [i["author"]["id"] if isinstance(i.get("author"), dict) else i.get("authorId") for i in base["items"]]
     with SessionLocal() as db:
-        rows = db.query(M.Review).filter_by(type="vouch", target_id="u1", status="visible").all(); a, b = rows[0].author_id, rows[1].author_id
+        rows = db.query(M.Review).filter_by(type="vouch", target_id="u1", status="visible").order_by(M.Review.id).all(); a, b = rows[0].author_id, rows[1].author_id
         db.add(M.Edge(user_id="usr_riya", kind="block", target=a)); db.commit()
     r = client.get("/users/u1/vouches", headers=riya).json()
     assert r["count"] == 1 and a not in str(r["items"])

@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { clipSecs, forPage, heard, ownOf, pageAddress, startValues, tell, TYPED } from '../src/lib/liveEngines'; import { LIVE } from '../src/lib/liveEngines.data'; import { monthsOf, photosOf, weekOf } from '../src/lib/liveReal';
+import { clipSecs, forPage, heard, ownOf, pageAddress, readable, startValues, tell, TYPED } from '../src/lib/liveEngines'; import { LIVE } from '../src/lib/liveEngines.data'; import { monthsOf, photosOf, weekOf } from '../src/lib/liveReal';
 test('the admin\'s value counts only inside its limits; the page gets its own numbers', () => {
   assert.deepEqual(startValues('portalWindow', undefined), { to: 'Lake', r: 92 });
   assert.deepEqual(startValues('portalWindow', { portalTo: 'Loft', portalSize: 500 }), { to: 'Loft', r: 92 });
@@ -47,4 +47,8 @@ test('the week card that says "Use as a story" opens Create as a story', () => {
 test('the film page: Closer and Whole film stand on the dark table with a ground of their own', () => {
   const s = readFileSync(new URL('../src/screens/StudioEditor.tsx', import.meta.url), 'utf8');
   for (const k of ['closer', 'whole']) assert.ok(s.includes(`style={{ backgroundColor: C.surface }} title={w('${k}'`), k);
+});
+test('a value kept in tenths is read as a clock or as seconds', () => {
+  assert.equal(readable('keyHour', 186), '18:36'); assert.equal(readable('dreamHour', 50), '5:00'); assert.equal(readable('touchSecs', 36), '3.6'); assert.equal(readable('globeSway', 36), undefined); assert.equal(readable('keyHour', undefined), undefined);
+  for (const f of ['roadWords', 'cityWords']) assert.doesNotMatch(readFileSync(new URL(`../src/components/engines/live27/${f}.ts`, import.meta.url), 'utf8'), /in tenths|Tenths of/);
 });
