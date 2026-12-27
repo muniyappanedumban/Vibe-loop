@@ -30155,5 +30155,8 @@
   "app.chat.screens.HushSettings.mood_set_sub": "The mood tabs in the emoji picker, big mood emoji and mood reactions. Off: what people send still shows as plain emoji.",
   "app.components.SeekBar.play": "Play",
   "app.components.SeekBar.pause": "Pause",
-  "app.screens.Chains.host_ended": "The host ended the watch-party"
+  "app.screens.Chains.host_ended": "The host ended the watch-party",
+  "app.components.engines.LivePhoto.slow": "The drawing is slow to start. Check the connection, or try again.",
+  "app.components.engines.LivePhoto.drawing": "Drawing…",
+  "app.shop.driver.offline": "Offline · showing the last list"
 }
