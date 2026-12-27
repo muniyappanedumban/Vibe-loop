@@ -1,7 +1,7 @@
 """A whole order tried before a fee is published: OFF is not there, the sums are the shop's own, a new fee is tried and not kept, and the owner's ready questions."""
 import pytest
 from sqlalchemy import func, select
-from app import models as M, models_shop as S, order_try as T, shop_money as MO, shop_pay as SP
+from app import models as M, models_shop as S, shop_money as MO, shop_pay as SP
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_shop_pay import on, shop      # noqa: F401  Riya's store in Dharmapuri
@@ -46,7 +46,7 @@ def test_a_new_fee_is_tried_and_not_kept(ask):
     with SessionLocal() as db: assert db.scalar(select(func.count()).select_from(S.ShopFeeRule)) == n
 
 def test_codes_say_why_and_who_pays_them(ask):
-    now = M.now_ms(); mk = lambda code, **k: S.ShopOffer(code=code, name=f"Offer {code}", rule={"amount": 3000, "scope": {}, **k.pop("rule", {})}, state=k.pop("state", "live"), from_at=1, **k)
+    mk = lambda code, **k: S.ShopOffer(code=code, name=f"Offer {code}", rule={"amount": 3000, "scope": {}, **k.pop("rule", {})}, state=k.pop("state", "live"), from_at=1, **k)
     with SessionLocal() as db: rows = [mk("TRYOURS"), mk("TRYSTORE", store_id=ask.shop["id"]), mk("TRYPLACE", rule={"scope": {"state": ["KL"]}}), mk("TRYSMALL", rule={"leastOrder": 30000}), mk("TRYPAUSE", state="paused"), mk("TRYENDED", until_at=2), mk("TRYLIFT", rule={"for": "lift"})]; db.add_all(rows); db.commit(); ids = [r.id for r in rows]
     try:
         x = ask(code="tryours"); assert x["total"] == 22500 and x["offer"]["loopvib"] == 3000 and x["offer"]["store"] == 0 and x["store"] == 19000 and x["code"] is None and x["adds"] is True
