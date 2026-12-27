@@ -77,7 +77,7 @@ LIFT = {"liftCommute": ("Daily route", "A saved weekly route to look for lifts a
         "liftPets": ("Pets", "The person says a pet comes; drivers who accept pets see it."), "liftSpot": ("Pick-up photo", "A photo of the exact pick-up spot."),
         "liftCheck": ("Are you OK?", "When a started lift stops too long, the person is asked; Help calls 112 and tells staff."),
         "liftQueue": ("Driver queue", "A fair queue of drivers at places the admin names."), "liftGreen": ("Shared-lift savings", "Shared lifts and an estimate of CO2 saved.")}
-for _k, _v in SHOP.items(): SA.PARTS[_k] = _v; BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop8", "normal", [SA.MASTER]))
+for _k, _v in SHOP.items(): SA.PARTS[_k] = _v; BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop8", "normal", [SA.MASTER, "shopWishes"] if _k == "wishShare" else [SA.MASTER, "shopHome"] if _k.startswith("home") else [SA.MASTER]))
 for _k, _v in LIFT.items(): F.PARTS.setdefault(_k, _v); BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop8", "normal", [F.MASTER]))
 B.NUMBERS.update({"khataMost": (500_000, 1_000, 10_000_000, "Credit book: highest open amount for one buyer, in paise"), "poolMin": (30, 5, 240, "Street delivery run: minutes a run stays open"),
                   "questStores": (3, 1, 20, "Weekly store quest: stores to buy from"), "levelSilver": (50, 1, 100_000, "Store levels: finished orders for silver"),

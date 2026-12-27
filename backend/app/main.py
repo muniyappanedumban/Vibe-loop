@@ -2128,3 +2128,4 @@ from . import credit_repost as _credit_repost; app.include_router(_credit_repost
 from . import work_meta as _work_meta; app.include_router(_work_meta.router)  # vibeloop8 26 Dec (UX 49, 59): priority, owner, due date and triage state on staff work queues
 from . import admin_exports as _admin_exports; app.include_router(_admin_exports.router)  # vibeloop8 26 Dec (UX 52): admin files made in the background, kept an hour
 from . import staff_fields as _staff_fields; app.include_router(_staff_fields.router)  # vibeloop6 27 Dec (G5): questions staff add to the store and driver forms (OFF)
+from . import switch_needs as _switch_needs  # noqa: F401  vibeloop3 27 Dec: needs a switch had but did not say; stays the last import

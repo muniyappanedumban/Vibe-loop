@@ -24,7 +24,7 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter()
-BASE["features"].setdefault("taxCare", False); META.setdefault("taxCare", ("money", "vibeloop5", "high", ["finance"]))
+BASE["features"].setdefault("taxCare", False); META.setdefault("taxCare", ("money", "vibeloop5", "high", []))
 FIN = perm("finance")
 from .money_pauses import KINDS  # noqa: E402
 from .payout_tax import PayoutRule, says  # noqa: E402

@@ -3833,7 +3833,7 @@
   },
   "shopRide": {
     "name": "NXA Ride",
-    "line": "A button that opens the NXA Ride app."
+    "line": "Nothing is behind it yet: Nxa Ride is already opened from the page of our own apps. Leave it off."
   },
   "shopHome": {
     "name": "Home services",
@@ -4686,7 +4686,7 @@
   },
   "rajiSales": {
     "name": "RAJI sales help for businesses",
-    "line": "RAJI helps a business answer buyers in Hush with its own catalogue and prices. The business approves what is sent."
+    "line": "Nothing is behind it yet: what RAJI may sell is set by RAJI shopping and RAJI orders. Leave it off."
   },
   "rajiUpiOpen": {
     "name": "RAJI opens UPI to pay",
@@ -5178,7 +5178,7 @@
   },
   "rajiOwnComputer": {
     "name": "RAJI: its own computer",
-    "line": "Settings for RAJI working on its own private computer. No server runs until the owner says yes."
+    "line": "Nothing is behind it yet: it needs a paid server, which nobody has bought. Only its admin page is there."
   },
   "rajiInviteBonus": {
     "name": "RAJI: extra uses for inviting friends",
