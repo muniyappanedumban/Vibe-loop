@@ -1,5 +1,5 @@
 // Food, Catering & Events: the pieces the eight screens share (server calls, money lines, a provider's card, stars).
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { C, S, T, vsp } from '../theme/tokens';
 import { Avatar, Btn, Chip, Tag, useToast } from '../components/UI';
@@ -10,7 +10,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { inr } from '../lib/locale';
 import { mediaUri } from '../lib/mediaUri';
 import { bold, failed } from '../screens/shop/bits';
-import { ASPECTS, aspectWord, kindWord, linesFor, lineWord, stars, toWord, typeWord, type Card as PCard, type Line as PLine, type Need, type Price, type Setup, type Start, type View as BView } from './rules';
+import { ASPECTS, aspectWord, kindWord, linesFor, lineWord, stars, toWord, typeWord, type Card as PCard, type Licence, type Line as PLine, type Need, type Price, type Setup, type Start, type View as BView } from './rules';
 
 export const K = 'app.catering.';
 const e = encodeURIComponent;
@@ -31,6 +31,7 @@ export const api = {
   paperPath: (bid: string, kind: string) => `/catering/bookings/${e(bid)}/papers/${e(kind)}.pdf`,
   setup: (sid: string) => call<Setup>('GET', `/catering/stores/${e(sid)}`),
   saveSetup: (sid: string, s: Setup) => call<Setup>('PUT', `/catering/stores/${e(sid)}`, s),
+  licences: (sid: string) => call<{ licences: Licence[]; notice: { text: string } | null }>('GET', `/catering/licences/${e(sid)}`),
   desk: (sid: string) => call<import('./rules').Desk>('GET', `/catering/stores/${e(sid)}/desk`),
 };
 
@@ -73,6 +74,20 @@ export function ProviderCard({ p, onPress, right }: { p: PCard; onPress?: () => 
     <View style={{ flex: 1, minWidth: 0 }}><Text style={bold()} numberOfLines={1}>{p.name}</Text><Text style={T.small}>{about}</Text>{line2 ? <Text style={T.small}>{line2}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>{p.stars != null ? <Stars n={p.stars} /> : null}<Text style={T.small}>{$t(K + 'done_n', '{n} events done').replace('{n}', String(p.done))}</Text>{p.free === false ? <Tag label={$t(K + 'busy_day', 'Busy that day')} color={C.ink} bg={C.violetSoft} /> : null}</View></View>
     {right}</View></Card>;
+}
+
+/** Licence badges ("FSSAI · checked") and the admin's footer line, as the server sends them: only what the admin shows and only when checked. */
+export function LicenceBadges({ licences, notice, footer }: { licences?: Licence[] | null; notice?: { text: string } | null; footer?: boolean }) {
+  const ls = (licences ?? []).filter(l => l.verified);
+  if (footer) return notice?.text ? <Text style={[T.tiny, { marginTop: S.lg, textAlign: 'center' }]} accessibilityRole="text">{notice.text}</Text> : null;
+  if (!ls.length) return null;
+  return <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: S.sm }} accessibilityLabel={$t(K + 'licences_checked', 'Licences checked by LoopVib')}>{ls.map(l => <Tag key={l.paper} label={`${l.name} · ${$t(K + 'checked', 'checked')}`} color={C.ink} bg={C.violetSoft} />)}</View>;
+}
+/** The same badges and footer for a restaurant or food store page (GET /catering/licences/{sid}); nothing when the switch is off or the server has nothing. */
+export function StoreLicences({ id, footer }: { id: string; footer?: boolean }) {
+  const on = useSwitch('catering'); const [d, setD] = useState<{ licences: Licence[]; notice: { text: string } | null } | null>(null);
+  useEffect(() => { let live = true; setD(null); if (on && id) api.licences(id).then(r => { if (live) setD(r); }).catch(() => {}); return () => { live = false; }; }, [on, id]);
+  return d ? <LicenceBadges licences={d.licences} notice={d.notice} footer={footer} /> : null;
 }
 
 /** The provider's own website and its LoopVib Site, when it has them. */

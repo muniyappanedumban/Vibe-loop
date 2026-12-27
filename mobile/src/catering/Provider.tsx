@@ -8,7 +8,7 @@ import { t as $t } from '../lib/config';
 import { inr } from '../lib/locale';
 import { mediaUri } from '../lib/mediaUri';
 import { bold, useLoad, wrap } from '../screens/shop/bits';
-import { api, Head, K, Stars, useCateringOn, useRun, WebsiteButtons } from './kit';
+import { api, Head, K, LicenceBadges, Stars, useCateringOn, useRun, WebsiteButtons } from './kit';
 import { ASPECTS, aspectWord, groupWord, kindWord, perWord, roleWord, showsItems, typeWord, vegWord, type Kind, type Menu, type Provider } from './rules';
 
 export function MenuCard({ m, chosen, onPick }: { m: Menu; chosen?: boolean; onPick?: () => void }) {
@@ -37,6 +37,7 @@ export function CateringProvider({ navigation, route }: any) {
       {d.areas.length ? <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'serves', 'Serves')}: {d.areas.join(', ')}{d.travelKm != null ? ` · ${$t(K + 'travels_km', 'travels up to {n} km').replace('{n}', String(d.travelKm))}` : ''}</Text> : null}
       {d.services.length ? <Text style={T.small}>{$t(K + 'services', 'Services')}: {d.services.join(', ')}</Text> : null}
       <WebsiteButtons p={d} />
+      <LicenceBadges licences={d.licences} />
       <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap', marginTop: S.md }}>
         <Btn icon="calendar" title={$t(K + 'book', 'Book or ask for a quote')} onPress={() => navigation.navigate('CateringBook', { id, kind })} />
         {d.canChat ? <Btn small kind="ghost" icon="comment" title={$t(K + 'chat', 'Chat')} onPress={() => navigation.navigate('ShopStorePage', { id })} /> : null}
@@ -57,6 +58,7 @@ export function CateringProvider({ navigation, route }: any) {
       {ASPECTS.filter(a => d.reviews.aspects?.[a] != null).map(a => <View key={a} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}><Text style={T.small}>{aspectWord(a, $t)}</Text><Stars n={d.reviews.aspects[a]} /></View>)}
       <Text style={T.tiny}>{$t(K + 'reviews_real', 'Only people whose event was completed can write a review.')}</Text></Card> : <LoadState empty={$t(K + 'no_reviews', 'No reviews yet.')} />) : null}
     {tab === 'policy' ? <Card style={{ marginTop: S.sm }}><Text style={bold()}>{$t(K + 'cancel_policy', 'Cancellation')}</Text><Text style={T.body}>{d.policy.cancel || '—'}</Text><Text style={[bold(), { marginTop: S.sm }]}>{$t(K + 'terms', 'Terms')}</Text><Text style={T.body}>{d.policy.terms || '—'}</Text></Card> : null}
+    <LicenceBadges notice={d.notice} footer />
     <View style={wrap} />
   </Screen>{toast}</View>;
 }

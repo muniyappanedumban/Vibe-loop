@@ -27,6 +27,7 @@ import { useCameFrom } from './StoreFrom';
 import { keep } from './storeApi';
 import { DAYWORD } from './StoreOpen';
 import { Off, Pic, Wait, failed, useLoad, wrap, goTo } from './storeKit';
+import { StoreLicences } from '../catering/kit';      // licence badges + admin footer (owner 28 Dec), only while `catering` is on
 import { hostOf, hourLines } from './storeRules';
 import { vegs } from './FoodFind';
 import type { Veg } from './rules';
@@ -54,6 +55,7 @@ function ShopStorePagePage({ navigation, route }: any) {
     <StoreStars stars={v.stars} />
     {v.about ? <Text style={[T.body, { marginTop: S.md }]}>{v.about}</Text> : null}
     <StoreGallery items={v.gallery} name={v.name} />
+    <StoreLicences id={id} />
     {together && v.open !== undefined ? <Card style={{ marginTop: S.md }}><Row icon="users" title={$t('app.own.p.together', 'Order together')} sub={$t('app.own.p.together_sub', 'Everyone adds their own, one person orders')} onPress={() => navigation.navigate('OwnTogether', { storeId: id, storeName: v.name })} /></Card> : null}
     {book && v.open !== undefined ? <Card style={{ marginTop: S.md }}><Row icon="calendar" title={dine && /food|restaurant|cafe|bakery|kitchen/i.test(v.kind ?? '') ? $t(K + 'p_table', 'Book a table') : $t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook', { storeId: id })} /></Card> : null}
     {v.cuisines?.length ? <Text style={[T.small, { marginTop: S.sm }]}>{v.cuisines.join(', ')}</Text> : null}
@@ -71,7 +73,7 @@ function ShopStorePagePage({ navigation, route }: any) {
     {cook && /grocery|supermarket|kirana|food/i.test(v.kind ?? '') ? <Card style={{ marginTop: S.md }}><Row icon="book" title={$t('app.shop.Cook.title', 'What will you cook?')} sub={$t('app.shop.Cook.sub', 'A dish for so many people, into the cart')} onPress={() => navigation.navigate('ShopCook', { storeId: id })} /></Card> : null}
     <StoreMore id={id} show={show} products={items.map(x => ({ id: x.id, name: x.name }))} />
     <ShopBanners page="store" />
-    <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id, from ? 'qr' : undefined)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id, from ? 'web' : undefined)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}{compact ? <View style={{ height: 84 }} /> : null}</Screen>{compact ? <ShopBar tour={moduleOfStore(v?.kind)} /> : null}{toast}</View>;
+    <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id, from ? 'qr' : undefined)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id, from ? 'web' : undefined)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}<StoreLicences id={id} footer />{compact ? <View style={{ height: 84 }} /> : null}</Screen>{compact ? <ShopBar tour={moduleOfStore(v?.kind)} /> : null}{toast}</View>;
 }
 /** Opened without its item (an old link): a plain sentence instead of an empty page. */
 export const ShopStorePage = withParams(ShopStorePagePage, ['id'], 'Store');

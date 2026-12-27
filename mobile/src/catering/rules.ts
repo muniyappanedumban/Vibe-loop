@@ -13,7 +13,10 @@ export type Menu = { id: string; name: string; veg: Veg; items: string[]; perGue
 export type Item = { id: string; name: string; group: string; amount: number; per: 'event' | 'unit' | 'hour' | 'guest'; veg?: boolean };
 export type Team = { role: string; name: string; photo: string | null; experience: string; languages: string[]; skills: string[] };
 export type Provider = Card & { about: string; areas: string[]; services: string[]; menus: Menu[]; packages: Menu[]; items?: Item[]; team: Team[]; gallery: { kind: string; url: string }[]; portfolio: { event: string; guests: number; day: string; photos: string[] }[];
-  reviews: { count: number; stars: number | null; aspects: Record<string, number> }; policy: { cancel: string; terms: string }; canChat: boolean };
+  reviews: { count: number; stars: number | null; aspects: Record<string, number> }; policy: { cancel: string; terms: string }; canChat: boolean; licences?: Licence[]; notice?: { text: string } | null };
+/** A licence badge as the server shows it: only types the admin shows, only when checked right; never a file or a number. */
+export type Licence = { paper: string; name: string; verified: boolean; ends: number | null; checkedAt: number | null };
+export type Paper = { paper: string; name: string; needed: boolean; state: string };
 export type Need = { event: string; day: string; from: string; until: string; lat?: number; lng?: number; pin?: string; guests: { veg: number; nonveg: number }; menuId?: string; packageId?: string; custom?: { name: string; veg: boolean }[];
   items?: { id: string; qty: number }[]; diet: string[]; style?: string; services: string[]; staff: { role: string; count: number; hours: number }[]; code?: string };
 export type Line = { key: string; name: string; amount: number; basis: string; payer: 'customer' | 'provider'; to: 'provider' | 'loopvib'; tax?: number };
@@ -24,7 +27,7 @@ export type View = { id: string; storeId: string; kind?: Kind; store: { name: st
 export type Compare = { bid: string; provider: string; total: number; perGuest: number; menu: string; services: string[]; delivery: string; free: boolean; cancel: string; stars: number | null };
 export type Setup = { on: boolean; kind?: Kind; type: string; cuisines: string[]; events: string[]; styles: string[]; diets: string[]; services: string[]; guests: { least: number; most: number }; minValue: number | null; aheadDays: number; perDay: number; travelKm: number; areas: string[]; menus: Menu[]; packages: Menu[]; items?: Item[];
   rates: { veg: number | null; nonveg: number | null; mixed: number | null }; staffRates: Record<string, { perHour: number; minHours: number; overtimeBps: number; meals: boolean }>; travel: { perKm: number | null; fixed: number | null; freeKm: number; vehicle: number | null; outstationPerDay: number | null; stayPerNight: number | null };
-  prep: Record<string, number>; blocked: string[]; team: (Team & { areas?: string[]; phone?: string })[]; gallery: { kind: string; url: string }[]; policy: { cancel: string; terms: string }; site?: string; loopvibSite?: string };
+  prep: Record<string, number>; blocked: string[]; team: (Team & { areas?: string[]; phone?: string })[]; gallery: { kind: string; url: string }[]; policy: { cancel: string; terms: string }; site?: string; loopvibSite?: string; papers?: Paper[]; shown?: string[] };
 export type Desk = { enquiries: number; quotes: number; byState: Record<string, number>; next: View[]; owed: number; plan: { name: string; until: number } | null; reviews: { count: number; stars: number | null }; fees: { kind: string; name: string; state: string; paid: boolean }[] };
 
 type Tr = (key: string, en: string) => string;
@@ -52,6 +55,7 @@ export const stateWord = (s: string, t: Tr): string => ({
   pay: t(K + 'st_pay', 'Advance to pay'), paying: t(K + 'st_paying', 'Payment said, provider checks'), yes: t(K + 'st_yes', 'Confirmed'), prep: t(K + 'st_prep', 'Being prepared'), ready: t(K + 'st_ready', 'Ready'), going: t(K + 'st_going', 'Under way'),
   came: t(K + 'st_came', 'Completed'), cancelAsk: t(K + 'st_cancelask', 'Cancellation asked for'), cancelled: t(K + 'st_cancelled', 'Cancelled'), refundDue: t(K + 'st_refunddue', 'Refund on its way'), refunded: t(K + 'st_refunded', 'Refunded'),
   disputed: t(K + 'st_disputed', 'In dispute'), no: t(K + 'st_no', 'Declined by the provider'), missed: t(K + 'st_missed', 'Did not happen') } as Record<string, string>)[s] ?? s;
+export const paperStateWord = (s: string, t: Tr): string => ({ missing: t(K + 'ps_missing', 'Not uploaded'), sent: t(K + 'ps_sent', 'Under review'), checked: t(K + 'ps_checked', 'Checked'), verified: t(K + 'ps_checked', 'Checked'), refused: t(K + 'ps_refused', 'Not accepted'), expired: t(K + 'ps_expired', 'Expired'), ended: t(K + 'ps_expired', 'Expired') } as Record<string, string>)[s] ?? s;
 export const DONE_STATES = new Set(['came', 'cancelled', 'refunded', 'no', 'missed']);
 
 /** What a press on a step does, in plain words; the server decides which steps this side may press now (view.moves). */

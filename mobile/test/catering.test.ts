@@ -46,3 +46,12 @@ test('the eight screens are registered, OFF behind shop + catering, with the Exp
   assert.ok(!/\b(Zomato|Swiggy|Urban ?Company|WhatsApp|Instagram|Google Maps)\b/i.test(catering), 'no other product’s name on the screens');
   assert.ok(!/inr\(\d/.test(catering), 'no money typed in the app: every amount comes from the server');
 });
+
+test('licence badges and the admin footer sit on provider, restaurant and food store pages; set-up lists the papers and opens the Trust vault', () => {
+  const prov = src('../src/catering/Provider.tsx'); const store = src('../src/shop/StorePage.tsx'); const setup = src('../src/catering/Setup.tsx'); const kit = src('../src/catering/kit.tsx');
+  assert.ok(prov.includes('<LicenceBadges licences={d.licences} />') && prov.includes('<LicenceBadges notice={d.notice} footer />'));
+  assert.ok(store.includes('<StoreLicences id={id} />') && store.includes('<StoreLicences id={id} footer />'));
+  assert.ok(kit.includes("'/catering/licences/'") || kit.includes('/catering/licences/${e(sid)}'), 'the store page asks GET /catering/licences/{sid}');
+  assert.ok(/filter\(l => l\.verified\)/.test(kit), 'only checked licences become badges');
+  assert.ok(setup.includes("navigation.navigate('ShopStorePapers', { id: sid })") && setup.includes('paperStateWord(p.state'));
+});
