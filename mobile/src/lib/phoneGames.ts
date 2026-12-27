@@ -7,6 +7,8 @@ const NAME: Record<string, string> = { ...GAME, mokshapatam: 'Snakes & Ladders',
 const FOUR: Record<string, string> = { badminton4: 'badminton', volleyball4: 'volleyball' };
 export const switchOf = (game: string) => FOUR[game] ?? game;
 export const phonesFor = (game?: string) => (game && FOUR[game] ? 4 : 2);
+/** `people`: everybody in the chat, with me. Two people are enough for every game of two phones; not known yet: these are shown. */
+export const enoughFor = (game: string, people?: number) => (people ?? 2) >= phonesFor(game);
 export type Person = { name: string; hue?: number; pic?: string | null };
 /** My partner, then the other side (seats 0 and 1 play 2 and 3). Found players are strangers: no names. Null: not such a game. */
 export function fourOf(g: { game?: string; players: string[] } | null, me: string | undefined, known: Record<string, Person> | undefined, partner: string, opponent: string): Person[] | undefined {

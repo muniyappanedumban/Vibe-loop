@@ -394,6 +394,10 @@ def _ask(b: AskIn, u: M.User, db: Session):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}
+    from .raji_basics import how_to
+    from .rji_chat import take_me
+    if got := how_to(q): return {**out, **got}      # by rule too: the first things people ask
+    if nav := take_me(q, lambda k: feature(db, u, k) is True): return {**out, "kind": "part", "say": nav["say"], "open": nav["route"], **({"params": nav["params"]} if nav.get("params") else {})}      # "open my profile": the same pages the chat opens
     left = _left(db, u, cfg)
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
     from .rji_ai import count_use

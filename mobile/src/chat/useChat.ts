@@ -310,7 +310,7 @@ export const chat = {
   async townBoard(id: string, text: string) { await wrap(call('POST', `/towns/${id}/board`, { text })); await shown(chat.town(id)); },
   async townInvite(id: string) { await wrap(call('POST', `/towns/${id}/invite`)); return chat.town(id); },
   async townChannel(id: string, name: string) { await wrap(call('POST', `/towns/${id}/channels`, { name })); return chat.town(id); },
-  async share(convId: string, type: 'post' | 'loop' | 'mood' | 'profile' | 'learn', id: string, note?: string) { await mayGoPlain(get().convs.find(c => c.id === convId), 'share'); await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await shown(chat.refreshConvs()); },
+  async share(convId: string, type: 'post' | 'loop' | 'mood' | 'profile' | 'learn' | 'thing', id: string, note?: string) { await mayGoPlain(get().convs.find(c => c.id === convId), 'share'); await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await shown(chat.refreshConvs()); },
   async search(q: string, convId?: string, f: { sender?: string; since?: number; type?: string } = {}) {
     const extra = Object.entries(f).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `&${k}=${encodeURIComponent(String(v))}`).join('');
     return wrap(call<Msg[]>('GET', `/search/messages?q=${encodeURIComponent(q)}${convId ? `&convId=${encodeURIComponent(convId)}` : ''}${extra}`)); },

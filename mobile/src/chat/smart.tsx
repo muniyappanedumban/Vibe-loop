@@ -21,6 +21,7 @@ import { MojiInline } from '../components/MojiText';
 import { parseEngine, type EngineCard } from '../engines/core';
 import { EngineCardView } from '../engines/Touch';
 import { BigMoods, useBigMoods } from './MoodText';
+import { LiftThere } from './ChatGo';
 
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
@@ -87,13 +88,13 @@ export function TokenCard({ tk, me, onOpenId, fresh, convId }: { tk: Token; me: 
       <Ev motionKey="hush.mystery_drop" kind="pop" trigger={open}><Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: vfs(15) }}>{open ? tk.text : 'Tap to reveal'}</Text></Ev>
     </Pressable>);
   if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><Ev motionKey="hush.together_timer" kind="pop"><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View></Ev><Text style={{ color: soft, fontSize: vfs(11) }}>{dateTime(tk.at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text></View>;
-  if (tk.t === 'way') return <WayCard tk={tk} me={me} />;
+  if (tk.t === 'way') return <><WayCard tk={tk} me={me} /><LiftThere to={tk.to} from={tk.from} color={me ? '#fff' : CC.teal} /></>;
   if (tk.t === 'place') return (<>
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <Ev motionKey="hush.location_message" kind="pop"><View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View></Ev>
       <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text>{areaName(tk.name) ? <Text style={{ color: soft }} numberOfLines={1}>{areaName(tk.name)}</Text> : null}<Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: vfs(12) }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
     </Pressable>
-      <NearPlace p={tk} color={me ? '#fff' : CC.teal} /></>);
+      <NearPlace p={tk} color={me ? '#fff' : CC.teal} /><LiftThere to={tk} color={me ? '#fff' : CC.teal} /></>);
   return (
     <Pressable onPress={() => onOpenId?.(tk.handle)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="button">
       <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="qr" size={20} color={me ? '#fff' : CC.teal} /></View>

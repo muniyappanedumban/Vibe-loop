@@ -35,7 +35,7 @@ import { cleanAt, loud, sender, standAt, type At } from '../hangRules';
 import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
-import { notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
+import { closesMine, notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, KeyboardAvoidingView, View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput, LayoutAnimation } from 'react-native';
 import { useMotion } from '../../lib/motion';
@@ -178,7 +178,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       }),
       onEvent('call.group.joined', ev => { if (mine(ev)) { setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, ev.user]); const m = myState.current; if (m.muted || m.camOff || m.hand || walkRef.current) tell(walkRef.current ? { ...m, at: walkRef.current } : m); } }),   // a raised hand or a closed microphone is told to who comes later too
       onEvent('call.group.left', ev => { if (!mine(ev) || ev.userId === me) return; delete early.current[ev.userId]; drop(ev.userId); setPeople(ps => ps.filter(p => p.id !== ev.userId)); }),
-      onEvent('call.group.ended', ev => { if (mine(ev)) leave(false); }),
+      onEvent('call.group.ended', ev => { if (closesMine(callId.current, ev.callId)) leave(false); }),
       onEvent('call.group.chat', ev => { if (mine(ev)) setLines(l => [...l, { who: ev.from?.name ?? '', text: ev.text }].slice(-50)); }),
       onEvent('call.group.status', ev => { if (!mine(ev)) return; const { at: spot, ...rest } = ev.state ?? {}, at = cleanAt(spot), st = at ? { ...rest, at } : rest; early.current[ev.by] = { ...early.current[ev.by], ...st }; const p = peers.current.get(ev.by); if (p) { Object.assign(p, st); redraw(); } }),
       onEvent('call.group.signal', async ev => {
@@ -199,7 +199,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       onEvent('call.group.waiting', ev => { if (mine(ev)) { setWaitingNames(w => ({ ...w, [ev.user.id]: ev.user.name })); loadRoom(); } }),
       onEvent('call.group.mute', ev => { if (mine(ev) && !mutedRef.current) { muteRef.current(); setErr($t('app.chat.CallPeople.host_muted', 'The host muted everyone. Turn your microphone on when you want to speak.')); } }),
       onEvent('call.group.mode', ev => { if (mine(ev) && ev.mode === 'sfu') goSfu(); }),
-      onEvent('call.group.removed', ev => { if (mine(ev)) { setErr($t('app.chat.screens.GroupCall.removed', 'The host removed you from this call')); leave(false, 3500); } }),
+      onEvent('call.group.removed', ev => { if (closesMine(callId.current, ev.callId)) { setErr($t('app.chat.screens.GroupCall.removed', 'The host removed you from this call')); leave(false, 3500); } }),
       onEvent('call.group.perms', ev => {
         if (!mine(ev)) return; const pr = ev.perms;
         if (!pr.mic) { local.current?.getAudioTracks().forEach((t: any) => (t.enabled = false)); setMuted(true); tell({ muted: true }); }

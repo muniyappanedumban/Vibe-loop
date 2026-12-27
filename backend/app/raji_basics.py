@@ -69,6 +69,22 @@ def sums(q: str) -> str | None:
         return f"That is {show(r)}."
     return None
 
+# The first things people ask. Asked before the cards of the single parts: "How do I post a video?" was answered with the card of a small part that has the same words.
+_Q = r"^(?:hi |hey |please |raji[, ]*)*(?:how (?:do|can|could|to|should)\b(?: i| we)?|where (?:do|can) i|i (?:want|need) to|can i|help me(?: to)?)\s(?:please )?"
+HOW = [(re.compile(_Q + rx + r"(?: (?:on|in|to|from|of) (?:loop ?vib|glow|the app|my (?:profile|page|account)|here))?\W*$", re.I), say, screen) for rx, say, screen in (
+    (r"(?:post|share|upload|add|put(?: up)?|make)(?: a| my| an| some| new| the)* (?:post|photo|picture|image|video|reel|clip)s?", "Tap + at the bottom, choose Post or Video, pick your photo or video, write a few words and tap Share.", "Create"),
+    (r"(?:post|share|upload|add|put(?: up)?|make|create)(?: a| my| an| new| the)* stor(?:y|ies)", "Tap + at the bottom, choose Story, pick a photo or video and tap Share.", "Create"),
+    (r"(?:edit|change|update)(?: my| the)* (?:profile|name|display name|bio|(?:profile |dp )?(?:photo|picture)|dp)", "Open your profile and tap Edit. Change what you like and tap Save.", "EditProfile"),
+    (r"(?:change|reset|set|forgot|update)(?: my| the| a)* password", "You sign in to LoopVib with a code by SMS or email, so most accounts have no password. If yours has one, you change it in Settings, Security centre.", "Settings"),
+    (r"(?:sign|log) ?out", "Open Settings and go to the end of the page. Sign out is the last button.", "SettingsHub"),
+    (r"(?:delete|close|remove)(?: my| the)* account", "Open Settings and tap Delete account. The page says what is deleted and when, before you decide.", "SettingsHub"),
+)]
+
+
+def how_to(q: str) -> dict | None:
+    return next(({"kind": "part", "say": say, "open": screen} for rx, say, screen in HOW if rx.match(q)), None)
+
+
 def basic(q: str) -> dict | None:
     if s := sums(q): return {"kind": "app", "say": s}
     for rx, say, screen in ABOUT:

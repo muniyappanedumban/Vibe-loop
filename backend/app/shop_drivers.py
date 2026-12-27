@@ -220,6 +220,9 @@ def job_view(j: ShopJob, full: bool, frm: tuple | None = None, vehicle: str | No
     if trip is not None and not full: trip = max(500, 500 * round(trip / 500))      # half kilometres: a few exact ones from known stores would point at the door. The pay was set when the job was made
     o = {"id": j.id, "work": j.work, "state": j.state, "from": j.from_name, "area": j.to_area, "trip": trip, "minutes": about(trip, vehicle), "away": metres(*frm, j.from_lat, j.from_lng) if frm else None,
          "packets": j.packets, "cashPaise": j.cash_paise, "payPaise": j.pay_paise, "dueAt": j.due_at, "cashAt": cash_at(j), "cashTo": cash_to(j)}
+    if st := (j.steps or [{}])[0].get("street"):      # a short name and a number, never which homes
+        from .shop_street import tag
+        if db := object_session(j): o["street"] = tag(db, j.store_id, st)
     if full:
         to = json.loads(C.decrypt(j.to_enc)) if j.to_enc and j.state in LIVE else None; frm_ = to.pop("from", None) if to else None      # a parcel's sender lives there: sealed with the rest
         if j.state == "going_back": to = None      # on the way back nobody needs the other home any more
@@ -239,14 +242,14 @@ def _tell(db: Session, uid: str | None, title: str, body: str, ref: str, route: 
     if uid: db.add(M.Notice(user_id=uid, kind="orders", title=title, body=body[:300], route=route, params={"id": ref}))
 
 def make_job(db: Session, *, order_ref: str, work: str, from_name: str, from_addr: str, to_area: str, to: dict, from_at: tuple | None = None, to_at: tuple | None = None, from_pin: str = "", store_id: str | None = None,
-             sender_id: str | None = None, buyer_id: str | None = None, own_only: bool = False, vehicle: str | None = None, packets: int = 1, cash_paise: int = 0, pay_paise: int | None = None, due_at: int | None = None, code: str | None = None) -> ShopJob:
-    """vibeloop4's order part (or a parcel) needs a driver. The same order_ref (the part id) again gives the same job. code = the part's door code. The caller commits. to = {name, address, wishes}."""
+             sender_id: str | None = None, buyer_id: str | None = None, own_only: bool = False, vehicle: str | None = None, packets: int = 1, cash_paise: int = 0, pay_paise: int | None = None, due_at: int | None = None, code: str | None = None, street: str | None = None) -> ShopJob:
+    """vibeloop4's order part (or a parcel) needs a driver. The same order_ref (the part id) again gives the same job. code = the part's door code. The caller commits. to = {name, address, wishes}. street = the run of homes that share a delivery fee (shop_street.py), so the driver can take their jobs together."""
     if j := db.scalar(select(ShopJob).where(ShopJob.order_ref == order_ref)): return j
     if work not in WORKS or cash_paise < 0: raise ValueError("work or cash")
     a, b = from_at or (None, None), to_at or (None, None)
     j = ShopJob(order_ref=order_ref, work=work, from_name=from_name[:120], from_addr=from_addr[:300], from_pin=from_pin, from_lat=a[0], from_lng=a[1], to_area=to_area[:120], to_enc=C.encrypt(json.dumps(to)),
                 to_lat=b[0], to_lng=b[1], store_id=store_id, sender_id=sender_id, buyer_id=buyer_id, own_only=own_only, vehicle=vehicle, packets=packets, cash_paise=cash_paise, pay_paise=pay_paise, due_at=due_at,
-                code_enc=None if code == "" else C.encrypt(code or f"{secrets.randbelow(10_000):04d}"), steps=[{"to": "open", "at": M.now_ms(), "by": "shop", **({"code": False} if code == "" else {})}])      # "": the admin's rule asks no code at the door
+                code_enc=None if code == "" else C.encrypt(code or f"{secrets.randbelow(10_000):04d}"), steps=[{"to": "open", "at": M.now_ms(), "by": "shop", **({"code": False} if code == "" else {}), **({"street": street} if street else {})}])      # "": the admin's rule asks no code at the door
     db.add(j); db.flush()
     near = _free(db, j, 20)
     for uid in near: _tell(db, uid, "New delivery", f"{j.from_name} to {j.to_area}", j.id, "DriverWork")
@@ -326,7 +329,7 @@ def take(jid: str, u: M.User = Depends(write_limit("shop_driver")), db: Session 
     if why := cannot(db, d, c): raise HTTPException(409, why)
     j = db.scalar(select(ShopJob).where(ShopJob.id == jid).with_for_update().execution_options(populate_existing=True))
     if j and j.driver_id == u.id and j.state in LIVE: return job_view(j, True, None, d.vehicle)      # the same tap again
-    if not j or j.state != "open" or u.id in (j.buyer_id, j.sender_id) or (d.store_id != j.store_id if d.store_id or j.own_only else False) or j.work not in d.allowed or not carries(d.vehicle, j.vehicle) or apart(db, [u.id], [j.buyer_id, j.sender_id]):
+    if not j or j.state != "open" or u.id in (j.buyer_id, j.sender_id) or (d.store_id != j.store_id if d.store_id or j.own_only else False) or j.work not in d.allowed or not carries(d.vehicle, j.vehicle) or apart(db, [u.id], [j.buyer_id, j.sender_id]) or not all(f(db, d, j) for f in FITS):
         raise HTTPException(409, "Somebody else has this one")
     if on_ride(db, [u.id]): raise HTTPException(409, "You have a ride now. Finish it first")
     if db.scalar(select(func.count()).select_from(ShopJob).where(ShopJob.driver_id == u.id, ShopJob.state.in_(LIVE))) + sum(x["state"] in OURS for x in other_apps(db, u)) >= c["atOnce"]: raise HTTPException(409, f"You can bring {c['atOnce']} at once")
@@ -386,7 +389,8 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
     _step(db, j, b.to, "driver", **({"proof": how or "code"} if b.to == "delivered" else {}))
     if m is not None: j.steps = [*j.steps[:-1], {**j.steps[-1], "farM": m}]
     say = {"picked": ("On the way", f"{u.name.split(' ')[0]} has your order"), "at_door": ("At the door", "They say the delivery code to the driver") if j.work == "parcels" else ("At your door", "Have your delivery code ready"), "delivered": ("Delivered", j.from_name), "came_back": ("Back with you" if j.work == "parcels" else "Back at the store", j.from_name)}[b.to]
-    _tell(db, j.buyer_id, *say, j.order_ref)
+    from .models_shop import ShopOrderPart; part = db.get(ShopOrderPart, j.order_ref)
+    if not part or part.state != {"picked": "picked_up"}.get(b.to, b.to): _tell(db, j.buyer_id, *say, j.order_ref)      # an order that followed its job (shop_orders.on_job) has told the buyer itself, with its number and the admin's words
     if b.to == "came_back" and j.sender_id != j.buyer_id: _tell(db, j.sender_id, "An order came back", j.to_area, j.order_ref)
     db.commit(); return job_view(j, True)
 

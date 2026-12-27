@@ -15,3 +15,11 @@ export function callWords(c: Call, t: (key: string, words: string) => string): s
   const how = long || (c.status === 'missed' ? (out ? t(K + 'no_answer', 'No answer') : t(K + 'missed', 'Missed')) : c.status === 'rejected' ? t(K + 'declined', 'Declined') : c.status === 'ringing' ? t(K + 'ringing', 'Ringing') : c.status === 'answered' ? t(K + 'now', 'On the call now') : '');
   return [out ? t(K + 'out', 'Outgoing') : t(K + 'in', 'Incoming'), how].filter(Boolean).join(' · ');
 }
+
+type Row = Call & { id: string; startedAt: number };
+/** Group calls between the ordinary ones, newest first (groupCallLog, OFF). While older pages are still to come, a group call older than the last row shown waits. */
+export function withGroups<R extends Row>(rows: readonly R[], groups: readonly R[], kind: CallKind, end: boolean): R[] {
+  const from = end || !rows.length ? 0 : rows[rows.length - 1].startedAt;
+  const mine = groups.filter(g => g.startedAt >= from && (kind === 'all' || (kind === 'missed' ? g.status === 'missed' && g.direction !== 'out' : g.direction === kind)));
+  return mine.length ? [...rows, ...mine].sort((a, b) => b.startedAt - a.startedAt) : [...rows];
+}

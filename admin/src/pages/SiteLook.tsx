@@ -5,7 +5,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { storyRows, storyText } from '../storyRows';
 import { noted, SAVED } from '../noted';
-import { siteProblem, type SiteFields } from '../siteParts';
+import { linkProblem, linksReady, siteProblem, type SiteFields } from '../siteParts';
 import { builtText, HomeParts, PagesInSearch, SiteQuestions } from './SiteParts';
 
 type L = { text: string; link: string };
@@ -44,9 +44,9 @@ export function SiteLook() {
   const load = useCallback(async () => { try { setAll(await api<Record<string, Look>>(PATH)); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]); useEffect(() => { setV(all ? all[site] : null); }, [all, site]);
   if (!all || !v) return <Card title="Header, footer and search details"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
-  const up = (x: Partial<Look>) => setV({ ...v, ...x }); const was = all[site]; const changed = JSON.stringify(v) !== JSON.stringify(was); const problem = site === 'landing' ? siteProblem(v) : null;
+  const up = (x: Partial<Look>) => setV({ ...v, ...x }); const was = all[site]; const ready = { ...v, header: linksReady(v.header), footer: linksReady(v.footer) }; const changed = JSON.stringify(ready) !== JSON.stringify(was); const problem = linkProblem([...v.header, ...v.footer]) ?? (site === 'landing' ? siteProblem(v) : null);
   const save = async () => { setBusy(true); setMsg(null);
-    try { const now = await api<Look>(`${PATH}/${site}`, { method: 'PUT', body: { ...v, was, reason: await noted(`${NAMES[site] ?? site}: header, footer and search details`) } }); setAll({ ...all, [site]: now }); setMsg(`${SAVED} Visitors see it within a minute or so.`); }
+    try { const now = await api<Look>(`${PATH}/${site}`, { method: 'PUT', body: { ...ready, was, reason: await noted(`${NAMES[site] ?? site}: header, footer and search details`) } }); setAll({ ...all, [site]: now }); setMsg(`${SAVED} Visitors see it within a minute or so.`); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <><Card title="Header, footer and search details">
     <p className="muted small">Adds to a website; its own menu, the legal links and the credit always stay. Leave a field empty to keep what the website has.</p>

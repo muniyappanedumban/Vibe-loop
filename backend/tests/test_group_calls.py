@@ -141,3 +141,29 @@ def test_open_calls_of_my_own_groups(client, riya, monkeypatch):
         assert look(riya).json()["calls"] == [] == look(a3).json()["calls"]      # already in it; not in the group
         r.send_json({"type": "call.group.leave", "callId": cid}); recv_until(r, "call.group.left")
     assert look(a1).json()["calls"] == []
+
+
+def test_group_calls_in_the_call_list(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    from app.models_conv_members import ConvMember
+    a1, a4, a3 = u(client, "u1"), u(client, "u4"), u(client, "u3")                # u3 is not in cv_weekend
+    log = lambda h, cid: next((c for c in client.get("/calls/group/mine", headers=h).json()["calls"] if c["id"] == cid), None)
+    monkeypatch.setitem(BASE["features"], "groupCallLog", False); assert client.get("/calls/group/mine", headers=riya).status_code == 404
+    monkeypatch.setitem(BASE["features"], "groupCallLog", True)
+    with SessionLocal() as db:
+        for i in ("u1", "u4"):
+            m = db.get(ConvMember, ("cv_weekend", i)) or ConvMember(conv_id="cv_weekend", user_id=i); m.joined_at = 1; db.add(m)
+        db.commit()
+    with _ws(client, riya) as r, _ws(client, a1) as w1:
+        r.send_json({"type": "call.group.start", "convId": "cv_weekend", "media": "video"}); cid = recv_until(r, "call.group.state")["callId"]
+        w1.send_json({"type": "call.group.join", "callId": cid}); recv_until(w1, "call.group.state")
+        for w in (w1, r): w.send_json({"type": "call.group.leave", "callId": cid}); recv_until(w, "call.group.left")
+        r.send_json({"type": "call.group.start", "convId": "cv_weekend", "media": "audio"}); alone = recv_until(r, "call.group.state")["callId"]
+        r.send_json({"type": "call.group.leave", "callId": alone}); recv_until(r, "call.group.left")
+    mine, theirs, missed = log(riya, cid), log(a1, cid), log(a4, cid)
+    assert (mine["direction"], mine["status"], mine["media"]) == ("out", "ended", "video") and mine["endedAt"] >= mine["answeredAt"] and mine["title"]
+    assert (theirs["direction"], theirs["status"]) == ("in", "ended") and (missed["status"], missed["answeredAt"]) == ("missed", None)
+    assert log(riya, alone)["status"] == "missed"                                  # nobody came
+    assert log(a3, cid) is None                                                    # not in the group
+    with SessionLocal() as db: db.get(ConvMember, ("cv_weekend", "u4")).joined_at = M.now_ms() + 60_000; db.commit()
+    assert log(a4, cid) is None                                                    # came into the group after that call

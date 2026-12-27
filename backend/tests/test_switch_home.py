@@ -71,3 +71,12 @@ def test_closed_when_off_works_when_on_and_not_for_the_wrong_person(client, riya
         r = wrong(z, i); assert r.status_code in (401, 403, 404, 409, 422), (key, r.status_code, r.text[:300])
     finally:
         with SessionLocal() as db: db.get(S.ShopStore, C).kind = "home_help"; db.commit()
+
+
+def test_the_badge_of_a_trusted_helper_by_itself(client, me, home, monkeypatch):      # noqa: F811
+    from app import next_shop as N
+    from app.cache import cache
+    monkeypatch.setattr(N, "record", lambda db, ids: {i: {"done": 60, "stars": 4.9, "reviews": 40, "hero": True} for i in ids}); see = lambda: client.get(f"/home/helpers/{A}/trust", headers=me)      # noqa: E731
+    monkeypatch.setitem(BASE["features"], "homeTrust", True); monkeypatch.setitem(BASE["features"], "shopHero", False); cache.clear(); assert see().json()["hero"] is False
+    monkeypatch.setitem(BASE["features"], "shopHero", True); cache.clear(); assert see().json()["hero"] is True
+    monkeypatch.setitem(BASE["features"], "homeTrust", False); cache.clear(); assert see().status_code == 404

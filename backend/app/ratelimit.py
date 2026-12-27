@@ -164,6 +164,7 @@ WRITE_LIMITS = {
     "friend_request": (30, 300, 3600),
     "upload_init":    (60, 600, 3600),   # /uploads (resumable start) + /media
     "status":         (30, 300, 3600),
+    "ownlook":        (30, 300, 3600),      # own looks of the smart filters
     "ping":           (60, 600, 3600),
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
