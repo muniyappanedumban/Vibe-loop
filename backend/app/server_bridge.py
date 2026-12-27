@@ -23,6 +23,9 @@ SHARED_WINDOW = 600                  # a limit counted over this many seconds or
 OPS_MAX, CHARS_MAX, WAIT_CHARS = 500, 1_000_000, 50_000_000
 COPY_MAX, COPY_EACH = 20_000, 2_000      # what a new server is given: so many limits, so many hits of each
 _NOW = "CAST(extract(epoch FROM clock_timestamp()) * 1000000 AS bigint)"      # the database's clock, the same for every server
+# The three statements, built here from constants only (Semgrep: no text() with a string made at the call): values are always bound.
+_INSERT_SQL = "INSERT INTO kv (ns, key, value) VALUES (:ns, lpad(CAST(" + _NOW + " AS text), 17, '0') || :who, json_build_object('v', CAST(:v AS text))) RETURNING key"
+_SWEEP_SQL = "DELETE FROM kv WHERE ns = :ns AND key < lpad(CAST(" + _NOW + " - :old AS text), 17, '0')"
 
 
 class Bridge:
@@ -71,7 +74,7 @@ class Bridge:
         from .db import engine
         body = fernet().encrypt(zlib.compress(("[" + ",".join(rows) + "]").encode(), 1)).decode(); self.n += 1
         with engine.begin() as c:      # not a Session: its commits raise the settings' write count
-            key = c.execute(text(f"INSERT INTO kv (ns, key, value) VALUES (:ns, lpad(CAST({_NOW} AS text), 17, '0') || :who, json_build_object('v', CAST(:v AS text))) RETURNING key"),
+            key = c.execute(text(_INSERT_SQL),
                             {"ns": NS, "who": f"-{self.host}-{self.proc}{self.n}", "v": body}).scalar()
             c.execute(text("SELECT pg_notify(:c, :k)"), {"c": CHANNEL, "k": key})
         self.sent += len(rows)
@@ -275,7 +278,7 @@ def sweep() -> int:
     from sqlalchemy import text
     from .db import engine
     try:
-        with engine.begin() as c: return c.execute(text(f"DELETE FROM kv WHERE ns = :ns AND key < lpad(CAST({_NOW} - :old AS text), 17, '0')"), {"ns": NS, "old": KEEP_SEC * 1_000_000}).rowcount
+        with engine.begin() as c: return c.execute(text(_SWEEP_SQL), {"ns": NS, "old": KEEP_SEC * 1_000_000}).rowcount
     except Exception as e: log.warning("server bridge: old rows weren't removed (%s)", type(e).__name__); return 0
 
 
