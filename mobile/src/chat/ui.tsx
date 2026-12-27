@@ -36,7 +36,7 @@ import { controls, sideRoom, headerLook } from '../theme/designLook';
 import { ELEVEN, headFont, isEleven } from '../theme/eleven';
 import React from 'react';
 import { topFit, TopBtnCap, useBtnSize } from '../lib/topFit';
-import { HOLDS } from '../lib/holds';
+import { HOLDS, tapsInside } from '../lib/holds';
 import { PressScale } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
 import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl } from 'react-native';
@@ -162,7 +162,7 @@ export function CCard({ children, style, onPress, onLongPress, hint, holds, dim,
   const sky = useSkyline('hush'); const glass = sky?.glass ? glassCard(sky.glass) : null;
   const shape = sky ? { backgroundColor: sky.c.surface, borderColor: sky.c.line, borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild (Hush): the kit's card      // R190 glass: frosted panel (blur on web; native waits for a blur package)
   const body = sky?.glass ? <><GlassBlur blur={sky.glass.blur} />{children}</> : children;
-  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(label ? { accessibilityRole: 'button' as const, accessibilityLabel: label } : null)} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, shape, glass, lone && s.lone, style]}>{body}</PressScale> : <View style={[s.card, shape, glass, lone && s.lone, style]}>{body}</View>;
+  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(label ? { accessibilityRole: 'button' as const, accessibilityLabel: label } : null)} {...(holds || tapsInside(children) ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, shape, glass, lone && s.lone, style]}>{body}</PressScale> : <View style={[s.card, shape, glass, lone && s.lone, style]}>{body}</View>;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
   const sky = useSkyline('hush');
@@ -226,14 +226,14 @@ export function CRow({ icon, lead, title, sub, right, onPress, tint = CC.teal }:
       {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={sky.c.inkSoft} /></View> : null)}
     </>);
     const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: sky.space.md, minHeight: 56, paddingVertical: sky.space.sm };
-    return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={sub ? `${rowTitle}, ${lexText(sub)}` : rowTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
+    return onPress ? <Pressable {...(tapsInside(right) ? HOLDS : null)} onPress={onPress} accessibilityRole="button" accessibilityLabel={sub ? `${rowTitle}, ${lexText(sub)}` : rowTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
   }
   const inner = (<>
     {lead}{icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
     <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{rowTitle}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 10 : 4}>{lexText(sub)}</Text> : null}</View>
     {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={CC.inkSoft} /></View> : null)}
   </>);
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;
+  return onPress ? <Pressable {...(tapsInside(right) ? HOLDS : null)} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;
 }
 export function CToggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   const sky = useSkyline('hush');

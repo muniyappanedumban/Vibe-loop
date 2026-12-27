@@ -5,10 +5,10 @@
 // A screen FAILS when, in error mode, it crashes (uncaught page error), shows nothing, or shows raw junk
 // ("undefined", "NaN", "[object Object]", a stack trace); or, in slow mode, shows nothing at all while it waits.
 // Build first: cd mobile && EXPO_PUBLIC_API_URL=<api> npx expo export --platform web --output-dir dist
-//   API_URL=http://127.0.0.1:8793 node scripts/states-audit.mjs [report.json]     (SCREENS=Home,Chats to limit)
+//   API_URL=http://127.0.0.1:8793 node scripts/states-audit.mjs [report.json]     (SCREENS=Home,Chats to limit; WIDTH=320 TEXT=xl: narrow phone, large text)
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
-import { signInWeb } from './web-sign-in.mjs';
+import { goByTapping, phone, signInWeb, tappedPages, wearText } from './web-sign-in.mjs';
 import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
@@ -19,10 +19,11 @@ const srv = http.createServer((q, r) => { const p = distFile(dist, q.url);
 const base = 'http://localhost:4191';
 const all = [...fs.readFileSync(path.join(root, 'mobile/src/navigation/routes.ts'), 'utf8').matchAll(/name: '([A-Za-z0-9]+)'(?:, folder: '[^']*')?(?:, query: '([^']*)')?/g)].map(m => ({ name: m[1], query: m[2] || '' }));
 const only = process.env.SCREENS ? new Set(process.env.SCREENS.split(',')) : null;
-const screens = onlyReachable(all.filter(s => !only || only.has(s.name)).filter(s => !['Onboarding', 'SignIn'].includes(s.name)), s => s.name, s => s.query);
+const tapped = tappedPages(only); const byTap = new Set(tapped.map(s => s.name));
+const screens = onlyReachable(all.filter(s => !only || only.has(s.name)).filter(s => !byTap.has(s.name)).filter(s => !['Onboarding', 'SignIn'].includes(s.name)), s => s.name, s => s.query).concat(tapped);
 const HUSH = /^(Chat|Chats|Friends|Vibes|Towns|Town|Hush|Call|Group|Channel|Status|MyCode|Starred|Lock)/;
 const JUNK = /\bundefined\b|\bNaN\b|\[object Object\]|Traceback|TypeError:|at [A-Za-z]+ \(/;
-const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const lock = await lockToLocal(ctx); const pg = await ctx.newPage();
+const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: phone }); await wearText(ctx); const lock = await lockToLocal(ctx); const pg = await ctx.newPage();
 let mode = 'pass'; let errs = [];
 pg.on('pageerror', e => errs.push(String(e.message).slice(0, 120)));
 await pg.route(`${API}/**`, async route => {
@@ -37,8 +38,8 @@ try {
   for (const s of screens) {
     const url = `${base}/?space=${HUSH.test(s.name) ? 'hush' : 'glow'}&s=${s.name}${s.query ? '&' + s.query : ''}`; const r = {};
     for (const m of ['error', 'slow']) {
-      mode = m; errs = [];
-      await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
+      mode = s.taps ? 'pass' : m; errs = [];
+      if (s.taps) await goByTapping(pg, base, s.taps, () => { mode = m; }).catch(e => errs.push(`could not be opened by tapping: ${e.message.split('\n')[0]}`)); else await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
       if (m === 'slow') await pg.waitForFunction(() => (document.body.innerText || '').trim().length > 2, null, { timeout: 3500 }).catch(() => {});      // before the 4 seconds are over
       await pg.waitForTimeout(m === 'slow' ? 300 : 2500);
       const t = await text();

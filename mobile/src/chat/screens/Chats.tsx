@@ -184,7 +184,7 @@ import { Vanishing, VanishRow } from '../../components/engines/Vanish';
 import { cleanNote } from '../../lib/soundNative';
 import { useCovered, withVault } from '../../components/VaultGate';
 import { DuetToggle, DuetAsk } from '../Duet';
-import { MsgTranslate, openChatFile, useChatTranslate, TR_LANGS } from '../MsgExtras';
+import { MsgTranslate, useTranslates, openChatFile, useChatTranslate, TR_LANGS } from '../MsgExtras';
 import { okToUploadNow } from '../../lib/netWarn';
 import { useShown, useVault, useVaultForCounts, useVaultIds, vaultNow } from '../vault';
 import { quietKeyboard } from '../../lib/quietKeyboard';
@@ -1115,7 +1115,8 @@ function Bubble({ vanish, sky2, nameOf, peer, run, mood, m, me, theme, name, onL
   const starPin = <>{msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={markTone ?? CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={markTone ?? CC.teal} /> : null}</>;
   // owner 22 Dec: a failed send says so and is tapped to try again; the outbox resends under the same id, so never a second copy
   const gr = msg.ref as any; const quoted = msg.replyTo ?? (gr?.type === 'groupReply' ? { text: `${$t('app.chat.screens.Chats.from_group', 'From {group}').replace('{group}', gr.group ?? '')}: “${gr.text ?? ''}”` } : null);      // replyPrivately: their words from the group
-  const again = v2 && !!msg.pending && !!msg.failed && !waitReq, ownControls = again || hasOwnControls(msg, pressableWords(said)) || !!parseToken(said) || (hushedNow && !msg.deleted && msg.kind === 'text');
+  const translates = useTranslates(msg, !!me);
+  const again = v2 && !!msg.pending && !!msg.failed && !waitReq, ownControls = again || translates || hasOwnControls(msg, pressableWords(said)) || !!parseToken(said) || (hushedNow && !msg.deleted && msg.kind === 'text');
   const metaGo = again ? () => retrySend(msg.id) : v2 && ownControls && onLong ? onLong : undefined;      // the time is the way to the actions when something in the bubble is a button, and to "try again"
   const inMeta = v2 ? <Pressable disabled={!metaGo} onPress={metaGo} hitSlop={8} accessibilityRole={metaGo ? 'button' : undefined} style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}>{starPin}<Text style={{ flexShrink: 1, fontSize: vfs(loopWorn() ? 13 : 10), color: me ? loopWorn() ? '#fff' : 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? (msg.failed ? $t('app.chat.screens.Chats.not_sent_retry', 'Not sent · Tap to try again') : $t('app.chat.screens.Chats.sending', 'Sending…')) : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{me && msg.pending && !msg.failed ? <ChatIcon name="clock" size={12} color="rgba(255,255,255,.62)" /> : tick}</Pressable> : null;
   const moodR = useMoodSetOn('hush'); const jump = (x: string) => bizNav.setParams({ at: x, tap: Date.now() });      // chatMoodSet: mood reactions by token; a quote opens its message

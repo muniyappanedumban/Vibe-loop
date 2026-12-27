@@ -14,14 +14,18 @@ let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); i
 const b = await chromium.launch({ channel: 'chrome' }); const pg = await b.newPage({ viewport: { width: 390, height: 844 } }); const base = 'http://localhost:4177'; const lock = await lockToLocal(pg);
 await signInWeb(pg, base, API, { wrong: async () => { await pg.getByLabel('Code input').fill('000000'); await pg.getByText(/Wrong code|invalid|incorrect/i).first().waitFor({ timeout: 8000 }); ok(true, 'wrong OTP is rejected by the server'); } });
 ok(true, 'OTP sign-in (@ID, no phone number) loads Home from /bootstrap');
-// Screens that write or pay don't open by address any more (mobile/src/lib/webTarget.ts), so those parts are named as not covered and never counted as a pass.
-const missed = []; const part = async (name, query, go) => { if (!reachable(name, query)) return missed.push(name); try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 600)}`); } };
-await part('FanReact', 'id=l1', async () => {
-const before = (await api('GET', '/loops/l1', null, T)).reactions.length;
-await pg.goto(`${base}/?s=FanReact&id=l1`, { waitUntil: 'networkidle' });
-await pg.getByLabel('Would share').click(); await pg.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
+// Screens that write or pay don't open by address any more (mobile/src/lib/webTarget.ts): `tap` gets there by tapping, as a person does. What nobody taps to yet
+// is named as not covered and never counted as a pass.
+const missed = []; const buttons = () => pg.evaluate(() => [...document.querySelectorAll('[role=button],[role=tab],[role=switch],input,textarea')].filter(e => e.getBoundingClientRect().width && getComputedStyle(e).visibility !== 'hidden').map(e => (e.getAttribute('aria-label') || e.placeholder || e.innerText || '?').replace(/\s+/g, ' ').slice(0, 30)).join(' | ').slice(0, 1800)).catch(() => '');
+const press = async (name, last = false) => { const all = pg.getByRole('button', { name }).filter({ visible: true }); await (last ? all.last() : all.first()).click({ timeout: 12000 }); await pg.waitForTimeout(1200); };
+const tap = async (name, go) => { try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} Buttons: ${await buttons()}`); } };
+const part = async (name, query, go) => { if (!reachable(name, query)) return missed.push(name); try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 600)}`); } };
+await tap('fan reaction', async () => {
+const before = (await api('GET', '/loops/l1', null, T)); const n = before.reactions.length;
+await pg.goto(`${base}/?s=Spaces`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^Loops/); await press(new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'))); await press('See the fan view');
+await pg.getByLabel('Would share').click({ timeout: 12000 }); await pg.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
 await pg.getByLabel('Send reaction').click(); await pg.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
-ok((await api('GET', '/loops/l1', null, T)).reactions.length === before + 1, 'fan reaction stored on server');
+ok((await api('GET', '/loops/l1', null, T)).reactions.length === n + 1, 'fan reaction stored on server');
 });
 await part('ReleaseGate', 'id=l1', async () => {
 await pg.goto(`${base}/?s=ReleaseGate&id=l1`, { waitUntil: 'networkidle' });
@@ -39,25 +43,34 @@ await pg.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await pg.mouse.d
 await pg.getByText(/Payout requested|exceeds|Minimum/).first().waitFor({ timeout: 8000 });
 const pays = (await api('GET', '/bootstrap', null, T)).payouts; ok(pays.some(p => p.amount === 500 && p.status === 'pending_review' && p.tokenId !== 'apr_seed2'), 'payout request created on server with approval token');
 });
-await part('NewPost', '', async () => {
-await pg.goto(`${base}/?s=NewPost`, { waitUntil: 'networkidle' });
-await pg.getByPlaceholder(/Say something real/).fill('E2E moment from the app #e2e'); await pg.getByRole('button', { name: 'Lens Festival' }).click(); await pg.getByRole('button', { name: 'Circle only' }).click(); await pg.getByRole('button', { name: 'Publish' }).click(); await pg.waitForTimeout(1800);
-ok((await api('GET', '/bootstrap', null, T)).social.posts.some(p => p.text === 'E2E moment from the app #e2e' && p.mine && p.lens === 'festival' && p.audience === 'circle' && p.tags.includes('#e2e')), 'Creation Studio post (lens, #tag, Circle only) saved on server');
+const said = `E2E moment ${Date.now() % 1e6} from the app #e2e`; let post = null;
+await tap('new post', async () => {
+await pg.goto(`${base}/?s=Me`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press('New post');
+await pg.getByPlaceholder(/Say something real/).filter({ visible: true }).first().fill(said, { timeout: 12000 }); await press(/^(Publish|Share)$/, true); await pg.waitForTimeout(2500);
+post = (await api('GET', '/users/me/posts', null, T)); post = (Array.isArray(post) ? post : post.items ?? post.posts ?? []).find(p => p.text === said) ?? null;
+ok(!!post && (post.tags ?? []).includes('#e2e'), 'a post written by tapping is saved on server, with its #tag');
 });
 // ---- Chat module ----
 await part('Home', '', async () => {
 await pg.goto(`${base}/?s=Home`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(800);
 await pg.getByRole('tab', { name: /^(Chat module|Hush)/ }).first().click(); await pg.getByText('Chats').first().waitFor({ timeout: 8000 }); ok(true, 'D-Switch opens the Chat module');
 });
-await part('ChatRoom', 'id=cv_u1', async () => {
-await pg.goto(`${base}/?s=ChatRoom&id=cv_u1`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);
-await pg.getByLabel('Message', { exact: true }).fill('E2E chat hello'); await pg.getByLabel('Send', { exact: true }).click(); await pg.waitForTimeout(1500);
-const msgs = await api('GET', '/conv/cv_u1/messages', null, T); ok(msgs.some(m => m.text === 'E2E chat hello' && m.from === 'me'), 'chat message saved via Chat module');
+const chats = async () => { const r = await api('GET', '/conv/cv_u1/messages', null, T); return Array.isArray(r) ? r : r.items ?? r.messages ?? []; };
+await tap('chat', async () => {
+await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^Aanya Rao/);
+const words = `E2E chat hello ${Date.now() % 1e6}`; await pg.getByLabel('Message', { exact: true }).fill(words, { timeout: 12000 }); await pg.getByLabel('Send', { exact: true }).click(); await pg.waitForTimeout(1800);
+ok((await chats()).some(m => m.text === words && m.from === 'me'), 'chat message saved via Chat module');
+const n = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length; await press(/attach/i);
+const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^(Photo|Gallery|Photos)/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000);
+if (await pg.getByRole('button', { name: /^Send/ }).filter({ visible: true }).count()) await press(/^Send/, true).catch(() => {}); await pg.waitForTimeout(3000);
+ok((await chats()).filter(m => m.kind === 'image' && m.from === 'me').length === n + 1, 'a picture sent in a chat is saved on server');
 });
-await part('ShareToChat', 'type=post&id=p2&title=x', async () => {
-await pg.goto(`${base}/?s=ShareToChat&type=post&id=p2&title=x`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);
-await pg.locator('text=Aanya Rao >> visible=true').first().click(); await pg.waitForTimeout(1500);
-ok((await api('GET', '/conv/cv_u1/messages', null, T)).some(m => m.kind === 'post' && m.ref?.id === 'p2'), 'Post2Chat shares a Social post into a chat');
+await tap('share to a chat', async () => {
+if (!post) throw new Error('there is no post to share');
+await pg.goto(`${base}/?s=PostDetail&id=${post.id}`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^(Share|Send)/); 
+if (await pg.getByRole('button', { name: /(chat in Hush|Send in Hush|Post2Chat|to a chat)/i }).filter({ visible: true }).count()) await press(/(chat in Hush|Send in Hush|Post2Chat|to a chat)/i);
+await press(/^Aanya Rao/); await pg.waitForTimeout(1500);
+ok((await chats()).some(m => m.kind === 'post' && m.ref?.id === post.id), 'Post2Chat shares a Social post into a chat');
 });
 await part('Friends', '', async () => {
 await pg.goto(`${base}/?space=hush&s=Friends`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);

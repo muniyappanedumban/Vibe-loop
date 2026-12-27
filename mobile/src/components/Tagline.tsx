@@ -4,7 +4,7 @@
 import React, { useEffect } from 'react';
 import { Text, type StyleProp, type TextStyle } from 'react-native';
 import { create } from 'zustand';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { useFeature, useShownLang } from '../lib/config';
 import { T } from '../theme/tokens';
 import { pickLine } from '../lib/taglinePick';
@@ -20,10 +20,14 @@ let asking = '';
 /** All lines of a place (splash and About show two), or null while the switch, the place or the person is off. */
 export function useTaglines(place: string): string[] | null {
   const on = useFeature('taglines'); const lang = useShownLang(); const { d, lang: had, set } = useLines();
+  const who = useSession(s => (s.mode !== 'online' ? 'out' : s.token ? 'in' : 'wait'));      // wait: signed in, and the key is still being read
   useEffect(() => {
-    if (!on) return; const key = lang; if (had === key || asking === key) return; asking = key;
-    call<Got>('GET', `/taglines?lang=${lang}`).catch(() => call<Got>('GET', `/public/taglines?place=app&lang=${lang}`)).then(x => set(x, key)).catch(() => set(null, key)).finally(() => { asking = ''; });
-  }, [on, lang, had]);
+    if (!on) return; const key = `${lang} ${who === 'in' ? 'in' : 'out'}`; if (who !== 'wait' && (had === key || asking === key)) return;
+    const pub = () => call<Got>('GET', `/public/taglines?place=app&lang=${lang}`);
+    const ask = () => { asking = key; (who === 'in' ? call<Got>('GET', `/taglines?lang=${lang}`).catch(pub) : pub()).then(x => set(x, key)).catch(() => set(null, key)).finally(() => { if (asking === key) asking = ''; }); };
+    if (who !== 'wait') return ask(); if (had) return;
+    const t = setTimeout(ask, 1500); return () => clearTimeout(t);      // no key after all (a browser tab opened again): the public lines
+  }, [on, lang, had, who]);
   return on && d?.on ? d.lines[place] ?? null : null;
 }
 

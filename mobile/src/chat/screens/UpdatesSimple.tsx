@@ -2,6 +2,7 @@
 // Same data and screens as before: StatusCompose, StatusView, MoodSettings, Channels, Channel.
 import { vsp } from '../../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
+import { HOLDS } from '../../lib/holds';
 import { Pressable, Text, View } from 'react-native';
 import { call, useSession } from '../../lib/api';
 import { t as $t, useFeature } from '../../lib/config';
@@ -40,7 +41,7 @@ export default function UpdatesSimple({ navigation }: any) {
       {navigation.getState?.()?.type === 'tab' ? <CTop title={title} right={tools} /> : <CHeader title={title} right={tools} />}
       <OfflineNote what="Moods" />
       <CCard style={{ marginBottom: S.lg }}>
-        <Pressable onPress={mine.length ? () => view(mine[0]) : add} accessibilityRole="button" accessibilityLabel={mine.length ? $t(K + 'see_mine', 'See my Mood') : $t(K + 'add', 'Add a Mood')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 64 }}>
+        <Pressable {...HOLDS} onPress={mine.length ? () => view(mine[0]) : add} accessibilityRole="button" accessibilityLabel={mine.length ? $t(K + 'see_mine', 'See my Mood') : $t(K + 'add', 'Add a Mood')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 64 }}>
           <Face name={me?.name ?? ''} h={me?.hue ?? 180} ring={mine.length > 0} />
           <View style={{ flex: 1 }}><Text style={ct.h3}>{$t(K + 'my_mood', 'My Mood')}</Text>
             <Text style={[ct.small, stuck && { color: CC.coral }]}>{stuck ? stuck.failed : sending.length ? $t(K + 'sending', 'Sending…') : mine.length ? when(mine[0].at) : $t(K + 'tap_add', 'Tap to share a photo, video or words')}</Text></View>

@@ -32,7 +32,7 @@ import { t as $t, useSwitch as useSwitchUI } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from './ScrollHost';
 import React from 'react';
 import { useBtnSize } from '../lib/topFit';
-import { HOLDS } from '../lib/holds';
+import { HOLDS, tapsInside } from '../lib/holds';
 import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { buzz, usePlain } from '../lib/comfort';
@@ -148,7 +148,7 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
   const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1, ...(Platform.OS === 'web' ? ({ backdropFilter: `blur(${sky.glass.blur}px)`, WebkitBackdropFilter: `blur(${sky.glass.blur}px)` } as any) : null) } : null;   // R190 glass: a frosted card
   const shape = sky ? { ...(dark ? null : { backgroundColor: sky.c.surface, borderColor: sky.c.line }), borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild: the preview's card (solid modes; glass frosts over it)
   const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, shape, frost, style];   // R108: the design's card shape
-  return onPress ? <PressScale {...(holds ? HOLDS : null)} onPress={oneTap(onPress)} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
+  return onPress ? <PressScale {...(holds || tapsInside(children) ? HOLDS : null)} onPress={oneTap(onPress)} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
 /** The design's own buttons and chips (the eleven); null = as before. */
@@ -381,7 +381,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);
     const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: sky.space.md, minHeight: 56, paddingVertical: sky.space.sm };
-    return onPress ? <Pressable onPress={oneTap(onPress)} accessibilityRole="button" accessibilityLabel={sub ? `${skyTitle}, ${lexText(sub)}` : skyTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
+    return onPress ? <Pressable {...(tapsInside(right) ? HOLDS : null)} onPress={oneTap(onPress)} accessibilityRole="button" accessibilityLabel={sub ? `${skyTitle}, ${lexText(sub)}` : skyTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
   }
   const inner = (<>
       {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
@@ -392,7 +392,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {right ?? (onPress ? <Icon name="chevron" size={18} color={C.inkSoft} /> : null)}
   </>);
   // Rows without an action are plain Views, so controls inside them (toggles, chips) stay interactive on every platform.
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>{inner}</Pressable> : <View style={st.row}>{inner}</View>;
+  return onPress ? <Pressable {...(tapsInside(right) ? HOLDS : null)} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>{inner}</Pressable> : <View style={st.row}>{inner}</View>;
 }
 
 export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 'err' }) {
