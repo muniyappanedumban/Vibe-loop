@@ -37,7 +37,7 @@ export function GetStartedCard({ navigation }: any) {
   return (
     <Card style={{ marginTop: S.md }} onPress={() => navigation.navigate('GetStarted')}>
       <Row icon="spark" title={$t("app.screens.GetStarted.finish_setting_up", "Finish setting up")} sub={$t("app.screens.GetStarted.pick_what_you_re_into_and_follow_a_few_p", "Pick what you're into and follow a few people, so your Stream has something for you")} />
-      {pct != null && catalogOn(itemId(54, 10, 1), 'glow') ? <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }} style={{ marginTop: 8 }}>
+      {pct != null && catalogOn(itemId(54, 10, 1), 'glow') ? <View accessibilityLabel={$t('app.screens.GetStarted.progress', 'Set-up progress')} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }} style={{ marginTop: 8 }}>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}><View style={{ width: `${Math.max(4, pct)}%`, height: 6, borderRadius: 3, backgroundColor: C.violet }} /></View>
         <Text style={[T.tiny, { marginTop: 4 }]}>{pct}% done</Text></View> : null}
     </Card>

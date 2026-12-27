@@ -1845,6 +1845,8 @@ from . import my_places; app.include_router(my_places.router)  # Home, Work and 
 from . import live_location; app.include_router(live_location.router)  # live location in a chat (features.liveLocation OFF; the place gate too)
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)
+from . import lead_doors as _lead_doors, growth_view as _growth_view, content_plan as _content_plan; app.include_router(_lead_doors.router); app.include_router(_growth_view.router); app.include_router(_content_plan.router)  # came from, growth counts, 12-week content plan (leadDoors, growthView, contentPlan OFF)
+from . import shop_hush as _shop_hush, shop_chat_order as _shop_chat_order; app.include_router(_shop_hush.router); app.include_router(_shop_chat_order.router)  # order in the store's own Hush chat (features.shopInHush OFF): cards, the order's line and steps in that chat
 from . import biz_shop; app.include_router(biz_shop.router)  # LoopVib Business: own catalogue, orders list, enquiries, bookings (features.bizBooking OFF; vibeloop3)
 from . import biz_quotes; app.include_router(biz_quotes.router)  # quotations in a Hush business chat (features.bizQuotes OFF; vibeloop4)
 from . import app_tours; app.include_router(app_tours.router)  # guided tours and how-to videos for every module (features.appTour OFF; vibeloop4)

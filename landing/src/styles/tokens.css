@@ -81,6 +81,49 @@
   color-scheme: light;
 }
 
+/* Glass (admin Websites → Looks for visitors; off until staff allow it): frosted panels on the glowing ground of the app's Glass look
+   (mobile/src/theme/skyline.ts: blue #2F6BFF, violet #6A4DFF, coral #FF6A4D). Words stay light on dark glass: 12:1 and up. */
+:root[data-theme="glass"] {
+  --bg: #0b1022;
+  --bg-elev: rgb(255 255 255 / 0.07);
+  --surface: rgb(255 255 255 / 0.09);
+  --surface-2: rgb(255 255 255 / 0.14);
+  --ink: #f4f6ff;
+  --ink-2: #dde3fb;
+  --ink-soft: #b9c2e4;
+  --line: rgb(255 255 255 / 0.16);
+  --line-strong: rgb(255 255 255 / 0.28);
+  --accent: #9ab6ff;
+  --accent-ink: #0b1022;
+  --accent-soft: rgb(154 182 255 / 0.18);
+  --focus: #b4c8ff;
+  --c-success: #6be3b9;
+  --c-warning: #f5c374;
+  --c-error: #ff8b99;
+  --c-info: #9ab6ff;
+  --shadow-sm: none;
+  --shadow-md: 0 18px 40px -18px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 40px 80px -30px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
+}
+:root[data-theme="glass"] body {
+  background:
+    radial-gradient(56rem 40rem at 6% -8%, rgb(47 107 255 / 0.50), transparent 62%),
+    radial-gradient(50rem 38rem at 104% 22%, rgb(106 77 255 / 0.44), transparent 60%),
+    radial-gradient(44rem 30rem at 28% 108%, rgb(255 106 77 / 0.20), transparent 62%),
+    #0b1022;
+  background-attachment: fixed;
+}
+:root[data-theme="glass"] :is(.card, .steps li, .kv div, .form-card, .mission, .principles li, .help-ask-panel, .seg, .parts__panel, .words__part, .values, .site-footer, .notice, .section--alt) {
+  -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+}
+:root[data-theme="glass"] .section--alt { background: rgb(255 255 255 / 0.04); }
+:root[data-theme="glass"] .site-header { background: rgb(11 16 34 / 0.55); }
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="glass"] { --surface: #19203d; --surface-2: #222a4c; --bg-elev: #151b34; }
+  :root[data-theme="glass"] :is(.card, .steps li, .kv div, .form-card, .mission, .principles li, .help-ask-panel, .seg, .parts__panel, .words__part, .values, .site-footer, .notice, .section--alt) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 :root[data-theme="dark"] {
   --bg: #0b0a14;
   --bg-elev: #13111f;

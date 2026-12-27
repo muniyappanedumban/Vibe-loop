@@ -6,7 +6,7 @@ Nothing here can remove what is built in: the menu, the legal links and the cred
 import re, time
 from fastapi import APIRouter, Depends, HTTPException
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 from . import models as M
 from .cache import cache
@@ -121,6 +121,8 @@ class Look(BaseModel):
     hideFaq: list[str] = Field(default_factory=list, max_length=60)      # landing only: ids of built-in questions that are not shown
     questions: list[Question] = Field(default_factory=list, max_length=30)      # landing only: staff's own questions, in this order after the built-in ones
     pages: dict[str, PageWords] = Field(default_factory=dict, max_length=120)      # landing only: the page's address → its words in search results; the home page has title and description above
+    themes: list[Literal["light", "dark", "glass"]] = Field(default_factory=lambda: ["light", "dark"], min_length=1, max_length=3)      # landing only: the looks a visitor may pick (as built: light and dark)
+    theme: Literal["system", "light", "dark", "glass"] = "system"      # landing only: the look before a visitor picks one; system = the visitor's own phone or computer setting
     @field_validator("texts")
     @classmethod
     def check_texts(cls, v):
@@ -158,6 +160,14 @@ class Look(BaseModel):
     def check_hide_features(cls, v):
         if any(not SLUG.match(k) for k in v): raise ValueError("A feature or a question is named by its short name (a-z, 0-9, -)")
         return sorted(set(v))
+    @field_validator("themes")
+    @classmethod
+    def check_themes(cls, v):
+        return [t for t in ("light", "dark", "glass") if t in v]      # each once, always in this order
+    @model_validator(mode="after")
+    def check_theme(self):
+        if self.theme != "system" and self.theme not in self.themes: raise ValueError("The first look must be one of the looks visitors may pick")
+        return self
 EMPTY = Look().model_dump()
 
 def looks(db: Session) -> dict[str, dict]:
@@ -185,6 +195,7 @@ def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db
     if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
     if ((b.texts and not (site == "adsPortal" and all(k == LANG_LIST or _base(k) in BRAND_KEYS + WEB_KEYS for k in b.texts))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
     if site != "landing" and (b.homeHide or b.homeOrder or b.faqWords or b.hideFaq or b.questions or b.pages): raise HTTPException(422, "Only the landing website has these parts, questions and pages")
+    if site != "landing" and (b.themes != EMPTY["themes"] or b.theme != EMPTY["theme"]): raise HTTPException(422, "Only the landing website has looks for visitors here; the Ads Manager follows the app's Appearance")
     if site == "landing" and any(_base(k) in WEB_KEYS for k in b.texts): raise HTTPException(422, "Those words belong to the Ads Manager website")
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")

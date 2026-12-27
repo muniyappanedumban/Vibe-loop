@@ -6,7 +6,7 @@ export const APP_SCREENS: string[] = [
   'AddPhone', 'AdsAi', 'AdsCreatives', 'AdsLearn', 'AdsLibrary', 'AdsMore', 'AdsNotifications', 'AdsPlan', 'AdsReports', 'AdsSame', 'AffiliateLinks',
   'AgencyDesk', 'AllBusiness', 'AllFiles', 'AppPin', 'Applicants', 'Archive', 'AskBox', 'AskOrShare', 'AskRemoval', 'Asks', 'Assessments',
   'AudienceGrowth', 'Audio', 'BackstagePass', 'Badges', 'Balance', 'BillSend', 'BirthdayBuddy', 'BizApiPeople', 'BizBook',
-  'BizBroadcasts', 'BizCatalogue', 'BizChatTools', 'BizInbox', 'BizInboxChat', 'BizOrders', 'BizShop', 'BlinkArchive', 'BlinkChain',
+  'BizBroadcasts', 'BizCatalogue', 'BizChatTools', 'BizContentPlan', 'BizInbox', 'BizInboxChat', 'BizOrders', 'BizShop', 'BizSources', 'BlinkArchive', 'BlinkChain',
   'BlinkStickersEdit', 'Blog', 'BoardParts', 'BookNook', 'BookService', 'BoostCreate', 'BoostDetail', 'Boosts', 'BrandDeals',
   'BrandEnquiries', 'BrandPage', 'BubbleMojiGallery', 'BucketBoard', 'BucketBoardPerson', 'Business', 'BusinessBilling',
   'BusinessCampaign', 'BusinessCampaignNew', 'BusinessCases', 'BusinessComplain', 'BusinessCustomers', 'BusinessHome', 'BusinessHub',

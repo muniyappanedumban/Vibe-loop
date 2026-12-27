@@ -883,6 +883,7 @@ def after_send(db: Session, c: M.Conv, m: M.ChatMsg, u: M.User):
     if not c.group:
         from . import biz_tools; biz_tools.after_message(db, c, m, u)      # R163: away or greeting message of a business (switches OFF)
         from . import rji_auto, rji_shield; rji_auto.after_message(db, c, m, u); rji_shield.after_message(db, c, m, u)   # R192: the receiver's RAJI rule and RAJI Shield scam check (switches OFF)
+        from . import shop_chat_order; shop_chat_order.after_message(db, c, m, u)      # 27 Dec: a store's greeting and products on hello (shopChatMenu, OFF)
     return out
 
 ALBUM_EXT = {"jpg", "jpeg", "png", "webp", "heic", "gif", "mp4", "mov", "m4v", "webm"}

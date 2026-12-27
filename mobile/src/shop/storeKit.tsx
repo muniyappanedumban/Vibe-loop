@@ -1,5 +1,6 @@
 import { MissingParam } from '../components/RouteGuard';
 import { usePageWindow } from '../lib/pageWidth';
+import { OffNote } from '../components/OffNote';
 import { SmallPic } from '../components/SmallPic';
 // The store's own side: what its pages share. A phone shows one page at a time; from 960 wide the store's menu stays on the left (the same pages, no second app).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -79,7 +80,7 @@ export async function sureOf<X>(go: (sure: boolean) => Promise<X>): Promise<X | 
 }
 /** Waiting, no connection, or what went wrong. null = the page can be drawn. */
 export const Wait = ({ v, err, load }: { v: unknown; err: string | null; load: () => void }) => (v && !err ? null : <LoadState loading={!v && !err} err={err} onRetry={load} offline={!online()} />);
-export function Off({ title }: { title: string }) { return <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>; }
+export function Off({ title }: { title: string }) { return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "This isn't available right now.")} /></Screen>; }      // the one look for a switched-off screen (components/OffNote)
 
 export const Pic = ({ uri, size = 56, label }: { uri?: string | null; size?: number; label?: string }) => { const [bad, setBad] = useState<string | null>(null); return uri && uri !== bad ? <SmallPic uri={showUrl(uri) ?? uri} side={size} style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft }} accessible={!!label} accessibilityLabel={label} onError={() => setBad(uri)} />
   : <View style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="image" size={size / 2.6} color={C.inkSoft} /></View>; };   // a picture that fails to load shows the quiet tile

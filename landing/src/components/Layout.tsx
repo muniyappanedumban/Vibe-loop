@@ -6,7 +6,7 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { MADE_IN } from '../content/company';
-import { brandLine, pageWords, pathHidden, ringOn, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { THEMES, themesOf, type Theme, brandLine, pageWords, pathHidden, ringOn, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
 import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
@@ -55,13 +55,17 @@ export function Brand() {
 }
 
 function ThemeToggle() {
-  const [theme, setTheme] = useState<'light' | 'dark' | null>(null);
-  useEffect(() => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'); }, []);
-  const next = theme === 'dark' ? 'light' : 'dark';
+  const [theme, setTheme] = useState<Theme | null>(null); const [allowed, setAllowed] = useState<Theme[]>(['light', 'dark']);
+  useEffect(() => {
+    const read = () => { const t = document.documentElement.dataset.theme; setTheme(THEMES.includes(t as Theme) ? t as Theme : 'light'); try { setAllowed(themesOf({ themes: JSON.parse(localStorage.getItem('vl-themes') || 'null') }).themes); } catch { /* keep light and dark */ } };
+    read(); addEventListener('vl-theme', read); return () => removeEventListener('vl-theme', read);
+  }, []);
+  if (allowed.length < 2) return null;      // staff left one look: nothing to pick
+  const at = allowed.indexOf(theme ?? 'light'); const next = allowed[(at + 1) % allowed.length];
   return (
     <button type="button" className="icon-btn theme-toggle" aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}
       onClick={() => { document.documentElement.dataset.theme = next; try { localStorage.setItem('vl-theme', next); } catch { /* ignore */ } setTheme(next); }}>
-      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+      <Icon name={next === 'light' ? 'sun' : next === 'dark' ? 'moon' : 'spark'} size={18} />
     </button>
   );
 }

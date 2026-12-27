@@ -2,6 +2,7 @@
 // audience growth. Each row is OFF until LoopVib turns it on for this mode (Hush/Glow). Reports, never promises; organic and
 // paid always apart; counts under 5 people say "fewer than 5"; no age breakdown; where views came from is not measured.
 import { useMoneyTop } from '../components/MoneyTop';
+import { OffNote } from '../components/OffNote';
 import { dateTime } from '../lib/locale';
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
@@ -19,7 +20,7 @@ import { visibleSections, sectionOn, WINDOWS, showCount, sameAge, more, type Win
 const useMode = (route: any): 'hush' | 'glow' => (route?.params?.mode === 'hush' ? 'hush' : 'glow');
 // Two plain selectors: a selector that builds a new object each time re-renders forever (React #185 on Creator Growth and Guides).
 const useCfg = () => { const features = useConfig(x => x.cfg.features as Record<string, unknown>); const defaults = useConfig(x => (x.cfg as any).defaults); return { features, defaults }; };
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.CreatorGrowth.this_is_turned_off_by_vibeloop", "This is turned off by LoopVib.")}</Text></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.CreatorGrowth.this_is_turned_off_by_vibeloop", "This is turned off by LoopVib.")} /></Screen>;      // the one look for a switched-off screen (components/OffNote)
 
 export function CreatorGrowth({ navigation, route }: any) {
   const mode = useMode(route); const cfg = useCfg(); const rows = visibleSections(cfg, mode); const [g, setG] = useState<any>(null); const loop = useMoneyTop();

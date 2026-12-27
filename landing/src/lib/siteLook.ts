@@ -66,7 +66,7 @@ export function questionsFor(look: SiteLook | null, page: string, built: readonl
 export const pageWords = (look: SiteLook | null, path: string): PageWords | null => (!look ? null : path === '/' ? { title: look.title, description: look.description, hide: false } : look.pages?.[path] ?? null);
 export type LookLink = { text: string; link: string };
 export type FeatureText = { tagline: string; summary: string };
-export type SiteLook = { homeHide?: string[]; homeOrder?: string[]; faqWords?: Record<string, { q: string; a: string }>; hideFaq?: string[]; questions?: OwnQuestion[]; pages?: Record<string, PageWords>; pay?: string[]; texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; /** staff: always "step by step", also while its switch is on */ stepFeatures?: string[]; /** the app's switches that are on now (GET /app-config); no answer = none */ live?: Record<string, boolean>; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; enterprise?: true; stores?: { play: string; appStore: string }; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
+export type SiteLook = { /** staff's looks for visitors */ themes?: Theme[]; theme?: 'system' | Theme; homeHide?: string[]; homeOrder?: string[]; faqWords?: Record<string, { q: string; a: string }>; hideFaq?: string[]; questions?: OwnQuestion[]; pages?: Record<string, PageWords>; pay?: string[]; texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; /** staff: always "step by step", also while its switch is on */ stepFeatures?: string[]; /** the app's switches that are on now (GET /app-config); no answer = none */ live?: Record<string, boolean>; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; enterprise?: true; stores?: { play: string; appStore: string }; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
@@ -95,6 +95,31 @@ function own(l: Record<string, unknown>): Partial<SiteLook> {
 }
 
 /** The look of one website in the server's answer, or null. `now`: a banner whose time is over is gone, also on a page that was left open. */
+export const THEMES = ['light', 'dark', 'glass'] as const;
+export type Theme = typeof THEMES[number];
+/** The looks staff let visitors pick (admin Websites → Looks for visitors; backend site_look.Look.themes / theme). As built: light and dark, by the visitor's device. */
+export function themesOf(l: { themes?: unknown; theme?: unknown } | null | undefined): { themes: Theme[]; theme: 'system' | Theme } {
+  const asked = Array.isArray(l?.themes) ? (l!.themes as unknown[]) : [];
+  const t: Theme[] = THEMES.filter(x => asked.includes(x)); const themes: Theme[] = t.length ? t : ['light', 'dark'];
+  const theme = l?.theme === 'system' || themes.includes(l?.theme as Theme) ? (l!.theme as 'system' | Theme) : 'system';
+  return { themes, theme };
+}
+/** The look a visitor sees: their own pick while staff allow it, else staff's first look, else their device's light or dark, else the first one allowed. Same rule as the start-up script in index.html. */
+export function pickTheme(own: string | null, allowed: Theme[], first: 'system' | Theme, systemDark: boolean): Theme {
+  if (own && (allowed as string[]).includes(own)) return own as Theme;
+  if (first !== 'system' && allowed.includes(first)) return first;
+  const sys: Theme = systemDark ? 'dark' : 'light';
+  return allowed.includes(sys) ? sys : allowed[0];
+}
+/** Keeps staff's looks for the next visit's first paint and puts the right one on now; the theme button hears 'vl-theme'. */
+export function applyThemes(look: SiteLook | null): void {
+  if (typeof document === 'undefined') return;
+  const { themes, theme } = themesOf(look); let own: string | null = null;
+  try { localStorage.setItem('vl-themes', JSON.stringify(themes)); localStorage.setItem('vl-theme-first', theme); own = localStorage.getItem('vl-theme'); } catch { /* private window: this visit only */ }
+  const t = pickTheme(own, themes, theme, typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = t; window.dispatchEvent(new CustomEvent('vl-theme', { detail: { themes, theme: t } }));
+}
+
 export function readLook(answer: unknown, site: string, now: number, switches?: Record<string, unknown> | null): SiteLook | null {
   const p = Array.isArray(answer) ? answer.find(x => x?.key === site) : null;
   const off = (Array.isArray(p?.off) ? p.off : []).filter((x: unknown): x is string => typeof x === 'string' && SECTIONS.includes(x));
@@ -111,7 +136,7 @@ export function readLook(answer: unknown, site: string, now: number, switches?: 
     ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
     ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
     ...(Array.isArray(l.hideFeatures) || slugs.length ? { hideFeatures: [...(Array.isArray(l.hideFeatures) ? l.hideFeatures : []).filter((x: unknown): x is string => typeof x === 'string'), ...slugs] } : {}), off: [...off, ...gone], ...(pay.length ? { pay } : {}), ...(Array.isArray(l.stepFeatures) && l.stepFeatures.length ? { stepFeatures: l.stepFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}), ...(switches ? { live: Object.fromEntries(Object.entries(switches).filter(([, v]) => v === true)) as Record<string, boolean> } : {}), ...(sky ? { skyline: true } : {}), ...(ent ? { enterprise: true } : {}),
-    ...own(l),
+    ...own(l), ...(Array.isArray(l.themes) || typeof l.theme === 'string' ? themesOf(l) : {}),
     ...(storeLink(l.stores?.play, 'play.google.com') || storeLink(l.stores?.appStore, 'apps.apple.com') ? { stores: { play: storeLink(l.stores?.play, 'play.google.com'), appStore: storeLink(l.stores?.appStore, 'apps.apple.com') } } : {}) };
 }
 
@@ -142,7 +167,7 @@ function applyRing(look: SiteLook | null): void {
 }
 export function useSiteLook(): SiteLook | null {
   const [look, setLook] = useState<SiteLook | null>(null); const [, setKnown] = useState(answered);
-  useEffect(() => { let live = true; load().then(l => { if (live) { applySkyline(l); applyRing(l); setLook(l); setKnown(answered); } }); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; load().then(l => { if (live) { applySkyline(l); applyRing(l); applyThemes(l); setLook(l); setKnown(answered); } }); return () => { live = false; }; }, []);
   return look;
 }
 

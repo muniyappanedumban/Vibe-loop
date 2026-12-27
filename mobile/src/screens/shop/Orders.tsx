@@ -7,6 +7,7 @@ import { DuelDoor, OrderDoors } from '../../components/engines/live27/shop';
 import { call } from '../../lib/api';
 import { vfs, vsp } from '../../theme/tokens';
 import { OrderNumber, OrderTimes } from '../../components/OrderTimes';
+import { Heard } from '../../shop/Heard';      // leadDoors (OFF): how did you find this store, once
 import { PartRing } from '../../shop/ShopLook';
 import { timeNames } from '../../shop/timeNames';
 import { TipDoor } from '../Lift';
@@ -88,7 +89,7 @@ export function ShopOrder({ route, navigation }: any) {
   const cancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.cancel_q', 'Cancel this part?'), message: p.cancel?.paid ? [p.cancel.stays ? $t('app.cancel.now', '{a} goes back to you. {b} is kept.').replace('{a}', inr(p.cancel.back)).replace('{b}', inr(p.cancel.stays)) : $t('app.cancel.now_all', 'All {a} goes back to you.').replace('{a}', inr(p.cancel.back)), $t('app.cancel.told', 'The shop is told at once.')].join(' ') : $t('app.shop.cancel_m', 'Nothing is charged. The shop is told at once.'), ok: $t('app.shop.cancel_ok', 'Cancel it'), destructive: true })) put(await shop.cancel(id, p.id)); });
   const askCancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.ca_q', 'Ask the store to cancel?'), message: $t('app.shop.ca_m', 'The store has said yes already. It answers you here. If it says yes, all your money goes back.'), ok: $t('app.shop.ca_ok', 'Ask to cancel'), destructive: true })) put(await shop.askCancel(id, p.id, '')); });
   const again = (p: OrderPart) => run(async () => { for (const l of p.lines) { try { await putLine(l.productId, l.variantId ?? null, l.qty); } catch (e) { if (needsSize(e)) { navigation.navigate('ShopProduct', { id: l.productId }); return; } throw e; } } navigation.navigate('ShopCart'); });
-  return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t('app.shop.order', 'Order')} sub={d ? date(d.at) : undefined} />{state}{d ? <OrderNumber number={d.number} /> : null}
+  return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t('app.shop.order', 'Order')} sub={d ? date(d.at) : undefined} />{state}{d ? <OrderNumber number={d.number} /> : null}{d ? <Heard id={d.id} /> : null}
     {d && payNote(d.payState) ? <Card style={{ marginBottom: S.md }}><Text accessibilityLiveRegion="polite" style={{ color: C.ink }}>{payNote(d.payState)}</Text>{d.payOrderId ? <View style={[wrap, gap]}><Chip icon="wallet" label={$t('app.shop.pay_open', 'Pay now')} onPress={() => openPaymentResult(d.payOrderId!)} /></View> : null}</Card> : null}
     {giftOn && d && d.parts.every(p => ['placed', 'accepted'].includes(p.state)) ? <Card style={{ marginBottom: S.md }}>{gift ? <>
       <Row icon="gift" title={$t('app.shop.gift_wrap', 'Wrap it as a gift')} right={<Chip label={gift.wrap ? $t('app.shop.yes', 'Yes') : $t('app.shop.no', 'No')} active={gift.wrap} onPress={() => setGift({ ...gift, wrap: !gift.wrap })} />} />

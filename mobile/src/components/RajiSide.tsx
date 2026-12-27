@@ -32,6 +32,7 @@ export function RajiSide({ navRef }: { navRef: any }) {
 /** RAJI from every module on a phone (owner 22 Dec): ONE small button over all pages, opening Ask RAJI, the 24/7 assistant or Talk.
  *  Needs rajiEverywhere + raji01 + rji (admin, per person through rollouts) and the person's own AI switch. Hidden on RAJI's own pages and sign-in. */
 const NO_DOT = new Set(['Onboarding', 'SignIn', 'AccountRecovery', 'RajiAsk', 'RjiAi', 'RajiTalk']);
+const REST_MS = 3500, TAB_W = 20;      // the slim tab stays inside the screen edge; pages keep 18 points free on each side
 export function RajiDot({ navRef }: { navRef: any }) {
   const desk = useDesk(); const e = useSwitch('rajiEverywhere'), a = useSwitch('raji01'), b = useSwitch('rji'); const on = e && a && b; const talk = useSwitch('rajiTalk');
   const own = useStore(s => s.settings.aiEnabled); const [route, setRoute] = useState(''); const [menu, setMenu] = useState(false); const beside = useBubbleUp(x => x.up), foot = useRoomFoot(x => x.foot), up = dotBottom(route, foot, beside, useWindowDimensions().height);
@@ -42,9 +43,17 @@ export function RajiDot({ navRef }: { navRef: any }) {
     onPanResponderGrant: () => { from.current = { dx: now.current.at.dx, dy: now.current.at.dy }; setMenu(false); }, onPanResponderMove: (_, g) => useDotAt.setState({ held: true, dx: from.current.dx + g.dx, dy: from.current.dy + g.dy }),
     onPanResponderRelease: (_, g) => { const n = now.current; useDotAt.setState({ held: false, ...dotStop(from.current.dx + g.dx, from.current.dy + g.dy, n.right, n.bottom, n.win.width, n.win.height, n.floor) }); } }), []);
   const low = at.dy < 200 - win.height / 2, onLeft = at.dx < 0;      // near the top the menu opens downward
+  // 27 Dec design check: the full button covered buttons and fields on many pages (Send for review, Follow, a switch). It shows whole when a page
+  // opens, then rests as a slim tab on the screen's edge, outside the page's side margin, until it is tapped, pushed or its menu is open.
+  const [rest, setRest] = useState(false);
+  useEffect(() => { setRest(false); if (menu || put.held) return; const t = setTimeout(() => setRest(true), REST_MS); return () => clearTimeout(t); }, [route, menu, put.held, put.dx, put.dy]);
   if (desk || !on || !own || !route || NO_DOT.has(route) || runs(route) || up === null) return null;
   const go = (r: string) => { setMenu(false); try { if (navRef.isReady()) navRef.navigate(r); } catch {} };
   const row = (label: string, r: string) => <Pressable key={r} accessibilityRole="button" accessibilityLabel={label} onPress={() => go(r)} style={{ minHeight: 44, paddingHorizontal: S.md, justifyContent: 'center' }}><Text style={[T.body, { color: C.ink }]}>{label}</Text></Pressable>;
+  if (rest && !menu && !put.held) return <View {...pan.panHandlers} pointerEvents="box-none" style={{ position: 'absolute', right: 0, bottom, transform: [{ translateX: onLeft ? TAB_W - win.width : 0 }, { translateY: at.dy }] }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={$t('app.nav.raji', 'RAJI')} accessibilityHint={$t('app.components.RajiSide.move', 'You can push it to another place')} onPress={() => { setRest(false); setMenu(true); }} hitSlop={{ top: 8, bottom: 8, left: 12, right: 4 }}
+      style={{ width: TAB_W, height: 56, [onLeft ? 'borderTopRightRadius' : 'borderTopLeftRadius']: 28, [onLeft ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: 28, backgroundColor: C.violet, opacity: 0.92, alignItems: 'center', justifyContent: 'center' }}><Icon name="spark" size={13} color={inkOn(C.violet)} /></Pressable>
+  </View>;
   return <View {...pan.panHandlers} pointerEvents="box-none" style={{ position: 'absolute', right, bottom, transform: [{ translateX: at.dx }, { translateY: at.dy }], alignItems: 'flex-end' }}>
     {menu ? <View style={{ ...(onLeft || low ? { position: 'absolute', [onLeft ? 'left' : 'right']: 0, [low ? 'top' : 'bottom']: 54, minWidth: 220 } : null), backgroundColor: C.surface, borderRadius: R.md, borderWidth: 1, borderColor: C.line, marginBottom: S.xs }}>
       {row($t('app.components.RajiSide.ask', 'Ask RAJI'), 'RajiAsk')}

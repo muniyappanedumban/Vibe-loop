@@ -126,6 +126,8 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'NearChat', label: 'Nearby chat', sub: 'With people next to you, without internet', icon: 'live', needs: 'nearbyMesh' },
     { route: 'BizInbox', label: 'Team inbox', sub: 'Answer customers together', icon: 'chat', needs: 'bizInbox' },
     { route: 'BizChatTools', label: 'Business chat tools', sub: 'Greeting, away, replies, labels, broadcasts', icon: 'chat', needs: 'bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast|bizCatalog|bizBooking' },
+    { route: 'BizSources', label: 'Where customers come from', sub: 'Chats, orders and sales by how people found you', icon: 'chart', needs: 'growthView' },
+    { route: 'BizContentPlan', label: 'Content plan', sub: '12 weeks of posts: teach, prove, invite, with RAJI drafts', icon: 'calendar', needs: 'contentPlan' },
     { route: 'BizOrders', label: 'Orders and bookings', sub: 'With businesses you chat with, and from your customers', icon: 'shop', needs: 'bizCatalog|bizBooking' },
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
     { route: 'MyLinks', label: 'My links', sub: 'Read later, short links, is a link safe', icon: 'link', needs: 'readLater|shortLinks|linkCardStyle|deadLinks|rjiLinkCheck' },

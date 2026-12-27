@@ -217,7 +217,7 @@ const s = liveSheet(() => StyleSheet.create({
   botAv: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', top: '30%', alignSelf: 'center', backgroundColor: C.surface, color: C.ink, fontWeight: '700', paddingHorizontal: S.sm, paddingVertical: S.xs, borderRadius: 8, overflow: 'hidden' },
   safe: { position: 'absolute', top: '10%', bottom: '18%', left: '7%', right: '14%', borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 10 },
-  safeT: { color: C.lime, fontSize: vfs(9), fontWeight: '700', margin: S.xs },
+  safeT: { color: C.lime, fontSize: Math.max(11, vfs(11)), fontWeight: '700', margin: S.xs },
   play: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' },
   clip: { position: 'absolute', top: 0, height: 44, borderRadius: 12, paddingHorizontal: S.sm, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)' },
   head: { position: 'absolute', top: 18, bottom: 0, width: 2, backgroundColor: C.pink },

@@ -23,7 +23,8 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <script>
       // Apply the saved or system theme before first paint to avoid a flash.
-      try { var t = localStorage.getItem('vl-theme'); if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; } catch (e) {}
+      // The looks staff allow (admin Websites, kept from the last visit): as built, light and dark.
+      try { var all = ['light', 'dark', 'glass'], ok = ['light', 'dark'], first = 'system', a = null; try { a = JSON.parse(localStorage.getItem('vl-themes') || 'null'); } catch (e) {} if (Array.isArray(a)) { a = all.filter(function (x) { return a.indexOf(x) >= 0; }); if (a.length) ok = a; } var f = localStorage.getItem('vl-theme-first'); if (f && ok.indexOf(f) >= 0) first = f; var t = localStorage.getItem('vl-theme'); if (ok.indexOf(t) < 0) { t = first !== 'system' ? first : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; if (ok.indexOf(t) < 0) t = ok[0]; } document.documentElement.dataset.theme = t; } catch (e) {}
     </script>
   </head>
   <body>
