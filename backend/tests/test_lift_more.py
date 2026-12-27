@@ -73,3 +73,10 @@ def test_the_driver_reads_what_the_passenger_wrote(lift):      # noqa: F811
     n = see(lift, o, lift.d)["notes"]; assert n["bag"] == "L" and n["pet"] is True and lift.c.get(n["spot"]).status_code == 200      # opens for the driver
     with SessionLocal() as db: assert {r for r in db.scalars(select(M.Notice.route).where(M.Notice.user_id == lift.did, M.Notice.title == "A note for your lift"))} == {"LiftWork"}
     code = see(lift, o)["code"]; do(lift, o, "here"); do(lift, o, "riding", code=code); do(lift, o, "done"); assert "notes" not in see(lift, o, lift.d) and "notes" not in see(lift, o)
+
+def test_an_order_names_only_the_extras_open_in_its_place(lift):      # noqa: F811
+    from app import lift as F, more_parts as MP
+    from tests.test_lift import see
+    o = want(lift); assert "liftPets" not in see(lift, o)["parts"]
+    with SessionLocal() as db: kv_put(db, "lift", "area", {"TN": {p: True for p in (*F.PARTS, "liftPets")}}); db.commit()
+    assert "liftPets" in see(lift, o)["parts"] and set(see(lift, o)["parts"]) <= set(MP.ASKED)

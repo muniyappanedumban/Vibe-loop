@@ -14,7 +14,7 @@ type Pack = { service: string; hours: number; km: number; price: number };
 const e = encodeURIComponent;
 
 export function RidesCard({ o, put, run }: { o: any; put: (o: any) => void; run: (f: () => Promise<void>) => void }) {
-  const hourly = useSwitch('liftHourly'), stops = useSwitch('liftStops'), forOther = useSwitch('liftForOther');
+  const here = (p: string) => o.side !== 'person' || !o.parts || o.parts.includes(p); const hourly = useSwitch('liftHourly') && here('liftHourly'), stops = useSwitch('liftStops') && here('liftStops'), forOther = useSwitch('liftForOther') && here('liftForOther');
   const [packs, setPacks] = useState<Pack[]>([]); const [pick, setPick] = useState(false); const [name, setName] = useState('');
   const open = o.side === 'person' && (o.state === 'asking' || o.state === 'booked');
   useEffect(() => { if (hourly && open && o.state === 'asking' && o.from?.lat != null) call<{ packages: Pack[] }>('GET', `/lift/packages?lat=${o.from.lat}&lng=${o.from.lng}`).then(r => setPacks(r.packages)).catch(() => {}); }, [hourly, open, o.state, o.from?.lat, o.from?.lng]);

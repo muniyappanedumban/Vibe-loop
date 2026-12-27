@@ -170,9 +170,10 @@ export function LiftMeMore() {
   </View>;
 }
 
-type Order = { id: string; state: string; notes?: { bag?: string; pet?: boolean; spot?: string } };
+type Order = { id: string; state: string; notes?: { bag?: string; pet?: boolean; spot?: string }; parts?: string[] };
 export function LiftOrderMore({ order, show, reload }: { order: Order; show: Show; reload: () => void }) {
   const on = { bag: useSwitch('liftLuggage'), pet: useSwitch('liftPets'), spot: useSwitch('liftSpot'), check: useSwitch('liftCheck') };
+  const here = (p: string) => !order.parts || order.parts.includes(p);      // closed in this place by the admin: no button that only says no
   const { busy, run } = useRun(show); const [ask, setAsk] = useState(false); const over = ['done', 'cancelled', 'not_there', 'ended'].includes(order.state);
   const u = `/lift/orders/${enc(order.id)}`;
   useEffect(() => {
@@ -183,15 +184,15 @@ export function LiftOrderMore({ order, show, reload }: { order: Order; show: Sho
   if (over || !(on.bag || on.pet || on.spot || on.check)) return null;
   const done = order.state === 'asking' || order.state === 'paying' ? $t(K + 'kept', 'Saved. Your driver will see it') : $t(K + 'told', 'The driver is told');
   const note = (b: object) => run(async () => { await call('POST', `${u}/notes`, b); reload(); }, done);
-  const n = order.notes ?? {};
+  const n = order.notes ?? {}, bag = on.bag && here('liftLuggage'), pet = on.pet && here('liftPets'), spot = on.spot && here('liftSpot');
   return <>
     {ask ? <Card style={gap}><Head t={$t(K + 'ok_q', 'Are you OK?')} /><Text style={T.small}>{$t(K + 'ok_sub', 'The lift has not moved for a while.')}</Text>
       <View style={[wrap, gap]}><Btn small title={$t(K + 'im_ok', 'I am OK')} disabled={busy} onPress={() => run(async () => { await call('POST', `${u}/check`, { ok: true }); setAsk(false); })} />
         <Btn small kind="danger" title={$t(K + 'help', 'Help')} disabled={busy} onPress={() => run(async () => { const r = await call<{ said: string }>('POST', `${u}/check`, { ok: false }); setAsk(false); show(r.said, 'err'); })} /></View></Card> : null}
-    {order.state !== 'riding' && (on.bag || on.pet || on.spot) ? <Card style={gap}><Head t={$t(K + 'for_driver', 'For the driver')} />
-      {on.bag ? <View style={[wrap, gap]}><Text style={T.small}>{$t(K + 'bag', 'Bag')}</Text>{(['S', 'M', 'L'] as const).map(b => <Chip key={b} label={b} active={n.bag === b} onPress={() => note({ bag: b })} />)}</View> : null}
-      {on.pet ? <View style={[wrap, gap]}><Chip icon="heart" label={$t(K + 'pet', 'A pet comes with me')} active={!!n.pet} onPress={() => note({ pet: !n.pet })} /></View> : null}
-      {on.spot ? <Btn small kind="ghost" icon="camera" style={gap} title={n.spot ? $t(K + 'spot_again', 'Change the pick-up photo') : $t(K + 'spot', 'Photo of the pick-up spot')} disabled={busy} onPress={() => run(async () => { const p = await pickMedia('camera', 'images'); if (!p) return; const up = await uploadPicked(p); await call('POST', `${u}/notes`, { spot: up.url }); reload(); }, done)} /> : null}
+    {order.state !== 'riding' && (bag || pet || spot) ? <Card style={gap}><Head t={$t(K + 'for_driver', 'For the driver')} />
+      {bag ? <View style={[wrap, gap]}><Text style={T.small}>{$t(K + 'bag', 'Bag')}</Text>{(['S', 'M', 'L'] as const).map(b => <Chip key={b} label={b} active={n.bag === b} onPress={() => note({ bag: b })} />)}</View> : null}
+      {pet ? <View style={[wrap, gap]}><Chip icon="heart" label={$t(K + 'pet', 'A pet comes with me')} active={!!n.pet} onPress={() => note({ pet: !n.pet })} /></View> : null}
+      {spot ? <Btn small kind="ghost" icon="camera" style={gap} title={n.spot ? $t(K + 'spot_again', 'Change the pick-up photo') : $t(K + 'spot', 'Photo of the pick-up spot')} disabled={busy} onPress={() => run(async () => { const p = await pickMedia('camera', 'images'); if (!p) return; const up = await uploadPicked(p); await call('POST', `${u}/notes`, { spot: up.url }); reload(); }, done)} /> : null}
     </Card> : null}
   </>;
 }
@@ -217,13 +218,13 @@ export function HelperMore({ id, show }: { id: string; show: Show }) {
   useEffect(() => { if (menu.v?.menu?.days) setM(Object.fromEntries(Object.entries(menu.v.menu.days).map(([d, x]) => [d, x.join(', ')]))); }, [menu.v]);
   if (!Object.values(on).some(Boolean)) return null;
   return <View>
-    {card ? <Card style={gap}><Head t={$t(K + 'id_card', 'ID card')} /><Row icon={card.checked ? 'check' : 'flag'} title={card.name} sub={[card.town, card.languages.join(', '), $t(K + 'visits_n', '{n} visits').replace('{n}', String(card.done)), `#${card.number}`].filter(Boolean).join(' · ')} /><Raji t={card.raji} /></Card> : null}
+    {card ? <Card style={gap}><Head t={$t(K + 'id_card', 'ID card')} /><Row icon={card.checked ? 'check' : 'flag'} title={card.name} sub={[card.town, card.languages.join(', '), (card.done === 1 ? $t(K + 'visit_one', '1 visit') : $t(K + 'visits_n', '{n} visits')).replace('{n}', String(card.done)), `#${card.number}`].filter(Boolean).join(' · ')} /><Raji t={card.raji} /></Card> : null}
     {skills?.items.length ? <Card style={gap}><Head t={$t(K + 'skills', 'Skills')} /><View style={[wrap, gap]}>{skills.items.map(s => <Chip key={s.name} icon={s.seen ? 'check' : undefined} label={s.name} active={s.seen} />)}</View><Raji t={skills.raji} /></Card> : null}
     {days.v ? <Card style={gap}><Head t={$t(K + 'days', 'Days this month')} /><Text style={T.small}>{days.v.raji}</Text>
       <View style={[wrap, gap]}><Btn small title={$t(K + 'came_today', 'Came today')} disabled={busy} onPress={() => run(async () => { await call('POST', `${u}/days`, { day: today(), came: true }); days.load(); })} /><Btn small kind="ghost" title={$t(K + 'not_today', 'Didn’t come today')} disabled={busy} onPress={() => run(async () => { await call('POST', `${u}/days`, { day: today(), came: false }); days.load(); })} /></View></Card> : null}
     {leave.v?.items.length ? <Card style={gap}><Head t={$t(K + 'leave_asks', 'Day off asked')} />{leave.v.items.map(l => <Row key={l.id} icon="calendar" title={l.day} sub={l.why || undefined}
       right={leave.v!.side === 'customer' ? <View style={wrap}><Chip label={$t(K + 'ok', 'OK')} active={l.mine === 'yes'} onPress={() => run(async () => { await call('POST', `${u}/leave/${enc(l.id)}/answer`, { yes: true }); leave.load(); })} /><Chip label={$t(K + 'please_come', 'Please come')} active={l.mine === 'no'} onPress={() => run(async () => { await call('POST', `${u}/leave/${enc(l.id)}/answer`, { yes: false }); leave.load(); })} /></View> : undefined} />)}<Raji t={leave.v.raji} /></Card> : null}
-    {menu.v && menu.v.side === 'customer' ? <Card style={gap}><Head t={$t(K + 'menu', 'Menu for the week')} />{DAYS.map(d => <Field key={d} label={$t(K + d, d)} value={m[d] ?? ''} maxLength={200} onChangeText={x => setM({ ...m, [d]: x })} />)}<Raji t={menu.v.raji} />
+    {menu.v && menu.v.side === 'customer' ? <Card style={gap}><Head t={$t(K + 'menu', 'Menu for the week')} />{DAYS.map(d => <Field key={d} label={$t(K + d, d[0]!.toUpperCase() + d.slice(1))} value={m[d] ?? ''} maxLength={200} onChangeText={x => setM({ ...m, [d]: x })} />)}<Raji t={menu.v.raji} />
       <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/menu`, { days: Object.fromEntries(Object.entries(m).map(([d, x]) => [d, x.split(',').map(y => y.trim()).filter(Boolean).slice(0, 6)])) }), $t(K + 'saved', 'Saved'))} /></Card> : null}
     {needs.v?.items.length ? <Card style={gap}><Head t={$t(K + 'needs', 'The cook asks for')} /><Text style={T.body}>{needs.v.items.join(', ')}</Text>
       <Btn small style={gap} title={$t(K + 'approve', 'Approve and copy the list')} disabled={busy} onPress={() => run(async () => { const r = await call<{ lines: string[] }>('POST', `${u}/needs/approve`); await Share.share({ message: r.lines.join('\n') }); needs.load(); }, $t(K + 'list_hint', 'Paste it in a store’s list to find each item'))} /></Card> : null}
