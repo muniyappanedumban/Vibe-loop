@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Tag, useToast } from '../components/UI';
+import { EmptyNote } from '../components/ListStates';
 import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { dateTime } from '../lib/locale';
@@ -41,8 +42,8 @@ const DO = (s: TrialStep): string => ({ accept: $t(K + 'tr_d_accept', 'Yes, acce
 const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** Test stores this person may use: shown above My stores, and only when there is one. */
-export function TrialRows({ navigation, only }: { navigation: any; only?: string }) {
-  const on = useSwitch('storeTrial'), l = useLoad(on ? () => keep.trials() : null, [on]); const items = (l.v?.items ?? []).filter(x => !only || x.id === only); if (!on || !items.length) return null;
+export function TrialRows({ navigation, only, page }: { navigation: any; only?: string; /** the only thing on its page: says that it loads and that there is none */ page?: boolean }) {
+  const on = useSwitch('storeTrial'), l = useLoad(on ? () => keep.trials() : null, [on]); const items = (l.v?.items ?? []).filter(x => !only || x.id === only); if (on && page && !items.length) return l.v && !l.err ? <EmptyNote icon="shop" text={$t(K + 'tr_none', 'You have no test store right now.')} /> : <Wait v={l.v} err={l.err} load={l.load} />; if (!on || !items.length) return null;
   return <Card style={{ marginBottom: S.md }}>{items.map(x => <Row key={x.id} icon="shop" title={$t(K + 'tr_door', 'Test {name}').replace('{name}', x.name)} sub={$t(K + 'tr_until', 'Test orders only, no money. Until {d}').replace('{d}', when(x.until))} onPress={() => navigation.navigate('ShopTrial', { id: x.id })} />)}</Card>;
 }
 
@@ -50,7 +51,7 @@ export function ShopTrial({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''), on = useSwitch('storeTrial'), l = useLoad(on && id ? () => keep.trial(id) : null, [on, id]); const { toast, show } = useToast(); const [n, setN] = useState<Record<string, number>>({}), [way, setWay] = useState(''), [note, setNote] = useState(''), [key, setKey] = useState(newKey), [busy, setBusy] = useState(false);
   useEffect(() => { if (!on || !id) return; const t = setInterval(l.load, 30_000); return () => clearInterval(t); }, [l.load, on, id]);
   const title = $t(K + 'tr_title', 'Test store'); if (!on) return <Off title={title} />;
-  if (!id) return <Screen><Header title={title} /><TrialRows navigation={navigation} /></Screen>;
+  if (!id) return <Screen><Header title={title} /><TrialRows navigation={navigation} page /></Screen>;
   const v: Trial | null = l.v, by = way || v?.ways[0]?.id || '';
   const lines = Object.entries(n).filter(([, q]) => q > 0).map(([x, qty]) => { const [productId, variantId] = x.split('|'); return { productId, variantId: variantId || null, qty }; });
   const priceOf = (p: string, z: string | null) => { const x = v?.products.find(i => i.id === p); return (z ? x?.sizes.find(s => s.id === z)?.price : x?.price) ?? 0; }, sum = lines.reduce((a, x) => a + priceOf(x.productId, x.variantId) * x.qty, 0);

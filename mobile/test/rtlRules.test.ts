@@ -29,3 +29,7 @@ test('every arrow icon a screen turns goes through turn(), and a bar that is dra
   for (const f of ['components/LevelBar.tsx', 'components/SeekBar.tsx', 'components/SlideBar.tsx', 'components/engines/VoiceWave.tsx', 'components/engines/SpeedLine.tsx', 'components/engines/StoryParts.tsx']) assert.match(at(f), /direction: 'ltr'/, f);
   assert.match(at('chat/ChatIcon.tsx'), /DIRECTIONAL\.has\(name\) && rtl \?/); assert.match(at('components/Icon.tsx'), /DIRECTIONAL\.has\(name\) && rtl \?/);
 });
+
+test('a title that has not come yet gives an empty text, not an error', () => {
+  assert.equal(arrows(undefined as unknown as string), ''); assert.equal(arrows(null as unknown as string), '');
+});

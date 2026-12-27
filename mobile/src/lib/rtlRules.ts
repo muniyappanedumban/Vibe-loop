@@ -3,6 +3,7 @@
 
 /** An arrow in a text has no mirrored form, so "کراچی → لاہور" would point back to the start. Goes by the text itself: its first letter gives the direction. */
 export const arrows = (text: string): string => {
+  if (typeof text !== 'string') return '';                  // a title that hasn't come yet must not close the page
   if (text.indexOf('→') < 0 && text.indexOf('←') < 0) return text;
   const first = /[A-Za-z\u00C0-\u024F\u0590-\u08FF\u0900-\u0DFF\uFB1D-\uFEFC]/.exec(text)?.[0];
   return first && /[\u0590-\u08FF\uFB1D-\uFEFC]/.test(first) ? text.replace(/[→←]/g, a => (a === '→' ? '←' : '→')) : text;
