@@ -24,6 +24,8 @@ import { FareParts, addsLine, waitsLine } from '../lift/FareParts';
 import { FareWave, NightRide, WayTogether } from '../components/engines/live27/roadRide';
 import { BusyLine, RidesCard } from '../lift/RidesCard';
 import { DriverBar, EtaPill } from '../lift/compact';
+import { SaidPick } from '../shop/DriverStars';
+import type { Said } from '../shop/driverStarsRules';
 import { CodeTiles, Dock, SkyTop, TripBar } from '../lift/look';
 import { call } from '../lib/api';
 import { useFiles } from '../components/useFiles';
@@ -165,11 +167,11 @@ function LiftOrderBody({ route, navigation }: any) {
 }
 /** Stars for the driver, once the lift is done. The words go to our team, not to the driver. */
 function Stars({ id, name, say }: { id: string; name: string; say: (m: string, k?: 'err') => void }) {
-  type Mine = { mine: { stars: number; words: string } | null }; const url = `/lift/orders/${e(id)}/stars`; const { d, put } = useLoad(() => call<Mine>('GET', url), [id]); const [n, setN] = useState(0); const [words, setWords] = useState(''); const [busy, setBusy] = useState(false);
+  type Mine = { mine: { stars: number; words: string } | null; choices?: Said[] }; const url = `/lift/orders/${e(id)}/stars`; const { d, put } = useLoad(() => call<Mine>('GET', url), [id]); const [n, setN] = useState(0); const [words, setWords] = useState(''); const [said, setSaid] = useState<string[]>([]); const [busy, setBusy] = useState(false);
   if (!d) return null; if (d.mine) return <Card style={gap}><Text style={bold()}>{$t('app.lift.you_gave', 'You gave {n} stars').replace('{n}', String(d.mine.stars))}</Text></Card>;
-  const send = async () => { if (busy) return; setBusy(true); try { put(await call<Mine>('POST', url, { stars: n, words: words.trim() })); } catch (x) { say(failed(x), 'err'); } finally { setBusy(false); } };
+  const send = async () => { if (busy) return; setBusy(true); try { put(await call<Mine>('POST', url, { stars: n, words: words.trim(), ...(d.choices ? { said } : {}) })); } catch (x) { say(failed(x), 'err'); } finally { setBusy(false); } };
   return <Card style={gap}><Text style={bold()}>{$t('app.lift.how_was', 'How was it with {a}?').replace('{a}', name)}</Text><RateRing value={n} onPick={setN}><View style={wrap}>{[1, 2, 3, 4, 5].map(i => <Pressable key={i} onPress={() => setN(i)} accessibilityRole="button" accessibilityState={{ selected: n === i }} accessibilityLabel={$t('app.shop.n_stars', '{n} stars').replace('{n}', String(i))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><SkyStars n={i <= n ? 1 : 0} of={1} size={28} /></Pressable>)}</View></RateRing>
-    {n ? <><Field label={$t('app.lift.words', 'A few words, if you want')} value={words} onChangeText={setWords} maxLength={500} multiline /><Text style={T.small}>{$t('app.lift.words_note', 'Only our team reads the words. The driver sees the stars of all people together.')}</Text><Btn small style={gap} title={$t('app.lift.send_stars', 'Send')} disabled={busy} onPress={send} /></> : null}</Card>;
+    {n ? <>{d.choices ? <SaidPick all={d.choices} stars={n} value={said} onChange={setSaid} /> : null}<Field label={$t('app.lift.words', 'A few words, if you want')} value={words} onChangeText={setWords} maxLength={500} multiline /><Text style={T.small}>{$t('app.lift.words_note', 'Only our team reads the words. The driver sees the stars of all people together.')}</Text><Btn small style={gap} title={$t('app.lift.send_stars', 'Send')} disabled={busy} onPress={send} /></> : null}</Card>;
 }
 
 type Tip = { on: boolean; amounts: number[]; most: number | null; driver: { name: string } | null; upi: string | null; given: { amount: number; way: string } | null }; const tipUrl = (about: string, id: string) => `/lift-tips/${e(about)}/${e(id)}`;

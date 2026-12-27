@@ -2039,6 +2039,7 @@ from . import business_cases as _biz_cases; app.include_router(_biz_cases.router
 from . import shop_store_reviews as _ssr; app.include_router(_ssr.router)  # stars for a store, a visit and a delivery, and the rules of reviews (storeReviews, reviewRules, OFF)
 from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an order or a visit (shopReviewAsk, OFF); runs with the shop's clock
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
+from . import driver_stars as _driver_stars; app.include_router(_driver_stars.router)  # what people say about the driver, for the driver only (driverStars, OFF)
 from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # split fare, driver targets, rest (vibeloop6, OFF)
 from . import map_guard as _map_guard; app.include_router(_map_guard.router)  # service areas, fake and old places (vibeloop6, gap 6, OFF)
 from . import sms_track as _sms_track; app.include_router(_sms_track.router)  # SMS status, delivery reports, OTP desk rates (vibeloop6, 20 Dec, OFF)
