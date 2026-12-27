@@ -116,7 +116,7 @@ def town_groups(tid: str, u: M.User = Depends(current_user), db: Session = Depen
     rooms = feature(db, u, "voiceRooms") is True      # the standing talk room of a group, told only to people in that group
     def talk(c) -> dict:
         if not rooms or not standing(db, c): return {}
-        k = active_for(db, c.id); return {"talk": {"callId": k.id if k else None, **faces(db, k, u.id)}}
+        k = active_for(db, c.id); f = faces(db, k, u); return {"talk": {"callId": k.id if k else None, "n": f["n"], "people": f["people"]}}
     runs = t.owner_id == u.id or (mem and mem.role in ("owner", "admin")); boss = lambda c: role(c, u.id) in ("owner", "admin")   # noqa: E731
     return {"items": [{"id": c.id, "title": c.title, "size": len(c.members), "member": True, "canRemove": boss(c), **talk(c)} for c in inside]
             + [{k: x[k] for k in ("id", "title", "purpose", "size", "member", "approval")} for x in cards(db, u, public, 50)],

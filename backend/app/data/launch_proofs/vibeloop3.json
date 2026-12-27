@@ -180,7 +180,7 @@
   "tips": {"server": ["test_l1415_early_access.py"], "seen": ""},
   "trayDrag": {"app": ["appSwitches.test.ts"], "seen": ""},
   "tripStory": {"server": ["test_map_notes.py"], "seen": ""},
-  "trustedContacts": {"server": ["test_trusted_contacts.py"], "seen": ""},
+  "trustedContacts": {"server": ["test_trusted_contacts.py"], "seen": "a friend chosen, and one who is no friend any more taken away, at 390 and 320 in a browser on a local copy, 27 Dec; the asking by support not seen"},
   "uploadHealthGate": {"server": ["test_media_ready.py"], "seen": ""},
   "vibeMarket": {"server": ["test_vibe_market.py"], "seen": ""},
   "vibeStage": {"server": ["test_vibe_stage.py"], "app": ["vibeStage.test.ts"], "seen": ""},
