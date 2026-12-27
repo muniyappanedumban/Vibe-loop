@@ -1,4 +1,5 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useArtId } from '../lib/artId';
 // Lift's own look (owner approved 19 Dec, design C-lift; D-settings uses the same sky): an evening sky on top, serif headings,
 // a lift as a ticket with a tear line, a coral-to-violet route, a dark floating dock. Colours of the cards and words come from the
 // app's tokens (C), so light, dark and glass follow the person's appearance; only the sky and the route keep their own colours.
@@ -25,11 +26,11 @@ const W = { color: '#fff' }, LOOP_TOP = '#1F52E0';      // the pattern's blue, a
 
 /** The gradient sky with two soft hills and a setting sun. driver: the violet night of the driver's side. */
 export function Sky({ h, driver, round = true, children, style }: { h: number; driver?: boolean; round?: boolean; children?: React.ReactNode; style?: ViewStyle }) {
-  const stops = driver ? [[0, SKY.driver[0]], [0.55, SKY.driver[1]], [1, SKY.driver[2]]] : [[0, SKY.night], [0.42, SKY.plum], [0.78, SKY.dusk], [1, SKY.sun]];
+  const ground = useArtId('liftsky'); const stops = driver ? [[0, SKY.driver[0]], [0.55, SKY.driver[1]], [1, SKY.driver[2]]] : [[0, SKY.night], [0.42, SKY.plum], [0.78, SKY.dusk], [1, SKY.sun]];
   return <View style={[{ minHeight: h, overflow: 'hidden', borderBottomLeftRadius: round ? 32 : 0, borderBottomRightRadius: round ? 32 : 0 }, style]}>
     <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 390 100" style={{ position: 'absolute' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Defs><LinearGradient id="liftsky" x1="0" y1="0" x2="0.25" y2="1">{stops.map(([o, c]) => <Stop key={o} offset={o} stopColor={c as string} />)}</LinearGradient></Defs>
-      <Rect width={390} height={100} fill="url(#liftsky)" />
+      <Defs><LinearGradient id={ground} x1="0" y1="0" x2="0.25" y2="1">{stops.map(([o, c]) => <Stop key={o} offset={o} stopColor={c as string} />)}</LinearGradient></Defs>
+      <Rect width={390} height={100} fill={`url(#${ground})`} />
     </Svg>
     <Svg width="100%" height={110} viewBox="0 0 390 110" preserveAspectRatio="none" style={{ position: 'absolute', bottom: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Circle cx={300} cy={66} r={28} fill="#FFD27A" opacity={0.9} />
@@ -66,18 +67,18 @@ export function CodeTiles({ code }: { code: string }) {
 
 /** The coral-to-violet bar of a trip that is on its way; the vehicle glides along it. */
 export function TripBar({ part }: { part: number }) {
-  const still = useReduceMotion(); const x = useRef(new Animated.Value(part)).current;
+  const way = useArtId('trip'); const still = useReduceMotion(); const x = useRef(new Animated.Value(part)).current;
   useEffect(() => { if (still) x.setValue(part); else Animated.timing(x, { toValue: part, duration: DUR.emphasis, useNativeDriver: false }).start(); }, [part, still]);
   const w = x.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   return <View style={{ height: 10, borderRadius: 5, backgroundColor: C.track, marginVertical: S.lg }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(part * 100) }}>
-    <Animated.View style={{ width: w, height: 10, borderRadius: 5, overflow: 'hidden' }}><Svg width="100%" height={10}><Defs><LinearGradient id="trip" x1="0" x2="1"><Stop offset="0" stopColor={SKY.coral} /><Stop offset="1" stopColor={SKY.violet} /></LinearGradient></Defs><Rect width="100%" height={10} fill="url(#trip)" /></Svg></Animated.View></View>;
+    <Animated.View style={{ width: w, height: 10, borderRadius: 5, overflow: 'hidden' }}><Svg width="100%" height={10}><Defs><LinearGradient id={way} x1="0" x2="1"><Stop offset="0" stopColor={SKY.coral} /><Stop offset="1" stopColor={SKY.violet} /></LinearGradient></Defs><Rect width="100%" height={10} fill={`url(#${way})`} /></Svg></Animated.View></View>;
 }
 
 /** The warm button: coral to gold. driver: violet to blue. */
 export function GoButton({ title, onPress, disabled, icon, driver }: { title: string; onPress: () => void; disabled?: boolean; icon?: IconName; driver?: boolean }) {
-  const [a, b] = driver ? [SKY.violet, SKY.blue] : [SKY.coral, SKY.sun];
+  const fill = useArtId('go'); const [a, b] = driver ? [SKY.violet, SKY.blue] : [SKY.coral, SKY.sun];
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [{ height: 56, borderRadius: 20, overflow: 'hidden', opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-    <Svg width="100%" height={56} style={{ position: 'absolute' }}><Defs><LinearGradient id={`go${driver ? 'd' : ''}`} x1="0" x2="1" y1="0" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs><Rect width="100%" height={56} fill={`url(#go${driver ? 'd' : ''})`} /></Svg>
+    <Svg width="100%" height={56} style={{ position: 'absolute' }}><Defs><LinearGradient id={fill} x1="0" x2="1" y1="0" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs><Rect width="100%" height={56} fill={`url(#${fill})`} /></Svg>
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>{icon ? <Icon name={icon} color="#fff" /> : null}<Text style={{ flexShrink: 1, color: '#fff', fontWeight: '800', fontSize: vfs(16) }}>{title}</Text></View></Pressable>;
 }
 
