@@ -21,9 +21,10 @@ const press = async (name, last = false) => { const all = pg.getByRole('button',
 const tap = async (name, go) => { try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} Buttons: ${await buttons()}`); } };
 const part = async (name, query, go) => { if (!reachable(name, query)) return missed.push(name); try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 600)}`); } };
 // Tap the way to a screen that no address opens: from a tab, by the buttons a person sees. `at` is checked on the page that comes.
-const walk = async (page, from, names) => { await page.goto(`${base}/?s=${from}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500); for (const n of names) { const all = page.getByRole('button', { name: n }).filter({ visible: true }); await all.first().click({ timeout: 12000 }); await page.waitForTimeout(1200); } };
+const noTour = async (page) => { for (let i = 0; i < 3; i++) { const t = page.getByRole('button', { name: /^(Don.t show again|Skip)$/ }).filter({ visible: true }); if (!(await t.count())) return; await t.first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(500); } };      // a first-visit tour sits over the page on a fresh copy: it is closed as a person would
+const walk = async (page, from, names) => { await page.goto(`${base}/?s=${from}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500); await noTour(page); for (const n of names) { const all = page.getByRole('button', { name: n }).filter({ visible: true }); await all.first().click({ timeout: 12000 }); await page.waitForTimeout(1200); } };
 const says = async (page, re) => (await page.getByText(re).filter({ visible: true }).count()) > 0;
-const toLoop = async (page, title, then) => { await walk(page, 'Spaces', [/^(Loops|Posts, Releases)/, new RegExp(title.slice(0, 14).replace(/[^\w ]/g, '.')), then]); };
+const toLoop = async (page, title, then) => { await walk(page, 'Spaces', [/^(Loops|Posts[, ]*Releases)/, new RegExp(title.slice(0, 14).replace(/[^\w ]/g, '.')), then]); };
 await tap('fan reaction', async () => {
 const before = (await api('GET', '/loops/l1', null, T)); const n = before.reactions.length;
 // The sample person made this Loop and its creator never reacts: a member (seed m0, @aanya.fan, MEMBER_AS for another) reacts in a browser of their own.
@@ -32,7 +33,8 @@ try {
   await signInWeb(p2, base, API, { who: process.env.MEMBER_AS || '@aanya.fan' });
   const title = new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'));      // a member finds a Loop they are in on Explore (its Loops section) or on Home; the Loop page shows them the fan view
   let found = false; for (const from of ['Explore', 'Home']) { try { await walk(p2, from, [title]); found = true; break; } catch { /* not on this page */ } }
-  if (!found) { missed.push(`fan reaction (the member sees no way to the Loop on Explore or Home on this copy. Buttons: ${await p2.evaluate(() => [...document.querySelectorAll('[role=button]')].map(e => e.getAttribute('aria-label') || e.innerText).filter(Boolean).map(t => t.replace(/\s+/g, ' ').slice(0, 24)).join(' | ').slice(0, 500))})`); return; }
+  if (!found) { try { await walk(p2, 'Spaces', [/^(Loops|Posts[, ]*Releases)/, title]); found = true; } catch { /* not under Spaces either */ } }      // or under Spaces, where the Loops one joined are listed
+  if (!found) { missed.push(`fan reaction (the member sees no way to the Loop on Explore, Home or Spaces on this copy. Buttons: ${await p2.evaluate(() => [...document.querySelectorAll('[role=button]')].map(e => e.getAttribute('aria-label') || e.innerText).filter(Boolean).map(t => t.replace(/\s+/g, ' ').slice(0, 24)).join(' | ').slice(0, 500))})`); return; }
   if (await says(p2, /This is what your members see/)) { missed.push('fan reaction (the member sees the creator view: the Loop is not theirs on this copy)'); return; }
   await p2.getByLabel('Would share').click({ timeout: 12000 }); await p2.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
   await p2.getByLabel('Send reaction').click(); await p2.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
@@ -55,9 +57,9 @@ await tap('Payout', async () => {
 // Money pages open from the creator's Bag Check (Earnings), never by address. Payments stay hidden unless the admin switched them on: then this is named, not failed.
 if (reachable('Payout', '')) await pg.goto(`${base}/?s=Payout`, { waitUntil: 'networkidle' });
 else {
-  await walk(pg, 'Me', ['Settings']);
-  if (!(await pg.getByRole('button', { name: /^Payouts/ }).filter({ visible: true }).count())) { missed.push('Payout (Settings has no Payouts row on this copy: payments are hidden until the admin switches them on)'); return; }
-  await press(/^Payouts/);
+  // Earnings (Bag Check) is under the creator hub; older copies had a Payouts row in Settings. Each way is tried as a person would tap it.
+  let there = false; for (const [from, names] of [['CreatorHub', [/^(Bag Check|Earnings)/]], ['Me', [/^(Creator hub|Creator Hub|Studio)/, /^(Bag Check|Earnings)/]], ['Me', ['Settings', /^Payouts/]]]) { try { await walk(pg, from, names); there = true; break; } catch { /* not this way on this copy */ } }
+  if (!there) { missed.push(`Payout (no way to Earnings by tapping on this copy: payments are hidden until the admin switches them on. Buttons: ${await buttons()})`); return; }
   if (await says(pg, /Cash-out opens at/)) { missed.push('Payout (the balance on this copy is below the minimum: "Cash-out opens at" is shown, no request button)'); return; }
   await press('Request payout');
 }
@@ -71,7 +73,8 @@ const pays = (await api('GET', '/bootstrap', null, T)).payouts; ok(pays.some(p =
 });
 const said = `E2E moment ${Date.now() % 1e6} from the app #e2e`; let post = null;
 await tap('new post', async () => {
-await pg.goto(`${base}/?s=Me`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press('New post');
+await pg.goto(`${base}/?s=Me`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await noTour(pg); await press('New post');
+if (await pg.getByRole('button', { name: 'Words', exact: true }).filter({ visible: true }).count()) await press('Words');      // the camera-first composer: the words-only post is behind "Words"
 await pg.getByPlaceholder(/Say something real|^Caption/).filter({ visible: true }).first().fill(said, { timeout: 12000 }); await press(/^(Publish|Share)$/, true);
 if (await pg.getByRole('button', { name: 'Keep editing' }).filter({ visible: true }).count()) await press(/^Post$/, true); await pg.waitForTimeout(2500);      // the last look before it goes out
 post = (await api('GET', '/users/me/posts', null, T)); post = (Array.isArray(post) ? post : post.items ?? post.posts ?? []).find(p => p.text === said) ?? null;
@@ -79,13 +82,13 @@ ok(!!post && (post.tags ?? []).includes('#e2e'), 'a post written by tapping is s
 });
 // ---- Chat module ----
 await part('Home', '', async () => {
-await pg.goto(`${base}/?s=Home`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(800);
-await pg.getByRole('tab', { name: /^(Chat module|Hush)/ }).first().click(); await pg.getByText('Chats').first().waitFor({ timeout: 8000 }); ok(true, 'D-Switch opens the Chat module');
+await pg.goto(`${base}/?s=Home`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(800); await noTour(pg);
+const dsw = pg.getByRole('tab', { name: /^(Chat module|Hush)/ }).filter({ visible: true }); if (await dsw.count()) await dsw.first().click(); else await press(/^Hush/);      // the D-Switch tab, or the Hush tile of the hub Home await pg.getByText('Chats').first().waitFor({ timeout: 8000 }); ok(true, 'D-Switch opens the Chat module');
 });
 const chats = async () => { const r = await api('GET', '/conv/cv_u1/messages', null, T); return Array.isArray(r) ? r : r.items ?? r.messages ?? []; }; const newest = l => l.filter(m => m.from === 'me').reduce((a, m) => (m.at > (a?.at ?? 0) ? m : a), null);
 let noChat = false;
 await tap('chat', async () => {
-await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^Aanya Rao/);
+await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await noTour(pg); await press(/^Aanya Rao/);
 const old = newest(await chats()), words = `E2E chat hello ${Date.now() % 1e6}`; await pg.getByLabel('Message', { exact: true }).fill(words, { timeout: 12000 }); await pg.getByLabel('Send', { exact: true }).click(); const refused = await pg.getByText(/this wasn't sent/).first().waitFor({ timeout: 4000 }).then(() => true, () => false); await pg.waitForTimeout(1800);
 if (refused) { noChat = true; missed.push('a chat message (Sealed is on and this chat cannot be encrypted in this browser, so the app rightly sends nothing unsealed)'); return; }
 const sent = newest(await chats()); ok(!!sent && sent.id !== old?.id && (sent.text === words || (!!sent.enc && !JSON.stringify(sent).includes(words))), sent?.enc ? 'chat message saved via Chat module, sealed: the server has no words of it' : 'chat message saved via Chat module');
