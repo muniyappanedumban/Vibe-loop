@@ -158,6 +158,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     try: K.hold(db, u, h, taken, B.setting(db, "holdMin"))
     except HTTPException as e: raise _reply("sold_out", e.detail["message"], js) from None
     db.flush()
+    if B.on(db, u, "leadDoors"): from . import shop_doors as _D; _D.ordered(db, u, o, [(p, parts[p.store_id]["store"]) for p in parts_of(db, o)])      # where they came from (OFF)
     if not online: _begin(db, o, h)
     return o
 
@@ -430,6 +431,8 @@ def sweep(db: Session) -> dict:
 SWEEPS.append(_CK.sweep)
 from .shop_street import sweep as _street_sweep  # noqa: E402
 SWEEPS.append(_street_sweep)
+from .shop_doors import sweep as _door_sweep  # noqa: E402
+SWEEPS.append(_door_sweep)
 def loop(stop) -> None:
     from .db import SessionLocal
     from .shop_needs import sweep as papers

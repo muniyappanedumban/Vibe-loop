@@ -72,8 +72,8 @@ export const wayText = (p: Pick<Product, 'way' | 'reach'>): string => (p.way ===
 
 export function ProductCard({ p, width, navigation }: { p: Product; width: number; navigation: any }) {
   const cmp = usePart('compare'); const picked = useShop(s => s.compare.includes(p.id)); const warm = useWarm(); const [busy, setBusy] = useState(false);
-  const plus = async () => { if (p.way === 'online' || notNow(p, $t)) return navigation.push('ShopProduct', { id: p.id }); setBusy(true); try { const c = await shop.cart(); const had = c.parts.flatMap(x => x.lines).find(l => l.productId === p.id && !l.variantId)?.qty ?? 0; await putLine(p.id, null, had + 1); } catch { navigation.push('ShopProduct', { id: p.id }); } finally { setBusy(false); } };
-  return <Card style={{ width, padding: vsp(10), gap: 4, borderColor: cmp && picked ? C.violet : C.line }} onPress={() => navigation.push('ShopProduct', { id: p.id })}>
+  const plus = async () => { if (p.way === 'online' || notNow(p, $t)) return navigation.push('ShopProduct', { id: p.id, door: 'shop' }); setBusy(true); try { const c = await shop.cart(); const had = c.parts.flatMap(x => x.lines).find(l => l.productId === p.id && !l.variantId)?.qty ?? 0; await putLine(p.id, null, had + 1); } catch { navigation.push('ShopProduct', { id: p.id, door: 'shop' }); } finally { setBusy(false); } };
+  return <Card style={{ width, padding: vsp(10), gap: 4, borderColor: cmp && picked ? C.violet : C.line }} onPress={() => navigation.push('ShopProduct', { id: p.id, door: 'shop' })}>
     <View><Pic uri={p.picture} kind={p.kind} />{warm ? <PlusButton busy={busy} onPress={plus} label={$t('app.warm.add', 'Add {n} to the cart').replace('{n}', p.name)} /> : null}</View>
     <Text numberOfLines={2} style={[bold(), { fontSize: vfs(14), marginTop: 4 }, twoLines(vfs(14))]}>{p.name}</Text>
     <Price price={p.price} was={p.was} />
@@ -121,7 +121,7 @@ export const needsSize = (e: any): boolean => e?.status === 400 && /size/i.test(
 /** A shop's own page (vibeloop10). */
 export const STORE = 'ShopStorePage';
 /** Opens a shop's own page; undefined while that page isn't in the app, so the row isn't a button that does nothing. */
-export const toStore = (navigation: any, id: string): (() => void) | undefined => (id && navigation.getState?.()?.routeNames?.includes(STORE) ? () => navigation.navigate(STORE, { id }) : undefined);
+export const toStore = (navigation: any, id: string): (() => void) | undefined => (id && navigation.getState?.()?.routeNames?.includes(STORE) ? () => navigation.navigate(STORE, { id, door: 'shop' }) : undefined);
 /** Opens the chat with the shop, about a product or an order. */
 export const askShop = (navigation: any, store: string, about?: string) => shop.chat(store, about).then(r => navigation.navigate('ChatRoom', { id: r.convId }));
 

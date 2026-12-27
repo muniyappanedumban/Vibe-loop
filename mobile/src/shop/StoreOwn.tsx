@@ -7,6 +7,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { inr, clockTime } from '../lib/locale';
 import { C, S, T } from '../theme/tokens';
+import { GrowthView, PlanTwelve } from './StoreGrow';
 import { keep, type OneOrder } from './storeApi';
 import { Frame, Num, Off, Wait, failed, goTo, hasPage, useLoad, useStore, wrap } from './storeKit';
 
@@ -32,14 +33,14 @@ export function ShopStoreOneList({ navigation, route }: any) {
 /** Answers a store sends often, in the person's language of the app. The person reads each one before it goes out. */
 const READY = () => [$t(K + 'ra_ready', 'Your order is ready.'), $t(K + 'ra_late', 'Sorry, it takes about 15 minutes longer today.'), $t(K + 'ra_out', 'Sorry, this one is finished for today. Would you like something else?'), $t(K + 'ra_closed', 'We are closed today for the festival. We open again tomorrow.'), $t(K + 'ra_thanks', 'Thank you for your order. Please come again.')];
 export function ShopStoreGrow({ route }: any) {
-  const nav = useNavigation<any>(), id = String(route?.params?.id ?? ''), on = useSwitch('ownGrow'), offers = useSwitch('shopOffers'), pics = useSwitch('adPictures'), story = useSwitch('storyMaker'), { store } = useStore(id), title = $t(K + 'gr_title', 'Grow my store'); const l = useLoad(id && on ? () => keep.grow(id) : null, [id, on]); const v = l.v;
-  if (!on) return <Off title={title} />;
-  return <Frame id={id} page="ShopStoreGrow" store={store} title={title} sub={store?.name}><Wait v={v} err={l.err} load={l.load} />{v ? <>
+  const nav = useNavigation<any>(), id = String(route?.params?.id ?? ''), on = useSwitch('ownGrow'), offers = useSwitch('shopOffers'), pics = useSwitch('adPictures'), story = useSwitch('storyMaker'), { store } = useStore(id), title = $t(K + 'gr_title', 'Grow my store'); const l = useLoad(id && on ? () => keep.grow(id) : null, [id, on]); const v = l.v; const doors = useSwitch('growthView'), plan = useSwitch('contentPlan'); const { toast, show } = useToast();
+  if (!on && !doors && !plan) return <Off title={title} />;
+  return <Frame id={id} page="ShopStoreGrow" store={store} title={title} sub={store?.name}><GrowthView id={id} /><PlanTwelve id={id} navigation={nav} show={show} />{on ? <Wait v={v} err={l.err} load={l.load} /> : null}{v ? <>
     <View style={[wrap, { marginBottom: S.md }]}><Num big={String(v.seen)} small={$t(K + 'gr_seen', 'looks at your videos in 30 days')} /><Num big={String(v.videos)} small={$t(K + 'gr_videos', 'videos')} /></View>
     <Card><Text style={T.h3}>{$t("app.shop.StoreOwn.raji", "RAJI")}</Text><Text style={[T.body, { marginTop: 4 }]}>{v.postAt ? $t(K + 'gr_best', 'Most people look at {h}:00. Post your next video at {t}.').replace('{h}', String(v.best)).replace('{t}', v.postAt) : $t(K + 'gr_few', 'With {n} looks or more I can tell you the best hour.').replace('{n}', String(v.least))}</Text>
       {story && hasPage(nav, 'StoryMaker') ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Btn small icon="film" title={$t(K + 'gr_make', 'Make a video')} onPress={() => goTo(nav, 'StoryMaker')} /></View> : null}</Card>
     <Section title={$t(K + 'gr_tools', 'Quick tools')}><Card>{pics && hasPage(nav, 'AdPictures') ? <Row icon="image" title={$t(K + 'gr_pic', 'A clean picture of a dish')} sub={$t(K + 'gr_pic_sub', 'From your own photo')} onPress={() => goTo(nav, 'AdPictures')} /> : null}
       {offers ? <Row icon="gift" title={$t(K + 'gr_offer', 'An offer for quiet hours')} sub={$t(K + 'gr_offer_sub', 'You choose the amount')} onPress={() => goTo(nav, 'ShopStoreOffers', { id })} /> : null}
       <Row icon="comment" title={$t(K + 'gr_reviews', 'Reviews of my products')} onPress={() => goTo(nav, 'ShopStorePage', { id })} /></Card></Section>
-    <Section title={$t(K + 'gr_answers', 'Ready answers')}><Card><Text style={T.small}>{$t(K + 'gr_answers_sub', 'Press one to send it. You see it first.')}</Text>{READY().map(x => <Row key={x} icon="send" title={x} onPress={() => { Share.share({ message: x }).catch(() => {}); }} />)}</Card></Section></> : null}</Frame>;
+    <Section title={$t(K + 'gr_answers', 'Ready answers')}><Card><Text style={T.small}>{$t(K + 'gr_answers_sub', 'Press one to send it. You see it first.')}</Text>{READY().map(x => <Row key={x} icon="send" title={x} onPress={() => { Share.share({ message: x }).catch(() => {}); }} />)}</Card></Section></> : null}{toast}</Frame>;
 }

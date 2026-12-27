@@ -1,4 +1,5 @@
 import { sayWith } from '../../lib/sayWith';
+import { AskFrom } from '../../shop/StoreFrom';
 import { ShopHeader as Header } from './bits';
 import { linkInk } from '../../lib/linkInk';
 import { SwapAnswer } from '../../shop/Missing';
@@ -90,6 +91,7 @@ export function ShopOrder({ route, navigation }: any) {
   const again = (p: OrderPart) => run(async () => { for (const l of p.lines) { try { await putLine(l.productId, l.variantId ?? null, l.qty); } catch (e) { if (needsSize(e)) { navigation.navigate('ShopProduct', { id: l.productId }); return; } throw e; } } navigation.navigate('ShopCart'); });
   return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t('app.shop.order', 'Order')} sub={d ? date(d.at) : undefined} />{state}{d ? <OrderNumber number={d.number} /> : null}
     {d && payNote(d.payState) ? <Card style={{ marginBottom: S.md }}><Text accessibilityLiveRegion="polite" style={{ color: C.ink }}>{payNote(d.payState)}</Text>{d.payOrderId ? <View style={[wrap, gap]}><Chip icon="wallet" label={$t('app.shop.pay_open', 'Pay now')} onPress={() => openPaymentResult(d.payOrderId!)} /></View> : null}</Card> : null}
+    {d ? <AskFrom order={d.id} /> : null}
     {giftOn && d && d.parts.every(p => ['placed', 'accepted'].includes(p.state)) ? <Card style={{ marginBottom: S.md }}>{gift ? <>
       <Row icon="gift" title={$t('app.shop.gift_wrap', 'Wrap it as a gift')} right={<Chip label={gift.wrap ? $t('app.shop.yes', 'Yes') : $t('app.shop.no', 'No')} active={gift.wrap} onPress={() => setGift({ ...gift, wrap: !gift.wrap })} />} />
       <Row icon="shield" title={$t('app.shop.gift_no_price', 'No price slip inside')} right={<Chip label={gift.hidePrice ? $t('app.shop.yes', 'Yes') : $t('app.shop.no', 'No')} active={gift.hidePrice} onPress={() => setGift({ ...gift, hidePrice: !gift.hidePrice })} />} />

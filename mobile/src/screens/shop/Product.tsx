@@ -27,6 +27,7 @@ import { t as $t, useSwitch } from '../../lib/config';
 import { nextStep } from '../../lib/nextStep';
 import { canBuy, isVideo, kmText, notNow, pickCompare, starsText } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
+import { useCameFrom } from '../../shop/StoreFrom';
 import type { Product, Review, Reviews } from '../../shop/types';
 import { ShownBy } from '../ShopCorner';
 import { call } from '../../lib/api';
@@ -38,6 +39,7 @@ export function ShopProduct({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { d, load, state } = useLoad(() => shop.product(id), [id]); const { toast, show } = useToast(); const wide = usePageWindow().width >= 900;
   const [pic, setPic] = useState(0); const [picks, setPicks] = useState<string[]>([]); const cakeOn = useSwitch('shopCake'), cakeDays = useSwitch('shopCakeDays'); const [cake, setCake] = useState({ write: '', eggless: false, day: '' }); const [pickedV, setV] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [more, setMore] = useState(false); const [tell, setTell] = useState(false); const [why, setWhy] = useState<string | null>(null); const [text, setText] = useState('');
   const rated = useSwitch('shopReviews'), wishes = usePart('wishes'), cmp = usePart('compare'), back = usePart('back'); const [tellMe, setTellMe] = useState(false); const picked = useShop(s => s.compare); const [wished, setWished] = useState(false); const [kept, setKept] = useState(false); const [went, setWent] = useState(false); const [see, setSee] = useState<ViewerSource | null>(null);
+  useCameFrom(d?.store.id, route?.params?.door);
   useEffect(() => { setWished(d?.wished === true); setTellMe(d?.tell === true); }, [d]);
   const group = useShop(s => s.group), grouping = useSwitch('shopGroupCart') && !!group && group.store === d?.store.id;      // the list of a chat is being filled (shopGroupCart, OFF)
   if (!d) return <ShopPage onRefresh={load}><Header title={$t("app.screens.shop.Product.product", "Product")} right={<CartButton navigation={navigation} />} />{state}</ShopPage>;
