@@ -302,3 +302,12 @@ def test_the_ways_to_order_follow_their_switches(shop, monkeypatch, part, way):
     x = shop; ways = lambda: ok(x.c.get(f"/shop/products/{x.rice}", headers=x.buyer))["orderWays"]  # noqa: E731
     before = ways(); assert way in before
     monkeypatch.setitem(BASE["features"], part, False); assert ways() == [w for w in before if w != way]
+
+def test_lines_keep_the_cart_order(shop):
+    """The lines of an order come back as they were put into the cart, not by a random id: the line id carries the place (models_shop.line_id)."""
+    x = shop; atta = x_add(x, "Atta", 6000); word = {x.dal: "Dal", x.rice: "Rice", atta: "Atta"}
+    for seq in ((x.dal, x.rice, atta), (atta, x.rice, x.dal)):
+        for pid in seq: ok(put(x, pid, 1))
+        o = buy(x, key=k()); want = [word[p] for p in seq]
+        assert [l["name"] for l in ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["lines"]] == want
+        assert [l["name"] for l in ok(x.c.get(f"/shop/stores/{x.sid}/orders/{o['parts'][0]['id']}", headers=x.seller))["lines"]] == want      # the store's page too
