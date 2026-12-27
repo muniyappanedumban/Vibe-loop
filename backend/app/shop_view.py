@@ -1,4 +1,5 @@
 """A product as a buyer sees it: price, stock, and how it can come. Quick is said only when it is true: open now, in stock, near enough, and somebody can bring it."""
+import re
 from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -218,7 +219,12 @@ class Look:
         det = [*({"name": n, "value": v} for n, v in (("Brand", i.brand), ("Size of the pack", i.unit), ("Weight", f"{i.grams} g" if i.grams else "")) if v), *(i.details or [])]
         return {**c, "pictures": [*(i.pictures or []), *(i.videos or [])] or ([c["picture"]] if c["picture"] else []), "about": p.desc, "gst": i.gst_included or bool(self.bps(i)),
                 "variants": [{"id": v.id, "name": v.name, "price": (n := self.price(i, p, v)), "was": self.was(i, p, v, n), "stock": self.left(i, v.id)} for v in self.sizes(p.id)], "details": det, "ways": self.ways(i, s), "returns": ret,
-                "asks": {"chat": True}, "cakeWishes": self.on("shopCake", s), "orderWays": self.order_ways(i, s), "combo": combo, "bulk": [{"from": b["from"], "price": self.gross(i, b["price"])} for b in i.bulk or []] if self.on("shopBulk", s) else []}
+                "asks": {"chat": True}, "cakeWishes": self.on("shopCake", s) and cake_like(self.db, i, p), "orderWays": self.order_ways(i, s), "combo": combo, "bulk": [{"from": b["from"], "price": self.gross(i, b["price"])} for b in i.bulk or []] if self.on("shopBulk", s) else []}
+
+def cake_like(db: Session, i: S.ShopItem, p: M.Product) -> bool:
+    """A cake: its kind (id or name, e.g. "Cakes", "Bakery") or its own name says so. Only such a product shows the cake wishes (shopCake) and takes them in the cart; a Masala dosa never."""
+    k = db.get(S.ShopKind, i.kind_id) if i.kind_id else None; kind = f"{k.id} {k.name}".lower() if k else ""
+    return "cake" in kind or "bakery" in kind or "patisserie" in kind or bool(re.search(r"\bcakes?\b|\bpastr(y|ies)\b|\bgateaux?\b", (p.title or "").lower()))
 
 def one(db: Session, u: M.User, pid: str) -> tuple | None: return (r := db.execute(base().where(I.product_id == pid, *visible(u))).first()) and tuple(r)
 def many(db: Session, u: M.User, ids: list[str]) -> list[tuple]:

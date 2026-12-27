@@ -156,6 +156,7 @@ def put_line(db: Session, u: M.User, pid: str, variant: str, qty: int, picks: li
         MR.keep(c, pid, variant, ids)
     if cake is not None:
         if not B.on(db, u, "shopCake", s): raise HTTPException(403, "This store doesn't take cake wishes")
+        if not V.cake_like(db, i, p): raise HTTPException(409, "This isn't a cake, so it takes no cake wishes")
         from .shop_gap20 import cake_day
         MR.keep_cake(c, pid, variant, cake_day(db, u, s, cake, qty))
     if l: l.qty, l.price_seen = qty, price

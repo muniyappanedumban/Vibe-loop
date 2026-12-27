@@ -30,6 +30,21 @@ def mark(db: Session, c: M.Conv, u: M.User, s: S.ShopStore) -> None:
     v = {"store": s.id, "buyer": u.id}
     if B.on(db, u, PART, s) and (c.state or {}).get(KEY) != v: c.state = {**(c.state or {}), KEY: v}; db.flush()
 
+def asked(db: Session, c: M.Conv, u: M.User, s: S.ShopStore, about: str | None) -> M.ChatMsg | None:
+    """The buyer came from a product ("Order in the shop's chat", "Ask the shop"): that product is put into the chat as the buyer's own card, so there is something to order.
+    Nothing twice in a row, nothing for an order id or another store's product, nothing while shopInHush is off. The caller commits and publishes."""
+    if not about or not room(db, c, u): return None
+    got = [r for r in V.many(db, u, [about]) if r[2].id == s.id]
+    if not got: return None
+    last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False).order_by(M.ChatMsg.at.desc()).limit(1))      # noqa: E712
+    if last and last.sender == u.id and (last.ref or {}).get("k") == "row" and (last.ref or {}).get("ids") == [about]: return None
+    from .routes_chat import add_message
+    from .routes_trust import check_message
+    text = f"{s.name}: {got[0][1].title}"
+    try: check_message(db, u, c, text)
+    except HTTPException: return None
+    return add_message(db, c, u, "text", text[:500], ref={"type": "shop", "k": "row", "by": u.id, "store": s.id, "ids": [about]})
+
 def _sealed(db: Session, c: M.Conv, u: M.User) -> bool:
     from .realtime import feature
     from .routes_chat import conv_e2ee

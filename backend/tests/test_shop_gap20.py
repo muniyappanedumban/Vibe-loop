@@ -50,12 +50,14 @@ def test_best_before_and_short_sign(shop):
 
 
 def test_cake_day_limit_and_rule_desk(shop, monkeypatch):
-    x = shop; real = B.rule
+    from tests.test_shop_orders import x_add
+    x = shop; real = B.rule; cake = x_add(x, "Plum cake", 30000)      # 27 Dec: only a cake takes cake wishes (shop_view.cake_like)
     monkeypatch.setattr(B, "rule", lambda db, n, *a, **k: {"cakesPerDay": 1, "cakeHoursAhead": 0}.get(n) if n in ("cakesPerDay", "cakeHoursAhead") else real(db, n, *a, **k))
-    assert put(x, x.rice, 1, cake={"write": "Happy"}).status_code == 422          # a day is needed once there is a limit
-    assert put(x, x.rice, 1, cake={"write": "Happy", "day": "2000-01-01"}).status_code == 409
-    assert put(x, x.rice, 2, cake={"write": "Happy", "day": "2099-01-01"}).status_code == 409   # two, limit one
-    ok(put(x, x.rice, 1, cake={"write": "Happy", "day": "2099-01-01"}))
+    assert put(x, x.rice, 1, cake={"write": "Happy", "day": "2099-01-01"}).status_code == 409      # rice is no cake
+    assert put(x, cake, 1, cake={"write": "Happy"}).status_code == 422          # a day is needed once there is a limit
+    assert put(x, cake, 1, cake={"write": "Happy", "day": "2000-01-01"}).status_code == 409
+    assert put(x, cake, 2, cake={"write": "Happy", "day": "2099-01-01"}).status_code == 409   # two, limit one
+    ok(put(x, cake, 1, cake={"write": "Happy", "day": "2099-01-01"}))
     assert ok(x.c.get("/admin/shop/fee-rules/clashes", headers=x.admin))["clashes"] == []
     t = ok(x.c.post("/admin/shop/fee-rules/try", headers=x.admin, json={"kind": "delivery", "where": {"store": x.sid}, "base": 10000, "metres": 2000}))
     assert "line" in t

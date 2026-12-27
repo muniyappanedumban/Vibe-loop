@@ -73,3 +73,13 @@ def test_the_bar_counts_only_what_can_be_bought(room):
     x = room; ok(put(x, x.rice, 2)); ok(put(x, x.dal, 1)); assert look(x)["cart"] == {"count": 3, "total": 18000, "others": False}
     with SessionLocal() as db: db.get(S.ShopItem, x.rice).state = "blocked"; db.commit()
     assert look(x)["cart"] == {"count": 1, "total": 8000, "others": False}
+
+def test_the_product_one_came_from(room, monkeypatch):
+    """"Order in the shop's chat" on a product: that product is the buyer's own card in the chat, once in a row; an unknown id, the switch off, or an empty open puts nothing."""
+    x = room; came = lambda about: ok(x.c.post(f"/shop/stores/{x.sid}/chat", headers=x.buyer, json={"about": about} if about else {}))["convId"]
+    assert cards(x, x.buyer, "row") == [] and came(None) == x.cid
+    for _ in range(2): assert came(x.rice) == x.cid
+    r = cards(x, x.buyer, "row"); assert len(r) == 1 and r[0]["text"] == "Selvi Foods: Rice" and [(p["name"], p["price"]) for p in r[0]["ref"]["items"]] == [("Rice", 5000)] and r[0]["ref"]["mine"] is False
+    assert cards(x, x.seller, "row")[0]["ref"]["mine"] is True
+    came("sp_nope"); came(x.dal); came(x.rice); assert [p["ref"]["items"][0]["name"] for p in cards(x, x.buyer, "row")] == ["Rice", "Dal", "Rice"]
+    monkeypatch.setitem(BASE["features"], X.PART, False); came(x.dal); monkeypatch.setitem(BASE["features"], X.PART, True); assert len(cards(x, x.buyer, "row")) == 3

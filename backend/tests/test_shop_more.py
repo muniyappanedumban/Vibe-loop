@@ -64,8 +64,11 @@ def test_off_means_not_there(shop):      # noqa: F811
     assert x.c.get(f"/shop/stores/{sid(x)}/products/{x.dal}/more", headers=x.buyer).status_code in (403, 404)
 
 def test_cake_words_go_to_the_order_and_leave_the_cart(x):      # vl6 19 Dec: café and bakery
+    from tests.test_shop_orders import x_add
     with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
-    assert item(x)["cakeWishes"] is True      # 27 Dec: the product page shows the cake fields only where the store takes cake wishes
+    assert item(x)["cakeWishes"] is False and add(x, 1, cake={"write": "Hi"}).status_code == 409      # 27 Dec (LoopVib15's copy): dal is no cake, so no cake fields and no cake wish for it
+    cake = x_add(x, "Chocolate cake", 45000); x.dal = cake      # the cake fields come with a cake: by its name, or by a kind called cakes or bakery
+    assert item(x)["cakeWishes"] is True
     ln = ok(add(x, 1, cake={"write": "Happy birthday Asha", "eggless": True}))["parts"][0]["lines"][0]
     assert ln["name"].endswith("(eggless, on the cake: Happy birthday Asha)")
     o = buy(x)
@@ -76,7 +79,8 @@ def test_cake_words_go_to_the_order_and_leave_the_cart(x):      # vl6 19 Dec: ca
 def test_cake_wishes_off_by_default(x, monkeypatch):
     monkeypatch.setitem(BASE["features"], "shopCake", False)
     with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
-    assert item(x)["cakeWishes"] is False
+    from tests.test_shop_orders import x_add
+    x.dal = x_add(x, "Birthday cake", 50000); assert item(x)["cakeWishes"] is False      # a cake, but the store doesn't take wishes
     assert add(x, 1, cake={"write": "Hi"}).status_code == 403 and MR.cake_words({"write": "x" * 99}) == "on the cake: " + "x" * 99
 
 def test_flash_sale_price_countdown_and_last_piece(x):      # vl6 19 Dec
