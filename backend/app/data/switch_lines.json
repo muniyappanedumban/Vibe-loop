@@ -443,7 +443,7 @@
   },
   "rjiWhen": {
     "name": "RAJI: tasks that wait for something",
-    "line": "RAJI tells the person when their own stock, post or followers reach a number they chose."
+    "line": "RAJI tells the person when their own stock, post or followers reach a number they chose. It also needs RAJI automation rules."
   },
   "rjiTaskList": {
     "name": "RAJI: one task list",
@@ -527,7 +527,7 @@
   },
   "callAddPeople": {
     "name": "Add people to a call",
-    "line": "People see who is on the call and add another person to it."
+    "line": "People see who is on the call and add another person to it. Adding somebody also needs Group calls."
   },
   "callNoAnswer": {
     "name": "After no answer",
@@ -3961,7 +3961,7 @@
   },
   "multiStop": {
     "name": "One trip, many stops",
-    "line": "A ride picks up a shop order on the way."
+    "line": "A ride picks up a shop order on the way. The ride itself also needs Lift."
   },
   "homeTrust": {
     "name": "Helper record",
@@ -4354,7 +4354,7 @@
   },
   "billHush": {
     "name": "Bills and payment news in Hush",
-    "line": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off."
+    "line": "LoopVib writes once when a payment, refund or shop order changes. Each person can turn it off. The bill's page also needs Transactions."
   },
   "ownBillsShare": {
     "name": "My bills: share a cost",
@@ -4618,11 +4618,11 @@
   },
   "viewIncome": {
     "name": "Income by views",
-    "line": "Creators earn for views that count. Nothing is earned until you type an amount, limits and a budget."
+    "line": "Creators earn for views that count, once you type an amount, limits and a budget. To see it, they also need One income page."
   },
   "adShare": {
     "name": "Share of ads for creators",
-    "line": "A creator gets a part of an ad shown right after their video. You type the percent."
+    "line": "A creator gets a part of an ad shown right after their video. You type the percent. To see it, they also need One income page."
   },
   "memberTerms": {
     "name": "Memberships for longer",
@@ -4870,7 +4870,7 @@
   },
   "adDailyHush": {
     "name": "Yesterday's ads in Hush",
-    "line": "A business gets yesterday's spend, views and clicks as a Hush notice."
+    "line": "A business gets yesterday's spend, views and clicks as a Hush notice. Asking for it also needs the Ads Manager."
   },
   "adCreditGift": {
     "name": "Gift ad balance",
@@ -4882,7 +4882,7 @@
   },
   "leadCallback": {
     "name": "Lead call-back times",
-    "line": "People who answer a lead form pick a call-back time the business offered."
+    "line": "People who answer a lead form pick a call-back time the business offered. Offering times also needs Lead forms."
   },
   "leadWaiting": {
     "name": "Leads waiting",
@@ -5166,7 +5166,7 @@
   },
   "walkUnlock": {
     "name": "Walk-and-unlock offers",
-    "line": "Shop offers that open only on arrival at the shop."
+    "line": "Shop offers that open only on arrival at the shop. To be seen, it also needs the Shop and its Offers."
   },
   "weatherAds": {
     "name": "Weather and time ads",
@@ -5576,7 +5576,7 @@
   },
   "wishShare": {
     "name": "Share my wish list",
-    "line": "Family opens a read-only link to the wish list."
+    "line": "Family opens a read-only link to the wish list. Making the link also needs Wish list."
   },
   "storeLive": {
     "name": "Store live hour",
@@ -5684,11 +5684,11 @@
   },
   "rajiSharedSkills": {
     "name": "Shared RAJI skills",
-    "line": "People can share a RAJI skill; others add a copy with one tap. Admin can hide any shared skill."
+    "line": "People share a RAJI skill; others add a copy with one tap. Admin can hide any shared skill. It also needs RAJI skills."
   },
   "rajiCrewSchedule": {
     "name": "RAJI skill times",
-    "line": "A RAJI skill runs at a set hour on chosen days; the result waits in RAJI. Nothing is sent."
+    "line": "A RAJI skill runs at a set hour on chosen days; the result waits in RAJI. Nothing is sent. It also needs RAJI skills."
   },
   "rajiReplyDrafts": {
     "name": "RAJI reply drafts",
@@ -6120,7 +6120,7 @@
   "webLanguages": {"name": "Ads Manager website languages", "line": "A language picker on the Ads Manager website. It shows only languages staff marked as checked by a native speaker."},
   "reportFiles": {"name": "Report files: CSV, Excel, PDF", "line": "Buttons on the admin's reports that save what the page shows as a CSV, Excel or PDF file. Each download is in the action log."},
   "effectsEngine": {"name": "Effects engine", "line": "The 2,000+ effects (42 named, 3D, the motion kit) play where admin sets them. Each side, group and effect has its own switch."},
-  "adEffects": {"name": "Effects on ads", "line": "Advertisers choose one entrance and one highlight effect for their ad picture, from the effects admin allows."},
+  "adEffects": {"name": "Effects on ads", "line": "Advertisers choose one entrance and one highlight effect for their ad picture. Choosing also needs the Ads Manager."},
   "openingPlan": {"name": "One idea, four openings", "line": "While making a Video, people get a first line, words, a first picture and a first sound that fit together, and a look before posting."},
   "openingResults": {"name": "How the first 3 seconds did", "line": "Creators see how many people stayed past 3 seconds on their own post, from 50 people on, and one thing to try next."},
   "actingAsChip": {"name": "Acting as: name and picture", "line": "When a person uses another of their accounts, its name and picture show on the top bars and in Make. A tap switches."},

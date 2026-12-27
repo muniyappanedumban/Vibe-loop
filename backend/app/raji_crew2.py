@@ -21,7 +21,7 @@ from .raji_crew import NS, _doc, _on, _shown, _write, run_steps
 from .security import audit, current_user
 
 SW = ("rajiSkillChains", "rajiSharedSkills", "rajiCrewSchedule", "rajiReplyDrafts", "rajiPriceWatch", "rajiScript")
-_ALSO = {"rajiSkillChains": "rajiSkills", "rajiSharedSkills": "rajiSkills", "rajiCrewSchedule": "rajiSkills", "rajiPriceWatch": "priceHistory", "rajiScript": "cameraScript"}      # asked by the same doors, so the admin page says it
+_ALSO = {"rajiSkillChains": "rajiSkills", "rajiPriceWatch": "priceHistory", "rajiScript": "cameraScript"}      # asked by the same doors, so the admin page says it
 for _k in SW: BASE["features"].setdefault(_k, False); META[_k] = ("core", "vibeloop-rji", "low", ["rji", _ALSO[_k]] if _k in _ALSO else ["rji"])
 router = APIRouter(tags=["raji-crew"])
 DAY = 86_400_000

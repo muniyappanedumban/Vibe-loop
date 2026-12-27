@@ -23,7 +23,7 @@ def test_closed_while_off_and_until_here(client, riya, monkeypatch):
     _seed(); rows = [{"id": "sof_walk", "arrive": True}, {"id": "other"}]
     db = SessionLocal(); assert CD.not_for(db, "usr_riya", rows) >= {"sof_walk"}; db.close()
     assert client.post("/shop/offers/sof_walk/here", headers=riya, json={"lat": 12.127, "lng": 78.158}).status_code == 404
-    for k in ("shop", "shopOffers", "walkUnlock"): monkeypatch.setitem(BASE["features"], k, True)      # an offer stands in the shop
+    monkeypatch.setitem(BASE["features"], "walkUnlock", True)
     far = client.post("/shop/offers/sof_walk/here", headers=riya, json={"lat": 12.20, "lng": 78.158})
     assert far.status_code == 409 and "100 m" in far.json()["detail"]
     db = SessionLocal(); assert "sof_walk" in CD.not_for(db, "usr_riya", rows); db.close()
