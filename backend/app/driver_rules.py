@@ -78,6 +78,8 @@ def declared(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def declare(b: DeclaredIn, u: M.User = Depends(write_limit("shop_place")), db: Session = Depends(get_db)):
     """Optional, the person's own word, cleared with null. Only the rule above reads it."""
     if not women_on(db, u): raise HTTPException(404, "Not found")
+    from .private_account import fresh
+    fresh(db, u)      # u.profile is one JSON written whole: the row is this transaction's and read anew first
     p = {k: v for k, v in (u.profile or {}).items() if k != "declared"}; u.profile = {**p, "declared": b.declared} if b.declared else p
     audit(db, u.handle, "me.declared", "set" if b.declared else "cleared"); db.commit(); return {"declared": b.declared}
 
