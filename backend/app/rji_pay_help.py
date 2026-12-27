@@ -68,7 +68,7 @@ def summary(db: Session = Depends(get_db), staff: M.User = Depends(perm("finance
     from .realtime import feature
     if not feature(db, staff, "rajiPayHelp"): raise HTTPException(404, "Not available")
     from .pay_direct import checks, problems
-    w = checks("waiting", staff, db)["items"]; p = problems("open", staff, db)["items"]
+    w = checks("waiting", staff, db, 500)["items"]; p = problems("open", staff, db)["items"]
     return {"utrWaiting": len(w), "problemsOpen": len(p), "say": f"{len(w)} UPI references wait for a person; {len(p)} payment problems are open. Decisions stay with staff.", "readOnly": True}
 
 

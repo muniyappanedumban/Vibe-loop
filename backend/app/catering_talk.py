@@ -20,7 +20,7 @@ from .perms import perm
 from .security import audit, current_user
 
 PART, NOBODY, NS, ROUTE = "catering", "loopvib", "cater", "CateringBooking"
-BASE["features"].setdefault(PART, False); META.setdefault(PART, ("shop", "vibeloop5", "normal", ["shop", "shopBookings"])); USER_OFF.add(PART)
+USER_OFF.add(PART)      # the switch itself is registered once, in catering.py (vibeloop5)
 router = APIRouter(tags=["catering"]); SUP = perm("support")
 # step → (who hears it, title, line). c = the customer, p = the store's people, b = both. The words are the whole notice; nothing about money is decided here.
 WORDS = {"registration": ("p", "Catering profile received", "Your catering page is with us for a look."), "asked": ("p", "New catering enquiry", "{what}: a customer asked. Answer or send a quote."),

@@ -262,7 +262,7 @@ KEPT = {
         "POST /auth/otp/request", "POST /auth/otp/resend", "POST /me/phone/start", "POST /me/step-up/code", "POST /auth/phone/ask", "POST /auth/phone/start", "POST /auth/phone/verify", "POST /auth/phone/known", "POST /auth/phone/open",
         "POST /auth/phone/prove", "GET /me/phone/accounts", "POST /me/phone/accounts/{uid}", "DELETE /me/phone/accounts/{uid}", "GET /me/profile-card", "GET /me/profile-card.pdf"],
     "no person's name: counts only (boost reach), the groups and towns the person runs, search words that PEOPLE or more searched with names taken out (search_pause.no_names), erasure of the person's own AI rows (joined-c1, vibeloop8 tab)": [
-        "GET /boosts", "GET /boosts/{bid}", "POST /boosts", "POST /boosts/many", "GET /boosts/many/{gid}", "POST /boosts/{bid}/stop", "GET /lead-forms/join-targets", "GET /search/trending", "PUT /me/ai", "PUT /settings"],
+        "GET /boosts", "GET /boosts/{bid}", "POST /boosts", "POST /boosts/many", "GET /catering/tickets", "POST /catering/tickets", "POST /catering/bookings/{bid}/chat", "GET /boosts/many/{gid}", "POST /boosts/{bid}/stop", "GET /lead-forms/join-targets", "GET /search/trending", "PUT /me/ai", "PUT /settings"],
     "staff or a company: a store item taken back after a second person approves (the buyer is not shown to others); a company's own page with its jobs; a report goes to staff only (joined-c1, vibeloop8 tab)": [
         "POST /store/products/{pid}/revoke", "GET /companies/{oid}", "POST /addons/b12/deals/{did}/report"],
     "SafeCircle: a call for help still reaches the helpers the person chose while one of them is leaving; erased people get nothing (safe_arrival.later). Owner decided 4 Dec, relayed by vibeloop1: keep it (joined-c1, vibeloop8 tab)": [
