@@ -104,6 +104,7 @@ RjiInbox | RAJI Inbox | Replies RAJI wrote that wait for your yes | rji rjiAutom
 RjiTasks | RAJI Tasks | Reminders and regular jobs in your own words | rji
 RjiShield | RAJI Shield | Warnings about scams and payment links | rji rjiShield
 RjiIntegrations | Connected apps | Your own accounts, read-only, and a spending limit for one task | rji
+RajiPictures | Series posts by RAJI | Ask for a series like 7 days, 7 juices: RAJI plans and draws the cards, you post them | rji rjiStudio rajiPictures rajiSeries
 RjiWrite | Writing help | Summary, reply ideas, tone and translation | rji rjiAssist
 RjiLearn | Learn RAJI | Twelve short lessons | rji rjiLearning
 RjiPhone | Phone actions | Alarms, calls and apps, each with your tap | rji rjiPhone
