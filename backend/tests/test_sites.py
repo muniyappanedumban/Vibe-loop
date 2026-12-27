@@ -171,3 +171,17 @@ def test_a_site_goes_with_its_maker(client, admin, monkeypatch):
         assert db.get(M.KV, ("sites", "usr_riya")) is None
         from app import sites as SI
         SI.erase(db, "usr_riya"); db.commit()
+
+
+def test_public_site_colours_read(client, admin):
+    """27 Dec (vibeloop11): text on the look's accent is white on a deep colour and dark on a light one; the site's dark mode stays inside the
+    site box (the page frame keeps its colours); the site's nav rules do not reach the frame's nav."""
+    from app import sites as SI
+    assert SI.on_accent("#2a62f0") == "#fff" and SI.on_accent("#ffb21e") == "#141634" and SI.on_accent("bad") == "#fff"
+    put(client, admin, **{k: True for k in KEYS})
+    h = _riya(client)
+    s = client.post("/me/sites", json=RES, headers=h).json()
+    client.post(f"/me/sites/{s['id']}/publish", headers=h)
+    html = client.get(f"/_site/s/{s['slug']}").text
+    assert "--at:#fff" in html and "color:var(--at)" in html and '<div class="lvsite">' in html and ".lvsite nav{" in html and "}nav{display:flex;gap:14px;padding:12px 20px" not in html      # the site's nav rule no longer reaches the frame's nav
+    assert "prefers-color-scheme:dark){.lvsite{" in html and 'opacity:.7;font-size:13px">Made with' not in html and ".lvsite>footer{" in html
