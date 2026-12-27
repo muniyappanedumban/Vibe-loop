@@ -124,3 +124,11 @@ def test_the_go_list_names_real_engines_and_nothing_that_waits():
     from app import feature_center as FC, launch_control as L
     h = L._hold(); assert not set(h["go"]) & set(h["hold"]) and not (set(h["go"]) | set(h["hold"])) - set(FC.ids()) and len(h["go"]) == len(set(h["go"]))
     assert all(L.held(k) is None for k in h["go"]) and all(L.held(k) for k in h["hold"])
+
+
+def test_raji_for_everybody_never_comes_along_silently(client, admin):
+    """The owner keeps RAJI for chosen people: a part that needs it asks one Yes, and the group button leaves it out."""
+    from app.launch_control import held, own_risk
+    k = next(k for k, m in sorted(FR.META.items()) if "rji" in m[3] and k in BASE["features"] and not BASE["features"][k] and not held(k) and not own_risk(k, set()))
+    assert "rji" in [a["key"] for a in client.get(f"/admin/turn-on/{k}", headers=admin).json()["asks"]] or _on(client, admin, "rji")
+    if not _on(client, admin, "rji"): assert k in [x["id"] for x in client.post("/admin/turn-on-many", headers=admin, json={"keys": [k], "dryRun": True}).json()["left"]]
