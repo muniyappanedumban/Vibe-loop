@@ -3,7 +3,6 @@
   studioEndCard    a closing card of three seconds: the person's name, one line of their own and the LoopVib mark.
   studioAllShapes  one film made in the other shapes too (9:16, 4:5, 1:1, 16:9) in one go: one job for each shape.
 The editor sends the wishes with /studio/projects/{id}/render (studio_project.RenderIn); the worker (studio_render.run) draws and mixes them."""
-from typing import Literal
 from pydantic import BaseModel, Field
 from .config_resolver import BASE
 from .feature_registry import META
@@ -21,10 +20,11 @@ class EndCardIn(BaseModel):
 def wanted(db, u, b) -> dict:
     """What of the three the person asked for AND is switched on for them. Anything switched off is left out without a word: the film is still made."""
     from .realtime import feature
-    out: dict = {}
-    if b.cutSound in SOUNDS and feature(db, u, "studioCutSounds") is True: out["cutSound"] = b.cutSound
-    if b.endCard is not None and feature(db, u, "studioEndCard") is True: out["endCard"] = {"name": b.endCard.name.strip()[:40], "line": b.endCard.line.strip()[:80]}
-    if b.shapes and feature(db, u, "studioAllShapes") is True: out["shapes"] = [s for s in dict.fromkeys(b.shapes) if s in SHAPES]
+    from .studio_project import parts
+    pt = parts(db, u, b.side); out: dict = {}      # the part may be hidden by the person for themselves, or by staff for an app or everyone
+    if b.cutSound in SOUNDS and pt["cutSounds"] and feature(db, u, "studioCutSounds") is True: out["cutSound"] = b.cutSound
+    if b.endCard is not None and pt["endCard"] and feature(db, u, "studioEndCard") is True: out["endCard"] = {"name": b.endCard.name.strip()[:40], "line": b.endCard.line.strip()[:80]}
+    if b.shapes and pt["allShapes"] and feature(db, u, "studioAllShapes") is True: out["shapes"] = [s for s in dict.fromkeys(b.shapes) if s in SHAPES]
     return out
 
 

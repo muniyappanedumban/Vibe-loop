@@ -30,7 +30,8 @@ FPS, MAX_CLIPS, MAX_EXTRA, MAX_SOUND, MAX_LAYER, MAX_CAPS = 30, 200, 40, 20, 40,
 # What staff can turn off one by one, for everyone, one app, one plan or one kind of account (studioTools.project.parts). Cutting and joining is the editor itself.
 PARTS = {"templates": "Ready-made films", "words": "Words from speech", "second": "Second language", "clean": "Less noise", "smart": "Make it better: pauses, repeats and a plan", "shorts": "Long to short", "away": "Background away", "steady": "Steady picture", "extra": "Extra clips and pictures", "subs": "Subtitle files",
          "bars": "Name bars, arrows and a progress bar", "person": "A person in the film", "fall": "Falling shapes", "moves": "Moving captions", "follow": "Follow a face or thing", "finish": "Cover, pictures a second, sound and file kind",
-         "styles": "My styles", "brand": "My brand", "raji": "RAJI helps", "help": "Help"}
+         "styles": "My styles", "brand": "My brand", "raji": "RAJI helps", "help": "Help",
+         "cutSounds": "Sound on every cut", "endCard": "Closing card", "allShapes": "All shapes at once"}      # studio_finish: each also has its own switch
 WITH = ("person", "fall")      # these two are only there while features.avatarUse is on for the person (avatar_use.py)
 SHAPES = {"9:16": (9, 16), "16:9": (16, 9), "1:1": (1, 1), "4:5": (4, 5)}
 JOINS = ("none", "fade", "black", "slide", "wipe")
@@ -255,7 +256,7 @@ class RenderIn(BaseModel):
     shape: Literal["9:16", "16:9", "1:1", "4:5"] | None = None      # this copy in another shape; the project keeps its own
     forAds: bool = False      # also in the person's own library in the Ads Manager (adworks.studioCreatives)
     # Finishing parts (studio_finish, each its own switch): a sound on every cut, a closing card, the other shapes too. Ignored without the switch.
-    cutSound: Literal["pop", "whoosh", "ding"] | None = None; endCard: "EndCardIn | None" = None; shapes: list[Literal["9:16", "16:9", "1:1", "4:5"]] = Field(default_factory=list, max_length=3)
+    cutSound: Literal["pop", "whoosh", "ding"] | None = None; endCard: EndCardIn | None = None; shapes: list[Literal["9:16", "16:9", "1:1", "4:5"]] = Field(default_factory=list, max_length=3)
 
 
 def formats() -> list[str]:
