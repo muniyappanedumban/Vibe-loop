@@ -17,7 +17,7 @@ const WAITS = 'Sent to a second person. Nothing changes until they approve.';
 
 export function LaunchControl() {
   const { Card, Pill } = KIT;
-  const [d, setD] = useState<Page | null>(null); const [tab, setTab] = useState('all'); const [find, setFind] = useState(''); const [more, setMore] = useState(60);
+  const [d, setD] = useState<Page | null>(null); const [tab, setTab] = useState('all'); const [find, setFind] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? ''); const [more, setMore] = useState(60);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState<{ id: string; state: string; words: string; reason: string; mark: string } | null>(null); const [mark, setMark] = useState('all');
   const load = useCallback(async () => { try { setD(await api<Page>('/admin/launch')); } catch (e) { setMsg((e as Error).message); } }, []);

@@ -25,8 +25,8 @@ test('UX 44: what stops working when a switch goes off, and what comes on with i
   assert.equal(toggleNote('Calls', true, [], ['x']), '');
 });
 
-test('UX 45: high-impact switches need their word; risky changes need a reason', () => {
-  assert.ok(highImpact('money') && highImpact('protected') && highImpact('high')); assert.ok(!highImpact('normal') && !highImpact(undefined));
+test('UX 45: high-impact switches need one Yes; risky changes need a reason', () => {
+  assert.ok(highImpact('money') && highImpact('protected') && highImpact('high')); assert.ok(!['normal', undefined, 'low', 'medium', 'social', 'utility'].some(highImpact));
   assert.ok(typedOk(' save ', 'SAVE')); assert.ok(!typedOk('sav', 'SAVE')); assert.ok(!typedOk(null, 'SAVE'));
   const sens = (k: string) => (k === 'payouts' ? 'money' : 'normal');
   const r = riskyChanges({ features: { payouts: false, polls: false } }, { features: { payouts: true, polls: true }, limits: { platformFee: 0.1 } }, sens);

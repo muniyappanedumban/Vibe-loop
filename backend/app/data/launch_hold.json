@@ -1,0 +1,12 @@
+{
+ "hold": {
+  "walkHome": "Needs approved people and rules first",
+  "brightWay": "Needs checked facts first",
+  "dishTable": "Needs approved recipes first",
+  "fareWave": "Needs checked prices first",
+  "holdYes": "Waits for its own check",
+  "playableAd": "Waits for its own check",
+  "findEachOther": "Waits for its own check"
+ },
+ "go": []
+}

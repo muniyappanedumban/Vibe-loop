@@ -3,10 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { KIT } from './App';
 import { type ApiError, ApprovalPending, SWITCHED_OFF, api, loadError, useApi } from './api';
-import { noted } from './noted';
+import { noted, yesLine, type Asks } from './noted';
+import { sure } from './Ask';
 import { claim, forgetClosed, leftOver, pathsOf, useClosed } from './switchedOff';
 
-export type Look = { key: string; name: string; purpose?: string; on: boolean; also: { key: string; name: string }[]; stop: string | null; note: string | null };
+export type Look = { key: string; name: string; purpose?: string; on: boolean; also: { key: string; name: string }[]; stop: string | null; note: string | null; asks?: Asks; /** takes back exactly this press */ undo?: string };
+/** One press: at once, or after one Yes when money, ads, a licence or protection is in it or comes along. null: they said no. Payments for everyone keep their own question (WhyDoor). */
+export async function pressOn(key: string, from: string): Promise<Partial<Look> | null> {
+  const at = `/admin/turn-on/${encodeURIComponent(key)}`; if (key === 'payments') return api<Partial<Look>>(at, { method: 'PUT' });
+  const d = await api<Look>(at); if (d.stop) throw new Error(d.stop); const q = yesLine(key, d.name, d.asks);
+  return q && !await sure(q) ? null : api<Partial<Look>>(at, { method: 'PUT', why: `Switched on from ${from}${q ? ', confirmed with Yes' : ''}` });
+}
+export const undoPress = (id: string) => api<{ back: string[]; left: string[] }>('/admin/turn-on-undo', { method: 'POST', body: { id } });
 const list = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 /** k: the switch. title: the page's own name for the part. then: load the part again (otherwise the whole page is shown afresh). */
@@ -20,7 +28,7 @@ export function TurnOn({ k, title, then, quiet }: { k: string; title?: string; t
     try {
       const paths = pathsOf(k), did: string[] = []; let next: string | null = k;
       for (let i = 0; next && i < 6; i++) {      // some parts stand behind several switches: one press opens them all
-        const r: Partial<Look> = await api<Partial<Look>>(`/admin/turn-on/${encodeURIComponent(next)}`, { method: 'PUT' });
+        const r: Partial<Look> | null = await pressOn(next, 'the page that needs it'); if (!r) { if (did.length) break; return; }
         if (!r.on) { setMsg(r.note ?? 'It was saved, but it is still off.'); return; }
         did.push(...(r.also ?? []).map(x => x.name), r.name ?? next); const last: string = next; next = null;
         for (const p of paths) { try { await api(p); } catch (e) { const o = (e as ApiError).off; if (o && o !== last) { next = o; break; } } }
@@ -72,7 +80,7 @@ export function SwitchRow({ d, reload }: { d: Look; reload: () => void }) {
     setBusy(true); setMsg('');
     try {
       if (d.on) { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on: false, reason: await noted(`Turn OFF: ${d.name}`) } }); setMsg('Saved. It is off now.'); }
-      else { const r = await api<Partial<Look>>(`/admin/turn-on/${encodeURIComponent(k)}`, { method: 'PUT' }); setMsg(r.on ? `Saved. It is on now.${r.also?.length ? ` Also turned on: ${list(r.also.map(x => x.name))}.` : ''}` : r.note ?? 'It was saved, but it is still off.'); }
+      else { const r = await pressOn(k, 'its own page'); if (!r) return; setMsg(r.on ? `Saved. It is on now.${r.also?.length ? ` Also turned on: ${list(r.also.map(x => x.name))}.` : ''}` : r.note ?? 'It was saved, but it is still off.'); }
       reload();
     } catch (e) { setMsg(e instanceof ApprovalPending ? 'Sent. A second person must approve it in Approvals.' : `Not changed. ${(e as Error).message}`); }
     finally { setBusy(false); }
