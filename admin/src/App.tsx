@@ -269,7 +269,7 @@ const ModuleRules = lazy(() => import('./pages/ModuleRules').then(m => ({ defaul
 
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
-  ['dashboard', 'Main dashboard'],
+  ['dashboard', 'Overview'],
   ['wayfinder', 'Learn Route'],      // how to get to any page of this panel (owner 23 Dec); the courses page is learnroute
   ['users', 'People'],
   ['moderation', 'Reports to review'],
@@ -367,7 +367,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['noticewords', 'Notice wording'],
   ['aimodels', 'AI models'],
   ['modelsengines', 'Models and engines'],
-  ['coupons', 'Coupon codes'],
+  ['coupons', 'Coupons'],
   ['personbilling', 'One person’s billing'],
   ['settingshealth', 'Settings health'],
   ['studioadmin', 'Studio Tools'],
