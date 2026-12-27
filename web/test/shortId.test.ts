@@ -13,6 +13,6 @@ test('R138: only a well-formed ID is shown (safe alphabet, 5 chars, a letter and
 });
 test('R138: profile and top bar use it', () => {
   const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-  assert.match(src('App.tsx'), /advertiserId\(cfg\.data\?\.features, me\.data\?\.shortId\)/);
+  assert.match(src('workspace.tsx'), /advertiserId\(cfg\.data\?\.features, me\.data\?\.shortId\)/);
   assert.match(src('pages.tsx'), /data-advertiser-id/);
 });
