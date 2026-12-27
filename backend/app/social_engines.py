@@ -6,6 +6,10 @@ filters and lenses. An engine extends the part named in `needs` and builds no se
 # the 30 lenses, in the order of the phone's list (mobile/src/lib/lens30.ts)
 LENSES = ["marigold", "starShades", "moonHelmet", "paperCrown", "lightVisor", "cassette", "lantern", "owl", "cloud", "fireflies", "reef", "leaves", "frost", "mushrooms", "peacock",
           "freckles", "goldCracks", "kolam", "galaxy", "paint", "comic", "glass", "gum", "confetti", "thoughts", "disco", "tinyMe", "echo", "water", "balloon"]
+# more lenses (mobile/src/lib/lensMore.ts, owner 27 Dec): flat drawings, solid-looking ones, tints. Each list starts empty, so none is offered until the admin picks.
+LENSES_FLAT = ["rangoliBand", "paperFlowers", "neonLine", "blockPrint", "monsoonDrops", "sixerBall", "filmSparkle", "hennaVines", "stickerStorm", "chaiSteam", "paperPlanes", "kolamDots"]
+LENSES_DEEP = ["chromeHalo", "glassOrbs", "clayCrown", "foilWings", "floatingDiyas", "cubeHat", "pearlStrand", "planetRings", "rainBeads", "kiteDay", "brassGears", "paperBoats"]
+LENSES_TINT = ["sunsetWash", "tealCoral", "lightLeak", "neonSplit", "goldHour", "moonlight", "holiDust", "vintageFade", "foilSheen", "emberGlow", "aquaRipple", "roseBlush"]
 ENGINES = [
     (8, "trueFilters", "Camera", "glow", "normal", ["filterCatalog", "lookRecipes"], "New filters", "One new filter list for posts, stories, Studio and both cameras. The old filters leave the pickers, and old posts keep a matching look."),
     (0, "artFilters", "Camera", "glow", "normal", ["trueFilters"], "44 photo filters", "Filters that remake a photo on the phone, like night flash, long exposure, red halo and studio skin, each with its own control."),
@@ -51,6 +55,9 @@ OPTIONS = [
     ("trueFilters", "lookGrain", "Filters: film grain (%)", "int", 100, "0 = no grain in any filter.", {"min": 0, "max": 100}),
     ("trueFilters", "lookEdges", "Filters: dark edges (%)", "int", 100, "0 = no dark edges in any filter.", {"min": 0, "max": 100}),
     ("faceLens30", "lensesOn", "Face lenses: which ones people get", "multi", LENSES, "Tap one to take it away or bring it back.", {"options": LENSES}),
+    ("faceLens30", "lensesFlat", "Face lenses: flat drawings people get", "multi", [], "Empty = none. Tap one to offer it.", {"options": LENSES_FLAT}),
+    ("faceLens30", "lensesDeep", "Face lenses: solid-looking ones people get", "multi", [], "Empty = none. Tap one to offer it.", {"options": LENSES_DEEP}),
+    ("faceLens30", "lensesTint", "Face lenses: tints people get", "multi", [], "Empty = none. Colour and light only; no lens lightens skin or changes a face.", {"options": LENSES_TINT}),
     ("faceLens30", "lensSize", "Face lenses: starting size (%)", "int", 100, "People can change it on their photo.", {"min": 70, "max": 140}),
     ("faceLens30", "lensHold", "Face lenses: grip on the face (%)", "int", 80, "100 = follows at once, lower = softer.", {"min": 5, "max": 100}),
     ("twoWayPhoto", "twoShape", "Two-way photo: shape", "enum", "rounded", "The author can choose another.", {"options": ["rounded", "circle", "heart"]}),

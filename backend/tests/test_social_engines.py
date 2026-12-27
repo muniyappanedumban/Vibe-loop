@@ -47,3 +47,10 @@ def test_how_an_engine_runs_and_the_admin_list():
         if m := re.match(r'  \["(\w+)", \[$', line): group = m.group(1)
         elif line.startswith("    {"): d = json.loads(line.rstrip(",];")); rows[d["k"]] = (group, d["n"], d["needs"], d["own"], d.get("calm", False), d.get("adults", False))
     assert rows == {k: (g, n, needs, [o[1] for o in S.OPTIONS if o[0] == k], k in S.CALM, k in S.ADULTS) for n, k, g, _m, _t, needs, _name, _line in S.ENGINES}
+
+
+def test_the_admin_lists_have_every_added_lens_of_the_phone_and_offer_none_by_default():
+    ts = (ROOT / "mobile/src/lib/lensMore.ts").read_text()
+    for fam, want in (("flat", S.LENSES_FLAT), ("deep", S.LENSES_DEEP), ("tint", S.LENSES_TINT)):
+        ids = re.findall(r"ln\('%s', '(\w+)'" % fam, ts); assert len(ids) == 12 and ids == want and not set(ids) & set(S.LENSES), fam
+    d = {o[1]: o[4] for o in S.OPTIONS}; assert d["lensesFlat"] == d["lensesDeep"] == d["lensesTint"] == []

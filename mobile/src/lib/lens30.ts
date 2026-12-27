@@ -10,18 +10,18 @@ export type LensIn = { t: number; f: number; S: any; rnd: () => number; snap: ((
 /** ox, oy: where the face points. my: the mouth's height. v: how much longer this face is than the drawn one. */
 export type LensK = LensIn & { ox: number; oy: number; m: number; b: number; my: number; v: number };
 type Draw = (c: Pen, k: LensK) => void;
-export type Lens30 = { id: string; name: string; does: string; back?: Draw; front?: Draw; page?: Draw; pageBehind?: boolean; /** needs a picture of the moment */ snap?: boolean };
+export type Lens30 = { id: string; name: string; does: string; /** lensMore: flat drawing, solid-looking, or colour on the picture */ family?: 'flat' | 'deep' | 'tint'; back?: Draw; front?: Draw; page?: Draw; pageBehind?: boolean; /** needs a picture of the moment */ snap?: boolean };
 const HEAD = new Shape('M-22-8C-22-35 22-35 22-8 22 14 12 28 0 28-12 28-22 14-22-8Z'), HEART = new Shape('M0 9C-8 3-10-1-10-4.500-10-8-7.500-10-5-10-2.500-10-1-8.500 0-6.500 1-8.500 2.500-10 5-10 7.500-10 10-8 10-4.500 10-1 8 3 0 9Z', 6), LEAF = new Shape('M0-9C5-6 6 1 0 8-6 1-5-6 0-9Z', 3);
 const STAR = (() => { const s = new Shape(); for (let i = 0; i < 10; i++) { const a = (i * PI) / 5, q = i % 2 ? 4.8 : 11; if (i) s.lineTo(q * sin(a), -q * cos(a)); else s.moveTo(0, -11); } s.closePath(); return s; })();
 /** Only on the face: the shader cuts it to the head's outline (penStage), so nothing is cut here. */
 const inStar = (x: number, y: number) => { const a = abs((((Math.atan2(x, -y) / TAU) * 5 + 5.5) % 1) - 0.5) * 2, r = Math.hypot(x, y); return r < lerp(10, 4.4, a) - 0.5 * a; };
-const inHead = (c: Pen, k: LensK, f: () => void) => { c.save(); long(c, k); c.inside = true; f(); c.restore(); };
+export const inHead = (c: Pen, k: LensK, f: () => void) => { c.save(); long(c, k); c.inside = true; f(); c.restore(); };
 /** As long as this face: the eyes stay where they are. */
-const long = (c: Pen, k: LensK) => { c.translate(0, -1); c.scale(1, k.v); c.translate(0, 1); };
-const eyes = (c: Pen, k: LensK, f: string, r = 1) => { for (const q of [-1, 1]) { if (k.b > 0.6) c.line(q * 9 + k.ox - 3.5, -1 + k.oy, q * 9 + k.ox + 3.5, -1 + k.oy, 1.8, f); else c.ell(q * 9 + k.ox, -1 + k.oy, 2.8 * r, 3.9 * r, f); } };
-const mouth = (c: Pen, k: LensK, f: string) => { const x = k.ox * 1.1, y = k.my; if (k.m > 0.12) c.ell(x, y + 2, 6, 2 + k.m * 5, f); else { c.beginPath(); c.moveTo(x - 6, y - 1); c.quadraticCurveTo(x, y + 3.5, x + 6, y - 1); c.strokeStyle = f; c.lineWidth = 2; c.lineCap = 'round'; c.stroke(); } };
-const arc = (c: Pen, x: number, y: number, r: number, w: number, f: string, a: number, b: number) => { c.beginPath(); c.arc(x, y, r, a, b); c.strokeStyle = f; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); };
-const oval = (c: Pen, x: number, y: number, a: number, b: number, w: number, f: string, r = 0) => { c.beginPath(); c.ellipse(x, y, a, b, r); c.strokeStyle = f; c.lineWidth = w; c.stroke(); };
+export const long = (c: Pen, k: LensK) => { c.translate(0, -1); c.scale(1, k.v); c.translate(0, 1); };
+export const eyes = (c: Pen, k: LensK, f: string, r = 1) => { for (const q of [-1, 1]) { if (k.b > 0.6) c.line(q * 9 + k.ox - 3.5, -1 + k.oy, q * 9 + k.ox + 3.5, -1 + k.oy, 1.8, f); else c.ell(q * 9 + k.ox, -1 + k.oy, 2.8 * r, 3.9 * r, f); } };
+export const mouth = (c: Pen, k: LensK, f: string) => { const x = k.ox * 1.1, y = k.my; if (k.m > 0.12) c.ell(x, y + 2, 6, 2 + k.m * 5, f); else { c.beginPath(); c.moveTo(x - 6, y - 1); c.quadraticCurveTo(x, y + 3.5, x + 6, y - 1); c.strokeStyle = f; c.lineWidth = 2; c.lineCap = 'round'; c.stroke(); } };
+export const arc = (c: Pen, x: number, y: number, r: number, w: number, f: string, a: number, b: number) => { c.beginPath(); c.arc(x, y, r, a, b); c.strokeStyle = f; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); };
+export const oval = (c: Pen, x: number, y: number, a: number, b: number, w: number, f: string, r = 0) => { c.beginPath(); c.ellipse(x, y, a, b, r); c.strokeStyle = f; c.lineWidth = w; c.stroke(); };
 const note = (c: Pen, x: number, y: number, two: boolean, f: string) => { c.ell(x - 2, y + 3, 2, 1.5, f, -0.3); c.line(x - 0.3, y + 3, x - 0.3, y - 4, 1, f); if (two) { c.ell(x + 3.4, y + 2, 2, 1.5, f, -0.3); c.line(x + 5.1, y + 2, x + 5.1, y - 5, 1, f); c.line(x - 0.3, y - 4, x + 5.1, y - 5, 1.8, f); } else c.line(x - 0.3, y - 4, x + 2.6, y - 1.6, 1.2, f); };
 /** The person's head from the snapshot, with a soft edge. */
 function cut(c: Pen, k: LensK, tint?: string, behind = false) { if (!k.snap) return; const n = 28, P: Pt[] = [[0, -3]], al = [1]; for (const [q, a] of [[0.88, 1], [1.06, 0]]) for (let i = 0; i < n; i++) { const g = (i / n) * TAU; P.push([cos(g) * 26 * q, -3 + sin(g) * 37 * q]); al.push(a); }
@@ -83,6 +83,8 @@ export const LENS30: Lens30[] = [
   ln('balloon', 'Balloon head', 'Puff up and float away on a string', { snap: true, back(c, k) { for (const [x, y, r] of [[0, -58, 6], [34, -34, 8], [-26, 50, 7]]) { c.save(); c.translate(((x + k.t * 3 + 60) % 130) - 65, y); c.once(`puff${r}`, p => { for (const q of [-1, 0, 1]) p.dot(q * r, q ? 0 : -r * 0.5, r, 'rgba(255,255,255,.8)'); }); c.restore(); } }, front(c, k) { const S = k.S; S.bh = lerp(S.bh || 0, k.m > 0.25 ? 1 : 0.12, 1 - 0.95 ** k.f); const u = S.bh, hy = -u * 32 + sin(k.t * 2) * 1.5 * u, z = 1 + u * 0.42; const puff = smooth(0.15, 0.7, u); if (puff > 0.01) for (const [x, y, r] of [[-13, 4, 15], [12, 3, 15], [0, -9, 18], [-9, 18, 12], [10, 18, 12], [0, 14, 15], [-18, -10, 10], [18, -10, 10]]) c.dot(x * (0.5 + puff * 0.5), y, r * puff, '#ffffff'); c.beginPath(); c.moveTo(0, 26); c.quadraticCurveTo(7 * sin(k.t * 2) * u, hy / 2 + 28, 0, hy + z * 27); c.strokeStyle = '#5a3a4a'; c.lineWidth = 1; c.stroke(); c.save(); c.translate(0, hy); c.rotate(sin(k.t * 1.7) * 0.12 * u); c.scale(z, z); if (k.snap) cut(c, k); c.poly([[-3, 31], [3, 31], [0, 26]], '#c98a5e'); c.ell(-11, -12, 1.8 * u * 2, 4 * u * 2, 'rgba(255,255,255,.4)', 0.5); c.restore(); } }),
 ];
 const BY = new Map(LENS30.map(l => [l.id, l])); export const lens30 = (id?: string | null) => (id ? BY.get(id) ?? null : null);
+/** More lenses (lib/lensMore) make themselves known here, so every stage finds them by id. */
+export const addLenses = (list: Lens30[]) => { for (const l of list) BY.set(l.id, l); };
 
 let last = { w: '', c: [] as number[] };
 /** A word as columns of seven lights, the top one first, with a gap behind it. */
