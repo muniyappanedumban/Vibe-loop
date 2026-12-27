@@ -87,7 +87,12 @@ export const Pic = ({ uri, size = 56, label }: { uri?: string | null; size?: num
 /** Photos from the phone, sent up one after the other. `told`: how many are there already. */
 export async function photosUp(from: 'gallery' | 'camera', max: number, told?: (done: number, of: number) => void): Promise<string[]> {
   const files = await pickMany(from, { allow: 'images', max }); const out: string[] = []; told?.(0, files.length);
-  for (const f of files) { out.push((await uploadPicked(f)).url); told?.(out.length, files.length); }
+  for (const f of files) {      // a weak network: each picture is tried three times before the whole pick is given up; what came through is on the error (got)
+    let url = '', last: any = null;
+    for (const wait of [0, 1500, 4000]) { if (wait) await new Promise(r => setTimeout(r, wait)); try { url = (await uploadPicked(f)).url; break; } catch (e) { last = e; } }
+    if (!url) { const e: any = last instanceof Error ? last : new Error(String(last)); e.got = out; throw e; }
+    out.push(url); told?.(out.length, files.length);
+  }
   return out;
 }
 export const Num = ({ big, small, onPress }: { big: string; small: string; onPress?: () => void }) => <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${big} ${small}`} style={{ flexGrow: 1, flexBasis: 130, minHeight: 76, padding: S.md, borderRadius: R.md, backgroundColor: C.violetSoft }}>
