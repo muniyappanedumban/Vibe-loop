@@ -38,7 +38,8 @@ def active(db: Session) -> list[dict]:
 
 def view(db: Session) -> dict:
     from .pay_config import on
-    b = book(db); return {"items": [{**x, "default": x["id"] == b["def"]} for x in b["items"]], "guarded": on(db), "most": MOST}
+    from .pay_direct import seller
+    b = book(db); return {"seller": seller(db), "items": [{**x, "default": x["id"] == b["def"]} for x in b["items"]], "guarded": on(db), "most": MOST}
 
 def _change(db: Session, a: M.User, what: str, f) -> dict:
     """f changes the list in place. A default that was removed or switched off passes to the next active ID; with none left nobody pays this way."""

@@ -14,7 +14,7 @@ import { RiskFlags } from './RiskFlags';
 import { SavedFilterBar } from './SavedFilterBar';
 import { PageActions } from '../PageHead';
 
-type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null; standingName?: string; payUrl?: string };
+type Order = { id: string; userId: string; payerName?: string; payerHandle?: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null; standingName?: string; payUrl?: string };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
 type Line = { key: string | null; name?: string; orders: number; paid: number; paidRate: number; value: number };
 type By = Record<'gateway' | 'way' | 'kind' | 'plan' | 'day', Line[]>;
@@ -97,7 +97,7 @@ export function TxMonitor() {
         {list.error ? <Off r={list} /> : !list.data ? <p className="muted">Loading…</p> : !list.data.orders.length ? <p className="muted">No matching orders.</p> : (
           <table className="mt"><thead><tr><th>Order</th><th>Kind</th><th>Amount</th><th>Provider</th><th>Status</th><th>When</th><th></th></tr></thead>
             <tbody>{list.data.orders.map(o => <Fragment key={o.id}>
-              <tr><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>
+              <tr><td><code>{o.id}</code>{o.payerHandle ? <div className="small">{o.payerName} · @{o.payerHandle.replace(/^@/, '')}</div> : null}<div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>
                 <td>{WAY_NAME[o.provider] ?? o.provider}{o.sandbox ? <Pill tone="amber">sandbox</Pill> : o.testMode ? <Pill tone="amber">test</Pill> : null}</td>
                 <td><Pill tone={o.status === 'paid' ? 'green' : ['created', 'creating'].includes(o.status) ? 'amber' : 'red'}>{o.standingName ?? o.status}</Pill>{o.way || o.failReason ? <div className="muted small">{[o.way, o.failReason].filter(Boolean).join(': ')}</div> : null}</td><td className="small">{when(o.at)}</td><td><button className="btn sm ghost" aria-expanded={open === o.id} onClick={() => setOpen(open === o.id ? '' : o.id)}>{open === o.id ? 'Close' : 'What happened'}</button><OrderActions o={o} done={list.reload} /></td></tr>
               {open === o.id ? <tr><td colSpan={7}><Story o={o} /></td></tr> : null}</Fragment>)}</tbody></table>)}

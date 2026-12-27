@@ -169,10 +169,11 @@ def _payouts(db, s, e):
     for x in db.scalars(select(M.Payout).where(M.Payout.at >= s, M.Payout.at < e).order_by(M.Payout.at, M.Payout.id).limit(ROWS + 1)): yield [_when(x.at), x.id, x.creator_id, _rs(x.amount_paise), x.status, x.reviewed_by or ""]
 
 def _utr(db, s, e):
-    yield ["time", "order", "kind", "amount", "utr", "state", "checked by", "note"]
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check")):
-        v = r.value or {}
-        if s <= (v.get("at") or 0) < e: yield [_when(v["at"]), r.key, v.get("kind", ""), _rs(v.get("amount")), v.get("utr", ""), v.get("state", ""), v.get("by", ""), v.get("note", "")]
+    yield ["time", "order", "kind", "amount", "utr", "state", "checked by", "note", "paid by", "ID"]
+    from .routes_txmon import payers
+    rs = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check")) if s <= ((r.value or {}).get("at") or 0) < e]; who = payers(db, {r.value.get("uid") for r in rs})
+    for r in rs:
+        v = r.value; p = who.get(v.get("uid"), {}); yield [_when(v["at"]), r.key, v.get("kind", ""), _rs(v.get("amount")), v.get("utr", ""), v.get("state", ""), v.get("by", ""), v.get("note", ""), p.get("payerName", ""), p.get("payerHandle", "")]
 
 def _settlements(db, s, e):
     from .settlements import rows
