@@ -15,7 +15,7 @@ const b = await chromium.launch({ channel: 'chrome' }); const pg = await b.newPa
 await signInWeb(pg, base, API, { wrong: async () => { await pg.getByLabel('Code input').fill('000000'); await pg.getByText(/Wrong code|invalid|incorrect/i).first().waitFor({ timeout: 8000 }); ok(true, 'wrong OTP is rejected by the server'); } });
 ok(true, 'OTP sign-in (@ID, no phone number) loads Home from /bootstrap');
 // Screens that write or pay don't open by address any more (mobile/src/lib/webTarget.ts), so those parts are named as not covered and never counted as a pass.
-const missed = []; const part = async (name, query, go) => { if (!reachable(name, query)) return missed.push(name); try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]}`); } };
+const missed = []; const part = async (name, query, go) => { if (!reachable(name, query)) return missed.push(name); try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 600)}`); } };
 await part('FanReact', 'id=l1', async () => {
 const before = (await api('GET', '/loops/l1', null, T)).reactions.length;
 await pg.goto(`${base}/?s=FanReact&id=l1`, { waitUntil: 'networkidle' });
@@ -60,7 +60,7 @@ await pg.locator('text=Aanya Rao >> visible=true').first().click(); await pg.wai
 ok((await api('GET', '/conv/cv_u1/messages', null, T)).some(m => m.kind === 'post' && m.ref?.id === 'p2'), 'Post2Chat shares a Social post into a chat');
 });
 await part('Friends', '', async () => {
-await pg.goto(`${base}/?s=Friends`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);
+await pg.goto(`${base}/?space=hush&s=Friends`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);
 const inc = (await api('GET', '/friends', null, T)).incoming.length; if (!inc) return missed.push('Friends (nobody asks at the moment)'); await pg.getByRole('button', { name: 'Accept', exact: true }).filter({ visible: true }).first().click(); await pg.waitForTimeout(1200);
 ok((await api('GET', '/friends', null, T)).incoming.length === inc - 1, 'accepting a friend request saved on server');
 });

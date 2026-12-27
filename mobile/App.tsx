@@ -268,7 +268,9 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListe
 const webStep = () => { if (Platform.OS !== 'web' || typeof window === 'undefined') return; const k = JSON.stringify(navRef.getCurrentRoute()?.key ?? '');
   if (k === webKey) return; const first = !webKey; webKey = k; if (webBack) { webBack = false; return; } if (!first) window.history.pushState(window.history.state, ''); };
 const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); pageOpened(r?.name); if ((useConfig.getState().cfg.features as any).recentOpened === true && useSession.getState().activeId && r?.name && !isTab(SOCIAL_TABS, tabAlias(r.name)) && !isTab(CHAT_TABS, tabAlias(r.name))) noteOpened(r.name, r.params as any); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
-setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) { const page = pageFor(r, navItems(useConfig.getState().cfg, 'chat').map(i => i.key)); if (page) (navRef as any).navigate(page, params); else (navRef as any).navigate('ChatMain', { screen: r, params }); } else (navRef as any).navigate(route, params); } catch {} });
+// Friends and Vibes: asked by their own name, before the new bar's names (navV2: Friends -> Inbox), or a friend request opens the chat list again
+const pageOf = (route: string) => pageFor(route, navItems(useConfig.getState().cfg, 'chat').map(i => i.key));
+setNavigator((route, params) => { try { const own = pageOf(route), r = tabAlias(route); if (own) (navRef as any).navigate(own, params); else if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 { let was: string | null | undefined = useSession.getState().activeId; loadOpened(was ?? ''); useSession.subscribe(s => { if (s.activeId !== was) { was = s.activeId; loadOpened(s.activeId ?? ''); } }); }   // 26 Dec: Recently opened, per account
 
@@ -451,17 +453,15 @@ export default function App() {
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     // vl9 13 Dec: vibeloop://open/Chats from the Glow side opened Home; a tab name goes through its tab stack (Main / ChatMain).
-    const go = (route: string, params?: any) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} };
+    const go = (route: string, params?: any) => { try { const own = pageOf(route), r = tabAlias(route); if (own) (navRef as any).navigate(own, params); else if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} };
     Linking.getInitialURL().catch(() => null).then(u => { void reopenLast(() => !u && !target && initial === root && navRef.getRootState()?.routes.length === 1, go); openIncoming(u, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (keyGone) flash($t('app.web.tab_closed', 'Please sign in again. This browser forgets you when its tab is closed.'), 'err', () => {}, $t('app.web.ok', 'OK'));
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
-    if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
-    else if (Object.keys(CHAT_TABS).includes(target)) {
-      const page = pageFor(target, navItems(useConfig.getState().cfg, 'chat').map(i => i.key));
-      if (page) navRef.navigate(page as never);
-      else navRef.navigate('ChatMain', { screen: target });
-    }
+    const own = rawTarget && pageOf(rawTarget);
+    if (own) navRef.navigate(own as never);
+    else if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
+    else if (Object.keys(CHAT_TABS).includes(target)) navRef.navigate('ChatMain', { screen: target });
     else { const params = webParams(target, k => q?.get(k) ?? null); if (params && Object.keys(STACK).includes(target)) navRef.navigate(target, params); }
   };
   // Live look: a light / dark / glass change redraws the tree with the new tokens and opens it on the screen the person was on.
