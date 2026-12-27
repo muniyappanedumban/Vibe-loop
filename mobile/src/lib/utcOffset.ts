@@ -7,3 +7,9 @@ export function offsetMinutes(s: string): number | null {
   const v = (+m[2] * 60 + min) * (m[1] && m[1] !== '+' ? -1 : 1);
   return v < -720 || v > 840 ? null : v || 0;
 }
+
+/** Is it waking time there? minute: minutes since midnight at that place. Hours that run over midnight count too; the same hour twice means always awake. */
+export function isAwake(minute: number, wake: number, sleep: number): boolean {
+  const m = ((minute % 1440) + 1440) % 1440, a = wake * 60, b = sleep * 60;
+  return a === b || (a < b ? m >= a && m < b : m >= a || m < b);
+}

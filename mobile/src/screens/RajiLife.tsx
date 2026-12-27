@@ -13,6 +13,7 @@ import { SpeakToSearch } from '../components/SpeakToSearch';
 import { useSession } from '../lib/api';
 import { saveMyDayList, useMyDayList } from '../lib/myDayStore';
 import { fillFor, type Saved } from '../lib/formFill';
+import { Step } from './rjiKit';
 
 const K = 'app.screens.RajiLife.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: S.sm } as const;
 const KEYS = ['rajiErrands', 'rajiPacker', 'rajiGifts', 'rajiRecap', 'rajiCoach', 'rajiBillDue', 'rajiFamily', 'rajiFormFill'] as const;
@@ -42,7 +43,7 @@ function Errands({ toTasks }: { toTasks: () => void }) {
     <Field label={$t(K + 'errands_q', 'What do you need to do?')} value={text} onChangeText={setText} multiline />
     <SpeakToSearch say={{ label: $t(K + 'speak', 'Say it'), max: 1200 }} onWords={w => setText(x => (x ? x + ', ' : '') + w)} />
     <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'make_steps', 'Make steps')} disabled={a.busy || text.trim().length < 2} onPress={() => a.ask('/rji/life/errands', { text })} />
-    {a.res ? <><Text style={[T.small, { marginTop: S.sm }]}>{a.res.say}</Text>{a.res.steps.map(s => <Text key={s.n} style={T.body}>{s.n}. {s.text}</Text>)}
+    {a.res ? <><Text style={[T.small, { marginTop: S.sm }]}>{a.res.say}</Text>{a.res.steps.map(s => <Step key={s.n} n={s.n} title={s.text} plain={<Text style={T.body}>{s.n}. {s.text}</Text>} />)}
       {a.res.steps.length ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'to_tasks', 'Open my task list')} onPress={toTasks} /> : null}</> : null}<Err m={a.err} /></Card>;
 }
 

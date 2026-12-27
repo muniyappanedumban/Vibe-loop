@@ -9,6 +9,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, ApprovalPending } from '../api';
 import { KIT } from '../App';
 import { oneByOne } from '../bulkRun';
+import { Many, Pick, PickAll } from './BulkBar';
 import { BulkPanel } from './BulkPanel';
 import { PendingPublish, PriceLine, type Slab } from './PriceParts';
 
@@ -78,9 +79,11 @@ export function WorkPricing() {
       {WORK_SECTIONS.map(([s, title]) => {
         const list = rows.filter(i => i.section === s); if (!list.length) return null;
         return <Card key={s} title={title} extra={REFERENCE_ONLY.has(s) ? <Pill tone="gray">reference only</Pill> : undefined}>
-          <table><thead><tr><th>Item</th><th>Payer</th><th>Live</th><th>Draft</th><th>Status</th><th /></tr></thead><tbody>
+          <Many ids={list.map(i => i.code)} name={id => list.find(i => i.code === id)?.name ?? id} done={() => { void load(); setPub(n => n + 1); }} acts={[
+            ...([[false, 'Draft: disable'], [true, 'Draft: enable']] as const).map(([v, n]) => ({ key: String(v), name: n, plain: true, note: 'Drafts only. Nothing is live before a second person says yes.', no: (id: string) => { const i = list.find(x => x.code === id)!; return eff(i).active === v ? 'Already so' : v ? outOfRange(i.section, eff(i).price) || null : null; }, each: (id: string) => api(`/admin/prices/${encodeURIComponent(id)}`, { method: 'PUT', body: { active: v } }) })),
+            { key: 'drop', name: 'Drop drafts', danger: true, plain: true, note: 'The live prices stay as they are.', no: id => (list.find(x => x.code === id)?.draft ? null : 'It has no draft'), each: id => api(`/admin/prices/${encodeURIComponent(id)}/draft`, { method: 'DELETE' }) }]}>{pk => <table><thead><tr><PickAll p={pk} /><th>Item</th><th>Payer</th><th>Live</th><th>Draft</th><th>Status</th><th /></tr></thead><tbody>
             {list.map(i => { const e = eff(i); const why = outOfRange(i.section, e.price); const v = edit[i.code];
-              return <Fragment key={i.code}><tr>
+              return <Fragment key={i.code}><tr><Pick p={pk} id={i.code} name={i.name ?? i.code} />
                 <td>{i.name}{i.refundable ? <> <Pill tone="mint">refundable</Pill></> : null}</td>
                 <td>{i.audience}</td>
                 <td>{rs(i.price)} {i.active ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
@@ -94,7 +97,7 @@ export function WorkPricing() {
                   {i.draft ? <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/prices/${encodeURIComponent(i.code)}/draft`, { method: 'DELETE' }), 'Draft dropped')}>Drop draft</button> : null}
                   <button className="btn sm ghost" aria-expanded={open === i.code} onClick={() => setOpen(open === i.code ? null : i.code)}>Tiers, rules, history</button>
                 </td></tr>{open === i.code ? <tr><td colSpan={6}><PriceLine key={`${book.version} ${JSON.stringify(i.draft?.slab)}`} code={i.code} name={i.name} slab={i.slab} draft={i.draft?.slab} busy={busy} saveDraft={b => draft(i.code, b)} onChanged={load} /></td></tr> : null}</Fragment>; })}
-          </tbody></table></Card>;
+          </tbody></table>}</Many></Card>;
       })}
       <Card title="Not in the price book">
         <p className="note">Candidate application and interview fees: none, ever (₹0). Employer plans: none yet — plans and entitlements come from the plans lane (§3), not a separate fee table here.</p>

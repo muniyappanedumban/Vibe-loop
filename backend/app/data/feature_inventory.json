@@ -5741,5 +5741,19 @@
   "shareX": {"name": "Share to the short posts app", "purpose": "The short posts app is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"},
   "shareSms": {"name": "Share to SMS", "purpose": "SMS is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"},
   "shareMail": {"name": "Share to e-mail", "purpose": "E-mail is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"},
-  "shareOther": {"name": "Share to all other apps of the phone", "purpose": "All other apps of the phone is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"}
+  "shareOther": {"name": "Share to all other apps of the phone", "purpose": "All other apps of the phone is in the Share list. The person sees the message and sends it there.", "category": "future", "place": "Glow and Hush", "status": "development"},
+  "rajiHelpers": {
+    "name": "RAJI: 15 helpers for staff",
+    "purpose": "Fifteen roles on the RAJI desk that count what stands still, say why, and name the page where a person decides. Each has its own right and its own switch.",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
+  "rajiBookingHelp": {
+    "name": "Help pages: bookings and bills",
+    "purpose": "Eight help pages about bookings, lifts, prices, GST and joining, as drafts that staff publish.",
+    "category": "future",
+    "place": "Help",
+    "status": "development"
+  }
 }

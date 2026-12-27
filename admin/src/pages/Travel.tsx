@@ -1,6 +1,7 @@
 /* Places and travel (R154). One click per switch: everyone, Glow, Hush. The same switches as the feature registry and the config layers
    (state, city, plan, language, share of people), so nothing is kept twice. GET /admin/travel · PUT /admin/travel/switch, /account ·
    POST /admin/travel/places, /starter · DELETE /admin/travel/places */
+import { Many, Pick as PickRow, PickAll } from './BulkBar';
 import { PersonBox } from './PersonBox';
 import { City3dCard } from './City3d';
 import { useState } from 'react';
@@ -125,8 +126,8 @@ function Notes({ areas }: { areas: string[] }) {
     <textarea className="mt" aria-label="Text" placeholder="Text (optional)" maxLength={500} value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />
     <div className="row mt"><button className="btn sm prism" disabled={busy || f.title.trim().length < 3 || !f.url.startsWith('https://')}
       onClick={() => run(async () => { await api('/admin/travel/notes', { method: 'POST', body: { ...rest, ...(alert ? { hours } : { part }) } }); setF(EMPTY); }, 'Added')}>Add</button></div>
-    <Gate rs={[r]}>{() => <table><tbody>{r.data!.items.map(n => <tr key={n.id}><td><b>{n.title}</b><div className="muted">{n.sort === 'alert' ? `Alert until ${new Date(n.until!).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Link'}, {n.area || 'all of India'}</div></td>
-      <td className="r"><button className="btn sm danger" disabled={busy} onClick={async () => { if (await areYouSure('Remove this from the area guide?')) run(() => api(`/admin/travel/notes?id=${encodeURIComponent(n.id)}`, { method: 'DELETE' }), 'Removed'); }}>Remove</button></td></tr>)}</tbody></table>}</Gate>
+    <Gate rs={[r]}>{() => <Many ids={r.data!.items.map(n => n.id)} name={id => r.data!.items.find(n => n.id === id)?.title ?? id} done={r.reload} acts={[{ key: 'del', name: 'Remove', danger: true, plain: true, each: id => api(`/admin/travel/notes?id=${encodeURIComponent(id)}`, { method: 'DELETE' }) }]}>{pk => <table><tbody>{r.data!.items.map(n => <tr key={n.id}><PickRow p={pk} id={n.id} name={n.title} /><td><b>{n.title}</b><div className="muted">{n.sort === 'alert' ? `Alert until ${new Date(n.until!).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Link'}, {n.area || 'all of India'}</div></td>
+      <td className="r"><button className="btn sm danger" disabled={busy} onClick={async () => { if (await areYouSure('Remove this from the area guide?')) run(() => api(`/admin/travel/notes?id=${encodeURIComponent(n.id)}`, { method: 'DELETE' }), 'Removed'); }}>Remove</button></td></tr>)}</tbody></table>}</Many>}</Gate>
   </Card>;
 }
 
@@ -187,10 +188,10 @@ function Picks({ run, busy, areas }: { run: (f: () => Promise<unknown>, done: st
       <input aria-label="One line about it" placeholder="One line about it (optional)" value={f.line} maxLength={120} onChange={e => setF({ ...f, line: e.target.value })} />
       <button className="btn sm" disabled={busy || f.name.trim().length < 2 || !areas.length} onClick={add}>Pin</button>
     </div>
-    {d.data.picks.length ? <table><thead><tr><th>Place</th><th>City</th><th>Line</th><th></th></tr></thead><tbody>
-      {d.data.picks.map(p => <tr key={p.id}><td><b>{p.gone ? 'No longer in the file' : p.name}</b></td><td>{p.area}</td><td>{p.line}</td>
+    {d.data.picks.length ? <Many ids={d.data.picks.map(p => p.id)} name={id => { const p = d.data!.picks.find(x => x.id === id); return p ? `${p.name}, ${p.area}` : id; }} done={d.reload} acts={[{ key: 'del', name: 'Remove', danger: true, plain: true, note: 'To bring one back, pin it again.', each: id => api(`/admin/travel/picks?id=${encodeURIComponent(id)}`, { method: 'DELETE' }) }]}>{pk => <table><thead><tr><PickAll p={pk} /><th>Place</th><th>City</th><th>Line</th><th></th></tr></thead><tbody>
+      {d.data!.picks.map(p => <tr key={p.id}><PickRow p={pk} id={p.id} name={p.name} /><td><b>{p.gone ? 'No longer in the file' : p.name}</b></td><td>{p.area}</td><td>{p.line}</td>
         <td><button className="btn sm ghost" disabled={busy} onClick={async () => { await run(() => api(`/admin/travel/picks?id=${encodeURIComponent(p.id)}`, { method: 'DELETE' }), 'Removed'); d.reload(); }}>Remove</button></td></tr>)}
-    </tbody></table> : null}
+    </tbody></table>}</Many> : null}
   </Card>;
 }
 

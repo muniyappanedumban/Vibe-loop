@@ -7,6 +7,7 @@
   buyer      GET /shop/banners, GET and PUT /shop/banners/me
   store      /shop/stores/{sid}/banners…
 Switches: `shop`, the place's own, and shopFeatured for everything a store pays for. Full screen: LoopVib only, once a day. Driver's home: LoopVib only, never while a job runs.
+27 Dec: a store's page, Go and the store owner's desk are LoopVib only too; Go and the driver's home show nothing while a lift or a parcel is asked for or runs.
 Nothing here is ever given for an order, a map, a safety page or a payment: those pages don't ask, and there is no place for them in PAGES.
 Prices are vibeloop5's (shop_banner_money). Without one: "No price yet", and nobody can book."""
 import datetime as dt, hashlib, json, re
@@ -26,15 +27,17 @@ from .security import audit, current_user
 router = APIRouter(tags=["shop"]); B = S.ShopBanner
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = 86_400_000; MINE = "shopbanners"
 # page -> the promotion surface it uses. A page that isn't here can't have a banner.
-PAGES = {"home": "shophome", "kind": "shopkind", "search": "shopsearch", "list": "shoplist", "open": "shopopen", "foot": "shopfoot", "side": "shopside", "driver": "driverhome", "hood": "shophood"}
-PAGE_NAMES = {"home": "Shop home", "kind": "Each kind", "search": "Search", "list": "Lists", "open": "Shop opens", "foot": "App and web", "side": "Web", "driver": "Driver", "hood": "Hoods"}
+PAGES = {"home": "shophome", "kind": "shopkind", "search": "shopsearch", "list": "shoplist", "open": "shopopen", "foot": "shopfoot", "side": "shopside", "driver": "driverhome", "hood": "shophood", "store": "shopstore", "book": "shopbook", "lift": "lifthome", "desk": "storedesk"}
+PAGE_NAMES = {"home": "Shop home", "kind": "Each kind", "search": "Search", "list": "Lists", "open": "Shop opens", "foot": "App and web", "side": "Web", "driver": "Driver", "hood": "Hoods", "store": "A store's page", "book": "Book a visit", "lift": "Go (lifts)", "desk": "Store owner's desk"}
 SIZES = {"wide": "Wide", "line": "Line", "card": "Card", "slim": "Slim", "tall": "Tall", "full": "Full"}
-OWN_PAGES = ("open", "driver")      # never for sale, whatever is set
+OWN_PAGES = ("open", "driver", "store", "lift", "desk")      # never for sale, whatever is set
 _S = lambda name, page, size, most, per_day, who, **k: {"name": name, "page": page, "size": size, "most": most, "perDay": per_day, "who": who, "pos": 0, "on": False, **k}      # noqa: E731
 START = {"home_top": _S("Top, swipes", "home", "wide", 4, 3, ["store", "brand"]), "kind_top": _S("Top of a kind", "kind", "wide", 1, 3, ["store", "brand"]), "search_words": _S("Search words", "search", "line", 1, 20, ["store"]),
          "between": _S("Between products", "list", "card", 1, 5, ["store"], every=8), "open_full": _S("Full screen", "open", "full", 1, 1, []), "foot": _S("Footer", "foot", "slim", 1, 20, []),
          "side": _S("Side of the page", "side", "tall", 2, 3, ["brand"]), "driver_home": _S("Driver home", "driver", "wide", 3, 2, []),
-         "hood_board": _S("Between posts of a Hood", "hood", "card", 1, 2, ["store"], every=8)}      # open Hoods only, and their admins can refuse (shop_hoods)
+         "hood_board": _S("Between posts of a Hood", "hood", "card", 1, 2, ["store"], every=8),
+         "store_page": _S("A store's page", "store", "slim", 1, 3, []), "book_top": _S("Before a visit is booked", "book", "wide", 1, 3, ["store"]),      # 27 Dec: never one store's banner on the page of another
+         "lift_home": _S("Go, before a lift is asked", "lift", "wide", 1, 2, []), "store_desk": _S("Store owner's desk", "desk", "slim", 1, 2, [])}      # open Hoods only, and their admins can refuse (shop_hoods)
 TAKES = ("waiting", "approved"); UNITS = {"day": 60, "week": 12, "month": 12, "own": 366, "pack": 366}; AHEAD = 366      # how many of each; how many days ahead
 
 
@@ -408,13 +411,14 @@ def _kinds(db: Session, kind: str) -> set[str]:
     k = db.get(S.ShopKind, kind); return {kind, *([k.parent_id] if k and k.parent_id else [])}
 
 @router.get("/shop/banners")
-def shown(page: Literal["home", "kind", "search", "list", "open", "foot", "side", "driver", "hood"], kind: str = Query("", max_length=40), q: str = Query("", max_length=80), state: str = Query("", pattern=r"^([A-Za-z]{2})?$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
+def shown(page: Literal["home", "kind", "search", "list", "open", "foot", "side", "driver", "hood", "store", "book", "lift", "desk"], kind: str = Query("", max_length=40), q: str = Query("", max_length=80), state: str = Query("", pattern=r"^([A-Za-z]{2})?$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
           platform: str = Query("", pattern="^(android|ios|web)?$"), device: str = Query("", pattern="^(phone|tablet|desktop)?$"), deviceId: str = Query("", max_length=64), hood: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The places of one page with their banners, never more than a place holds. Nothing to show: an empty list, and the page draws nothing."""
     from .models_shop_drivers import LIVE, ShopJob
     from .shop_base import where_pin
     none = {"places": []}; sf = PAGES[page]; all_slots = slots(db); here = {k: s for k, s in all_slots.items() if s["page"] == page and s["on"] is True}
-    if not here or not SA.on(db, u, "shopDrivers" if page == "driver" else "shop"): return none
+    if not here or not any(SA.on(db, u, k) for k in {"driver": ("shopDrivers", "lift"), "lift": ("lift",)}.get(page, ("shop",))): return none
+    if page in ("driver", "lift") and _lift_runs(db, u, page): return none      # never while a lift or a parcel is asked for or runs
     if page == "hood":
         from .shop_hoods import paid_here
         if not paid_here(db, u, hood, min(s.get("every") or 8 for s in here.values())): return none
@@ -445,6 +449,10 @@ def shown(page: Literal["home", "kind", "search", "list", "open", "foot", "side"
             items.append({**P.item_json(db, p, brands[p.brand_id], u), "tone": st.get("tone") or "a", "moving": bool(st.get("moving")) and c["moving"], "plays": c["video"], "sponsored": p.klass not in P.OWN_CLASSES, "why": why})
         if items: out.append({"id": k, "pos": s["pos"], "size": s["size"], "every": s.get("every"), "items": items})
     db.commit(); return {"places": out}
+
+def _lift_runs(db: Session, u: M.User, page: str) -> bool:
+    from .models_lift import OVER, LiftOrder as L
+    return db.scalar(select(L.id).where(L.driver_id == u.id if page == "driver" else L.person_id == u.id, L.state.not_in(OVER)).limit(1)) is not None
 
 def _open_stores(db: Session, u: M.User, ids: set) -> dict[str, S.ShopStore]:
     from .shop_base import seller_gone

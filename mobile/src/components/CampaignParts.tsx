@@ -13,6 +13,7 @@ import { paiseOf, rupees } from '../lib/earnTools';
 import { findQuery, joinPage, offerSlip, type Offer } from '../lib/deals';
 import type { Brief, Deal } from '../screens/Marketplace';
 import { date, dateTime } from '../lib/locale';
+import { RateRing } from './RateRing';
 
 type Say = (m: string, k?: 'err') => void; type Run = (go: () => Promise<any>, said?: string) => Promise<void>; type Side = 'creator' | 'business';
 type Word = { key: string; label: string }; type Words = { budgets: Word[]; langs: Word[] };
@@ -102,7 +103,7 @@ export function DealParts({ x, side, title, busy, run, say }: { x: Deal; side: S
     if (bad) return say(bad === 'amount' ? $t('app.campaign.bad_amount', 'Write the amount in rupees, like 2500') : bad === 'what' ? $t('app.campaign.bad_what', 'Say what will be made') : $t('app.screens.Marketplace.write_the_last_day_like_24_12_2026', 'Write the last day like 24-12-2026'), 'err');
     post('/offers', { amount: p, what: what.trim(), until: t }, $t('app.campaign.offer_sent', 'Offer sent')); };
   const agree = async () => { if (!o) return; if (await confirm({ title: $t('app.campaign.agree_q', 'Agree to this offer?'), message: `${title}\n${rupees(o.amount)} · ${o.what} · ${$t('app.campaign.until', 'until {d}').replace('{d}', day(o.until))}`, ok: $t('app.campaign.agree', 'Agree'), cancel: $t('app.screens.Marketplace.back', 'Back') })) post('/agree', { offer: o.n }, $t('app.campaign.agreed', 'Agreed')); };
-  const starRow = <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[1, 2, 3, 4, 5].map(i => <Pressable key={i} onPress={() => setStars(i)} accessibilityRole="button" accessibilityState={{ selected: stars === i }} accessibilityLabel={$t('app.shop.n_stars', '{n} stars').replace('{n}', String(i))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}><SkyStars n={i <= stars ? 1 : 0} of={1} size={28} /></Text></Pressable>)}</View>;
+  const starRow = <RateRing value={stars} onPick={setStars}><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{[1, 2, 3, 4, 5].map(i => <Pressable key={i} onPress={() => setStars(i)} accessibilityRole="button" accessibilityState={{ selected: stars === i }} accessibilityLabel={$t('app.shop.n_stars', '{n} stars').replace('{n}', String(i))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}><SkyStars n={i <= stars ? 1 : 0} of={1} size={28} /></Text></Pressable>)}</View></RateRing>;
   return <View style={gap}>
     {can('answer') ? <View style={line}><Btn small title={$t('app.campaign.yes', 'Yes, tell me more')} disabled={busy} onPress={() => post('/answer', { yes: true }, $t('app.campaign.said_yes', 'They know that you are interested'))} /><Btn small kind="ghost" title={$t('app.campaign.no', 'No, thank you')} disabled={busy} onPress={() => post('/answer', { yes: false }, $t('app.campaign.said_no', 'Answer sent'))} /></View> : null}
     {o && !a ? <View><Text style={T.body}>{said(o.by, side)} {rupees(o.amount)} · {o.what}</Text><Text style={T.small}>{$t('app.campaign.until', 'until {d}').replace('{d}', day(o.until))}</Text></View> : null}

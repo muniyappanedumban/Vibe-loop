@@ -1,6 +1,6 @@
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
 import { nextStep } from '../../lib/nextStep';
 import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
@@ -11,7 +11,7 @@ import { CollapsibleSection } from '../../components/Collapsible';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { C, S, T } from '../../theme/tokens';
+import { C, S, T, vfs } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
@@ -103,7 +103,9 @@ export function RemixRelays({ navigation }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+const LINES = ['#2A66FA', '#FFB21E', '#FF6A4D', '#6A4DFF'];      // the colour at the side of a line; it carries no meaning
 export function RemixRelayChain({ route, navigation }: any) {
+  const loop = useSwitch('loopLook');
   const id = route?.params?.id as string | undefined;
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Relay>(id ? `/addons/b10/relays/${id}` : null); const { busy, run } = useAct(show, reload);
   const [line, setLine] = useState('');
@@ -116,7 +118,9 @@ export function RemixRelayChain({ route, navigation }: any) {
         <View style={{ marginTop: 8 }}><Tag label={d.status === 'open' ? 'OPEN' : 'CLOSED'} color={d.status === 'open' ? C.money : C.inkSoft} /></View>
       </Card>
       <CollapsibleSection screen="RemixRelayChain" id="the-chain" index={0} title={$t("app.screens.extras.B10.the_chain", "The chain")}><Card>
-        {(d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} right={<ReportFlag id={`relayline:${l.id}`} mine={l.mine} />} />)}
+        {loop ? (d.links ?? []).map(l => <View key={l.id} style={{ flexDirection: 'row', gap: 12, marginBottom: 14 }}><View style={{ width: 6, borderRadius: 3, backgroundColor: LINES[l.position % LINES.length] }} />
+          <View style={{ flex: 1 }}><Text style={{ color: C.inkSoft, fontSize: vfs(13) }}>{`${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`}</Text><Text style={{ color: C.ink, fontSize: vfs(19), fontWeight: '600' }}>{l.line}</Text></View><ReportFlag id={`relayline:${l.id}`} mine={l.mine} /></View>)
+        : (d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} right={<ReportFlag id={`relayline:${l.id}`} mine={l.mine} />} />)}
       </Card></CollapsibleSection>
       {d.canAdd ? <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B10.continue_from_the_last_line", "Continue from the last line")} value={line} onChangeText={setLine} maxLength={200} multiline placeholder={$t("app.screens.extras.B10.and_then", "And then…")} />

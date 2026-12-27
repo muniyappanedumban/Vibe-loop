@@ -51,6 +51,7 @@ import React, { useEffect, useState } from 'react';
 import { GrievanceOfficerCard } from './Dpdp';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking, Image, ScrollView } from 'react-native';
+import { HubTiles } from '../components/HubTiles';
 import { C, S, T } from '../theme/tokens';
 import { HowItWorks, TOUR_MODULES } from '../components/Tour';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, Avatar, useToast, Section, NotReady, IconBtn, LoadState } from '../components/UI';
@@ -170,6 +171,7 @@ export function PageView({ navigation, route }: any) {
       {p.items && p.slug === 'hit-us-up' ? p.items.map((c: any, i: number) => <Row key={i} icon={c.type === 'email' ? 'send' : c.type === 'phone' ? 'chat' : 'link'} title={c.label} sub={c.value} onPress={() => Linking.openURL(c.type === 'email' ? `mailto:${c.value}` : c.type === 'phone' ? `tel:${c.value}` : c.value)} />) : null}
       {p.slug === 'sos-lane' ? <SosLines /> : null}
       {p.slug === 'hit-us-up' || p.slug === 'sos-lane' ? <Btn icon="flag" title={$t("app.screens.Hub.open_a_speak_up_ticket", "Open a Speak Up ticket")} style={{ marginTop: 12 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}
+      {p.slug === 'help-hub' ? <NotHappy navigation={navigation} /> : null}
       {p.slug === 'help-hub' ? <GrievanceOfficerCard /> : null}
       {p.slug === 'help-hub' ? <MadeBy style={{ marginTop: 16 }} /> : null}
     </Screen>{rp.bar}</View>
@@ -190,6 +192,14 @@ export function Blog({ navigation, route }: any) {
 }
 
 const CATS: [string, string][] = [['child_safety', 'Child safety'], ['harassment', 'Harassment'], ['violation', 'Rule violation'], ['scam', 'Scam / fraud'], ['impersonation', 'Impersonation'], ['collab_dispute', 'Collab dispute'], ['complaint', 'Complaint'], ['self_harm', 'Someone may be at risk'], ['intimate_imagery', 'Private or morphed images of me'], ['grievance', 'Grievance (to the Grievance Officer)'], ['other', 'Other']];
+/** Two steps when an answer did not help (the new look only): the same ticket again, then the Grievance Officer, whose times stand on the card below. */
+function NotHappy({ navigation }: any) {
+  if (!useSwitch('loopLook')) return null;
+  return <Section title={$t("app.screens.Hub.not_happy", "Not happy with an answer?")}><Card>
+    <Row icon="clock" title={$t("app.screens.Hub.first_same_ticket", "First: open your ticket again")} sub={$t("app.screens.Hub.first_same_ticket_sub", "Reopen it, or ask for a senior person after 48 hours")} onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} />
+    <Row icon="flag" title={$t("app.screens.Hub.then_grievance", "Then: the Grievance Officer")} sub={$t("app.screens.Hub.then_grievance_sub", "When the first step did not help")} onPress={() => navigation.navigate('SpeakUp', { category: 'grievance' })} />
+  </Card></Section>;
+}
 export function SpeakUp({ route, navigation }: any) {
   const sky = useSkyline('glow');      // R190 Skyline: category pills; null (switch OFF) = today's chips
   const deepfakeOn = useConfig(c => (c.cfg.features as any).reportDeepfake === true);   // L1484 (OFF)
@@ -231,6 +241,7 @@ export function SpeakUp({ route, navigation }: any) {
 
 /** Public creator profile — the missing "other people's profile" screen. Vouches, Props, Stash, follow, message. */
 import { LocalHeroButton } from './GlowNearby';
+import { RateRing } from '../components/RateRing';
 export function CreatorProfile(props: any) {
   const gone = useSocial(s => s.blocked.includes(props.route?.params?.id));
   // your own link, or your own name in a list: your own page, never one with Follow and Message to yourself
@@ -354,7 +365,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches" index={1} title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}><SkyStars n={x.rating} /> · {(x.author ?? x.by)?.handle ?? ''}</Text><Text style={{ marginTop: 4, color: C.ink }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>{sayWith($t('app.screens.Hub.vouch_for', "VOUCH FOR {x}"), c.name.split(' ')[0].toUpperCase())}</Text>
-          <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: vfs(26), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View>
+          <RateRing value={rating} onPick={setRating}><View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: vfs(26), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View></RateRing>
           <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Hub.what_was_it_like_to_collab_follow_them", "What was it like to collab / follow them?")} maxLength={500} multiline />
           <Btn small title={$t("app.screens.Hub.post_vouch", "Post vouch")} onPress={() => call('POST', '/vouches', { userId: id, rating, text: txt.trim(), context: 'collab' }).then(() => { setTxt(''); show('Vouch posted'); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Hub.only_people_who_ve_actually_interacted_w", "Only people who've actually interacted with them can vouch.")}</Text></Card> : null}
@@ -396,7 +407,7 @@ export function ProductView({ navigation, route }: any) {
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}${skyP ? ' stars' : '★'}` : ''}`}>
         {revErr ? <LoadState err={revErr} onRetry={load} /> : null}
         {r.items.map((x: any) => <Card key={x.id} style={skyP ? { marginBottom: 0, backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: skyP.c.line, borderRadius: 0, paddingHorizontal: 0 } : { marginBottom: 8 }}>{skyP ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} accessibilityLabel={`${x.rating} / 5`}>{[1, 2, 3, 4, 5].map(n => <Icon key={n} name="star" size={14} color={n <= x.rating ? skyP.c.accent : skyP.c.line} />)}<Text style={{ fontWeight: '700', color: skyP.c.ink, marginLeft: 4 }}>{x.verifiedPurchase ? '· Verified buyer' : ''}</Text></View> : <Text style={{ fontWeight: '700', color: C.ink }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text>}<Text style={{ marginTop: 4, color: C.ink }}>{x.text}</Text></Card>)}
-        <Card><View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={n} accessibilityRole="button" accessibilityLabel={`${n} / 5`} accessibilityState={{ selected: n <= rating }} onPress={() => setRating(n)}><Text style={{ fontSize: vfs(24), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View>
+        <Card><RateRing value={rating} onPick={setRating}><View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={n} accessibilityRole="button" accessibilityLabel={`${n} / 5`} accessibilityState={{ selected: n <= rating }} onPress={() => setRating(n)}><Text style={{ fontSize: vfs(24), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View></RateRing>
           <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Hub.honest_thoughts_after_using_it", "Honest thoughts after using it")} maxLength={500} multiline />
           <Btn small title={$t("app.screens.Hub.post_review", "Post review")} onPress={() => call('POST', `/store/products/${id}/reviews`, { rating, text: txt.trim() }).then(() => { setTxt(''); show('Review posted'); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Hub.only_verified_buyers_can_post_real_talk", "Only verified buyers can post Real Talk.")}</Text></Card>
@@ -436,7 +447,7 @@ function SupportContacts({ module }: { module: 'glow' | 'hush' }) {
 }
 
 function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; navigation: any }) {
-  const moHelp = useMotion('both.help_search_help');
+  const moHelp = useMotion('both.help_search_help'); const loop = useSwitch('loopLook');      // the new look: four tiles first (package, care.tsx)
   const [home, setHome] = useState<{ welcome?: string; categories: { id: string; name: string; articles: HelpItem[] }[]; popular: HelpItem[] } | null>(null);
   const botOn = useConfig(x => chatbotOn(x.cfg.features));   // R44 #10 (OFF)
   const rajiA = useSwitch('raji01'), rajiB = useSwitch('rji'); const rajiOn = rajiA && rajiB;      // RAJI 1.0: Ask RAJI from Help (owner 15 Dec), only while RAJI is on
@@ -455,15 +466,19 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
       <QuietHead who="help" line={$t("app.engines.QuietLook.wrong", "What went wrong?")} small={$t("app.engines.QuietLook.wrong_small", "Say it in your own words, or write to a person.")} />
       {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
       <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.Hub.search_help_short", "Search help")} />
-      {rajiOn ? <Btn small icon="spark" title={$t("app.screens.Hub.ask_raji", "Ask RAJI")} onPress={() => navigation.navigate('RajiAsk', q.trim().length >= 2 ? { text: q.trim() } : undefined)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
+      {rajiOn && !loop ? <Btn small icon="spark" title={$t("app.screens.Hub.ask_raji", "Ask RAJI")} onPress={() => navigation.navigate('RajiAsk', q.trim().length >= 2 ? { text: q.trim() } : undefined)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
       {failed ? <LoadState err={$t('app.screens.Hub.search_failed', 'Search did not work. Check your internet and try again.')} onRetry={() => setTries(n => n + 1)} /> : null}
       {q.trim().length >= 2 && !res && !failed ? <Fx on={moHelp} kind="nudge" style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={{ color: C.inkSoft, fontWeight: '900', letterSpacing: 2 }} accessibilityLabel={$t("app.screens.Hub.searching", "Searching")}>•••</Text></Fx> : null}
       {res ? <Card style={{ marginBottom: 12 }}>{res.items.length ? res.items.map(i => <Row key={i.slug} icon="book" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)
         : <Text style={T.small}>{$t("app.screens.Hub.no_articles_matched", "No articles matched.")}</Text>}
         {res.contactSupport ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.Hub.contact_support", "Contact support")} onPress={() => navigation.navigate('ContactSupport', { module, ...(q.trim().length >= 4 ? { subject: q.trim().slice(0, 120) } : {}) })} style={{ marginTop: 8 }} /> : null}</Card> : null}
+      {loop ? <View style={{ marginBottom: S.md }}><HubTiles doors={[...(rajiOn ? [{ key: 'raji', icon: 'spark' as const, title: $t("app.screens.Hub.ask_raji", "Ask RAJI"), open: () => navigation.navigate('RajiAsk', q.trim().length >= 2 ? { text: q.trim() } : undefined) }] : []),
+        { key: 'write', icon: 'chat' as const, title: $t("app.screens.Hub.contact_support", "Contact support"), sub: $t("app.screens.Hub.a_person_reads_it", "A person reads it"), open: () => navigation.navigate('ContactSupport', { module }) },
+        { key: 'safe', icon: 'shield' as const, title: $t("app.screens.SafetyCentre.safety_centre", "Safety centre"), sub: $t("app.screens.SafetyCentre.tools_to_stay_in_control_of_who_reaches_", "Tools to stay in control of who reaches you"), open: () => navigation.navigate('SafetyCentre') },
+        { key: 'up', icon: 'bolt' as const, title: $t("app.screens.Hub.service_status", "Service status"), sub: $t("app.screens.Hub.is_something_down_right_now_check_here_f", "Is something down right now? Check here first"), open: () => navigation.navigate('ServiceStatus') }]}><></></HubTiles></View> : null}
       <AvailabilityBadge />
       {botOn ? <Btn icon="chat" kind="ghost" title={$t("app.screens.Hub.ask_saathi_automated_helper", "Ask Saathi (automated helper)")} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Saathi', { module })} /> : null}
-      <Btn icon="chat" title={$t("app.screens.Hub.contact_support", "Contact support")} style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
+      {loop ? null : <Btn icon="chat" title={$t("app.screens.Hub.contact_support", "Contact support")} style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />}
       <SupportContacts module={module} />
       {home.popular?.length ? <CollapsibleSection screen="AvailabilityBadge" id="popular" index={1} title={$t("app.screens.Hub.popular", "Popular")}><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></CollapsibleSection> : null}
       {home.categories?.length ? <CollapsibleSection screen="AvailabilityBadge" id="topics" index={2} title={$t("app.screens.Hub.topics", "Topics")}><Card>{home.categories.map(c => <View key={c.id}>

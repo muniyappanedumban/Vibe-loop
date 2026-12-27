@@ -1,5 +1,6 @@
 /* C/77 The words of the notices people get about plans, payouts and ads. A value in {braces} is filled in when the notice is sent; the server refuses a text
    that loses one. Account notices can also go to the phone and by e-mail (backend/app/account_notices.py). */
+import { Many, Pick, PickAll } from './BulkBar';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -18,8 +19,8 @@ export function NoticeWords() {
   return <><Card title="Notice wording">
     <p className="muted small">These notices appear in the app. Words in {'{braces}'} are filled in when a notice is sent, so keep them in the text.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    <table className="tbl"><thead><tr><th>Sent when</th><th>Notice</th><th /></tr></thead><tbody>
-      {rows.map(r => <tr key={r.key}><td>{r.when} {r.changed ? <Pill tone="violet">changed</Pill> : null}</td>
+    <Many ids={rows.map(r => r.key)} name={k => rows.find(r => r.key === k)?.when ?? k} done={() => void load()} acts={[{ key: 'orig', name: 'Use the original', note: 'Your own wording of these is taken away.', no: k => rows.find(r => r.key === k)?.changed ? null : 'It is the original', each: (k, why) => api(`${PATH}/${k}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }) }]}>{pk => <table className="tbl"><thead><tr><PickAll p={pk} /><th>Sent when</th><th>Notice</th><th /></tr></thead><tbody>
+      {rows.map(r => <tr key={r.key}><Pick p={pk} id={r.key} name={r.when} /><td>{r.when} {r.changed ? <Pill tone="violet">changed</Pill> : null}</td>
         <td>{open === r.key ? <div style={{ display: 'grid', gap: 8 }}>
           <label className="small">Title <input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} /></label>
           <label className="small">Text <textarea value={body} maxLength={400} rows={3} onChange={e => setBody(e.target.value)} /></label>
@@ -30,7 +31,7 @@ export function NoticeWords() {
             <button className="btn sm ghost" disabled={busy} onClick={() => setOpen(null)}>Cancel</button></span>
         </div> : <><b>{r.title}</b><br /><span className="small">{r.body}</span></>}</td>
         <td>{open === r.key ? null : <button className="btn sm" disabled={busy} onClick={() => edit(r)} aria-label={`Edit: ${r.when}`}>Edit</button>}</td></tr>)}
-    </tbody></table>
+    </tbody></table>}</Many>
   </Card><NoticeWays /></>;
 }
 

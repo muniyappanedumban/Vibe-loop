@@ -1,7 +1,9 @@
 /* User App Settings + All switches. Uses the shared layer editor from App.tsx (via KIT) so every save goes through
    PUT /admin/config/{layer}: server-validated, bumps the config version and writes the audit log. */
+import { alone, flipAll, flipOne } from '../bulkPick';
+import { PermCtx } from '../permCtx';
 import { LaunchSign, useLaunchSigns } from './LaunchSign';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { codeWord } from '../plainWords';
 import type { ReactNode } from 'react';
 import { KIT } from '../App';
@@ -121,6 +123,7 @@ export function AllSwitchesPage() {
   const fc = useApi<{ items: About[] }>('/admin/features/center');      // plain names and what people notice; the list still works without it
   const [q, setQ] = useState('');
   const [mod, setMod] = useState<'all' | 'games' | Mod>('all'); const [view, setView] = useState<'list' | 'matrix'>('list'); const [onlyDiff, setOnlyDiff] = useState(false); const [most, setMost] = useState({ of: '', n: PAGE }); const { signs } = useLaunchSigns();
+  const canPick = useContext(PermCtx)?.tools?.bulk === true; const [pick, setPick] = useState<string[]>([]);
   const [hist, setHist] = useState<{ path: string; name: string } | null>(null);      // UX 46: one switch's history, in a window
   return <>{hist ? <Dialog backClassName="drawer-wrap" className="drawer" label={`History: ${hist.name}`} onClose={() => setHist(null)}>
     <header className="drawer-h"><b>History · {hist.name}</b><button className="iconbtn sm" aria-label="Close" onClick={() => setHist(null)}><Icon name="x" size={14} /></button></header>
@@ -139,8 +142,9 @@ export function AllSwitchesPage() {
     const list = `${mod}|${t}|${view}|${onlyDiff}`, limit = most.of === list ? most.n : PAGE; const seen = rows.slice(0, limit);
     const moreBtn = (all: number) => all > limit ? <button className="btn sm ghost mt" onClick={() => setMost({ of: list, n: limit + PAGE })}>Show {Math.min(PAGE, all - limit)} more ({all - limit} left)</button> : null;
     const isOn = (r: Row) => r.sec === 'features' ? featureOn(e.eff.features?.[r.k], r.k, reg.data) : e.eff[r.sec]?.[r.k] !== false;   // unset feature = registry default (OFF), never shown ON
-    const bulk = (on: boolean) => e.upd(d => { for (const r of seen) d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: on }; });
-    const clear = () => e.upd(d => { for (const r of seen) if (d[r.sec]) { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; } });
+    const free = (r: Row) => r.sec !== 'features' || !alone(r.k, reg.data), id = (r: Row) => `${r.sec}.${r.k}`; const picked = seen.filter(r => pick.includes(id(r)) && free(r)), these = picked.length ? picked : seen.filter(free), what = picked.length ? `the ${picked.length} chosen` : 'all shown';      // money, payouts, protection and Walk me home are switched one by one
+    const bulk = (on: boolean) => e.upd(d => { for (const r of these) d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: on }; });
+    const clear = () => e.upd(d => { for (const r of these) if (d[r.sec]) { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; } });
     const off = rows.filter(r => !isOn(r)).length;
     const needs = (k: string) => offNeeds(k, reg.data ?? [], x => featureOn(e.eff.features?.[x], x, reg.data));      // turned on together with it
     const nameOf = (k: string) => switchWords(k, about[k], FEATURE_DESC[k]).name;
@@ -173,12 +177,14 @@ export function AllSwitchesPage() {
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
         {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t change switches. Pick everyone, a zone or a plan above.</span></div>}
         <div className="row" style={{ marginBottom: 10 }}>
-          <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={() => bulk(true)}>Turn all shown on</button>
-          <button className="btn sm danger" disabled={e.isLang || !rows.length} onClick={() => bulk(false)}>Turn all shown off</button>
-          <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={clear}>Put all shown back to normal</button></div>
+          <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={() => bulk(true)}>Turn {what} on</button>
+          <button className="btn sm danger" disabled={e.isLang || !rows.length} onClick={() => bulk(false)}>Turn {what} off</button>
+          <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={clear}>Put {what} back to normal</button>
+          {canPick ? <button className="btn sm ghost" disabled={e.isLang} onClick={() => setPick(flipAll(picked.map(id), seen.filter(free).map(id)))}>{picked.length ? 'Choose none' : 'Choose all shown'}</button> : null}
+          {seen.some(r => !free(r)) ? <span className="small muted">Money, payouts, what protects people and Walk me home are left out: switch those one by one.</span> : null}</div>
         {seen.map(r => { const on = isOn(r); const set = e.draft[r.sec] && r.k in e.draft[r.sec];
           return <div key={r.sec + r.k} className="frow" data-switch={`${r.sec}.${r.k}`}>
-            <div className="grow"><b title={`${r.sec}.${r.k}`}>{words(r).name}</b>{words(r).notice ? <small>{words(r).notice}</small> : null}</div>
+            {canPick && free(r) ? <input type="checkbox" aria-label={`Choose ${words(r).name}`} checked={pick.includes(id(r))} disabled={e.isLang} onChange={() => setPick(flipOne(pick, id(r)))} /> : null}<div className="grow"><b title={`${r.sec}.${r.k}`}>{words(r).name}</b>{words(r).notice ? <small>{words(r).notice}</small> : null}</div>
             {r.sec === 'features' ? <LaunchSign row={signs[r.k]} /> : null}
             <Pill tone={r.mod === 'hush' ? 'mint' : r.mod === 'glow' ? 'violet' : 'gray'}>{r.mod}</Pill>
             {set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>}

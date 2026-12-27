@@ -1,5 +1,6 @@
 /* Zones: which states, districts and PIN codes each one covers, on a simple map, with what overlaps. Earlier lists can be put back.
    GET/PUT /admin/zones, GET /admin/zones/history. Settings per zone stay in their own layer. */
+import { Many, PickBox } from './BulkBar';
 import { ReviewSave } from './ReviewSave';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
@@ -38,8 +39,10 @@ export function Zones() {
     <Card title="Zones" extra={<Pill tone={dirty ? 'amber' : 'gray'}>{dirty ? 'Unsaved' : 'Saved successfully.'}</Pill>}>
       <p className="muted small">A PIN code decides first, then the district, the state and the country. If two zones cover the same place, the higher one wins.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
-      {zs.map(([k, z], i) => <div key={k} className="zrow">
-        <div className="row"><code className="zk">{k}</code><input aria-label={`${k} name`} value={z.name ?? ''} onChange={e => set(i, { name: e.target.value })} />
+      <Many ids={zs.map(x => x[0])} name={k => zs.find(x => x[0] === k)?.[1].name || k} done={() => undefined} acts={[
+        ...LEVELS.map(l => ({ key: l, name: `Level: ${l.replace('_', ' ')}`, plain: true, note: 'Nothing is live before you press Save zones.', no: (k: string) => (zs.find(x => x[0] === k)?.[1].level ?? 'region') === l ? 'Already so' : null, many: async (ids: string[]) => { setZs(zs.map(x => (ids.includes(x[0]) ? [x[0], { ...x[1], level: l }] : x))); return { done: ids }; } })),
+        { key: 'out', name: 'Remove', danger: true, plain: true, note: 'Nothing is live before you press Save zones. Discard, or an earlier version, brings them back.', many: async ids => { setZs(zs.filter(x => !ids.includes(x[0]))); return { done: ids }; } }]}>{pk => zs.map(([k, z], i) => <div key={k} className="zrow">
+        <div className="row">{pk.on ? <PickBox p={pk} id={k} name={k} /> : null}<code className="zk">{k}</code><input aria-label={`${k} name`} value={z.name ?? ''} onChange={e => set(i, { name: e.target.value })} />
           <select aria-label={`${k} level`} value={z.level ?? 'region'} onChange={e => set(i, { level: e.target.value })}>{LEVELS.map(l => <option key={l} value={l}>{l.replace('_', ' ')}</option>)}</select>
           <select aria-label={`${k} is part of`} value={z.parent ?? ''} onChange={e => set(i, { parent: e.target.value || undefined })}><option value="">Part of nothing</option>{zs.filter(x => x[0] !== k).map(x => <option key={x[0]} value={x[0]}>Part of {x[0]}</option>)}</select>
           <button className="btn sm ghost" disabled={!i} aria-label={`Move ${k} up`} onClick={() => up(i)}>Up</button>
@@ -47,7 +50,7 @@ export function Zones() {
           <button className="btn sm danger" aria-label={`Remove ${k}`} onClick={() => setZs(zs.filter((_, j) => j !== i))}>Remove</button></div>
         {(['states', 'districts', 'pins'] as const).map(f => <label key={f} className="small">{{ states: 'States (short codes, for example TN)', districts: 'Districts (for example TN:salem)', pins: 'PIN codes' }[f]}
           <input key={JSON.stringify(z[f] ?? [])} defaultValue={(z[f] ?? []).join(', ')} onBlur={e => { const v = list(e.target.value); const n = f === 'states' ? v.map(x => x.toUpperCase()) : v; if (n.join() !== (z[f] ?? []).join()) set(i, { [f]: n }); }} /></label>)}
-      </div>)}
+      </div>)}</Many>
       <form className="row mt" onSubmit={e => { e.preventDefault(); const k = nk.trim().toUpperCase(); if (/^[A-Z0-9_-]{1,30}$/.test(k) && !zs.some(x => x[0] === k)) { setZs([[k, { name: k, countries: [] }], ...zs]); setNk(''); } else setMsg('A new zone needs its own short name: letters, digits, - or _'); }}>
         <input aria-label="New zone" placeholder="NEW-ZONE" value={nk} onChange={e => setNk(e.target.value)} maxLength={30} /><button className="btn sm ghost" disabled={!nk.trim()}>Add zone</button></form>
       <ReviewSave was={forReview(JSON.parse(saved))} now={forReview(zs)} dirty={dirty} busy={busy} msg="Every save is kept in the history." onDiscard={() => setZs(JSON.parse(saved))} onSave={save} label="Save zones" />

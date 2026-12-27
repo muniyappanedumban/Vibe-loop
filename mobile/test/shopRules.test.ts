@@ -37,3 +37,6 @@ test('the cancel words say each shop\'s own rule', () => {
   const t = (_: string, d: string) => d, a = { name: 'A', after: false }, b = { name: 'B', after: true };
   assert.match(cancelWords([a], t), /until the shop accepts/); assert.match(cancelWords([b], t), /until the order is packed/); assert.match(cancelWords([a, b], t), /At B you can cancel until it is packed/);
 });
+test('finding food: only what was chosen is asked, and it counts as a filter', async () => { const { nearQuery, ANY_FOOD } = await import('../src/shop/rules');
+  assert.equal(nearQuery(null), ''); assert.equal(nearQuery({ ...ANY_FOOD, food: false }), ''); assert.equal(nearQuery({ food: true, open: true, way: 'collect', cuisine: 'south-indian', veg: 'veg', q: ' masala dosa ' }), '&food=1&open=1&way=collect&cuisine=south-indian&veg=veg&q=masala%20dosa');
+  assert.equal(findQuery({ ...NOTHING, cuisine: 'tamil', veg: 'egg' }), 'cuisine=tamil&veg=egg'); assert.equal(filtersOn({ ...NOTHING, cuisine: 'tamil', veg: 'egg' }), 2); });

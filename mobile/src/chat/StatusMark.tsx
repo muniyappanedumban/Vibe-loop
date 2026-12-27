@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { t as $t } from '../lib/config';
 import type { MarkStyle } from '../lib/statusMarks';
+import { loopWorn } from '../theme/skyline';
 
 const READ = '#5CE1E6', SUN = '#FFB21E', LOOP = 2 * Math.PI * 5.4;
 export function StatusMark({ status, style, onBubble, dim, read, face }: { status: string; style: MarkStyle; onBubble: boolean; dim: string; read: string; face?: string }) {
@@ -20,7 +21,7 @@ export function StatusMark({ status, style, onBubble, dim, read, face }: { statu
     </View>);
   // loop: our own ring. Sent = half of it, delivered = the open ring of the logo, seen = it closes round the sun
   if (style === 'loop') return <View accessibilityLabel={label}><Svg width={14} height={14} viewBox="0 0 14 14">
-    <Circle cx={7} cy={7} r={5.4} fill="none" stroke={status === 'read' ? READ : dim} strokeWidth={status === 'read' ? 2 : 1.7} strokeLinecap="round" strokeDasharray={status === 'read' ? undefined : `${LOOP * (status === 'delivered' ? 0.76 : 0.45)} ${LOOP}`} transform="rotate(-20 7 7)" />
+    <Circle cx={7} cy={7} r={5.4} fill="none" stroke={status === 'read' ? (loopWorn() && onBubble ? '#FFFFFF' : READ) : dim} strokeWidth={status === 'read' ? 2 : 1.7} strokeLinecap="round" strokeDasharray={status === 'read' ? undefined : `${LOOP * (status === 'delivered' ? 0.76 : 0.45)} ${LOOP}`} transform="rotate(-20 7 7)" />
     {status === 'read' ? <Circle cx={7} cy={7} r={2.3} fill={SUN} /> : status === 'delivered' ? <Circle cx={7} cy={7} r={1.7} fill={dim} /> : null}</Svg></View>;
   // rings, and face before it is read: ring = sent; ring with a dot (rings) or a filled ring (face) = delivered; filled circle with a check = read
   return (
