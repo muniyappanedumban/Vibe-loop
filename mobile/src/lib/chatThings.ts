@@ -7,9 +7,9 @@ export const isThing = (r: any): r is Thing => !!r && typeof r === 'object' && r
 export function thingPage(t: Thing): { name: string; params: Record<string, string> } | null {
   if (t.gone) return null;
   if (t.kind === 'event') return t.hood ? { name: 'HoodEvents', params: { id: t.hood } } : null;
-  if (t.kind === 'offer') return t.store ? { name: 'ShopStorePage', params: { id: t.store } } : null;
+  if (t.kind === 'offer') return t.store ? { name: 'ShopStorePage', params: { id: t.store, door: 'chat' } } : null;
   if (t.mine && t.id) { if (t.kind === 'booking') return { name: t.home ? 'HomeBooking' : 'ShopBookings', params: { id: t.id } }; if (t.kind === 'order') return { name: 'ShopOrder', params: { id: t.id } }; if (t.kind === 'parcel') return { name: 'ShopParcel', params: { id: t.id } }; if (t.kind === 'ride') return { name: 'LiftOrder', params: { id: t.id } }; return { name: 'TripTickets', params: {} }; }
-  return t.kind === 'booking' && t.store ? { name: 'ShopStorePage', params: { id: t.store } } : null;
+  return t.kind === 'booking' && t.store ? { name: 'ShopStorePage', params: { id: t.store, door: 'chat' } } : null;
 }
 
 /** The key and the English words of a state; an unknown state says nothing, it is never shown raw. */

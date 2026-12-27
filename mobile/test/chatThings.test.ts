@@ -6,7 +6,7 @@ const t = (o: Partial<Thing>): Thing => ({ kind: 'booking', title: 'x', ...o });
 test('a tap opens my own thing, and for others only what is open to them', () => {
   assert.deepEqual(thingPage(t({ mine: true, id: 'b1', store: 's1' })), { name: 'ShopBookings', params: { id: 'b1' } });
   assert.deepEqual(thingPage(t({ mine: true, id: 'b1', home: true })), { name: 'HomeBooking', params: { id: 'b1' } });
-  assert.deepEqual(thingPage(t({ store: 's1' })), { name: 'ShopStorePage', params: { id: 's1' } });
+  assert.deepEqual(thingPage(t({ store: 's1' })), { name: 'ShopStorePage', params: { id: 's1', door: 'chat' } });
   for (const kind of ['order', 'ride', 'ticket', 'parcel'] as const) assert.equal(thingPage(t({ kind })), null);
   assert.equal(thingPage(t({ kind: 'offer', store: 's1', gone: true })), null);
   assert.deepEqual(thingPage(t({ kind: 'event', hood: 't1' })), { name: 'HoodEvents', params: { id: 't1' } });

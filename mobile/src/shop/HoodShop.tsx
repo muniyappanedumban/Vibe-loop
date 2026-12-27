@@ -20,7 +20,7 @@ const row = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, alignItems: 'ce
 
 export function HoodProductCard({ p, onTake }: { p: HoodProduct; onTake?: () => void }) {
   const nav = useNavigation<any>(), src = showUrl(p.picture);
-  return <View style={{ marginTop: 6 }}><Pressable accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price.display}`} onPress={() => nav.navigate('ShopProduct', { id: p.id })}
+  return <View style={{ marginTop: 6 }}><Pressable accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price.display}`} onPress={() => nav.navigate('ShopProduct', { id: p.id, door: 'group' })}
     style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, padding: S.sm, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line }}>
     {src ? <Image source={{ uri: src }} style={{ width: 56, height: 56, borderRadius: 10 }} accessible={false} /> : null}
     <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }} numberOfLines={2}>{p.title}</Text><Text style={ct.small} numberOfLines={1}>{[p.price.display, p.store?.name].filter(Boolean).join(', ')}</Text></View>
