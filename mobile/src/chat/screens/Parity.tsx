@@ -475,6 +475,8 @@ export function CallLog({ navigation }: any) {
 function LiveCameraScreen({ navigation, route }: any) {
   const lc = useStyles(make_lc, 'chat.Parity.lc'); const low = useLowEdge(36);
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
+  // One camera for everything (features.snapFirst, OFF): without a chat to send to, Lensbox is the same full-screen camera as +
+  const one = useConfig(x => snapOn(x.cfg.features)) && !convId && online(); useEffect(() => { if (one) navigation.replace('NewPost', { mode: 'story' }); }, [one]);   // eslint-disable-line react-hooks/exhaustive-deps
   const Cam = Platform.OS === 'web' ? (webCameraAvailable() ? WebCam : null) : (() => { try { return require('expo-camera'); } catch { return null; } })();  // web: browser camera (getUserMedia)
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
   const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const trueOn = useTrueLooks(); const ref = useRef<any>(null);
@@ -507,6 +509,7 @@ function LiveCameraScreen({ navigation, route }: any) {
   const afT = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (afT.current) clearTimeout(afT.current); }, []);
   const refocus = (x: number, y: number) => { setAf('off'); if (afT.current) clearTimeout(afT.current); afT.current = setTimeout(() => setAf('on'), 60); setFocusAt(f => ({ x, y, n: (f?.n ?? 0) + 1 })); };
   const onIt = lookOn ? snapLayers(picked, words, town) : []; const look = lookOn ? snapLook(lens, onIt) : {};
+  if (one) return <View style={{ flex: 1, backgroundColor: '#0E0B14' }} />;
   if (!Cam) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Lensbox")} /><CNotReady what="Camera works in the mobile app" why="This browser has no camera access. Open LoopVib on Android or iOS, or use a browser that allows the camera (https)." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Lensbox")} /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: vsp(30) }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>{$t("app.chat.screens.Parity.allow_the_camera", "Allow the camera")}</Text><CBtn title={$t("app.chat.screens.Parity.allow_camera", "Allow camera")} onPress={ask} /></CCard></CScreen>;
   // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
@@ -576,13 +579,7 @@ function LiveCameraScreen({ navigation, route }: any) {
     </View>
   );
 }
-/** One camera for everything (features.snapFirst, OFF): without a chat to send to, Lensbox is the same full-screen camera as +. */
-const LiveCameraGate = withVault('LiveCamera', LiveCameraScreen);
-export function LiveCamera(p: any) {
-  const one = useConfig(x => snapOn(x.cfg.features)) && !p.route?.params?.convId && online();
-  useEffect(() => { if (one) p.navigation.replace('NewPost', { mode: 'story' }); }, [one]);   // eslint-disable-line react-hooks/exhaustive-deps
-  return one ? <View style={{ flex: 1, backgroundColor: '#0E0B14' }} /> : <LiveCameraGate {...p} />;
-}
+export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
 const make_lc = () => StyleSheet.create({ field: { minWidth: 0, minHeight: 44, paddingVertical: 0, borderRadius: 12, paddingHorizontal: vsp(12), color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }, shutterIn: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#fff' }, again: { minHeight: 50, borderRadius: 999, paddingHorizontal: vsp(22), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.6)' } });
 
 /** The photo just taken, full screen. It is read at the size of the screen, as the small ones in the row are: a camera's full-size file can be too much for a phone.

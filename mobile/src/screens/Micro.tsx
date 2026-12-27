@@ -7,7 +7,7 @@ import { shown } from '../lib/gone';
 import { toBox, fromBox, plainText } from '../lib/mojiText'; import { moodPlain } from '../lib/moodSet';
 import { useSkyline } from '../theme/skylineHooks';
 import { useCover } from '../lib/cover';
-import { useKeyboardLift } from '../lib/useKeyboardLift';
+import { useKeyboardLift } from '../lib/useKeyboardLift'; import { liesOver, pulledShut, sheetHeight, takesPull } from '../lib/commentSheet';
 import { usePulled } from '../lib/usePulled';
 import { QuietHead, QuietThumb } from '../engines/QuietLook';
 import { sendReport, reportWords, type ReportState } from '../lib/report';
@@ -77,11 +77,11 @@ function ReportComment({ id, refused }: { id: string; refused: (words: string) =
 /** Comments over the page they belong to (features.commentSheet, OFF): the post or video stays in sight above them. OFF: a page of its own, as before. */
 export function Comments(p: any) {
   const sheet = useSwitch('commentSheet'); const { height } = useWindowDimensions(); const ins = useSafeAreaInsets(); const up = useKeyboardLift(sheet); const close = () => (p.navigation.canGoBack() ? p.navigation.goBack() : p.navigation.navigate('Main'));
-  const pull = React.useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_e, g) => g.dy > 8 && g.dy > Math.abs(g.dx), onPanResponderRelease: (_e, g) => { if (g.dy > 60 || g.vy > 0.8) out.current(); } })).current; const out = React.useRef(close); out.current = close;
-  if (!sheet || !p.navigation.canGoBack()) return <CommentsPage {...p} />;
+  const pull = React.useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_e, g) => takesPull(g.dx, g.dy), onPanResponderRelease: (_e, g) => { if (pulledShut(g.dy, g.vy)) out.current(); } })).current; const out = React.useRef(close); out.current = close;
+  if (!liesOver(sheet, p.navigation.canGoBack())) return <CommentsPage {...p} />;
   return <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: up }}><Covers />
     <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={$t("app.screens.Micro.close_comments", "Close comments")} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,.45)' }} />
-    <View accessibilityViewIsModal onAccessibilityEscape={close} style={{ height: Math.round(Math.min(height * 0.78, height - ins.top - 40 - up)), borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', backgroundColor: C.bg }}>
+    <View accessibilityViewIsModal onAccessibilityEscape={close} style={{ height: sheetHeight(height, ins.top, up), borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', backgroundColor: C.bg }}>
       <View {...pull.panHandlers} style={{ height: 24, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.line }} /></View>
       <SafeAreaInsetsContext.Provider value={{ ...ins, top: 0 }}><CommentsPage {...p} sheet /></SafeAreaInsetsContext.Provider></View></View>;
 }

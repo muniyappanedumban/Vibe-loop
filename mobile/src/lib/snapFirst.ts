@@ -1,6 +1,6 @@
 // Camera first (owner, 27 Dec 2026; features.snapFirst, OFF): the + button, "Your story" and every other way to a new post or story open the camera over the whole
 // screen at once. One tap takes the picture, a swipe left or right changes the look. The page with the colour cover and the Add box is gone. Pure, so test/snapFirst.test.ts covers it.
-export type SnapMode = 'story' | 'post' | 'clip' | 'words' | 'live' | 'mood' | 'voice';
+export type SnapMode = 'story' | 'post' | 'clip' | 'words' | 'live' | 'mood' | 'voice' | 'photo';
 export const snapOn = (f: unknown) => (f as Record<string, unknown> | undefined)?.snapFirst === true;
 /** Live only where its page is on, a clip only where this phone can film. */
 export const snapModes = (o: { live: boolean; film: boolean }): SnapMode[] => (['story', 'post', 'clip', 'words', 'live'] as SnapMode[]).filter(m => (m === 'live' ? o.live : m === 'clip' ? o.film : true));
