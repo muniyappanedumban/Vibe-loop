@@ -270,7 +270,7 @@ from .engines27 import NEW_KEYS as _E27  # noqa: E402
 USER_OFF |= set(_E27) | {"myAvatar", "avatarUse", "studioVoice"}      # the live engines too, and one's own avatar
 USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
 
-NOT_MINE = {"fairQueue", "shopHandCode"}      # a rule between people, not a taste: whoever switched the waiting room off bought at the sale price without standing in line (27 Dec)
+NOT_MINE = {"shopHandCode"}      # the store's rule for its packets, not a taste of the buyer (27 Dec)
 
 
 def may_switch_off(key: str, rule: dict) -> bool:

@@ -33,6 +33,7 @@ def test_counting():
 @pytest.fixture
 def both(shop, people, monkeypatch):      # noqa: F811
     """The same store with LoopVib's drivers and everything on."""
+    assert "shopHandCode" in X.PARTS
     for f in (*X.PARTS, "shopDrivers", "shopLiveMap"): monkeypatch.setitem(BASE["features"], f, True)
     x = shop
     with SessionLocal() as db: s = db.get(S.ShopStore, x.sid); s.self_delivery = False; kv_put(db, "shop", "times", {"IN": {"packQuickMin": 10, "pickMin": 5}}); db.commit()

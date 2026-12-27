@@ -82,8 +82,13 @@ def test_a_room_that_is_closed_says_why(x):
     sale(sold=2); assert look()["why"] == "sold"; sale(sold=1, until=now - 1, **{"from": now - 5000}); assert look()["why"] == "ended"
     ok(x.c.put(f"{at}/flash", headers=x.seller, json={})); assert look()["why"] == "none"
 
-def test_the_line_cannot_be_switched_off_by_the_one_who_stands_in_it():
-    """27 Dec: with the waiting room off for oneself, the sale price came without a turn. Not even an admin's userOff or an old saved choice opens that."""
+def test_who_puts_the_line_away_pays_the_usual_price(x, monkeypatch):
+    """27 Dec: with the waiting room off for oneself, the sale price came without a turn."""
     from app import feature_center as F
-    from app.config_resolver import BASE
-    for k in ("fairQueue", "shopHandCode"): assert k in BASE["features"] and not F.may_switch_off(k, {}) and not F.may_switch_off(k, {"userOff": True}), k
+    monkeypatch.setitem(BASE["features"], "extensions", True); assert not F.may_switch_off("shopHandCode", {"userOff": True})
+    now = M.now_ms(); at = f"/shop/stores/{sid(x)}/products/{x.dal}"; price = lambda: ok(x.c.get(f"/shop/products/{x.dal}", headers=x.buyer))      # noqa: E731
+    ok(x.c.put(f"{at}/flash", headers=x.seller, json={"price": 5000, "from": now + 1000, "until": now + 3_600_000, "pieces": 5})); ok(x.c.put(f"{at}/room", headers=x.seller, json={"on": True, "atOnce": 1, "minutes": 5})); time.sleep(1.2)
+    assert price()["flash"] is None; ok(x.c.put("/me/extensions/fairQueue", headers=x.buyer, json={"on": False}))
+    try: assert price()["flash"] is None
+    finally: ok(x.c.put("/me/extensions/fairQueue", headers=x.buyer, json={"on": True})); ok(x.c.put(f"{at}/room", headers=x.seller, json={"on": False}))
+    assert price()["flash"]
