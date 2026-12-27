@@ -62,7 +62,7 @@ def test_the_cart_says_it_and_the_order_keeps_it(store, rules, monkeypatch):    
     x = store; ok(put(x, x.dal, 1)); cart = lambda: ok(x.c.get("/shop/cart", headers=x.buyer)); a = cart(); assert "cancel" not in a["parts"][0]      # noqa: E731
     rules("shop:IN", HALF); b = cart(); assert b["parts"][0]["cancel"]["backBps"] == 5000 and b["mark"] != a["mark"] and b["total"] == a["total"]; assert cart()["mark"] == b["mark"]
     assert x.c.post("/shop/orders", headers=x.buyer, json={"key": "cancel-rule-key-1", "payWay": "cash", "mark": a["mark"]}).status_code == 409      # a new rule is read again first
-    o = buy(x); rules("shop:IN", {**HALF, "backBps": 0}); monkeypatch.setitem(BASE["features"], "cancelRules", False)
+    o = buy(x, cancelOk=True); rules("shop:IN", {**HALF, "backBps": 0}); monkeypatch.setitem(BASE["features"], "cancelRules", False)
     p = ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]; assert p["canCancel"] and p["cancel"]["backBps"] == 5000 and "cancel" not in cart().get("parts", [{}])[:1]
     with SessionLocal() as db: q = db.get(S.ShopOrderPart, p["id"]); q.state = "accepted"; db.commit()
     assert ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["canCancel"]
@@ -71,14 +71,14 @@ def test_the_cart_says_it_and_the_order_keeps_it(store, rules, monkeypatch):    
     with SessionLocal() as db: q = db.get(S.ShopOrderPart, p["id"]); assert q.state == "cancelled" and sum(s["to"] == "cancelled" for s in q.steps) == 1
 
 def test_a_lift_keeps_the_rule_it_was_booked_with(money_lift, rules, monkeypatch):      # noqa: F811
-    x = money_lift; rule("lift_person", 500); rules("bike:IN", {"backBps": 4000, "missBps": 1000}); rules("car:IN", {"backBps": 4000, "missBps": 1000}); rules("auto:IN", {"backBps": 4000, "missBps": 1000}); o, pay = booked(x)
+    x = money_lift; rule("lift_person", 500); rules("bike:IN", {"backBps": 4000, "missBps": 1000}); rules("car:IN", {"backBps": 4000, "missBps": 1000}); rules("auto:IN", {"backBps": 4000, "missBps": 1000}); o, pay = booked(x, cancelOk=True)
     rules(f"{see(x, o)['service']}:IN", {"backBps": 0}); monkeypatch.setitem(BASE["features"], "cancelRules", False)
     d = see(x, o); assert d["feeBack"] is False and d["feeBackAmount"] == 200 and d["cancel"]["backBps"] == 4000
     for _ in range(2): assert x.c.post(f"/lift/orders/{o['id']}/cancel", headers=x.u, json={"why": "Plan changed"}).status_code == 200
     assert backs(pay) == [200] and fee(f"person:{o['id']}")[0] == "paid"
 
 def test_a_driver_who_cancels_gives_all_back(money_lift, rules):      # noqa: F811
-    x = money_lift; rule("lift_person", 500); [rules(f"{k}:IN", {"backBps": 0}) for k in ("bike", "car", "auto")]; o, pay = booked(x); ok(x.c.post(f"/lift/orders/{o['id']}/cancel", headers=x.d, json={"why": "Flat tyre"})); assert backs(pay) == [500] and fee(f"person:{o['id']}")[0] == "back"
+    x = money_lift; rule("lift_person", 500); [rules(f"{k}:IN", {"backBps": 0}) for k in ("bike", "car", "auto")]; o, pay = booked(x, cancelOk=True); ok(x.c.post(f"/lift/orders/{o['id']}/cancel", headers=x.d, json={"why": "Flat tyre"})); assert backs(pay) == [500] and fee(f"person:{o['id']}")[0] == "back"
 
 def test_the_desk(client, admin, riya, rules):
     say = lambda rid, action, h=admin, **v: client.post(f"/admin/shop/desks/cancel-rules/{rid}", headers=h, json={"action": action, "reason": "checked for the test", "values": v})      # noqa: E731
@@ -89,3 +89,12 @@ def test_the_desk(client, admin, riya, rules):
     assert say("new", "add", kind="food", place="IN", backBps=1).status_code == 409 and ok(client.get("/admin/shop/desks/cancel-rules", headers=admin))["rows"][1]["cells"][0] == "Food"
     assert say("food~IN", "end").status_code == 200
     with SessionLocal() as db: assert db.get(M.KV, (CR.NS, "food:IN")) is None
+
+def test_an_app_that_could_not_show_the_rule_is_not_held_to_it(store, rules):      # noqa: F811
+    """27 Dec: phones update later than the server. The app from before the rules sends no cancelOk."""
+    x = store; ok(put(x, x.dal, 1)); rules("shop:IN", {**HALF, "backBps": 0}); o = buy(x)
+    with SessionLocal() as db: p = db.scalar(select(S.ShopOrderPart).where(S.ShopOrderPart.order_id == o["id"])); assert "cancel" not in p.quote
+
+def test_a_lift_of_an_older_app_gives_all_back(money_lift, rules):      # noqa: F811
+    x = money_lift; rule("lift_person", 500); [rules(f"{k}:IN", {"backBps": 0}) for k in ("bike", "car", "auto")]; o, pay = booked(x)
+    assert "cancel" not in see(x, o); ok(x.c.post(f"/lift/orders/{o['id']}/cancel", headers=x.u, json={"why": "Plan changed"})); assert backs(pay) == [500]
