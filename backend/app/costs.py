@@ -28,17 +28,17 @@ def costs(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_d
     return {**out, "burn": burn(out)}
 
 
-def burn(out: dict) -> dict:
+def burn(out: dict, now=None) -> dict:
     """L1680 cost burn: this month's measured spend so far, carried on at the same daily pace to the month's end, against the budget staff
     set for this month. A projection from measured calls only (never a supplier's account); it says "early" before the 3rd of the month."""
     import calendar, datetime as dt
-    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30)))
-    days = calendar.monthrange(now.year, now.month)[1]; day = now.day + now.hour / 24
-    spent = sum(m["spend"] for m in out["measured"]); per_day = spent / max(day, 1)
+    now = now or dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30)))
+    days = calendar.monthrange(now.year, now.month)[1]; day = max(now.day - 1 + now.hour / 24 + now.minute / 1440, 1)      # days that have passed (at least one): today counts only as far as it has gone
+    spent = sum(m["spend"] for m in out["measured"]); per_day = spent / day
     projected = round(spent + per_day * (days - day))
     budget = next((m["budget"] for m in out["months"] if m["month"] == out["now"]), None)
     return {"spentSoFar": spent, "projectedMonth": projected, "budget": budget, "early": now.day < 3,
-            "overBudgetSoon": bool(budget and projected > budget), "perService": [{"service": m["service"], "projected": round(m["spend"] / max(day, 1) * days)} for m in out["measured"]]}
+            "overBudgetSoon": bool(budget and projected > budget), "perService": [{"service": m["service"], "projected": round(m["spend"] / day * days)} for m in out["measured"]]}
 
 class Bill(BaseModel):
     service: str = Field(min_length=2, max_length=60); amount: int = Field(ge=0, le=100_000_000_000)
