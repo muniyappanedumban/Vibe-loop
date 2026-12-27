@@ -8,7 +8,7 @@ import { linkInk } from '../lib/linkInk';
 import { LOOP_VIDEO, useVideoLook, useVideoFont } from '../lib/videoLook';
 import { arrange, useHomeLayout } from '../lib/homeArrange';
 import { ActingAsChip } from '../components/ActingAsChip';
-import { TripCards, TripStoryCard } from './TripStory';
+import { TripCards, TripStoryView } from './TripStory';
 import { bootMark } from '../lib/bootMarks';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { TourSpot } from '../components/Tour';
@@ -474,7 +474,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {hop ? <Text style={{ paddingHorizontal: vsp(14), paddingTop: vsp(6), color: noGreen('#0D795C'), fontWeight: '700' }}>{$t("app.screens.Social.hop_share", "Hop Share ·")} {hop}</Text> : null}
       {oops ? <Text style={{ paddingHorizontal: vsp(14), paddingTop: vsp(6), color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
       {(p as any).frame ? <View accessibilityLabel={(p as any).frame.name} style={{ marginHorizontal: vsp(14), marginTop: S.sm, height: 6, borderRadius: 3, backgroundColor: (p as any).frame.colors?.accent || (p as any).frame.colors?.violet || C.tangerine }} /> : null}{p.kind !== 'thought' ? <Text selectable={copyOn} style={{ paddingHorizontal: vsp(14), paddingTop: S.sm, lineHeight: 20, color: C.ink }}><Text style={{ fontWeight: '700', color: C.ink }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text><MojiInline s={(p as any).captionShown ?? p.text ?? ''} size={18} /></Text> : null}
-      {(p as any).canvas?.tripStory ? <View style={{ paddingVertical: vsp(8) }}><TripStoryCard ts={(p as any).canvas.tripStory} /><TripCards ts={(p as any).canvas.tripStory} /></View> : null}
+      {(p as any).canvas?.tripStory ? <View style={{ paddingVertical: vsp(8) }}><TripStoryView ts={(p as any).canvas.tripStory} /><TripCards ts={(p as any).canvas.tripStory} /></View> : null}
       <View style={{ paddingHorizontal: vsp(14) }}><LinkBar p={p} /></View>{/* owner 21 Dec: the website line sits under the caption, like a video description link */}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' || p.audience === 'chosen' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingHorizontal: vsp(14), paddingTop: S.sm }}>

@@ -80,7 +80,7 @@ class Walk:
         d = ok(w.c.get(f"/me/invoices/{w.oid}", headers=w.h)); w.saw["bill"] = {k: d.get(k) for k in ("document", "amount", "tax")}; assert (d["orderId"], d["amount"], d["testMode"]) == (w.oid, w.amount, False) and d["direct"]["utr"] == w.utr(1)
         assert bool((d.get("tax") or {}).get("onFee")) == (t > 0 and w.kind not in SALE)      # the GST of our fee is called that, not GST on the whole sum
         assert w.c.get(f"/me/invoices/{w.oid}/pdf", headers=w.h).content[:4] == b"%PDF"
-        if t and w.kind in SALE: x = d["tax"]; assert (x["supplier"]["gstin"], x["total"], x["cgst"] + x["sgst"] + x["igst"], x["rateBps"]) == ("33ABCDE1234F1Z5", w.amount, t, 1800) and x["supplier"]["legalName"] == "DENDO test"
+        if t and w.kind in SALE: x = d["tax"]; assert (x["supplier"]["gstin"], x["total"], x["cgst"] + x["sgst"] + x["igst"], x["rateBps"]) == ("33ABCDE1234F1Z5", w.amount, t, 1800) and x["supplier"]["legalName"] == "DENDO test"      # the GST seller's legal name comes from legal.gstLegalName (R111b)
         part = w.amount // 3; w.back(part); w.saw["afterPart"] = w.open(); assert w.look()["status"] == "paid" and w.moved()["bank"] == w.amount - part
         assert w.open(), "a part went back, and what was bought is gone"
         w.back(); assert w.look()["status"] == "refunded" and w.moved() == {}, w.moved()      # to the paisa: bank, income, tax, what others are owed

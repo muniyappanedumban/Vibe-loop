@@ -3,7 +3,7 @@
 // is on; OLD says which new look a post saved with an old one is drawn with ("+frame" keeps its frame).
 // [id, name, category, brightness, contrast, saturation, hue degrees, sepia, grey, washes "#colour@strength@blend" joined by +, dark edges, film grain, frame, effect]
 export type LookRow = [string, string, string, number, number, number, number, number, number, string, number, number, string, string];
-export const LOOK_CATS = ["Studio", "Cinema", "Everyday", "Warm", "Cool", "Film", "Mono", "Night", "Festival", "Food", "Travel", "Effects", "Frames"] as const;
+export const LOOK_CATS = ["Studio", "Cinema", "Poster", "Everyday", "Warm", "Cool", "Film", "Mono", "Night", "Festival", "Food", "Travel", "Effects", "Frames"] as const;
 /** Groups no picker shows any more (owner 27 Dec: the frames looked childish). Their looks stay here so an old post or draft is still drawn. */
 export const GONE = ["Frames"];
 /** Groups that start switched off; the admin can open them. */
@@ -45,7 +45,7 @@ export const ROWS: LookRow[] = [
   ["lklilac", "Lilac", "Cool", 1.06, 0.95, 1.02, 0, 0, 0, "#e8d6ff@1@multiply+#160a26@1@screen", 0.12, 0, "", ""],
   ["lkoldfilm", "Old Film", "Film", 1.04, 0.92, 0.8, 0, 0.3, 0, "#ffeccc@1@multiply+#16120a@1@screen", 0.35, 0.35, "", ""],
   ["lkcinema", "Cinema", "Film", 0.98, 1.2, 1.02, 0, 0, 0, "#ffe7cf@1@multiply+#001a24@1@screen", 0.3, 0.06, "", ""],
-  ["lkreel", "Reel", "Film", 1.02, 0.95, 0.85, -4, 0.2, 0, "#ffd29a@0.9@multiply+#1c0a14@1@screen", 0.35, 0.25, "", ""],
+  ["lkreel", "Flick", "Film", 1.02, 0.95, 0.85, -4, 0.2, 0, "#ffd29a@0.9@multiply+#1c0a14@1@screen", 0.35, 0.25, "", ""],
   ["lkcassette", "Cassette", "Film", 1.03, 0.93, 1.22, 10, 0, 0, "#ffdcee@1@multiply+#1a0822@1@screen", 0.2, 0.22, "", ""],
   ["lkbazaar", "Old Bazaar", "Film", 0.93, 1.1, 0.5, 0, 0.42, 0, "", 0.4, 0.25, "", ""],
   ["lkblockbuster", "Blockbuster", "Film", 0.92, 1.3, 0.9, 0, 0, 0, "#ffe9d2@1@multiply+#04181e@1@screen", 0.42, 0.08, "", ""],
@@ -86,7 +86,14 @@ export const ROWS: LookRow[] = [
   ["lkgrid", "Grid", "Frames", 1, 1.04, 1, 0, 0, 0, "", 0, 0, "grid", ""],
   ["lkheart", "Soft Heart", "Frames", 1.06, 0.98, 1.06, 0, 0, 0, "#ffe4ec@1@multiply", 0.05, 0, "heart", ""],
   ["lkmood", "Mood", "Frames", 1.02, 1.02, 1.06, 0, 0, 0, "", 0, 0, "mood", ""],
-  ["lkglitch", "Glitch", "Frames", 1, 1.16, 1.25, 0, 0, 0, "", 0.12, 0.06, "glitch", ""],
+  ["lkglitch", "Glitch", "Frames", 1, 1.16, 1.25, 0, 0, 0, "", 0.12, 0.06, "glitch", ""],  ["lkmass", "Mass", "Poster", 0.98, 1.2, 1.12, -4, 0.08, 0, "#ff8a3d@0.3@multiply+#1b3a4b@0.2@screen", 0.3, 0.08, "", ""],
+  ["lkdustroad", "Dust road", "Poster", 1.02, 1.14, 0.9, -6, 0.22, 0, "#d9a066@0.35@multiply", 0.28, 0.1, "", ""],
+  ["lktealorange", "Teal and orange", "Poster", 1, 1.18, 1.15, 0, 0, 0, "#ff9a4a@0.28@screen+#0f5f6b@0.3@multiply", 0.24, 0.04, "", ""],
+  ["lkherowalk", "Hero walk", "Poster", 0.96, 1.24, 1.05, -3, 0.05, 0, "#f5b041@0.22@screen", 0.36, 0.1, "", ""],
+  ["lkdarkhero", "Dark hero", "Poster", 0.96, 1.2, 0.95, 0, 0, 0.1, "#2a3150@0.22@multiply", 0.42, 0.08, "", ""],
+  ["lktemplesun", "Temple sunset", "Poster", 1.0, 1.12, 1.2, -8, 0.12, 0, "#ff7a2e@0.16@screen", 0.26, 0.05, "", ""],
+  ["lkmonsoonhero", "Monsoon hero", "Poster", 0.95, 1.22, 0.9, 8, 0.03, 0.05, "#2b4a6f@0.3@multiply", 0.34, 0.07, "", ""],
+  ["lkstagelight", "Stage light", "Poster", 1.04, 1.16, 1.1, -2, 0, 0, "#b23cff@0.18@screen+#ff6b9d@0.14@screen", 0.3, 0.04, "", ""],
 ];
 export const OLD: Record<string, string> = {
   "warm": "lkgolden", "cool": "lkmonsoon", "noir": "lknoir", "neon": "lkedge", "vintage": "lkoldfilm", "festival": "lkgarland", "city": "lkcity", "mood": "lkmood",

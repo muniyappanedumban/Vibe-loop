@@ -77,7 +77,10 @@ def _rows():
 
 def test_two_servers_are_one_for_people(place, client, riya, admin):
     from tests.conftest import login
-    u1 = login(client, "u1@demo.vibeloop.app"); a = place(1).up()
+    u1 = login(client, "u1@demo.vibeloop.app")
+    raised = {"limits": {"rate": {"message": {"perUser": 600, "perIp": 6000}}}}      # one person sends ~50 messages a minute here; with two servers each takes half of the 60 (ratelimit.share). PUT base replaces the layer: every PUT below carries it
+    r = client.put("/admin/config/base", headers=admin, json=raised); assert r.status_code == 200, r.text
+    a = place(1).up()
     say = lambda s, h, words: s.http.post("/conv/cv_u1/messages", headers=h, json={"text": words}).raise_for_status()
 
     # one server alone: its own word every 20 seconds, nothing for an event
@@ -105,10 +108,16 @@ def test_two_servers_are_one_for_people(place, client, riya, admin):
 
     # missed while away, connecting to the other server: told to reload, never silence
     there.close(); again = a.ws(u1, f"&since={there.hello['epoch']}:{got[-1]['seq']}"); assert again.until("resync"); again.close()
+    # ... unless the phone brings the moment of its last frame: then the other server replays by time (27 Dec), the missed message and nothing older
+    say(a, riya, "while he was away"); time.sleep(0.05)
+    again = a.ws(u1, f"&since={there.hello['epoch']}:{got[-1]['seq']}:{got[-1]['seqAt']}"); assert again.hello["replay"] is True
+    while (e := again.until("message.new"))["message"]["text"] != "while he was away":      # the skew window (SKEW_MS) may bring the last rows again: never anything older
+        assert e["message"]["text"].startswith("row ") and e["seqAt"] >= got[-1]["seqAt"] - 300, e
+    assert again.quiet("message.new") and again.quiet("resync"); again.close()
 
     # a setting that staff change at one server holds at the other, though both keep it for five minutes
     see = lambda s: s.http.get("/app-config", headers=riya).json()["features"].get("chatGames")
-    was = see(b); assert see(a) == was; r = a.http.put("/admin/config/base", headers=admin, json={"features": {"chatGames": not was}}); assert r.status_code == 200, r.text
+    was = see(b); assert see(a) == was; r = a.http.put("/admin/config/base", headers=admin, json={**raised, "features": {"chatGames": not was}}); assert r.status_code == 200, r.text
     _until(lambda: see(b) is (not was), 3)
 
     # the connection that listens is cut: it comes back by itself, and what was sent meanwhile arrives
@@ -179,6 +188,18 @@ def test_the_same_hit_told_by_two_servers_counts_once():
     m = MemoryBackend(); now = time.time(); hits = [["", now - 30], ["", now - 20], ["", now - 10]]
     m.note("otp_verify:x", hits, 900); m.note("otp_verify:x", [["", t + 0.0000004] for _, t in hits], 900); m.note("otp_verify:x", [["", now - 5]], 900)
     assert len(m._hits["otp_verify:x"]) == 4 and m.hit("otp_verify:x", 5, 900) is None and m.hit("otp_verify:x", 5, 900)
+
+
+def test_a_short_limit_is_divided_among_the_servers(monkeypatch):
+    """Row 2 (27 Dec): a limit under SHARED_WINDOW is per server; three servers each take a third (rounded up), so together they allow about the configured number."""
+    from app.ratelimit import MemoryBackend, share
+    assert share(6, 60) == 6      # bridge off: as before
+    monkeypatch.setattr(SB.bridge, "active", lambda: True); monkeypatch.setattr(SB.bridge, "many", True)
+    now = time.monotonic(); monkeypatch.setattr(SB.bridge, "others", {"a": now, "b": now, "gone": now - 2 * SB.ALIVE_SEC})
+    assert SB.bridge.servers() == 3 and share(6, 60) == 2 and share(7, 60) == 3 and share(1, 60) == 1 and share(6, 900) == 6      # the gone one doesn't count; long windows are shared whole
+    m = MemoryBackend(); assert m.hit("k", 6, 60) is None and m.hit("k", 6, 60) is None and m.hit("k", 6, 60)
+    assert all(m.hit("long", 6, 900) is None for _ in range(6)) and m.hit("long", 6, 900)
+    monkeypatch.setattr(SB.bridge, "many", False); assert share(6, 60) == 6      # alone again
 
 
 def test_running_matches_are_written_down_when_a_server_appears(client, monkeypatch):

@@ -80,7 +80,8 @@ def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
     t = db.get(M.User, uid); return bool(t and (t.state or "").upper() not in zones)
 
 # A record in the path -> whose it is. Order matters: the first that fits.
-RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill sent again: the buyer
+RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),
+           ("/admin/catering/owed/", "bid", lambda: (__import__("app.models_shop", fromlist=["ShopBooking"]).ShopBooking, "user_id")),      # what a caterer owes after a booking (catering_money.py): the customer's booking      # a bill sent again: the buyer
            ("/admin/home/skills/", "sid", lambda: (__import__("app.models_shop", fromlist=["ShopStore"]).ShopStore, "owner_id")),      # a helper's skills (more_parts.py): the helper
            ("/admin/team/records/", "rid", lambda: (__import__("app.employees", fromlist=["WorkRecord"]).WorkRecord, "by_id")),      # leave and expenses: who asked
            ("/admin/team/", "eid", lambda: (__import__("app.employees", fromlist=["Employee"]).Employee, "user_id")),
@@ -116,6 +117,7 @@ RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill
            ("/admin/loop-sessions/", "sid", lambda: (__import__("app.loop_sessions", fromlist=["LoopSession"]).LoopSession, "host_id")),
            ("/admin/loop-posts/", "pid", lambda: (__import__("app.loop_posts", fromlist=["LoopPost"]).LoopPost, "owner_id")),
            ("/admin/hiring/jobs/", "jid", lambda: (__import__("app.models_hiring", fromlist=["Job"]).Job, "poster_id")),
+           ("/admin/agency-links/", "cid", lambda: (M.User, "id")),      # an agency link: the creator whose account it is
            ("/admin/briefs/", "bid", lambda: (__import__("app.marketplace", fromlist=["Brief"]).Brief, "owner_id")),
            ("/admin/appeals/", "aid", lambda: (M.Appeal, "user_id")), ("/admin/privacy/", "rid", lambda: (M.PrivacyRequest, "user_id")))
 SETTINGS_KV = ("flag", "kill", "settings", "emoji", "feature", "reserved")      # no people in these (the ones PUT /admin/kv takes)

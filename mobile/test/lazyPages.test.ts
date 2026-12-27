@@ -9,6 +9,10 @@ test('wrapped by a gate, under another name, or as an object of pages', () => {
   assert.match(make("import { MyPlan } from './src/screens/MyPlan';\nconst S = { Subscription: needs('x', MyPlan) };"), /import\(/);
   assert.match(make("import { adsScreens } from './src/ads/adsScreens';\nconst S = { AdsMore: adsScreens.AdsMore };"), /['"]adsScreens\.AdsMore['"]/);
   assert.match(make("import SignIn from './src/screens/SignIn';\nconst x = <Stack.Screen name=\"SignIn\" component={SignIn} />;"), /['"]default['"]/); });
+test('an engine drawn by App comes when its page opens (27 Dec: 780 KB of engines stood in the first file)', () => {
+  assert.match(make("import { HandWrite } from './src/engines/Write';\nconst S = { HandWrite: needs('handWrite', HandWrite) };"), /import\(['"]\.\/src\/engines\/Write['"]\)/);
+  assert.match(make("import { WalkHost } from './src/components/engines/live27/cityWalk';\nexport default function App() { return <WalkHost />; }"), /import\(.*cityWalk.*true\)/);
+  assert.doesNotMatch(make("import { shakeNow } from './src/engines/Touch';\nshakeNow();"), /lazyPage/); });      // a function that is called stays as written
 test('anything else keeps the import as written: a function that is called, a value, a ref', () => {
   for (const c of ["import { Trips, tripsOf } from './src/screens/Trips';\nconst S = { Trips }; tripsOf();", "import { Trips } from './src/screens/Trips';\nconst t = [Trips];", "import { Trips } from './src/screens/Trips';\nconst x = <Trips ref={r} />;"]) assert.doesNotMatch(make(c), /lazyPage/);
   assert.doesNotMatch(make("import { useConfig } from './src/lib/config';\nconst S = { useConfig };"), /lazyPage/); });

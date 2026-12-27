@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
-import { Quiet } from '../TurnOn';
+import { Off, Quiet  } from '../TurnOn';
 import { exportLater } from './ExportTray';
 import { whole } from '../adView';
 
@@ -50,7 +50,7 @@ function LimitsCard({ write }: { write: boolean }) {
   const { Card } = KIT; const advs = useApi<{ id: string; businessName: string }[]>('/admin/advertisers'); const [id, setId] = useState(''), [v, setV] = useState<Limits | null>(null), [why, setWhy] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   const open = async (x: string) => { setId(x); setV(null); setMsg(''); setWhy(''); if (x) try { setV(await api<Limits>(`/admin/advertisers/${encodeURIComponent(x)}/limits`)); } catch (e) { setMsg(said(e)); } };
   const save = async () => { if (!v) return; setBusy(true); try { setV(await api<Limits>(`/admin/advertisers/${encodeURIComponent(id)}/limits`, { method: 'PUT', body: { campaigns: v.campaigns, topups: v.topups, wallet: v.wallet, reason: why.trim() } })); setMsg('Saved. The business was told.'); setWhy(''); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
-  if (!advs.data) return null;
+  if (!advs.data) return advs.error ? <Off r={advs} /> : <p className="muted" role="status">Loading…</p>;
   return <Card title="Limits on one advertiser">
     <select aria-label="Business" value={id} onChange={e => void open(e.target.value)}><option value="">Choose a business</option>{advs.data.map(a => <option key={a.id} value={a.id}>{a.businessName}</option>)}</select>
     {v ? <>{PARTS.map(([k, l]) => <label key={k} className="frow"><input type="checkbox" checked={v[k]} disabled={!write} onChange={e => setV({ ...v, [k]: e.target.checked })} /> {l}</label>)}

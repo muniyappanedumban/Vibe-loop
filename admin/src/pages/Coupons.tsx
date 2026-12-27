@@ -26,7 +26,7 @@ export function Coupons() {
   const run = async (go: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(null); try { await go(); setMsg(done); await load(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
   const add = async () => { const n = Number(f.off); const ok = await run(() => api('/admin/money/coupons', { method: 'POST', body: { code: f.code, [f.kind]: f.kind === 'percent' ? n : Math.round(n * 100), plans: f.plans, max: Number(f.max) || 0, maxOff: f.kind === 'percent' ? Math.round(Number(f.maxOff) * 100) : 0, minPrice: Math.round(Number(f.minPrice) * 100), firstOnly: f.firstOnly, people: f.people.split(/[\s,]+/).filter(Boolean),
     startAt: ist(f.from), endAt: ist(f.to) + 86_400_000, text: f.text.trim(), reason: f.reason } }), 'Sent. The code works once a second person approves it.'); if (ok) setF(EMPTY); };
-  if (!rows) return <Card title="Coupon codes"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
+  if (!rows) return <Card title="Coupons"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
   const now = Date.now(); const state = (c: Coupon) => c.endedAt ? 'Ended' : now < c.startAt ? 'Not started' : now >= c.endAt ? 'Over' : c.max && c.paid + c.opened >= c.max ? 'Used up' : 'Live';
   return <>
     <Card title="New coupon code">
@@ -53,7 +53,7 @@ export function Coupons() {
         check={v => (!v.percent === !v.rs ? 'Give a per cent or rupees, one of the two' : dayOf(v.from)! > dayOf(v.to)! ? 'The last day is before the first' : rows.some(c => c.code === v.code.toUpperCase()) ? 'This code is there already' : null)}
         send={v => api('/admin/money/coupons', { method: 'POST', body: { code: v.code.toUpperCase(), ...(v.percent ? { percent: Number(v.percent) } : { amount: Math.round(Number(v.rs) * 100) }), max: Number(v.max) || 0, startAt: ist(dayOf(v.from)!), endAt: ist(dayOf(v.to)!) + 86_400_000, text: v.text, reason: v.reason } })} done={load} />
     </Card>
-    <Card title="Coupon codes"><p className="small">Ending a code stops new uses at once. Someone who has already opened a payment page with it can still pay at that price for up to a day.</p>{!rows.length ? <p className="muted">No codes yet.</p> : <div style={{ overflowX: 'auto' }}><table>
+    <Card title="Coupons"><p className="small">Ending a code stops new uses at once. Someone who has already opened a payment page with it can still pay at that price for up to a day.</p>{!rows.length ? <p className="muted">No codes yet.</p> : <div style={{ overflowX: 'auto' }}><table>
       <thead><tr><th>Code</th><th>Off</th><th>Plans</th><th>When</th><th className="num">Paid</th><th className="num">In checkout</th><th>State</th><th></th></tr></thead>
       <tbody>{rows.map(c => <tr key={c.code}><td className="mono">{c.code}</td><td>{c.percent ? `${c.percent}%` : `₹${c.amount / 100}`}<div className="muted small">{rules(c)}</div>{c.text ? <div className="small">{c.text}</div> : null}</td><td>{c.plans.map(i => plans.find(p => p.id === i)?.name ?? i).join(', ') || 'All'}</td><td>{day(c.startAt)} to {day(c.endAt - 1)}</td>
         <td className="num">{c.paid}{c.max ? ` of ${c.max}` : ''}</td><td className="num">{c.opened}</td><td><Pill tone={state(c) === 'Live' ? 'green' : 'gray'}>{state(c)}</Pill></td>

@@ -273,6 +273,8 @@ from . import ai_stop as _ai_stop; app.include_router(_ai_stop.router)  # a pers
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router); from . import feature_center as _fc; app.include_router(_fc.router)  # §04 feature registry + rollouts
 from . import person_billing as _person_billing; app.include_router(_person_billing.router)  # R67 one person's billing for staff (OFF)
 from . import settings_health as _settings_health; app.include_router(_settings_health.router)  # R67 settings health (OFF)
+from . import models_engines as _models_engines; app.include_router(_models_engines.router)
+from . import catering_talk as _catering_talk; app.include_router(_catering_talk.router)  # 28 Dec: catering booking chat, tickets, notices (OFF under catering)  # 27 Dec: Models and engines page, read-only, free only
 from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
 from . import gst_series as _gst_series; app.include_router(_gst_series.router)  # R82 GST number series (OFF)
 from . import ads_goals as _ads_goals; app.include_router(_ads_goals.router)  # R90 goals, results, packages, archive (before /business/campaigns/{cid})
@@ -537,6 +539,12 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Every sub-list is bounded (PAGE_MAX); full histories are paged by their own endpoints (/feed, /me/likes, /conv …).
     N = PAGE_MAX
     loops = db.scalars(select(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Loop.opened_at.desc()).limit(N)).all()
+    if len(loops) < N:      # 27 Dec: the Loops the person joined come after their own; before, a member could reach a Loop only by its invite link
+        from sqlalchemy import cast
+        from sqlalchemy.dialects.postgresql import JSONB
+        from .routes_loop_extras import inside
+        joined = db.scalars(select(M.Loop).where(M.Loop.owner_id != u.id, cast(M.Loop.members, JSONB).contains([{"id": u.id}])).order_by(M.Loop.opened_at.desc()).limit(N - len(loops))).all()
+        loops += [l for l in joined if inside(db, l, u.id)]
     # PERF-2: all of this user's edges in one query (was one query per kind), newest first, max 1000 per kind
     _ek = _my_edges(db, u)
     E = lambda kind: list(_ek.get(kind, []))
@@ -570,7 +578,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _no = __import__("app.adult_posts", fromlist=["hidden_for"]).hidden_for(db, u, [q.id for q in posts])   # R193 18+ block: asked once for the page, not once for each post in it
     return {
         "user": {"id": u.id, "name": u.name, "handle": u.handle, "role": u.role},
-        "loops": [loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id) for l in loops],
+        "loops": [{**loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id), **({} if l.owner_id == u.id else NOT_FOR_MEMBERS)} for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": __import__("app.payout_tax", fromlist=["listed"]).listed(db, db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))),
         "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": v2common.shown_params(n)} | ({"why": NL.why_of(n)} if _why else {}) for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],
@@ -1684,7 +1692,8 @@ from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped 
 from . import media_rights; app.include_router(media_rights.router)  # §5 media downloads + watermark-free/UHD entitlements (features.mediaDownloads)
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
-from . import live_page; app.include_router(live_page.router)  # the live engines (owner 26 Dec): the page the app shows in a locked view, all OFF
+from . import live_page; app.include_router(live_page.router)
+from . import me3d_page; app.include_router(me3d_page.router)  # my 3D person (owner 27 Dec): one page in the same locked view, OFF  # the live engines (owner 26 Dec): the page the app shows in a locked view, all OFF
 from . import effects_engine; app.include_router(effects_engine.router); from . import playable_ad; app.include_router(playable_ad.router)  # effects engine (owner yes 26 Dec): effectsEngine, adEffects, all OFF
 from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
 from . import creator_team; app.include_router(creator_team.router); from . import creator_deals, creator_peers; app.include_router(creator_deals.router); app.include_router(creator_peers.router); from . import brand_cross; app.include_router(brand_cross.router); from . import creator_rewards; app.include_router(creator_rewards.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
@@ -1816,6 +1825,7 @@ from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
 from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
+from . import look_versions; app.include_router(look_versions.router)  # 27 Dec: versions of a website's look (lookVersions, OFF)
 from . import call_extras; app.include_router(call_extras.router)  # messages and emoji during a call: switches (OFF), the admin's emoji
 from . import call_summary; app.include_router(call_summary.router)  # the summary of a call: chat, PDF, Word, picture, link (OFF)
 from . import clear_sound, media_checks as _media_checks; app.include_router(clear_sound.router); app.include_router(_media_checks.router)  # Clear sound and picture: switches (OFF), the admin's range
@@ -1925,6 +1935,7 @@ from . import raji_crew2; app.include_router(raji_crew2.router)
 from . import raji_helpers; app.include_router(raji_helpers.router)
 from . import raji_topics, raji_plans, rji_texts; app.include_router(raji_topics.router); app.include_router(raji_plans.router); app.include_router(rji_texts.router)  # page 99 (26 Dec): finds the topic, plans step by step, fair questions and text versions; all OFF
 from . import studio_chapters; app.include_router(studio_chapters.router)
+from . import studio_engine; app.include_router(studio_engine.router)
 from . import studio_angles; app.include_router(studio_angles.router)
 from . import version_pairs; app.include_router(version_pairs.router)  # owner 21 Dec: RAJI skills, skill maker, crew, LoopVib research; all OFF
 from . import near_copies as _near; app.include_router(_near.router)      # the same video posted twice: a staff list (OFF)
@@ -1963,6 +1974,8 @@ from . import content_keywords as _ckw; app.include_router(_ckw.router)  # keywo
 from . import meaning_search as _msr; app.include_router(_msr.router)  # meaning search: re-orders Glow post results by meaning (free model, OFF)
 from . import raji_bills as _rbl; app.include_router(_rbl.router)  # RAJI bill due dates from the person's own paid list (rajiBillDue, OFF)
 from . import rji_connectors as _rcon; app.include_router(_rcon.router)  # RAJI outside connectors, OAuth (features.rajiConnectors, OFF)
+from . import models_local as _mloc; app.include_router(_mloc.router)
+from . import rji_series as _rser; app.include_router(_rser.router)  # RAJI series posts: cards + caption from the person's words, drawn on our picture server (features.rajiSeries, OFF; owner 28 Dec)  # the model files in the models folder: present, switch, what waits (owner 27 Dec)
 from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); app.include_router(_shop_pay.money_sending.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
@@ -2012,6 +2025,7 @@ from . import shop_hoods as _shop_hoods; app.include_router(_shop_hoods.router) 
 from . import shop_many_pictures as _shop_many_pictures; app.include_router(_shop_many_pictures.router)  # owner 16 Dec: ad pictures of many products at once (shopManyPictures, OFF)
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
+from . import catering_money as _cater_money; app.include_router(_cater_money.router)  # 28 Dec: Catering & Events, the money side: fees to LoopVib, receivables, registration fees, plans (OFF)
 from . import shop_days as _shop_days; app.include_router(_shop_days.router)  # special days of stores and staff (shopDays, OFF)
 from . import shop_problems as _shop_problems  # noqa: F401  problems of all services in one staff list (vibeloop10, problemDesk, OFF)
 from . import shop_price_many as _shop_price_many; app.include_router(_shop_price_many.router)  # all prices of a store at once, lowest price of 30 days (vibeloop10, shopPriceMany, OFF)

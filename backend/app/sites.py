@@ -30,7 +30,7 @@ E = lambda s: html.escape(str(s or ""), quote=True)      # noqa: E731
 NS, OWN = "site", "sites"
 KINDS = {"resume": "sitesResume", "business": "sitesBusiness", "portfolio": "sitesBusiness", "bio": "sitesBio", "card": "sitesCards", "idcard": "sitesIdCards"}
 DESIGN_SET = {"resume": "resume", "card": "visiting"}
-LOOKS = {"blue": ("#2f6bff", "#1b2a7a"), "sun": ("#ffb21e", "#7a4b00"), "leaf": ("#14a05a", "#0b4d2c"), "rose": ("#e0364a", "#6b1020"),
+LOOKS = {"blue": ("#2a62f0", "#1b2a7a"), "sun": ("#ffb21e", "#7a4b00"), "leaf": ("#14a05a", "#0b4d2c"), "rose": ("#e0364a", "#6b1020"),
          "ink": ("#141634", "#000000"), "plum": ("#7c5cff", "#2e1f7a")}
 BLOCKS = ("hero", "about", "services", "gallery", "prices", "contact", "map", "experience", "skills", "education", "links")
 FORMATS = {"pdf": "Site download PDF", "docx": "Site download Word", "png": "Site download PNG", "jpg": "Site download JPG", "zip": "Full website download"}
@@ -340,6 +340,14 @@ def _blocks(bs: list) -> str:
     return "".join(f'<section class="b {E(x["type"])}"><h2>{E(x["title"] or x["type"].title())}</h2><p>{E(x["text"]).replace(chr(10), "<br>")}</p></section>' for x in bs)
 
 
+def on_accent(a: str) -> str:
+    """Text on the look's accent colour: white on a deep one, near-black on a light one (sun), so a name or link reads (WCAG AA)."""
+    try: r, g, b = (int(a.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError: return "#fff"
+    lin = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4      # noqa: E731
+    return "#141634" if 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.3 else "#fff"
+
+
 def page_html(s: dict, part: int = 0) -> str:
     a, d = two(s["look"]); f = s["fields"]; k = s["kind"]
     if k == "resume":
@@ -358,15 +366,16 @@ def page_html(s: dict, part: int = 0) -> str:
         nav = "".join(f'<a href="?page={i}"{" aria-current=page" if i == part else ""}>{E(p["name"])}</a>' for i, p in enumerate(ps)) if len(ps) > 1 else ""
         body = f'<div class="hero"><h1>{E(s["title"])}</h1><p>{E(f.get("tagline"))}</p></div>' + (f"<nav>{nav}</nav>" if nav else "") + _blocks(ps[part]["blocks"])
         if f.get("phone"): body += f'<p class="ct"><a class="lk" href="tel:{E(f["phone"])}">Call</a></p>'
-    css = (f":root{{--a:{a};--d:{d}}}body{{margin:0;font:16px/1.55 system-ui,sans-serif;color:#141634;background:#fff}}@media(prefers-color-scheme:dark){{body{{background:#0b0f1a;color:#eef0ff}}}}"
+    css = (f":root{{--a:{a};--d:{d};--at:{on_accent(a)}}}body{{margin:0;font:16px/1.55 system-ui,sans-serif;color:#141634;background:#fff}}@media(prefers-color-scheme:dark){{.lvsite{{background:#0b0f1a;color:#eef0ff}}}}"      # dark only inside the site: the page frame keeps its own colours
            "main,.bio,.card{max-width:860px;margin:auto}.hero{background:linear-gradient(135deg,var(--a),var(--d));color:#fff;padding:48px 20px}"
-           "nav{display:flex;gap:14px;padding:12px 20px;border-bottom:1px solid #8883}nav a{color:inherit}.b{padding:16px 20px;max-width:860px;margin:auto}"
+           ".lvsite nav{display:flex;gap:14px;padding:12px 20px;border-bottom:1px solid #8883}.lvsite nav a{color:inherit}.b{padding:16px 20px;max-width:860px;margin:auto}"      # scoped: the page frame has its own nav
            ".res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);max-width:960px;margin:auto}.res aside{background:var(--d);color:#fff;padding:24px}.res main{padding:24px}"
-           ".av{width:64px;height:64px;border-radius:50%;background:var(--a);color:#fff;display:grid;place-items:center;font-size:28px;font-weight:800}"
-           ".bio{text-align:center;padding:30px 16px}.bio .av{margin:auto}.lk{display:block;margin:10px auto;max-width:420px;padding:12px;border-radius:12px;background:var(--a);color:#fff;text-decoration:none;font-weight:700}"
+           ".av{width:64px;height:64px;border-radius:50%;background:var(--a);color:var(--at);display:grid;place-items:center;font-size:28px;font-weight:800}"
+           ".bio{text-align:center;padding:30px 16px}.bio .av{margin:auto}.lk{display:block;margin:10px auto;max-width:420px;padding:12px;border-radius:12px;background:var(--a);color:var(--at);text-decoration:none;font-weight:700}"
            ".card{display:grid;gap:16px;padding:20px}.card>div{border-radius:12px;padding:18px;aspect-ratio:89/51;border:1px solid #8885}.card .front{background:var(--d);color:#fff}"
            ".idcard>div{aspect-ratio:54/86;max-width:280px}.ct{padding:0 20px}@media(max-width:640px){.res{grid-template-columns:1fr}}")
-    return f'<style>{css}</style>{body}<footer style="padding:20px;opacity:.7;font-size:13px">Made with LoopVib Sites</footer>'
+    css += ".lvsite>footer{padding:20px;font-size:13px;color:#5f677f}@media(prefers-color-scheme:dark){.lvsite>footer{color:#9aa1b8}}"      # readable in both schemes (WCAG AA), no opacity
+    return f'<style>{css}</style><div class="lvsite">{body}<footer>Made with LoopVib Sites</footer></div>'
 
 
 @site.get("/s/{slug}", response_class=HTMLResponse)
@@ -400,9 +409,9 @@ def listed(db: Session) -> list[str]:
     on = {k: m(db, None, "sites") and m(db, None, v) for k, v in KINDS.items()}
     out = [x for x in out if on.get(x["kind"])]
     if out:      # a page that answers "not found" (maker suspended, erased or leaving) is not offered to search engines: one question for all makers in hand
-        from .leaving import gone_ids, leaving_ids
-        ids = {x.get("owner") for x in out}; away = leaving_ids(db) & ids
-        here = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), M.User.id.not_in(gone_ids())))) - away
+        from .leaving import Leaving, gone_ids
+        ids = {x.get("owner") for x in out if x.get("owner")}; away = Leaving(db).among(ids)      # asked only about the makers in hand, never the whole list
+        here = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), M.User.id.not_in(gone_ids())).limit(len(ids) or 1))) - away
         out = [x for x in out if x.get("owner") in here]
     return [x["slug"] for x in out][:5000]
 

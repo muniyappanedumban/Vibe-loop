@@ -45,3 +45,24 @@ def test_hls_build_and_serve(client, riya, admin, tmp_path, monkeypatch):
     assert client.get(f"/hls/{s['id']}/..%2Fsecret.ts").status_code == 404
     db = SessionLocal(); db.get(M.MediaFile, s["id"]).public = False; db.commit(); db.close()      # made private again → gone
     assert client.get(s["master"]).status_code == 404
+
+
+def test_a_ladder_made_by_another_server_is_served_from_the_bucket(client, riya, admin, tmp_path, monkeypatch):
+    """Several servers (27 Dec): with HLS_IN_BUCKET=1 the ladder goes to the bucket, master last; a server whose disk has none takes the file from there once."""
+    from app import storage
+    from app.config_resolver import BASE
+    class Bucket:
+        def __init__(self): self.d = {}; self.order = []
+        def upload_file(self, path, bucket, key, ExtraArgs=None): self.d[key] = open(path, "rb").read(); self.order.append(key)
+        def download_file(self, bucket, key, path):
+            if key not in self.d: raise RuntimeError("Not Found 404")
+            open(path, "wb").write(self.d[key])
+    monkeypatch.setitem(BASE["features"], "hlsRenditions", True); monkeypatch.setattr(hls.render, "media_dir", lambda: str(tmp_path))
+    url = upload(client, riya, "v.mp4", b"\x00\x00\x00\x18ftypmp42" + b"\0" * 64)["url"]; make_public(url); mid = url.split("/")[-1].split(".")[0]
+    b = Bucket(); monkeypatch.setenv("HLS_IN_BUCKET", "1"); monkeypatch.setenv("MEDIA_BACKEND", "s3"); monkeypatch.setenv("S3_BUCKET", "t"); monkeypatch.setattr(storage, "client", lambda: b)      # after the upload: the file itself stays on disk here
+    out = hls.hls_dir(mid); os.makedirs(out); open(os.path.join(out, "360.m3u8"), "w").write("#EXTM3U\n"); open(os.path.join(out, "360_00001.ts"), "wb").write(b"\x47" * 188); open(os.path.join(out, "master.m3u8"), "w").write("#EXTM3U\n")
+    assert hls._to_bucket(mid, out) == 3 and b.order[-1] == f"hls/{mid}/master.m3u8" and set(b.d) == {f"hls/{mid}/360.m3u8", f"hls/{mid}/360_00001.ts", f"hls/{mid}/master.m3u8"}
+    with SessionLocal() as db: db.merge(M.KV(ns=hls.NS, key=mid, value={"status": "done", "renditions": ["360p"]})); db.commit()
+    shutil.rmtree(out)      # this server never made it
+    r = client.get(f"/hls/{mid}/360_00001.ts"); assert r.status_code == 200 and r.content == b"\x47" * 188 and os.path.isfile(os.path.join(out, "360_00001.ts"))
+    assert client.get(f"/hls/{mid}/480.m3u8").status_code == 404      # not in the bucket either

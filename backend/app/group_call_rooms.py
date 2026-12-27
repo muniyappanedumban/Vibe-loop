@@ -213,4 +213,5 @@ def token(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     cfg = _server(db); p = perms(d, u.id)
     src = [s for k, v in SOURCES.items() if p[k] for s in v]
     if c.media == "audio": src = [s for s in src if s != "camera"]
-    return {"url": cfg["url"], "room": _room(c), "token": room_token(cfg, _room(c), u.id, u.name, True, sources=src), "sources": src}
+    from .routes_live import media_url
+    return {"url": media_url(db, cfg, _room(c)), "room": _room(c), "token": room_token(cfg, _room(c), u.id, u.name, True, sources=src), "sources": src}

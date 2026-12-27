@@ -12,6 +12,7 @@ def test_exports_warn_cache(client, admin, riya):
     with SessionLocal() as db: assert db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("A warning%")).count() == 1
     assert "export" in client.get("/admin/audit.csv?q=audit.export", headers=admin).text  # the export itself is audited
     s = client.get("/admin/cache/stats", headers=admin).json(); assert {"hits", "misses", "hitRate"} <= set(s)
+    assert s["scope"] in ("all servers", "this server process only") and ("all servers" in s["note"] or "This server process only" in s["note"])      # the admin sees which servers were counted
 
 
 def test_read_only_mode(client, admin, riya):

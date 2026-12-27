@@ -15,7 +15,7 @@ const read = (f: string) => readFileSync(f, 'utf8'); const page = read(join(ROOT
 const started = new Set(Object.values(D).flatMap(v => Array.isArray(v) ? v : v instanceof Set ? [...v] : v && typeof v === 'object' ? Object.entries(v).filter(([, on]) => on === true).map(([k]) => k) : []) as string[]);
 
 test('a page of an engine opens, and stands in the list, only with a clear yes for its switch and what that stands on', () => {
-  assert.match(page, /const useOn = [^\n]*\[e\.key, \.\.\.\(e\.needs \?\? \[\]\)\]\.every\(k => [^\n]*\?\.\[k\] === true\)/); assert.match(page, /on \? <Body [^\n]*: <OffNote/); assert.match(page, /return useOn\(e\) \? <Row [^\n]*: null/);
+  assert.match(page, /const useOn = [^\n]*\[e\.key, \.\.\.\(e\.needs \?\? \[\]\)\]\.every\(k => [^\n]*\?\.\[k\] === true\)/); assert.match(page, /on \? <Body [^\n]*: <OffNote/); assert.match(page, /return useOn\(e\) && !hid \? <Row [^\n]*: null/);   // and not hidden by the person (me3d)
   assert.match(read(join(ROOT, 'components/engines/live27/crowd.tsx')), /function Door\([\s\S]{0,140}const on = useSwitch\(k\)[\s\S]{0,260}if \(!on \|\| covered\) return null;/);
 });
 for (const k of KEYS) test(`${k}: one closed door`, () => {

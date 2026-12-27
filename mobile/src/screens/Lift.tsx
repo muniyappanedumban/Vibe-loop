@@ -8,6 +8,7 @@ import { vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
 // Every answer comes from the server: what is off in this place, or by this person, is not drawn. Orders already made stay open when the part is switched off.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { dropDraft, loadDraft, useDraft } from '../lib/draft';
 import { AppState, Linking, Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Avatar, Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, Tag, ToggleRow, useToast } from '../components/UI';
@@ -85,7 +86,10 @@ export function When({ at, set }: { at: number; set: (at: number) => void }) {
 export function LiftFind({ route, navigation }: any) {
   const on = useSwitch('lift'); const { toast, show, busy, run } = useBusy(); const [from, setFrom] = useState<Place | null>(route?.params?.from ?? null); const [to, setTo] = useState<Place | null>(route?.params?.to ?? null);
   const said = route?.params ?? {}, saidAt = Number(said.at) > Date.now() ? Number(said.at) : 0;      // what RAJI wrote down: the person sees it and can change it
-  const [plan, setPlan] = useState<'now' | 'later'>(saidAt ? 'later' : 'now'); const [at, setAt] = useState(() => saidAt || firstTime(Date.now())); const [seats, setSeats] = useState(() => Math.min(6, Math.max(1, Math.floor(Number(said.seats)) || 1))); const [women, setWomen] = useState(false); const [by, setBy] = useState<Sort>('soon'); const [found, setFound] = useState<Found | null>(null); const [yes, setYes] = useState<{ k?: Kind; g?: Going } | null>(null);
+  const [plan, setPlan] = useState<'now' | 'later'>(saidAt ? 'later' : 'now'); const [at, setAt] = useState(() => saidAt || firstTime(Date.now()));
+  const [seats, setSeats] = useState(() => Math.min(6, Math.max(1, Math.floor(Number(said.seats)) || 1))); const [women, setWomen] = useState(false); const [by, setBy] = useState<Sort>('soon'); const [found, setFound] = useState<Found | null>(null); const [yes, setYes] = useState<{ k?: Kind; g?: Going } | null>(null);
+  useEffect(() => { if (from || to || saidAt) return; loadDraft<{ from: Place | null; to: Place | null; seats: number }>('liftFind').then(d => { if (!d) return; setFrom(d.from); setTo(d.to); setSeats(d.seats); }); }, []);      // the last search typed here comes back after a restart
+  useDraft('liftFind', from || to ? { from, to, seats } : null);
   const { d: home, state } = useLoad(() => (on ? api.home(from) : Promise.resolve(null)), [on, from?.lat, from?.lng]); const has = (p: string) => !!home?.parts.includes(p); const planned = has('liftPlanned') && plan === 'later';
   const fresh = () => { setFound(null); setYes(null); }; const say = (m: string) => show(m, 'err');
   const body = () => ({ from, to, seats, women: has('liftWomen') && women, laterAt: planned ? at : null });
@@ -94,7 +98,7 @@ export function LiftFind({ route, navigation }: any) {
   useEffect(() => { if (ask && !looked.current) { looked.current = true; look(); } }, [ask]);      // one look, nothing is booked
   const first = <A,>(l: A[], is: (x: A) => boolean) => [...l.filter(is), ...l.filter(x => !is(x))];
   const title = $t('app.lift.lifts', 'Lifts'); if (!on) return <Page title={title}>{off()}</Page>;
-  if (yes && from && to) return <Book {...yes} body={body()} offer={!!found?.offer} at={planned ? at : null} onBack={() => setYes(null)} onDone={o => { setYes(null); setFound(null); navigation.replace('LiftOrder', { id: o.id }); }} />;
+  if (yes && from && to) return <Book {...yes} body={body()} offer={!!found?.offer} at={planned ? at : null} onBack={() => setYes(null)} onDone={o => { setYes(null); setFound(null); void dropDraft('liftFind'); navigation.replace('LiftOrder', { id: o.id }); }} />;
   return <Page title={title} sub={$t('app.lift.who', 'Who goes your way?')} toast={toast}>
     <FromTo from={from} to={to} say={say} door set={b => { if ('from' in b) setFrom(b.from ?? null); if ('to' in b) setTo(b.to ?? null); fresh(); }} /><BusyLine at={from} more={next => <FareWave next={next} />} />
     {home && from && !home.services.some(s => s.key !== 'parcel') ? <Card style={gap}><Text style={T.body}>{$t('app.lift.not_here', 'No lifts in this place yet.')}</Text></Card> : <>

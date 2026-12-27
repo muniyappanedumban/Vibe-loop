@@ -305,6 +305,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]
     if o.kind in ("join_fee", "join_second", "edition_fee"):
         from .join_fee import on_paid as _joined; _joined(db, o)
+    if o.kind == "cater_fee":
+        from .catering_money import on_paid as _cater_paid; _cater_paid(db, o)  # catering: a registration fee of a store, or a booking's LoopVib fees (28 Dec)
     if o.kind == "brief":
         from .marketplace import on_paid as _brief_paid; _brief_paid(db, o)  # #180: partnership paid after verified work
     if o.kind == "service":

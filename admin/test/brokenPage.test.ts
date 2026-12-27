@@ -19,6 +19,6 @@ test('the new version loads by itself once a minute at most, and only when the s
 test('the panel and the web app both stand inside the guard, with one rule', () => {
   const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
   assert.equal(read('web/src/brokenPage.ts'), read('admin/src/brokenPage.ts'));
-  for (const a of ['admin', 'web']) { const app = read(`${a}/src/App.tsx`), main = read(`${a}/src/main.tsx`);
+  for (const a of ['admin', 'web']) { const app = read(`${a}/src/App.tsx`) + (a === 'web' ? read('web/src/workspace.tsx') : ''), main = read(`${a}/src/main.tsx`);      // the web app's pages sit in workspace.tsx since the split load
     assert.ok(/<PageGuard at=\{.{1,40}\}><Suspense/.test(app), `${a}: the page`); assert.ok(/<PageGuard>\s*<App \/>/.test(main), `${a}: the whole`); assert.ok(main.includes('/client-errors'), `${a}: the fault is told`); }
 });

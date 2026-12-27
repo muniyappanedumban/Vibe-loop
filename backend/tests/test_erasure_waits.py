@@ -396,7 +396,7 @@ def strangers_moods_and_new_chats(S):
             if U in c.members: db.delete(c)
         for s in db.scalars(select(M.Status).where(M.Status.user_id == U)): db.delete(s)
         db.add(M.Status(id="ew_s", user_id=U, kind="text", text="t", audience="public")); db.commit(); s = db.get(M.Status, "ew_s")
-        sees = lambda: (RC.status_visible(db, s, me), any(x["id"] == "ew_s" for x in RC.list_status(100, me, db)), not refused(lambda: V.can_message(db, me, u)))
+        sees = lambda: (RC.status_visible(db, s, me), any(x["id"] == "ew_s" for x in RC.list_status(100, before=None, u=me, db=db)), not refused(lambda: V.can_message(db, me, u)))
         assert sees() == (True,) * 3
         for st, sus in (({"deleteAt": 2**45}, False), ({"deletedAt": 5}, False), ({}, True)): u.settings, u.suspended = st, sus; db.commit(); assert sees() == (False,) * 3, (st, sus)
         u.suspended, u.settings = False, {"deleteAt": 2**45}; db.add(M.Friend(user_id=U, friend_id=ME)); db.commit(); assert sees()[:2] == (True, True)      # a friend keeps them

@@ -128,7 +128,7 @@ def start_scheduled(lid: str, later: BackgroundTasks, mode: Literal["video", "au
     v.status = "live"; v.started_at = now_ms(); v.room = f"{L.AUDIO_PREFIX if mode == 'audio' else 'live_'}{v.id}"
     audit(db, u.handle, "live.start", v.id); db.commit()
     later.add_task(_tell, v.id)      # SL1: everyone who asked to be reminded; after the answer, so the host never waits for a long list
-    return {**L._live_json(v), "url": cfg["url"], "token": L.room_token(cfg, v.room, u.id, u.name, publish=True)}
+    return {**L._live_json(v), "url": L.media_url(db, cfg, v.room), "token": L.room_token(cfg, v.room, u.id, u.name, publish=True)}
 
 @router.delete("/live/scheduled/{lid}")
 def cancel(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

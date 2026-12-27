@@ -12,7 +12,7 @@ import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Linking, PanResponder, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSpeedAlert } from '../lib/speedAlert';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
@@ -34,7 +34,9 @@ import { MistLayer, useMist } from '../engines/Mist';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
 import { TravelOff } from '../components/TravelOff';
 import { MAP_LICENCE, activeFirst, startLayer } from '../lib/cityMap';
-import { CREDIT_MS, FUEL_NAMES, KM_STEPS, MORE_ICON, MapFilter, PLUG_NAMES, filterFor, filterOn, filterParts, filterQuery, mapName, moreLines, wheelName } from '../lib/cityMap';
+import { CLUSTER_FROM, CREDIT_MS, FUEL_NAMES, KM_STEPS, MORE_ICON, MapFilter, PLUG_NAMES, SavedFilter, clusterPins, filterFor, filterOn, filterParts, filterQuery, mapName, moreLines, sameFilter, savedFor, screenAt, wheelName } from '../lib/cityMap';
+import { dropFilter, saveFilter, savedFilters } from '../lib/mapSavedFilters';
+import { DrawnGround } from '../components/DrawnGround';
 import { At, INDIA, LAYER_NAMES, MapInfo, TILT, plane, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, Seen, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
 import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
@@ -84,7 +86,9 @@ export function CityMap({ route, navigation }: any) {
       .catch(e => show(e?.message ?? $t('app.screens.CityMap.not_saved', 'Not saved'), 'err')).finally(() => setProg(null)); };
   useEffect(() => { if (open) load(); }, [open]);
   // Near me: asks the phone once, with the phone's own permission box, and only moves the map there. Nothing is sent but the map's middle, as for any place search.
-  const [locating, setLocating] = useState(false);
+  const [locating, setLocating] = useState(false); const [permGone, setPermGone] = useState(false);      // 28 Dec: location refused for good, so the phone's own settings are the only way
+  const clustersOn = useSwitch('mapClusters'), savedOn = useSwitch('mapSavedFilters');
+  const [kept2, setKept2] = useState<SavedFilter[]>([]); useEffect(() => { if (savedOn) savedFilters().then(setKept2).catch(() => {}); }, [savedOn]);
   const [seen, setSeen] = useState<Seen[]>([]); const histOn = info?.history === true;      // on this phone only; never sent
   useEffect(() => { if (histOn) loadSeen().then(setSeen); else setSeen([]); }, [histOn]);
   const [flt, setFlt] = useState<MapFilter>({}); const [notKnown, setNotKnown] = useState(0); const [creditOpen, setCreditOpen] = useState(true);      // owner 14 Dec: one filter; the credit waits behind the small i
@@ -114,7 +118,8 @@ export function CityMap({ route, navigation }: any) {
   const toMe = async () => { const c = await myPlace(); if (c) { setMid(c); setZ(NEAR_ZOOM); } };
   const myPlace = async (): Promise<At | null> => { setLocating(true);
     try { const Location = require('expo-location'); const perm = await askPlace(Location);
-      if (!perm.granted) { show($t("app.screens.CityMap.no_perm", "Location is off for LoopVib. Drag the map to your area instead."), 'err'); return null; }
+      if (!perm.granted) { setPermGone(perm.canAskAgain === false); show($t("app.screens.CityMap.no_perm", "Location is off for LoopVib. Drag the map to your area instead."), 'err'); return null; }
+      setPermGone(false);
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); return { lat: c.coords.latitude, lng: c.coords.longitude };
     } catch { show($t("app.screens.CityMap.no_fix", "Couldn't find your place. Drag the map to your area instead."), 'err'); return null; } finally { setLocating(false); } };
   // places are asked for only when the map has come to rest, and only from a zoom where they can be told apart
@@ -141,6 +146,8 @@ export function CityMap({ route, navigation }: any) {
   const up = tilt && !!info?.tilt; const pl = plane(w, H, up);
   const tiles = (info?.tiles || kept.length) && w ? tilesFor(mid, z, pl.w, pl.h) : []; const src = (t: { z: number; x: number; y: number; left: number; top: number }) => { const h = holderOf(kept, t); return h ? localTile(h.area, t) : info?.tiles ? tileUrl(info.tiles.url, t) : null; };
   const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const all = extra ? [...items, ...extra.pins] : items; const pins = w ? pinsIn(sel && !all.some(i => i.id === sel.id) ? [...all, sel] : all, mid, z, pl.w, pl.h) : [];
+  // mapClusters (OFF): with many pins close together, one round pin with the count; the chosen pin always stays on its own
+  const grouped = clustersOn && pins.length >= CLUSTER_FROM ? clusterPins(pins.filter(p => p.i.id !== sel?.id), 28) : { single: pins, groups: [] }; const shown = clustersOn && sel ? [...grouped.single, ...pins.filter(p => p.i.id === sel.id)] : grouped.single;
   const in3 = info?.city3d && !flatWhy ? cityAt(info.city3d, mid) : null; const show3 = three && !!in3 && !!look3;
   const to3 = (a: At) => { setMid(a); if (z < 14) setZ(15); setThree(true); setTilt(false); };
   const layers = ['places', ...(info?.layers ?? [])]; const fp = filterParts(layer); const groups = activeFirst([...(info?.near ?? []), ...(info?.more ?? [])], layer);      // the chosen group leads the row, so it is never off the screen
@@ -189,6 +196,8 @@ export function CityMap({ route, navigation }: any) {
       {info.filter && !off && fp.ok ? <View style={{ marginBottom: S.sm }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: vsp(8) }} accessibilityLabel={$t("app.screens.CityMap.filter", "Filter")}>
           {filterOn(flt) ? <Chip label={$t("app.screens.CityMap.f_clear", "Clear")} icon="close" onPress={() => setFlt({})} /> : null}
+          {savedOn ? savedFor(kept2, layer).map(sf => <Chip key={`sf${sf.name}`} label={sf.name} icon="bookmark" active={sameFilter(sf.flt, flt)} onPress={() => setFlt(filterFor(sf.flt, layer))} onLongPress={() => dropFilter(layer, sf.flt).then(setKept2).then(() => show($t("app.screens.CityMap.f_dropped", "Saved filter removed"))).catch(() => {})} />) : null}
+          {savedOn && filterOn(flt) && !kept2.some(sf => sf.layer === layer && sameFilter(sf.flt, flt)) ? <Chip label={$t("app.screens.CityMap.f_save", "Save this filter")} icon="bookmark" onPress={() => saveFilter(layer, flt).then(setKept2).then(() => show($t("app.screens.CityMap.f_saved", "Filter saved on this phone"))).catch(() => {})} /> : null}
           {KM_STEPS.map(k => <Chip key={`k${k}`} label={`${k} km`} active={flt.km === k} onPress={() => setFlt({ ...flt, km: flt.km === k ? undefined : k })} />)}
           <Chip label={$t("app.screens.CityMap.f_open", "Open now")} icon="clock" active={!!flt.open} onPress={() => setFlt({ ...flt, open: !flt.open })} />
           <Chip label={$t("app.screens.CityMap.f_24", "24 hours")} active={!!flt.h24} onPress={() => setFlt({ ...flt, h24: !flt.h24 })} />
@@ -213,12 +222,16 @@ export function CityMap({ route, navigation }: any) {
       <View onLayout={e => setW(e.nativeEvent.layout.width)} {...drag.panHandlers} accessibilityLabel={$t("app.screens.CityMap.map", "Map")}
         style={{ height: H, borderRadius: look ? MAP_CORNER : R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: look ? 0 : 1, borderColor: C.line }}>
         <View pointerEvents="box-none" style={{ position: 'absolute', left: pl.left, top: pl.top, width: pl.w, height: pl.h, transform: up ? [{ perspective: TILT.perspective }, { rotateX: `${TILT.deg}deg` }] : undefined }}>
+        {!info.tiles && !off && info.ground === 'drawn' ? <DrawnGround mid={mid} z={z} w={pl.w} h={pl.h} /> : null}
         {tiles.map(t => { const u = src(t); return u ? <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: u }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} /> : null; })}
         <RouteLine pts={way} via={via} mid={mid} z={z} w={w} h={H} />
         {fog && mist.k.on ? <MistLayer seen={mist.k.seen} mid={mid} z={z} w={pl.w} h={pl.h} me={mist.me} pulse={mist.fresh.at} /> : null}
-        {look ? pins.map(p => { const s = pinSize(pins.length); return <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} accessibilityState={{ selected: sel?.id === p.i.id }} hitSlop={s < 44 ? 6 : 0}
+        {grouped.groups.map(g => <Pressable key={g.key} onPress={() => { setMid(screenAt(mid, z, pl.w, pl.h, g.left, g.top)); setZ(zoomBy(z, 2)); setSel(null); }} accessibilityRole="button" accessibilityLabel={`${g.n} ${$t("app.screens.CityMap.group_pins", "places here, tap to look closer")}`}
+          style={{ position: 'absolute', left: g.left - 19, top: g.top - 19, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 2, borderColor: C.violet, transform: up ? [{ rotateX: `-${TILT.deg}deg` }] : undefined }}>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontWeight: '800', fontSize: vfs(13), color: C.ink }}>{g.n}</Text></Pressable>)}
+        {look ? shown.map(p => { const s = pinSize(pins.length); return <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} accessibilityState={{ selected: sel?.id === p.i.id }} hitSlop={s < 44 ? 6 : 0}
           style={{ position: 'absolute', left: p.left - s / 2, top: p.top - s / 2, zIndex: sel?.id === p.i.id ? 1 : 0, transform: up ? [{ rotateX: `-${TILT.deg}deg` }] : undefined }}><MapPin icon={signOf(p.i.kind) === 'pin' ? pinIcon : signOf(p.i.kind)} size={s} chosen={sel?.id === p.i.id} /></Pressable>; })
-        : pins.map(p => <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
+        : shown.map(p => <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
           style={{ position: 'absolute', left: p.left - 15, top: p.top - 30, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: sel?.id === p.i.id ? C.pink : C.violet, borderWidth: 2, borderColor: '#fff', transform: up ? [{ rotateX: `-${TILT.deg}deg` }] : undefined }}>
           <Icon name="pin" size={15} color={inkOn(sel?.id === p.i.id ? C.pink : C.violet)} /></Pressable>)}
         </View>
@@ -247,6 +260,7 @@ export function CityMap({ route, navigation }: any) {
         {shopRent && layer === nearLayer('rental') ? <Btn small kind="ghost" icon="shop" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.shop_rent", "Vehicles from checked shops")} onPress={() => navigation.navigate('RentVehicles', { lat: mid.lat, lng: mid.lng })} /> : null}
         {listed && layer === nearLayer('parking') ? <Btn small kind="ghost" icon="shop" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.listed_parking", "Parking you can ask for")} onPress={() => navigation.navigate('StayFind', { kind: 'parking', lat: mid.lat, lng: mid.lng })} /> : null}
         {info.drive && layer === nearLayer('road') ? <Btn small kind="ghost" icon="bolt" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.drive", "Drive alerts")} onPress={() => navigation.navigate('DriveAlerts', { side })} /> : null}
+        {permGone ? <Btn small kind="ghost" icon="shield" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.open_settings", "Open phone settings for location")} onPress={() => { void Linking.openSettings(); }} /> : null}
         <Text style={[T.small, { color: C.inkSoft }]}>{layer === nearLayer('road') ? $t("app.screens.CityMap.road_note", "Road alerts come from open map data. They show only where the data has them, so a road with none marked may still have one.")
           : layer === nearLayer('rental') ? $t("app.screens.CityMap.rental_note", "Rental places from open map data. Rent shows only when the shop gave it. You pay at the shop: LoopVib takes no booking money.")
           : layer === nearLayer('charge') ? $t("app.screens.CityMap.charge_note", "Charging places from open map data. We can't tell if a charger is free or working right now.")
@@ -254,7 +268,7 @@ export function CityMap({ route, navigation }: any) {
       </View> : null}
       {!off && TRANSIT_LAYERS.includes(layer) ? <TransitLines side={side} layer={layer} at={mid} on={info.lines === true && z >= 11}
         onLine={ps => { setWay(ps.map(p => ({ lat: p.lat, lng: p.lng }))); const f = ps.length ? fitWay(ps, w, H) : null; if (f) { setMid(f.mid); setZ(Math.max(11, f.z)); } }} onStop={p => { setMid({ lat: p.lat, lng: p.lng }); if (z < 14) setZ(14); }} /> : null}
-      {!info.tiles && !off && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
+      {!info.tiles && !off && !show3 && info.ground !== 'drawn' ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
       {z < 11 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.zoom_in", "Zoom in, or pick a city, to see places.")}</Text>
         : !pins.length && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}
       {sel ? <Card style={{ marginTop: S.md }}>

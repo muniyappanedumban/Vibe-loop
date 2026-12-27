@@ -19,7 +19,7 @@ Row: [name, category, brightness, contrast, saturate, hueRotateDeg, sepia, grays
   GET/PUT /me/filters/hidden {ids}   a person's own hidden filters (KV "filterhide", erased with them and in their download)
 Admin choices: KV ns "filtercat" key "cfg" (no migration).
 
-New list (owner 26 Dec 2026, features.trueFilters, OFF): 66 colour looks ("lk…", drawn over the photo or video; 27 Dec: the 11 frames are in no list, Studio and Cinema came) and, with features.artFilters, 44 photo filters
+New list (owner 26 Dec 2026, features.trueFilters, OFF): 74 colour looks ("lk…", drawn over the photo or video; 27 Dec: the 11 frames are in no list, Studio and Cinema came) and, with features.artFilters, 44 photo filters
 ("ar…", a new photo made on the phone) take the place of everything above. data/new_looks.json is the one source, shared with the app (lib/newLooks.data.ts).
   GET /filters?set=new               only an app that knows the new list asks for it; an older app keeps the old one
   GET /admin/filters                 has both: items/cats (old) and looks/lookCats (new); the same PUT changes both. `amt` = where the strength starts, `v` =
@@ -166,9 +166,9 @@ VIDEO = [
     ["Sodium Light","Night",0.95,1.15,1.1,-18,0.32,0,0,"#ff9e3d@0.2@overlay",0.5,0.14,""],
     ["Comic Pop","Artistic",1.05,1.8,2.1,0,0,0,0,"",0,0,""],
     ["Ink Wash","Artistic",1.12,1.5,0,0,0.2,0.9,0.3,"",0.2,0.1,""],
-    ["Pastel Reel","Artistic",1.14,0.82,0.9,-10,0,0,0,"#fbe3f0@0.18@screen",0,0.08,""],
+    ["Pastel Flick","Artistic",1.14,0.82,0.9,-10,0,0,0,"#fbe3f0@0.18@screen",0,0.08,""],
     ["Duotone Loop","Artistic",1,1.3,1,200,0,0,0,"#3b3fb6@0.2@overlay",0.2,0,""],
-    ["Velvet Reel","Premium",0.95,1.2,1.15,-24,0.08,0,0,"#5a1846@0.18@soft-light",0.4,0.05,""],
+    ["Velvet Flick","Premium",0.95,1.2,1.15,-24,0.08,0,0,"#5a1846@0.18@soft-light",0.4,0.05,""],
     ["Gold Frame","Premium",1.04,1.15,1.15,-12,0.28,0,0,"#d4af37@0.18@soft-light",0.35,0.05,"bars"],
     ["Indigo Night","Premium",0.92,1.2,1.1,28,0,0,0,"#3b3fb6@0.22@soft-light",0.45,0.05,""],
 ]

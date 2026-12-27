@@ -72,10 +72,20 @@ def road_notes(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le
 # and posts one Drop whose canvas.tripStory the app draws as the moving loop map. Home and work are left out unless kept on purpose.
 CARDS = ["board", "days", "photos", "ticket", "stamps", "totals", "crew", "notes", "rain", "hideHome", "pace", "night"]   # 21 Dec: the travel-mode ideas, as story cards
 MODES = ["car", "bike", "train", "bus", "flight", "walk", "boat", "metro", "cycle", "auto"]
+# Travel timeline (owner 27 Dec: "this type and other 3 types of travel timeline", with admin control and RAJI): four more kinds of the same story. The loop map is
+# one trip of up to 31 days; a timeline may cover up to a year: every leg on the map with the km counting up (run), month by month (months), the stops as photo
+# cards (photos), one card of totals (year). Which kinds people get is the admin's list defaults.travel.routeKinds, which ships with the loop map only.
+KINDS = ["loop", "run", "months", "photos", "year"]
+
+
+def spread(ids: list, most: int) -> list:
+    """At most `most` of them, evenly over the whole stretch, the first and the last always kept: a year with many posts is not cut off in March."""
+    if len(ids) <= most or most < 2: return ids[:max(most, 0)]
+    return [ids[round(i * (len(ids) - 1) / (most - 1))] for i in range(most)]
 
 
 class StoryIn(BaseModel):
-    fromAt: int = Field(ge=0); toAt: int = Field(ge=0); mode: str = "car"
+    fromAt: int = Field(ge=0); toAt: int = Field(ge=0); mode: str = "car"; kind: str = Field(default="loop", max_length=12)
     order: list[str] = Field(default_factory=list, max_length=30); title: str = Field(default="", max_length=80)
     audience: str = Field(default="public", pattern="^(public|circle|only_me)$")
     cards: list[str] = Field(default_factory=list, max_length=24); steps: int | None = Field(None, ge=1, le=500000); cover: str = Field(default="", max_length=60)   # cover: the person's own ticket line (never a real PNR)
@@ -86,10 +96,14 @@ def story_of(db, u, b: StoryIn) -> dict:
     from .user_app import setting as ua_setting
     allowed = ua_setting(db, "defaults.travel.routeModes", u) or MODES
     if b.mode not in allowed: raise HTTPException(403, "This way of travelling is turned off")
-    if b.toAt <= b.fromAt or b.toAt - b.fromAt > 31 * 86400000: raise HTTPException(400, "Pick a trip of up to 31 days")
-    mine = {p.id: p for p in _mine(db, u, b.fromAt, b.toAt, 200)}
+    if b.kind not in KINDS: raise HTTPException(400, "Unknown kind of trip story")
+    if b.kind not in (ua_setting(db, "defaults.travel.routeKinds", u) or ["loop"]): raise HTTPException(403, "This kind of trip story is turned off")
+    line = b.kind != "loop"
+    if b.toAt <= b.fromAt or b.toAt - b.fromAt > (366 if line else 31) * 86400000: raise HTTPException(400, "Pick a stretch of up to a year" if line else "Pick a trip of up to 31 days")
+    mine = {p.id: p for p in _mine(db, u, b.fromAt, b.toAt, 500 if line else 200)}
     ids = [i for i in b.order if i in mine] if b.order else list(mine)
-    most = int(ua_setting(db, "limits.routeStoryStops", u) or 20); ids = ids[:most]
+    most = int(ua_setting(db, "limits.routeLineStops", u) or 60) if line else int(ua_setting(db, "limits.routeStoryStops", u) or 20)
+    ids = spread(ids, most) if line and not b.order else ids[:most]
     if len(ids) < 2: raise HTTPException(400, "A trip story needs at least two of your posts with a place")
     stops = [{"id": i, "lat": round(mine[i].lat, 4), "lng": round(mine[i].lng, 4), "place": mine[i].place, "photo": mine[i].media_url if mine[i].media_kind != "video" else None, "at": mine[i].at} for i in ids]
     dist = sum(km(x["lat"], x["lng"], y["lat"], y["lng"]) for x, y in zip(stops, stops[1:]))
@@ -113,7 +127,16 @@ def story_of(db, u, b: StoryIn) -> dict:
     if asked and feature(db, u, "tripFacts") is True:   # 21 Dec (vibeloop8): staff-typed facts for the story; OFF
         vids = {i: mine[i].media_url for i in ids if mine[i].media_kind == "video" and mine[i].media_url}
         out["facts"] = TF.facts(db, stops, asked, b.steps, vids); out["cards"] = cards + asked
+    if line: out["kind"] = b.kind      # the loop map's answer stays as it was
     return out
+
+
+@router.get("/map/ground")
+def map_ground(db: Session = Depends(get_db), u=Depends(current_user)):
+    """The map background the admin chose for every map (Admin Panel, Map and location: settings / mapTiles), for the running map of the travel timeline.
+    None chosen, or switched off there: null, and the app draws the route on a plain sea. Nothing about the person is read or kept."""
+    from .map_shapes import map_name, map_tiles
+    return {"tiles": map_tiles(db), "mapName": map_name(db)}
 
 
 @router.post("/me/route-story/preview")

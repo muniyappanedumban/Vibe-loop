@@ -86,7 +86,7 @@ export function SiteLook() {
       <button className="btn sm ghost" disabled={busy} onClick={() => { setMsg(null); load(); }}>Load again</button>
     </div>
     {problem && changed ? <p className="small" role="status">{problem}</p> : msg ? <p className="small" role="status">{msg}</p> : null}
-  </Card><EnquiryBands /><CreatorDeals /></>;
+  </Card><EnquiryBands /><CreatorDeals /><LookVersions site={site} name={NAMES[site] ?? site} current={ready} onLive={load} /></>;
 }
 
 /** Creator stories on the website (landingStories, OFF): texts.stories, one on a line, "Name | story" (site_look.py). */
@@ -120,9 +120,9 @@ function LangWords({ site, v, up }: { site: string; v: Look; up: (x: Partial<Loo
   return <details><summary><b>Other languages</b> <span className="muted small">Only words a native speaker checked. Shown while the {site === 'landing' ? 'website' : 'Ads Manager'} language switch is on.</span></summary>
     <span className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 8 }} role="group" aria-label="Checked languages">
       {LANGS.map(([c, name]) => <label key={c} className="small"><input type="checkbox" checked={list.includes(c)} onChange={e => set('languages.reviewed', (e.target.checked ? [...list, c] : list.filter(x => x !== c)).join(','))} /> {name}</label>)}</span>
-    {list.filter(c => LANGS.some(l => l[0] === c)).map(c => <details key={c} style={{ marginTop: 8 }}><summary>{LANGS.find(l => l[0] === c)?.[1]} words</summary>
+    {list.filter(c => LANGS.some(l => l[0] === c)).map(c => { const missing = keys.filter(([k]) => !(t[`${c}:${k}`] ?? '').trim() && (!k.startsWith('brand.') || ((t[k] ?? '').trim() !== '' && (t[k] ?? '').trim() !== '-'))).length; return <details key={c} style={{ marginTop: 8 }}><summary>{LANGS.find(l => l[0] === c)?.[1]} words {missing ? <span className="muted small">· {missing} of {keys.length} missing: the website offers this language only when every word is there</span> : <span className="muted small">· complete, offered on the website</span>}</summary>
       {DRAFTS[c] ? <p className="small"><b>Drafts, not read yet.</b> Grey words are drafts nobody who speaks {LANGS.find(l => l[0] === c)?.[1]} has read. The website never shows them. “Take” puts one into its box, to correct there; it counts only after you save.</p> : null}
-      <div className="grid" style={{ gap: 6, marginTop: 6 }}>{keys.map(([k, name]) => <div key={k} className="small"><label>{name} <input lang={c} placeholder={DRAFTS[c]?.[k] ?? ''} value={t[`${c}:${k}`] ?? ''} maxLength={k.startsWith('brand.') || k.startsWith('web.') || k.startsWith('nav.') ? 80 : 600} style={{ width: '100%' }} onChange={e => set(`${c}:${k}`, e.target.value)} /></label>{DRAFTS[c]?.[k] && !t[`${c}:${k}`] ? <button className="btn sm ghost" aria-label={`Take the draft of ${name}`} onClick={() => set(`${c}:${k}`, DRAFTS[c]?.[k] ?? '')}>Take</button> : null}</div>)}</div></details>)}
+      <div className="grid" style={{ gap: 6, marginTop: 6 }}>{keys.map(([k, name]) => <div key={k} className="small"><label>{name} <input lang={c} placeholder={DRAFTS[c]?.[k] ?? ''} value={t[`${c}:${k}`] ?? ''} maxLength={k.startsWith('brand.') || k.startsWith('web.') || k.startsWith('nav.') ? 80 : 600} style={{ width: '100%' }} onChange={e => set(`${c}:${k}`, e.target.value)} /></label>{DRAFTS[c]?.[k] && !t[`${c}:${k}`] ? <button className="btn sm ghost" aria-label={`Take the draft of ${name}`} onClick={() => set(`${c}:${k}`, DRAFTS[c]?.[k] ?? '')}>Take</button> : null}</div>)}</div></details>; })}
   </details>;
 }
 
@@ -188,5 +188,31 @@ function CreatorDeals() {
     <label className="lbl">Show "Creators like you" only for groups of at least this many (never under {d.lowest}) <input className="narrow" type="number" min={d.lowest} value={d.min} onChange={e => setD({ ...d, min: e.target.value })} /></label>
     <div style={{ marginTop: 8 }}><button className="btn sm" disabled={!ok} onClick={() => void save()}>Save</button></div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
+  </Card>;
+}
+
+/* 27 Dec (features.lookVersions, OFF): versions of a website's look. GET/POST /admin/site-look/{site}/versions, …/ask (RAJI drafts), …/{n}/live (go live or go back).
+   The live save stays the one store of the look; the list keeps drafts and earlier looks with who, when and why. */
+type Ver = { n: number; by: string; at: number; note: string; state: 'live' | 'draft' | 'old'; from: 'staff' | 'raji'; wish?: string; drafted?: boolean };
+function LookVersions({ site, name, current, onLive }: { site: string; name: string; current: Look; onLive: () => Promise<void> }) {
+  const { Card } = KIT;
+  const [v, setV] = useState<{ live: number; versions: Ver[] } | null | 'off'>(null); const [wish, setWish] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => { try { setV(await api<{ live: number; versions: Ver[] }>(`${PATH}/${site}/versions`)); } catch (e) { setV((e as Error).message.includes('turned off') ? 'off' : null); setMsg((e as Error).message); } }, [site]);
+  useEffect(() => { load(); }, [load]);
+  if (v === 'off') return null;
+  const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(null); try { await f(); await load(); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const when = (t: number) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : 'before versions were kept');
+  return <Card title={`Versions of the look · ${name}`}>
+    <p className="muted small">What visitors see is the live version. A draft changes nothing until somebody says "Go live"; any earlier version can go live again.</p>
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <button className="btn sm" disabled={busy} onClick={() => void run(() => api(`${PATH}/${site}/versions`, { method: 'POST', body: { look: current, note: 'Saved from the editor as a draft' } }), 'Draft kept.')}>Keep what I typed as a draft</button>
+      <input aria-label="Ask RAJI for a change" placeholder="Ask RAJI, e.g. warmer words for the first screen" value={wish} maxLength={500} onChange={e => setWish(e.target.value)} style={{ minWidth: 280 }} />
+      <button className="btn sm ghost" disabled={busy || wish.trim().length < 5} onClick={() => void run(async () => { const r = await api<Ver>(`${PATH}/${site}/versions/ask`, { method: 'POST', body: { wish: wish.trim() } }); setWish(''); if (!r.drafted) throw new Error('RAJI could not draft this now (no model answered). The draft holds the live look: edit it by hand.'); }, 'RAJI made a draft.')}>Ask RAJI</button>
+    </div>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {v && v.versions.length ? <table className="tbl"><thead><tr><th>Version</th><th>State</th><th>Who</th><th>When</th><th>Note</th><th></th></tr></thead><tbody>
+      {v.versions.map(x => <tr key={x.n}><td>v{x.n}</td><td>{x.state === 'live' ? <b>live</b> : x.state}{x.from === 'raji' ? ' · RAJI' : ''}</td><td>{x.by || '—'}</td><td>{when(x.at)}</td><td>{x.note}{x.wish ? <><br /><span className="muted small">Wish: {x.wish}</span></> : null}</td>
+        <td>{x.state !== 'live' ? <button className="btn sm" disabled={busy} onClick={() => void run(async () => { const why = await noted(`${name}: version ${x.n} goes live`); await api(`${PATH}/${site}/versions/${x.n}/live`, { method: 'POST', body: { reason: why } }); await onLive(); }, `Version ${x.n} is live. Visitors see it within a minute.`)}>{x.state === 'old' ? 'Go back to this' : 'Go live'}</button> : null}</td></tr>)}
+    </tbody></table> : v ? <p className="muted small">No versions yet.</p> : null}
   </Card>;
 }

@@ -42,8 +42,8 @@ export function Planner() {
         </div>)}
     </div>
     <h2>In {monthName(mo)}</h2>
-    {list.length ? <table className="tbl"><thead><tr><th>Campaign</th><th>Runs</th><th>Status</th></tr></thead>
-      <tbody>{list.map(c => <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a></td><td>{when(c.startAt)} – {when(c.endAt)}</td><td><Status s={statusOf(c)} /></td></tr>)}</tbody></table>
+    {list.length ? <div className="table-wrap"><table className="tbl"><thead><tr><th>Campaign</th><th>Runs</th><th>Status</th></tr></thead>
+      <tbody>{list.map(c => <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a></td><td>{when(c.startAt)} – {when(c.endAt)}</td><td><Status s={statusOf(c)} /></td></tr>)}</tbody></table></div>
       : <p className="muted">No campaigns run in this month. <a href="#/campaigns/new">Plan one</a>.</p>}
   </section>;
 }

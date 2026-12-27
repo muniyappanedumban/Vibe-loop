@@ -1,4 +1,6 @@
 import { MoneyTop } from '../components/MoneyTop';
+import { OfflinePill } from '../components/OfflinePill';
+import { dropDraft, loadDraft, useDraft } from '../lib/draft';
 import { arrows } from '../lib/rtlRules';
 import { withParams } from '../components/RouteGuard';
 // Delivery people of the shop (server shop_drivers.py; shop, shopDrivers, OFF): joining and papers, the day's jobs, nobody at home, the money of the day, safety.
@@ -73,11 +75,12 @@ export function DriverJoin({ navigation }: any) {
   const xl = useSwitch('parcelXL'), own = useOwnQuestions('driver');
   const { on, me, setMe, err, load } = useMe(navigation); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [f, setF] = useState<{ pin: string; name: string; phone: string; km: string } | null>(null);
-  useEffect(() => { if (me && !f) setF({ pin: me.pin, name: me.helper?.name ?? '', phone: me.helper?.phone ?? '', km: String(me.km) }); }, [me]);
+  useEffect(() => { if (me && !f) loadDraft<typeof f>('driverJoin').then(d => setF(d ?? { pin: me.pin, name: me.helper?.name ?? '', phone: me.helper?.phone ?? '', km: String(me.km) })); }, [me]);
+  useDraft('driverJoin', f);      // what is typed stays on this phone until it is saved
   if (!on) return <Off title={$t(K + 'join', 'Drive with LoopVib')} />;
   if (!me || !f) return <Screen><Header title={$t(K + 'join', 'Drive with LoopVib')} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const free = ['draft', 'refused'].includes(me.state), closed = me.state === 'blocked';
-  const put = async (b: object, done?: string) => { if (busy) return; setBusy(true); try { const v = await call<Me>('PUT', '/me/driver', b); setMe(v); if (done) show(done); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
+  const put = async (b: object, done?: string) => { if (busy) return; setBusy(true); try { const v = await call<Me>('PUT', '/me/driver', b); setMe(v); void dropDraft('driverJoin'); if (done) show(done); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
   const save = () => {
     const b: any = {}; const km = Number(f.km);
     if (free) { if (!/^[1-9]\d{5}$/.test(f.pin.trim())) return show($t(K + 'pin_bad', 'A PIN code has 6 digits.'), 'err'); b.pin = f.pin.trim(); }
@@ -149,7 +152,7 @@ export function DriverWork({ navigation }: any) {
   const take = async (j: Job) => { if (busy) return; setBusy(true); try { await call('POST', `/shop-jobs/${encodeURIComponent(j.id)}/take`); await loadJobs(); navigation.navigate('DriverJob', { id: j.id }); } catch (e) { setAway(a => [...a, j.id]); show(say(e), 'err'); loadJobs().catch(() => {}); } finally { setBusy(false); } };
   const appStep = async (a: AppJob, s: string) => { if (busy) return; setBusy(true); try { await call('POST', `/own-jobs/${encodeURIComponent(a.id)}/${s}`, {}); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); loadJobs().catch(() => {}); } };
   const free = (jobs?.free ?? []).filter(j => !only || j.work === only), offer = jobs?.online && !jobs.running.length && navigation.isFocused?.() !== false ? nextOffer(free, away) : null, kinds = [...new Set((jobs?.free ?? []).map(j => j.work))];
-  return <Screen><Header title={title} sub={me?.town || undefined} />
+  return <Screen><Header title={title} sub={me?.town || undefined} /><OfflinePill style={{ marginHorizontal: 20, marginBottom: 8 }} label={$t('app.shop.driver.offline', 'Offline · showing the last list')} />
     <Card style={gap}><Row icon="motion" title={jobs?.online ? $t(K + 'online', 'You are online') : $t(K + 'offline', 'You are offline')} sub={me?.cannot ?? (me && !me.places ? $t(K + 'no_places', "Places aren't open on LoopVib yet, so no job can come.") : $t(K + 'place_note', 'Your place is shared only while you bring something.'))} right={<Toggle value={!!jobs?.online} onChange={turn} label={$t(K + 'online_label', 'Online for jobs')} />} /></Card>
     {on ? <DriverRules onSince={jobs?.online ? me?.onSince : null} /> : null}
     {jobs?.running.map(j => <Card key={j.id} style={gap}><Row icon="pin" title={arrows(`${j.from} → ${j.area}`)} sub={[$t(K + 'state_' + j.state, STATE[j.state]), j.dueAt ? $t(K + 'by', 'by {t}').replace('{t}', time(j.dueAt)) : ''].filter(Boolean).join(', ')} right={<Tag label={$t(K + 'now', 'Now')} />} onPress={() => navigation.navigate('DriverJob', { id: j.id })} /></Card>)}
@@ -187,7 +190,7 @@ function DriverJobBody({ navigation, route }: any) {
   const pic = async () => { if (busy) return; setBusy(true); try { const [url] = await photosUp('camera', 1); if (url) { await call('POST', `/shop-jobs/${encodeURIComponent(id)}/photo`, { photo: url }); setShot({ at: j.state, url }); } } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
   const step = NEXT[j.state]!, door = j.state === 'at_door', hand = j.state === 'taken' && !!j.needs?.handover, payNow = !!j.cashPaise && step.to === (j.cashAt ?? 'delivered'), atCounter = !!j.to?.counter, noCode = j.needs?.door === false && !atCounter, neighbourOk = j.home?.neighbour === 'yes' || atCounter || noCode || !!j.codeFree, mustPhoto = door && !!j.needsPhoto && !j.codeFree && j.home?.neighbour !== 'yes' && !j.photoThere && shot?.at !== 'at_door', to = j.state === 'taken' || j.state === 'going_back' ? j.fromAt : j.toAt, h = homeNow(j.home, j.cashPaise, now, jobs?.rings ?? 2), w = wishLines(j.to?.wishes);
   const go = () => { if (mustPhoto || (door && j.proof?.photo && !j.proof.done.includes('drop'))) return show($t(K + 'photo_must', 'Take a photo of the hand-over first.'), 'err'); if (hand && !/^\d{4}$/.test(code)) return show(j.work === 'parcels' ? $t('app.shop.parcelProof.code_need', "Type the sender's 4 digits.") : $t(K + 'hand_need', "Type the store's 4 digits."), 'err'); if (door && !neighbourOk && !/^\d{4}$/.test(code)) return show($t(K + 'code_need', "Type the buyer's 4 digits."), 'err'); if (payNow && !cash) return show($t(K + 'cash_need', 'Take the cash first.'), 'err'); act('step', { to: step.to, ...(hand || (door && !neighbourOk) ? { code } : {}), ...(payNow ? { cashPaise: j.cashPaise } : {}) }); };
-  return <Screen><Header title={title} sub={j.dueAt ? $t(K + 'by', 'by {t}').replace('{t}', time(j.dueAt)) : undefined} />
+  return <Screen><Header title={title} sub={j.dueAt ? $t(K + 'by', 'by {t}').replace('{t}', time(j.dueAt)) : undefined} /><OfflinePill style={{ marginHorizontal: 20, marginBottom: 8 }} label={$t('app.shop.driver.offline', 'Offline · showing the last list')} />
     {j.number ? <OrderNumber number={j.number} /> : null}{j.times ? <OrderTimes times={j.times} names={timeNames()} style={gap} /> : null}
     <Card style={gap}><Row icon="shop" title={j.from} sub={j.fromAddress} /><Row icon="pin" title={j.to?.name || j.area} sub={j.to?.address} />
       {j.street ? <Row icon="people" title={$t(K + 'street', 'Street run {r}').replace('{r}', j.street.run)} sub={$t(K + 'street_sub', 'Orders so far: {n}, close together. Jobs with this name go in one trip.').replace('{n}', String(j.street.orders))} /> : null}

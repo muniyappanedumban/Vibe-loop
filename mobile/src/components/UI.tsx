@@ -153,7 +153,7 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
 
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
-export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
+export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly, hint }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; /** what the press does, for a screen reader, when the title alone doesn't say */ hint?: string; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   // owner 22 Dec (simple): one tap = one action. While the press is still working (a promise) or within 250 ms (a bounce), more taps do nothing; steppers still count every deliberate tap.
   const busy = React.useRef(0);
   const bk = useScreenKey(); const once = onPress ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; if (kind !== 'ghost') clearEdited(bk); let r: any; try { r = (onPress as any)(); } catch (e) { busy.current = 0; throw e; }
@@ -174,13 +174,13 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   if (sky) {
     const fill = off ? sky.c.surface2 : kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'lime' ? sky.c.accent2 : kind === 'danger' ? sky.c.danger : undefined;
     return (
-      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ maxWidth: '100%', borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
+      <PressScale accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint} disabled={disabled} onPress={tap} style={[{ maxWidth: '100%', borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
         {kind === 'prism' && !off ? <LinearGradient colors={mainOf(sky.c).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.pill }}>{content}</LinearGradient> : content}
       </PressScale>
     );
   }
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
+    <PressScale accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint} disabled={disabled} onPress={tap} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
     </PressScale>
   );
@@ -189,17 +189,17 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
 /** R187 §27: a chip is 40 tall, so 2 more above and below makes a 44pt touch target; a long (Indic) label stays on one line inside it. */
 const PRESSED = { opacity: 0.7 };
 const CHIP_SLOP = { top: 2, bottom: 2 };
-export function Chip({ label, active, onPress, color = C.violet, icon, says }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName; /** read out instead of the label */ says?: string }) {
+export function Chip({ label, active, onPress, onLongPress, color = C.violet, icon, says }: { label: string; active?: boolean; onPress?: () => void; /** a long press, for a second action such as remove (28 Dec) */ onLongPress?: () => void; color?: string; icon?: IconName; /** read out instead of the label */ says?: string }) {
   const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink); const sky = useSkyline('glow');
   // R190 full rebuild: quiet filled pills; the chosen one takes the accent.
   if (sky) return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, { height: tall(44, 1.4), borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? mainOf(sky.c).fill : sky.c.surface2 }, pressed && PRESSED]}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, { height: tall(44, 1.4), borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? mainOf(sky.c).fill : sky.c.surface2 }, pressed && PRESSED]}>
       {(icon ?? skyWords(label).icon) ? <Icon name={(icon ?? skyWords(label).icon)!} size={14} color={active ? mainOf(sky.c).ink : sky.c.inkSoft} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? mainOf(sky.c).ink : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={skyWords(label).text} /></Text>
     </Pressable>
   );
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink }), pressed && PRESSED]}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink }), pressed && PRESSED]}>
       {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: vfs(14), fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
     </Pressable>

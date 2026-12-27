@@ -1506,7 +1506,7 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     return status_json(db, s, u)
 
 @router.get("/status")
-def list_status(limit: int = Query(100, ge=1), before: int | None = Query(None, ge=1), u: M.User = Depends(current_user), db: Session = Depends(get_db), place: Literal["hush", "glow"] = "hush"):
+def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user), db: Session = Depends(get_db), place: Literal["hush", "glow"] = "hush", *, before: int | None = Query(None, ge=1)):
     """Last 24 h, newest first, ≤100; `before` (a Mood's `at`) gives the older page (27 Dec: more than 100 Moods among friends). Visibility is resolved with two batched lookups (friend rows + blocks), not per status."""
     limit = min(limit, 100)
     fr = {f.user_id: f.close for f in db.scalars(select(M.Friend).where(M.Friend.friend_id == u.id))}  # author → am I close
@@ -1528,7 +1528,7 @@ def list_status(limit: int = Query(100, ge=1), before: int | None = Query(None, 
         if s.audience == "selected": return u.id in (s.audience_ids or [])
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id]) or ghost_mood.seen_now(db, s, u)))
     q = select(M.Status).where(M.Status.at > M.now_ms() - mood_ttl(db, u), or_(M.Status.audience == "public", M.Status.user_id.in_(set(fr) | {u.id})))
-    if before: q = q.where(M.Status.at < before)
+    if isinstance(before, int): q = q.where(M.Status.at < before)      # a direct call leaves the Query default in place
     if place == "glow":      # only Moods for everyone, by people who chose to show theirs there
         from .glow_visible import Viewer
         from .moods import chose_glow, in_glow

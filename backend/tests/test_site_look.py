@@ -126,3 +126,27 @@ def test_home_parts_questions_and_page_words(client, admin, riya):
     for only in ({"homeHide": ["travel"]}, {"hideFaq": ["ride"]}, {"questions": new["questions"]}, {"pages": {"/press": {"hide": True}}}): assert put(client, admin, "pages", **only).status_code == 422, only      # not for the other websites
     assert "homeHide: [] → ['travel']" in client.get("/admin/audit", headers=admin).text
     assert put(client, admin, "landing", was=got).status_code == 200 and client.get("/admin/site-look", headers=admin).json()["landing"] == EMPTY
+
+
+def test_a_language_is_offered_only_when_complete(client, admin, monkeypatch):
+    """27 Dec (vibeloop11): a reviewed language with a missing word would show English in its place; the website offers it only when every word is there."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.site_look import COPY_KEYS, LANG_LIST, complete_langs, missing_words, shown
+    cur = client.get("/admin/site-look", headers=admin).json()
+    monkeypatch.setitem(BASE["features"], "landingLanguages", True)
+    one = {LANG_LIST: "ta,hi", "ta:home.heroTitle": "ஒரு ஆப்", "hi:home.heroTitle": "एक ऐप"}
+    r = put(client, admin, "landing", was=cur["landing"], texts=one); assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        cache.clear(); v = shown(db, "landing")["texts"]
+        assert v[LANG_LIST] == "" and v["ta:home.heroTitle"] == "ஒரு ஆப்"      # words kept for staff, no language offered yet
+    assert len(missing_words("landing", one, "ta")) == len(COPY_KEYS) - 1
+    full = {LANG_LIST: "ta,hi", **{f"ta:{k}": f"த {k}" for k in COPY_KEYS}, "hi:home.heroTitle": "एक ऐप"}
+    assert complete_langs("landing", full) == ["ta"]
+    assert complete_langs("landing", {**full, "brand.maker": "by the maker"}) == []                       # a shown brand line needs its words too
+    assert complete_langs("landing", {**full, "brand.maker": "-"}) == ["ta"]                           # "-" = not shown: nothing to translate
+    r = put(client, admin, "landing", was=r.json(), texts=full); assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        cache.clear(); assert shown(db, "landing")["texts"][LANG_LIST] == "ta"
+    cache.clear(); assert put(client, admin, "landing", was=r.json()).status_code == 200

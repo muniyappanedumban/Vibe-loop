@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { latestOnly, once } from '../src/loadGuard.ts';
+import { appendOlder, latestOnly, once } from '../src/loadGuard.ts';
 test('a late answer to an older request never overwrites the newer one; nothing writes after unmount', () => {
   const g = latestOnly(); const a = g.next(); const b = g.next();
   assert.equal(g.current(a), false); assert.equal(g.current(b), true);
@@ -20,4 +20,11 @@ test('a failing submission frees the lock', async () => {
 test('a remount (StrictMode) lets answers count again; a real unmount drops them', () => {
   const g = latestOnly(); g.stop(); g.start(); const n = g.next(); assert.equal(g.current(n), true);
   g.stop(); assert.equal(g.current(n), false);
+});
+
+test('appendOlder: an older page goes below, a row already shown is not doubled, an empty page changes nothing', () => {
+  const a = [{ id: 'c1' }, { id: 'c2' }];
+  assert.deepEqual(appendOlder(a, [{ id: 'c3' }, { id: 'c2' }]).map(x => x.id), ['c1', 'c2', 'c3']);
+  assert.deepEqual(appendOlder(a, []).map(x => x.id), ['c1', 'c2']);
+  assert.notEqual(appendOlder(a, []), a);
 });

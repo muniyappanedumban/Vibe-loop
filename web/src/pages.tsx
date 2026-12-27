@@ -1,19 +1,17 @@
+import { appendOlder } from './loadGuard';
 import { between, firstFormProblem } from './simpleModel';
 import { CostStats, LiveAd, PickOwn, RulesCard, useSimple } from './simple';
 import { SpecialCard } from './special';
 import { SupportMail } from './supportMail';
 import { firstPicture } from './firstPicture';
-import { AdEffectsPick } from './adEffects'; import { AdGamePick } from './adGame';
+import { AdEffectsPick } from './adEffects';
+import { AdGamePick } from './adGame';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
 import { sameTry } from './sameTry';
 import { pageOn } from './roleMenu';
 import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
-import { Logo } from './brand';
-import { GoogleSignIn } from './googleSignIn';
-import { QrSignIn } from './qrSignIn';
-import { CompanySignInButton } from './sso';
 import { Icon } from './icons';
 import { defaultName } from './optional';
 import { Tickets } from './support';
@@ -23,7 +21,6 @@ import { LookPick, WhatWorked } from './levels';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
 import { leadRow } from './csv';
 import { LeadChatBtn } from './leadChat';
-import { ForgotPassword } from './forgot';
 import { MagicPicture } from './magicPicture';
 import { StudioCreatives, StudioPick } from './trust';
 import { OutcomeBilling } from './outcomes';
@@ -41,10 +38,7 @@ import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { priceWords } from './outcomeModel';
 import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, returnView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, birthText, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
-import {
-  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, PLACE_LABEL, HUSH_PLACEMENTS, placeNames, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
-  type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
-  dayOf } from './api';
+import { api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, PLACE_LABEL, HUSH_PLACEMENTS, placeNames, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, toCsv, toIstInput, when, type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report, dayOf } from './api';
 import { toXlsx, printPdf } from './exporters';
 import { withDiffs, type Version } from './versionDiff';
 import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stagePill, type Stage } from './leadStage';
@@ -57,12 +51,11 @@ import { NEW_VERSION, changeNote, formOf, type VersionForm } from './creativeMod
 import { AlertLogo, CopyButton, Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, StatesMissing, Status, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
-import { go, useRoute } from './router';
+import { go } from './router';
 import { ReachPanel, VersionsCard } from './adTools';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
 import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, istDay, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { refundSteps } from './refundSteps';
-import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 import { ask, askText } from './ask';
 import { BudgetChange } from './budgetChange';
 import { AboutFirst, HoldCard, loadOptions, Open } from './shop';
@@ -70,7 +63,6 @@ import { anyone, noTimes, peopleText, placeText, shows, timesOut, timesText } fr
 import { AutoTopup, BusinessEvents, CustomerListApp, PublicPage, ReportPdf } from './bizTools';
 import { payShown } from './payShown';
 import { BusinessApi } from './bizApi';
-import { onDevSite } from './devModel';
 import { RajiLines } from './rajiLines';
 
 
@@ -88,60 +80,8 @@ type CampaignAction = keyof typeof CAMPAIGN_ACTION;
 /** R169 InsightFlow: the kinds of numbers on this page (server METRIC_KINDS). */
 const KIND_NOTE = 'Counted by LoopVib: impressions, clicks, views, completions, reach and spend. Linked to your ad by our rules: leads, installs and sales. Worked out in advance: quotes and audience sizes.';
 
-export function SignIn() {
-  const name = onDevSite(useRoute(), location.hostname) ? 'for Business' : 'Ads Manager';   // the developer website says its own name
-  const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
-  const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
-  const a = useAction(); const [forgot, setForgot] = useState(false); const [qr, setQr] = useState(false);
-  const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
-  const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token, n.refreshToken); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    a.run(async () => {
-      if (step.kind === 'mfa') return done(await api<SignInAnswer>('/auth/mfa/verify', { method: 'POST', body: { ticket: step.ticket, code: code.trim() } }));
-      if (step.kind === 'code') return done(await api<SignInAnswer>('/auth/otp/verify', { method: 'POST', body: { identifier: step.identifier, code: code.trim() } }));
-      const id = cleanIdentifier(ident);
-      if (step.method === 'password') return done(await api<SignInAnswer>('/auth/login', { method: 'POST', body: { email: id, password } }));
-      await api('/auth/otp/request', { method: 'POST', body: { identifier: id } }); setCode(''); setStep({ kind: 'code', identifier: id });
-    });
-  };
-  const restart = () => { setStep({ kind: 'ask', method: 'code' }); setCode(''); };
-  if (forgot) return <main className="auth" id="main"><ForgotPassword back={() => setForgot(false)} /></main>;
-  if (qr) return <main className="auth" id="main"><div className="auth__glow" aria-hidden /><QrSignIn done={r => { done(r); setQr(false); }} back={() => setQr(false)} /></main>;
-  const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : name === 'for Business' ? 'Sign in to manage keys, messages and billing' : 'Sign in to advertise on Glow';
-  return (
-    <main className="auth" id="main">
-      <div className="auth__glow" aria-hidden />
-      <form data-mscreen="SignIn" className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand brand--lg"><Logo size={36} /> <span>LoopVib <b>{name}</b></span></p>
-        <h1 id="auth-h">{title}</h1>
-        <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a LoopVib account, a 6-digit code is on its way.` : 'Use your LoopVib account. There is no separate ' + (name === 'for Business' ? 'business' : 'advertiser') + ' password.'}</p>
-        {step.kind === 'mfa' ? (
-          <Field label="6-digit code or backup code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus /></Field>
-        ) : step.kind === 'code' ? (
-          <Field label="6-digit code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={8} required autoFocus /></Field>
-        ) : (<>
-          <Field label={step.method === 'code' ? 'Email, phone or @handle' : 'Email or @handle'}><input value={ident} onChange={e => setIdent(e.target.value)} autoComplete="username" required autoFocus /></Field>
-          {step.method === 'password' && <Field label="Password"><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></Field>}
-        </>)}
-        <FormError err={a.err} />
-        <button className="btn btn--primary btn--block" disabled={a.busy || (step.kind === 'code' && !isCode(code))}>
-          {a.busy ? 'Please wait…' : step.kind === 'ask' ? (step.method === 'code' ? 'Send me a code' : 'Sign in') : 'Verify'}</button>
-        {step.kind === 'ask'
-          ? <button type="button" className="btn btn--link" onClick={() => setStep({ kind: 'ask', method: step.method === 'code' ? 'password' : 'code' })}>{step.method === 'code' ? 'Use a password instead' : 'Email me a code instead'}</button>
-          : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
-        {step.kind === 'ask' && step.method === 'password' && <button type="button" className="btn btn--link" onClick={() => setForgot(true)}>Forgot password?</button>}
-        {step.kind === 'ask' && name === 'for Business' && cfg.data?.features?.qrPair === true && <button type="button" className="btn btn--block" onClick={() => setQr(true)}>Sign in with a QR code</button>}
-        {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
-        {step.kind === 'ask' && <CompanySignInButton run={a.run} done={done} />}
-        <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.{' '}
-          {name === 'for Business' ? 'Then add your business with its GSTIN or PAN.' : 'Hush stays ad-free — advertising runs on Glow only.'}</p>
-      </form>
-    </main>
-  );
-}
+export { SignIn } from './signIn';      // the sign-in page has its own file (first load); still found here by everyone who imports it
 
-// ================= business account =================
 const EMPTY_ADV = { businessName: '', legalName: '', email: '', phone: '', category: '', website: '', address: '', taxId: '', representative: '' };
 export function Onboard({ done }: { done: () => void }) {
   const [f, setF] = useState(EMPTY_ADV); const a = useAction();
@@ -395,7 +335,12 @@ const tabLabel = (s: string) => s === 'pending' ? 'in review' : s;
 export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
   const [filter, setFilter] = useState('all'); const [kind, setKind] = useState('all');
   const [text, setText] = useState('');
-  const q = useLoad(() => api<Campaign[]>(filter === 'archived' ? '/business/campaigns/archived' : '/business/campaigns'), [filter === 'archived']);
+  // The server sends the newest 200 and, when there are more, the cursor of the next page in X-Next-Cursor (R113 paging): "Show older
+  // campaigns" fetches the page before it and adds it below, so an account with many campaigns reaches every one of them.
+  const [next, setNext] = useState<string | null>(null); const [older, setOlder] = useState<Campaign[]>([]); const moreQ = useAction();
+  const q = useLoad(() => { setNext(null); setOlder([]); return filter === 'archived' ? api<Campaign[]>('/business/campaigns/archived')
+    : api<Campaign[]>('/business/campaigns', { onHeaders: h => setNext(h.get('X-Next-Cursor')) }); }, [filter === 'archived']);
+  const showOlder = () => next && moreQ.run(async () => { let n: string | null = null; const page = await api<Campaign[]>(`/business/campaigns?before=${encodeURIComponent(next)}`, { onHeaders: h => { n = h.get('X-Next-Cursor'); } }); setOlder(o => appendOlder(o, page)); setNext(n); });
   const chips = filterChips(filter, text, tabLabel);
   const bs = useLoad(async () => { const c = await api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null);      // L347 (adworks.brandSwitch, OFF)
     return brandSwitchOn(c?.features) ? api<Brand[]>('/business/brands').then(r => r.filter(b => b.status === 'active')).catch(() => [] as Brand[]) : [] as Brand[]; }, []);
@@ -413,8 +358,8 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
       {bs.data?.length ? <label className="field"><span className="field__label">Working on brand</span><select value={myBrand} onChange={e => { setBrand(e.target.value); saveBrand(e.target.value); }}>
         <option value={ALL}>All brands and {adv?.businessName ?? 'your business'}</option>{bs.data.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <Gate q={q}>{cs => {
-        const rows = filterRows(byKind(byBrand(cs, myBrand), kind), filter, text);
-        return rows.length ? <CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} /> : kind !== 'all' ? <Empty title="No campaigns of this kind"><button className="btn btn--link" onClick={() => { setKind('all'); setFilter('all'); setText(''); }}>Show all campaigns</button></Empty> : filter === 'all' && !text.trim()
+        const rows = filterRows(byKind(byBrand(appendOlder(cs, older), myBrand), kind), filter, text);
+        return rows.length ? <><CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} />{next && filter !== 'archived' ? <p><button className="btn" disabled={moreQ.busy} aria-busy={moreQ.busy} onClick={showOlder}>{moreQ.busy ? 'Loading…' : 'Show older campaigns'}</button>{moreQ.err ? <FormError err={moreQ.err} /> : null}</p> : null}</> : kind !== 'all' ? <Empty title="No campaigns of this kind"><button className="btn btn--link" onClick={() => { setKind('all'); setFilter('all'); setText(''); }}>Show all campaigns</button></Empty> : filter === 'all' && !text.trim()
           ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
           : filter === 'archived' && !text.trim() ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
           : text.trim() ? <Empty title="No campaigns match"><button className="btn btn--link" onClick={() => { setFilter('all'); setText(''); }}>Clear filters</button></Empty>

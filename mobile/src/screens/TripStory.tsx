@@ -13,13 +13,15 @@ import { FACT_WORDS, StepsAsk, TripFactCards } from '../components/TripFacts';
 import { mediaUri } from '../lib/mediaUri';
 import { useReduceMotion } from '../lib/motion';
 import { AskRajiBtn } from '../components/AskRajiBtn';
+import { TripLineCard } from '../components/TripLine';
+import { KIND_WORDS, type LineKind, kindOf, kindsOffered, mostDays } from '../lib/tripLine';
 import { T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
 import { Btn, Chip, LoadError, Screen, Header, useToast } from '../components/UI';
 
 export type Mode = 'car' | 'bike' | 'train' | 'bus' | 'flight' | 'walk' | 'boat' | 'metro' | 'cycle' | 'auto';
 export type Stop = { id: string; lat: number; lng: number; place?: string | null; photo?: string | null; at: number; note?: string; with?: string[]; rain?: number };
-export type TripStoryData = { mode: Mode; stops: Stop[]; km: number; days: number; title?: string | null; cards?: string[]; cover?: string | null; facts?: Record<string, any> };
+export type TripStoryData = { mode: Mode; stops: Stop[]; km: number; days: number; title?: string | null; cards?: string[]; cover?: string | null; facts?: Record<string, any>; /** 27 Dec: the travel timeline kinds (lib/tripLine); none = the loop map */ kind?: LineKind };
 /** each way of travelling has its own look: colour, line (dashes = rail, curve = flight) and marker */
 export const LOOK: Record<Mode, { c: string; dash?: string; arc?: boolean; word: string }> = {
   car: { c: '#ffc400', word: 'Car' }, bike: { c: '#ff6a3d', word: 'Bike' }, train: { c: '#3aa0ff', dash: '10 6', word: 'Train' },
@@ -81,6 +83,9 @@ export function TripStoryCard({ ts, h = 420 }: { ts: TripStoryData; h?: number }
   );
 }
 
+/** The story in the kind it was made in: the loop map, or one of the four timelines (owner 27 Dec). One place decides, for the maker and for the posted Drop. */
+export function TripStoryView({ ts }: { ts: TripStoryData }) { const k = kindOf(ts.kind); return k === 'loop' ? <TripStoryCard ts={ts} /> : <TripLineCard ts={ts} kind={k} />; }
+
 const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 /** The story cards under the map (each one an admin-allowed choice of the person; owner 21 Dec travel-mode ideas) */
 export function TripCards({ ts }: { ts: TripStoryData }) {
@@ -101,13 +106,15 @@ export function TripCards({ ts }: { ts: TripStoryData }) {
 
 export function TripStory({ navigation, route }: any) {
   const { toast, show } = useToast(); const modes: string[] = useConfig(c => (c.cfg as any).defaults?.travel?.routeModes) ?? MODES;
+  const kinds = kindsOffered(useConfig(c => (c.cfg as any).defaults?.travel?.routeKinds)); const [kind, setKind0] = useState<LineKind>(() => { const k = kindOf(route?.params?.kind); return kinds.includes(k) ? k : kinds[0]; });
+  const setKind = (k: LineKind) => { setKind0(k); if (days > mostDays(k)) setDays(mostDays(k)); };      // the loop map is one trip of up to 31 days
   const [days, setDays] = useState<number>(Number(route?.params?.days) || 3); const [mode, setMode] = useState<Mode>(MODES.includes(route?.params?.mode) ? route.params.mode : 'car');
   const [ts, setTs] = useState<TripStoryData | null>(null); const [order, setOrder] = useState<string[]>([]); const [busy, setBusy] = useState(false); const allowed: string[] = useConfig(c => (c.cfg as any).defaults?.travel?.routeCards) ?? Object.keys(CARD_WORDS); const [cards, setCards] = useState<string[]>(['totals', 'hideHome']); const [cover, setCover] = useState('');
   const [steps, setSteps] = useState<number | null>(null); const [no, setNo] = useState<string | null>(null);      // could not be asked: not the same as "too few photos"
-  const body = () => ({ fromAt: Date.now() - days * 86400000, toAt: Date.now(), mode, order, cards, cover, ...(steps && cards.includes('steps') ? { steps } : {}) });
+  const body = () => ({ fromAt: Date.now() - days * 86400000, toAt: Date.now(), mode, kind, order, cards, cover, ...(steps && cards.includes('steps') ? { steps } : {}) });
   const load = (o = order) => { setBusy(true); setNo(null); call<TripStoryData>('POST', '/me/route-story/preview', { ...body(), order: o }).then(r => { setTs(r); if (!o.length) setOrder(r.stops.map(x => x.id)); })
     .catch(e => { setTs(null); if (e?.status >= 400 && e.status < 500) show(e?.message ?? 'Could not make the story', 'err'); else setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again.")); }).finally(() => setBusy(false)); };
-  useEffect(() => { setOrder([]); load([]); }, [days, mode, cards.join(), steps]);
+  useEffect(() => { setOrder([]); load([]); }, [days, mode, kind, cards.join(), steps]);
   const drop = (id: string) => { const o = order.filter(x => x !== id); setOrder(o); load(o); };
   const up = (i: number) => { if (!i) return; const o = [...order]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; setOrder(o); load(o); };
   const post = () => { setBusy(true); call<{ id: string }>('POST', '/me/route-story', body()).then(r => { show($t('app.screens.TripStory.posted', 'Your trip story is posted')); navigation.navigate('PostDetail', { id: r.id }); })
@@ -120,20 +127,22 @@ export function TripStory({ navigation, route }: any) {
     <Screen><Header title={$t('app.screens.TripStory.title', 'Trip story')} onBack={() => navigation.goBack()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 12 }}>
         <AskRajiBtn about={$t('app.screens.TripStory.raji', 'Help me make my trip story video')} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[1, 3, 7, 14, 31].map(n => <Chip key={n} label={`${n} ${$t('app.screens.TripStory.days', 'days')}`} active={days === n} onPress={() => setDays(n)} />)}</View>
+        {kinds.length > 1 ? <View style={{ gap: 6 }}><View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{kinds.map(k => <Chip key={k} label={$t('app.screens.TripStory.kind_' + k, KIND_WORDS[k].name)} active={kind === k} onPress={() => setKind(k)} />)}</View>
+          <Text style={T.small}>{$t('app.screens.TripStory.kind_does_' + kind, KIND_WORDS[kind].does)}</Text></View> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[1, 3, 7, 14, 31, ...(kind === 'loop' ? [] : [90, 180, 365])].map(n => <Chip key={n} label={`${n} ${$t('app.screens.TripStory.days', 'days')}`} active={days === n} onPress={() => setDays(n)} />)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{MODES.filter(m => modes.includes(m)).map(m => <Chip key={m} label={LOOK[m].word} active={mode === m} onPress={() => setMode(m)} />)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(CARD_WORDS).filter(k => allowed.includes(k)).map(k => <Chip key={k} label={$t('app.screens.TripStory.card_' + k, CARD_WORDS[k])} active={cards.includes(k)} onPress={() => setCards(cards.includes(k) ? cards.filter(x => x !== k) : [...cards, k])} />)}</View>
         {factsOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(FACT_WORDS).filter(k => allowed.includes(k)).map(k => <Chip key={k} label={FACT_WORDS[k]()} active={cards.includes(k)} onPress={() => setCards(cards.includes(k) ? cards.filter(x => x !== k) : [...cards, k])} />)}</View> : null}
         {factsOn && cards.includes('steps') ? <StepsAsk onSteps={setSteps} /> : null}
         {cards.includes('ticket') ? <TextInput value={cover} onChangeText={setCover} onEndEditing={() => load()} maxLength={60} placeholder={$t('app.screens.TripStory.cover', 'Your ticket line, e.g. Coach S4, seat 32')} style={[T.body, { borderWidth: 1, borderColor: '#8886', borderRadius: 12, padding: 12, fontSize: 16 }]} /> : null}
-        {ts ? <><TripStoryCard ts={ts} /><TripCards ts={ts} /><TripFactCards facts={ts.facts} stops={ts.stops} /></> : no ? <LoadError msg={no} onRetry={() => load()} /> : <Text style={T.body}>{busy ? $t('app.screens.TripStory.making', 'Making your story…') : $t('app.screens.TripStory.none', 'Post at least two photos with a place on your trip, then come back.')}</Text>}
+        {ts ? <><TripStoryView ts={ts} /><TripCards ts={ts} /><TripFactCards facts={ts.facts} stops={ts.stops} /></> : no ? <LoadError msg={no} onRetry={() => load()} /> : <Text style={T.body}>{busy ? $t('app.screens.TripStory.making', 'Making your story…') : $t('app.screens.TripStory.none', 'Post at least two photos with a place on your trip, then come back.')}</Text>}
         {ts?.stops.map((s, i) => <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={[T.body, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{String(i + 1).padStart(2, '0')} · {s.place ?? `${s.lat}, ${s.lng}`}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.TripStory.earlier', 'Move earlier')} onPress={() => up(i)} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}><View style={{ transform: [{ rotate: turn('-90deg') }] }}><Icon name="chevron" size={20} /></View></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.TripStory.hide', 'Leave this stop out')} onPress={() => drop(s.id)} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}><Icon name="close" size={20} /></Pressable>
         </View>)}
         {ts ? <Btn title={$t('app.screens.TripStory.post', 'Post trip story')} icon="send" disabled={busy} onPress={post} /> : null}
-        {ts && video ? <Btn kind="ghost" title={$t('app.screens.TripStory.video', 'Save as video')} icon="download" disabled={busy} onPress={saveVideo} /> : null}
+        {ts && video && kind === 'loop' ? <Btn kind="ghost" title={$t('app.screens.TripStory.video', 'Save as video')} icon="download" disabled={busy} onPress={saveVideo} /> : null}
       </ScrollView>{toast}
     </Screen>
   );

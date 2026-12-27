@@ -173,6 +173,8 @@
   "studioExtras": {"app": ["doorsStudio.test.ts"], "seen": ""},
   "studioWrite": {"server": ["test_studio_write.py"], "seen": ""},
   "subscriptions": {"server": ["test_place_keys.py", "test_v3.py"], "seen": ""},
+  "catering": {"server": ["test_catering_talk.py"], "seen": ""},
+  "rajiScreenShot": {"server": ["test_raji_trust.py"], "seen": ""},
   "shopOfferMore": {"server": ["test_offer_steps.py"], "seen": ""},
   "teenQuiet": {"server": ["test_teen_quiet.py"], "seen": ""},
   "teenSignup": {"server": ["test_signup_id.py"], "seen": ""},

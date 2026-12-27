@@ -25,6 +25,7 @@ Borrowed platform words replaced in copy: Snaps → Zaps, Snap → Zap (owner 29
 | Book Nook | **Booknook** |
 | Boost this | **Lift** |
 | Brain Map | **Mindmap** |
+| City view | **VibeMap** |
 | Bucket Board | **Dreamboard** |
 | Cash Flow | **Cashflow** |
 | Chat Streak | **Chatflame** |
@@ -222,3 +223,32 @@ Spec "Vibe X" names describe areas; they are not shown as extra names next to th
 
 Decided: saved content keeps "Stash"; the creator store is "Kiosk" (lexicon key name.store).
 All new names were checked for clashes with app, admin, backend and docs text on 27 Nov.
+
+## Admin panel names (owner's naming command, 28 Dec 2026; vibeloop3)
+The 220 admin page titles were read against the owner's table: plain words already; the panel keeps "People" (not "Users"), "Change history" (not "Activity logs") and "All switches" (not "Feature controls") because they are plainer and already on every screen and help line. Changed: "Main dashboard" → "Overview", "Coupon codes" → "Coupons". Allowed technical words on titles: "AI models" (owner's table), "Business API" (a product term for businesses). No other company's product name stands on an admin screen (check_brands).
+
+## Label clean-up, 28 Dec 2026 (tracker LV-G21; display labels only, values sent to the server unchanged)
+| Where | Was on screen | Now | By |
+|---|---|---|---|
+| Studio effects, photo frame chips | polaroid / film / border / Side by side | **White frame / Film strip / Border / Side by side** | vibeloop6 |
+| Studio effects, photo frame line | Polaroid, film strip, … | **White frame, film strip, …** (also in lexicon.ts TERMS) | vibeloop6 |
+| Studio effects, moving photo chips | zoom / pan / parallax | **Zoom / Slide / Depth** | vibeloop6 |
+
+## Program and model names on admin RAJI pages (owner 28 Dec, LV-G21, vibeloop10)
+
+User screens of RAJI carry no model or program names (checked 28 Dec: 0). On the admin pages the label is plain English; the program's own name stays in the row's `program` field of GET /admin/models/local, for the file the owner puts on the server. Endpoints, columns, env names and ids are unchanged.
+
+| Old label | New label |
+|---|---|
+| Qwen 2.5 1.5B (phone) | **RAJI phone model** |
+| Qwen 2.5 (server, through Ollama) | **RAJI server model** |
+| Whisper small (whisper.cpp) | **Caption listener** |
+| Selfie segmenter | **Person cut-out** |
+| FFmpeg 7.1 (LGPL build) | **Video and sound tool** |
+| Vosk small en-IN (wake word) | **Wake-word listener** |
+| listening works here (whisper.cpp) | **listening works on this server** |
+| no whisper on this server: typing only | **no listening program on this server: typing only** |
+| Server voices installed (Piper) | **Server voices installed** |
+| our Piper voice | **our own server voice** |
+| Piper voice installed / no Piper voice | **server voice installed / no server voice** |
+| the free reading program (Tesseract) | **the free reading program** |

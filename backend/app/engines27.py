@@ -4,37 +4,37 @@ Center (on/off, one person, place, age, plan, % of people, holds, undo) and App 
 Part 1 is drawn on the person's phone from their own photo or words (live_page.py): nothing is uploaded and nothing is paid.
 (key, id on the page, module, kind, needs, name, line)."""
 ENGINES = [
-    ("rackFocus", "rack", "glow", "normal", [], "Move the focus", "Tap the person or what is behind them, and the sharp part of the photo moves there, like a film camera."),
-    ("stepInside", "inside", "glow", "normal", [], "Step inside a photo", "Drag to look around inside one flat photo. The person stands in front and the place moves behind."),
-    ("lightMixer", "mixer", "glow", "normal", [], "Light mixer", "Four lights on one photo, each pushed up or down after it was taken. The same photo can be night, dawn or party."),
-    ("cinemagraph", "cine", "glow", "normal", [], "One moving part", "People paint over the part of a photo that should move. The rest stays still."),
-    ("studioLight", "studio", "glow", "normal", [], "Studio light", "A lamp to hold and move around the face, in any colour, with a light from the back."),
-    ("hologram", "holo", "glow", "normal", [], "Hologram", "The person in a photo stands in a beam of light. Drag to look around them."),
-    ("portalWindow", "portal", "glow", "normal", [], "Window in a photo", "A round window in a photo that looks into another place. It can be moved and made bigger."),
-    ("materialMe", "mater", "glow", "normal", [], "Gold, glass or marble me", "Turns the person in a photo into chrome, gold, glass, marble, neon or pearl."),
-    ("timeSlice", "slice", "glow", "normal", [], "A day in strips", "One photo cut into strips, each in the light of another hour from sunrise to midnight."),
-    ("titleBehind", "behind", "glow", "normal", [], "Title behind you", "A word that stands behind the person in a photo, like a film title."),
-    ("multiMe", "multi", "glow", "normal", [], "Many of me", "Tap a spot and the person of the photo stands there too, up to the number you set."),
-    ("longExposure", "expo", "glow", "normal", [], "Draw with light", "The photo is dark and a finger is the torch. What the light touches can be seen."),
-    ("innerWorld", "inner", "glow", "normal", [], "A place inside a person", "A lake, a street or a room seen inside the shape of the person."),
-    ("colourWheels", "wheels", "glow", "normal", [], "Colour wheels", "Three wheels for the shadows, the middle and the lights of a photo, as film people use them."),
-    ("filmPoster", "poster", "glow", "normal", [], "Film poster", "Turns a photo into a film poster, with six layouts and the person's own title."),
-    ("dollyZoom", "dolly", "glow", "normal", [], "World rushes in", "The person stays the same size while the place behind them comes closer or goes away."),
-    ("struckMedal", "medal", "glow", "normal", [], "Struck medal", "Type the words, hit it once, and a metal medal is struck for somebody. It is a picture and has no money value."),
-    ("holoPass", "pass", "glow", "normal", [], "Shiny card", "A card with the person inside it and foil that shines where the finger is. It is a picture, not a ticket."),
-    ("chromeName", "chrome", "glow", "normal", [], "Name in metal", "A name in liquid metal, with a light that people move around it."),
-    ("signGlass", "sign", "glow", "normal", [], "Sign the photo", "A person signs their own photo with ink that follows the speed of the hand."),
+    ("rackFocus", "rack", "glow", "normal", ["photoLight"], "Move the focus", "Tap the person or what is behind them, and the sharp part of the photo moves there, like a film camera."),
+    ("stepInside", "inside", "glow", "normal", ["photoLight"], "Step inside a photo", "Drag to look around inside one flat photo. The person stands in front and the place moves behind."),
+    ("lightMixer", "mixer", "glow", "normal", ["photoLight"], "Light mixer", "Four lights on one photo, each pushed up or down after it was taken. The same photo can be night, dawn or party."),
+    ("cinemagraph", "cine", "glow", "normal", ["movingPhotos"], "One moving part", "People paint over the part of a photo that should move. The rest stays still."),
+    ("studioLight", "studio", "glow", "normal", ["photoLight"], "Studio light", "A lamp to hold and move around the face, in any colour, with a light from the back."),
+    ("hologram", "holo", "glow", "normal", ["movingPhotos"], "Hologram", "The person in a photo stands in a beam of light. Drag to look around them."),
+    ("portalWindow", "portal", "glow", "normal", ["studioProjects"], "Window in a photo", "A round window in a photo that looks into another place. It can be moved and made bigger."),
+    ("materialMe", "mater", "glow", "normal", ["photoMaker"], "Gold, glass or marble me", "Turns the person in a photo into chrome, gold, glass, marble, neon or pearl."),
+    ("timeSlice", "slice", "glow", "normal", ["movingPhotos"], "A day in strips", "One photo cut into strips, each in the light of another hour from sunrise to midnight."),
+    ("titleBehind", "behind", "glow", "normal", ["studioProjects"], "Title behind you", "A word that stands behind the person in a photo, like a film title."),
+    ("multiMe", "multi", "glow", "normal", ["studioProjects"], "Many of me", "Tap a spot and the person of the photo stands there too, up to the number you set."),
+    ("longExposure", "expo", "glow", "normal", ["photoLight"], "Draw with light", "The photo is dark and a finger is the torch. What the light touches can be seen."),
+    ("innerWorld", "inner", "glow", "normal", ["photoMaker"], "A place inside a person", "A lake, a street or a room seen inside the shape of the person."),
+    ("colourWheels", "wheels", "glow", "normal", ["darkroom"], "Colour wheels", "Three wheels for the shadows, the middle and the lights of a photo, as film people use them."),
+    ("filmPoster", "poster", "glow", "normal", ["posterMaker"], "Film poster", "Turns a photo into a film poster, with six layouts and the person's own title."),
+    ("dollyZoom", "dolly", "glow", "normal", ["movingPhotos"], "World rushes in", "The person stays the same size while the place behind them comes closer or goes away."),
+    ("struckMedal", "medal", "glow", "normal", ["creatorMilestones"], "Struck medal", "Type the words, hit it once, and a metal medal is struck for somebody. It is a picture and has no money value."),
+    ("holoPass", "pass", "glow", "normal", ["subscriptions"], "Shiny card", "A card with the person inside it and foil that shines where the finger is. It is a picture, not a ticket."),
+    ("chromeName", "chrome", "glow", "normal", ["profileThemes"], "Name in metal", "A name in liquid metal, with a light that people move around it."),
+    ("signGlass", "sign", "glow", "normal", ["creatorMilestones"], "Sign the photo", "A person signs their own photo with ink that follows the speed of the hand."),
     # part 2: several own photos, an own wall, one line of words
-    ("photoTrailer", "trailer", "glow", "normal", [], "Trailer from photos", "Four to twelve photos become a short film trailer, cut on the beat, with the person's own lines and title."),
-    ("photoTable", "photos", "glow", "normal", [], "Photos on a table", "People's own photos lie on a table. They push them, pile them up, and tap one to pick it up."),
-    ("photoCuts", "cut", "glow", "normal", [], "Film cuts by hand", "A finger slides from one photo to the next in one of eight film cuts, such as whip, ink or melt."),
-    ("wallPaint", "paint", "glow", "normal", [], "Try a wall colour", "Roll a new colour on a photo of your own wall. The light of the room stays on it. It is a picture, not a promise of the shade."),
-    ("sceneWords", "write", "glow", "normal", [], "A scene from one line", "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."),
+    ("photoTrailer", "trailer", "glow", "normal", ["lifeReel"], "Trailer from photos", "Four to twelve photos become a short film trailer, cut on the beat, with the person's own lines and title."),
+    ("photoTable", "photos", "glow", "normal", ["chatMedia"], "Photos on a table", "People's own photos lie on a table. They push them, pile them up, and tap one to pick it up."),
+    ("photoCuts", "cut", "glow", "normal", ["studioJobs"], "Film cuts by hand", "A finger slides from one photo to the next in one of eight film cuts, such as whip, ink or melt."),
+    ("wallPaint", "paint", "glow", "normal", ["shopHomeHelp"], "Try a wall colour", "Roll a new colour on a photo of your own wall. The light of the room stays on it. It is a picture, not a promise of the shade."),
+    ("sceneWords", "write", "glow", "normal", ["storyMaker"], "A scene from one line", "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."),
     # part 3: something real of the person; without it nothing is drawn
-    ("weekAura", "aura", "glow", "normal", ["weekRecap"], "Your week as a glow", "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."),
-    ("livingTicket", "ticket", "glow", "normal", ["travel", "travelTickets"], "Shiny travel keepsake", "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."),
-    ("voiceSculpture", "sculpt", "hush", "normal", ["voiceLooks"], "Voice note as a shape", "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."),
-    ("photoTunnel", "tunnel", "hush", "normal", [], "Fly through a chat's photos", "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."),
+    ("weekAura", "aura", "glow", "normal", ["weekRecap", "vibePulse"], "Your week as a glow", "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."),
+    ("livingTicket", "ticket", "glow", "normal", ["travel", "travelTickets", "travelGo"], "Shiny travel keepsake", "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."),
+    ("voiceSculpture", "sculpt", "hush", "normal", ["voiceLooks", "voiceNotes"], "Voice note as a shape", "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."),
+    ("photoTunnel", "tunnel", "hush", "normal", ["chatMedia"], "Fly through a chat's photos", "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."),
 ]
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one). The path is defaults.social.<setting>; a whole number of the admin divided by the last field is what the page gets.
 OPTIONS = [
@@ -74,6 +74,8 @@ OPTIONS = [
     ("sceneWords", "sceneRain", "wr", "A scene from one line: rain and mist (%)", "int", 100, "Only when the line speaks of them.", {"min": 30, "max": 140}, 100),
     ("holoPass", "cardShine", "fo", "Shiny card: shine (%)", "int", 100, "0 = a plain card.", {"min": 0, "max": 160}, 100),
     ("weekAura", "auraSparks", "sk", "Your week as a glow: sparks on the loudest day", "int", 26, "0 = none.", {"min": 0, "max": 60}, 1),
+    ("stepInside", "stepInsideHourDay", "hr", "Step inside a photo: hour of the day (×10)", "int", 183, "People can change it.", {"min": 0, "max": 239}, 10),      # 27 Dec (vibeloop2, audit of the engine cards): a page control that had no admin default
+    ("photoTable", "photoTablePhotos", "n", "Photos on a table: photos", "int", 9, "People can change it.", {"min": 5, "max": 12}, 1),      # 27 Dec (vibeloop2, audit of the engine cards): a page control that had no admin default
 ]
 IN_PLACE = ("voiceSculpture", "photoTunnel")      # they open inside a chat, under its lock, so they have no page of their own and RAJI has no way in
 try: from .live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k, fest as _f, home as _h, city as _y, move as _m

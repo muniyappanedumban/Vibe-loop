@@ -112,6 +112,8 @@ def charges(db: Session, u: M.User) -> dict:
 def buyer(db: Session, u: M.User, t: str, part: str | None, product: str | None) -> dict | None:
     from .home_services import raji as home
     if h := home(db, u, t): return h
+    from .catering_raji import raji as cater      # Food & Catering and event planners (features.rajiCatering, OFF): real rows, never a booking or a payment
+    if h := cater(db, u, t): return h
     bad = next((k for k, ws in BAD.items() if has(t, *ws)), None); back = has(t, "money back", "refund", "return", "paisa wapas", "panam thirumba", "पैसे वापस", "பணம் திரும்ப")
     if bad or back:
         rs = _orders(db, u, t, part)

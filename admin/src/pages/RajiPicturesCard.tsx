@@ -8,7 +8,7 @@ import { codeWord } from '../plainWords';
 
 type Cfg = { server: string; servers: string[]; ready: boolean; state: string; perDay: number; perMonth: Record<string, number>; perDayAll: number; waiting: number; people: boolean; refuse: string[]; test: { ok: boolean; say: string; at: number } | null;
   parts: { key: string; name: string; on: boolean; state: string }[]; jobs: Record<string, number>; tools: { name: string; ready: boolean; say: string; where: string }[]; note: string };
-type Pic = { id: string; words: string; at: number; state: string; by: string; why: string | null };
+type Pic = { id: string; words: string; at: number; state: string; by: string; why: string | null; kind?: string; cards?: number };
 const LISTS = [['checking', 'To look at'], ['done', 'Shown'], ['hidden', 'Not shown']] as const;
 
 export default function RajiPicturesCard() {
@@ -37,7 +37,7 @@ export default function RajiPicturesCard() {
       <h4>Pictures</h4>
       <div className="row" style={{ gap: 6 }}>{LISTS.map(([k, n]) => <button key={k} type="button" className={'chip' + (list === k ? ' on' : '')} disabled={busy} onClick={() => setList(k)}>{n}</button>)}<input aria-label="Why" placeholder="Why, when you hide or delete" value={why} maxLength={300} onChange={e => setWhy(e.target.value)} /></div>
       {items.length ? <table className="tbl"><tbody>{items.map(p => <tr key={p.id}><td>{p.id in seen ? seen[p.id] ? <img alt={p.words} src={`data:image/jpeg;base64,${seen[p.id]}`} style={{ maxWidth: 220, borderRadius: 8 }} /> : 'Gone' : <button type="button" className="btn sm" disabled={busy} onClick={() => run(async () => { const r = await api<{ jpg: string | null }>(`/admin/raji/pictures/${p.id}/image`); setSeen(s => ({ ...s, [p.id]: r.jpg })); })}>Look at it</button>}</td>
-        <td>{p.words}<br /><span className="muted">@{p.by}{p.why ? `, ${p.why}` : ''}</span></td><td className="row" style={{ gap: 6 }}>{p.state !== 'done' ? <button type="button" className="btn sm" disabled={busy || !seen[p.id]} onClick={() => say(p, 'show')}>Show it</button> : null}{p.state !== 'hidden' ? <button type="button" className="btn sm" disabled={busy || why.trim().length < 3} onClick={() => say(p, 'hide')}>Don’t show it</button> : null}<button type="button" className="btn sm" disabled={busy || why.trim().length < 3} onClick={() => say(p, 'delete')}>Delete</button></td></tr>)}</tbody></table> : <p className="muted">Nothing here.</p>}</> : null}
+        <td>{p.words}{p.kind === 'series' ? ` · a series of ${p.cards} cards (the first is shown)` : ''}<br /><span className="muted">@{p.by}{p.why ? `, ${p.why}` : ''}</span></td><td className="row" style={{ gap: 6 }}>{p.state !== 'done' ? <button type="button" className="btn sm" disabled={busy || !seen[p.id]} onClick={() => say(p, 'show')}>Show it</button> : null}{p.state !== 'hidden' ? <button type="button" className="btn sm" disabled={busy || why.trim().length < 3} onClick={() => say(p, 'hide')}>Don’t show it</button> : null}<button type="button" className="btn sm" disabled={busy || why.trim().length < 3} onClick={() => say(p, 'delete')}>Delete</button></td></tr>)}</tbody></table> : <p className="muted">Nothing here.</p>}</> : null}
     {msg ? <p role="status">{msg}</p> : null}
   </Card>;
 }

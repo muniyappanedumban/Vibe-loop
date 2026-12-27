@@ -1,5 +1,6 @@
 // My stores, and opening one with the LoopVib ID (owner's yes 16 Dec, "Selling"). Only the questions the kind of store needs; nothing is sent before the last page.
 import React, { useEffect, useState } from 'react';
+import { dropDraft, loadDraft, useDraft } from '../lib/draft';
 import { useOwnQuestions } from './OwnQuestions';
 import { linkInk } from '../lib/linkInk';
 import { Pressable, Text, View } from 'react-native';
@@ -52,7 +53,9 @@ const NEED = (x: string): string => ({ kind: $t(K + 'n_kind', 'Choose what you o
 
 export function ShopStoreOpen({ navigation, route }: any) {
   const on = useSwitch('shop'), id = route?.params?.id as string | undefined, parent = route?.params?.parent as string | undefined; const { toast, show } = useToast(); const me = useSession(s => s.accounts?.find((a: any) => a.id === s.activeId)) as any;
-  const kinds = useLoad(on ? () => keep.kinds() : null, [on]), [s, setS] = useState<Partial<MyStore>>({ orderWays: ['loopvib'], ...(parent ? { parentId: parent } : {}) }), [at, setAt] = useState(0), [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [map, setMap] = useState(false), [sent, setSent] = useState<MyStore | null>(null);
+  const kinds = useLoad(on ? () => keep.kinds() : null, [on]), [s, setS] = useState<Partial<MyStore>>({ orderWays: ['loopvib'], ...(parent ? { parentId: parent } : {}) }), [at, setAt] = useState(0), [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [drafted, setDrafted] = useState(false), [map, setMap] = useState(false), [sent, setSent] = useState<MyStore | null>(null);
+  useEffect(() => { if (s.id) { setDrafted(true); return; } loadDraft<Partial<MyStore>>('storeOpen').then(d => { if (d && !s.id) setS(v => ({ ...d, ...(v.parentId ? { parentId: v.parentId } : {}) })); setDrafted(true); }); }, []);      // what was typed before stays on this phone until the store is made
+  useDraft('storeOpen', drafted && !s.id ? s : null);
   const asksWho = useSwitch('shopContact'), [who, setWho] = useState(NO_CONTACT);      // shopContact (OFF): who we may call
   useEffect(() => { if (id && asksWho) keep.contact(id).then(r => { if (r.contact) setWho(r.contact); }).catch(() => {}); }, [id, asksWho]);
   const own = useOwnQuestions('store', s.id);
@@ -68,7 +71,7 @@ export function ShopStoreOpen({ navigation, route }: any) {
   // shopSetupReview: an Edit link next to each answer on the last page, and a way straight back to it.
   const edit = (x: (typeof steps)[number], what: string) => (review && steps.includes(x) ? <EditLink what={what} onPress={() => { setTried(false); setBack(true); setAt(steps.indexOf(x)); }} /> : undefined);
   const toLook = () => { if (no.length) return setTried(true); setTried(false); setBack(false); setAt(steps.length - 1); };
-  const save = async () => { const b = bodyOf(s); const x = s.id ? await keep.change(s.id, b) : await keep.make(b); setS(v => ({ ...v, id: x.id })); return x; };
+  const save = async () => { const b = bodyOf(s); const x = s.id ? await keep.change(s.id, b) : await keep.make(b); setS(v => ({ ...v, id: x.id })); void dropDraft('storeOpen'); return x; };
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const send = () => run(async () => { if (asksWho && contactLacks(who).length) { setTried(true); show($t(K + 'ct_need', 'Say who we may call about the store'), 'err'); return; } const x = await save(); void kept.clear(); await own.save(x.id); if (asksWho) await keep.setContact(x.id, who); try { setSent(await keep.send(x.id)); } catch (e) { if (!guidesFirst(e, navigation, 'store', x.id)) throw e; } });      // saved on the server: the phone's copy goes
   const later = () => run(async () => { const x = await save(); void kept.clear(); await own.save(x.id); show($t(K + 'kept', 'Kept. You find it in My stores.')); setTimeout(() => navigation.goBack(), 700); });

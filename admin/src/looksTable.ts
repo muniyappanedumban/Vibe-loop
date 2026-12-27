@@ -6,7 +6,7 @@ export const GROUP_WORDS: Record<string, string> = {
   Studio: 'Clean, even skin and soft light, for portraits', Cinema: 'Film grades with deeper shadows', Everyday: 'Light touches for any photo',
   Warm: 'Golden and sunset tones', Cool: 'Blue and green tones', Film: 'Old film stock and faded prints', Mono: 'Black and white',
   Night: 'City lights and low light', Festival: 'Bright colours for the festivals', Food: 'Richer plates', Travel: 'Skies, water and hills',
-  Effects: 'Bolder changes to the whole picture', Modern: 'Photo filters that redraw the picture on the phone',
+  Effects: 'Bolder changes to the whole picture', Poster: 'Film-poster grades: warm skies, teal shadows, dust and grain (owner 27 Dec)', Modern: 'Photo filters that redraw the picture on the phone',
   Light: 'Photo filters that change the light and the focus', 'Film and print': 'Photo filters that make a print or a film still',
   'Drawn by hand': 'Photo filters that redraw the photo as a sketch or a painting', 'Bent worlds': 'Photo filters that bend and mirror the picture (starts off)',
 };

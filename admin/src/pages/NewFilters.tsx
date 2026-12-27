@@ -1,4 +1,4 @@
-/* The new filter list of 26 Dec (backend/app/filter_catalog.py, features.trueFilters and artFilters, OFF), shown on top of the Filter manager: 66 colour looks and
+/* The new filter list of 26 Dec (backend/app/filter_catalog.py, features.trueFilters and artFilters, OFF), shown on top of the Filter manager: 74 colour looks and
    44 photo filters in one table. Each has a swatch, on/off, premium, order, the strength it starts with and, for a photo filter, its own control; groups go on or off
    too, each with its words and counts (27 Dec). The Frames group is in no list since 27 Dec; old posts still show theirs. */
 import { useEffect, useState } from 'react';

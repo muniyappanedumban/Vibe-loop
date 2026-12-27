@@ -1,5 +1,6 @@
 /* User App Settings + All switches. Uses the shared layer editor from App.tsx (via KIT) so every save goes through
    PUT /admin/config/{layer}: server-validated, bumps the config version and writes the audit log. */
+import { Off } from '../TurnOn';
 import { alone, flipAll, flipOne } from '../bulkPick';
 import { PermCtx } from '../permCtx';
 import { LaunchSign, useLaunchSigns } from './LaunchSign';
@@ -72,7 +73,7 @@ export function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: 
 function DefaultLanguage() {
   const langs = useApi<{ available: string[]; default: string }>('/admin/languages');
   const [msg, setMsg] = useState('');
-  if (!langs.data) return null;
+  if (!langs.data) return langs.error ? <Off r={langs} /> : <p className="muted" role="status">Loading…</p>;
   return <div className="frow" data-setting="languages.default"><div className="grow"><b>Language the app starts in</b><small style={{ display: 'block' }}>For the whole app. Saved at once and kept in the history.</small>{msg && <small style={{ display: 'block' }}>{msg}</small>}</div>
     <KIT.Pill tone="gray">whole app</KIT.Pill>
     <select aria-label="Default language" value={langs.data.default} onChange={ev => api('/admin/languages', { method: 'PUT', body: { ...langs.data, default: ev.target.value } }).then(() => { setMsg('Saved successfully.'); langs.reload(); }, e => setMsg((e as Error).message))}>

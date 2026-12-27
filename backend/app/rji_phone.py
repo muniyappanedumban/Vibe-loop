@@ -153,11 +153,15 @@ def _q(s: str) -> str:
 
 class IntentIn(BaseModel): text: str = Field(min_length=1, max_length=500)
 
+def bridge_url(db: Session) -> str:
+    """The call voice server: typed in admin (callBridgeUrl) or, failing that, RJI_CALL_BRIDGE_URL on the server. Empty = none, and RAJI says waiting."""
+    import os
+    return (config(db).get("callBridgeUrl") or os.environ.get("RJI_CALL_BRIDGE_URL", "")).strip()
+
 def _call_voice(db: Session, u: M.User, s: dict) -> dict:
     """RAJI speaking inside a live call: three yeses are needed (admin switch, the person's own opt-in, a media bridge that is really configured). Until all three, it says waiting."""
-    import os
     from .realtime import feature
-    admin_on = feature(db, u, "rjiCallVoice") is True; bridge = bool(os.environ.get("RJI_CALL_BRIDGE_URL", "").strip())
+    admin_on = feature(db, u, "rjiCallVoice") is True; bridge = bool(bridge_url(db))
     return {"adminOn": admin_on, "yours": bool(s.get("callVoice")), "bridge": bridge, "ready": admin_on and bridge and bool(s.get("callVoice")),
             "note": "RAJI speaks in a call only when you turn this on, and it first tells the other person that an automated assistant is speaking. Calls are never recorded by RAJI."
                     + ("" if bridge else " Waiting: the call voice server is not set up yet.")}
@@ -193,9 +197,15 @@ class CfgIn(BaseModel):
     wakeWords: list[str] | None = Field(default=None, max_length=30); actions: dict[str, bool] | None = None
     upiMaxRupees: int | None = Field(default=None, ge=1, le=100000); apps: dict[str, str] | None = None
     emergencyNumber: str | None = Field(default=None, pattern=r"^\d{3,5}$")
+    callBridgeUrl: str | None = Field(default=None, max_length=300, pattern=r"^(https://[^\s/]+(/\S*)?)?$")      # owner 28 Dec: the call voice server typed here (empty = none); RJI_CALL_BRIDGE_URL still counts
 
 @router.get("/admin/rji/phone")
-def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))): return {**config(db), "note": "Device intents the person taps to confirm. No background listening, no server-side payment, no wallet."}
+def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
+    import os
+    c = config(db); typed = bool((c.get("callBridgeUrl") or "").strip()); env = bool(os.environ.get("RJI_CALL_BRIDGE_URL", "").strip())
+    return {**c, "callBridge": {"set": typed or env, "from": "admin" if typed else "server" if env else None,
+                                "waits": None if typed or env else "The call voice server's https address, typed here or set as RJI_CALL_BRIDGE_URL. Until then RAJI in calls says waiting, whatever the switches say."},
+            "note": "Device intents the person taps to confirm. No background listening, no server-side payment, no wallet."}
 
 @router.put("/admin/rji/phone")
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
@@ -204,6 +214,10 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
     if b.actions is not None: v["actions"] = {k: bool(x) for k, x in b.actions.items() if k in DEFAULTS["actions"]}
     if b.upiMaxRupees is not None: v["upiMaxRupees"] = b.upiMaxRupees
     if b.emergencyNumber is not None: v["emergencyNumber"] = b.emergencyNumber
+    if b.callBridgeUrl is not None:
+        from .rji_models import _cloud_internal
+        if b.callBridgeUrl and _cloud_internal(b.callBridgeUrl): raise HTTPException(422, "That address is a hosting provider's internal service, not a call voice server")
+        v["callBridgeUrl"] = b.callBridgeUrl.strip()
     if b.apps is not None:
         if len(b.apps) > 40: raise HTTPException(422, "At most 40 app links")
         bad = [k for k, x in b.apps.items() if not re.match(r"^[a-z][a-z0-9+.-]{1,30}:", x) or x.split(":")[0].lower() in BAD_SCHEMES]

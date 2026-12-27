@@ -2,7 +2,8 @@
 // or a photo card, saved as a picture (PNG) or a PDF. The picture is drawn on this phone; the PDF is that same picture put on a page by
 // the server, which keeps nothing. One finished design counts once (free ones a day, then the admin's price: asked before paying).
 import { Ev } from '../lib/motionEvent';
-import { t as $t, useSwitch } from '../lib/config';
+import { t as $t, useFeature, useSwitch } from '../lib/config';
+import { switchModule } from '../components/ModuleSwitch';
 import React, { useMemo, useRef, useState } from 'react';
 import { Platform, View, Text, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -43,9 +44,19 @@ export function DesignMaker({ route, navigation }: any) {
   // The first save of a design counts it. Past the free ones the server answers with the price; nothing is paid until the person taps the price.
   const sizesOn = useSwitch('designSizes');
   const [size, setSize] = useState<SizeKey | ''>(route?.params?.size ?? '');
-  const share = async () => { if (busy || !ok || !size) return; setBusy(true);      // one editor for every size: straight into Create as a Post, Story or Blink
-    try { const px = SIZES[size]; const png = (await sheet.current!.png(px.width, px.height)).replace(/\s/g, '').replace(/^data:image\/png;base64,/, ''); let uri = `data:image/png;base64,${png}`;
-      if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const f = new File(Paths.cache, `design-${Date.now()}.png`); await f.write(png, { encoding: 'base64' }); uri = f.uri; } madeFrom(uri, photo);
+  const moodOn = useFeature('moodMedia'), videoOn = useFeature('storyVideo');      // owner 27 Dec: the same picture as a Hush Mood, or as a short video for the Motion feed
+  const profileOn = useFeature('designToProfile');      // owner 28 Dec: a poster as my profile picture (square) or my cover; sent only when the person taps Save on the profile page
+  const share = async (to: 'create' | 'mood' | 'video' | 'avatar' | 'cover' = 'create') => { if (busy || !ok || (to === 'create' && !size)) return; setBusy(true);      // one editor for every size: straight into Create as a Post, Story or Blink
+    try { const px = size ? SIZES[size] : tpl ? templatePixels(tpl.set) : pixels(kind); const png = (await sheet.current!.png(px.width, px.height)).replace(/\s/g, '').replace(/^data:image\/png;base64,/, ''); let uri = `data:image/png;base64,${png}`;
+      const toFile = async (data: string, ext: string) => { if (Platform.OS === 'web') return `data:${ext === 'mp4' ? 'video/mp4' : 'image/png'};base64,${data}`; const { File, Paths } = require('expo-file-system'); const f = new File(Paths.cache, `design-${Date.now()}.${ext}`); await f.write(data, { encoding: 'base64' }); return f.uri as string; };
+      if (to === 'video') {      // the server puts the picture into a short clip (features.storyVideo) and keeps nothing
+        const v = await call<{ mp4: string; seconds: number }>('POST', '/maker/story/video', { slides: [png], secEach: 6 }, 120000);
+        const vu = await toFile(v.mp4.replace(/\s/g, '').replace(/^data:video\/mp4;base64,/, ''), 'mp4'); madeFrom(vu, photo);
+        navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri: vu, mime: 'video/mp4', kind: 'video', name: 'design.mp4', durationSec: v.seconds, ...px }] } }, { pop: true }); return;
+      }
+      uri = await toFile(png, 'png'); madeFrom(uri, photo);
+      if (to === 'avatar' || to === 'cover') { navigation.navigate('EditProfile', { made: { field: to === 'cover' ? 'cover' : 'avatar_social', uri } }); return; }
+      if (to === 'mood') { switchModule(navigation, 'chat', { screen: 'StatusCompose', params: { captured: [{ uri, mime: 'image/png', kind: 'image', name: 'design.png', ...px }] } }); return; }
       navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri, mime: 'image/png', kind: 'image', name: 'design.png', ...px }], ...(size === 'story' ? { mode: 'story' } : {}) } }, { pop: true });
     } catch (e: any) { show(e?.message ?? 'Not ready. Please try again.', 'err'); } finally { setBusy(false); } };
   const save = async (as: 'png' | 'pdf', payPaise?: number) => {
@@ -84,7 +95,11 @@ export function DesignMaker({ route, navigation }: any) {
     <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{counted.current ? $t(K + 'counted', 'This design is counted. Change it and save again as often as you like.') : leftLine(mine)}</Text>
     {!ok ? <Text style={[T.small, { color: C.inkSoft, marginTop: 4 }]}>{k.photo && !photo ? $t(K + 'need_photo', 'Add your photo and the big line first.') : $t(K + 'need_words', 'Fill in the first line to save.')}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
-      {sizesOn && size && size !== 'cover' ? <Btn kind="ink" icon="send" title={size === 'story' ? $t(K + 'to_story', 'Use as a story') : $t(K + 'to_post', 'Use in a post')} disabled={busy || !ok} onPress={share} /> : null}
+      {sizesOn && size && size !== 'cover' ? <Btn kind="ink" icon="send" title={size === 'story' ? $t(K + 'to_story', 'Use as a story') : $t(K + 'to_post', 'Use in a post')} disabled={busy || !ok} onPress={() => share('create')} /> : null}
+      {profileOn && size === 'square' ? <Btn kind="ghost" icon="user" title={$t(K + 'to_avatar', 'Use as my profile picture')} disabled={busy || !ok} onPress={() => share('avatar')} /> : null}
+      {profileOn && size === 'cover' ? <Btn kind="ghost" icon="image" title={$t(K + 'to_cover', 'Use as my cover')} disabled={busy || !ok} onPress={() => share('cover')} /> : null}
+      {moodOn ? <Btn kind="ghost" icon="send" title={$t(K + 'to_mood', 'Share as a Mood')} disabled={busy || !ok} onPress={() => share('mood')} /> : null}
+      {videoOn ? <Btn kind="ghost" icon="spark" title={busy ? '…' : $t(K + 'to_video', 'Make a short video')} disabled={busy || !ok || !online()} onPress={() => share('video')} /> : null}
       <Btn title={busy && want.current === 'png' ? '…' : $t(K + 'save_png', 'Save picture')} icon="image" disabled={busy || !ok || !may || !!ask || (!counted.current && !online())} onPress={() => save('png')} />
       <Btn kind="ink" title={busy && want.current === 'pdf' ? '…' : $t(K + 'save_pdf', 'Save PDF')} icon="download" disabled={busy || !ok || !may || !!ask || !online()} onPress={() => save('pdf')} /></View>
     {ask ? <View style={{ marginTop: S.md }} accessibilityLiveRegion="polite">
