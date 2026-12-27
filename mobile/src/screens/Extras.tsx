@@ -7,13 +7,13 @@ import { NewMark } from '../components/Tip';
 import { hushShown } from '../lib/sides';
 import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
 import { SettingsSimple } from './SettingsSimple';
+import { SignOutButton } from '../components/SignOutButton';
 import { useSimple } from '../lib/simple';
 import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
 import { usePayShown } from '../lib/payShown';
 import { CommentRules } from '../components/PersonRules';
-import { maySignOut } from '../lib/maySignOut';
 import { useGet } from '../lib/useGet';
 import { ownTotals } from '../lib/ownTotals';
 import { stateName } from '../lib/india';
@@ -69,7 +69,7 @@ import { useSession, online, call } from '../lib/api';
 import { readPrivate, savePrivate } from '../lib/privateAccount';
 import { REPORT_CHIPS } from '../lib/report';
 import { privateDeps } from '../lib/privateDeps';
-import { signOut, refresh } from '../lib/sync';
+import { refresh } from '../lib/sync';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssessmentsRow } from './Assessments';
@@ -511,11 +511,6 @@ function SyncCard({ navigation }: any) {
       </View>
     </Card>
   );
-}
-/** Last on the page, so nobody hits it on the way to a setting. */
-function SignOutButton({ navigation }: any) {
-  const on = useSession(x => x.mode === 'online'); if (!on) return null;
-  return <Btn kind="danger" title={$t("app.screens.Extras.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { if (!(await maySignOut())) return; await signOut(); if (useSession.getState().activeId) return navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />;
 }
 export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 

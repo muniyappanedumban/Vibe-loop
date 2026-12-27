@@ -274,6 +274,7 @@ export function SignInLegacy({ navigation, route }: any) {
                 </>) : null}
               </Card>);
           })}
+          {whyLine ? <View style={{ marginTop: S.md }}>{whyLine}</View> : null}
           <Btn title={busy ? $t('app.screens.NewSignIn.checking', 'Checking…') : $t('app.screens.SignIn.verify_create', 'Verify & create account')} icon="lock" disabled={busy || (!done2.email && eCode.length !== 6) || (!done2.phone && pCode.length !== 6)} onPress={() => verifyBoth()} style={{ marginTop: S.lg }} />
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.codes_expire_in_5_minutes_and_lock_after", "Codes expire in 5 minutes and lock after 5 wrong tries. Your account turns on when both are verified.")}</Text>
           <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.change_details", "Change details")}</Text></Pressable>

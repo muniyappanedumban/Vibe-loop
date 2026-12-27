@@ -8,6 +8,7 @@ import { PlaceCardPick } from '../components/ProfilePostMore';
 import { VideoOwnerTools } from '../components/VideoMore'; import { ReelList } from '../components/FoundParts';
 import { vfs, vsp } from '../theme/tokens';
 import { useSession } from '../lib/api';
+import { onPost } from '../lib/sync';
 import { PostKeywords } from '../components/KeywordHelp';   // vl10 keyword view for the author (contentKeywords, OFF)
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
 import { AdultMark } from '../components/AdultMark';
@@ -159,6 +160,7 @@ function PostDetailScreen({ navigation, route }: any) {
   const load = useCallback(() => { if (given) { setP(given); setBusy(false); return; } setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id, given]);
   usePulled(() => load());
   useEffect(load, [load]);
+  useEffect(() => onPost(id, x => setP(q => (q ? { ...q, ...x } : q))), [id]);      // a like or a comment made here shows here, also when the post isn't in the feed's list
   const about: string | undefined = route?.params?.comment;   // a notification about a comment: the comments open on top of the post
   useEffect(() => { if (about && id) navigation.navigate('Comments', { id, comment: about }); }, [route?.params]);
   // Back from Edit (or anywhere else): the post as it is now, without the loading card. The first focus is the load above.

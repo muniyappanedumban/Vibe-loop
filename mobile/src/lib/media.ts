@@ -36,9 +36,12 @@ export type PickOpts = {
 export const MAX_VIDEO_SEC = 60;
 const IMG_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif']; const VID_EXT = ['mp4', 'mov', 'webm'];
 
+/** The phone's picker tells milliseconds, the browser's tells seconds: read as milliseconds, a 6 second video was cut to 0.006. */
+export const pickedSec = (d: number, os: string) => (os === 'web' ? d : d / 1000);
+
 function toPicked(a: ImagePicker.ImagePickerAsset, maxVid: number, maxBytes: number): PickedMedia {
   const isVideo = a.type === 'video' || (a.mimeType ?? '').startsWith('video/');
-  const durationSec = isVideo && a.duration ? a.duration / 1000 : undefined;  // expo-image-picker reports ms
+  const durationSec = isVideo && a.duration ? pickedSec(a.duration, Platform.OS) : undefined;
   if (isVideo && durationSec && durationSec > maxVid + 0.5) throw new Error(`Videos can be up to ${maxVid} seconds — trim it first`);
   if ((a.fileSize ?? 0) > maxBytes) throw new Error(`Files can be up to ${Math.round(maxBytes / 1048576)} MB`);
   const raw = (a.fileName || a.uri.split('/').pop() || '').split('?')[0]; let ext = (raw.split('.').pop() || '').toLowerCase();
