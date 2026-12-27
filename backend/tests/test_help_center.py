@@ -78,3 +78,11 @@ def test_article_media(client, admin):
     assert ok.status_code == 200
     m = client.get("/support/help/scan-qr").json()["media"]
     assert m == [{"url": url, "alt": "Tap the QR icon", "caption": "Step 1", "afterParagraph": 1}]
+
+
+def test_small_words_and_pieces_of_words_find_no_page():
+    from app.help_center import ranked
+    a = [{"title": "Data Receipt", "summary": "What this shows", "body": "It is your own profile."}, {"title": "Change your photo", "body": "Open your profile and tap the photo."}, {"title": "Reset password", "body": "Use a code."}]
+    t = lambda q, s=0: [x["title"] for x in ranked(a, q, s)]
+    assert t("How do I change my profile photo?") == ["Change your photo", "Data Receipt"] and t("How do I change my profile photo?", .6) == ["Change your photo"]
+    assert t("pass") == ["Reset password"] and t("how is it") == ["Data Receipt"] and t("word") == [] and t("zebra crossing") == []
