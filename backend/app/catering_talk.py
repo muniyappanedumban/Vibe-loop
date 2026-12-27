@@ -44,7 +44,8 @@ def _conv(db: Session, cid: str, title: str, ids: list[str], r: S.ShopBooking, k
     from .routes_groups import G
     c = db.get(M.Conv, cid, with_for_update=True, populate_existing=True)
     if c: return c
-    ids = [i for i in dict.fromkeys(ids) if i and db.get(M.User, i)]
+    from .public_groups import banned
+    ids = [i for i in dict.fromkeys(ids) if i and db.get(M.User, i) and not banned(db, cid, i)]      # R44: every way into a group asks the ban
     if len(ids) < 2: return None
     c = M.Conv(id=cid, title=title[:80], group=True, members=ids, created_by=NOBODY, module="hush", visibility="private",
                state={**{i: {} for i in ids}, G: {"owner": NOBODY, "admins": [], "approval": True, "shop": {"booking": r.id, "store": r.store_id, "customer": r.user_id, "kind": kind}}})
