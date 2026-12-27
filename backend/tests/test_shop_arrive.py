@@ -23,7 +23,7 @@ def test_off_is_off(client, riya, placed, monkeypatch):
     flags(monkeypatch, V.SPOTS, V.WAY, on=False)
     j = client.get(f"/shop/bookings/{b['id']}", headers=h).json(); assert not {"spots", "goal", "way"} & set(j)
     assert client.get(f"/shop/stores/{ID}/arrive", headers=riya).status_code == 404 and put(client, riya).status_code == 404 and way(client, h, b["id"]).status_code == 404
-    assert client.delete(f"/shop/bookings/{b['id']}/way", headers=h).status_code == 200      # taking it back always works
+    r = client.delete(f"/shop/bookings/{b['id']}/way", headers=h); assert r.status_code == 200      # taking it back always works
     with SessionLocal() as db: assert "way" not in db.get(S.ShopBooking, b["id"]).data
 
 
@@ -40,7 +40,8 @@ def test_the_store_points_at_its_places(client, riya, placed):
 def test_the_way_is_only_for_the_customer(client, riya, placed):
     h, b = a_booking(client, placed); r = way(client, h, b["id"]).json(); assert r["way"] == {"by": "two", "min": 25, "km": 8.4, "leaveAt": b["at"] - 25 * B.MIN}
     seen = client.get(f"/shop/bookings/{b['id']}", headers=riya).json(); assert seen["side"] == "store" and not {"way", "goal", "spots"} & set(seen)
-    assert way(client, riya, b["id"]).status_code == 404 and way(client, u(client, 2), b["id"]).status_code == 404 and client.delete(f"/shop/bookings/{b['id']}/way", headers=riya).status_code == 404
+    assert way(client, riya, b["id"]).status_code == 404 and way(client, u(client, 2), b["id"]).status_code == 404
+    r = client.delete(f"/shop/bookings/{b['id']}/way", headers=riya); assert r.status_code == 404
     assert way(client, h, b["id"], by="rocket").status_code == 422 and way(client, h, b["id"], min=0).status_code == 422
     later = b["at"] + 60 * B.MIN; m = step(client, h, b["id"], "change", at=later).json(); assert m["way"]["leaveAt"] == later - 25 * B.MIN
     c = step(client, h, b["id"], "cancel").json(); assert c["state"] == "cancelled" and "way" not in c and way(client, h, b["id"]).status_code == 409

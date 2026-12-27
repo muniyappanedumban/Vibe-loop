@@ -173,7 +173,7 @@ class Look:
         n = (s.settings or {}).get("days"); return None if not isinstance(n, int) else "Tomorrow" if n == 1 else f"In {n} days"
     def order_ways(self, i: I, s: S.ShopStore) -> list[str]:
         w = i.order_ways if i.order_ways is not None else s.order_ways or []
-        return [x for x in ("loopvib", "outside", "store") if x in w and (x != "outside" or (i.url or s.site_url or s.app_url) and self.on("shopLinks", s))]
+        return [x for x, part in (("loopvib", "shopOnLoopvib"), ("outside", "shopLinks"), ("store", "shopToStore")) if x in w and (x != "outside" or i.url or s.site_url or s.app_url) and self.on(part, s)]
 
     def card(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
         ws = self.ways(i, s); ow = self.order_ways(i, s); left = self.left(i); price = self.price(i, p)

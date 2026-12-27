@@ -11,6 +11,7 @@ import { C, S, T } from '../theme/tokens';
 import { Bar, Btn, Card, Chip, Choices, Field, Header, LoadState, Row, Screen, Segmented, StatStrip, Tag, ToggleRow, useToast } from '../components/UI';
 import { t as $t, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
+import { BillFromPhoto } from '../components/BillFromPhoto';
 import { useFiles } from '../components/useFiles';
 import { date, inr } from '../lib/locale';
 import { mediaUri } from '../lib/mediaUri';
@@ -63,6 +64,7 @@ function AddRow({ book, start, done }: { book: BookInfo; start: 'in' | 'out'; do
   });
   const photo = () => run(async () => { for (const m of await pickMany('gallery', { allow: 'images', max: 3 })) { const u = await uploadMedia(m.uri, m.mime, m.name); setPics(p => [...p, u.url].slice(0, 10)); } });
   return <Card style={gap}><Segmented options={[{ key: 'out', label: $t('app.money.out', 'Money out') }, { key: 'in', label: $t('app.money.in', 'Money in') }]} value={way} onChange={w => { setWay(w); setCat(''); }} />
+    {way === 'out' ? <BillFromPhoto show={show} onRead={b => { if (b.amount) { setAmount(b.amount); setSame(null); } if (b.day) { setWhen(b.day); setDue(true); } if (b.payee) { setParty(b.payee); setMore(true); } }} /> : null}
     <View style={gap}><Field label={$t('app.money.amount', 'Amount in rupees')} keyboardType="decimal-pad" value={amount} onChangeText={v => { setAmount(v); setSame(null); }} maxLength={16} /></View>
     <Text style={[T.small, { marginBottom: S.sm }]}>{$t('app.money.what', 'What was it for?')}</Text><Choices options={book.categories[way].map(k => ({ key: k, label: k }))} value={cat} onChange={setCat} />
     <View style={gap}><Field label={due ? $t('app.money.due_day', 'Last day to pay') : $t('app.money.on_day', 'Day')} value={when} onChangeText={setWhen} placeholder="31-12-2026" maxLength={10} /></View>

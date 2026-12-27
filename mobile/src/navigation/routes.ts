@@ -460,6 +460,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'DriverJob', folder: '31n-driver-job' },
   { name: 'DriverJoin', folder: '31o-driver-join' },
   { name: 'DriverSafety', folder: '31p-driver-safety' },
+  { name: 'DriverTown', folder: '31p2-driver-town' },
   { name: 'DriverWork', folder: '31q-driver-work' },
   { name: 'ShopDriverMoney', folder: '31u-driver-payments' },
   { name: 'ShopParcel', folder: '31w-shop-parcel', query: 'id=demo' },

@@ -202,6 +202,7 @@ import { OrderCard, SplitCard, UpiAsk, UpiCard } from '../MoneyCards';
 import { DishTable, TableChip } from '../../components/engines/live27/shop';
 import { LiveAsk, LiveCard, useLiveHere } from '../LiveLocation';
 import { PlaceAsk } from '../PlaceAsk';
+import { ThingCard, ThingsPick, useThings } from '../Things'; import { isThing } from '../../lib/chatThings'; import { GoChips } from '../ChatGo';
 import { ChatLooks, TouchInvite } from '../../components/engines/live27/roadChat';
 import { KiteDoor, KiteInvite } from '../../components/engines/live27/homeChat';
 import { rupeesOf } from '../../lib/bizShopRules';
@@ -523,7 +524,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   useEffect(() => { if (!laterOn && mode === 'later') setMode('text'); }, [laterOn, mode]);   // turned off while it was picked: back to a plain send (bg vibeloop8)
   const ownRoom = useOwn();   // LoopVib names and places (OFF)
   const sendPlace = async () => { setAttach(false); try { const p = await askPlace(Location); if (!p.granted) return show($t('app.chat.screens.Chats.location_is_off', 'Location is off'), true); show($t('app.chat.screens.Chats.finding_place', 'Finding your place…')); const at = await placeNow(Location as any); if (!at) return show($t('app.chat.screens.Chats.no_place', 'Your place could not be found. Try again near a window or outside.'), true); await sendCard(tok.place(at.lat, at.lng, at.name)); } catch (e: any) { show(e.message, true); } };
-  const wayOn = useConfig(x => (x.cfg.features as any).placeWay === true); const [wayAsk, setWayAsk] = useState(false);
+  const wayOn = useConfig(x => (x.cfg.features as any).placeWay === true); const [wayAsk, setWayAsk] = useState(false); const thingsOn = useThings(), billOn = useConfig(x => (x.cfg.features as any).transactions === true && (x.cfg.features as any).billSend === true); const [thingAsk, setThingAsk] = useState(false);
   const boardOn = useBoardOn(); const upiOn = useConfig(x => (x.cfg.features as any).chatUpi === true); const [upiAsk, setUpiAsk] = useState(false), [tableOpen, setTableOpen] = useState(false); const [liveAsk, setLiveAsk] = useState(false); const liveHere = useLiveHere(!!c?.group); const roundOn = useConfig(x => (x.cfg.features as any).roundVideo === true) && Platform.OS !== 'web', roundMax = useLimit('roundVideoMaxSec', 60);
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
   const appOnly = useConfig(x => (x.cfg.features as any).webSealOpenApp === true); const webKeys = useWebKeys(appOnly);
@@ -826,6 +827,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
         {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} />{sealedOn ? null : <PollPics options={pollO.split(',').map(x => x.trim()).filter(Boolean)} pics={pollPics} onChange={setPollPics} onError={m => show(m, true)} />}<QuizPick options={pollO.split(',').map(x => x.trim()).filter(Boolean)} right={quizRight} why={quizWhy} onRight={setQuizRight} onWhy={setQuizWhy} /></View>) : null}
         {wayAsk && wayOn ? <PlaceAsk one={!!cards.placeDrop} send={sendCard} show={show} onClose={() => setWayAsk(false)} /> : null}
+        {thingAsk && thingsOn && !sealed ? <ThingsPick cid={id} show={show} onClose={() => setThingAsk(false)} /> : null}
         {liveAsk && liveHere && !v3 ? <LiveAsk coded={sealed} cid={id} show={show} onClose={() => setLiveAsk(false)} /> : null}
         {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {tableOpen && upiOn && !sealed && c.group ? <DishTable cid={id} members={c.members} show={show} onClose={() => setTableOpen(false)} /> : null}
@@ -868,6 +870,9 @@ function ChatRoomScreen({ navigation, route }: any) {
             {songAsk && listenOn ? <View style={{ width: '100%' }}><ListenStart c={c} show={show} onClose={() => { setSongAsk(false); setAttach(false); }} /></View> : null}
             {boardOn && !c.request ? <CChip icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => { setAttach(false); navigation.navigate('SharedBoard', { convId: id }); }} /> : null}
             {wayOn ? <CChip icon="pin" label={$t("app.chat.PlaceAsk.title", "Send a place or a way")} onPress={() => { setAttach(false); setWayAsk(true); }} /> : null}
+            {thingsOn && !sealed && !toApp ? <CChip icon="share" label={$t("app.chat.Things.title", "Send something of mine")} onPress={() => { setAttach(false); setThingAsk(true); }} /> : null}
+            {billOn && !toApp ? <CChip icon="board" label={$t("app.chat.Things.bill", "Send a bill")} onPress={() => { setAttach(false); navigation.navigate('Transactions'); }} /> : null}
+            {!c.request && !toApp ? <GoChips people={c.members.length + 1} one={!c.group && c.members.length === 1 ? c.title : null} close={() => setAttach(false)} /> : null}
             {liveHere && !v3 ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
             {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}
             {!sealed && c.group ? <TableChip onPress={() => { setAttach(false); setTableOpen(true); }} /> : null}
@@ -1050,6 +1055,7 @@ function Bubble({ vanish, sky2, nameOf, peer, run, mood, m, me, theme, name, onL
         <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.aqua }}>{$t('app.chat.BizShop.open_shop', 'Open shop')}</Text></Pressable>)
     : msg.kind === 'viewonce' ? (
       <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={me ? $t('app.chat.screens.Chats.a11y_once_mine', 'Your view-once message') : $t('app.chat.screens.Chats.a11y_once_open', 'Open the view-once message')} onPress={me ? undefined : onOpen} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><ChatIcon name="eye" size={18} color={me ? '#fff' : CC.aqua} /><Text style={{ flexShrink: 1, fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.opened ? $t('app.chat.screens.Chats.once_opened', 'Opened') : me ? ((msg as any).views ? `Viewed ${(msg as any).views}×` : 'View once message') : (msg as any).viewsLeft > 1 ? `Tap to view · ${(msg as any).viewsLeft} views left` : (msg as any).viewUntil ? 'Tap to view · closes soon' : $t('app.chat.screens.Chats.once_tap', 'Tap to view once')}</Text></Pressable>)
+    : isThing(msg.ref) ? <ThingCard t={msg.ref} me={me} note={msg.text} onLong={onLong} />      // a booking, order, ride, ticket, event or offer (chatThings), as it stands now
     : (msg.ref as any)?.type === 'callPlan' ? <CallPlanCard msg={msg} me={me} />      // a planned call (callSchedule): the card draws itself
     : msg.kind === 'post' && msg.ref?.type === 'lifereel' ? (
       <Pressable onPress={onRef} style={{ width: 230 }} accessibilityRole="button" accessibilityLabel={`Open ${msg.ref.title}`}>

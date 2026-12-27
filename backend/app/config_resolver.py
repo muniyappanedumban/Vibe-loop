@@ -172,6 +172,7 @@ BASE["features"]["fontChoice"] = False  # owner: a person chooses the font of th
 BASE["features"]["videoControls"] = False  # owner media spec 3: start again and volume on a full-screen video (app only), OFF until the admin turns it on
 BASE["features"]["ghostSchedule"] = False  # owner (row 643): a person chooses hours in which they are shown as offline, OFF until the admin turns it on
 BASE["features"]["callFilters"] = False  # owner (row 670): the call list by missed, incoming and outgoing, and older calls; OFF until the admin turns it on
+BASE["features"]["groupCallLog"] = False  # vibeloop6: group calls in the call list (GET /calls/group/mine)
 BASE["features"]["homeDistrict"] = False  # choosing one's own district in the profile; OFF until the admin turns it on
 BASE["features"]["watchHistory"] = False  # the Drops one watched, beside the saved ones; OFF until the admin turns it on
 BASE["features"]["notifTypes"] = False  # choosing single notifications in the app; OFF until the admin turns it on

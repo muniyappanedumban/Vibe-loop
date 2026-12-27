@@ -12,8 +12,8 @@ import secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
-from . import models as M, shop_admin as SA, shop_base as B, shop_drivers as D, shop_parcels as P
+from sqlalchemy.orm import Session, object_session
+from . import models as M, shop_admin as SA, shop_base as B, shop_drivers as D, shop_order_times as OT, shop_parcels as P
 from .db import get_db
 from .kvutil import kv_lock
 from .models_shop_drivers import ShopJob
@@ -84,6 +84,15 @@ def _before_drop(db: Session, j: ShopJob, u: M.User) -> None:
     if not r or not _on(db, db.get(M.User, j.buyer_id), "parcelProof", r.value.get("place")): return
     if B.rule(db, "parcelDropPhoto", place={"state": r.value["place"][0], "district": r.value["place"][1]}) == 1 and not any(x["stage"] == "drop" and x.get("photo") for x in r.value.get("proof") or []):
         raise HTTPException(422, "Take a photo of the hand-over first")
+def _for_driver(j: ShopJob) -> dict:
+    """What the driver's page asks for: the sender's code at pick-up, and the proof of this parcel. Without it the page never asked and the parcel could not leave."""
+    db = object_session(j); r = db.get(M.KV, (P.NS, f"{j.buyer_id}:{j.order_ref}")) if db and j.work == "parcels" and j.buyer_id else None
+    if not r: return {}
+    v = r.value; out = {"needs": {"handover": True, "door": not OT.no_code(j), "collect": False}} if v.get("pick") else {}
+    if _on(db, db.get(M.User, j.buyer_id), "parcelProof", v.get("place")):
+        out["proof"] = {"photo": B.rule(db, "parcelDropPhoto", place={"state": v["place"][0], "district": v["place"][1]}) == 1, "done": [x["stage"] for x in v.get("proof") or [] if x.get("photo")], "takenBy": next((x["takenBy"] for x in v.get("proof") or [] if x.get("takenBy")), None)}
+    return out
+if _for_driver not in D.MORE: D.MORE.append(_for_driver)      # after shop_order_times, whose "needs" it answers for a parcel
 if _before_pick not in D.BEFORE_PICK: D.BEFORE_PICK.append(_before_pick)
 if _before_drop not in D.BEFORE_DROP: D.BEFORE_DROP.append(_before_drop)
 

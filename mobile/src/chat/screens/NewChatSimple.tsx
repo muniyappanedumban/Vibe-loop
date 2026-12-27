@@ -10,6 +10,8 @@ import { ChatIcon } from '../ChatIcon';
 import { CC } from '../theme';
 import { PeopleFinder } from '../PeopleFinder';
 import type { Person } from '../people';
+import { GuestTime, useGuestOn } from '../GuestTime';
+import { addGuests } from '../guestTimes';
 import { chat, useChat } from '../useChat';
 import { allMembers, memberTotal, partOfMembers } from '../groupMembers';
 
@@ -23,7 +25,10 @@ export default function NewChatSimple({ navigation, glow, addTo }: { navigation:
   const fail = (e: any) => { show(e?.message ?? $t(K + 'failed', 'The chat could not be opened. Try again.'), true); setBusy(false); };
   const open = (ids: string[], title?: string) => { if (busy) return; setBusy(true); chat.newConv(ids, title, glow ? 'glow' : 'hush').then(c => navigation.replace('ChatRoom', { id: c.id, write: true })).catch(fail); };
   const tick = (p: Person) => { if (pick.some(x => x.id === p.id)) return setPick(pick.filter(x => x.id !== p.id)); if (pick.length + (to ? memberTotal(to) : 1) >= most) return show($t(K + 'full', 'This group is full'), true); setPick([...pick, p]); };
-  const add = () => { if (busy) return; setBusy(true); call('POST', `/conv/${addTo}/members`, { ids: pick.map(p => p.id) }).then(() => { chat.loadAll().catch(() => {}); navigation.goBack(); }).catch(fail); };
+  const guests = useGuestOn(), [mins, setMins] = useState<number | null>(null);
+  const forAWhile = async () => { if (busy || !mins) return; setBusy(true); const r = await addGuests(pick.map(p => p.id), mins, (uid, minutes) => call('POST', `/conv/${addTo}/guests`, { uid, minutes }));
+    chat.loadAll().catch(() => {}); if (!r.left.length) return navigation.goBack(); setPick(pick.filter(p => r.left.includes(p.id))); fail({ message: r.why }); };
+  const add = () => { if (busy) return; if (guests && mins) { forAWhile(); return; } setBusy(true); call('POST', `/conv/${addTo}/members`, { ids: pick.map(p => p.id) }).then(() => { chat.loadAll().catch(() => {}); navigation.goBack(); }).catch(fail); };
   const selfOn = useConfig(s => (s.cfg.features as any).selfChat === true) && !glow;   // "Message yourself" is a Hush chat
   const mine = () => { if (busy) return; setBusy(true); call<{ id: string }>('POST', '/conv/self').then(async c => { await chat.refreshConvs(); navigation.replace('ChatRoom', { id: c.id, write: true }); }).catch(fail); };
   const title = addTo ? $t(K + 'add_people', 'Add people') : group ? $t(K + 'new_group', 'New group') : $t(K + 'title', 'New chat');
@@ -34,6 +39,7 @@ export default function NewChatSimple({ navigation, glow, addTo }: { navigation:
         <CIconBtn size={44} name="qr" label={$t(K + 'my_code', 'My code')} onPress={() => navigation.navigate('MyCode')} /></View>} />
       {group && pick.length ? <CCard style={{ marginBottom: S.md }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{pick.map(p => <CChip key={p.id} icon="close" label={p.name} onPress={() => tick(p)} />)}</View>
+        {addTo ? <GuestTime value={mins} onChange={setMins} /> : null}
         {addTo ? <CBtn icon="plus" title={$t(K + 'add_now', 'Add to the group')} disabled={busy} onPress={add} /> : <>
           <CInput label={$t(K + 'group_name', 'Group name')} value={name} onChangeText={setName} maxLength={80} />
           {pick.length < 2 ? <Text style={[ct.small, { marginBottom: S.sm }]}>{$t(K + 'two', 'Pick at least two people.')}</Text> : null}

@@ -107,3 +107,13 @@ def test_talk_mode_reaches_saathi_only_when_switched_on(client, admin, riya, mon
     say(client, riya, c["id"], "zxqv blorp wibble")
     assert "casual Hinglish" in sent[-1]["messages"][0]["content"]
     assert sent[-1]["system"][0]["text"] == claude_ai.HELP_SYSTEM                                         # the cached system prompt is unchanged
+
+
+def test_long_text_cannot_slow_the_mask():
+    import time
+    from app.assistant import SECRET_RE
+    t = time.perf_counter()
+    for w in ("pin" + " " * 20000, "pin" + ":" * 20000 + " ", "pin" + " " * 9000 + ":" * 9000 + " -"): SECRET_RE.sub("", w)
+    assert time.perf_counter() - t < 1
+    for w in ("pin is 4321", "otp: 123456", "password=x", "pin :: 9"): assert SECRET_RE.sub("", w) == ""
+    assert SECRET_RE.search("pin code 600001") is None
