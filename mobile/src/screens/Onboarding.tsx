@@ -33,7 +33,7 @@ function Logo({ size = 32 }: { size?: number }) {
   return <BrandMark size={size} />;
 }
 
-/** Branded loading screen: logo + name + spinner. */
+/** A branded page before the welcome slides (logo, name, spinner): only where the admin switched both.onboarding_splash on. */
 export function Splash() {
   const rm = useStillFor('both.onboarding_splash'); const fade = useRef(new Animated.Value(rm ? 1 : 0)).current;
   useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: DUR.slow, useNativeDriver: true }).start(); }, [rm]);
@@ -94,7 +94,8 @@ function PointMove({ icon, on, children }: { icon: string; on: boolean; children
 
 function OnboardingInner({ navigation }: any) {
   const ins = useSafeAreaInsets(); const { width } = usePageWindow();
-  const [loading, setLoading] = useState(true); const [i, setI] = useState(0); const ref = useRef<any>(null);
+  // owner 27 Dec: this was a second loading page of 1.6 s in which nothing loads; the start picture has just been there. Only where the admin puts it on
+  const [loading, setLoading] = useState(() => (useConfig.getState().cfg as any).motion?.places?.['both.onboarding_splash'] === true); const [i, setI] = useState(0); const ref = useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
   const explainOn = useConfig(c => (c.cfg.features as any).permissionExplain === true);   // features.permissionExplain (OFF)
   const rm = useStillFor('both.onboarding_splash');      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks

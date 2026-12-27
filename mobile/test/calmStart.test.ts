@@ -18,7 +18,7 @@ test('the template\'s grey placeholder is gone from the start style, once, also 
 test('no empty window: the start picture stands while the look is read, and one view covers the app until its first page is drawn', () => {
   assert.match(src('index.ts'), /createElement\(App \?\? StartGround\)/); const a = src('App.tsx');
   assert.match(a, /if \(!ready\) return framed\(null\)/); assert.match(a, /return framed\(\s*<SafeAreaProvider initialMetrics=/); assert.match(a, /requestAnimationFrame\(\(\) => setDrawn\(true\)\)/);
-  assert.match(src('src/components/LaunchSplash.tsx'), /most = 4000/);      // a page that never reports does not keep a person out
+  assert.match(src('src/components/LaunchSplash.tsx'), /most = 4000/); assert.match(src('src/screens/Onboarding.tsx'), /useState\(\(\) => [^\n]*places\?\.\['both\.onboarding_splash'\] === true\)/);      // no second loading page for a signed-out person; a page that never reports does not keep a person out
 });
 test('+91 stands in front of a number and of nothing, not beside an email, an @ID or another country', () => {
   for (const v of ['', '98765', '98765 43210']) assert.equal(showsCode(v), true, v);
