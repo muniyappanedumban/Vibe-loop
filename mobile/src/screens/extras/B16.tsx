@@ -311,7 +311,7 @@ function LostFoundBoardScreen({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B16.lost_found", "Lost & Found")} sub={$t("app.screens.extras.B16.lost_something_found_something_tell_the_", "Lost something? Found something? Tell the group")} />
     <Card>
-      <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>
         <Chip label={$t("app.screens.extras.B16.i_lost_something", "I lost something")} active={kind === 'lost'} onPress={() => setKind('lost')} />
         <Chip label={$t("app.screens.extras.B16.i_found_something", "I found something")} active={kind === 'found'} onPress={() => setKind('found')} />
       </View>

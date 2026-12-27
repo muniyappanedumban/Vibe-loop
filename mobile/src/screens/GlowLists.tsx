@@ -100,7 +100,7 @@ export function MostLists() {
   useEffect(() => { if (!on) return; let live = true; setD(null); setErr(null); call<any>('GET', `/glow/most?by=${by}`).then(r => { if (live) setD(r.items); }).catch(e => { if (live) setErr(e?.message ?? 'Error'); }); return () => { live = false; }; }, [by, on, again]);
   return <Screen><Header title={$t("app.screens.GlowLists.most_title", "Most saved and discussed")} sub={$t("app.screens.GlowLists.most_sub", "Counted in different people, last 7 days")} />
     {!on ? <Off /> : <>
-      <View style={{ flexDirection: 'row', marginBottom: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: S.md }}>
         <Chip label={$t("app.screens.GlowLists.most_saved", "Most saved")} active={by === 'saved'} onPress={() => setBy('saved')} />
         <Chip label={$t("app.screens.GlowLists.most_discussed", "Most discussed")} active={by === 'discussed'} onPress={() => setBy('discussed')} />
       </View>

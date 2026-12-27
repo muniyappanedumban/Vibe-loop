@@ -36,7 +36,7 @@ export function MoneyHead({ sub, right }: { sub?: string; right?: React.ReactNod
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', padding: vsp(4), marginBottom: S.md, borderRadius: 24, backgroundColor: sky ? sky.c.surface2 : C.surface }}>
       {moneyTabs(access, wallet, tab).filter(k => k === tab || (k === 'receipts' ? sees('receipts') : k === 'payments' ? sees('paid') : true)).map(k => { const on = k === tab; const el = (
         <Pressable key={k} onPress={() => go(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={name[k]}
-          style={{ flexGrow: 1, minHeight: 40, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(7), backgroundColor: on && !sky ? C.violet : 'transparent' }}>
+          style={{ flexGrow: 1, minHeight: 44, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(7), backgroundColor: on && !sky ? C.violet : 'transparent' }}>
           {on && sky ? <LinearGradient colors={pickOf(sky.c, sky.mode).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} /> : null}
           <Text numberOfLines={1} style={[sky ? sky.type.label : T.small, { color: on ? (sky ? pickOf(sky.c, sky.mode).ink : '#fff') : sky ? sky.c.inkSoft : C.inkSoft, fontWeight: on ? '700' : '600' }]}>{name[k]}</Text>
         </Pressable>); return k === 'receipts' ? <TourSpot key={k} id="wallet.bills" style={{ flexGrow: 1 }}>{el}</TourSpot> : el; })}

@@ -227,7 +227,7 @@ export function GoalLadder() {
     <Header title={$t("app.screens.extras.B3.goal_ladder", "Goal Ladder")} sub={$t("app.screens.extras.B3.climb_one_milestone_at_a_time", "Climb one milestone at a time")} />
     <Card><Field label={$t("app.screens.extras.B3.goal", "Goal")} value={title} onChangeText={setTitle} maxLength={100} placeholder={$t("app.screens.extras.B3.run_a_10k", "Run a 10K")} />
       {steps.map((s, i) => <Field key={i} label={`Milestone ${i + 1}`} value={s} maxLength={80} onChangeText={t => setSteps(steps.map((x, j) => j === i ? t : x))} />)}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {steps.length < 10 ? <Btn small kind="ghost" title="+ Milestone" onPress={() => setSteps([...steps, ''])} /> : null}
         <Btn small title={$t("app.screens.extras.B3.create_goal", "Create goal")} disabled={busy || title.trim().length < 2 || !steps.some(s => s.trim())} onPress={create} />
       </View></Card>
