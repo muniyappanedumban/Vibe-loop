@@ -420,3 +420,7 @@
 /admin/work-meta/{queue}
 /admin/work-meta/{queue}/{item}
 /admin/worthit/{pid}
+/admin/site-look/{site}/versions
+/admin/site-look/{site}/versions/ask
+/admin/site-look/{site}/versions/{n}
+/admin/site-look/{site}/versions/{n}/live
