@@ -184,6 +184,7 @@ BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, of
 BASE["features"]["importantDigest"] = False  # curated 034: daily reminder about unread Hush messages that may need an answer (on the phone only), OFF until the admin turns it on
 BASE["features"]["savedHub"] = False  # curated 009: starred Hush messages beside saved posts in Saved, OFF until the admin turns it on
 BASE["features"]["prefsBackup"] = False  # curated 020: a passphrase-locked file of the person's app settings, kept by them (app only), OFF until the admin turns it on
+BASE["features"]["phonePermissions"] = False  # 27 Dec (vibeloop4b): one page of the phone's permissions with why and the way to the phone's settings; app only, OFF
 BASE["features"]["smartFolders"] = False  # audit-A H11: automatic Unread/Muted chat folders (vibeloop7), OFF until the admin turns it on
 BASE["features"]["smartReplyChoice"] = False  # curated 089: the person's own "Suggested replies" off switch in Hush settings, OFF until the admin turns it on
 BASE["features"]["hushCatchUp"] = True  # the Hush catch-up screen (released): its own admin switch (vibeloop7 admin sweep, vibeloop2)
