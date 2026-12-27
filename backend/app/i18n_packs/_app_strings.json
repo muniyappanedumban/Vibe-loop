@@ -29994,5 +29994,11 @@
   "app.screens.extras.B17.write_them": "Write",
   "app.screens.extras.B17.fine_now": "I’m fine now",
   "app.screens.extras.B17.ended": "Ended. We tell the friends who were asked.",
-  "app.shop.store.ml_gstus": "GST that LoopVib pays for you"
+  "app.shop.store.ml_gstus": "GST that LoopVib pays for you",
+  "app.components.engines.live27.city.hour_of": "Hour",
+  "app.components.engines.live27.craft.ask_closed": "RAJI can’t look at pictures right now. Try again later.",
+  "app.components.engines.live27.road.touch_seconds": "Seconds",
+  "app.components.engines.live27.road.hour_of": "Hour",
+  "app.components.engines.live27.road.day_seconds": "Seconds a day",
+  "app.shop.store.tr_no_store": "You have no test store right now."
 }
