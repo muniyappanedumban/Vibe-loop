@@ -273,7 +273,8 @@ from . import ai_stop as _ai_stop; app.include_router(_ai_stop.router)  # a pers
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router); from . import feature_center as _fc; app.include_router(_fc.router)  # §04 feature registry + rollouts
 from . import person_billing as _person_billing; app.include_router(_person_billing.router)  # R67 one person's billing for staff (OFF)
 from . import settings_health as _settings_health; app.include_router(_settings_health.router)  # R67 settings health (OFF)
-from . import models_engines as _models_engines; app.include_router(_models_engines.router)  # 27 Dec: Models and engines page, read-only, free only
+from . import models_engines as _models_engines; app.include_router(_models_engines.router)
+from . import catering_talk as _catering_talk; app.include_router(_catering_talk.router)  # 28 Dec: catering booking chat, tickets, notices (OFF under catering)  # 27 Dec: Models and engines page, read-only, free only
 from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
 from . import gst_series as _gst_series; app.include_router(_gst_series.router)  # R82 GST number series (OFF)
 from . import ads_goals as _ads_goals; app.include_router(_ads_goals.router)  # R90 goals, results, packages, archive (before /business/campaigns/{cid})
