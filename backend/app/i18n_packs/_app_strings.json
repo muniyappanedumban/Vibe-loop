@@ -29782,5 +29782,14 @@
   "app.wallet.sees_mine": "Sees my spending total",
   "app.wallet.stop_share": "Stop",
   "app.ppm.sending": "Sending…",
-  "app.ppm.pick_hello": "Choose a hello video"
+  "app.ppm.pick_hello": "Choose a hello video",
+  "app.chat.screens.ChatGames.found_it": "Found: {n}",
+  "app.chat.screens.ChatGames.go_higher": "Go higher",
+  "app.chat.screens.ChatGames.go_lower": "Go lower",
+  "app.chat.screens.ChatGames.no_words": "No words yet",
+  "app.chat.screens.ChatGames.again": "Play again",
+  "app.chat.screens.Parity.group_call": "Group call",
+  "app.shop.Driver.street": "Street run {r}",
+  "app.shop.Driver.street_sub": "Orders so far: {n}, close together. Jobs with this name go in one trip.",
+  "app.shop.store.street_orders": "Street {r}, orders: {n}"
 }
