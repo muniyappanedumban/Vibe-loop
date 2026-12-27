@@ -29739,5 +29739,7 @@
   "app.shop.bids.d3": "3 days",
   "app.shop.bids.begin": "Start the bidding",
   "app.shop.bids.begun": "The bidding runs",
-  "app.shop.bids.door": "Say what you would pay"
+  "app.shop.bids.door": "Say what you would pay",
+  "app.wallet.sees_mine": "Sees my spending total",
+  "app.wallet.stop_share": "Stop"
 }

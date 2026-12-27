@@ -26,7 +26,8 @@ OWN_CHECK = {"GET /counter-qr"}      # asks for the owner itself, not through sh
 # The last word of the path is no thing of a store: a month, a kind of paper, a report's name.
 CHILDLESS = {"PUT /papers/{paper}/read", "GET /fee-papers/{month}", "GET /reports/{name}"}
 # Doors that answer the same for "nothing there" and "not yours": the very answer.
-EMPTY = {"DELETE /staff/{uid}": '{"ok":true}', "GET /stock/{pid}": "[]", "POST /khata/{buyer}/remind": '{"detail":"Nothing is open for this buyer"}'}
+# offers/share: only LoopVib's own offers are shared, so a store's offer is "Not found" there for its own people too.
+EMPTY = {"POST /offers/{oid}/share": '{"detail":"Not found"}', "DELETE /staff/{uid}": '{"ok":true}', "GET /stock/{pid}": "[]", "POST /khata/{buyer}/remind": '{"detail":"Nothing is open for this buyer"}'}
 BODY: dict[tuple[str, str], dict] = {("POST", "/seating/move"): {"booking": "x1", "tables": ["x1"]}, ("PUT", "/tables"): {"was": "x", "tables": []}}
 FILES = {"POST /supply/files": {"file": ("bill.pdf", b"%PDF-1.4\n%%EOF", "application/pdf")}}
 QUERY = {"month": "2026-12", "area": "IN", "start": "2026-12-28", "amount": 5000, "pin": "560001", "ref": "x", "service": "x", "day": "2026-12-28", "words": "fresh shop"}

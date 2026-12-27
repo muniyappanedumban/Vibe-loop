@@ -11,7 +11,7 @@ import { call, online } from '../lib/api';
 import { buzz } from '../lib/comfort';
 import { t as $t, useSwitch } from '../lib/config';
 import { dateTime, inr, num } from '../lib/locale';
-import { C, R, S, T, vfs } from '../theme/tokens';
+import { C, S, T, vfs } from '../theme/tokens';
 import { Off, Pic, Wait, failed, useLoad } from './storeKit';
 import { bidSay, clockLeft, keepsBuy, limitOf, partLeft, type Bid, type BidRow } from './bidRules';
 
@@ -54,7 +54,7 @@ export function ShopBids({ navigation }: any) {
   useEffect(() => { seen.current = Date.now(); }, [l.v]); useEffect(() => navigation.addListener?.('focus', load), [load]);      // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!on) return; const a = setInterval(() => tick(x => x + 1), 1000), b = setInterval(() => { if (AppState.currentState === 'active' && navigation.isFocused?.() !== false) load(); }, 20_000); return () => { clearInterval(a); clearInterval(b); }; }, [on, load]);      // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <Off title={title} />; const v = l.v, now = v ? v.now + (Date.now() - seen.current) : 0;
-  const row = (x: BidRow) => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={[x.name, inr(x.price ?? x.start), HEAD(x, now)].join(', ')} onPress={() => navigation.navigate('ShopProduct', { id: x.id })}><Card style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}><Pic uri={x.picture} size={72} /><View style={{ flex: 1, minWidth: 0 }}><Text style={T.h3} numberOfLines={2}>{x.name}</Text><Text style={T.small} numberOfLines={1}>{x.store}</Text><Text style={[T.body, { fontWeight: '700' }]}>{inr(x.price ?? x.start)}</Text><Text style={T.small}>{HEAD(x, now)}</Text></View>{x.state === 'open' && now >= x.from ? <TimeRing part={partLeft(x, now)} text={clockLeft(x.until - now)} late={x.until - now < x.moreS * 1000} size={72} /> : null}</Card></Pressable>;
+  const row = (x: BidRow) => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={[x.name, inr(x.price ?? x.start), HEAD(x, now)].join(', ')} onPress={() => navigation.navigate('ShopProduct', { id: x.id })}><Card style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}><Pic uri={x.picture} size={72} /><View style={{ flex: 1, minWidth: 0 }}><Text style={T.h3} numberOfLines={2}>{x.name}</Text><Text style={T.small} numberOfLines={2}>{x.store}</Text><Text style={[T.body, { fontWeight: '700' }]}>{inr(x.price ?? x.start)}</Text><Text style={T.small}>{HEAD(x, now)}</Text></View>{x.state === 'open' && now >= x.from ? <TimeRing part={partLeft(x, now)} text={clockLeft(x.until - now)} late={x.until - now < x.moreS * 1000} size={72} /> : null}</Card></Pressable>;
   return <Screen onRefresh={load}><Header title={title} sub={$t(K + 'sub', 'One thing goes to the person who offers the most')} /><Wait v={v} err={l.err} load={load} />{v ? <>
     {v.mine.length ? <Section title={$t(K + 'my_bids', 'My bids')}>{v.mine.map(row)}</Section> : null}
     <Section title={$t(K + 'now', 'Running now')}>{v.items.length ? v.items.map(row) : <Card><Text style={T.body}>{$t(K + 'empty', 'Nothing else is up for bids now. Look again later.')}</Text></Card>}</Section></> : null}</Screen>;

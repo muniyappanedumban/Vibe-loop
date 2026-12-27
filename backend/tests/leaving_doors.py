@@ -355,7 +355,7 @@ KEPT = {
         "GET /trust/seals/catalogue", "POST /me/trust/checks",   # R123: seal types and prices; one's own check on one's own documents (nobody else named)
         "POST /business/audiences",   # R114 campaign_wizard: one's own saved audience (targeting only, nobody named)
         "POST /business/campaigns/{cid}/{action}", "POST /business/experiments", "POST /business/experiments/{xid}/end", "POST /business/wallet/topup", "POST /lead-forms",
-        "POST /lead-forms/{fid}/close", "POST /me/earn/tiers", "POST /me/subscription/cancel", "POST /me/subscription/change", "PUT /me/subscription/seats/next", "POST /me/subscription/renew",
+        "POST /lead-forms/{fid}/close", "POST /me/earn/tiers", "POST /me/subscription/cancel", "POST /me/subscription/change", "POST /me/subscription/renew",
         "POST /me/subscription/resume", "POST /me/subscription/trial", "POST /qr/scan/{tok}", "POST /uploads/{sid}/complete", "PUT /business/brands/{bid}",
         "PUT /business/campaigns/{cid}", "PUT /lead-forms/{fid}", "PUT /me/earn/tiers/{tid}",
     ],
