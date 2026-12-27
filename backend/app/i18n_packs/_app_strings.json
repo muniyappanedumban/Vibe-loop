@@ -29783,5 +29783,8 @@
   "app.shop.store.o_for": "What is it for?",
   "app.shop.store.o_for_shop": "What people buy",
   "app.shop.store.o_for_table": "The booking fee",
-  "app.chat.ChatGo.food": "Find food near by"
+  "app.chat.ChatGo.food": "Find food near by",
+  "app.shop.Driver.street": "Street run {r}",
+  "app.shop.Driver.street_sub": "Orders so far: {n}, close together. Jobs with this name go in one trip.",
+  "app.shop.store.street_orders": "Street {r}, orders: {n}"
 }
