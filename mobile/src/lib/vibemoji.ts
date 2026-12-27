@@ -85,6 +85,8 @@ export function vibemojiSvg(id: number, uid = ''): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="${SHAPES[d.shape]}" fill="url(#${g})"/><path d="${SHAPES[d.shape]}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.2"/><ellipse cx="17" cy="11" rx="9" ry="4.5" fill="#fff" opacity=".22"/>${EYES[d.eyes]}${MOUTHS[d.mouth]}${ACCS[d.acc]}</svg>`;
 }
 /** Named reaction set (feature group "Vibe Expression"). */
+/** What a screen reader says for a reaction: its name, never its number. */
+export const reactionName = (id: number): string => REACTIONS.find(r => r.id === id)?.label ?? VIBEMOJI[id - 1]?.name ?? '';
 /** The picture of a reaction: a quick one by name, or any VibeMoji (m1 to m1000). */
 export const reactionMoji = (key: string): number => /^m\d+$/.test(key) ? Number(key.slice(1)) : REACTIONS.find(r => r.key === key)?.id ?? 7;
 const OLD = ['wow', 'sad', 'hundred', 'sparkle'];      // a list with one of these was saved when the setting did nothing (server: OLD_REACTIONS)

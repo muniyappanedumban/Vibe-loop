@@ -19,6 +19,7 @@ def a_booking(client, sid, n=1, i=0): h = u(client, n); return h, book(client, h
 
 
 def test_off_is_off(client, riya, placed, monkeypatch):
+    assert (V.SPOTS, V.WAY) == ("arriveSpots", "bookingWay")
     assert put(client, riya, entrance=GATE).status_code == 200; h, b = a_booking(client, placed); assert way(client, h, b["id"]).status_code == 200
     flags(monkeypatch, V.SPOTS, V.WAY, on=False)
     j = client.get(f"/shop/bookings/{b['id']}", headers=h).json(); assert not {"spots", "goal", "way"} & set(j)

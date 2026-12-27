@@ -1,10 +1,11 @@
 // The shop's banners as people see them: swipes on top, a line, a card between products, the footer, the side of a wide page, full screen once a day (server: shop_banners.py, all OFF).
 // Nothing to show: nothing is drawn. "Sponsored" stands on everything paid. What moves has Stop, and stays still when the phone or the person wants less movement.
 import { rowAt, pageX } from '../lib/rtl';
+import { usePageWindow } from '../lib/pageWidth';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Dimensions, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Dimensions, Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,7 +69,7 @@ export function BannerPlace({ p, hide }: { p: Place; hide: (b: Banner, brand?: b
 
 /** All places of a page. `pos`: only those that stand after that many parts of the page. */
 export function ShopBanners({ page, kind, q, pin, pos }: { page: Page; kind?: string | null; q?: string; pin?: string | null; pos?: number }) {
-  const wide = useWindowDimensions().width >= 960; const { places, hide } = useShopBanners(page, { kind, q, pin }, page !== 'side' || wide);
+  const wide = usePageWindow().width >= 960; const { places, hide } = useShopBanners(page, { kind, q, pin }, page !== 'side' || wide);
   return <>{places.filter(p => p.size !== 'full' && (pos === undefined || p.pos === pos)).map(p => <BannerPlace key={p.id} p={p} hide={hide} />)}</>;
 }
 

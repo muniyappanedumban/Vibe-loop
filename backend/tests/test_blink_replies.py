@@ -66,3 +66,11 @@ def test_quick_emoji_and_sticker_replies(client, riya, admin, monkeypatch):
     with SessionLocal() as db:
         f = db.get(M.MediaFile, att["url"].split("/")[-1].split(".")[0].split("?")[0]); assert f.owner_id == "u1" and f.public is False
     set_features(client, admin, blinkQuickReplies=False, blinkRichReplies=False)
+
+
+def test_a_reaction_reaches_the_author_with_its_drawn_emoji(client, riya):
+    """The app sends a Story reaction as a normal emoji plus the invisible letters that name our drawn one: the author gets it whole."""
+    a1 = u(client, "u1"); s = _blink(client, riya); said = "\U0001F60D" + "".join(chr(0xE0000 + ord(x)) for x in "v7") + "\U000E007F"
+    r = client.post(f"/sparks/{s['id']}/reply", headers=a1, json={"text": said}); assert r.status_code == 200, r.text
+    got = client.get(f"/conv/{r.json()['conv']['id']}/messages", headers=riya).json(); got = got["items"] if isinstance(got, dict) else got
+    assert any(said in (m["text"] or "") and m["ref"]["id"] == s["id"] for m in got if m.get("ref"))

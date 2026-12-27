@@ -34,6 +34,7 @@ def _shut(db: Session, u: M.User, s: str, p: dict) -> str | None:
         k = B.PART_OF[s]
         if not SA.live(db, k): return "Not open yet"
         if not SA.open_at(db, k, st, di): return "Not open in your place yet"
+        if not D._places(db, u): return "Places aren't open on LoopVib yet, so no job can come"      # the same words as going on duty (shop_drivers.online)
     x = CZ.why(db, s, p["lat"], p["lng"], p["state"], p["district"], p["pin"]); return x[0] if x else None
 
 def fare_of(db: Session, u: M.User, s: str, p: dict, now: int) -> dict | None:
@@ -55,7 +56,7 @@ def town(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     for s in dict.fromkeys(mine):
         no = _shut(db, u, s, p); out.append({"service": s, "ok": no is None, "why": no})
         if no is None and s in CZ.RIDES and (f := fare_of(db, u, s, p, now)): fares.append({"service": s, **f})
-    return {"pin": d.pin, "town": d.town, "work": out, "fares": fares}
+    return {"pin": d.pin, "town": d.town, "work": out, "fares": fares, "duty": D._places(db, u)}      # duty: going on duty needs places; planned lifts come without it
 
 
 # ---------------------------------------------------------------- jobs with cash

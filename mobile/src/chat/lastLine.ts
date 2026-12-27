@@ -10,6 +10,6 @@ export const openedHere = (last: Last, here: Here, cant: string): string =>
 export function lastLine(last: Last, here: Here, t: T, cant = ''): string {
   const words = last.text || openedHere(last, here, cant); if (words) return shortWords(words);
   const K = 'app.chat.lastLine.', n: Record<string, string> = { deleted: t(K + 'deleted', 'Message deleted'), once: t(K + 'once', 'To open once'), sealed: t(K + 'sealed', 'Locked message. Open to read it'), image: t(K + 'image', 'Photo'), video: t(K + 'video', 'Video'), audio: t(K + 'audio', 'Audio'),
-    file: t(K + 'file', 'File'), voice: t(K + 'voice', 'Voice message'), contact: t(K + 'contact', 'Contact'), ping: t(K + 'ping', 'Nudge'), call: t(K + 'call', 'Call'), post: t(K + 'post', 'Shared a post') };
+    file: t(K + 'file', 'File'), voice: t(K + 'voice', 'Voice message'), contact: t(K + 'contact', 'Contact'), ping: t(K + 'ping', 'Nudge'), call: t(K + 'call', 'Call'), post: t(K + 'post', 'Shared a post'), thing: t(K + 'thing', 'Shared a card') };
   return Object.prototype.hasOwnProperty.call(n, last.what ?? '') ? n[last.what!] : t('app.chat.screens.ChatListV2.open_to_see', 'Open to see this message');
 }
