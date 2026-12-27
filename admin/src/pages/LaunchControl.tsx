@@ -3,7 +3,7 @@
 import { noted } from '../noted';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { ask } from '../Ask';
+import { sure } from '../Ask';
 import { api, downloadCsv, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { BulkPanel } from './BulkPanel';
@@ -30,7 +30,7 @@ export function LaunchControl() {
     if (!c.on?.length) return 'Nothing is ready to turn on.'; setReady({ on: c.on, left: c.left ?? 0 }); return null; });
   const sendAll = async (keys: string[]) => { const r = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason: await noted(`Launch control: turn on ${keys.length}`), keys } }); return r.on ? { done: r.on.map(x => x.id) } : { waits: WAITS }; };
   const undo = () => run(async () => {
-    const reason = (await ask(`Turn off the ${d.last?.n} that were turned on last? Reason (kept in the history)`))?.trim(); if (!reason || reason.length < 5) return 'Write a reason of 5 letters or more. Nothing was changed.';
+    if (!await sure(`Turn off the ${d.last?.n} that were turned on last?`)) return 'Nothing was changed.'; const reason = await noted(`Launch control: turn off the ${d.last?.n} turned on last`);
     const r = await api<OffReply>('/admin/launch/undo', { method: 'POST', body: { reason } });
     return r.off ? `${r.off.length} turned off again.${r.left?.length ? ` ${r.left.length} were changed since, so they stay as they are.` : ''}` : WAITS; });
   const save = () => edit && run(async () => { await api(`/admin/launch/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { state: edit.state, words: edit.words.trim(), reason: edit.reason.trim(), ...(edit.state === 'ready' && edit.mark ? { mark: edit.mark } : {}) } }); setEdit(null); return 'Saved successfully.'; });

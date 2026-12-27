@@ -62,10 +62,10 @@ export function LearnRouteDesk() {
     run(() => api(`/admin/learn-route/listings/${l.id}`, { method: 'PUT', body: { category, kind, name, address, url, price, published, featured, summary, description, appLink, priceText, languages, area, ...(lat != null ? { lat, lng } : {}), business: id.trim(), reason } }), `${l.name}: saved. Somebody else checks it again before it shows.`); };
   const pins = f.pins.split(',').map(p => p.trim()).filter(Boolean);
   const ready = !!f.category && f.name.trim().length >= 2 && (f.kind === 'physical' ? f.address.trim().length >= 8 : /^https:\/\//.test(f.url.trim())) && !(f.kind === 'physical' && pointErr(f.lat, f.lng));
-  const add = async () => { const reason = await why(`add “${f.name.trim()}”`); if (!reason) return;
+  const add = async () => { const reason = await noted(`add “${f.name.trim()}”`);
     run(() => api('/admin/learn-route/listings', { method: 'POST', body: { category: f.category, kind: f.kind, name: f.name, address: f.address, url: f.url.trim(), price: f.price,
       summary: f.summary, area: { pins }, published: true, reason, ...(f.business.trim() ? { business: f.business.trim() } : {}), ...(f.kind === 'physical' && f.lat.trim() && f.lng.trim() ? { lat: Number(f.lat), lng: Number(f.lng) } : {}) } }).then(() => setF(blank)), 'Added. It shows to people only after it is verified.'); };
-  const addStarter = async () => { const reason = await why('add the 20 starter categories'); if (!reason) return;
+  const addStarter = async () => { const reason = await noted('add the 20 starter categories');
     run(() => api('/admin/learn-route/categories/starter', { method: 'POST', body: { reason } }), 'Starter categories added (unpublished)'); };
   const catName = (id: string) => (cats.data?.items ?? []).find(c => c.id === id)?.name ?? id;
 

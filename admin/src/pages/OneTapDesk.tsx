@@ -1,6 +1,7 @@
 /* R114 port (OneTapDesk from 7e6615a25): OneTap orders and rides placed through partner apps (vibeloop8 server, OFF: features.oneTapOrders
    + oneTapFood / oneTapRide, adults only). Counts only; people masked; opening an order's details needs a reason (kept, kept in the history) and never
    your own order. LoopVib takes no money here. GET /admin/onetap, GET /admin/onetap/orders (support.read), POST …/details (support). */
+import { noted } from '../noted';
 import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
@@ -30,7 +31,7 @@ export function OneTapDesk() {
   };
   const areas = async (a: AppRow) => {
     const s = await ask(`${a.name}: states where it is open, as short codes with commas (TN, KL). Leave empty for all of India.`, (a.states ?? []).join(', ')); if (s === null) return;
-    const reason = await ask('Why? (5–300, kept in the audit log)') ?? ''; if (reason.trim().length < 5) return;
+    const reason = await noted(`${a.name}: states where it is open`);
     try { await api(`/admin/onetap/${a.app}/areas`, { method: 'PUT', body: { states: s.split(',').map(x => x.trim()).filter(Boolean), reason: reason.trim() } }); setMsg('Saved successfully.'); load(); }
     catch (e) { setMsg((e as Error).message); }
   };
@@ -38,11 +39,11 @@ export function OneTapDesk() {
   const [asks, setAsks] = useState<Asks | null>(null); const [asksMsg, setAsksMsg] = useState<string | null>(null);
   const loadAsks = useCallback(async () => { try { setAsks(await api<Asks>('/admin/onetap/requests')); } catch (e) { setAsksMsg((e as Error).message); } }, []);
   useEffect(() => { loadAsks(); }, [loadAsks]);
-  const change = async (go: (reason: string) => Promise<unknown>) => {
-    const reason = (await ask('Why? (5–300, kept in the audit log)') ?? '').trim(); if (!reason) return; if (reason.length < 5) { setAsksMsg('Write a reason of 5 letters or more.'); return; }
+  const change = async (go: (reason: string) => Promise<unknown>, what = '') => {
+    const reason = what ? await noted(what) : (await ask('Why? (5–300, kept in the audit log)') ?? '').trim(); if (!reason) return; if (reason.length < 5) { setAsksMsg('Write a reason of 5 letters or more.'); return; }
     try { await go(reason); setAsksMsg('Saved successfully.'); await loadAsks(); } catch (e) { setAsksMsg((e as Error).message); }
   };
-  const flip = (k: Asks['kinds'][number]) => change(reason => api(`/admin/features/center/${k.switch}/switch`, { method: 'PUT', body: { on: !k.own, reason } }));
+  const flip = (k: Asks['kinds'][number]) => change(reason => api(`/admin/features/center/${k.switch}/switch`, { method: 'PUT', body: { on: !k.own, reason } }), `One Tap requests: ${k.switch} ${k.own ? 'off' : 'on'}`);
   const hide = (shop: string, kind: string, hidden: boolean) => change(reason => api(`/admin/onetap/shops/${encodeURIComponent(shop)}/hide`, { method: 'POST', body: { kind, hidden, reason } }));
   if (!apps) return <Card title="OneTap"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   return <div className="grid">
