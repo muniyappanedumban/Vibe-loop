@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { S, T, R } from '../theme/tokens';
 import { Btn, Card, Chip, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { call, useSession } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { rupeesOf } from '../lib/bizShopRules';
@@ -27,7 +28,7 @@ export function ShopCorner({ navigation, route }: any) {
   const load = useCallback(() => { if (!on || !id) return; setErr(null); call<Corner>('GET', `/shop/corner/${encodeURIComponent(id)}`).then(setD).catch(e => setErr(failed(e))); }, [on, id]); useEffect(() => { load(); return navigation?.addListener?.('focus', load); }, [load, navigation]);
   const off = async (x: Item) => { if (busy) return; setBusy(true); try { await call('PUT', '/shop/corner/picks', { productId: x.id, on: false }); load(); } catch (e) { show(failed(e), 'err'); } setBusy(false); };
   const title = d && !d.mine ? $t(K + 'of', '{name}’s corner').replace('{name}', d.user.name) : $t(K + 'mine', 'My shop corner'); const go = (x: Item) => navigation.navigate('ShopProduct', { id: x.id, door: 'post' });
-  if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', 'This isn’t open here now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This isn’t open here now.')} of={['shop', 'shopCreators']} /></Screen>;
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={title} />
     {!d ? <LoadState loading={!err} err={err ?? undefined} onRetry={load} /> : <>
       {d.products.length ? <Card style={{ marginBottom: S.md }}>{d.products.map(x => <Line key={x.id} x={x} onPress={() => go(x)} />)}</Card> : d.mine ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'one', 'One product of your own is enough for a shop.')}</Text><Btn small title={$t(K + 'open_shop', 'Open my shop')} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => navigation.navigate('ShopStores')} /></Card> : null}

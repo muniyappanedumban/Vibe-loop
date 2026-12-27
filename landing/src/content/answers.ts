@@ -11,7 +11,7 @@ const reach = (name: string): QA => ({ q: `Why can't I see ${name} in my app?`, 
 export const ANSWERS: Record<string, Answer> = {
   '/': {
     ask: 'What is LoopVib?',
-    short: 'LoopVib is a social app made in Dharmapuri, Tamil Nadu, with two sides in one account. Glow is the public side, where you post, watch short videos and discover people. Hush is the private side, where you chat and call. Stories, local groups, a travel guide and the assistant RAJI belong to the same app.',
+    short: 'LoopVib is a social app made in Dharmapuri, Tamil Nadu, with two sides in one account. Glow is the public side, where you post, watch short videos and discover people. Hush is the private side, where you chat and call. Stories, local groups and a travel guide belong to the same app.',
     faq: [],      // the home page's own questions are in faqText.ts
   },
   '/features/glow': {

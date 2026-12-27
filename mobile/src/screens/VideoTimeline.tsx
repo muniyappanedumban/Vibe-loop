@@ -9,6 +9,7 @@ import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, Share } from 'react-native';
 import { Screen, Header, Btn, Field, Chip } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { C, T, S } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';   // R190 Skyline tokens
 import { Fx, useMotion } from '../lib/motion';
@@ -29,7 +30,7 @@ export function VideoTimeline({ route, navigation }: any) {
   const [sel, setSel] = useState<string | null>(null); const [cmd, setCmd] = useState(''); const [said, setSaid] = useState(''); const [out, setOut] = useState<string | null>(null);
   const id = mode === 'glow' && route?.params?.id ? String(route.params.id) : null; const [ask, setAsk] = useState<Ask | null>(null); const [opened, setOpened] = useState(!id); const onOpen = React.useCallback(() => setOpened(true), []);   // a posted Glow Drop of your own; a Hush clip never has one
   const now = React.useRef(h); now.current = h; const [adding, setAdding] = useState<string | null>(null); const [bad, setBad] = useState('');
-  if (!on) return <Screen><Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} /><Text style={T.small}>{$t("app.screens.VideoTimeline.the_timeline_editor_is_turned_off_by_vib", "The timeline editor is turned off by LoopVib.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} /><OffNote text={$t("app.screens.VideoTimeline.the_timeline_editor_is_turned_off_by_vib", "The timeline editor is turned off by LoopVib.")} of={['videoTimeline']} /></Screen>;
   const e = h.now.els.find(x => x.id === sel) ?? null; const W = h.now.duration * SEC;
   const addOn = (t: Track) => { const n = add(h, { track: t, start: 0, end: Math.min(3, h.now.duration), label: t === 'video' ? $t("app.screens.VideoTimeline.part", "Part") : TRACK_NAMES[t] }); setH(n); setSel(n.now.els[n.now.els.length - 1].id); };
   const pickSound = async (el: string) => {

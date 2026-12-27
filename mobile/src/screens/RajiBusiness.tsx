@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
 import { Screen, Header, Btn, Field, LoadState, Row, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text, Head } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -27,7 +28,7 @@ export function RajiBusiness() {
   const tool = (id: string): Tool | undefined => hub?.tools.find(x => x.id === id);
   const run = <R,>(p: Promise<R>, then: (r: R) => void) => { setBusy(true); setErr(null); p.then(r => { then(r); load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RajiBusiness.fb2', 'Not done'))).finally(() => setBusy(false)); };
   const copy = (text: string) => { Clipboard.setStringAsync(text).then(() => show($t(K + 'copied', 'Copied'))); };
-  if (!on) return <Screen><Header title={$t(K + 'title', 'RAJI for business')} /><Text style={T.small}>{$t(K + 'off', "RAJI for business isn't available right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t(K + 'title', 'RAJI for business')} /><OffNote text={$t(K + 'off', "RAJI for business isn't available right now.")} of={['rji', 'rajiBusiness']} /></Screen>;
   const opens = (hub?.tools ?? []).filter(x => x.open); const b = tool('brief'), d = tool('describe'), r = tool('draft');
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'RAJI for business')} sub={$t(K + 'sub', 'Tools for your shop. RAJI drafts; you decide what is sent or posted.')} />

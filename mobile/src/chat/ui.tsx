@@ -33,6 +33,7 @@ import { tabAlias } from '../lib/tabs';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { design, partOf } from '../theme/designs';
 import { controls, sideRoom, headerLook } from '../theme/designLook';
+import { pageSide } from '../theme/appearance';
 import { ELEVEN, headFont, isEleven } from '../theme/eleven';
 import React from 'react';
 import { topFit, TopBtnCap, useBtnSize } from '../lib/topFit';
@@ -71,7 +72,7 @@ export function CScreen({ children, scroll = true, grow, bottom = 120, onRefresh
   const doRefresh = onRefresh ?? (online() ? () => Promise.all([require('./useChat').chat.refreshConvs(), pullScreen(key)]) : undefined);   // as Glow's Screen
   const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const side = useSideRoom(); const left = useLeftRoom();
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingLeft: vsp(18) + left, paddingRight: vsp(18) + side, paddingBottom: bottom }, grow && { flex: 1 }, PAGE_COL]/* readable width on tablets and the web, as Glow's Screen */}><Sections hush>{children}</Sections></View>;
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingLeft: pageSide(vsp(18)) + left, paddingRight: pageSide(vsp(18)) + side, paddingBottom: bottom }, grow && { flex: 1 }, PAGE_COL]/* readable width on tablets and the web, as Glow's Screen */}><Sections hush>{children}</Sections></View>;
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: glass && ground === CC.bg ? glass.c.bg : ground }}>{glass && ground === CC.bg ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{ground === CC.bg ? <FestBack side="hush" page={key} /> : null}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : [CC.teal]} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={ground} /><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
     <StatusVeil top={ins.top} color={CC.bg} side="hush" />{/* L1793: scrolled content no longer runs under the phone clock and icons */}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(CC.coral), backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: vsp(12), paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.chat.ui.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
@@ -320,10 +321,10 @@ const makeS = () => StyleSheet.create({
   lone: { paddingVertical: vsp(5) },
   card: { backgroundColor: CC.surface, borderRadius: 22, padding: vsp(16), borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(16), maxWidth: '100%', height: tall(40, 1.4), borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
-  cnt: { minWidth: 18, height: 18, borderRadius: 6, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4) },
+  cnt: { minWidth: 18, minHeight: 18, borderRadius: 6, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4) },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(11) }, rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   input: { height: tall(50), borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, paddingHorizontal: vsp(14), fontSize: vfs(15), color: CC.ink, fontWeight: '600' },
-  badge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4) }, badgeT: { color: inkOn(CC.coral), fontSize: vfs(10), fontWeight: '700' },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 18, minHeight: 18, borderRadius: 9, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4) }, badgeT: { color: inkOn(CC.coral), fontSize: vfs(10), fontWeight: '700' },
   dot: { position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#2F6BFF', borderWidth: 2, borderColor: CC.bg },
   nr: { flexDirection: 'row', gap: 10, padding: vsp(12), borderRadius: 16, backgroundColor: CC.sunSoft, marginVertical: 8 },
   toast: { position: 'absolute', left: 18, right: 18, bottom: 100, flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(14), borderRadius: 16, zIndex: 99 },

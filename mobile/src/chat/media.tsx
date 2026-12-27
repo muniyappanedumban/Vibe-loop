@@ -26,6 +26,7 @@ import { SpeakerBtn } from '../components/SpeakerBtn';
 import { trimOf, correct, nextLook } from '../lib/trim';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 import { untouched } from '../lib/travel';
+import { LensOverlay } from '../components/Lens'; import { LookPic } from '../components/TrueLook';
 import { Look360 } from '../components/Look360';
 import { EditedMedia } from '../components/EditedMedia';
 import { MediaViewer as SharedViewer, useViewerOn } from '../components/MediaViewer';
@@ -183,9 +184,9 @@ export function MoodVideo({ uri, h }: { uri: string; h: number }) {
   const [muted, setMuted] = useFlickMuted(); React.useEffect(() => { try { player.muted = muted; } catch {} }, [player, muted]);
   return <View style={{ width: '100%', height: h }}><VideoView player={player} style={{ width: '100%', height: h, borderRadius: 22 }} contentFit="contain" nativeControls={false} /><SpeakerBtn muted={muted} onPress={() => setMuted(!muted)} style={{ position: 'absolute', right: 8, top: 8 }} /></View>;
 }
-export function MoodThumb({ uri, kind }: { uri: string; kind: 'image' | 'video' }) {
+export function MoodThumb({ uri, kind, lens }: { uri: string; kind: 'image' | 'video'; lens?: string }) {
   const st = useStyles(make_st, 'chat.media.st');
-  if (kind === 'image') return <Image source={{ uri: absUrl(uri) }} style={StyleSheet.absoluteFill} resizeMode="cover" />;
+  if (kind === 'image') return <><LookPic lens={lens} source={{ uri: absUrl(uri) }} style={StyleSheet.absoluteFill} resizeMode="cover" />{lens ? <LensOverlay lens={lens} live={false} /> : null}</>;
   // call budget (vibeloop6/7): a tile never starts a video download; the Mood opens it. The server sends no poster yet, so a plain tile with play.
   return <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.35)' }]}><View style={st.center}><View style={st.play}><Icon name="play" size={18} color="#fff" /></View></View></View>;
 }

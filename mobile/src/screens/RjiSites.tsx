@@ -6,6 +6,7 @@ import { Linking, Platform, View } from 'react-native';
 import { MoModal } from '../lib/motion';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Screen, Header, Btn, Chip, Field, Row, Tag, ToggleRow, LoadState } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -75,7 +76,7 @@ export function RjiSites({ route }: any) {
   const turn = useRef(0);      // Stop now: an answer that comes after it is not shown
   const load = useCallback(() => call<Home>('GET', '/rji/sites').then(r => { setH(r); setErr(null); }).catch(e => setErr(e?.message ?? $t(K + 'noread', 'Could not load'))), []);
   useEffect(() => { if (on) load(); }, [on, load]);
-  if (!on) return <Screen><Header title={$t(K + 'title', 'Help with websites')} /><Text style={T.small}>{$t('app.screens.RjiMore.off', 'This is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t(K + 'title', 'Help with websites')} /><OffNote text={$t('app.screens.RjiMore.off', 'This is not available right now.')} of={['rji', 'rjiIntegrations', 'rjiSites']} /></Screen>;
   const phone = Platform.OS !== 'web';
   const run = async (fn: () => Promise<void>) => { setBusy(true); setBad(null); try { await fn(); } catch (e: any) { setBad(e?.message ?? $t(K + 'nodo', 'That did not work')); } finally { setBusy(false); load(); } };
   const mine = (v: boolean) => run(async () => { await call('PUT', '/rji/settings', { switches: { sites: v } }); });

@@ -1,12 +1,26 @@
-// The 30 photo filters of the social engines page (owner 26 Dec 2026; features.artFilters, OFF): each one remakes a photo, drawn on this phone by lib/glBake.
+// The photo filters of the social engines page (owner 26 Dec 2026: 30; 27 Dec: the 14 modern ones; features.artFilters, OFF): each one remakes a photo, drawn on this phone by lib/glBake.
 // Pure: names, each filter's own control, and the shaders. A finished photo is a new JPEG, so everybody sees the same, also in an older app and on the web.
 // Shader units: the photo is 220 wide and HH high, whatever its real size, so strokes and dots look the same on a small and a big photo.
 // T: seconds (the moving ones). v: the filter's own control. A: strength, 0 to 1.
 export type Art = { id: string; name: string; does: string; group: ArtGroup; own: { label: string; min: number; max: number; step: number; v: number; unit: string }; moves?: boolean; word?: boolean; second?: boolean };
-export const ART_GROUPS = ['Light', 'Film and print', 'Drawn by hand', 'Bent worlds'] as const; export type ArtGroup = (typeof ART_GROUPS)[number];
+export const ART_GROUPS = ['Modern', 'Light', 'Film and print', 'Drawn by hand', 'Bent worlds'] as const; export type ArtGroup = (typeof ART_GROUPS)[number];
 const a = (id: string, name: string, does: string, group: ArtGroup, own: [string, number, number, number, number, string?], more: Partial<Art> = {}): Art => ({ id, name, does, group, own: { label: own[0], min: own[1], max: own[2], step: own[3], v: own[4], unit: own[5] ?? '' }, ...more });
 const M = { moves: true };
 export const ARTS: Art[] = [
+  a('arskin', "Studio skin", "Even skin and soft light, eyes and hair stay sharp", 'Modern', ["Smoothness", 0, 100, 5, 55, "%"]),
+  a('arflash', "Night flash", "A pocket camera's flash: bright in front, dark behind", 'Modern', ["Flash", 10, 100, 5, 60, "%"]),
+  a('ardigicam', "Digicam", "An early digital camera: cool, sharp and a little noisy", 'Modern', ["Noise", 0, 100, 5, 45, "%"]),
+  a('arhalation', "Red halo", "Cinema film: a warm red glow round every light", 'Modern', ["Halo", 0, 100, 5, 60, "%"]),
+  a('ardream', "Dream glow", "Soft light spills out of everything bright", 'Modern', ["Glow", 0, 100, 5, 55, "%"]),
+  a('archrome', "Liquid chrome", "Bright metal poured over the picture", 'Modern', ["Shine", 0, 100, 5, 55, "%"], M),
+  a('arduotone', "Two tones", "Deep violet shadows, peach light, nothing between", 'Modern', ["Colour turn", 0, 100, 5, 20, "%"]),
+  a('ardrift', "Long exposure", "The scene streaks past, the middle stays still", 'Modern', ["Movement", 5, 100, 5, 45, "%"]),
+  a('arrush', "Zoom rush", "Speed lines pull towards the middle", 'Modern', ["Speed", 5, 100, 5, 45, "%"]),
+  a('arfilm800', "Film 800", "Fast colour film: open shadows, warm light, real grain", 'Modern', ["Grain", 0, 100, 5, 45, "%"]),
+  a('arafterdark', "After dark", "Violet shadows and cyan light, like a street of signs", 'Modern', ["Neon", 0, 100, 5, 60, "%"]),
+  a('arheat', "Heat map", "Every shade as a temperature, from ink blue to white", 'Modern', ["Heat", 0, 100, 5, 50, "%"]),
+  a('arstreet', "Street lens", "A wide lens held close, with the edge colours of real glass", 'Modern', ["Width", 10, 100, 5, 50, "%"]),
+  a('arclear', "Clear air", "Haze goes, sky and stone get their detail back", 'Modern', ["Clarity", 0, 100, 5, 55, "%"]),
   a('armango', 'Mango light', 'Ripe orange sun that soaks into the shadows', 'Light', ['Sun height', 0, 100, 5, 25, '%'], M),
   a('armonsoon', 'Monsoon glass', 'Seen through a wet window, drops and all', 'Light', ['Raindrops', 0, 90, 5, 45], M),
   a('arcoffee', 'Filter coffee', 'Dark roast shadows with a milky froth', 'Light', ['Milk', 0, 100, 5, 45, '%'], M),
@@ -78,6 +92,20 @@ const END = 'gl_FragColor=vec4(clamp(mix(c,o,A),0.,1.),1.); }';
 const START = 'void main(){ vec2 p; HH=220.*px.x/px.y; p=uv*vec2(220.,HH); c=texture2D(t,uv).rgb; l=lu(c); o=c; float k255=1./255.; ';
 /** before main | in main. */
 const BODY: Record<string, [string, string]> = {
+  arskin: ['', `float n=0.; vec3 m=vec3(0.); for(int i=-3;i<=3;i++){ for(int j=-3;j<=3;j++){ vec2 d=vec2(float(i),float(j)); vec3 q=ph(p+d*.62); float w=exp(-dot(d,d)/9.)*exp(-dot(q-c,q-c)*70.); m+=q*w; n+=w; } } m/=n; float sk=smoothstep(.02,.12,c.r-c.b)*smoothstep(.1,.25,l); o=mix(c,m+(c-m)*.22,sk*v*.01); o=scr(o,soft(p,5.)*vec3(.09,.075,.065)); o=(o-.5)*1.04+.5;`],
+  arflash: ['', `float d=length((p-vec2(110.,HH*.42))/vec2(1.,HH/250.)),k=1.-smoothstep(25.,165.,d); o=(c-.5)*1.16+.5; o*=mix(1.-.0062*v,1.+.0035*v,k); o+=vec3(.012,.018,.03)*(1.-k); o=mix(vec3(lu(o)),o,1.1); o+=(h2(floor(p*2.2))-.5)*.05*(1.-k*.6);`],
+  ardigicam: ['', `vec3 b=near5(p,.9); o=c+(c-b)*1.1; o=clamp((o-.5)*1.14+.53,0.,1.); o*=vec3(.96,1.02,1.05); o=mix(vec3(lu(o)),o,1.12); vec2 g=floor(p*2.); o+=(vec3(h2(g),h2(g+17.),h2(g+41.))-.5)*.0016*v*(1.15-l);`],
+  arhalation: ['', `vec3 b=soft(p,8.),b2=soft(p,17.); float h=smoothstep(.55,.95,max(b.r,max(b.g,b.b))),h2x=smoothstep(.5,.95,lu(b2)); o=(c-.5)*1.06+.5; o=scr(o,(vec3(1.,.24,.08)*h*.5+vec3(.8,.16,.1)*h2x*.3)*v*.01*(1.-smoothstep(.75,1.,l)*.7)); o+=(h2(floor(p*2.))-.5)*.045; o=mix(o,o*vec3(.97,1.,1.04),1.-l);`],
+  ardream: ['', `vec3 b=soft(p,9.); o=mix(c,b,.0018*v); o=scr(o,b*b*.0085*v); o=mix(vec3(lu(o)),o,.94)*vec3(1.01,.985,1.02); o=o*.93+.04;`],
+  archrome: ['', `float q=lu(soft(p,2.2))*.8+l*.2,w=.5+.5*sin(q*(9.+v*.09)+T*.35); vec3 k=ramp(vec3(.03,.04,.07),vec3(.28,.33,.42),vec3(.62,.68,.78),vec3(.9,.93,.98),vec3(1.),w); o=mix(vec3(l)*vec3(.92,.97,1.08),k,.35+.0042*v); o=scr(o,vec3(.5,.35,.7)*.18*smoothstep(.75,1.,w));`],
+  arduotone: ['', `float x=smoothstep(.06,.94,l),k=v*.01*6.2832; vec3 a=.24+.2*cos(vec3(1.1,2.9,.2)+k),b=.8+.2*cos(vec3(.1,1.3,2.2)+k); o=mix(a*vec3(.9,.7,1.25),b,x)+(c-vec3(l))*.12;`],
+  ardrift: ['', `vec3 m=vec3(0.); float n=0.; for(int i=-14;i<=14;i++){ float q=float(i)/14.; float w=1.-abs(q)*.55; vec3 z=ph(p+vec2(q*v*.42,q*v*.05)); w*=.45+lu(z); m+=z*w; n+=w; } m/=n; float keep=1.-smoothstep(.42,.95,length((p-vec2(110.,HH*.47))/vec2(105.,HH*.52))); o=mix(m,c,keep*.94); o=(o-.5)*1.06+.5;`],
+  arrush: ['', `vec2 m0=vec2(110.,HH*.46),d=p-m0; float r=length(d/vec2(110.,HH*.5)); vec3 m=vec3(0.); float n=0.; for(int i=0;i<24;i++){ float q=float(i)/24.,w=1.-q*.5; m+=ph(m0+d*(1.-q*v*.0042))*w; n+=w; } o=mix(c,m/n,smoothstep(.28,.62,r)); o=(o-.5)*1.08+.5;`],
+  arfilm800: ['', `o=c*.9+.055; o=mix(o*vec3(.9,1.01,1.08),o*vec3(1.07,1.,.9),smoothstep(.15,.85,l)); o=mix(vec3(lu(o)),o,.92); o=o*o*(3.-2.*o)*.5+o*.5; float g=ns(p*3.1)*.6+h2(floor(p*2.4))*.4-.5; o+=g*.0026*v*(1.-abs(l-.45)); o*=1.-.12*vig(p);`],
+  arafterdark: ['', `vec3 b=soft(p,8.); vec3 q=(c-.5)*1.15+.46; vec3 z=mix(vec3(.23,.04,.42),vec3(.25,.92,1.),smoothstep(.1,.9,lu(q))); o=mix(q,z*(.35+lu(q)),.0055*v); o=scr(o,b*b*vec3(.75,.25,.85)*.006*v); o*=1.-.3*vig(p);`],
+  arheat: ['', `float x=pow(clamp(lu(soft(p,1.2)),0.,1.),1.6-v*.011); o=x<.82?ramp(vec3(.02,.01,.14),vec3(.36,.03,.55),vec3(.9,.13,.4),vec3(1.,.5,.1),vec3(1.,.86,.25),x/.82):mix(vec3(1.,.86,.25),vec3(1.),(x-.82)/.18);`],
+  arstreet: ['', `vec2 m=vec2(110.,HH*.5),q=(p-m)/vec2(110.,HH*.5); float r=dot(q,q),k=v*.0022; vec2 u=q*(1.-k+k*r)*vec2(110.,HH*.5); float e=r*v*.012; vec2 n=length(q)>.001?normalize(q)*e:vec2(0.); o=vec3(ph(m+u+n).r,ph(m+u).g,ph(m+u-n).b); o=(o-.5)*1.1+.5; o*=1.-.34*vig(p);`],
+  arclear: ['', `vec3 b=soft(p,10.); float k=v*.01; vec3 d=c-vec3(lu(b)); o=c+(c-b)*.55*k; float h=min(b.r,min(b.g,b.b))*.28*k; o=(o-h)/(1.-h); o=mix(vec3(lu(o)),o,1.+.16*k);`],
   armango: ['', `o=c*vec3(1.06,.98,.72)+vec3(34.,12.,0.)*k255*(1.-l)+vec3(14.,8.,10.)*k255; vec2 s=vec2(170.+sin(T*.5)*14.,v*.0082*HH); float d=length(p-s);
     vec3 g=d<75.?mix(vec3(.95,.71,.3),vec3(.42,.21,.065),d/75.):vec3(.42,.21,.065)*(1.-clamp((d-75.)/175.,0.,1.)); o=scr(o,g);
     for(int i=1;i<5;i++){ float q=float(i); o=scr(o,vec3(1.,.78,.47)*(.2-q*.03)*disc(p,mix(s,vec2(60.,.77*HH),q*.24),5.+q*5.)); }`],

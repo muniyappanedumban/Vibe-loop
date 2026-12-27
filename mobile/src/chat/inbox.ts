@@ -29,6 +29,13 @@ export function rowsOf<C extends InboxConv>(convs: readonly C[], o: Pick): C[] {
 export const unreadOf = (convs: readonly InboxConv[], side: Side, glowOn: boolean, vault: readonly string[] | null): number =>
   hushUnread(convs, vault, c => inInbox(c, side, glowOn));
 /** Moods, one line per person: the newest first, your own apart. */
+/** One row for each person: their Moods from old to new, how many I have not opened, and the one a tap opens (the first new one). New people first, then by time. */
+export type MoodRow<S> = { id: string; all: S[]; fresh: number; open: S; last: S };
+export function moodRows<S extends { by: string | { id: string }; at: number; seen?: boolean }>(list: readonly S[], me: string | null | undefined): MoodRow<S>[] {
+  const by = new Map<string, S[]>(); for (const s of list) { if (typeof s.by === 'string' || s.by.id === me) continue; const l = by.get(s.by.id); if (l) l.push(s); else by.set(s.by.id, [s]); }
+  return [...by].map(([id, l]) => { const all = l.sort((a, b) => a.at - b.at); return { id, all, fresh: all.filter(s => !s.seen).length, open: all.find(s => !s.seen) ?? all[0], last: all[all.length - 1] }; })
+    .sort((a, b) => Number(b.fresh > 0) - Number(a.fresh > 0) || b.last.at - a.last.at);
+}
 export function moodPeople<S extends { by: string | { id: string }; at: number }>(list: readonly S[], me: string | null | undefined): { mine: S[]; others: S[] } {
   const own = (s: S) => typeof s.by === 'string' || s.by.id === me; const seen = new Set<string>(); const others: S[] = [];
   for (const s of [...list].sort((a, b) => b.at - a.at)) { if (own(s)) continue; const id = (s.by as { id: string }).id; if (!seen.has(id)) { seen.add(id); others.push(s); } }

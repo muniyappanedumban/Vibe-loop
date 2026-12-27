@@ -4,6 +4,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { t as $t } from '../lib/config';
 import { Btn, Card, Header, Screen, ToggleRow } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Icon } from '../components/Icon';
 import { isSound, titleOf, type Item, type Prefs } from '../lib/playing';
 import { forget, play, setPrefs, usePlayerCfg, usePlaying } from '../lib/playingNow';
@@ -13,7 +14,7 @@ import { flash } from '../lib/flash';
 import { C, S, T } from '../theme/tokens';
 
 const K = 'app.screens.PlayerSettings.';
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', 'The player is not available right now.')}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'The player is not available right now.')} of={of} /></Screen>;
 
 export function PlayerSettings({ navigation }: any) {
   const c = usePlayerCfg(); const p = usePlaying(s => s.prefs); const title = $t(K + 'title', 'Player'); if (!c) return <Off title={title} />;

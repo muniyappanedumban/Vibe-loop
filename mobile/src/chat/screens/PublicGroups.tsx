@@ -5,6 +5,7 @@ import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CInput, useCToast, ct } from '../ui';
+import { OffNote } from '../../components/OffNote';
 import { call } from '../../lib/api';
 import { useConfig } from '../../lib/config';
 import { chat } from '../useChat';
@@ -22,7 +23,7 @@ export function PublicGroups({ navigation, route }: any) {
     .catch(e => { if (my !== turn.current) return; const m = e?.message ?? $t('app.chat.screens.PublicGroups.could_not_load', 'Could not load'); if (before) show(m, true); else { setItems(null); setNext(null); setNo(m); } }); };
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) { const t = setTimeout(() => load(), 300); return () => clearTimeout(t); } }, [on, q, cat, st, city]);
-  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} /><Text style={ct.small}>{$t("app.chat.screens.PublicGroups.public_group_chats_are_turned_off_by_vib", "Public group chats are turned off by LoopVib.")}</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} /><OffNote text={$t("app.chat.screens.PublicGroups.public_group_chats_are_turned_off_by_vib", "Public group chats are turned off by LoopVib.")} of={['publicGroups']} /></CScreen>;
   const join = (g: Item) => call<any>('POST', `/groups/${g.id}/join`).then(r => { const j = joinResult(r); if ('asked' in j) { setAsked(a => [...a, g.id]); show($t('app.chat.screens.PublicGroups.asked_the_admins_to_let_you_in', 'Asked the admins to let you in')); } else { chat.loadAll?.(); navigation.navigate('ChatRoom', { id: j.open }); } }).catch(e => show(e?.message ?? $t('app.chat.screens.PublicGroups.could_not_join', 'Could not join'), true));
   return <View style={{ flex: 1 }}><CScreen>
     <CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} sub={`Group chats anyone can find. Not the same as a ${LABEL_HOOD}.`} />

@@ -43,6 +43,18 @@
     "name": "Home: a tile for each side",
     "line": "Big colour tiles under the greeting open Hush, Shop, Lift and Ads Manager. A tile shows only while its side is on."
   },
+  "commentSheet": {
+    "name": "Comments over the post",
+    "line": "Comments open over the post or video, which stays in sight above them. Pull down or tap outside to close."
+  },
+  "slimPages": {
+    "name": "Slim pages",
+    "line": "Less empty room round and between things, and slightly smaller words, on every page. People who chose bigger text keep it."
+  },
+  "snapFirst": {
+    "name": "Camera first",
+    "line": "A post, story or Mood opens the camera on the full screen. One tap takes it, a swipe changes the filter, then Share. Needs the new filters."
+  },
   "cameraModes": {
     "name": "Camera: post, story, clip, live",
     "line": "Pick where a shot goes: post, story, clip or live. Open on the front camera, tools left or right. Needs the Create camera."
@@ -6161,7 +6173,7 @@
     "line": "A post or story with one photo or video is sent while the person goes on using the app. Home shows how far it is."
   },
   "trueFilters": {"name": "New filters", "line": "One new filter list for posts, stories, Studio and both cameras. The old filters leave the pickers, and old posts keep a matching look."},
-  "artFilters": {"name": "30 photo filters", "line": "Thirty filters that remake a photo on the phone, like mango light, paper fold and pencil, each with its own control."},
+  "artFilters": {"name": "44 photo filters", "line": "Filters that remake a photo on the phone, like night flash, long exposure, red halo and studio skin, each with its own control."},
   "faceLens30": {"name": "30 face lenses", "line": "Thirty moving lenses that follow your face, live or on a photo you have. They take the place of the 12 drawn tints."},
   "twoWayPhoto": {"name": "Two-way photo", "line": "Front and back photo as one: drag the small one, tap it to swap, and it swaps by itself. The author picks its shape."},
   "cutoutBorder": {"name": "Cut-out sticker border", "line": "Stickers from a photo get a white border, and people choose how closely the photo is cut."},
@@ -6425,6 +6437,10 @@
   "rajiFairTests": {"name": "Fair questions for RAJI", "line": "Staff ask every installed free writer the same questions and compare the right answers and the time."},
   "rajiTextVersions": {"name": "Versions of RAJI's first lines", "line": "Staff change how RAJI introduces itself. Each version is tested before it goes live and can go back in one tap."},
   "trainTwoPeople": {"name": "Second person for training", "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."},
+  "landingStudio": {
+    "name": "Website: Studio page sections",
+    "line": "The Studio page gets its own sections for picture, video, voice and 3D person; needs the new look"
+  },
   "landingRing": {
     "name": "Website: new look",
     "line": "Home page with Glow beside Hush, a day ring, name patterns and five feelings; new colours and letters on every page"
@@ -6609,5 +6625,9 @@
   "shopChatRaji": {"name": "RAJI help in the store's chat", "line": "The buyer asks RAJI about an order, price or delivery in a sheet only they see. Money and safety go to a person."},
   "shopStreetFee": {"name": "One delivery fee for a street", "line": "Homes close to each other order from one store at the same time and share one delivery fee. Only numbers are shown."},
   "platformGst": {"name": "GST that LoopVib pays itself", "line": "For food that stores cook and for our delivery: LoopVib pays the GST, not the store. Empty until your accountant gives the rate."},
-  "gstPriceSteps": {"name": "GST by the price of one piece", "line": "One GST rate up to a price and another above it, for each kind of product. Empty until your accountant gives the numbers."}
+  "gstPriceSteps": {"name": "GST by the price of one piece", "line": "One GST rate up to a price and another above it, for each kind of product. Empty until your accountant gives the numbers."},
+  "shopOfferMore": {
+    "name": "Offers in steps, free pieces",
+    "line": "A store's offer can give more from a higher order value, or a piece free: buy 2, get 1."
+  }
 }

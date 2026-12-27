@@ -9,6 +9,7 @@ import { saveFile } from '../lib/savePng';
 import { uploadMedia } from '../lib/uploads';
 import { addRow, asTable, roomFor, type PaperRow, type What } from '../lib/papersTable';
 import { Btn, Chip, Field, Header, Screen, ToggleRow } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 
@@ -24,7 +25,7 @@ export function PapersTable() {
     } catch (e: any) { if (live.current) setErr(e?.message ?? failed()); } finally { if (live.current) setBusy(''); } };
   const table = asTable(rows, what); const change = (i: number, c: string, v: string) => { setSure(false); setRows(x => x.map((r, k) => k === i ? { ...r, cells: { ...r.cells, [c]: v } } : r)); };
   const save = async (as: 'xlsx' | 'csv') => { if (busy || !sure) return; setBusy($t(K + 'making', 'Making the file')); setErr(''); try { const r = await call<{ file: string; ext: string; mime: string }>('POST', '/raji/papers/file', { ...table, as, checked: true }, 30000); await saveFile(r.file, `papers-${Date.now()}`, r.ext, r.mime); } catch (e: any) { if (live.current) setErr(e?.message ?? failed()); } finally { if (live.current) setBusy(''); } };
-  const title = $t(K + 'title', 'Papers to a table'); if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  const title = $t(K + 'title', 'Papers to a table'); if (!on) return <Screen><Header title={title} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji', 'rjiScheduling', 'rajiPaper', 'papersTable']} /></Screen>;
   return <Screen><Header title={title} sub={$t(K + 'sub', 'Photos of many bills or forms, one Excel file')} />
     {!rows.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}><Chip label={$t(K + 'bills', 'Bills')} active={what === 'bill'} onPress={() => setWhat('bill')} /><Chip label={$t(K + 'forms', 'Filled forms')} active={what === 'form'} onPress={() => setWhat('form')} /></View> : null}
     {!rows.length && !busy ? <Card><Text style={T.body}>{what === 'bill' ? $t(K + 'how_bill', 'One bill in each photo. RAJI looks for the shop, the day, the amount and the numbers on it.') : $t(K + 'how_form', 'One form in each photo. Every line like “Name: Ravi” becomes a column. Printed letters are read best.')}</Text></Card> : null}

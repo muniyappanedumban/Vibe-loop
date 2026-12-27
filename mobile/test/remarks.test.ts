@@ -18,7 +18,7 @@ test('plain text: control characters gone, capped at 280 characters without spli
 });
 test('shown only as <Text> on the Gate screen and both not-ready notices (never a link)', () => {
   const g = readFileSync(new URL('../src/components/Gate.tsx', import.meta.url), 'utf8'), ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'), cu = readFileSync(new URL('../src/chat/ui.tsx', import.meta.url), 'utf8');
-  assert.match(g, /remarkFor\(s\.cfg\.features as any, \(s\.cfg as any\)\.remarks, \{ screen: key \}\)/); assert.match(g, /<Text testID="gate-remark"[^>]*>\{remark\}<\/Text>/);
+  assert.match(g, /remarkFor\(s\.cfg\.features as any, \(s\.cfg as any\)\.remarks, \{ screen: key \}\)/); const off = readFileSync(new URL('../src/components/OffNote.tsx', import.meta.url), 'utf8'); assert.match(g, /<OffNote [^\n]*remark=\{remark\}/); assert.match(off, /<Text testID="gate-remark"[^>]*>\{remark\}<\/Text>/); assert.doesNotMatch(off, /Linking/);
   for (const s of [ui, cu]) assert.match(s, /remarkFor\(c\.cfg\.features as any, \(c\.cfg as any\)\.remarks, \{ feature: featureKey \}\)/);
   for (const s of [g, ui, cu]) assert.doesNotMatch(s, /Linking\.openURL\(remark/);
 });

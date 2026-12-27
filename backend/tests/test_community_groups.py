@@ -34,5 +34,5 @@ def test_a_talk_room_is_told_to_people_of_its_group_only(client, riya, monkeypat
     assert "talk" not in row(riya)      # voiceRooms is OFF
     monkeypatch.setitem(BASE["features"], "voiceRooms", True); assert "talk" not in row(riya)      # nobody opened one
     assert client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": True}).status_code == 200
-    assert row(riya)["talk"] == {"callId": None, "n": 0} and "talk" not in row(u5)
+    assert row(riya)["talk"] == {"callId": None, "n": 0, "people": []} and "talk" not in row(u5)
     monkeypatch.setitem(BASE["features"], "voiceRooms", False); assert "talk" not in row(riya)

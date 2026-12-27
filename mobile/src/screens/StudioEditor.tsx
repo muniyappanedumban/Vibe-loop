@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Bar, Btn, Card, Chip, Choices, Field, Header, LoadState, Screen, Tag, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Icon } from '../components/Icon';
 import { LevelBar } from '../components/LevelBar';
 import { TrimBar } from '../components/TrimBar';
@@ -56,7 +57,7 @@ export function StudioEditor({ route, navigation }: any) {
   const [list, setList] = useState<Draft[] | null>(null); const [bad, setBad] = useState<string | null>(null); const [ask, setAsk] = useState<string | null>(null); const [here, setHere] = useState<Kept[]>([]);
   const load = useCallback(() => { setBad(null); keptFilms().then(setHere); call<{ items: Draft[] }>('GET', '/me/drafts?kind=studio').then(r => setList(r.items), e => setBad(tell(e))); }, []); const mine = onlyHere(here, list);
   useEffect(() => { if (on && !id) load(); }, [on, id]);
-  if (!on) return <Screen><Header title={w('title', 'Video')} /><Text style={T.body}>{w('off', 'This part is switched off.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={w('title', 'Video')} /><OffNote text={w('off', 'This part is switched off.')} of={['studioProjects']} /></Screen>;
   if (id) return <Editor key={id} id={id} navigation={navigation} />;
   return <View style={{ flex: 1 }}><Screen><Header title={w('films', 'My films')} sub={w('films_sub', 'Saved as you work. Open them on any phone or in the web app')} />
     <Btn title={w('new', 'New film')} icon="plus" onPress={() => navigation.push('StudioEditor', { id: uid('sp') })} style={gap} />

@@ -1,5 +1,6 @@
 // R167-09 VibeEcho (tab vibeloop7): an Echo with the Echoes it answers and the replies under it (GET /echoes/{id}/chain). Replying is POST /echoes/{id}/replies
 // with an uploaded voice clip, the same as any Echo. features.vibeEcho (strict OFF) and my own off, asked by the server.
+import { withParams } from '../components/RouteGuard';
 import { inkOn } from '../lib/contrast';
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
@@ -16,7 +17,7 @@ import { absUrl } from '../chat/media';
 type Echo = { id: string; postId: string; user: { name: string } | null; durationSec: number; at: number; url: string };
 type Chain = { echo: Echo; answers: Echo[]; replies: Echo[] };
 
-export function EchoChain({ route, navigation }: any) {
+function EchoChainPage({ route, navigation }: any) {
   const on = useConfig(s => vibeEchoOn(s.cfg.features)); const id: string | undefined = route?.params?.id;
   const [d, setD] = useState<Chain | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online() || !id) return; setErr(null); call<Chain>('GET', `/echoes/${encodeURIComponent(id)}/chain`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
@@ -42,3 +43,4 @@ export function EchoChain({ route, navigation }: any) {
     </Mo> : null}
   </Screen>{toast}</View>;
 }
+export const EchoChain = withParams(EchoChainPage, ['id'], 'Echo chain');

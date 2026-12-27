@@ -6,6 +6,7 @@ import { linkInk } from '../lib/linkInk';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Screen, Header, Btn, Field, Chip, ToggleRow, LoadState, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -35,7 +36,7 @@ export function BusinessSetup() {
     return () => { live = false; }; }, [on, again]);
   const kept = useFormResume<{ f: Setup; i: number }>('businessSetup', { f, i }, on && has !== null, i > 0 || !!(f.name.trim() || f.email.trim() || f.handle.trim() || f.about.trim()), v => { setF(x => ({ ...x, ...v.f })); setI(Math.min(Math.max(0, v.i || 0), STEPS.length - 1)); });      // UX gap 16 (formResume, OFF): kept on this phone until it is opened
   const title = $t(K + 'title', 'Open a business account');
-  if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "Business accounts aren't available right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "Business accounts aren't available right now.")} of={['loopvibBusiness', 'businessPage']} /></Screen>;
   if (has === null) return <Screen><Header title={title} /><LoadState loading={!no} err={no} onRetry={() => setAgain(n => n + 1)} /></Screen>;
   const step = STEPS[i]; const set = (p: Partial<Setup>) => setF(x => ({ ...x, ...p }));
   const next = () => { const w = problem(step, f, has); if (w) return show(WHY()[w], 'err'); setI(i + 1); };

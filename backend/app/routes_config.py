@@ -96,7 +96,9 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .config import IS_PROD
     from .feature_registry import STAFF_ONLY as STAFF_AIDS      # not this module's STAFF_ONLY (config sections only staff see), which is used below
     from .perms import STAFF_ROLES
-    if IS_PROD and not (u and (u.role in STAFF_ROLES or u.role == "owner")):      # showNotReady, demoMode: staff and development aids, never shown to people in production (defaults unchanged)
+    staff = bool(u and (u.role in STAFF_ROLES or u.role == "owner"))
+    if staff: cfg = {**cfg, "staff": True}       # a page that is off tells staff which switch it is; nobody else gets this field
+    if IS_PROD and not staff:      # showNotReady, demoMode: staff and development aids, never shown to people in production (defaults unchanged)
         cfg = {**cfg, "features": {**(cfg.get("features") or {}), **dict.fromkeys(STAFF_AIDS, False)}}
     cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
     cfg = {k: v for k, v in cfg.items() if k not in STAFF_ONLY}

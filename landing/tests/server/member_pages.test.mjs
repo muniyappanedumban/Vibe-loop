@@ -40,3 +40,15 @@ test('the two policies lead to this site\'s own pages', async () => {
     assert.equal(r.status, 302); assert.equal(r.headers.get('location'), `/${p}`);
   }
 });
+
+test('an address nobody has gets the website\'s own "not found" page, not the API\'s machine answer; a file keeps the API\'s answer', async () => {
+  const none = createServer((req, res) => { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{"detail":"Not found"}'); }); const noneAt = await up(none);
+  const s = createApp({ ...config(), dist, apiOrigin: noneAt }); const a = await up(s);
+  try {
+    for (const p of ['/s/abc', '/l/old-link', '/@nobody']) { const r = await fetch(a + p); assert.equal(r.status, 404, p); assert.match(r.headers.get('content-type'), /html/, p); assert.equal(await r.text(), '<h1>Not here</h1>', p); }
+    for (const p of ['/og.png', '/.well-known/assetlinks.json', '/media/f62e19cf2618.jpg']) { const r = await fetch(a + p); assert.equal(r.status, 404, p); assert.match(r.headers.get('content-type'), /json/, p); await r.text(); }
+  } finally { none.close(); s.close(); }
+});
+test('the tab picture is found under the name browsers ask for by themselves', async () => {
+  writeFileSync(join(dist, 'favicon.png'), 'png'); const r = await fetch(`${at}/favicon.ico`); assert.equal(r.status, 200); assert.equal(await r.text(), 'png');
+});

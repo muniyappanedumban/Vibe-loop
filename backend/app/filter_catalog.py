@@ -216,12 +216,17 @@ def looks_file() -> dict:
 def new_items() -> list[dict]:
     """The list of 26 Dec: the colour looks, then the photo filters. Fresh dicts, so a caller may change them."""
     d = looks_file()
-    return [{"id": r[0], "source": "look", "kind": "photo" if r[13] in ("blur", "portrait") else "both", "name": r[1], "cat": r[2], "premium": False, "order": i, "amt": 1.0} for i, r in enumerate(d["rows"]) if r[0] != "none"] \
+    return [{"id": r[0], "source": "look", "kind": "photo" if r[13] in ("blur", "portrait") else "both", "name": r[1], "cat": r[2], "premium": False, "order": i, "amt": 1.0} for i, r in enumerate(d["rows"]) if r[0] != "none" and r[2] not in d["gone"]] \
         + [{"id": a[0], "source": "art", "kind": "photo", "name": a[1], "cat": a[2], "does": a[3], "own": {"label": a[4], "min": a[5], "max": a[6], "step": a[7]}, "premium": False, "order": 1000 + i, "amt": 1.0, "v": a[8]} for i, a in enumerate(d["arts"])]
 
 
 def new_cats() -> list[str]:
-    d = looks_file(); return list(dict.fromkeys(a[2] for a in d["arts"])) + list(d["cats"])
+    d = looks_file(); return list(dict.fromkeys(a[2] for a in d["arts"])) + [c for c in d["cats"] if c not in d["gone"]]      # "gone": in no list any more (owner 27 Dec), old posts are still drawn
+
+
+def starts_on(cat: str) -> bool:
+    """A group the admin has not touched: on, except the ones that start off."""
+    return cat not in looks_file()["off"]
 
 
 def is_look(key: str | None) -> bool:
@@ -250,7 +255,7 @@ def merged_new(db: Session) -> list[dict]:
     for it in new_items():
         o = c["items"].get(it["id"]) or {}
         out.append({**it, "on": o.get("on", True) is not False, "premium": bool(o.get("premium", False)), "order": int(o.get("order", it["order"])), "amt": float(o.get("amt", it["amt"])),
-                    **({"v": min(it["own"]["max"], max(it["own"]["min"], float(o.get("v", it["v"]))))} if "own" in it else {}), "catOn": c["ncats"].get(it["cat"], True) is not False})
+                    **({"v": min(it["own"]["max"], max(it["own"]["min"], float(o.get("v", it["v"]))))} if "own" in it else {}), "catOn": c["ncats"].get(it["cat"], starts_on(it["cat"])) is not False})
     return sorted(out, key=lambda x: (x["order"], x["id"]))
 
 
@@ -274,7 +279,8 @@ def _on(db: Session, u: M.User | None):
 def usable(db: Session, u: M.User, key: str) -> bool:
     """A catalog key ("fc_…") the admin left on, in a category that is on, while the switch is on."""
     from .realtime import feature
-    if is_look(key): return bool(feature(db, u, "trueFilters")) and any(x["id"] == key and x["on"] and x["catOn"] for x in merged_new(db))
+    if is_look(key):      # a look that is in no list any more still goes with a draft made before (owner 27 Dec: the frames)
+        d = looks_file(); return bool(feature(db, u, "trueFilters")) and (any(r[0] == key and r[2] in d["gone"] for r in d["rows"]) or any(x["id"] == key and x["on"] and x["catOn"] for x in merged_new(db)))
     if not ID.match(key or "") or _index(key) is None: return False
     if not feature(db, u, "filterCatalog"): return False
     return any(x["id"] == key and x["on"] and x["catOn"] for x in merged(db))
@@ -320,7 +326,7 @@ def _new_list(kind: str, u: M.User, db: Session) -> dict:
 def admin_list(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     c = _cfg(db)
     return {"items": merged(db), "cats": [{"name": k, "on": c["cats"].get(k, True) is not False} for k in CATS],
-            "looks": merged_new(db), "lookCats": [{"name": k, "on": c["ncats"].get(k, True) is not False} for k in new_cats()]}
+            "looks": merged_new(db), "lookCats": [{"name": k, "on": c["ncats"].get(k, starts_on(k)) is not False} for k in new_cats()]}
 
 
 class ItemIn(BaseModel):

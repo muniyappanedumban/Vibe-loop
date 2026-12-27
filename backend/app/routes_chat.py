@@ -1454,6 +1454,7 @@ class StatusIn(BaseModel):
     bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected", "ghost"] = "friends"
     audienceIds: list[str] = Field(default_factory=list, max_length=256); hideFrom: list[str] = Field(default_factory=list, max_length=256)  # Mood Circle
     hours: int | None = Field(default=None, ge=1, le=72)   # Moments spec: end sooner than the admin maximum (#335)
+    lens: str | None = Field(default=None, max_length=40)   # features.snapFirst (OFF): the look a photo or video Mood is shown with
 @router.post("/status")
 def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Session = Depends(get_db)):
     if b.id and (ex := db.get(M.Status, b.id)):
@@ -1479,6 +1480,11 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
         if mf.public: raise HTTPException(400, "That file is already public — upload it fresh for a Mood")
         vault_media(db, mf, u)  # private: served only via signed links handed to allowed viewers
         media = {"url": b.attachment.url, "kind": mf.kind, "mime": mf.mime, "size": mf.size, "durationSec": mf.duration_sec}
+        if b.lens and b.kind != "voice" and b.lens.split("@")[0] != "none":
+            from .filter_catalog import allowed, is_look, known, usable
+            from .realtime import feature as _on
+            look = b.lens.split("@")[0]      # not known, or taken away by the admin: the Mood goes out as it is, without a look
+            if _on(db, u, "snapFirst") and known(look) and (usable(db, u, look) if is_look(look) else allowed(db, u, look)): media["lens"] = b.lens
     elif b.attachment: raise HTTPException(400, "Only photo, video and voice Moods carry an attachment")
     aud_ids, hide_ids = None, None
     if b.audience == "selected" or b.hideFrom:
@@ -1534,7 +1540,8 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     _people = db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     rows = [s for s in rows if ok(s)][:limit]
     rows.sort(key=lambda s: s.user_id != u.id)
-    return [status_json(db, s, u, mood_life_ms(db, s.id, ttl_all, ends)) for s in rows]
+    opened = set(db.scalars(select(M.StatusView.status_id).where(M.StatusView.viewer_id == u.id, M.StatusView.status_id.in_([s.id for s in rows])))) if rows else set()      # which of them I have opened: my own list only, the other person is told nothing here
+    return [{**status_json(db, s, u, mood_life_ms(db, s.id, ttl_all, ends)), "seen": s.id in opened} for s in rows]
 
 @router.get("/status/{sid}/mood")
 def one_status(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

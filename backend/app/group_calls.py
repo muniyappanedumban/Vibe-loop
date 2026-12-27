@@ -59,8 +59,10 @@ def _left_over(db: Session, c: GroupCall, conv: M.Conv, u: M.User) -> bool:
 def _state(db: Session, c: GroupCall, viewer: str | None = None) -> dict:
     live = _live(c); no = blocked_with(db, viewer, [p["id"] for p in live]) if viewer else set(); live = [p for p in live if p["id"] not in no]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p["id"] for p in live] or [""])))}
     feel = next((p["feel"] for p in reversed(c.participants or []) if p.get("feel")), None)
-    return {"callId": c.id, "convId": c.conv_id, "media": c.media, "startedAt": c.started_at, **({"feel": feel} if feel else {}),
-            "participants": [{**user_json(users[p["id"]]), "joinedAt": p["joinedAt"]} for p in live if p["id"] in users]}
+    from .group_call_rooms import is_host
+    from .group_stage import standing
+    return {"callId": c.id, "convId": c.conv_id, "media": c.media, "startedAt": c.started_at, **({"feel": feel} if feel else {}), **({"room": True} if standing(db, db.get(M.Conv, c.conv_id)) else {}),
+            "participants": [{**user_json(users[p["id"]]), "joinedAt": p["joinedAt"], "host": is_host(db, c, p["id"])} for p in live if p["id"] in users]}
 
 
 def _seen_by(db: Session, uid: str, ids: list[str]) -> list[str]:
@@ -167,8 +169,8 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
             ps = [dict(p) for p in (c.participants or []) if p["id"] != u.id or p.get("leftAt")]
             ps.append({"id": u.id, "joinedAt": now_ms(), "leftAt": None}); c.participants = ps
         db.commit()
-        publish_as(publish, _seen_by(db, u.id, ids), {"type": "call.group.joined", "callId": c.id, "user": user_json(u)}, "user", u)
-        from .group_call_rooms import after_join  # #298: past 6 people → everyone moves to the SFU
+        from .group_call_rooms import after_join, is_host  # #298: past 6 people → everyone moves to the SFU
+        publish_as(publish, _seen_by(db, u.id, ids), {"type": "call.group.joined", "callId": c.id, "user": user_json(u), "host": is_host(db, c, u.id)}, "user", u)
         after_join(db, c, u, sorted(set(ids) | {u.id}))
         return {"type": "call.group.state", **_state(db, c, u.id)}
     if u.id not in ids: return err("bad_state", "Join the call first", t)

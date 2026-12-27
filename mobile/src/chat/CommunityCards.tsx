@@ -1,6 +1,7 @@
 // R164 community tools in Group info (tab vibeloop9): topics, roles, automatic moderation with its review queue, bots, voice room.
 // Each card shows only when its server switch is on (groupTopics, groupRoles, groupAutomod, groupBots, voiceRooms; all OFF by default).
 // The server enforces every rule; a card only offers what your role may do.
+import { RoomFaces, type Face } from './RoomFaces';
 import React, { useState } from 'react';
 import { Text } from 'react-native';
 import { CCard, CRow, CChip, CInput, CToggleRow, ct } from './ui';
@@ -94,7 +95,7 @@ export function BotsCard({ cid, admin, show }: { cid: string; admin: boolean; sh
 }
 
 export function VoiceRoomCard({ cid, admin, show, join }: { cid: string; admin: boolean; show: Show; join: (callId: string | null) => void }) {
-  const enabled = useOn('voiceRooms'); const { d, load } = useGet<{ voiceRoom: boolean; callId: string | null; inRoom: string[] }>(enabled ? `/conv/${cid}/voice-room` : null);
+  const enabled = useOn('voiceRooms'); const { d, load } = useGet<{ voiceRoom: boolean; callId: string | null; inRoom: string[]; people?: Face[] }>(enabled ? `/conv/${cid}/voice-room` : null);
   if (!enabled || !d || (!d.voiceRoom && !admin)) return null;
   return (
     <CCard style={{ marginBottom: 10 }}>
@@ -103,6 +104,7 @@ export function VoiceRoomCard({ cid, admin, show, join }: { cid: string; admin: 
         onChange={v => run(call('PUT', `/conv/${cid}/voice-room`, { on: v }), $t('app.chat.community.saved', 'Saved'), show, load)} /> : null}
       {d.voiceRoom ? <CRow title={d.inRoom.length ? `${d.inRoom.length} ${$t('app.chat.community.in_room', 'in the room')}` : $t('app.chat.community.room_empty', 'Nobody is in the room')}
         right={<CChip label={$t('app.chat.community.drop_in', 'Drop in')} onPress={() => join(d.callId)} />} /> : null}
+      {d.voiceRoom ? <RoomFaces people={d.people} n={d.inRoom.length} /> : null}
     </CCard>
   );
 }

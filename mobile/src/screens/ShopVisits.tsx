@@ -1,9 +1,11 @@
 // QR to shop visits (features.bizQrVisits) and Win back customers (features.bizWinBack); both OFF. The shop sees counts only; the customer says yes first, each time.
+import { withParams } from '../components/RouteGuard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { call } from '../lib/api';
 import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
@@ -21,7 +23,7 @@ function useThing<D>(on: boolean, path: string) {
   const act = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   return { toast, show, d, setD, err, busy, load, act };
 }
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t(V + 'off', 'This isn’t available right now.')}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t(V + 'off', 'This isn’t available right now.')} of={of} /></Screen>;
 const Code = ({ value, label, svg }: { value: string; label: string; svg?: React.RefObject<any> }) => <View accessible accessibilityLabel={label} style={{ alignSelf: 'center', padding: S.md, backgroundColor: '#fff', borderRadius: 16, marginVertical: S.sm }}><QRCode value={value} size={206} quietZone={8} color="#0E1838" backgroundColor="#fff" getRef={c => { if (svg) svg.current = c; }} /></View>;
 
 type Visits = { codes: { code: string; name: string; link: string }[]; most: number; week: { id: string; name: string; visits: number }[]; note: string };
@@ -29,7 +31,7 @@ type Visits = { codes: { code: string; name: string; link: string }[]; most: num
 export function ShopVisits() {
   const on = useSwitch('bizQrVisits'); const x = useThing<Visits>(on, '/me/shop-visits'); const [open, setOpen] = useState<string | null>(null); const [name, setName] = useState(''); const title = $t(V + 'title', 'Shop visits');
   const svg = useRef<any>(null);
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['bizQrVisits']} />;
   const print = () => x.act(async () => { const png = await new Promise<string>((ok, no) => { const t = setTimeout(() => no(new Error(failed(null))), 10_000); svg.current?.toDataURL((p: string) => { clearTimeout(t); ok(p); }, { width: 1200, height: 1200 }); });
     if (await savePng(png.replace(/\s/g, '').replace(/^data:image\/png;base64,/, ''), 'loopvib-counter-code')) x.show($t(V + 'saved', 'Picture ready to print')); });
   const { d } = x; const add = () => x.act(async () => { x.setD(await call<Visits>('POST', '/me/shop-visits/codes', { name: name.trim() || $t(V + 'counter', 'Counter') })); setName(''); });
@@ -49,10 +51,10 @@ export function ShopVisits() {
 }
 
 /** The customer, after scanning. Nothing is counted until they tap yes. */
-export function ShopVisit({ route, navigation }: any) {
+function ShopVisitPage({ route, navigation }: any) {
   const on = useSwitch('bizQrVisits'); const code = String(route?.params?.code ?? ''); const x = useThing<{ shop: { id: string; name: string }; from: { id: string; name: string }[]; counted: boolean }>(on && !!code, `/shop-visits/${encodeURIComponent(code)}`);
   const [from, setFrom] = useState('none'); const [done, setDone] = useState(false); const title = x.d?.shop.name ?? $t(V + 'visit', 'Your visit');
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['bizQrVisits']} />;
   const { d } = x;
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(V + 'ask', 'May the shop count your visit?')} />
     {!d ? <LoadState loading={!x.err} err={x.err ?? undefined} onRetry={x.load} /> : done || d.counted ? <Card><Text style={T.body} accessibilityLiveRegion="polite">{done ? $t(V + 'thanks', 'Counted. Thank you.') : $t(V + 'already', 'Your visit today is already counted.')}</Text></Card> : <Card>
@@ -69,7 +71,7 @@ const num = (s: string, lo: number, hi: number) => { const n = parseInt(s, 10); 
 /** The shop: one offer for customers who agreed and haven't written for a while. Staff read it first. */
 export function WinBack() {
   const on = useSwitch('bizWinBack'); const [away, setAway] = useState(60); const x = useThing<Offers>(on, `/me/win-back?away=${away}`); const [pct, setPct] = useState('10'); const [days, setDays] = useState('7'); const [code, setCode] = useState(''); const title = $t(W + 'title', 'Come back offer');
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['bizWinBack']} />;
   const { d } = x; const p = num(pct, 5, 90), n = num(days, 1, 30); const said = (s: string) => s === 'review' ? $t(W + 'review', 'Waiting for review') : s === 'sent' ? $t(W + 'sent', 'Sent') : $t(W + 'refused', 'Not approved');
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(W + 'sub', 'Only people who agreed')} />
     {!d ? <LoadState loading={!x.err} err={x.err ?? undefined} onRetry={x.load} /> : <>
@@ -90,7 +92,7 @@ export function WinBack() {
 /** The customer: offers from shops they said yes to. */
 export function WinBackOffers() {
   const on = useSwitch('bizWinBack'); const x = useThing<{ items: { shop: { id: string; name: string }; code: string; percent: number; until: number }[] }>(on, '/win-back/offers'); const [open, setOpen] = useState<string | null>(null); const title = $t(W + 'offers', 'Offers for you');
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['bizWinBack']} />;
   const { d } = x;
   return <View style={{ flex: 1 }}><Screen><Header title={title} />
     {!d ? <LoadState loading={!x.err} err={x.err ?? undefined} onRetry={x.load} /> : !d.items.length ? <LoadState empty={$t(W + 'no_offers', 'No offers now.')} /> : d.items.map(o => <Card key={o.code} style={{ marginBottom: S.md }}>
@@ -100,3 +102,4 @@ export function WinBackOffers() {
         <Btn small kind="ghost" title={$t(W + 'stop', 'Stop offers from this shop')} disabled={x.busy} onPress={() => x.act(async () => { await call('PUT', `/businesses/${o.shop.id}/broadcasts`, { on: false }); x.show($t(W + 'stopped', 'Stopped. This shop can’t send you offers.')); x.load(); })} /></View></Card>)}
   </Screen>{x.toast}</View>;
 }
+export const ShopVisit = withParams(ShopVisitPage, ['code'], 'Your visit');

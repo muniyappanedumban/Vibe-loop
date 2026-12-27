@@ -38,7 +38,7 @@
   {
    "id": "mobile",
    "q": "Is LoopVib available on mobile?",
-   "a": "LoopVib is built for Android and iPhone. Our other apps, NXA Ride and NXA Ride Partner, are ready for Android and iPhone."
+   "a": "Yes. LoopVib is ready for Android; the page Get the app says when the iPhone app is out. Our other apps, NXA Ride and NXA Ride Partner, are ready for Android and iPhone."
   },
   {
    "id": "sign-in",
@@ -93,6 +93,14 @@
   "company.helpTitle": "How can we help?",
   "company.privacyTitle": "You decide who sees you, and how LoopVib fits into your day.",
   "features.lead": "Share in Glow, talk in Hush, make things in Create, watch videos, and gather in local groups — with privacy and wellbeing tools built into every part.",
+  "features.studioPersonLead": "Not a photo. Choose one of the people we drew.",
+  "features.studioPersonTitle": "You, in 3D.",
+  "features.studioPictureLead": "The person and the place are two layers. Choose another place and see.",
+  "features.studioPictureTitle": "Change the place, keep the person.",
+  "features.studioVideoLead": "Join clips, set the words, done. Choose how the words move.",
+  "features.studioVideoTitle": "Cut it on the bus.",
+  "features.studioVoiceLead": "For the days when you don't want to speak yourself.",
+  "features.studioVoiceTitle": "Type it. Hear it.",
   "features.title": "Everything you can do on LoopVib.",
   "home.adsLead": "Ads Manager is where a business advertises on LoopVib. Create a campaign, choose who should see it and follow the rules everyone can read.",
   "home.adsTitle": "Reach the right town, not the whole country.",
@@ -101,7 +109,7 @@
   "home.feelLead": "Five feelings, each one the ring and the dot in another shape.",
   "home.feelTitle": "More than a like.",
   "home.getLead": "One account opens Glow and Hush, in Light, Dark or Glass.",
-  "home.getTitle": "LoopVib for Android and iPhone.",
+  "home.getTitle": "Get LoopVib on your phone.",
   "home.glowLead": "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then open Find to discover creators, tags and local groups you'd never have stumbled on.",
   "home.glowTitle": "Be seen — on your terms.",
   "home.heroLead": "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Short videos, stories and local groups fill in the rest — built India-first.",

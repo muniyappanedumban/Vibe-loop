@@ -19,7 +19,7 @@ import { C, R, S, T } from '../theme/tokens';
 const K = 'app.screens.Reads.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm } as const; const failed = () => $t(K + 'failed', 'That did not work. Please try again.');
 type By = { id: string; name: string; handle: string; avatar?: string | null; hue?: number };
 type Story = { id: string; title: string; start: string; minutes: number; at: number; topics: string[]; picture: string | null; by: By };
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This isn’t available right now.')} /></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This isn’t available right now.')} of={of} /></Screen>;
 const time = (n: number) => (n === 1 ? $t(K + 'one_min', '1 minute') : $t(K + 'mins', '{n} minutes').replace('{n}', String(n)));
 const day = (t: number) => dateTime(t, { day: 'numeric', month: 'short' });
 
@@ -28,7 +28,7 @@ export function Reads({ navigation }: any) {
   const load = useCallback((before?: number) => { if (!on || !online()) return; const my = before ? turn.current : ++turn.current, me = scope(); setErr(null); setBusy(true); if (!before) setItems(null);
     call<{ items: Story[]; topics: string[]; next: number | null }>('GET', `/reads?who=${pick.who}${pick.topic ? `&topic=${encodeURIComponent(pick.topic)}` : ''}${before ? `&before=${before}` : ''}`)
       .then(r => { if (my !== turn.current || !same(me)) return; setItems(l => (before ? [...(l ?? []), ...r.items.filter(x => !(l ?? []).some(y => y.id === x.id))] : r.items)); if (!pick.topic && !before) setTopics(r.topics); setNext(r.next); }).catch(e => { if (my === turn.current && same(me)) setErr(e?.message ?? failed()); }).finally(() => { if (my === turn.current) setBusy(false); }); }, [on, pick]);
-  useEffect(() => { load(); }, [load]); const title = $t(K + 'title', 'Reads'); if (!on) return <Off title={title} />;
+  useEffect(() => { load(); }, [load]); const title = $t(K + 'title', 'Reads'); if (!on) return <Off title={title} of={['reads']} />;
   const open = (x: Story) => navigation.navigate(page ? 'ReadStory' : 'PostDetail', { id: x.id });
   return <Screen><Header title={title} sub={$t(K + 'sub', 'Longer stories from people here')} />
     <View style={[wrap, { marginBottom: S.md }]}><Chip label={$t(K + 'all', 'Everybody')} active={pick.who === 'all' && !pick.topic} onPress={() => setPick({ who: 'all', topic: '' })} /><Chip label={$t(K + 'following', 'People I follow')} active={pick.who === 'following'} onPress={() => setPick({ who: 'following', topic: '' })} />
@@ -49,7 +49,7 @@ function ReadStoryBody({ navigation, route }: any) {
   const stop = useCallback(() => { run.current++; Speech.stop(); setAt(-1); }, []); useEffect(() => () => { run.current++; Speech.stop(); }, []); useEffect(() => navigation.addListener?.('blur', stop), [navigation, stop]);
   const listen = () => { if (at >= 0) { stop(); return; } const me = ++run.current; const go = (i: number) => { if (me !== run.current) return; if (i >= say.length) { setAt(-1); return; } setAt(i); Speech.speak(say[i], { language: onPage(say[i], lang), onDone: () => go(i + 1), onError: () => { if (me === run.current) { setAt(-1); show($t(K + 'no_voice', 'This phone has no voice for this language.'), 'err'); } } }); }; go(0); };
   const follow = async () => { if (!d || busy) return; setBusy(true); try { await call('POST', `/edges/follow/${d.by.id}`, { on: !d.following }); setD({ ...d, following: !d.following }); } catch (e: any) { show(e?.message ?? failed(), 'err'); } finally { setBusy(false); } };
-  if (!on || !all) return <Off title={$t(K + 'title', 'Reads')} />;
+  if (!on || !all) return <Off title={$t(K + 'title', 'Reads')} of={['readsPage']} />;
   return <View style={{ flex: 1 }}><Screen><Header title="" sub={d ? time(d.minutes) : undefined} /><LoadState loading={!d && !err} err={err} onRetry={load} offline={!online()} />
     {d ? <View style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}><Text style={T.h1} accessibilityRole="header">{d.title}</Text>
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center', marginVertical: S.lg }}><Pressable accessibilityRole="link" accessibilityLabel={d.by.name} onPress={() => navigation.navigate('CreatorProfile', { id: d.by.id })} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center', flex: 1, minHeight: 44 }}><Avatar name={d.by.name} hue={d.by.hue} uri={d.by.avatar} size={40} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{d.by.name}</Text><Text style={T.small}>{day(d.at)}</Text></View></Pressable>
@@ -65,7 +65,7 @@ function BoardPartsBody({ navigation, route }: any) {
   const on = useSwitch('boardParts'), id = encodeURIComponent(String(route?.params?.id ?? '')); const { d, setD, err, load } = useGet<Board>(on && id ? `/collections/${id}/board` : null); const { toast, show } = useToast();
   const [part, setPart] = useState<string | null>(null), [move, setMove] = useState<string | null>(null), [name, setName] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<any>) => { if (busy || !d) return false; setBusy(true); try { const r = await f(); setD({ ...d, parts: r.parts, of: r.of }); return true; } catch (e: any) { show(e?.message ?? failed(), 'err'); return false; } finally { setBusy(false); } };
-  const put = (parts: { id?: string; name: string }[]) => run(() => call('PUT', `/collections/${id}/parts`, { parts })); if (!on) return <Off title={$t(K + 'board', 'Board')} />;
+  const put = (parts: { id?: string; name: string }[]) => run(() => call('PUT', `/collections/${id}/parts`, { parts })); if (!on) return <Off title={$t(K + 'board', 'Board')} of={['boardParts']} />;
   const cur = d?.parts.find(p => p.id === part), posts = (d?.posts ?? []).filter(p => !cur || d!.of[p.id] === cur.id);
   const save = async () => { const n = (name ?? '').trim(); if (!n || !d) return; if (await put(cur ? d.parts.map(p => (p.id === cur.id ? { ...p, name: n } : p)) : [...d.parts, { name: n }])) setName(null); };
   const away = async () => { if (!cur || !d || !(await confirm({ title: $t(K + 'away_t', 'Take this part away?'), message: $t(K + 'away_m', 'The posts stay on the board.'), ok: $t(K + 'away', 'Take away'), destructive: true }))) return; if (await put(d.parts.filter(p => p.id !== cur.id))) { setPart(null); setName(null); } };
@@ -84,7 +84,7 @@ function BoardPartsBody({ navigation, route }: any) {
 
 type Known = { group: string; name: string; what: string; who: string; open: string | null };
 export function KnownAboutMe({ navigation }: any) {
-  const on = useSwitch('knownAboutMe'); const { d, err, load } = useGet<{ items: Known[]; download: string }>(on ? '/me/known' : null); const title = $t(K + 'known', 'What is known about me'); if (!on) return <Off title={title} />;
+  const on = useSwitch('knownAboutMe'); const { d, err, load } = useGet<{ items: Known[]; download: string }>(on ? '/me/known' : null); const title = $t(K + 'known', 'What is known about me'); if (!on) return <Off title={title} of={['knownAboutMe']} />;
   const groups = [...new Set((d?.items ?? []).map(x => x.group))];
   return <Screen><Header title={title} sub={$t(K + 'known_sub', 'Only you can open this')} /><LoadState loading={!d && !err} err={err} onRetry={load} offline={!online()} />
     {d ? <>{groups.map(g => <Section key={g} title={g}><Card>{d.items.filter(x => x.group === g).map(x => <Row key={x.name} title={`${x.name}: ${x.what}`} sub={$t(K + 'seen_by', 'Who sees it: {w}').replace('{w}', x.who)} onPress={x.open ? () => navigation.navigate(x.open) : undefined} />)}</Card></Section>)}
