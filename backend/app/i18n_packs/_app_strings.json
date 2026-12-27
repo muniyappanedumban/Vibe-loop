@@ -30700,5 +30700,11 @@
   "app.catering.direct_you": "The customer pays you directly. Only LoopVib’s fee and commission go to LoopVib.",
   "app.catering.from_per_guest": "from {p} a guest",
   "app.catering.loopvib_site": "LoopVib Site",
-  "app.catering.stars_n": "{n} of 5"
+  "app.catering.stars_n": "{n} of 5",
+  "app.catering.licences": "Licences and papers",
+  "app.catering.licences_note": "Upload in your Trust vault. Customers see a badge only for the types LoopVib shows, and only after a check; never the file or the number.",
+  "app.catering.shown_to_customers": "Shown to customers when checked",
+  "app.catering.open_vault": "Open Trust vault",
+  "app.catering.licences_checked": "Licences checked by LoopVib",
+  "app.catering.checked": "checked"
 }

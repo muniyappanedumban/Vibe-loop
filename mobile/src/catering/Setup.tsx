@@ -13,8 +13,8 @@ import { clearEdited, markEdited, useEditGuard } from '../lib/unsaved';
 import { uploadMedia } from '../lib/uploads';
 import { useScreenKey } from '../lib/usePulled';
 import { bold, gap, useLoad, wrap } from '../screens/shop/bits';
-import { api, Head, K, useCateringOn, useParts, useRun } from './kit';
-import { groupWord, ITEM_GROUPS, kindWord, perWord, PROVIDER_TYPES, roleWord, showsItems, typeWord, vegWord, type Item, type Menu, type Setup, type Start, type Team } from './rules';
+import { api, Head, K, Line, useCateringOn, useParts, useRun } from './kit';
+import { groupWord, ITEM_GROUPS, kindWord, paperStateWord, perWord, PROVIDER_TYPES, roleWord, showsItems, typeWord, vegWord, type Item, type Menu, type Setup, type Start, type Team } from './rules';
 
 const ROLES = ['head_chef', 'chef', 'kitchen', 'serving', 'supervisor', 'delivery', 'setup'] as const;
 const PERS: Item['per'][] = ['event', 'unit', 'hour', 'guest'];
@@ -131,6 +131,10 @@ export function CateringSetup({ navigation, route }: any) {
       <View style={[wrap, gap]}>{s.gallery.map((g, i) => <View key={g.url + i}><Image source={{ uri: mediaUri(g.url) ?? undefined }} style={{ width: 88, height: 88, borderRadius: 12, backgroundColor: C.violetSoft }} accessibilityIgnoresInvertColors />
         <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={async () => { if (await confirm({ title: $t(K + 'remove_photo', 'Remove this photo?') })) set({ gallery: s.gallery.filter((_, j) => j !== i) }); }} /></View>)}</View>
       <Btn small kind="ghost" icon="camera" title={$t(K + 'add_photos', 'Add photos')} style={{ marginTop: S.sm }} disabled={busy || s.gallery.length >= 12} onPress={addPhotos} />
+      {s.papers?.length ? <><Head>{$t(K + 'licences', 'Licences and papers')}</Head>
+        <Text style={T.small}>{$t(K + 'licences_note', 'Upload in your Trust vault. Customers see a badge only for the types LoopVib shows, and only after a check; never the file or the number.')}</Text>
+        <Card style={{ marginTop: S.sm }}>{s.papers.map(p => <Line key={p.paper} a={`${p.name}${p.needed ? '' : ` · ${$t(K + 'optional', 'Optional')}`}`} b={paperStateWord(p.state, $t)} sub={s.shown?.includes(p.paper) ? $t(K + 'shown_to_customers', 'Shown to customers when checked') : undefined} />)}</Card>
+        <Btn small kind="ghost" icon="archive" title={$t(K + 'open_vault', 'Open Trust vault')} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('ShopStorePapers', { id: sid })} /></> : null}
       <Head>{$t(K + 'policy', 'Policy')}</Head>
       <Field label={$t(K + 'cancel_policy', 'Cancellation')} value={s.policy.cancel} multiline placeholder={$t(K + 'cancel_hint', 'Free until 7 days before; half the advance after that…')} onChangeText={cancel => set({ policy: { ...s.policy, cancel } })} />
       <Field label={$t(K + 'terms', 'Terms')} value={s.policy.terms} multiline onChangeText={terms => set({ policy: { ...s.policy, terms } })} />
