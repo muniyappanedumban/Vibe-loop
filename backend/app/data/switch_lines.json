@@ -445,6 +445,10 @@
     "name": "Creators like you",
     "line": "A creator sees their own numbers next to the middle of a group. Nobody is named and small groups are never shown."
   },
+  "boostMany": {
+    "name": "Boost several posts at once",
+    "line": "One budget split evenly over two to twenty of your own posts, one receipt. Each post is checked like a single boost."
+  },
   "creatorAgency": {
     "name": "Agency for creators",
     "line": "A creator lets an agency do only what they tick, and can end it at any time. Money stays with the creator."

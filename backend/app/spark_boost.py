@@ -28,9 +28,14 @@ from . import models as M
 from .security import current_user, audit
 from .hmac_keys import subkey
 from .perms import perm
+from .config_resolver import BASE
+from .feature_registry import META
 
 router = APIRouter()
 STAFF = perm("marketing")
+BASE["features"].setdefault("boostMany", False)      # 28 Dec (vibeloop9): several posts boosted at once with one budget, OFF
+META["boostMany"] = ("glow", "vibeloop9", "normal", [])
+MANY = "boost_many"      # KV: one receipt per group {ids, targets, budget, each, by, at, advertiser}
 DAY = 86_400_000
 DEFAULTS = {"enabled": False, "maxMultiplier": 1.5, "maxPerPage": 2, "cpm": 10000, "minBudget": 10000, "maxDays": 14, "maxAwardImpressions": 5000}
 
@@ -308,27 +313,79 @@ def quote(budget: int = Query(ge=100, le=100_000_000), u: M.User = Depends(curre
 
 @router.post("/boosts")
 def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = settings(db)
+    s = settings(db); a = _may_pay(db, u, s, b.budget, b.days, each=b.budget)
+    _target(db, b.targetKind, b.targetId, u.id)
+    if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
+    from .money_settled import may_begin; may_begin(db, u.id)
+    from .enterprise_budgets import alone; alone(db, u, a.id, b.budget, f"boost:{b.targetId}:{M.now_ms()}"[:40])
+    x = _row(s, u, a, b.targetKind, b.targetId, b.budget, b.days, b.multiplier)
+    db.add(x); audit(db, u.handle, "boost.buy", f"{x.id} {b.targetKind}:{b.targetId} ₹{b.budget / 100:g}"); db.commit()
+    return boost_json(db, x)
+
+def _may_pay(db: Session, u: M.User, s: dict, budget: int, days: int, each: int):
+    """The money guards of every paid boost, one or many: the switch, an adult, the amounts, the owner's verified business and its wallet. Returns the advertiser."""
     from .first_release import no_ads
     if no_ads() or not s["enabled"]: raise HTTPException(403, "Spark Boost is turned off")
     from .adult import need_adult; need_adult(u, "Boosts are for adults")
-    if b.budget < s["minBudget"]: raise HTTPException(400, f"Minimum boost is ₹{s['minBudget'] / 100:g}")
-    if b.days > s["maxDays"]: raise HTTPException(400, f"Boosts run at most {s['maxDays']} days")
-    _target(db, b.targetKind, b.targetId, u.id)
+    if each < s["minBudget"]: raise HTTPException(400, f"Minimum boost is ₹{s['minBudget'] / 100:g}" + (" for each post" if each != budget else ""))
+    if days > s["maxDays"]: raise HTTPException(400, f"Boosts run at most {s['maxDays']} days")
     from .routes_advertisers import my_adv, wallet
     a = my_adv(db, u)  # boosts are paid from your LoopVib Business ad wallet
     # /boosts isn't under /business, so nobody asks a role here. A boost is for one's own post: from the wallet of a business only its owner's, no member's, whatever the role.
     if a.owner_id != u.id: raise HTTPException(403, "Only the owner of the business can start a boost from its wallet")
     if a.status != "verified": raise HTTPException(403, "Your business account needs verification first")
-    if wallet(db, a.id) < b.budget: raise HTTPException(402, f"Add at least ₹{b.budget / 100:g} to your ad wallet first")
-    if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
-    from .money_settled import may_begin; may_begin(db, u.id)
-    from .enterprise_budgets import alone; alone(db, u, a.id, b.budget, f"boost:{b.targetId}:{M.now_ms()}"[:40])
+    if wallet(db, a.id) < budget: raise HTTPException(402, f"Add at least ₹{budget / 100:g} to your ad wallet first")
+    return a
+
+def _row(s: dict, u: M.User, a, kind: str, tid: str, budget: int, days: int, multiplier: float) -> SparkBoost:
     now = M.now_ms()
-    x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=u.id, kind="paid", advertiser_id=a.id, budget=b.budget,
-                   multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), by=u.handle, starts_at=now, ends_at=now + b.days * DAY)
-    db.add(x); audit(db, u.handle, "boost.buy", f"{x.id} {b.targetKind}:{b.targetId} ₹{b.budget / 100:g}"); db.commit()
-    return boost_json(db, x)
+    return SparkBoost(target_kind=kind, target_id=tid, author_id=u.id, kind="paid", advertiser_id=a.id, budget=budget,
+                      multiplier_bps=round(min(multiplier, float(s["maxMultiplier"])) * 10000), by=u.handle, starts_at=now, ends_at=now + days * DAY)
+
+class BoostManyIn(BaseModel):
+    targetKind: Literal["post", "blink"]; targetIds: list[str] = Field(min_length=2, max_length=20)
+    budget: int = Field(ge=100, le=100_000_000); days: int = Field(default=3, ge=1, le=30)
+    multiplier: float = Field(default=1.25, ge=1.05, le=3.0)
+
+def _many_on(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    if feature(db, u, "boostMany") is not True: raise HTTPException(404, "Not found")
+
+def many_json(db: Session, r: M.KV) -> dict:
+    v = r.value or {}; rows = [x for x in db.scalars(select(SparkBoost).where(SparkBoost.id.in_(v.get("ids") or []))).all()]
+    return {"group": r.key, "budget": v.get("budget"), "each": v.get("each"), "at": v.get("at"), "by": v.get("by"), "spent": sum(x.spent for x in rows),
+            "active": sum(1 for x in rows if x.status == "active"), "boosts": [boost_json(db, x) for x in sorted(rows, key=lambda x: x.target_id)]}
+
+@router.post("/boosts/many")
+def buy_many(b: BoostManyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """One budget over several of one's own posts (features.boostMany, OFF): the same guards as one boost, split evenly, one receipt. All or nothing: one post that can't be boosted stops the whole purchase."""
+    _many_on(db, u); s = settings(db)
+    ids = list(dict.fromkeys(x[:40] for x in b.targetIds))
+    if len(ids) < 2: raise HTTPException(400, "Choose at least two different posts")
+    each = b.budget // len(ids); a = _may_pay(db, u, s, each * len(ids), b.days, each=each)
+    for tid in ids: _target(db, b.targetKind, tid, u.id)
+    if (done := db.scalars(select(SparkBoost.target_id).where(SparkBoost.target_id.in_(ids), SparkBoost.status == "active")).all()): raise HTTPException(409, f"Already boosted: {', '.join(sorted(done))}")
+    from .money_settled import may_begin; may_begin(db, u.id)
+    gid = M.nid("bmn")
+    from .enterprise_budgets import alone; alone(db, u, a.id, each * len(ids), f"boostmany:{gid}"[:40])
+    rows = [_row(s, u, a, b.targetKind, tid, each, b.days, b.multiplier) for tid in ids]
+    db.add_all(rows); db.flush()
+    db.add(M.KV(ns=MANY, key=gid, value={"ids": [x.id for x in rows], "targets": ids, "kind": b.targetKind, "budget": each * len(ids), "each": each, "by": u.id, "advertiser": a.id, "at": M.now_ms()}))
+    audit(db, u.handle, "boost.many", f"{gid} {len(ids)} {b.targetKind}s ₹{each * len(ids) / 100:g} (₹{each / 100:g} each)"); db.commit()
+    return many_json(db, db.get(M.KV, (MANY, gid)))
+
+@router.get("/boosts/many/{gid}")
+def one_many(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The receipt of a group: the buyer's own."""
+    _many_on(db, u); r = db.get(M.KV, (MANY, gid[:40]))
+    if not r or (r.value or {}).get("by") != u.id: raise HTTPException(404, "Not found")
+    return many_json(db, r)
+
+@router.get("/admin/boosts/many")
+def admin_many(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Staff: the groups bought together, newest first, each with its boosts."""
+    rows = db.scalars(select(M.KV).where(M.KV.ns == MANY).order_by(M.KV.key.desc()).limit(200)).all()
+    return {"items": sorted((many_json(db, r) for r in rows), key=lambda g: -(g["at"] or 0))}
 
 def _theirs(db: Session, x: SparkBoost | None, u: M.User, perm: str) -> SparkBoost:
     """One's own boost, or one paid by the business this person may act for (perm): whoever pays can see it and end it, also after the member who bought it has left."""
