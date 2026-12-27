@@ -31,7 +31,10 @@ def _q(status, provider, kind, q, frm, to, test, way=None, plan=None, standing=N
     if test is not None: s = s.where(M.Order.test_mode == test)
     if frm: s = s.where(M.Order.at >= frm)
     if to: s = s.where(M.Order.at < to)
-    if q: s = s.where(or_(M.Order.id == q, M.Order.provider_ref == q, M.Order.user_id == q, M.Order.creator_id == q))
+    if q:      # also the person by name or @ID, and a payment to our own UPI ID by the payer's bank number
+        q = q.strip(); h = q.lstrip("@").lower(); who = select(M.User.id).where(or_(func.lower(M.User.handle).in_([h, f"@{h}"]), func.lower(M.User.name) == q.lower()))
+        s = s.where(or_(M.Order.id == q, M.Order.provider_ref == q, M.Order.user_id == q, M.Order.creator_id == q, M.Order.user_id.in_(who),
+                        *([M.Order.id.in_(select(M.KV.key).where(M.KV.ns == "utr_check", M.KV.value["utr"].as_string() == q))] if re.fullmatch(r"\d{12}", q) else [])))
     return s
 
 def row(o: M.Order) -> dict:

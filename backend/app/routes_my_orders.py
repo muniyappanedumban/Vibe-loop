@@ -71,7 +71,8 @@ def order_json(o: M.Order, db: Session, full: bool = False, back: dict | None = 
     if o.provider == "upi_direct":      # paid to the company's UPI ID (pay_direct): the link while open, and whether a UTR was sent
         from .pay_accounts import of
         from .pay_direct import NS, intent
-        u = db.get(M.KV, (NS, o.id)); d["direct"] = {**(intent(db, o) if o.status == "created" and of(db, o.id) else {}),
+        u = db.get(M.KV, (NS, o.id)); d.update({"providerRef": o.provider_ref or ((u.value if u else None) or {}).get("utr")} if full and o.paid_at else {})      # the receipt's reference: the payer's own bank number
+        d["direct"] = {**(intent(db, o) if o.status == "created" and of(db, o.id) else {}),
                                                      "utr": ((u.value if u else None) or {}).get("state")}
     if o.provider == "parts" or o.kind == "part":      # pay_parts.py: the parts, what is paid and what is open
         from .pay_parts import main_of, view
@@ -162,6 +163,9 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
         d["tax"] = {"supplier": seller_for(db, snap.ref),      # R111: as when the sale was taxed
                     "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
                     "igst": snap.igst, "total": snap.gross, "number": no, **({"buyer": b} if (b := kept(db, snap.ref)) else {})}   # R82 series number, or None while numbering is off
+    if o.provider == "upi_direct":      # paid to our own UPI ID: no payment company confirmed it, our team did with the bank
+        from .transactions import told
+        x = told(db, o); d["direct"] = {"to": x["to"], "utr": x["utr"]}
     refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()
     notes = {t.ref: t for t in db.scalars(select(TaxSnapshot).where(TaxSnapshot.ref.in_([f"refund:{r.id}" for r in refunds] or [""])))}
     d["creditNotes"] = [{"number": number_for(db, f"refund:{r.id}"), "ref": f"RFND-{r.id.upper()}", "refundId": r.id, "amount": r.amount,

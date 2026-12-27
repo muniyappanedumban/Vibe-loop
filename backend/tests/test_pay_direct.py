@@ -126,6 +126,13 @@ def test_the_payer_and_finance_see_the_whole_payment(client, admin, riya, on, mo
     ok(client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "111122223334"})); assert keys() == ["started", "sent", "not_found", "sent", "checking"]
     ok(client.post(f"/admin/money/utr-checks/{oid}", headers=admin, json={"ok": True, "note": "in the bank now"}))
     d = see(); assert keys() == ["started", "sent", "not_found", "sent", "paid"] and d["utr"] == "111122223334" and d["steps"][-1]["at"] == d["at"]
+    find = lambda q: [o["id"] for o in ok(client.get("/admin/money/orders", params={"q": q}, headers=admin))["orders"]]      # noqa: E731
+    assert find("111122223334") == [oid] and oid in find(me["handle"]) and oid in find(me["name"].upper()) and find("000011112222") == []      # by bank number, @ID or name
+    assert ok(client.get(f"/me/orders/{oid}", headers=riya))["providerRef"] == "111122223334"
+    from app.invoice_pdf import bill_lines
+    from app.routes_my_orders import _doc
+    with SessionLocal() as db: doc = _doc(db, db.get(M.Order, oid), True); mine, others = (str(bill_lines(doc, {}, "x", s)["below"]) for s in (False, True))
+    assert "111122223334" in mine and "company@bank" in mine and "team with the bank" in others and "111122223334" not in others and "provider" not in mine + others
     assert client.get(f"/me/transactions/{oid}", headers=admin).status_code == 404 and "111122223334" not in str(ok(client.get(f"/me/transactions/{oid}", headers=riya))["shared"])
 
 def test_the_name_in_the_upi_link_is_the_seller_when_none_is_typed(client, admin, riya, on, monkeypatch):
