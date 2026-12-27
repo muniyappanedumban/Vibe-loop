@@ -18,7 +18,7 @@ type OwnIcon =
   | 'archive' | 'link' | 'globe' | 'eye' | 'cash' | 'copy' | 'trash' | 'wave' | 'fingerprint'
   | 'star' | 'flag' | 'bulb' | 'download' | 'undo' | 'redo' | 'chat' | 'calendar'
   | 'compass' | 'motion' | 'heart' | 'bookmark' | 'comment' | 'flame' | 'pin' | 'live' | 'users' | 'shop' | 'chart' | 'trophy' | 'smile' | 'book' | 'image' | 'music' | 'camera' | 'palette' | 'hash' | 'gift' | 'bolt' | 'more'
-  | 'indiaFlag' | 'adhiyaman' | 'hogenakkal' | 'people';   // 19 Dec taglines glyphs
+  | 'indiaFlag' | 'adhiyaman' | 'hogenakkal' | 'people' | 'autoplay';   // 19 Dec taglines glyphs
 
 const P: Record<OwnIcon, (c: string) => React.ReactNode> = {
   // 19 Dec taglines: the flag keeps its own colours (saffron, white, India green, navy wheel) whatever colour is asked
@@ -26,6 +26,7 @@ const P: Record<OwnIcon, (c: string) => React.ReactNode> = {
   adhiyaman: c => <><Path d="M6 9l2-4 2 3 2-4 2 4 2-3 2 4z" stroke={c} /><Path d="M7 11h10v3.5c0 3-2.4 5.2-5 6.5-2.6-1.3-5-3.5-5-6.5z" stroke={c} /><Path d="M12 12.5v6M10 15h4" stroke={c} /><Path d="M20 4v16M19 6l1-2 1 2" stroke={c} /></>,
   hogenakkal: c => <><Path d="M3 5h7M14 5h7M8 5c0 4 1 7 1 10M12 5c0 4 0 7 0 10M16 5c0 4-1 7-1 10" stroke={c} /><Path d="M5 18.5c2.2-2 11.8-2 14 0-2.2 2-11.8 2-14 0z" stroke={c} /><Path d="M3 21c2-1 4 1 6 0s4 1 6 0 4 1 6 0" stroke={c} /></>,
   people: c => <><Circle cx="8" cy="8" r="2.6" stroke={c} /><Circle cx="16" cy="8" r="2.6" stroke={c} /><Circle cx="12" cy="11" r="2.6" stroke={c} /><Path d="M3.5 19c.4-3 2.2-4.6 4.5-4.6M20.5 19c-.4-3-2.2-4.6-4.5-4.6M7 21c.5-3.4 2.4-5.2 5-5.2s4.5 1.8 5 5.2" stroke={c} /></>,
+  autoplay: c => <><Path d="M19.8 12a7.8 7.8 0 1 1-2.5-5.7M18 3v3.6h-3.6" stroke={c} /><Path d="M10.3 9v6l4.7-3z" stroke={c} /></>,
   home: c => <><Path d="M4.5 10.8 12 4.5l7.5 6.3v7.7a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z" stroke={c} /><Circle cx="12" cy="14.6" r="2.4" stroke={c} /></>,   // round D: a house with the LoopVib sun
   loops: c => <><Circle cx="9" cy="12" r="5" stroke={c} /><Circle cx="15" cy="12" r="5" stroke={c} /></>,
   plus: c => <Path d="M12 5v14M5 12h14" stroke={c} />,

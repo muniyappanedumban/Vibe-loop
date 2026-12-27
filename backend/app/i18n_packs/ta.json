@@ -7320,6 +7320,11 @@
   "app.screens.RajiMind.fault_go": "பிழையைக் கண்டுபிடி",
   "app.screens.RajiMind.status": "நிலைப் பக்கம்",
   "app.screens.RajiMind.team": "எங்கள் குழுவிடம் சொல்லுங்கள்",
-  "app.screens.RajiMind.again": "மீண்டும் தொடங்கு"
+  "app.screens.RajiMind.again": "மீண்டும் தொடங்கு",
+  "app.chat.screens.Parity.photo_not_shown": "இந்தப் படத்தைக் காட்ட முடியவில்லை. மீண்டும் எடுக்க என்பதைத் தட்டுங்கள்.",
+  "app.components.LookPicker.cinema": "சினிமா",
+  "app.components.LookPicker.modern": "நவீனம்",
+  "app.components.LookPicker.studio": "ஸ்டுடியோ",
+  "app.screens.Social.open_profile": "{name} பக்கத்தைத் திற"
  }
 }

@@ -1,13 +1,18 @@
 // The filter list of 26 Dec (features.trueFilters, OFF): real colour, one list, and every retired key still has a look.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { LOOK_CATS, OLD, ROWS } from '../src/lib/newLooks.data.ts';
-import { LOOKS, cssFilter, edges, forKind, grainOf, isNewKey, letGo, matrix, newLook, nowKey, shade, svgMatrix, swiped, tint, washesOf } from '../src/lib/newLooks.ts';
+import { GONE, LOOK_CATS, OFF, OLD, ROWS } from '../src/lib/newLooks.data.ts';
+import { LOOKS, OFFERED, startsOff, cssFilter, edges, forKind, grainOf, isNewKey, letGo, matrix, newLook, nowKey, shade, svgMatrix, swiped, tint, washesOf } from '../src/lib/newLooks.ts';
 import { PHOTO, VIDEO } from '../src/lib/filterCatalog.ts';
 const read = (p: string) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const by = (id: string) => LOOKS.find(l => l.id === id)!;
 test('the phone and the server hold the same list', () => {
   const j = JSON.parse(read('../../backend/app/data/new_looks.json'));
-  assert.deepEqual(j.cats, [...LOOK_CATS]); assert.deepEqual(j.rows, ROWS); assert.deepEqual(j.old, OLD);
+  assert.deepEqual(j.cats, [...LOOK_CATS]); assert.deepEqual(j.rows, ROWS); assert.deepEqual(j.old, OLD); assert.deepEqual([j.gone, j.off], [GONE, OFF]);
+});
+test('the frames are in no picker, the studio and cinema looks are, and an old post keeps its frame', () => {
+  assert.ok(OFFERED.every(l => l.cat !== 'Frames' && !l.frame)); assert.equal(OFFERED.length, LOOKS.length - 11); assert.ok(startsOff('Frames') && startsOff('Bent worlds') && !startsOff('Studio'));
+  for (const c of ['Studio', 'Cinema']) assert.equal(OFFERED.filter(l => l.cat === c).length, 8); assert.equal(newLook('lkgarland', true)!.frame, 'festival');
+  assert.match(read('../src/components/LookPicker.tsx'), /OFFERED\.map/);
 });
 test('names, keys and categories are sound', () => {
   assert.equal(new Set(LOOKS.map(l => l.id)).size, LOOKS.length); assert.equal(new Set(LOOKS.map(l => l.name)).size, LOOKS.length);

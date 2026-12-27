@@ -33,7 +33,7 @@ export function RajiSide({ navRef }: { navRef: any }) {
 
 /** RAJI from every module on a phone (owner 22 Dec): ONE slim tab at the side of all pages, opening Ask RAJI, the 24/7 assistant or Talk.
  *  Needs rajiEverywhere + raji01 + rji (admin, per person through rollouts) and the person's own AI switch. Hidden on RAJI's own pages and sign-in. */
-const NO_DOT = new Set(['Onboarding', 'SignIn', 'AccountRecovery', 'RajiAsk', 'RjiAi', 'RajiTalk']);
+const NO_DOT = new Set(['Onboarding', 'SignIn', 'AccountRecovery', 'RajiAsk', 'RjiAi', 'RajiTalk', 'LiveCamera', 'StatusCompose', 'StatusView']);
 export function RajiDot({ navRef }: { navRef: any }) {
   const covered = useCovers(x => x.n > 0); const desk = useDesk(); const e = useSwitch('rajiEverywhere'), a = useSwitch('raji01'), b = useSwitch('rji'); const on = e && a && b; const talk = useSwitch('rajiTalk');
   const own = useStore(s => s.settings.aiEnabled); const [route, setRoute] = useState(''); const [menu, setMenu] = useState(false); const beside = useBubbleUp(x => x.up), foot = useRoomFoot(x => x.foot), up = dotBottom(route, foot, beside, useWindowDimensions().height);

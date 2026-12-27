@@ -13,9 +13,9 @@ import { PartEnd } from '../PartEnd';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { useLexTitle } from '../../lib/lexicon';
-import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CRow, CScreen, CTop, ct, when } from '../ui';
-import { moodPeople } from '../inbox';
-import { chat, CUser, Status, useChat } from '../useChat';
+import { CBtn, CCard, CHeader, CIconBtn, CRow, CScreen, CTop, ct, when } from '../ui';
+import { moodPeople } from '../inbox'; import { MoodPeople, MyMoodRow } from '../MoodPeople';
+import { chat, Status, useChat } from '../useChat';
 
 const K = 'app.chat.screens.UpdatesSimple.';
 type Chan = { id: string; name: string; subscribers: number; lastPostAt: number | null; muted: boolean };
@@ -28,9 +28,8 @@ export default function UpdatesSimple({ navigation }: any) {
     return call<{ owned: Chan[]; subscribed: Chan[] }>('GET', '/channels/mine').then(r => { setChans([...r.owned, ...r.subscribed.filter(x => !r.owned.some(o => o.id === x.id))].sort((a, b) => (b.lastPostAt ?? 0) - (a.lastPostAt ?? 0))); setErr(false); }).catch(() => setErr(true));
   }, [chansOn]);
   useEffect(() => { load(); return navigation.addListener?.('focus', () => { load(); chat.loadStatuses().catch(() => {}); }); }, [navigation, load]);
-  const { mine, others } = moodPeople(list, me?.id); const sending = chat.pendingStatuses();
+  const { mine, others } = moodPeople(list, me?.id);
   const add = () => navigation.navigate('StatusCompose'); const view = (s: Status) => navigation.navigate('StatusView', { id: s.id });
-  const stuck = sending.find(s => s.failed);
   const title = useLexTitle($t(K + 'updates', 'Updates'));   // the same word as the tab (plain names list)
   const tools = <View style={{ flexDirection: 'row', gap: S.sm }}>
         <CIconBtn size={44} name="gear" label={$t(K + 'who_sees', 'Who can see my Moods')} onPress={() => navigation.navigate('MoodSettings')} />
@@ -39,18 +38,9 @@ export default function UpdatesSimple({ navigation }: any) {
     <CScreen onRefresh={() => Promise.all([chat.loadStatuses(), load()])}>
       {navigation.getState?.()?.type === 'tab' ? <CTop title={title} right={tools} /> : <CHeader title={title} right={tools} />}
       <OfflineNote what="Moods" />
-      <CCard style={{ marginBottom: S.lg }}>
-        <Pressable onPress={mine.length ? () => view(mine[0]) : add} accessibilityRole="button" accessibilityLabel={mine.length ? $t(K + 'see_mine', 'See my Mood') : $t(K + 'add', 'Add a Mood')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 64 }}>
-          <Face name={me?.name ?? ''} h={me?.hue ?? 180} ring={mine.length > 0} />
-          <View style={{ flex: 1 }}><Text style={ct.h3}>{$t(K + 'my_mood', 'My Mood')}</Text>
-            <Text style={[ct.small, stuck && { color: CC.coral }]}>{stuck ? stuck.failed : sending.length ? $t(K + 'sending', 'Sending…') : mine.length ? when(mine[0].at) : $t(K + 'tap_add', 'Tap to share a photo, video or words')}</Text></View>
-          <CIconBtn size={44} name="plus" label={$t(K + 'add', 'Add a Mood')} onPress={add} />
-        </Pressable>
-        {others.map(s => { const by = s.by as CUser; return (
-          <Pressable key={s.id} onPress={() => view(s)} accessibilityRole="button" accessibilityLabel={`${by.name}, ${when(s.at)}`} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 64, borderTopWidth: 1, borderTopColor: CC.line }}>
-            <Face name={by.name} h={by.hue} ring />
-            <View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{by.name}</Text><Text style={ct.small}>{when(s.at)}</Text></View>
-          </Pressable>); })}
+      <CCard style={{ marginBottom: S.lg, paddingVertical: vsp(6) }}>
+        <MyMoodRow name={me?.name ?? ''} hue={me?.hue ?? 180} mine={mine} onOpen={view} onAdd={add} />
+        <MoodPeople list={list} me={me?.id} onOpen={view} />
         {!others.length ? <PartEnd part="statuses" none={<Text style={[ct.small, { paddingVertical: S.md }]}>{$t(K + 'none', 'When your contacts share a Mood, it shows here for a day.')}</Text>} /> : null}
       </CCard>
       {list.length ? <HushSponsoredRow place="hush_moods" /> : null}
@@ -63,7 +53,4 @@ export default function UpdatesSimple({ navigation }: any) {
         </CCard></> : null}
     </CScreen>
   );
-}
-function Face({ name, h, ring }: { name: string; h: number; ring?: boolean }) {
-  return <View style={{ padding: vsp(2), borderRadius: 999, borderWidth: 2, borderColor: ring ? CC.teal : 'transparent' }}><CAvatar name={name} h={h} size={46} /></View>;
 }

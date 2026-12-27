@@ -12,7 +12,7 @@ import { HEART_MOJI } from '../bubblemoji';
 import { inkOn } from '../../lib/contrast';
 import { useSkyline } from '../../theme/skylineHooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useConfig, useFeature, useSwitch } from '../../lib/config';
@@ -138,7 +138,7 @@ function StatusViewInner({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', gap: 4 }} accessible accessibilityLabel={`${at + 1} / ${same.length}`}>{same.map((x, i) => <View key={x.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: CC.line, overflow: 'hidden' }}>
           {i > at ? null : i < at ? <View style={{ height: 3, backgroundColor: CC.ink }} /> : <StoryLine id={`${id}:${fromStart}`} runs={plays} part={() => 0.1 / 6} onEnd={() => go(1)} full={ran || kind === 'video' || kind === 'audio'} style={{ height: 3, backgroundColor: CC.ink }} />}</View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <CIconBtn size={44} name="back" label={$t("app.chat.screens.Mood.back", "Back")} onPress={back} /><CAvatar name={by.name} h={by.hue ?? 190} uri={by.avatar} size={44} />
+          <CIconBtn size={44} name="back" label={$t("app.chat.screens.Mood.back", "Back")} onPress={back} /><CAvatar name={by.name} h={by.hue ?? 190} uri={by.avatar} size={38} />
           <View style={{ flex: 1 }}><Text style={[ct.h3, { color: CC.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} accessibilityRole="header">{by.name}</Text><Text style={[ct.small, { color: CC.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sub}</Text></View>
           {mine ? <CIconBtn size={44} name="gear" label={$t("app.chat.screens.Mood.mood_settings", "Mood settings")} onPress={() => navigation.navigate('MoodSettings')} /> : <CIconBtn size={44} name="more" label={$t("app.chat.screens.Mood.more", "More")} onPress={() => setSheet('more')} />}
         </View>
@@ -147,7 +147,7 @@ function StatusViewInner({ navigation, route }: any) {
             : <Pressable onPress={e => press(e.nativeEvent.locationX, w.current)} onLongPress={() => setHeld(true)} onPressOut={() => setHeld(false)} delayLongPress={200} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
                 accessibilityRole="imagebutton" accessibilityLabel={kind === 'image' ? $t("app.chat.screens.Mood.photo_mood", "Photo Mood") : v.text || $t("app.chat.screens.Mood.mood", "Mood")} accessibilityHint={$t("app.chat.screens.Mood.hold_to_pause", "Hold to pause")}
                 accessibilityActions={[{ name: 'increment', label: $t("app.chat.screens.Mood.next_mood", "Next Mood") }, { name: 'decrement', label: $t("app.chat.screens.Mood.previous_mood", "Previous Mood") }]} onAccessibilityAction={e => go(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
-                {kind === 'image' ? (bad ? null : <><LookPic lens={v.media!.lens} key={tries} source={{ uri: absUrl(v.media!.url) }} onLoad={() => setReady(true)} onError={() => setBad(true)} resizeMode="contain" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />{v.media!.lens && ready ? <LensOverlay lens={v.media!.lens} live={false} /> : null}</>)
+                {kind === 'image' ? (bad ? null : <>{/* no black bars beside a tall photo: the same photo, soft, fills the room behind it */}<Image source={{ uri: absUrl(v.media!.url) }} blurRadius={28} resizeMode="cover" accessible={false} style={[StyleSheet.absoluteFill, { opacity: 0.75 }]} /><LookPic lens={v.media!.lens} key={tries} source={{ uri: absUrl(v.media!.url) }} onLoad={() => setReady(true)} onError={() => setBad(true)} resizeMode="contain" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />{v.media!.lens && ready ? <LensOverlay lens={v.media!.lens} live={false} /> : null}</>)
                   : kind === 'audio' ? <View style={{ width: '88%', padding: vsp(20), borderRadius: R.lg, backgroundColor: 'rgba(255,255,255,.12)' }}><VoicePlayer uri={absUrl(v.media!.url)} me durationSec={v.media!.durationSec ?? undefined} /></View>
                   : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={170} /> : <Text style={{ color: inkOn(v.bg ?? CC.teal), fontWeight: '700', fontSize: vfs(28), textAlign: 'center', padding: vsp(24) }}>{v.text}</Text>}
               </Pressable>}
@@ -161,11 +161,11 @@ function StatusViewInner({ navigation, route }: any) {
         {kind === 'video' && same.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}><CBtn small kind="ghost" disabled={at <= 0} title={$t("app.chat.screens.Mood.previous", "Previous")} onPress={() => go(-1)} /><CBtn small kind="ghost" disabled={at >= same.length - 1} title={$t("app.chat.screens.Mood.next", "Next")} onPress={() => go(1)} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
           {mine ? <Pressable onPress={() => { loadViews(); setSheet('views'); }} accessibilityRole="button" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, flexShrink: 1 }}><ChatIcon name="eye" size={20} color={CC.ink} fill="transparent" /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: vfs(15), flexShrink: 1 }}>{seen}</Text></Pressable> : <View />}
-          <Text style={[ct.small, { color: CC.inkSoft }]}>{ends}</Text></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Text style={[ct.small, { color: CC.inkSoft }]}>{ends}</Text>{mine ? <CIconBtn size={44} name="trash" label={$t("app.chat.screens.Mood.delete_mood", "Delete Mood")} onPress={() => setSheet('delete')} /> : null}</View></View>
         {mine && repliesOn ? <MoodReplies v={v} navigation={navigation} names={audienceName} show={show} onChange={s => setGot(s)} /> : null}
-        {mine ? <RedBtn icon="trash" title={$t("app.chat.screens.Mood.delete_mood", "Delete Mood")} disabled={deleting} onPress={() => setSheet('delete')} /> : <>
+        {mine ? null : <>
           {v.canReact !== false ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Mood.react", "React")} ${m}`} accessibilityState={{ selected: reacted === m }} onPress={() => react(m)}
-            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: reacted === m ? CC.tealSoft : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
+            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: reacted === m ? CC.tealSoft : 'transparent' }}><BubbleMoji id={m} size={28} /></Pressable>)}</View> : null}
           {v.canReply !== false ? <Mo motionKey="glow.r72_blinks_stories_reply_to_blink_sent" trigger={replied}><FieldRow><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></FieldRow></Mo> : null}</>}
       </ScrollView></KeyboardAvoidingView>
 

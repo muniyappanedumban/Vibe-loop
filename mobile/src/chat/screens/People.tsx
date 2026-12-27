@@ -46,7 +46,7 @@ import { useOutbox } from '../../lib/outbox';
 import { profileLink } from '../../lib/links';
 import { OfflineNote } from '../OfflineNote';
 import { SnapCamera } from '../../components/SnapCamera'; import { SnapReview, type SnapTool } from '../../components/SnapReview'; import { moodModes, snapOn, type SnapMode } from '../../lib/snapFirst';
-import { LookPicker, SwipeLooks } from '../../components/LookPicker'; import { LensOverlay } from '../../components/Lens'; import { LookPic } from '../../components/TrueLook'; import { VideoClip } from '../../components/VideoClip';
+import { LookPicker, SwipeLooks } from '../../components/LookPicker'; import { putArt } from '../../lib/artTray'; import { LensOverlay } from '../../components/Lens'; import { LookPic } from '../../components/TrueLook'; import { VideoClip } from '../../components/VideoClip';
 import { Icon, type IconName } from '../../components/Icon'; import { pickMany } from '../../lib/media';
 import { PickedMedia, MoodThumb, MoodVideo, absUrl } from '../media';
 import { MediaTray } from '../../components/MediaTray';
@@ -63,7 +63,7 @@ import { isSimple, useSimple } from '../../lib/simple';
 import { audienceName, loadMoodRules, MoodRules } from './Mood';
 import { HoodBadges, HoodEventsRow } from './HoodEvents';
 import { Mo } from '../../lib/motionKit';
-import { VibeMeterCard } from '../../components/OwnScores';
+import { MoodPeople, MyMoodRow } from '../MoodPeople'; import { VibeMeterCard } from '../../components/OwnScores';
 import { TalkCardButton } from '../../components/VoiceBits';
 import { FriendCodeCard } from '../FriendCode';
 import { FriendRows } from '../../components/engines/FriendRows';
@@ -162,21 +162,17 @@ function VibesFull({ navigation }: any) {
   const st = useChatParts('statuses'); const known = usePart('statuses'); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
   const moRing = useMotion('hush.moods_ring');
   if (!online()) return <SignInNeeded navigation={navigation} />;
-  const mine = st.statuses.filter(x => typeof x.by === 'string' || (x.by as any).id === sess.activeId); const others = st.statuses.filter(x => !mine.includes(x));
+  const mine = st.statuses.filter(x => typeof x.by === 'string' || (x.by as any).id === sess.activeId); const others = st.statuses.filter(x => !mine.includes(x)); const me = sess.accounts.find(a => a.id === sess.activeId); const open = (v: Status) => navigation.navigate('StatusView', { id: v.id });
   return (
     <CScreen>
       <CTop title={tr('nav.Vibes', 'Moods')} right={<CIconBtn name="gear" label={$t("app.chat.screens.Mood.mood_settings", "Mood settings")} onPress={() => navigation.navigate('MoodSettings')} />} />
       <OfflineNote what="Moods" />
       <VibeMeterCard />
-      <CCard onPress={() => navigation.navigate('StatusCompose')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: 14 }}>
-        <LinearGradient colors={AQUA as any} style={{ width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" color="#fff" /></LinearGradient>
-        <View style={{ flex: 1 }}><Text style={ct.h3}>{mine.length ? `Your Moods · ${mine.length} active` : 'Share a Mood'}</Text><Text style={ct.small}>{mediaOn ? 'Photo, video, text or mood' : 'Text or mood'} · disappears after {statusH} {$t("app.chat.screens.People.hours", "hours")}</Text></View>
+      <CCard style={{ marginBottom: 14, paddingVertical: vsp(6) }}>
+        <MyMoodRow name={me?.name ?? ''} hue={me?.hue ?? 180} mine={mine} onOpen={open} onAdd={() => navigation.navigate('StatusCompose')} />
+        <Fx on={moRing} kind="rise" changesOnly trigger={others.length}><MoodPeople list={others} me={sess.activeId} onOpen={open} /></Fx>
+        {pend.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: S.sm }}>{pend.map(v => <StatusTile key={v.id} v={v} />)}</View> : null}
       </CCard>
-      <Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.recent", "RECENT ·")} {known.got || others.length ? others.length : '–'}</Text>
-      <Fx on={moRing} kind="rise" changesOnly trigger={others.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {pend.map(v => <StatusTile key={v.id} v={v} />)}
-        {[...mine, ...others].map(v => <StatusTile key={v.id} v={v} onPress={() => navigation.navigate('StatusView', { id: v.id })} />)}
-      </View></Fx>
       {st.statuses.length ? <HushSponsoredRow place="hush_moods" /> : null}
       {!st.statuses.length ? <PartEnd part="statuses" none={<Text style={ct.small}>{netOn ? 'No Moods from your friends right now.' : 'Moods from your friends load when you’re back online.'}</Text>} /> : null}
     </CScreen>
@@ -234,7 +230,7 @@ export function StatusCompose({ navigation }: any) {
     return <View style={{ flex: 1 }}><SnapReview key={file?.uri ?? kind} pic={file ? { w: file.width, h: file.height } : undefined} stage={stage} tools={tools} text={text} onText={setText} max={words ? 200 : 300} hint={words ? $t("app.chat.screens.People.type_something", "Type something") : $t("app.chat.screens.People.add_a_caption_optional", "Add a caption (optional)")}
       who={who} whoAt={aud} onWho={setAud} whoElse={aud === 'selected' ? `${audienceName('selected')}${pickedIds.length ? ` (${pickedIds.length})` : ''}` : aud === 'ghost' ? $t("app.chat.screens.People.ghost", "Only while we’re both online") : hideIds.length ? $t('app.chat.screens.People.snap_hidden', 'Hidden from {n}').replace('{n}', String(hideIds.length)) : null}
       busy={busy} progress={null} share={$t("app.chat.screens.People.share", "Share")} onShare={share} onDrop={leave} onMore={() => { setAll(true); setMore(true); }} more={tray.items.length > 1 ? $t('app.chat.screens.People.snap_many', '{n} photos and videos').replace('{n}', String(tray.items.length)) : null}
-      panel={looks && pic ? <LookPicker dark uri={vid ? null : file!.uri} kind={vid ? 'video' : 'photo'} value={lens} onPick={(k, a) => { setLens(k); setPower(a ?? 1); }} strength={power} onStrength={setPower} /> : moods && words ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingHorizontal: S.md }}>{BUBBLEMOJI.slice(0, 40).map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={x.name} accessibilityState={{ selected: moji === x.id }} onPress={() => setMoji(x.id)} style={{ width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: moji === x.id ? 'rgba(255,255,255,.3)' : 'transparent' }}><BubbleMoji id={x.id} size={40} /></Pressable>)}</ScrollView> : null} />{toast}</View>; }
+      panel={looks && pic ? <LookPicker dark uri={vid ? null : file!.uri} kind={vid ? 'video' : 'photo'} value={lens} onPick={(k, a) => { setLens(k); setPower(a ?? 1); }} art={vid || busy ? null : { uri: file!.uri, w: file!.width, h: file!.height, onMade: f => putArt(tray, tray.items[0].id, f, m => show(m, true)) }} strength={power} onStrength={setPower} /> : moods && words ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingHorizontal: S.md }}>{BUBBLEMOJI.slice(0, 40).map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={x.name} accessibilityState={{ selected: moji === x.id }} onPress={() => setMoji(x.id)} style={{ width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: moji === x.id ? 'rgba(255,255,255,.3)' : 'transparent' }}><BubbleMoji id={x.id} size={40} /></Pressable>)}</ScrollView> : null} />{toast}</View>; }
   return (
     <View style={{ flex: 1 }}><CScreen>
       {snap ? <CBtn small kind="ghost" icon="back" title={$t('app.chat.screens.People.snap_back', 'Back to the full screen')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} onPress={() => setAll(false)} /> : null}

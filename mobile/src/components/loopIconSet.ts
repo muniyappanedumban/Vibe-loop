@@ -27,4 +27,4 @@ export const LOOP_FOR: Record<string, string> = {
 };
 
 /** Drawn with their own art even in the clean look: the flag's colours and the two Dharmapuri marks. */
-export const LOOP_OWN = new Set(['indiaFlag', 'adhiyaman', 'hogenakkal']);
+export const LOOP_OWN = new Set(['indiaFlag', 'adhiyaman', 'hogenakkal', 'autoplay']);
