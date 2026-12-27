@@ -29914,5 +29914,17 @@
   "app.shop.packets.close": "Close",
   "app.shop.Ring.call": "Somebody is calling you",
   "app.shop.DriverTown.no_duty": "You can't go on duty yet, because places aren't open on LoopVib. Only planned lifts can come.",
-  "app.screens.Social.reaction_not_sent": "Your reaction wasn't sent. Try again."
+  "app.screens.Social.reaction_not_sent": "Your reaction wasn't sent. Try again.",
+  "app.directPay.copy_id": "Copy the UPI ID",
+  "app.pay.copied": "Copied",
+  "app.pay.not_copied": "It could not be copied.",
+  "app.screens.Payments.all_details": "All details of this payment",
+  "app.screens.Payments.all_details_sub": "Who it went to, its numbers and every step",
+  "app.pay.tap_copy": "Tap to copy",
+  "app.pay.paid_to": "Paid to",
+  "app.pay.their_upi": "UPI ID",
+  "app.pay.account": "Your account",
+  "app.pay.utr": "Bank number (UTR)",
+  "app.pay.payment_no": "Payment number",
+  "app.pay.what_happened": "What happened"
 }
