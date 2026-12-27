@@ -2,6 +2,7 @@
 // StoreMore (buyer, store page) · StoreOwnerMore (store dashboard) · ShopMeMore (My wishes) · LiftMeMore (Go) · LiftOrderMore (a lift) · LiftQueue (driver trips)
 // HelperMore (a helper's page) · HelperOwnMore (the helper's own page) · BookingMore (one visit)
 import { plainState } from '../lib/plainState';
+import { DayField } from '../components/DayField';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/UI';
@@ -10,6 +11,7 @@ import { rupeeText } from '../lib/applyFee';
 import { t as $t, useSwitch } from '../lib/config';
 import { clockTime, dateTime } from '../lib/locale';
 import { pickMedia, uploadPicked } from '../lib/media';
+import { parseWhen, showIsoDate } from '../lib/whenField';
 import { S, T } from '../theme/tokens';
 import { shop } from './api';
 import { failed, wrap } from './storeKit';
@@ -82,7 +84,7 @@ export function StoreMore({ id, show, products }: { id: string; show: Show; prod
       {m ? <>{m.items.map((x, i) => <Row key={i} icon={x.productId ? 'check' : 'close'} title={x.line} sub={x.name ? `${x.qty} × ${x.name}${x.price ? `, ${rupeeText(x.price)}` : ''}` : $t(K + 'not_found', 'Not found here')} />)}<Raji t={m.raji} />
         <Btn small style={gap} title={$t(K + 'add_found', 'Add what was found to my cart')} disabled={busy || !m.items.some(x => x.productId)} onPress={() => run(async () => { for (const x of m.items) if (x.productId) await shop.line(x.productId, null, x.qty); }, $t(K + 'in_cart', 'Put in your cart'))} /></> : null}</Card> : null}
     {on.tryOn && products.length ? <Card style={gap}><Head t={$t(K + 'try', 'Try at home')} /><View style={[wrap, gap]}>{products.slice(0, 30).map(p => <Chip key={p.id} label={p.name} active={pick.includes(p.id)} onPress={() => setPick(pick.includes(p.id) ? pick.filter(x => x !== p.id) : [...pick, p.id].slice(0, 6))} />)}</View>
-      <View style={[wrap, gap, { alignItems: 'center' }]}><Field label={$t(K + 'day', 'Day (YYYY-MM-DD)')} value={day} maxLength={10} onChangeText={setDay} />{['morning', 'afternoon', 'evening'].map(s => <Chip key={s} label={$t(K + s, s)} active={slot === s} onPress={() => setSlot(s)} />)}</View>
+      <View style={[wrap, gap, { alignItems: 'center' }]}><DayField label={$t(K + 'day_in', 'Day (DD-MM-YYYY)')} value={day} onDay={setDay} />{['morning', 'afternoon', 'evening'].map(s => <Chip key={s} label={$t(K + s, s)} active={slot === s} onPress={() => setSlot(s)} />)}</View>
       <Btn small style={gap} title={$t(K + 'try_ask', 'Ask the store')} disabled={busy || !pick.length || !/^\d{4}-\d{2}-\d{2}$/.test(day)} onPress={() => run(async () => { await call('POST', `${u}/try`, { productIds: pick, day, slot }); setPick([]); }, $t(K + 'asked', 'Asked. The store answers in your alerts.'))} /></Card> : null}
   </Section>;
 }
@@ -108,13 +110,13 @@ export function StoreOwnerMore({ id, show }: { id: string; show: Show }) {
       <Text style={[T.small, gap]}>{$t(K + 'notes_only', 'The store’s notes. Nothing is paid here.')}</Text></Card> : null}
     {on.story ? <Card style={gap}><Head t={$t(K + 'story', 'Offer of the day (24 hours)')} /><Field label={$t(K + 'story_l', 'One line')} value={story} maxLength={140} onChangeText={setStory} /><Raji t={$t(K + 'story_hint', 'Short works best: what, how much off, until when.')} />
       <Btn small style={gap} title={$t(K + 'show', 'Show it')} disabled={busy || story.trim().length < 3} onPress={() => run(() => call('PUT', `${u}/story`, { text: story.trim() }), $t(K + 'saved', 'Saved'))} /></Card> : null}
-    {on.live ? <Card style={gap}><Head t={$t(K + 'live', 'Next live hour')} /><Field label={$t(K + 'live_title', 'What you show')} value={lt} maxLength={80} onChangeText={setLt} /><Field label={$t(K + 'live_when', 'When (YYYY-MM-DD HH:MM)')} value={lat} maxLength={16} onChangeText={setLat} />
-      <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || lt.trim().length < 3 || isNaN(Date.parse(lat.replace(' ', 'T') + ':00+05:30'))} onPress={() => run(() => call('PUT', `${u}/live-hour`, { title: lt.trim(), at: Date.parse(lat.replace(' ', 'T') + ':00+05:30'), minutes: 60 }), $t(K + 'saved', 'Saved'))} /></Card> : null}
+    {on.live ? <Card style={gap}><Head t={$t(K + 'live', 'Next live hour')} /><Field label={$t(K + 'live_title', 'What you show')} value={lt} maxLength={80} onChangeText={setLt} /><Field label={$t(K + 'live_at', 'When (DD-MM-YYYY HH:MM)')} value={lat} maxLength={16} onChangeText={setLat} />
+      <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || lt.trim().length < 3 || isNaN(parseWhen(lat, 18))} onPress={() => run(() => call('PUT', `${u}/live-hour`, { title: lt.trim(), at: parseWhen(lat, 18), minutes: 60 }), $t(K + 'saved', 'Saved'))} /></Card> : null}
     {on.maker ? <Card style={gap}><Head t={$t(K + 'maker', 'Handmade corner')} /><Field label={$t(K + 'craft', 'Your craft, e.g. pottery')} value={craft} maxLength={60} onChangeText={setCraft} />
       <View style={[wrap, gap]}><Btn small title={$t(K + 'maker_on', 'Show my store there')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/maker`, { on: true, craft }), $t(K + 'saved', 'Saved'))} /><Btn small kind="ghost" title={$t(K + 'maker_off', 'Take it off')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/maker`, { on: false, craft }), $t(K + 'saved', 'Saved'))} /></View></Card> : null}
     {on.points && pt.v ? <Card style={gap}><Head t={$t(K + 'points', 'Points for your buyers')} /><Text style={T.small}>{$t(K + 'points_how', 'Buyers get {n} points for each ₹100 that was delivered, kept for {d} days. They use them in your store.').replace('{n}', String(pt.v.per100)).replace('{d}', String(pt.v.days))}</Text>
       <Btn small style={gap} kind={pt.v.loyalty ? 'ghost' : undefined} title={pt.v.loyalty ? $t(K + 'points_off', 'Stop giving points') : $t(K + 'points_on', 'Give points')} disabled={busy} onPress={() => run(async () => { await call('PUT', `${u}/loyalty`, { on: !pt.v!.loyalty }); pt.load(); }, $t(K + 'saved', 'Saved'))} /></Card> : null}
-    {on.tryOn && tr.v?.items.length ? <Card style={gap}><Head t={$t(K + 'try_asks', 'Try at home asks')} />{tr.v.items.slice(0, 20).map(x => <Row key={x.id} icon="gift" title={`${x.day}, ${x.slot}`} sub={$t(K + 'n_products', '{n} products').replace('{n}', String(x.products.length))}
+    {on.tryOn && tr.v?.items.length ? <Card style={gap}><Head t={$t(K + 'try_asks', 'Try at home asks')} />{tr.v.items.slice(0, 20).map(x => <Row key={x.id} icon="gift" title={`${showIsoDate(x.day)}, ${x.slot}`} sub={$t(K + 'n_products', '{n} products').replace('{n}', String(x.products.length))}
       right={x.state === 'asked' ? <View style={wrap}><Chip label={$t(K + 'yes', 'Yes')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: true }); tr.load(); })} /><Chip label={$t(K + 'no', 'No')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: false }); tr.load(); })} /></View> : <Text style={T.small}>{plainState(x.state, $t)}</Text>} />)}</Card> : null}
   </Section>;
 }
@@ -241,7 +243,7 @@ export function HelperOwnMore({ id, show }: { id: string; show: Show }) {
   useEffect(() => { if (sk.v) setSkills(sk.v.items.map(s => s.name).join(', ')); }, [sk.v]);
   if (!on.leave && !on.skills && !on.menu) return null;
   return <View>
-    {on.leave ? <Card style={gap}><Head t={$t(K + 'ask_leave', 'Ask for a day off')} /><Field label={$t(K + 'day', 'Day (YYYY-MM-DD)')} value={day} maxLength={10} onChangeText={setDay} /><Field label={$t(K + 'why', 'Why (optional)')} value={why} maxLength={160} onChangeText={setWhy} />
+    {on.leave ? <Card style={gap}><Head t={$t(K + 'ask_leave', 'Ask for a day off')} /><DayField label={$t(K + 'day_in', 'Day (DD-MM-YYYY)')} value={day} onDay={setDay} /><Field label={$t(K + 'why', 'Why (optional)')} value={why} maxLength={160} onChangeText={setWhy} />
       <Btn small style={gap} title={$t(K + 'send', 'Send to my customers')} disabled={busy || !/^\d{4}-\d{2}-\d{2}$/.test(day)} onPress={() => run(() => call('POST', `${u}/leave`, { day, why }), $t(K + 'sent', 'Sent'))} /></Card> : null}
     {on.skills ? <Card style={gap}><Head t={$t(K + 'my_skills', 'My skills')} /><Field label={$t(K + 'skills_l', 'Comma between, e.g. South Indian cooking, deep clean')} value={skills} maxLength={400} onChangeText={setSkills} />
       <Text style={T.small}>{(sk.v?.items ?? []).filter(s => s.seen).map(s => s.name).join(', ') ? $t(K + 'seen', 'Seen by LoopVib: {s}').replace('{s}', sk.v!.items.filter(s => s.seen).map(s => s.name).join(', ')) : ''}</Text>
