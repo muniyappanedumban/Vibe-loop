@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Screen, Header, Btn, Field, Row, Segmented, LoadState, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -15,7 +16,7 @@ import { RateRing } from '../components/RateRing';
 
 const K = 'app.screens.BusinessMore.';
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any)[k] === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', "This isn't available right now.")} of={of} /></Screen>;
 function useLoad<X>(on: boolean, path: string) {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
   const load = useCallback(() => { if (!on) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e?.message ?? 'Not loaded')); }, [on, path]);
@@ -25,7 +26,7 @@ function useLoad<X>(on: boolean, path: string) {
 export function BusinessCustomers() {
   const on = useOn('bizCustomers'); const navigation = useNavigation<any>(); const [days, setDays] = useState<'7' | '30' | '90'>('30');
   const { d, err, load } = useLoad<{ count: number; waiting: number; items: Customer[]; note: string }>(on, `/org/customers?days=${days}`);
-  const title = $t(K + 'customers', 'Customers'); if (!on) return <Off title={title} />;
+  const title = $t(K + 'customers', 'Customers'); if (!on) return <Off title={title} of={['loopvibBusiness', 'bizCustomers']} />;
   return <Screen>
     <Header title={title} sub={d ? `${d.count} · ${d.waiting} ${$t(K + 'waiting', 'waiting for an answer')}` : undefined} />
     <Segmented options={[{ key: '7', label: $t(K + 'd7', '7 days') }, { key: '30', label: $t(K + 'd30', '30 days') }, { key: '90', label: $t(K + 'd90', '90 days') }]} value={days} onChange={setDays} style={{ marginBottom: S.sm }} />
@@ -38,7 +39,7 @@ export function BusinessCustomers() {
 
 export function BusinessNumbers() {
   const on = useOn('bizNumbers'); const [days, setDays] = useState<'7' | '28'>('7'); const { d, err, load } = useLoad<Numbers>(on, `/org/numbers?days=${days}`);
-  const title = $t(K + 'numbers', 'Numbers'); if (!on) return <Off title={title} />;
+  const title = $t(K + 'numbers', 'Numbers'); if (!on) return <Off title={title} of={['loopvibBusiness', 'bizNumbers']} />;
   const names: Record<keyof Totals, string> = { visit: $t(K + 'visit', 'Profile visits'), call: $t(K + 'call', 'Call taps'), directions: $t(K + 'directions', 'Directions taps'), message: $t(K + 'message', 'Message taps') };
   return <Screen>
     <Header title={title} sub={d ? `${d.followers} ${$t(K + 'followers', 'followers')}` : undefined} />
@@ -61,7 +62,7 @@ export function BusinessReviews() {
   const load = useCallback(() => { if (!on) return; setErr(null);
     call<{ orgId: string }>('GET', '/org/page').then(p => { setOrg(p.orgId); return call<Rev>('GET', `/companies/${p.orgId}/reviews`); }).then(setD).catch(e => setErr(e?.message ?? 'Not loaded')); }, [on]);
   useEffect(load, [load]);
-  const title = $t(K + 'reviews', 'Reviews'); if (!on) return <Off title={title} />;
+  const title = $t(K + 'reviews', 'Reviews'); if (!on) return <Off title={title} of={['loopvibBusiness', 'bizReviews']} />;
   const answer = (rid: string, words: string) => { if (busy) return; setBusy(true);
     call('PUT', `/org/reviews/${rid}/reply`, { text: words }).then(() => { setOpen(null); setText(''); load(); }).catch(e => show(e?.message ?? 'Not saved', 'err')).finally(() => setBusy(false)); };
   return <View style={{ flex: 1 }}><Screen>

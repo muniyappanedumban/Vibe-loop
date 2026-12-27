@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
 
@@ -26,7 +27,7 @@ export function BusinessStampCard() {
   const load = useCallback(() => { setErr(null); call<ShopCard>('GET', '/me/stamp-card').then(c => { take(c); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
   const title = $t(K + 'title', 'Stamp card');
-  if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "This isn't available right now.")} of={['loopvibBusiness', 'bizStampCard']} /></Screen>;
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t(K + 'failed', 'Not done. Try again.'), 'err'); } finally { setBusy(false); } };
   const n = Math.max(3, Math.min(20, parseInt(need, 10) || 8));
   const save = () => run(async () => { take({ ...(d as ShopCard), ...(await call<ShopCard>('PUT', '/me/stamp-card', { on: cardOn, need: n, reward: reward.trim() })) }); show($t(K + 'saved', 'Saved')); });
@@ -77,7 +78,7 @@ export function MyStamps() {
   const load = useCallback(() => { setErr(null); call<any>('GET', '/me/stamps').then(r => { setD(r); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
   const title = $t(K + 'all', 'My stamp cards');
-  if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "This isn't available right now.")} of={['loopvibBusiness', 'bizStampCard']} /></Screen>;
   return <Screen><Header title={title} />
     {!d ? <LoadState loading={!err} err={err ?? undefined} onRetry={load} /> : d.items.length ? d.items.map(x => <Card key={x.shop.id} style={{ marginBottom: S.md }}>
       <Row icon="spark" title={x.shop.name} sub={x.cardOn ? $t(K + 'offer', '{need} stamps: {reward}').replace('{need}', String(x.need)).replace('{reward}', x.reward) : $t(K + 'paused', 'The shop has paused this card')} />

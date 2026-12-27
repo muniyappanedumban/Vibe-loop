@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, Screen } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { call, useSession } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { newPasswordNote, passwordReady } from '../lib/passwordRules';
@@ -25,7 +26,7 @@ export function ChangePassword({ navigation }: any) {
     catch (e: any) { clear(); setErr(e?.status ? e.message : "No answer came, so it isn't known whether the password was changed. If you are signed out, sign in with the new one."); }
     finally { setBusy(false); }
   };
-  if (!on) return <Screen><Header title={$t("app.screens.ChangePassword.title", "Password")} /><Text style={T.small}>{$t("app.screens.ChangePassword.off", "Changing the password here is switched off.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.ChangePassword.title", "Password")} /><OffNote text={$t("app.screens.ChangePassword.off", "Changing the password here is switched off.")} of={['passwordChange']} /></Screen>;
   if (done) return <Screen><Header title={$t("app.screens.ChangePassword.title", "Password")} /><Card>
     <Text accessibilityRole="alert" style={[T.body, { marginBottom: S.md }]}>{$t("app.screens.ChangePassword.done", "Your password was changed and every device was signed out. Sign in again with the new one.")}</Text>
     <Btn title={$t("app.screens.ChangePassword.sign_in", "Sign in again")} onPress={leave} /></Card></Screen>;

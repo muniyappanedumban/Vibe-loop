@@ -8,6 +8,7 @@ import { FestivalMake } from '../components/FestivalMake';
 import { EmptyNote, ListLoading } from '../components/ListStates';
 import { useNavigation } from '@react-navigation/native';
 import { Btn, Card, Chip, Choices, Field, Header, LoadError, Row, Screen, Section, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { call } from '../lib/api';
 import { LANG_NAMES, loadConfig, t as $t, useConfig, useSwitch } from '../lib/config';
 import { IN_STATES, stateName } from '../lib/india';
@@ -59,7 +60,7 @@ export function FestivalDays({ navigation }: any) {
   /** What can be made of its scene; nothing is posted or sent by itself. A quiet day keeps only the poster, and only where the festival has a quiet scene of its own: its name, no greeting. No sticker (the server gives none). */
   const go = { film: useSwitch('avatarUse') && films, script: useSwitch('rji') && plans, tags: useSwitch('rji') && writes }, idea = (x: { name: string; greet?: string; own?: string }) => [x.name, x.own ?? x.greet].filter(Boolean).join(': ');
   const makes = (x: { id: string; name: string; greet?: string; own?: string; pic?: string; calm?: boolean; scene?: string }) => x.calm && x.scene !== 'page:quiet' ? null : <>{x.calm ? null : <>{go.film ? <Btn small kind="ghost" icon="film" title={$t(K + 'film', 'Film with a person')} onPress={() => navigation.navigate('StudioTemplates', { template: 'personWish', fest: x.id, words: { wish: (x.own ?? x.greet ?? x.name).slice(0, 40) } })} /> : null}{go.script ? <Btn small kind="ghost" icon="text" title={$t(K + 'script', 'Write a reel script')} onPress={() => navigation.navigate('RjiCreate', { tab: 'video', idea: idea(x) })} /> : null}{go.tags ? <Btn small kind="ghost" icon="spark" title={$t(K + 'tags', 'Hashtags')} onPress={() => navigation.navigate('RjiCreate', { tab: 'write', kind: 'hashtags', idea: idea(x) })} /> : null}</>}{posters && x.pic ? <Btn small kind="ghost" icon="palette" title={$t(K + 'poster', 'Make a poster')} onPress={() => poster(x)} /> : null}{stickers && x.pic && !x.calm ? <Btn small kind="ghost" icon="smile" disabled={busy} title={$t(K + 'sticker', 'Make a Hush sticker')} onPress={() => void sticker(x.id)} /> : null}</>;
-  if (!on) return <Screen><Header title={$t(K + 'title', 'Festivals')} /><Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t(K + 'title', 'Festivals')} /><OffNote text={$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")} of={['festivalLooks']} /></Screen>;
   const m = d?.mine ?? {}, hide = m.hide ?? [], mode = m.noFestivals ? 'original' : m.mode ?? 'region';
   return <View style={{ flex: 1 }}><Screen onRefresh={async () => load()}><Header title={$t(K + 'title', 'Festivals')} sub={d?.state ? stateName(d.state) ?? undefined : $t(K + 'no_state', 'Choose your state in your profile to see its own festivals')} />
     {err !== null ? <LoadError msg={err} onRetry={load} /> : !d ? <ListLoading /> : <>

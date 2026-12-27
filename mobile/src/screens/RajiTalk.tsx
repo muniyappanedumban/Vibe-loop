@@ -20,6 +20,7 @@ import { BrandRing } from '../components/BrandMark';
 import { Fx, useMotion } from '../lib/motion';
 import { SpeakLang } from '../components/SpeakLang';
 import { Btn, Field, Header, Screen, ToggleRow } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { dateTime } from '../lib/locale';
 import { inkOn } from '../lib/contrast';
 import { Card, Text, Care } from './rjiKit';
@@ -72,7 +73,7 @@ export function RajiTalk({ navigation }: any) {
     if (!(await permitted(S2).catch(() => false))) { helpHear('microphone', lang); return; }
     cid.current = null; setLines([]); setSec(0); setMuted(false); setLive(true); };
   const title = $t('app.screens.RajiTalk.title', 'Talk to RAJI');
-  if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji', 'rjiChat', 'rjiVoice', 'rajiTalk']} /></Screen>;
   const blocked = mine && (mine.switches.voice === false || mine.switches.microphone !== true);
   const says = { ended: $t('app.screens.RajiTalk.ended', 'Ready when you are'), muted: $t('app.screens.RajiTalk.muted', 'Your microphone is off'), thinking: $t('app.screens.RajiTalk.thinking', 'RAJI is thinking…'), speaking: over ? $t('app.screens.RajiTalk.speaking_over', 'RAJI is speaking. Just talk, and it stops.') : $t('app.screens.RajiTalk.speaking', 'RAJI is speaking'),
     listening: $t('app.screens.RajiTalk.listening', 'Listening. Speak now.'), offline: err ? $t('app.screens.RajiTalk.kept_here', 'RAJI didn’t answer. Your talk is still here.') : $t('app.screens.RajiTalk.offline', 'No connection. Your talk is still here.') }[state];

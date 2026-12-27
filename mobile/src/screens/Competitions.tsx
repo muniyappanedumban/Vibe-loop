@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { withParams } from '../components/RouteGuard';
 import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
@@ -13,11 +14,11 @@ import { dateTime } from '../lib/locale';
 
 const useOn = (k: 'competitions' | 'gamingPassport' | 'gameRewards' | 'internships') => useConfig(s => (s.cfg.features as Record<string, unknown>)[k] === true) && online();
 const when = (t: number) => dateTime(new Date(t), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Competitions.off", "This isn't switched on right now.")}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Competitions.off", "This isn't switched on right now.")} of={of} /></Screen>;
 
 export function Competitions({ navigation }: any) {
   const on = useOn('competitions'), pass = useOn('gamingPassport'), prizes = useOn('gameRewards'), jobs = useOn('internships'); const { d, err, load } = useGet<{ items: Comp[] }>(on ? '/competitions' : null); const title = $t("app.screens.Competitions.title", "Competitions");
-  if (!on && !pass && !prizes && !jobs) return <Off title={title} />;
+  if (!on && !pass && !prizes && !jobs) return <Off title={title} of={['competitions']} />;
   return <Screen onRefresh={load}><Header title={title} />
     {pass || prizes || jobs ? <Card style={{ marginBottom: S.md }}>
       {pass ? <Row icon="star" title={$t("app.screens.Competitions.passport", "Gaming Passport")} onPress={() => navigation.navigate('GamePassport')} /> : null}
@@ -33,7 +34,7 @@ function CompetitionScreen({ navigation, route }: any) {
   const on = useOn('competitions'); const base = `/competitions/${encodeURIComponent(route.params.id)}`; const { d: c, err, load } = useGet<CompFull>(on ? base : null); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [team, setTeam] = useState('');
   useEffect(() => { const off = onEvent('game.updated', () => { load(); }); const back = navigation.addListener('focus', load); return () => { off(); back(); }; }, [load, navigation]);   // a finished match moves the table on
   const run = async (method: string, path: string, body?: object) => { if (busy) return; setBusy(true); try { await call(method, base + path, body); await load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const title = $t("app.screens.Competitions.one", "Competition"); if (!on) return <Off title={title} />; if (!c) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
+  const title = $t("app.screens.Competitions.one", "Competition"); if (!on) return <Off title={title} of={['competitions']} />; if (!c) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const mine = myMatch(c), rounds = byRound(c.matches), full = c.entries >= c.entryMax;
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={c.title} sub={[GAME[c.game] ?? c.game, COMP_STATUS[c.status]].join(' · ')} />
     <Card><Text style={T.body}>{`${c.entries} of ${c.entryMax} entered`}</Text>{c.startsAt ? <Text style={T.small}>{when(c.startsAt)}</Text> : null}
@@ -56,7 +57,7 @@ const WHO = [['public', 'Everyone'], ['friends', 'Friends'], ['private', 'Only m
 /** Mine, or somebody's who shows it to me (route.params.id). */
 export function GamePassport({ route }: any) {
   const on = useOn('gamingPassport'); const id: string | undefined = route?.params?.id; const { d, setD, err, load } = useGet<Pass>(on ? (id ? `/users/${encodeURIComponent(id)}/passport` : '/me/passport') : null); const { toast, show } = useToast(); const title = $t("app.screens.Competitions.passport", "Gaming Passport");
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['gamingPassport']} />;
   const see = (visibility: Pass['visibility']) => call('PUT', '/me/passport', { visibility }).then(() => setD(x => (x ? { ...x, visibility } : x))).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={title} />{!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
     <Card><Text style={T.h3}>{`${d.competitions.won} won, ${d.competitions.finished} played`}</Text>

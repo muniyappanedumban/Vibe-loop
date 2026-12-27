@@ -37,7 +37,7 @@ export function Passport() {
   const picture = async (png: string) => { setImage(false); try { if (!png) throw new Error($t("app.screens.Passport.no_picture", "The picture couldn’t be made. Use the PDF.")); if (await savePng(png, 'loopvib-card')) show($t("app.screens.Passport.saved", "Picture ready")); } catch (e: any) { show(e.message, 'err'); } };
   return <Screen>
     <Header title={$t("app.screens.Passport.title", "Creator Passport")} sub={$t("app.screens.Passport.sub", "A card to share your profile")} />
-    {!on || !online() ? <OffNote text={$t("app.screens.Passport.off", "This isn’t available right now.")} /> : <>
+    {!on || !online() ? <OffNote text={$t("app.screens.Passport.off", "This isn’t available right now.")} of={['creatorPassport']} /> : <>
       {!hushShown() || !glowShown() ? null : <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />}
       {!d ? <LoadState loading={!err} err={err} onRetry={() => setN(x => x + 1)} /> : <>
         <Ev motionKey="glow.creator_passport" kind="rise" trigger={v}><View style={[s.card, { borderTopColor: ACCENT[v] }]}>

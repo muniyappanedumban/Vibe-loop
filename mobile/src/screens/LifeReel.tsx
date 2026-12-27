@@ -15,6 +15,7 @@ import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Ani
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, S, T, VIVID } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadError, Row, Toggle, Segmented, Avatar, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Icon } from '../components/Icon';
 import { CountUp, FadeInUp, useStillFor, SkeletonCard } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
@@ -147,7 +148,7 @@ export function LifeReel({ navigation, route }: any) {
   const share = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/lifereel/share', { period, sections: hush ? Array.from(new Set([...sections, 'hush'])) : sections, audience: aud }); setShared(r); show(aud === 'link' ? 'Link ready' : 'Shared with your friends'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const send = async (convId: string) => { if (!shared) return; try { await mayGoPlain(convs.find(c => c.id === convId), 'share'); await call('POST', `/me/lifereel/shares/${shared.id}/send`, { convId }); show('Sent'); } catch (e: any) { show(e.message, 'err'); } };
   const pdf = async () => { setBusy(true); try { show(await downloadPdf(sharedId ? `/lifereel/${sharedId}.pdf` : `/me/lifereel.pdf?period=${period}${hush ? '&hush=true' : ''}`, `Yearbook-${(d?.you?.handle ?? 'me').replace('@', '')}`)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  if (!on && !sharedId) return <Screen><Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} /><Card><Text style={T.small}>{$t("app.screens.LifeReel.lifereel_is_switched_off_right_now", "Yearbook is switched off right now.")}</Text></Card></Screen>;
+  if (!on && !sharedId) return <Screen><Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} /><OffNote text={$t("app.screens.LifeReel.lifereel_is_switched_off_right_now", "Yearbook is switched off right now.")} of={['lifeReel']} /></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your LoopVib story, in cards'} />

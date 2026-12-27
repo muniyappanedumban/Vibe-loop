@@ -22,6 +22,7 @@ import { CC } from '../theme';
 import { ChatIcon, ChatIconName } from '../ChatIcon';
 import { DSwitch } from '../../components/ModuleSwitch';
 import { CBtn, CCard, CChip, CHeader, CIconBtn, CInput, CRow, CScreen, CTop, ct, useCToast, when } from '../ui';
+import { OffNote } from '../../components/OffNote';
 import { type Filter, inInbox, rowsOf, type Side } from '../inbox';
 import { useOwn, useOwnLook, useOwnWord } from '../../lib/own';
 import { hushUnreadChats } from '../../lib/counts';
@@ -181,6 +182,6 @@ export function GlowMessages({ navigation }: any) {
   const on = useConfig(s => (s.cfg.features as any)?.glowMessages === true);
   // Hush's tabs load and refresh the chats; opened from Glow before Hush was ever open, nobody else would
   useEffect(() => { if (!on) return; if (useChat.getState().ready) chat.refreshConvs().catch(() => {}); else chat.ensure(); }, [on]);
-  if (!on) return <CScreen><CHeader title={$t(K + 'messages', 'Messages')} /><Text style={ct.small}>{$t(K + 'glow_off', 'Glow messages are switched off right now.')}</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t(K + 'messages', 'Messages')} /><OffNote text={$t(K + 'glow_off', 'Glow messages are switched off right now.')} /></CScreen>;
   return <ChatListSimple navigation={navigation} side="glow" />;
 }

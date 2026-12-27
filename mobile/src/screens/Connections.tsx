@@ -11,6 +11,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { nextStep } from '../lib/nextStep';
 import { TABS, connectionsOn, type Tab } from '../lib/connections';
 import { Avatar, Btn, Card, Chip, Header, LoadState, Screen } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { useSimple } from '../lib/simple';
 import PeopleSimple from '../chat/screens/PeopleSimple';
 import { useSocial } from '../store/useSocial';
@@ -33,7 +34,7 @@ function ConnectionsFull({ navigation }: any) {
     ask(p, setList, (e: any) => { setList([]); setErr(e?.message ?? $t("app.screens.Connections.load_failed", "Couldn't load this list.")); });
   };
   useEffect(load, [on, tab]);   // eslint-disable-line react-hooks/exhaustive-deps
-  if (!on) return <Screen><Header title={$t("app.screens.Connections.title", "Connections")} /><Text style={T.small}>{$t("app.screens.Connections.off", "Connections isn't available right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.Connections.title", "Connections")} /><OffNote text={$t("app.screens.Connections.off", "Connections isn't available right now.")} of={['connectionsCenter']} /></Screen>;
   const act = (p: Promise<any>, ok: string) => { setBusy(true); setMsg(null); p.then(() => { setMsg(ok); load(); }).catch((e: any) => setMsg(e?.message ?? 'Not done')).finally(() => setBusy(false)); };
   const shown = TABS.filter(t => t.key !== 'nearby' || f?.nearby === true).filter(t => t.key !== 'contacts' || f?.contactMatch === true);
   const person = (x: any): P => x.from ?? x.to ?? x.user ?? x;

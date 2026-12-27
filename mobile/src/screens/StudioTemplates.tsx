@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Icon } from '../components/Icon';
 import { mediaUri } from '../components/AudioPlayer';
 import { call, useSession } from '../lib/api';
@@ -54,7 +55,7 @@ export function StudioTemplates({ navigation, route }: any) {
   useEffect(() => { if (!list || !start.template) return; const key = JSON.stringify(start); if (begun.current === key) return; begun.current = key; const t = list.find(i => i.id === start.template); setMiss(!t); if (t) { setX(t); setFiles([]); setWords(start.words ?? {}); setV(first(t)); } }, [list, start]);      // from a festival, a script, RAJI or My avatar: filled in, nothing made yet
   const { people } = usePeople('films', on && !!x?.people), voices = useVoices();
   const title = $t(K + 'title', 'Ready-made films');
-  if (!on) return <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'off', 'This part is switched off.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'This part is switched off.')} of={['studioProjects', 'studioTemplates']} /></Screen>;
   const add = async () => { if (busy || !x) return; const room = x.most - files.length; try {
     const got = await pickMany('gallery', { allow: 'all', max: Math.min(20, room), original: true, maxVideoSec: 7200 }); if (!got.length) return; let no = 0;
     for (const [i, m] of got.entries()) { const say = (n: number) => here.current && setBusy($t(K + 'coming', 'Bringing in {i} of {n} · {p}%').replace('{i}', String(i + 1)).replace('{n}', String(got.length)).replace('{p}', String(Math.round(n * 100)))); say(0);

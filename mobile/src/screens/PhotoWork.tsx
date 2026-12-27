@@ -5,6 +5,7 @@ import { usePageWindow } from '../lib/pageWidth';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform, ScrollView, Text, View } from 'react-native';
 import { Btn, Card, Chip, Header, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { LightSliders, bakeLight, type LightPic } from '../components/LightSliders';
 import { t as $t, useLimit, useSwitch } from '../lib/config';
 import { bakeFrag } from '../lib/glBake';
@@ -22,12 +23,12 @@ function usePhoto(show: (m: string, k?: any) => void, first?: LightPic) {
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (!m) return; const size = m.width && m.height ? { w: m.width, h: m.height } : await new Promise<{ w: number; h: number }>((ok, no) => Image.getSize(m.uri, (w, h) => ok({ w, h }), no)); setPic({ uri: m.uri, ...size }); } catch (e: any) { show(e?.message ?? $t(K + 'no_photo', 'This photo could not be opened.'), 'err'); } };
   return { pic, pick };
 }
-const Closed = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
+const Closed = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', "This isn't available right now.")} of={of} /></Screen>;
 
 export function PhotoLight({ navigation, route }: any) {
   const on = useSwitch('photoLight'); const { toast, show } = useToast(); const { width } = usePageWindow(); const p0 = route?.params?.photo; const { pic, pick } = usePhoto(show, p0?.uri && p0.w && p0.h ? p0 : undefined);
   const [light, setLight] = useState(PLAIN_LIGHT), [busy, setBusy] = useState(false); const title = $t(K + 'light', 'Light and colour'); useEffect(() => setLight(PLAIN_LIGHT), [pic?.uri]);
-  if (!on) return <Closed title={title} />;
+  if (!on) return <Closed title={title} of={['photoLight']} />;
   const finish = async (f: (x: LightPic) => unknown) => { if (!pic || busy) return; setBusy(true); try { await f(await bakeLight(pic, light)); } catch (e: any) { show(e?.message ?? $t(K + 'not_made', 'Not made. Please try again.'), 'err'); } finally { setBusy(false); } };
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'light_sub', 'Your photo stays on this phone while you change it.')} />
     <Btn small kind={pic ? 'ghost' : undefined} icon="image" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={pic ? $t(K + 'change', 'Change photo') : $t(K + 'choose', 'Choose a photo')} onPress={pick} />
@@ -42,7 +43,7 @@ export function SwipeSplit({ navigation }: any) {
   const small = !!pic && tooSmall(pic.w, pic.h, n, r);
   const cut = async (x: LightPic, size: { w: number; h: number }) => { const out: LightPic[] = []; for (let i = 0; i < n; i++) out.push(await bakeFrag(x.uri, x.w, x.h, SLIDE_FRAG, slideAt(x.w, x.h, n, r, i), undefined, undefined, size)); return out; };
   useEffect(() => { setMade([]); if (!pic || small) return; const me = ++job.current, full = slideSize(pic.w, pic.h, n, r), k = Math.min(1, 360 / full.h); cut(pic, { w: Math.round(full.w * k), h: Math.round(full.h * k) }).then(m => { if (me === job.current) setMade(m); }, e => { if (me === job.current) show(e?.message ?? $t(K + 'not_made', 'Not made. Please try again.'), 'err'); }); return () => { job.current++; }; }, [pic?.uri, n, shape]);
-  if (!on) return <Closed title={title} />;
+  if (!on) return <Closed title={title} of={['swipeSplit']} />;
   const finish = async (f: (x: LightPic[]) => unknown) => { if (!pic || busy) return; setBusy(true); try { await f(await cut(pic, slideSize(pic.w, pic.h, n, r))); } catch (e: any) { show(e?.message ?? $t(K + 'not_made', 'Not made. Please try again.'), 'err'); } finally { setBusy(false); } };
   const w = Math.min(width * 0.52, 220);
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'split_sub', 'A wide photo goes on from slide to slide when people swipe.')} />

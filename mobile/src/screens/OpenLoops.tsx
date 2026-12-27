@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadState, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { LoopOffers, useLoopExtras } from '../components/LoopOffers';
 import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
@@ -13,7 +14,7 @@ type Open = { id: string; title: string; theme?: string; owner: string | null; r
 export function OpenLoops({ navigation }: any) {
   const on = useLoopExtras(); const [theme, setTheme] = useState(''); const [ask, setAsk] = useState<string | null>(null); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [sent, setSent] = useState<string[]>([]);
   const { d, err, load } = useGet<{ items: Open[] }>(on ? '/loops-open' : null); const kudos = useGet<{ points: number }>(on ? '/me/loop-kudos' : null); const { toast, show } = useToast();
-  if (!on) return <Screen><Header title={$t("app.screens.OpenLoops.title", "Open Loops")} /><Text style={T.small}>{$t("app.screens.OpenLoops.off", "This isn't switched on right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.OpenLoops.title", "Open Loops")} /><OffNote text={$t("app.screens.OpenLoops.off", "This isn't switched on right now.")} of={['loopExtras']} /></Screen>;
   const items = (d?.items ?? []).filter(x => (x.theme ?? '').toLowerCase().includes(theme.trim().toLowerCase()));
   const send = async (id: string) => {
     setBusy(true);

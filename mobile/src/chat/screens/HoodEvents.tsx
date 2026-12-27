@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { S } from '../../theme/tokens';
 import { CScreen, CHeader, CCard, CBtn, CChip, CInput, CRow, useCToast, ct } from '../ui';
+import { OffNote } from '../../components/OffNote';
 import { CC } from '../theme';
 import { LoadState } from '../../components/UI';
 import { call } from '../../lib/api';
@@ -36,7 +37,7 @@ export function HoodEvents({ route }: any) {
     run(async () => { await call('POST', `/towns/${id}/events`, r); setF(null); await ev.load(); }, $t("app.chat.screens.HoodEvents.added", "Event added")); };
   const answer = (e: HoodEvent, a: Answer) => run(async () => { const r = await call<HoodEvent>('POST', `/towns/${id}/events/${e.id}/rsvp`, { answer: e.rsvp === a ? 'clear' : a }); ev.setD(d => d && { items: d.items.map(x => x.id === r.id ? r : x) }); });
   const remove = (e: HoodEvent) => sure !== e.id ? setSure(e.id) : run(async () => { await call('DELETE', `/towns/${id}/events/${e.id}`); setSure(null); await ev.load(); }, $t("app.chat.screens.HoodEvents.removed", "Event removed"));
-  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.HoodEvents.events", "Events")} /><Text style={ct.small}>{$t("app.chat.screens.HoodEvents.off", "Hood events aren’t available.")}</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.HoodEvents.events", "Events")} /><OffNote text={$t("app.chat.screens.HoodEvents.off", "Hood events aren’t available.")} /></CScreen>;
   return <View style={{ flex: 1 }}><CScreen onRefresh={() => Promise.all([ev.load(), ru.load()])}>
     <CHeader title={$t("app.chat.screens.HoodEvents.events", "Events")} sub={t?.name} />
     {ru.err ? <LoadState err={ru.err} onRetry={ru.load} /> : ru.d?.rules ? <CCard style={{ marginBottom: S.md }}>

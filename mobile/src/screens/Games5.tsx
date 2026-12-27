@@ -15,12 +15,12 @@ import { csNew, csPress, COLOURS } from '../lib/games5/colorSequence';
 import { mzNew, mzMove, mzOut } from '../lib/games5/maze';
 
 const useAllowed = (id: string) => useConfig(x => gamesOn(x.cfg.features) && x.cfg.features[`game_${id}`] === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
+const Off = ({ title, id }: { title: string; id: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} of={['chatGames', `game_${id}`]} /></Screen>;
 const P = ['#3E63DD', '#E5484D', '#30A46C', '#F5A524'];
 
 export function GameDots() {
   const on = useAllowed('dotsboxes'); const [s, setS] = useState(() => dbNew(3, 2));
-  if (!on) return <Off title={$t("app.screens.Games5.dots_boxes", "Dots & Boxes")} />;
+  if (!on) return <Off title={$t("app.screens.Games5.dots_boxes", "Dots & Boxes")} id="dotsboxes" />;
   const sc = dbScores(s); const cell = 64, dot = 10, n = s.n;
   const line = (k: string, st: any) => <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Line ${k}`} onPress={() => setS(dbPlay(s, k))} style={[{ position: 'absolute', borderRadius: 4, backgroundColor: k in s.lines ? P[s.lines[k]] : C.line }, st]} />;
   const els: React.ReactNode[] = [];
@@ -38,7 +38,7 @@ export { GameSnakes } from './MokshaPatam';
 export function GameReaction() {
   const on = useAllowed('reaction'); const [s, setS] = useState(rrNew); const [now, setNow] = useState(0); const t = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (t.current) clearTimeout(t.current); }, []);
-  if (!on) return <Off title={$t("app.screens.Games5.reaction_race", "Reaction Race")} />;
+  if (!on) return <Off title={$t("app.screens.Games5.reaction_race", "Reaction Race")} id="reaction" />;
   const start = () => { const d = 800 + Math.floor(Math.random() * 2500); const n0 = Date.now(); setS(x => rrStart(x, n0, d)); if (t.current) clearTimeout(t.current); t.current = setTimeout(() => setNow(Date.now()), d); };
   const green = s.goAt != null && now >= s.goAt;
   return <Screen><View testID="game-reaction"><Header title={$t("app.screens.Games5.reaction_race", "Reaction Race")} sub={rrDone(s) ? `Average ${rrAverage(s) ?? '—'} ms · misses ${s.times.filter(x => x == null).length}` : `Round ${s.round + 1} of 5`} />
@@ -50,7 +50,7 @@ export function GameReaction() {
 
 export function GameColours() {
   const on = useAllowed('colorsequence'); const [seed, setSeed] = useState(() => Date.now() % 100000); const [s, setS] = useState(() => csNew(seed)); const [show, setShow] = useState(true);
-  if (!on) return <Off title={$t("app.screens.Games5.colour_sequence", "Colour Sequence")} />;
+  if (!on) return <Off title={$t("app.screens.Games5.colour_sequence", "Colour Sequence")} id="colorsequence" />;
   return <Screen><View testID="game-colorsequence"><Header title={$t("app.screens.Games5.colour_sequence", "Colour Sequence")} sub={s.over ? `Out · best ${s.best}` : show ? `Remember ${s.seq.length}` : `Your turn · ${s.input.length}/${s.seq.length}`} />
     {show && !s.over ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.md }}>{s.seq.map((c, i) => <View key={i} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: COLOURS[c] }} />)}</View> : null}
     {show && !s.over ? <Btn title={$t("app.screens.Games5.i_ve_got_it", "I've got it")} onPress={() => setShow(false)} /> : null}
@@ -65,7 +65,7 @@ export function GameMaze() {
   const on = useAllowed('maze'); const [lvl, setLvl] = useState(1); const [seed] = useState(() => Date.now() % 100000);
   const start = useMemo(() => mzNew(4 + lvl, 4 + lvl, seed + lvl), [lvl, seed]); const [m, setM] = useState(start);
   useEffect(() => { setM(start); }, [start]);
-  if (!on) return <Off title={$t("app.screens.Games5.maze_escape", "Maze Escape")} />;
+  if (!on) return <Off title={$t("app.screens.Games5.maze_escape", "Maze Escape")} id="maze" />;
   const size = Math.floor(300 / m.w); const out = mzOut(m);
   return <Screen><View testID="game-maze"><Header title={$t("app.screens.Games5.maze_escape", "Maze Escape")} sub={out ? `Out in ${m.moves} moves` : `Level ${lvl} · reach the corner square`} />
     <View testID="game-maze-board" style={{ width: size * m.w, height: size * m.h, alignSelf: 'center', marginVertical: S.md }}>

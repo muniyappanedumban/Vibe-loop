@@ -38,7 +38,7 @@ export function DuoFeed({ navigation, route }: any) {
   useEffect(() => { if (id && state === 'on') feed(0); }, [id, state, feed]);
   const act = async (m: 'POST' | 'DELETE', uid: string, said: string) => { if (busy) return; setBusy(true); const me = scope(); try { await call(m, `/me/duo/${uid}`); if (same(me)) { show(said); setItems(null); list(); } } catch (e: any) { if (same(me)) show(e.message, 'err'); } finally { setBusy(false); } };
   const title = $t('app.screens.SocialMore.duo', "Videos for two");
-  if (!on) return <Screen><Header title={title} /><OffNote text={$t('app.screens.SocialMore.off', "This isn’t available right now.")} /></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t('app.screens.SocialMore.off', "This isn’t available right now.")} of={['duoFeed']} /></Screen>;
   if (!id) return <><Screen><Header title={title} sub={$t('app.screens.SocialMore.duo_sub', "Picked for you and a friend, when you both say yes")} />
     <LoadState loading={!duos && !err} err={err} onRetry={list} offline={!online()} />
     {(duos ?? []).map(d => <Row key={d.user.id} icon="users" title={d.user.name} sub={d.state === 'on' ? $t('app.screens.SocialMore.duo_on', "Ready to watch") : d.state === 'asked' ? $t('app.screens.SocialMore.duo_asked', "Waiting for their yes") : $t('app.screens.SocialMore.duo_asks', "Wants to watch with you")} onPress={() => navigation.push('DuoFeed', { id: d.user.id })} />)}
@@ -75,7 +75,7 @@ export function LockPost({ route, navigation }: any) {
   const on = useSwitch('codePosts'); const id = String(route?.params?.id ?? ''); const { toast, show } = useToast(); const [v, setV] = useState<{ on: boolean; hint: string; opened: number } | null>(null); const [err, setErr] = useState<string | null>(null); const [code, setCode] = useState(''); const [hint, setHint] = useState(''); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { const me = scope(); setErr(null); if (online()) call<any>('GET', `/posts/${encodeURIComponent(id)}/code`).then(r => { if (same(me)) { setV(r); setHint(r.hint); } }).catch(e => { if (same(me)) setErr(e.message); }); }, [id]);
   useEffect(load, [load]);
-  const title = $t('app.screens.SocialMore.lock', "Secret code"); if (!on && !v?.on) return <Screen><Header title={title} /><OffNote text={$t('app.screens.SocialMore.off', "This isn’t available right now.")} /></Screen>;
+  const title = $t('app.screens.SocialMore.lock', "Secret code"); if (!on && !v?.on) return <Screen><Header title={title} /><OffNote text={$t('app.screens.SocialMore.off', "This isn’t available right now.")} of={['codePosts']} /></Screen>;
   const act = async (f: () => Promise<any>, said: string) => { if (busy) return; setBusy(true); const me = scope(); try { await f(); if (same(me)) { show(said); setCode(''); load(); } } catch (e: any) { if (same(me)) show(e.message, 'err'); } finally { setBusy(false); } };
   return <><Screen><Header title={title} sub={$t('app.screens.SocialMore.lock_sub', "Only people who know the code can open this post")} />
     <LoadState loading={!v && !err} err={err} onRetry={load} offline={!online()} />
