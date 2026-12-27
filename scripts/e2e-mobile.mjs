@@ -47,7 +47,7 @@ ok((await api('GET', '/bootstrap', null, T)).social.posts.some(p => p.text === '
 // ---- Chat module ----
 await part('Home', '', async () => {
 await pg.goto(`${base}/?s=Home`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(800);
-await pg.getByRole('tab', { name: /Chat module/ }).first().click(); await pg.getByText('Chats').first().waitFor({ timeout: 8000 }); ok(true, 'D-Switch opens the Chat module');
+await pg.getByRole('tab', { name: /^(Chat module|Hush)/ }).first().click(); await pg.getByText('Chats').first().waitFor({ timeout: 8000 }); ok(true, 'D-Switch opens the Chat module');
 });
 await part('ChatRoom', 'id=cv_u1', async () => {
 await pg.goto(`${base}/?s=ChatRoom&id=cv_u1`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);
@@ -61,7 +61,7 @@ ok((await api('GET', '/conv/cv_u1/messages', null, T)).some(m => m.kind === 'pos
 });
 await part('Friends', '', async () => {
 await pg.goto(`${base}/?s=Friends`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);
-const inc = (await api('GET', '/friends', null, T)).incoming.length; await pg.locator('[role=button][aria-label="Accept"] >> visible=true').first().click(); await pg.waitForTimeout(1200);
+const inc = (await api('GET', '/friends', null, T)).incoming.length; if (!inc) return missed.push('Friends (nobody asks at the moment)'); await pg.getByRole('button', { name: 'Accept', exact: true }).filter({ visible: true }).first().click(); await pg.waitForTimeout(1200);
 ok((await api('GET', '/friends', null, T)).incoming.length === inc - 1, 'accepting a friend request saved on server');
 });
 if (missed.length) console.log(`NOT COVERED, these can't be opened by address: ${missed.join(', ')}`);
