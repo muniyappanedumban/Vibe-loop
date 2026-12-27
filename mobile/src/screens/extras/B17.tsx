@@ -8,7 +8,8 @@ import { OnMap } from '../../components/OnMap';
 import { SkyGlyph } from '../../components/SkyGlyph';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Ev } from '../../lib/motionEvent';
-import { t as $t } from '../../lib/config';
+import { t as $t, useFeature } from '../../lib/config';
+import { chat } from '../../chat/useChat';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
@@ -53,6 +54,7 @@ type Silent = { friends: U[]; helpers: U[]; incoming: Check[]; sent: Check[]; al
 const ANS: Record<string, { label: string; color: string }> = { ok: { label: 'I’m ok', color: C.money }, not_now: { label: 'Not now', color: '#C9A400' }, need_help: { label: 'Need help', color: '#E5484D' } };
 export function SilentCheck({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Silent>('/addons/b17/silent'); const { busy, act } = useAct(reload, show);
+  const calls = useFeature('calls'); const write = (id: string) => chat.newConv([id]).then(c => navigation.navigate('ChatRoom', { id: c.id })).catch(e => show(e.message, 'err'));      // calls can be off: then there is still a way to them
   const [note, setNote] = useState<Record<string, string>>({}); const [editHelpers, setEditHelpers] = useState<string[] | null>(null);
   // A call for help is asked about again as long as the page is open: how far it was sent changes; a failed question changes nothing.
   const out = stillOut(d?.incoming); useFocusEffect(useCallback(() => { if (!out) return; let n = 0, t: any; const next = () => { t = setTimeout(() => { reload(); next(); }, askAgainIn(n++)); }; next(); return () => clearTimeout(t); }, [out, reload]));
@@ -68,7 +70,8 @@ export function SilentCheck({ navigation }: any) {
         <Text style={T.h3}>{a.target?.name ?? 'A friend'} {$t("app.screens.extras.B17.asked_for_help", "asked for help")}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{a.note ? `“${a.note}” · ` : ''}{a.answeredAt ? ago(a.answeredAt) : ''}</Text>
         {a.target ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: S.sm }}>
-          <Btn small icon="mic" title={$t('app.screens.extras.B17.call_them', 'Call')} onPress={() => navigation.navigate('Call', { peer: a.target, media: 'audio' })} />
+          {calls ? <Btn small icon="mic" title={$t('app.screens.extras.B17.call_them', 'Call')} onPress={() => navigation.navigate('Call', { peer: a.target, media: 'audio' })} /> : null}
+          <Btn small kind={calls ? 'ghost' : undefined} icon="chat" title={$t('app.screens.extras.B17.write_them', 'Write')} onPress={() => { void write(a.target!.id); }} />
           {a.asker?.id === a.target.id ? <Btn small kind="ghost" title={$t('app.screens.LoopLive.im_coming', 'I’m coming')} disabled={busy} onPress={() => act('POST', `/safe-circle/${a.id}/answer`, { status: 'coming' }, $t('app.screens.extras.B17.told_them', 'They know you are coming'))} /> : null}</View> : null}
       </Card>)}</Section> : null}
       <Section title={$t("app.screens.extras.B17.checks_for_you", "Checks for you")}>
@@ -81,7 +84,8 @@ export function SilentCheck({ navigation }: any) {
               {(['ok', 'not_now', 'need_help'] as const).filter(a => a !== c.answer).map(a =>
                 <Btn key={a} small kind={a === 'need_help' ? 'danger' : a === 'ok' ? 'prism' : 'ghost'} title={ANS[a].label} disabled={busy} onPress={() => reply(c, a)} />)}
             </View>
-          </> : <View style={{ marginTop: 8 }} accessibilityLiveRegion="polite"><Tag label={$t("app.screens.extras.B17.you_asked", "YOU ASKED FOR HELP")} color="#E5484D" />{isOld(c) ? null : <Text style={[T.body, { marginTop: 6 }]}>{helpLine(c)}</Text>}{!isOld(c) && c.nobodyTold === true ? <Btn small kind="danger" title={$t("app.screens.extras.B17.call_112", "Call 112")} onPress={() => { Linking.openURL('tel:112').catch(() => {}); }} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}{err ? <Text style={[T.small, { color: C.danger }]}>{$t("app.screens.extras.B17.not_fresh", "This couldn’t be refreshed.")} {callLine()}</Text> : null}</View>}
+          </> : <View style={{ marginTop: 8 }} accessibilityLiveRegion="polite"><Tag label={$t("app.screens.extras.B17.you_asked", "YOU ASKED FOR HELP")} color="#E5484D" />{isOld(c) ? null : <Text style={[T.body, { marginTop: 6 }]}>{helpLine(c)}</Text>}{!isOld(c) && c.nobodyTold === true ? <Btn small kind="danger" title={$t("app.screens.extras.B17.call_112", "Call 112")} onPress={() => { Linking.openURL('tel:112').catch(() => {}); }} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}{err ? <Text style={[T.small, { color: C.danger }]}>{$t("app.screens.extras.B17.not_fresh", "This couldn’t be refreshed.")} {callLine()}</Text> : null}
+            <Btn small kind="ghost" title={$t('app.screens.extras.B17.fine_now', 'I’m fine now')} disabled={busy} onPress={() => act('POST', `/addons/b17/silent/${c.id}/end`, undefined, $t('app.screens.extras.B17.ended', 'Ended. We tell the friends who were asked.'))} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></View>}
           {lost?.id === c.id && c.answer !== 'need_help' ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: 6 }]}>{lost.say}</Text> : null}
         </Card>)}
       </Section>

@@ -1239,7 +1239,8 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
         <CChip icon="bell" label={$t("app.chat.screens.Chats.mark_unread", "Mark unread")} onPress={() => { useChatPrefs.getState().toggleUnread(c.id, true); show($t('app.chat.screens.Chats.marked_unread', 'Marked unread')); }} />
       </View>
       </CollapsibleSection>
-      {safetyOn && hasSafety(c) ? <CollapsibleSection hush screen="ChatInfo" id="safety" index={4} title={$t("app.chat.ChatSafety.title", "Safety")}><ChatSafety c={c} show={show} /></CollapsibleSection> : null}
+      {safetyOn && hasSafety(c) ? <CollapsibleSection hush screen="ChatInfo" id="safety" index={4} title={$t("app.chat.ChatSafety.title", "Safety")}><ChatSafety c={c} show={show} /></CollapsibleSection>
+        : !c.group && !c.self && !c.request && c.members[0]?.id ? <CRow icon="shield" title={$t("app.chat.ChatSafety.report_or_block", "Report or block")} onPress={() => { onDone(); nav.navigate('SpeakUp', { target: { type: 'user', id: c.members[0].id } }); }} /> : null}{/* without the section there is still a way */}
       <CBtn small kind="ghost" title={$t("app.chat.screens.Chats.done", "Done")} onPress={onDone} />
     </CCard>
   );
