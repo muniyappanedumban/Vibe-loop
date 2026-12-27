@@ -369,6 +369,8 @@ def on_paid(db: Session, o: M.Order) -> bool:
     if o.kind == "shop_banner":
         from .shop_banner_money import on_paid as _banner; _banner(db, o); return False
     if o.kind == "shop_fee":
+        if (o.note or "").startswith("cater:"):      # a caterer's registration fee or a booking's LoopVib fees (catering_money.py), not a plan
+            from .catering_money import on_paid as _cater; _cater(db, o); return False
         use = db.get(U, o.ref_id, with_for_update=True, populate_existing=True); pl = db.get(PL, use.plan_id) if use else None
         if use and pl and use.state == "waiting": use.pay_order_id = o.id; _start(db, use, pl)
         else: start_refund(db, o.id, o.amount, "This plan was already paid")
@@ -415,6 +417,8 @@ def fee_returned(db: Session, o: M.Order) -> None:
     """All of a plan's payment went back: the plan ends now."""
     if o.kind == "lift_fee":
         from .lift_money import returned as _lift; return _lift(db, o)
+    if o.kind == "shop_fee" and (o.note or "").startswith("cater:"):
+        from .catering_money import money_gone; return money_gone(db, o)
     use = db.get(U, o.ref_id) if o.kind == "shop_fee" else None
     if use and use.pay_order_id == o.id and use.state in NOW: use.state = "stopped"
 

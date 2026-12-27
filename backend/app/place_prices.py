@@ -19,7 +19,7 @@ from .perms import perm
 router = APIRouter()
 NEVER = ("join", "credit_packs")      # no group rule: the joining fee has its own places; a credit pack is money put aside, not a price
 GROUPS = {"plan": "LoopVib plans", "seats": "More people on a plan", "rji": "RAJI plans", "myday": "My Day", "gift": "Gifts", "early": "Early access"}
-WHERE = {"subscription": "here", "rji": "here", "myday": "here", "early": "here", "gift": "here", "service": "here", "join_fee": "here", "join_second": "here", "cater_fee": "shop", "edition_fee": "here",      # kind of payment -> where its place price is set
+WHERE = {"subscription": "here", "rji": "here", "myday": "here", "early": "here", "gift": "here", "service": "here", "join_fee": "here", "join_second": "here", "edition_fee": "here",      # kind of payment -> where its place price is set
          "ad_topup": "adspricing", "apply_fee": "leads", "shop_fee": "shop", "shop_order": "shop", "shop_banner": "shop", "lift_fee": "shop"}      # everything else: the seller's own price
 
 

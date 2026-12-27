@@ -29,7 +29,7 @@ from .security import audit, current_user
 
 SWITCH, FEES_SW, PLANS_SW = "catering", "cateringFees", "cateringPlans"
 for _k in (SWITCH, FEES_SW, PLANS_SW): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("shop", "vibeloop5", "normal", ["shop", "shopBookings"] if _k == SWITCH else [SWITCH]))
-GROUP, SIDE, KIND = "Catering & Events", "catering", "cater_fee"      # the admin's desk group; the plan side; the order kind of every LoopVib payment of this part
+GROUP, SIDE, KIND = "Catering & Events", "catering", "shop_fee"      # the admin's desk group; the plan side; every LoopVib payment of this part is a shop fee (note "cater:…"), like a plan's
 if GROUP not in SA.GROUPS: SA.GROUPS.insert(SA.GROUPS.index("Plans and fees") + 1, GROUP)
 # the three switches are shop parts with their plain lines in catering.py (vibeloop5, vl5-catering-1); only pay_cater_fee is written here
 OWED, OUTSIDE, PAID_JOIN = "cater_owed", "cater_outside", "cater_join"      # KV: receivables by booking; evidence of payments outside; registration fees paid, by store
@@ -96,7 +96,7 @@ def fees_order(db: Session, u: M.User, r: S.ShopBooking) -> dict | None:
     from .routes_money import create_order
     def made(o: M.Order) -> None:
         d = dict(r.data or {}); c = dict(d.get("cater") or {}); c["pay"] = {**(c.get("pay") or {}), "feeOrder": o.id, "feeAmount": amount}; d["cater"] = c; r.data = d
-    x = create_order(db, u, kind=KIND, ref_id=r.id, creator_id=None, amount=amount, currency="INR", provider=None, description=f"LoopVib fee: {r.what}"[:120], note=f"fees:{r.id}", on_created=made)
+    x = create_order(db, u, kind=KIND, ref_id=r.id, creator_id=None, amount=amount, currency="INR", provider=None, description=f"LoopVib fee: {r.what}"[:120], note=f"cater:fees:{r.id}", on_created=made)
     return {"orderId": x["orderId"], "payUrl": x["payUrl"], "amount": amount, "paid": False, "testMode": x["testMode"]}
 
 def outside(db: Session, r: S.ShopBooking, which: str, evidence: dict | str | None, by: str = "system") -> dict:
@@ -162,19 +162,27 @@ def join_pay(kind: str, b: JoinPayIn, u: M.User = Depends(current_user), db: Ses
         x = kv_lock(db, PAID_JOIN, s.id, {}); x.value = {**dict(x.value or {}), kind: {"at": M.now_ms(), "by": u.id, "amount": 0, "orderId": None}}
         audit(db, u.handle, "cater.join", f"{s.id} {kind} free"); db.commit(); return {"paid": True, "amount": 0}
     if not MP.shown(db, u, KIND): raise HTTPException(409, "This payment isn't open now. Nothing was charged")
-    if o := db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == KIND, M.Order.ref_id == s.id, M.Order.note == f"join:{kind}", M.Order.status == "created", M.Order.pay_url.is_not(None)).limit(1)):
+    if o := db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == KIND, M.Order.ref_id == s.id, M.Order.note == f"cater:join:{kind}", M.Order.status == "created", M.Order.pay_url.is_not(None)).limit(1)):
         return {"paid": False, "orderId": o.id, "payUrl": o.pay_url, "amount": o.amount}
-    r = JF._order(db, u, kind, s.id, n, f"join:{kind}"); return {"paid": False, **r}
+    r = JF._order(db, u, kind, s.id, n, f"cater:join:{kind}"); return {"paid": False, **r}
 
 def on_paid(db: Session, o: M.Order) -> None:
-    """From mark_paid only, once for each cater_fee order: a registration fee is written against its store; a booking's fees are marked paid on the booking."""
-    note = o.note or ""
+    """From shop_pay.on_paid only, once for each shop_fee order with a cater: note: a registration fee is written against its store; a booking's fees are marked paid on the booking."""
+    note = (o.note or "").removeprefix("cater:")
     if note.startswith("join:"):
         kind = note[5:]; x = kv_lock(db, PAID_JOIN, o.ref_id, {}); x.value = {**dict(x.value or {}), kind: {"at": M.now_ms(), "by": o.user_id, "amount": o.amount, "orderId": o.id}}
         audit(db, "system", "cater.join", f"{o.ref_id} {kind} ₹{o.amount / 100:g} {o.id}")
     elif note.startswith("fees:") and (r := db.get(S.ShopBooking, o.ref_id, with_for_update=True)):
         d = dict(r.data or {}); c = dict(d.get("cater") or {}); c["pay"] = {**(c.get("pay") or {}), "feesPaid": M.now_ms(), "feeOrder": o.id}; d["cater"] = c; r.data = d
         audit(db, "system", "cater.fees.paid", f"{r.id} ₹{o.amount / 100:g} {o.id}")
+
+def money_gone(db: Session, o: M.Order) -> None:
+    """All of the payment went back (shop_pay.fee_returned): a registration fee is no longer paid; a booking's fees are open again."""
+    note = (o.note or "").removeprefix("cater:")
+    if note.startswith("join:"):
+        x = kv_lock(db, PAID_JOIN, o.ref_id, {}); v = dict(x.value or {}); v.pop(note[5:], None); x.value = v; audit(db, "system", "cater.join.back", f"{o.ref_id} {note[5:]} {o.id}")
+    elif note.startswith("fees:") and (r := db.get(S.ShopBooking, o.ref_id, with_for_update=True)):
+        d = dict(r.data or {}); c = dict(d.get("cater") or {}); p = {**(c.get("pay") or {})}; p.pop("feesPaid", None); p["feesBack"] = M.now_ms(); c["pay"] = p; d["cater"] = c; r.data = d; audit(db, "system", "cater.fees.back", f"{r.id} {o.id}")
 
 # ---------------------------------------------------------------- finance: receivables
 FIN_READ, FIN_WRITE = perm("finance.read"), perm("finance")

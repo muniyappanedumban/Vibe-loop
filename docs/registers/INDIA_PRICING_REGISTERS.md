@@ -198,6 +198,14 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `join.another_account` | join | Another account | unset | proposed | joining | buyer | account | joining_fee_rule | no |
 | `join.creator_edition` | join | Creator edition | unset | proposed | joining | buyer | account | joining_fee_rule | no |
 | `join.brand_edition` | join | Brand edition | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.catering_business_registration` | join | Catering: business registration | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.catering_owner_verification` | join | Catering: owner verification | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.catering_staff_member` | join | Catering: staff member | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.catering_chef` | join | Catering: chef | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.catering_server` | join | Catering: server | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.catering_temporary_worker` | join | Catering: temporary worker | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.catering_yearly_renewal` | join | Catering: yearly renewal | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.catering_verification_visit` | join | Catering: verification visit | unset | proposed | joining | buyer | account | joining_fee_rule | no |
 
 Owner approval 28 Nov: the §7 Glow ad rate card is live at exactly its proposed amounts (setup ₹5, creative review ₹0,
 minimum budget ₹50, CPM ₹20/1,000, CPC ₹2, CPV ₹1, CPI ₹5, CPA ₹10, fixed placement ₹99/day; CPL = leads.valid_lead_response ₹1);
