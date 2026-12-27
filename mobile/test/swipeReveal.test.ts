@@ -10,7 +10,7 @@ test('a short drag snaps back, a long one opens, a drag back closes', () => {
 });
 test('the Ring Log uses it only behind callLogSwipe, and the label only behind callMissedLabel', () => {
   const p = readFileSync(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8');
-  assert.ok(p.includes("features as any).callLogSwipe === true") && p.includes('swipeOn && r.peer ? <SwipeReveal'));
+  assert.ok(p.includes("features as any).callLogSwipe === true") && p.includes('swipeOn && who ? <SwipeReveal'));
   assert.ok(p.includes("features as any).callMissedLabel === true") && p.includes("missedOn && r.status === 'missed'"));
 });
 test('slide to answer: past 70 % answers, the Answer button stays when the switch is OFF', () => {

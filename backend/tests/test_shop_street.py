@@ -40,7 +40,7 @@ def street(shop, monkeypatch):      # noqa: F811
 
 @pytest.fixture
 def on(street, monkeypatch):
-    x = street; assert BASE["features"][ST.PART] is False; assert cost(x) == FEE and x.c.get(url(x), headers=x.buyer, params={"addressId": x.homes["buyer"]}).status_code == 404
+    x = street; assert ST.PART == "shopStreetFee" and BASE["features"][ST.PART] is False; assert cost(x) == FEE and x.c.get(url(x), headers=x.buyer, params={"addressId": x.homes["buyer"]}).status_code == 404
     monkeypatch.setitem(BASE["features"], ST.PART, True); join(x, x.buyer, x.homes["buyer"], 404)      # the store doesn't want it yet
     assert x.c.patch(f"/shop/stores/{x.sid}", headers=x.seller, json={"settings": {"streetRun": "yes"}}).status_code == 422; ok(x.c.patch(f"/shop/stores/{x.sid}", headers=x.seller, json={"settings": {"streetRun": True}})); return x
 

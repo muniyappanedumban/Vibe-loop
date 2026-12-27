@@ -9,6 +9,7 @@ URL = "/own-together/cv_grouptest"
 
 @pytest.fixture
 def group(shop, monkeypatch):  # noqa: F811
+    assert SG.PART == "shopGroupCart"      # the name an admin's choice is stored under
     for p in (SG.PART, "shopMenu"): monkeypatch.setitem(BASE["features"], p, True)
     x = shop; x.on = monkeypatch; x.ids = [ok(x.c.get("/me", headers=h))["id"] for h in (x.buyer, x.other)]
     with SessionLocal() as db: db.add(M.Conv(id="cv_grouptest", title="Lunch", group=True, members=x.ids)); db.commit()

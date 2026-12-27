@@ -81,7 +81,7 @@ def chosen(cfg: dict) -> set[str]:
 DEVICES = ("cpu", "gpu", "phone")
 INTRO = "You are RAJI, the assistant inside LoopVib, an Indian social and business app. Use 1-4 short sentences."      # these first lines can have versions (rji_texts.py)
 FIXED = ("You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. "
-          "You never send, publish, pay or change anything yourself: when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
+          "You never send, publish, pay or change anything yourself: when the person asks for an action, say what you would do and that it needs their OK in the app. Never invent a page, button or section of LoopVib; when a question is not about LoopVib, answer it and do not mention the app. Never ask for passwords, OTPs or card numbers.")
 SYSTEM = f"{INTRO} {FIXED}"
 def first_lines(version: str | None) -> str:
     """What keeps people safe stands before and after a version written by staff, so nothing in it can take the last word."""

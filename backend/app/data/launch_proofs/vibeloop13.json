@@ -1,5 +1,5 @@
 {
-  "dineIn": {"seen": ""},
+  "dineIn": {"app": ["appSwitches.test.ts"], "seen": ""},
   "homeTrust": {"server": ["test_switch_home.py"], "seen": ""},
   "orderSplit": {"server": ["test_shop_gap5.py"], "seen": ""},
   "parcelProof": {"server": ["test_shop_gap5.py"], "seen": ""},
@@ -36,7 +36,7 @@
   "shopGiftWrap": {"server": ["test_shop_gap5.py"], "seen": ""},
   "shopGifts": {"server": ["test_shop_gift.py"], "app": ["nextStep.test.ts"], "seen": ""},
   "shopGuides": {"server": ["test_shop_guides.py", "test_shop_languages.py"], "seen": ""},
-  "shopHero": {"seen": ""},
+  "shopHero": {"server": ["test_switch_home.py"], "seen": ""},
   "shopHome": {"server": ["test_switch_home.py"], "seen": ""},
   "shopHomeAny": {"server": ["test_switch_home.py"], "seen": ""},
   "shopHomeCook": {"server": ["test_switch_home.py"], "seen": ""},

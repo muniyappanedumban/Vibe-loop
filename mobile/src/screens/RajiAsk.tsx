@@ -24,6 +24,7 @@ import { careLine } from '../lib/rajiCare';
 import { openLinkSafely } from '../lib/linkSafety';
 import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink, placeLine, mapReach } from '../lib/raji';
 import { num } from '../lib/locale';
+import { openRoute } from '../lib/guard';      // a tab (Profile, Create) opens too, not only a page
 
 const K = 'app.screens.RajiAsk.';
 export function RajiAsk({ navigation, route }: any) {
@@ -110,7 +111,7 @@ export function RajiAsk({ navigation, route }: any) {
                   {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
                 {t.a.kind === 'app' && t.a.dated ? <RajiSources items={t.a.sources as any} agree={t.a.agree} /> : t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
                 {t.a.kind === 'make' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="image" title={$t(K + 'open_maker', 'Open the maker')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
-                {t.a.kind === 'part' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_part', 'Open it')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
+                {t.a.kind === 'part' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_part', 'Open it')} onPress={() => openRoute(t.a!.open!, t.a!.params)} /> : null}
                 {t.a.kind === 'contacts' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="users" title={$t(K + 'open_contacts', 'Open Find people')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
                 {t.a.kind === 'unknown' && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'help', 'Open Help')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}
                 <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{noteUnder(t.a)}</Text>

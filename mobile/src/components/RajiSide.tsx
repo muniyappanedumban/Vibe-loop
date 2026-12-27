@@ -1,4 +1,5 @@
 /** RAJI in a panel beside the page on a computer. The same RAJI screen as everywhere; only its place is new. Phones never see it. */
+import { runs } from '../lib/tourRoutes';
 import { inkOn } from '../lib/contrast';
 import React, { useEffect, useMemo, useState } from 'react';
 import { linkInk } from '../lib/linkInk';
@@ -35,7 +36,7 @@ export function RajiDot({ navRef }: { navRef: any }) {
   const desk = useDesk(); const e = useSwitch('rajiEverywhere'), a = useSwitch('raji01'), b = useSwitch('rji'); const on = e && a && b; const talk = useSwitch('rajiTalk');
   const own = useStore(s => s.settings.aiEnabled); const [route, setRoute] = useState(''); const [menu, setMenu] = useState(false); const beside = useBubbleUp(x => x.up);
   useEffect(() => { const f = () => { try { setRoute(navRef.getCurrentRoute()?.name || ''); } catch {} }; f(); return navRef.addListener?.('state', f); }, [navRef]);
-  if (desk || !on || !own || !route || NO_DOT.has(route)) return null;
+  if (desk || !on || !own || !route || NO_DOT.has(route) || runs(route)) return null;
   const go = (r: string) => { setMenu(false); try { if (navRef.isReady()) navRef.navigate(r); } catch {} };
   const row = (label: string, r: string) => <Pressable key={r} accessibilityRole="button" accessibilityLabel={label} onPress={() => go(r)} style={{ minHeight: 44, paddingHorizontal: S.md, justifyContent: 'center' }}><Text style={[T.body, { color: C.ink }]}>{label}</Text></Pressable>;
   return <View pointerEvents="box-none" style={{ position: 'absolute', right: beside ? 82 : S.md, bottom: beside ? 112 : 96, alignItems: 'flex-end' }}>

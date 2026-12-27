@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { moduleOfRoute, moduleOfStore, TOUR_MODULES } from '../src/lib/tourRoutes.ts';
+import { runs, moduleOfRoute, moduleOfStore, TOUR_MODULES } from '../src/lib/tourRoutes.ts';
 import { claim, holdCall, quiet, release, useRoute } from '../src/lib/guard.ts';
 
 test('routes find their module; others show no tour', () => {
@@ -28,4 +28,8 @@ test('the tips wait for their turn: after every notice, and never over a call, a
   show(null, 'Payments'); assert.equal(quiet(), true); show(null, 'Home');
   const src = readFileSync(new URL('../src/components/Tour.tsx', import.meta.url), 'utf8');
   assert.match(src, /want = !!d\?\.show && !gone && !!s && !quiet\(\), mine = want && overlay === 'tour'/); assert.match(src, /if \(!mine \|\| !ready \|\| !s\) return null;/);
+});
+test('no tour and no RAJI button over a game or a call that is running', () => {
+  for (const r of ['GameChess', 'GameBadminton', 'ChatGameRoom', 'Call', 'GroupCall']) { assert.equal(runs(r), true); assert.equal(moduleOfRoute(r), null); }
+  for (const r of ['GamesHub', 'GameConsole', 'ChatGamesList', 'CallLog', 'Home']) assert.equal(runs(r), false);
 });
