@@ -15,6 +15,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .activity import IST
 from .config_resolver import BASE
 from .kvutil import kv_lock
 from .security import current_user, audit
@@ -145,12 +146,12 @@ def fans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return [{"userId": r[0], "handle": getattr(users.get(r[0]), "handle", None), "lifetime": int(r[1]), "payments": r[2], "first": r[3], "last": r[4]} for r in rows]
 
 
-def _month_start(d: dt.datetime) -> dt.datetime: return dt.datetime(d.year, d.month, 1, tzinfo=dt.timezone.utc)
+def _month_start(d: dt.datetime) -> dt.datetime: return dt.datetime(d.year, d.month, 1, tzinfo=IST)      # a month in India, as in the statements
 
 
 @router.get("/me/earn/forecast", dependencies=BOOKS)
 def forecast(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    cur = _month_start(dt.datetime.now(dt.timezone.utc)); months = []
+    cur = _month_start(dt.datetime.now(IST)); months = []
     s = cur
     for _ in range(6):
         p = _month_start(s - dt.timedelta(days=1)); months.insert(0, (p, s)); s = p
