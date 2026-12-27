@@ -293,6 +293,8 @@ export const chat = {
     if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : body.kind === 'voice' ? 'Voice' : 'Photo'}` }); return; }
     await wrap(call('POST', '/status', body)); await shown(chat.loadStatuses());
   },
+  /** The page before the oldest Mood on the phone (the server gives at most 100 at a time). Returns how many came. */
+  async loadOlderStatuses(): Promise<number> { const have = get().statuses; const at = Math.min(...have.map(s => s.at)); if (!online() || !have.length || !isFinite(at)) return 0; const r = await call<any[]>('GET', `/status?before=${at}`); const ids = new Set(have.map(s => s.id)); const more = normS(r).filter(s => !ids.has(s.id)); if (more.length) set(s => ({ statuses: [...s.statuses, ...more] })); return r.length; },
   async loadStatuses() { if (online()) await take(call<any[]>('GET', '/status'), r => set(s => fresh(s, { statuses: normS(r), ...got(s, 'statuses') }))); },
   /** Photo/video Moods still uploading (outbox) — shown first in the Moods grid with progress. */
   pendingStatuses(): Status[] {

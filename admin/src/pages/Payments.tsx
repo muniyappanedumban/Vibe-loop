@@ -41,7 +41,7 @@ export function Payments({ at = 'start' }: { at?: Tab }) {
   const [tab, setTab] = useState<Tab>(() => asked() ?? at);
   const upis = useApi<Upis>('/admin/money/upis'), ways = useApi<Methods>('/admin/money/methods'), modes = useApi<Modes>('/admin/money/pay-modes'), own = useApi<{ on: boolean }>(`/admin/turn-on/${SWITCH}`), live = useApi<Live>('/admin/money/live'), slots = useApi<Slots>('/admin/money/plan-slots');
   const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? [], write = perms.includes('finance.write');
-  const waiting = useApi<{ items: unknown[] }>('/admin/money/utr-checks').data?.items.length ?? 0;
+  const waiting = useApi<{ total: number }>('/admin/money/utr-checks?limit=1').data?.total ?? 0;      // the count alone, never the whole list
   if (upis.error) return <KIT.Card title="Payments"><Off r={upis} /></KIT.Card>;
   if (!upis.data || !modes.data || !slots.data || !ways.data) { const bad = [modes, slots, ways].find(r => r.error); return bad ? <KIT.Card title="Payments"><Off r={bad} /></KIT.Card> : <p className="loading">Loading…</p>; }
   const s = { upis: upis as Res<Upis>, modes: modes as Res<Modes>, slots: slots as Res<Slots>, ways: ways as Res<Methods>, own: { on: own.data?.on ?? false, reload: own.reload }, live: live.data, write, go: setTab };

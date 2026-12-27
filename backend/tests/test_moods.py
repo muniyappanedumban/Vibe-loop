@@ -118,3 +118,10 @@ def test_expired_moods_take_their_file(client, riya):
         db.get(M.Status, s["id"]).at = M.now_ms() - 73 * 3600_000; db.commit()
         assert purge_moods(db) >= 1 and db.get(M.Status, s["id"]) is None
     assert client.get(s["media"]["url"]).status_code == 404
+
+
+def test_the_older_page_of_moods(client, riya):
+    ids = [client.post("/status", headers=riya, json={"kind": "text", "text": f"page {i}"}).json()["id"] for i in range(3)]
+    first = client.get("/status?limit=2", headers=riya).json(); assert [x["id"] for x in first] == [ids[2], ids[1]]
+    older = client.get(f"/status?limit=2&before={first[-1]['at']}", headers=riya).json(); assert [x["id"] for x in older] == [ids[0]]
+    assert client.get("/status?before=0", headers=riya).status_code == 422

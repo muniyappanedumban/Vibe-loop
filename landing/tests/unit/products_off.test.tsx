@@ -7,7 +7,7 @@ async function page(path: string, modulesOff: string[]) {
   vi.resetModules(); vi.stubEnv('VITE_API_BASE_URL', 'https://api.test');
   vi.stubGlobal('fetch', vi.fn(async (u: string) => new Response(JSON.stringify(String(u).includes('/web-properties') ? [{ key: 'landing', modulesOff }] : {}), { status: 200 })));
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
-  const router = await import('react-router-dom'); const { AppRoutes } = await import('../../src/App');
+  const router = await import('react-router-dom'); const { AppRoutes, preloadPages } = await import('../../src/App'); await preloadPages();      // pages are fetched on first use
   return render(<router.MemoryRouter initialEntries={[path]}><AppRoutes /></router.MemoryRouter>);
 }
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });

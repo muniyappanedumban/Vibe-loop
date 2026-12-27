@@ -30138,5 +30138,15 @@
   "app.screens.RjiIntegrations.most": "Most, in rupees",
   "app.screens.RjiIntegrations.set": "Set the limit",
   "app.screens.RjiIntegrations.no_limits": "No limit set. Without one, RAJI may not spend anything.",
-  "app.screens.RjiIntegrations.drop": "Remove"
+  "app.screens.RjiIntegrations.drop": "Remove",
+  "app.chat.MoodPeople.older": "Older Moods",
+  "app.chat.screens.GroupCall.kind_video": "Group Face Call",
+  "app.chat.screens.GroupCall.kind_voice": "Group Voice Call",
+  "app.chat.screens.GroupCall.is_calling": "{name} is calling",
+  "app.chat.screens.GroupCall.n_in_call": "{n} in call",
+  "app.chat.screens.GroupCall.sharing_screen": "sharing screen",
+  "app.components.UI.on": "On",
+  "app.components.UI.off": "Off",
+  "app.chat.screens.GroupCall.host_controls": "Host controls",
+  "app.screens.MyReceipts.all": "All"
 }

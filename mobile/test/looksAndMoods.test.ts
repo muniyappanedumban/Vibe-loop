@@ -35,3 +35,7 @@ test('Lensbox: a camera refused for good leads to the phone settings, not to a b
 test('a locked look says why on a tap, and is still read as locked', () => {
   const s = read('../src/components/LookPicker.tsx'); assert.match(s, /if \(x\.locked\) \{ setSaid\(true\)/); assert.match(s, /locked_why/); assert.match(s, /accessibilityState=\{\{ checked: on, disabled: x\.locked \}\}/); assert.doesNotMatch(s, /disabled=\{x\.locked\}/);
 });
+test('more than 100 Moods: a page of older ones on a tap, never the same twice', () => {
+  const s = read('../src/chat/useChat.ts'); assert.match(s, /loadOlderStatuses\(\): Promise<number>/); assert.match(s, /\/status\?before=\$\{at\}/); assert.match(s, /filter\(s => !ids\.has\(s\.id\)\)/);
+  const p = read('../src/chat/MoodPeople.tsx'); assert.match(p, /all >= 100 && more \?/); assert.match(p, /setMore\(n >= 100\)/);
+});

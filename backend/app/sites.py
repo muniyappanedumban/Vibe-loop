@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
-from .security import current_user
+from .security import audit, current_user
 from .perms import perm
 
 router = APIRouter(tags=["sites"])
@@ -484,10 +484,11 @@ def admin_list(q: str = "", offset: int = 0, a: M.User = Depends(perm("moderatio
 def admin_hide(sid: str, hide: bool = True, a: M.User = Depends(perm("moderation.write")), db: Session = Depends(get_db)):
     s = _get(db, sid)
     if not s: raise HTTPException(404, "Not found")
-    s["hidden"] = bool(hide); _put(db, s); db.commit(); return {"ok": True, "hidden": s["hidden"]}
+    s["hidden"] = bool(hide); _put(db, s); audit(db, a.handle, "sites.hide" if hide else "sites.show", sid); db.commit(); return {"ok": True, "hidden": s["hidden"]}
 
 
 @router.put("/admin/sites/settings")
 def admin_settings(b: SettingsIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     v = {"free": [f for f in b.free if f in FORMATS], "max": b.max}
-    db.merge(M.KV(ns="settings", key="sites", value=v)); db.commit(); return v
+    was = (db.get(M.KV, ("settings", "sites")) or M.KV(value=None)).value
+    db.merge(M.KV(ns="settings", key="sites", value=v)); audit(db, a.handle, "sites.settings", "", before=was, after=v); db.commit(); return v

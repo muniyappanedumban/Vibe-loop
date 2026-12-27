@@ -197,3 +197,38 @@ def creator_enquiries(oid: str, u: M.User = Depends(current_user), db: Session =
     if not c or role_of(db, c.id, u) != "agency" or not may(db, c.id, u, "brands.read") or not feature(db, c, "brandEnquiries"): raise HTTPException(404, "Not found")
     from .creator_deals import agency_enquiries, quotes_on
     return {"items": agency_enquiries(db, c), "mayQuote": may(db, c.id, u, "brands.quote") and quotes_on(db, c) and quotes_on(db, u)}
+
+
+# ---------------------------------------------------------------- staff: the agency links (27 Dec). A plain list and a way to end one; nothing else is decided here.
+from .perms import perm
+from .security import audit
+
+
+def _link(r: M.KV, db: Session) -> dict:
+    cid, aid = r.key.split(":", 1); c, a = db.get(M.User, cid), db.get(M.User, aid); v = r.value or {}
+    who = lambda x, i: {"id": i, "handle": x.handle if x else None, "name": x.name if x else "(gone)"}  # noqa: E731
+    return {"creator": who(c, cid), "agency": who(a, aid), "status": v.get("status"), "can": v.get("can") or [], "at": v.get("at"), "live": bool(c and a and role_of(db, cid, a) == "agency")}
+
+
+@router.get("/admin/agency-links")
+def agency_links(q: str | None = None, a: M.User = Depends(perm("campaigns.read")), db: Session = Depends(get_db)):
+    """Every agency link, invited or accepted; live = it works right now (switches on, nobody blocked or suspended). q narrows by handle or name."""
+    rows = [_link(r, db) for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["role"].as_string() == "agency").order_by(M.KV.key).limit(1000)) if (r.value or {}).get("status") in ("invited", "accepted")]
+    if q:
+        w = q.strip().lstrip("@").lower()
+        rows = [x for x in rows if any(w in str(p.get(k) or "").lower() for p in (x["creator"], x["agency"]) for k in ("handle", "name", "id"))]
+    return {"items": rows, "total": len(rows)}
+
+
+class EndLinkIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
+
+
+@router.post("/admin/agency-links/{cid}/{aid}/end")
+def end_agency_link(cid: str, aid: str, b: EndLinkIn, a: M.User = Depends(perm("campaigns.write")), db: Session = Depends(get_db)):
+    """Staff end one link. Both sides are told, with the reason; the line goes into the audit log. The creator may invite the agency again."""
+    r = db.get(M.KV, (NS, f"{cid[:40]}:{aid[:40]}"))
+    if not r or (r.value or {}).get("role") != "agency": raise HTTPException(404, "Link not found")
+    why = b.reason.strip(); db.delete(r)
+    for uid, text in ((cid[:40], "LoopVib ended your agency link"), (aid[:40], "LoopVib ended an agency link of yours")):
+        if db.get(M.User, uid): db.add(M.Notice(user_id=uid, kind="social", title=text, body=why[:300], route="CreatorTeam"))
+    audit(db, a.handle, "agency_link.end", f"{cid[:40]}:{aid[:40]} {why}"[:300]); db.commit(); return {"ended": True}

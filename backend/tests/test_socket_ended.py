@@ -349,3 +349,15 @@ def test_a_damaged_row_beside_a_healthy_one(client, riya):
     for bad in ('["x"]', '"x"', "5", '{"deletedAt": "x"}'):
         with SessionLocal() as db: db.execute(text("UPDATE users SET settings = :v WHERE id = :i"), {"v": bad, "i": ME}); db.commit()
         with SessionLocal() as db: assert b not in [c for c, _ in RT.ended(db, [a, b])], bad
+
+def test_whoever_left_in_one_test_is_not_seen_in_the_next(client, monkeypatch):
+    """PR 660, part 4: "offline" of u1 was written after the tables were filled for the next test, whose two chat lists then differed in lastSeen."""
+    from tests.conftest import _join_background_scans, _reset_db
+    real, begun = RT._went_offline, threading.Event()
+    def slow(uid, ghost): begun.set(); time.sleep(1); real(uid, ghost)
+    monkeypatch.setattr(RT, "_went_offline", slow); h = login(client, "u1@demo.vibeloop.app")
+    with client.websocket_connect("/ws?token=" + h["Authorization"].split()[1]) as ws: assert recv(ws)["type"] == "hello" and until(lambda: "u1" in RT.hub.said)
+    assert begun.wait(10); _join_background_scans(); _reset_db()      # what the client fixture does before the next test
+    def seen():
+        with SessionLocal() as db: return db.get(M.User, "u1").last_seen_at
+    at = seen(); time.sleep(1.5); assert seen() == at and "u1" not in RT.hub.said and "u1" not in RT.hub.added

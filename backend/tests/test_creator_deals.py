@@ -105,3 +105,18 @@ def test_admin_words_go_under_new_agreements_only(client, riya, brand, admin, on
     r = client.put("/admin/brand-enquiries/deals", headers=admin, json={"days": 3, "note": "House line", "reason": "test words"}); assert r.status_code == 200, r.text
     assert "House line" not in _quotes(client, brand)[0]["text"]; q = client.post(f"/me/enquiries/{eid}/quote", headers=riya, json=Q).json()
     assert "House line" in q["text"] and 2 * 86_400_000 < q["until"] - q["at"] <= 3 * 86_400_000 and client.put("/admin/brand-enquiries/deals", headers=riya, json={"days": 3, "reason": "not staff"}).status_code == 403
+
+def test_staff_see_the_agency_links_and_may_end_one(client, riya, brand, agent, admin, on):
+    """27 Dec: staff had no list of who looks after whose account. A plain list (campaigns.read) and an end with a reason that both sides read (campaigns.write)."""
+    on(); rid, aid = _id(client, riya), _id(client, agent); links = lambda q="": client.get("/admin/agency-links" + q, headers=admin).json()["items"]  # noqa: E731
+    assert links() == [] and client.get("/admin/agency-links", headers=brand).status_code == 403
+    client.post("/me/team/invite", headers=riya, json={"userId": aid, "role": "agency", "can": ["insights.read"]})
+    assert [(x["creator"]["id"], x["agency"]["id"], x["status"], x["live"]) for x in links()] == [(rid, aid, "invited", False)]
+    client.post(f"/me/team/of/{rid}/accept", headers=agent); l = links()[0]; assert l["live"] is True and l["can"] == ["insights.read"] and links("?q=nobodyatall") == [] and len(links(f"?q={l['agency']['handle']}")) == 1
+    end = lambda h, why: client.post(f"/admin/agency-links/{rid}/{aid}/end", headers=h, json={"reason": why})  # noqa: E731
+    assert end(brand, "not my place").status_code == 403 and end(admin, "tiny").status_code == 422
+    assert end(admin, "The creator asked us by mail").json()["ended"] is True
+    assert links() == [] and client.get("/me/agency", headers=agent).json()["creators"] == [] and end(admin, "once more").status_code == 404
+    with SessionLocal() as db:
+        assert db.query(M.Notice).filter(M.Notice.user_id.in_((rid, aid)), M.Notice.title.like("LoopVib ended%")).count() == 2
+        assert db.query(M.Audit).filter(M.Audit.action == "agency_link.end", M.Audit.detail.like(f"{rid}:{aid}%")).count() == 1

@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../../src/App';
+import { preloadPages } from '../../src/App';
+beforeAll(() => preloadPages());      // pages are fetched on first use; here once, before any render
 import routes from '../../src/content/routes.json';
 import { FEATURES } from '../../src/content/features';
 import licences from '../../src/content/licences.json';

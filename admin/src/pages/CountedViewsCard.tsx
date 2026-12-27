@@ -5,13 +5,13 @@ import { api } from '../api';
 import { dueFromDay } from '../workMeta';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
 
-type Row = { id: string; day: string; kind: 'video' | 'live'; by: string; seen: number; counted: number; held: number; watchSec: number; leftOut: Record<string, number>; state: string; why: string[]; decidedBy: string; note: string };
+type Row = { id: string; day: string; kind: 'video' | 'post' | 'story' | 'live'; by: string; seen: number; counted: number; held: number; watchSec: number; leftOut: Record<string, number>; state: string; why: string[]; decidedBy: string; note: string };
 type Held = { on: boolean; waiting: number; items: Row[] };
 type Vals = Record<string, number | null>;
 type Change = { v: number; at: number; by: string; why: string; changed: Record<string, [number | null, number | null]> };
-type Rules = { on: boolean; rules: Vals; between: Record<string, [number, number]>; missing: { video: string[]; live: string[] }; before: Change[] };
+type Rules = { on: boolean; rules: Vals; between: Record<string, [number, number]>; missing: Record<string, string[]>; before: Change[] };
 const NAMES: Record<string, string> = {
-  minSec: 'A video is watched for at least (seconds)', share: 'or at least this part of it (percent)', minLen: 'Shorter videos never count (seconds)', againDays: 'The same person counts again after (days; 1 = once a day)',
+  minSec: 'A video or a post is on the screen for at least (seconds)', share: 'or at least this part of it (percent)', minLen: 'Shorter videos never count (seconds)', againDays: 'The same person counts again after (days; 1 = once a day)',
   liveMinSec: 'A live is watched for at least (seconds)', newDays: 'An account is new for (days)', newShare: 'Wait for staff: more than this part from new accounts (percent)', linkShare: 'Wait for staff: more than this part from shared links (percent)',
   sameNet: 'Wait for staff: more than this many from one internet address', sameDevice: 'Wait for staff: more than this many from one phone', dayNet: 'Wait for staff: more than this many of one creator’s views from one internet address in a day, all videos together', dayDevice: 'Wait for staff: more than this many of one creator’s views from one phone in a day, all videos together', jumpTimes: 'Wait for staff: this many times the creator’s usual day',
   longFrom: 'A video is a long one from (seconds; only for the rate)', jumpDays: 'The usual day is measured over (days)', jumpFrom: 'Parts and jumps are looked at from (views a day)' };
@@ -30,7 +30,7 @@ export default function CountedViewsCard() {
   const save = () => act(async () => { fill(await api<Rules>('/admin/counted-views/rules', { method: 'PUT', body: { why, values: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() === '' ? null : Number(v)])) } })); setWhy(''); });      // a change waits for a second person: api() says so
   const decide = (x: Row, count: boolean) => act(async () => { await api(`/admin/counted-views/${x.id}/${x.day}`, { method: 'POST', body: { count, day: whole, note: notes[x.id + x.day] ?? '' } }); await load(); });
   const list = (o: Record<string, number>) => Object.entries(o).map(([k, n]) => `${OUT[k] ?? k}: ${n}`).join(', ');
-  const miss = r ? [...new Set([...r.missing.video, ...r.missing.live])] : [];
+  const miss = r ? [...new Set(Object.values(r.missing).flat())] : [];
   return <Card title="Views that count for income" extra={<label><input type="checkbox" checked={state === 'decided'} onChange={e => setState(e.target.checked ? 'decided' : 'held')} /> Already decided</label>}>
     <p className="muted">One row is one video and one day. A creator sees the reasons as numbers, never who watched. {d && !d.on ? <Pill tone="gray">switch is off</Pill> : null}</p>
     {d && state === 'held' && d.items.length > 1 ? <label><input type="checkbox" checked={whole} onChange={e => setWhole(e.target.checked)} /> My decision is for all waiting videos of the same creator and day</label> : null}

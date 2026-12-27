@@ -4,13 +4,14 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { t as $t, useConfig } from '../lib/config';
+import { askAgain } from '../lib/askOnce';
 import { call, online } from '../lib/api';
 import { C } from '../theme/tokens';
 import { Avatar } from './UI';
 
 export function GlowMoods({ navigation }: { navigation: any }) {
   const on = useConfig(s => (s.cfg.features as any)?.moodGlow === true && s.cfg.features?.statuses !== false); const [list, setList] = useState<any[]>([]);
-  useFocusEffect(React.useCallback(() => { let here = true; if (on && online()) call<any[]>('GET', '/status?place=glow&limit=50').then(r => { if (here) setList(r); }).catch(() => {}); return () => { here = false; }; }, [on]));
+  useFocusEffect(React.useCallback(() => { let here = true; if (on && online() && askAgain('glowMoods', 30_000)) call<any[]>('GET', '/status?place=glow&limit=50').then(r => { if (here) setList(r); }).catch(() => {}); return () => { here = false; }; }, [on]));
   const first = [...list].reverse().filter((x, i, a) => a.findIndex(y => y.user.id === x.user.id) === i);      // one circle for each person, starting at their oldest
   if (!on || !first.length) return null;
   return <View style={{ marginTop: 14 }}><Text style={{ color: C.ink, fontWeight: '700', fontSize: vfs(15), marginBottom: 8 }} accessibilityRole="header">{$t("app.components.GlowMoods.moods", "Moods")}</Text>

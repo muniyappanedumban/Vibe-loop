@@ -191,6 +191,7 @@ const SupportDesk = lazy(() => import('./pages/SupportDesk').then(m => ({ defaul
 const CompliancePage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.CompliancePage })));
 const PulsePage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.PulsePage })));
 const CreatorDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.CreatorDeskPage })));
+const CampaignDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.CampaignDeskPage })));
 const HoodDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.HoodDeskPage })));
 const MediaPresets = lazy(() => import('./pages/MediaPresets').then(m => ({ default: m.MediaPresets })));
 const Catalog10k = lazy(() => import('./pages/Catalog10k').then(m => ({ default: m.Catalog10k })));
@@ -474,6 +475,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['compliance', 'Compliance'],
   ['pulse', 'Vibe Pulse'],
   ['creators', 'Creator Desk'],
+  ['creatordeals', 'Creator campaigns'],
   ['hooddesk', 'Hood Desk'],
   ['copyright', 'Copyright Desk'],
   ['rights', 'Rights Registry'],
@@ -690,6 +692,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   compliance: 'privacy.read',
   pulse: 'analytics.read',
   creators: 'users.read',
+  creatordeals: 'campaigns.read',      // the Brand Manager's own desk: creator campaigns and agency links
   hooddesk: 'moderation.read',
   settings: 'config.read',
   emoji: 'config.read',
@@ -1330,7 +1333,7 @@ function Extras() {
       {q.error ? <ApiErr msg={q.error} retry={q.reload} /> : !q.data ? <p className="loading">Loading…</p> :
       <table><thead><tr><th>Day</th><th>Question</th><th>Answers</th><th /></tr></thead><tbody>
         {q.data.map(x => <tr key={x.day} className={x.day < today ? 'dim' : ''}><td className="mono">{x.day}{x.day === today ? <> <Pill tone="violet">today</Pill></> : null}</td>
-          <td>{x.day >= today ? <input style={{ width: '100%' }} value={edit[x.day] ?? x.question} onChange={e => setEdit({ ...edit, [x.day]: e.target.value })} /> : x.question} {x.custom ? <Pill tone="amber">custom</Pill> : null}</td>
+          <td>{x.day >= today ? <input style={{ width: '100%' }} aria-label="Question of the day" value={edit[x.day] ?? x.question} onChange={e => setEdit({ ...edit, [x.day]: e.target.value })} /> : x.question} {x.custom ? <Pill tone="amber">custom</Pill> : null}</td>
           <td className="num">{x.answers}</td>
           <td className="r">{x.day >= today && <div className="row">
             <button className="btn sm prism" disabled={busy || !(edit[x.day] ?? '').trim() || edit[x.day] === x.question} onClick={() => run(() => api('/admin/addons/spark', { method: 'PUT', body: { day: x.day, text: edit[x.day] } }), 'Saved successfully.', q.reload)}>Save</button>
@@ -1367,8 +1370,8 @@ function Incidents() {
       </Card>
       <Card title="Open an incident">
         <label className="lbl">Title</label><input aria-label="What's happening" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="What's happening" />
-        <label className="lbl">Severity</label><select value={f.severity} onChange={e => setF({ ...f, severity: e.target.value })}>{['low', 'medium', 'high', 'critical'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
-        <label className="lbl">Details</label><textarea rows={4} value={f.detail} onChange={e => setF({ ...f, detail: e.target.value })} />
+        <label className="lbl">Severity</label><select aria-label="Severity" value={f.severity} onChange={e => setF({ ...f, severity: e.target.value })}>{['low', 'medium', 'high', 'critical'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
+        <label className="lbl">Details</label><textarea aria-label="Details" rows={4} value={f.detail} onChange={e => setF({ ...f, detail: e.target.value })} />
         <button className="btn prism mt" disabled={busy || f.title.trim().length < 3} onClick={() => run(() => api('/admin/incidents', { method: 'POST', body: f }), 'Incident opened', () => { setF({ title: '', severity: 'medium', detail: '' }); r.reload(); })}>Open incident</button>
       </Card>
     </div>
@@ -1462,16 +1465,16 @@ function Chips({ items, set, ph, mono }: { items: string[]; set: (v: string[]) =
   const [v, setV] = useState('');
   const add = () => { const t = v.trim(); if (t && !items.includes(t)) set([...items, t]); setV(''); };
   return <div className="chips">{items.map(w => <span key={w} className={'chip' + (mono ? ' mono' : '')}>{w}<button aria-label={'Remove ' + w} onClick={() => set(items.filter(x => x !== w))}><Icon name="x" size={12} /></button></span>)}
-    <input value={v} onChange={e => setV(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder={ph} /><button className="btn sm ghost" onClick={add} disabled={!v.trim()}>Add</button></div>;
+    <input aria-label="Add a word" value={v} onChange={e => setV(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder={ph} /><button className="btn sm ghost" onClick={add} disabled={!v.trim()}>Add</button></div>;
 }
 type Sec<K extends SettingsSection> = { v: Settings[K]; set: (p: Partial<Settings[K]>) => void };
 
 function SGeneral({ v, set }: Sec<'general'>) {
   return <>
-    <label className="lbl">Platform name</label><input className="wide" value={v.name} onChange={e => set({ name: e.target.value })} />
-    <label className="lbl">Tagline</label><input className="wide" value={v.tagline} onChange={e => set({ tagline: e.target.value })} />
+    <label className="lbl">Platform name</label><input aria-label="Platform name" className="wide" value={v.name} onChange={e => set({ name: e.target.value })} />
+    <label className="lbl">Tagline</label><input aria-label="Tagline" className="wide" value={v.tagline} onChange={e => set({ tagline: e.target.value })} />
     <label className="lbl">Default language</label>
-    <select value={v.language} onChange={e => set({ language: e.target.value })}>{['English (India)', 'हिन्दी (Hindi)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'বাংলা (Bengali)', 'मराठी (Marathi)', 'ಕನ್ನಡ (Kannada)'].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>
+    <select aria-label="Default language" value={v.language} onChange={e => set({ language: e.target.value })}>{['English (India)', 'हिन्दी (Hindi)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'বাংলা (Bengali)', 'मराठी (Marathi)', 'ಕನ್ನಡ (Kannada)'].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>
     <div className="mt" />
     <p className="note">Maintenance mode and read-only mode are on <a className="link" href="#/flags">Emergency stops</a>.</p>
     <div className="preview-brand"><Logo /><div><b>{v.name || '—'}</b><small>{v.tagline}</small></div></div>
@@ -1479,10 +1482,10 @@ function SGeneral({ v, set }: Sec<'general'>) {
 }
 function SSecurity({ v, set }: Sec<'security'>) {
   return <>
-    <Field label="Minimum password length" hint="Applies at next password change."><input type="number" min={8} max={64} value={v.minLength} onChange={e => set({ minLength: +e.target.value })} /> <span className="muted">chars</span></Field>
+    <Field label="Minimum password length" hint="Applies at next password change."><input aria-label="Minimum password length" type="number" min={8} max={64} value={v.minLength} onChange={e => set({ minLength: +e.target.value })} /> <span className="muted">chars</span></Field>
     <Field label="Require symbols & mixed case"><Toggle label="Require symbols" on={v.requireSymbols} onClick={() => set({ requireSymbols: !v.requireSymbols })} /></Field>
-    <Field label="Forced rotation" hint="NIST guidance: avoid forced rotation unless compromise is suspected."><select value={v.rotationDays} onChange={e => set({ rotationDays: +e.target.value })}>{[0, 90, 180, 365].map(d => <option key={d} value={d}>{d ? d + ' days' : 'Never'}</option>)}</select></Field>
-    <Field label="Session timeout" hint="Idle staff and creator sessions sign out after this."><select value={v.sessionMins} onChange={e => set({ sessionMins: +e.target.value })}>{[15, 30, 60, 240, 720].map(m => <option key={m} value={m}>{m < 60 ? m + ' min' : m / 60 + ' h'}</option>)}</select></Field>
+    <Field label="Forced rotation" hint="NIST guidance: avoid forced rotation unless compromise is suspected."><select aria-label="Forced rotation" value={v.rotationDays} onChange={e => set({ rotationDays: +e.target.value })}>{[0, 90, 180, 365].map(d => <option key={d} value={d}>{d ? d + ' days' : 'Never'}</option>)}</select></Field>
+    <Field label="Session timeout" hint="Idle staff and creator sessions sign out after this."><select aria-label="Session timeout" value={v.sessionMins} onChange={e => set({ sessionMins: +e.target.value })}>{[15, 30, 60, 240, 720].map(m => <option key={m} value={m}>{m < 60 ? m + ' min' : m / 60 + ' h'}</option>)}</select></Field>
     <Field label="Passkeys (WebAuthn)" hint="Allow passwordless sign-in with device passkeys."><Toggle label="Passkeys" on={v.passkeys} onClick={() => set({ passkeys: !v.passkeys })} /></Field>
     <label className="lbl">MFA enforcement per role</label>
     <div className="rolegrid">{Object.entries(v.mfa).map(([r, on]) => <div key={r} className="rolecell"><span>{r}</span><Toggle label={'MFA ' + r} on={on} onClick={() => set({ mfa: { ...v.mfa, [r]: !on } })} /></div>)}</div>
@@ -1493,7 +1496,7 @@ function SModeration({ v, set }: Sec<'moderation'>) {
   return <>
     <label className="lbl">Reason codes</label>
     <table><thead><tr><th>Code</th><th>Label</th><th /></tr></thead><tbody>
-      {v.reasons.map((r, i) => <tr key={r.code}><td><code>{r.code}</code></td><td><input className="wide" value={r.label} onChange={e => set({ reasons: v.reasons.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} /></td>
+      {v.reasons.map((r, i) => <tr key={r.code}><td><code>{r.code}</code></td><td><input className="wide" aria-label="Reason text" value={r.label} onChange={e => set({ reasons: v.reasons.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} /></td>
         <td className="r"><button className="btn sm danger" onClick={() => set({ reasons: v.reasons.filter((_, j) => j !== i) })}>Remove</button></td></tr>)}
       <tr><td><input aria-label="R-NEW" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="R-NEW" /></td><td><input aria-label="Description" className="wide" value={label} onChange={e => setLabel(e.target.value)} placeholder="Description" /></td>
         <td className="r"><button className="btn sm ghost" disabled={!code.trim() || !label.trim() || v.reasons.some(r => r.code === code.trim())} onClick={() => { set({ reasons: [...v.reasons, { code: code.trim(), label: label.trim() }] }); setCode(''); setLabel(''); }}>Add code</button></td></tr>
@@ -1514,7 +1517,7 @@ function SNotifications({ v, set }: Sec<'notifications'>) {
     </tbody></table>
     <div className="mt" />
     <Field label="Quiet hours" hint="Non-urgent push is held during this window (user local time). Security alerts always deliver.">
-      <input type="time" value={v.quietFrom} disabled={!v.quietOn} onChange={e => set({ quietFrom: e.target.value })} /><span className="muted">to</span><input type="time" value={v.quietTo} disabled={!v.quietOn} onChange={e => set({ quietTo: e.target.value })} />
+      <input type="time" aria-label="Quiet hours from" value={v.quietFrom} disabled={!v.quietOn} onChange={e => set({ quietFrom: e.target.value })} /><span className="muted">to</span><input type="time" aria-label="Quiet hours to" value={v.quietTo} disabled={!v.quietOn} onChange={e => set({ quietTo: e.target.value })} />
       <Toggle label="Quiet hours" on={v.quietOn} onClick={() => set({ quietOn: !v.quietOn })} /></Field>
     <NotReady>Push/email delivery needs the notification backend; defaults are stored only.</NotReady>
   </>;
@@ -1536,7 +1539,7 @@ function SPrivacy({ v, set }: Sec<'privacy'>) {
   return <>
     <label className="lbl">Data retention for inactive raw uploads</label>
     <div className="row"><input type="range" min={30} max={365} step={15} value={v.retentionDays} onChange={e => set({ retentionDays: +e.target.value })} /><b className="num">{v.retentionDays} days</b></div>
-    <Field label="DSAR response SLA" hint="Deadline for access/deletion requests. GDPR max is 30 days; DPDP (India) rules may be shorter."><input type="number" min={1} max={45} value={v.dsarSlaDays} onChange={e => set({ dsarSlaDays: +e.target.value })} /> <span className="muted">days</span></Field>
+    <Field label="DSAR response SLA" hint="Deadline for access/deletion requests. GDPR max is 30 days; DPDP (India) rules may be shorter."><input aria-label="DSAR response SLA" type="number" min={1} max={45} value={v.dsarSlaDays} onChange={e => set({ dsarSlaDays: +e.target.value })} /> <span className="muted">days</span></Field>
     <label className="lbl">Teen space protections (under 18)</label>
     <Field label="DMs from non-followers off" hint="Adults the teen does not follow cannot message them."><Toggle label="Teen DMs" on={v.teenDmOff} onClick={() => set({ teenDmOff: !v.teenDmOff })} /></Field>
     <Field label="Private account by default"><Toggle label="Teen private" on={v.teenPrivateDefault} onClick={() => set({ teenPrivateDefault: !v.teenPrivateDefault })} /></Field>
@@ -1573,7 +1576,7 @@ function SAdmins({ v, set }: Sec<'admins'>) {
     <table><thead><tr><th>Staff</th><th>Role</th><th>MFA</th><th>Last sign-in</th><th /></tr></thead><tbody>
       {v.staff.map((st, i) => { const upd = (p: Partial<Staff>) => set({ staff: v.staff.map((x, j) => j === i ? { ...x, ...p } : x) }); return <tr key={st.id}>
         <td><div className="who"><span className="av">{st.name[0]}</span><div><b>{st.name}</b><small>{st.email}</small></div></div></td>
-        <td><select value={st.role} disabled={st.id === 's1'} onChange={e => upd({ role: e.target.value as Staff['role'] })}>{STAFF_ROLES.map(r => <option key={r} value={r}>{codeWord(r)}</option>)}</select></td>
+        <td><select aria-label="Role" value={st.role} disabled={st.id === 's1'} onChange={e => upd({ role: e.target.value as Staff['role'] })}>{STAFF_ROLES.map(r => <option key={r} value={r}>{codeWord(r)}</option>)}</select></td>
         <td>{st.mfa ? <Pill tone="mint">on</Pill> : <button className="btn sm ghost" onClick={() => upd({ mfa: true })}>Require MFA</button>}</td>
         <td className="muted">{st.last ? when(st.last) : 'Invited'}</td>
         <td className="r">{st.id !== 's1' && <button className="btn sm danger" onClick={() => set({ staff: v.staff.filter((_, j) => j !== i) })}>Remove</button>}</td></tr>; })}
@@ -2361,9 +2364,9 @@ function MoneyPage() {
       </Card>
       <Card title="Modules">
         {MONEY_SWITCHES.map(([k, l, h]) => <Field key={k} label={l} hint={h + (!d.money ? ' Works only while Money, above, is on.' : '')}><Toggle label={l} on={!!d[k]} onClick={() => set({ [k]: !d[k] } as Partial<MoneySettings>)} /></Field>)}
-        <Field label="Platform fee" hint="Taken when a Stash order or Props payment is confirmed."><input type="number" min={0} max={50} step={0.5} value={d.feePercent} onChange={e => set({ feePercent: +e.target.value })} /> <span className="muted">%</span></Field>
-        <Field label="Minimum Cashout" hint="Smallest balance a creator can withdraw."><span className="muted">₹</span><input type="number" min={0} value={d.minPayout / 100} onChange={e => set({ minPayout: Math.round(+e.target.value * 100) })} /></Field>
-        <Field label="Base currency" hint="All prices are in Indian rupees."><select value={d.currency} onChange={e => set({ currency: e.target.value })}><option>INR</option></select></Field>
+        <Field label="Platform fee" hint="Taken when a Stash order or Props payment is confirmed."><input aria-label="Platform fee" type="number" min={0} max={50} step={0.5} value={d.feePercent} onChange={e => set({ feePercent: +e.target.value })} /> <span className="muted">%</span></Field>
+        <Field label="Minimum Cashout" hint="Smallest balance a creator can withdraw."><span className="muted">₹</span><input aria-label="Minimum Cashout" type="number" min={0} value={d.minPayout / 100} onChange={e => set({ minPayout: Math.round(+e.target.value * 100) })} /></Field>
+        <Field label="Base currency" hint="All prices are in Indian rupees."><select aria-label="Base currency" value={d.currency} onChange={e => set({ currency: e.target.value })}><option>INR</option></select></Field>
         <SaveBar careful was={st.data} now={d} dirty={dirty} busy={busy} msg="Saving applies at once and is written to Change history." onDiscard={() => setD(clone2(st.data!))}
           onSave={async () => { const adsChanged = (d as any).ads !== (st.data as any).ads; const reason = adsChanged ? await noted(`ads ${(d as any).ads ? 'on' : 'off'}`) : ''; run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: { ...d, ...(reason ? { reason } : {}) } }), 'Saved successfully.', st.reload); }} label="Save money settings" />
       </Card>
@@ -2542,8 +2545,8 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     <p className="note">{p.desc}</p>
     {!!v0?.mode && <Field label="Mode" hint="Test uses the test keys, so no real money moves."><Tabs v={String(val('mode'))} set={m => setD({ ...d, mode: m })} opts={[['test', 'Test'], ['live', 'Live']]} /></Field>}
     {!v0 && <p className="note">This Plug isn’t on the server yet — update the backend to save it.</p>}
-    {p.k === 'maps' && <Field label="Provider"><select value={String(val('provider'))} onChange={e => setD({ ...d, provider: e.target.value })}><option value="google">Google</option><option value="mapbox">Mapbox</option></select></Field>}
-    {p.k === 'ai' && <Field label="Provider"><select value={String(val('provider') || 'anthropic')} onChange={e => setD({ ...d, provider: e.target.value })}><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></Field>}
+    {p.k === 'maps' && <Field label="Provider"><select aria-label="Provider" value={String(val('provider'))} onChange={e => setD({ ...d, provider: e.target.value })}><option value="google">Google</option><option value="mapbox">Mapbox</option></select></Field>}
+    {p.k === 'ai' && <Field label="Provider"><select aria-label="Provider" value={String(val('provider') || 'anthropic')} onChange={e => setD({ ...d, provider: e.target.value })}><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></Field>}
     {v0 && 'enabled' in v0 && p.k !== 'msg91' && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.k === 'msg91' && <Field label="Send login codes via MSG91" hint="Off = demo codes only."><Toggle label="MSG91 enabled" on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.fields.map(([k, l, secret]) => <Field key={k} label={l} hint={secret ? (v[k] ? `Saved: ${v[k]}` : 'Not saved') : undefined}>
@@ -2911,7 +2914,7 @@ function ReconPage() {
       <Card title="Check our own records"><p className="note">Checks every order: stale unpaid, fees, missing subscriptions, over-refunds, status mismatches. Money totals count real (not test) orders only.</p>
         <button className="btn prism" disabled={busy} onClick={ledger}>Run the check</button></Card>
       <Card title="Compare the provider's settlement file"><div className="row"><select aria-label="Provider" value={provider} onChange={e => setProvider(e.target.value as any)}><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option><option value="phonepe">PhonePe</option><option value="paytm">Paytm</option><option value="payu">PayU</option></select></div>
-        <textarea className="wide" rows={5} placeholder={'One row per order: orderId, amount in ₹\nord_abc123, 499\nord_def456, 99.50'} value={csv} onChange={e => setCsv(e.target.value)} />
+        <textarea className="wide" aria-label="Settlement rows" rows={5} placeholder={'One row per order: orderId, amount in ₹\nord_abc123, 499\nord_def456, 99.50'} value={csv} onChange={e => setCsv(e.target.value)} />
         <button className="btn prism" disabled={busy || !csv.trim()} onClick={settle}>Compare with our records</button></Card>
     </div>
     {open && <Card title={`${open.kind === 'ledger' ? 'Ledger check' : 'Settlement compare'} · ${when(open.at)}`} extra={<button className="btn sm ghost" onClick={() => setOpen(null)}>Close</button>}>
@@ -2974,8 +2977,8 @@ function StickersPage() {
     { hide: 'Sticker hidden', remove: 'Sticker removed', restore: 'Sticker restored' }[a], r.reload);
   const showResp = (id: string) => { if (open === id) { setOpen(null); return; } setOpen(id); setResp(null); api<StickerResp[]>(`/admin/stickers/${id}/responses`).then(setResp).catch(() => setResp([])); };
   return <Gate rs={[r]}>{() => { const d = r.data!; return <Card title={`${n0(d.total)} stickers`} extra={<div className="row">
-      <select value={kind} onChange={e => { setKind(e.target.value); setPage(0); }}>{STICKER_KINDS.map(k => <option key={k} value={k}>{k ? codeWord(k) : 'All kinds'}</option>)}</select>
-      <select value={status} onChange={e => { setStatus(e.target.value); setPage(0); }}>{['active', 'hidden', 'removed', ''].map(k => <option key={k} value={k}>{k ? codeWord(k) : 'Any status'}</option>)}</select>
+      <select aria-label="Kind" value={kind} onChange={e => { setKind(e.target.value); setPage(0); }}>{STICKER_KINDS.map(k => <option key={k} value={k}>{k ? codeWord(k) : 'All kinds'}</option>)}</select>
+      <select aria-label="Status" value={status} onChange={e => { setStatus(e.target.value); setPage(0); }}>{['active', 'hidden', 'removed', ''].map(k => <option key={k} value={k}>{k ? codeWord(k) : 'Any status'}</option>)}</select>
       <label className="row"><input type="checkbox" checked={reported} onChange={e => { setReported(e.target.checked); setPage(0); }} /> Reported only</label><Fresh r={r} /></div>}>
     {d.items.length ? <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Sticker</th><th>Blink</th><th>Author</th><th className="num">Answers</th><th className="num">Reports</th><th>Status</th><th /></tr></thead><tbody>
       {d.items.map(s => <Fragment key={s.id}><tr>
@@ -3444,6 +3447,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   supportdesk: SupportDesk,
   compliance: CompliancePage,
   creators: CreatorDeskPage,
+  creatordeals: CampaignDeskPage,
   hooddesk: HoodDeskPage,
   pulse: PulsePage,
   health: VitalsPage,

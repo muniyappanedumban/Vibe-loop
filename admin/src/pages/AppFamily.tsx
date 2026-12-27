@@ -70,7 +70,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
       {(['android', 'ios', 'web'] as const).map(p => <tr key={p}>
         <td><b>{p === 'android' ? 'Android' : p === 'ios' ? 'iPhone' : 'Web'}</b></td>
         <td><input aria-label="https://…" style={{ width: '100%' }} value={a[p].url} onChange={e => link(p, 'url', e.target.value.trim())} placeholder="https://…" /></td>
-        {!a.selfApp ? <td>{p === 'web' ? <span className="small muted">—</span> : <input style={{ width: '100%' }} value={a[p].appUrl ?? ''} onChange={e => link(p, 'appUrl', e.target.value.trim())} placeholder={p === 'android' ? 'nxaride://home or intent://…' : 'nxaride://home'} />}</td> : null}
+        {!a.selfApp ? <td>{p === 'web' ? <span className="small muted">—</span> : <input style={{ width: '100%' }} aria-label="App store link" value={a[p].appUrl ?? ''} onChange={e => link(p, 'appUrl', e.target.value.trim())} placeholder={p === 'android' ? 'nxaride://home or intent://…' : 'nxaride://home'} />}</td> : null}
         <td><input type="checkbox" aria-label={`${p} link on`} checked={a[p].enabled} onChange={e => link(p, 'enabled', e.target.checked)} /></td>
         {a.selfApp ? <><td><input aria-label="2.4.0" style={{ width: 90 }} value={a[p].latestVersion ?? ''} onChange={e => link(p, 'latestVersion', e.target.value)} placeholder="2.4.0" /></td>
           <td><input aria-label="2.0.0" style={{ width: 90 }} value={a[p].minVersion ?? ''} onChange={e => link(p, 'minVersion', e.target.value)} placeholder="2.0.0" /></td></> : null}

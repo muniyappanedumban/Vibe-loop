@@ -4,7 +4,7 @@ export const ENGINE_GROUPS: [string, EngineRow[]][] = [
   ["Camera", [
     {"k": "trueFilters", "n": 8, "needs": ["filterCatalog", "lookRecipes"], "own": ["lookSwipe", "lookAmt", "lookGrain", "lookEdges"]},
     {"k": "artFilters", "n": 0, "needs": ["trueFilters"], "own": []},
-    {"k": "faceLens30", "n": 7, "needs": ["faceLenses"], "own": ["lensesOn", "lensSize", "lensHold"]},
+    {"k": "faceLens30", "n": 7, "needs": ["faceLenses"], "own": ["lensesOn", "lensesFlat", "lensesDeep", "lensesTint", "lensSize", "lensHold"]},
     {"k": "twoWayPhoto", "n": 9, "needs": ["dualCamera"], "own": ["twoShape", "twoSize", "twoEvery"]},
     {"k": "cutoutBorder", "n": 10, "needs": ["photoSticker"], "own": ["cutRim", "cutSense"], "calm": true},
     {"k": "photoBooth", "n": 11, "needs": [], "own": ["boothShots", "boothCount", "boothPaper"]},
