@@ -171,7 +171,23 @@ def shown(db: Session, site: str) -> dict | None:
     if (u := v["banner"]["until"]) and u <= time.time() * 1000: v = {**v, "banner": EMPTY["banner"]}
     if any(k == LANG_LIST or ":" in k for k in v["texts"]) and _lang_off(db, site): v = {**v, "texts": {k: t for k, t in v["texts"].items() if k != LANG_LIST and ":" not in k}}      # other languages only while its switch is on
     if STORIES in v["texts"] and not _on_site(db, "landingStories"): v = {**v, "texts": {k: t for k, t in v["texts"].items() if k != STORIES}}      # typed in, but not shown to anybody yet
+    if v["texts"].get(LANG_LIST): v = {**v, "texts": {**v["texts"], LANG_LIST: ",".join(complete_langs(site, v["texts"]))}}      # 27 Dec: a language is offered only when every word of it is there
     return v if v != EMPTY else None
+
+
+def needed_keys(site: str, texts: dict) -> tuple[str, ...]:
+    """The words a language must have before the website offers it: every built text of that site, and a brand line only when staff show one."""
+    own = COPY_KEYS if site == "landing" else WEB_KEYS if site == "adsPortal" else ()
+    return own + tuple(k for k in BRAND_KEYS if (texts.get(k) or "").strip() not in ("", "-"))
+
+
+def missing_words(site: str, texts: dict, code: str) -> list[str]:
+    return [k for k in needed_keys(site, texts) if not (texts.get(f"{code}:{k}") or "").strip()]
+
+
+def complete_langs(site: str, texts: dict) -> list[str]:
+    """The reviewed languages whose every word is there. One with a gap would show English in its place: nothing falls through to English."""
+    return [c for c in (x.strip() for x in (texts.get(LANG_LIST) or "").split(",")) if c in LANGS and not missing_words(site, texts, c)]
 
 class LookIn(Look): was: Look; reason: str = Field(min_length=5, max_length=300)
 
