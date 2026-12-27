@@ -137,3 +137,5 @@
 .rfloor button { position: absolute; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); cursor: pointer; }
 .rfloor__who { width: 64px; height: 64px; background: #dbe4ff; opacity: calc(0.5 + var(--loud) * 0.5); box-shadow: 0 0 0 calc(var(--loud) * 16px) rgb(255 178 30 / 0.42); transition: box-shadow var(--dur-2), opacity var(--dur-2); } .rfloor__who img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 0; }
 .rfloor .rfloor__me { width: 60px; height: 60px; background: #1a4fe0; color: #fff; font: inherit; font-size: 0.8rem; line-height: 1.1; padding: 2px; overflow-wrap: anywhere; font-weight: 700; cursor: grab; touch-action: none; box-shadow: 0 0 0 4px #fff; } .rfloor__say { margin-top: var(--s-3); font-weight: 600; }
+.rphone { display: grid; gap: 16px; justify-items: center; } .rphone__case { width: min(300px, 82vw); padding: 9px; border-radius: 44px; background: #0a0f1e; box-shadow: 0 24px 60px rgba(10, 15, 30, .22); } .rphone__case img { display: block; width: 100%; height: auto; border-radius: 35px; }
+.rphone__tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
