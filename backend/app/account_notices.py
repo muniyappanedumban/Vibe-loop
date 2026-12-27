@@ -20,22 +20,23 @@ BASE["features"].setdefault("accountNotices", False); META["accountNotices"] = (
 KINDS = {"account.state": (True, False, True), "account.stopped": (True, False, True), "account.back": (True, True, True), "benefit.on": (True, True, False), "benefit.soon": (True, True, False), "benefit.off": (True, True, False), "coupon.on": (False, True, False),
          "invite.work": (True, True, False), "booking.yes": (True, True, False), "invoice.ready": (True, True, False), "team.news": (False, True, False)}
 
+STOP: set[str] = set()      # kinds that staff may also stop altogether (booking_notices.py)
 
 def ways(db: Session) -> dict:
     v = (r.value or {}) if (r := db.get(M.KV, ("appcfg", CFG))) else {}
-    return {k: {"push": bool((v.get(k) or {}).get("push", push)), "mail": may and bool((v.get(k) or {}).get("mail", mail)), "mayMail": may} for k, (may, push, mail) in KINDS.items()}
+    return {k: {"push": bool((v.get(k) or {}).get("push", push)), "mail": may and bool((v.get(k) or {}).get("mail", mail)), "mayMail": may, "send": k not in STOP or (v.get(k) or {}).get("send") is not False, "mayStop": k in STOP} for k, (may, push, mail) in KINDS.items()}
 
 
 def told(db: Session, uid: str, key: str, route: str | None = None, params: dict | None = None, **values) -> bool:
     """False while the switch is off. Nothing is committed here. Give `once` a text to say a thing one time only."""
     from .feature_center import may
-    from .notice_words import say
+    from .notice_words import lang_of, say
     once = values.pop("once", None); u = db.get(M.User, uid)
     if not u or key not in KINDS or not may(db, u, "accountNotices"): return False
     if once:
         from .ads_notices import _once
         if not _once(db, f"acc:{uid}:{key}:{once}"[:120]): return False
-    w = ways(db)[key]; title, body = say(db, key, **values)
+    w = ways(db)[key]; title, body = say(db, key, lang_of(db, u), **values)
     db.add(M.Notice(user_id=uid, kind="account", title=title, body=body, route=route, params={**(params or {}), **({} if w["push"] else {"noPush": True})}))
     if w["mail"]:
         from .pay_notices import mail_later
@@ -43,16 +44,19 @@ def told(db: Session, uid: str, key: str, route: str | None = None, params: dict
     return True
 
 
-class WayIn(BaseModel): key: str = Field(max_length=40); push: StrictBool; mail: StrictBool; reason: str = Field(min_length=3, max_length=300)
+class WayIn(BaseModel): key: str = Field(max_length=40); push: StrictBool; mail: StrictBool; send: StrictBool = True; reason: str = Field(min_length=3, max_length=300)
 @router.get("/admin/notice-ways")
 def get_ways(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
-    from .notice_words import WORDS
+    from .notice_words import NEEDS, WORDS, _on
+    from .pay_notices import mailed
     from .providers import smtp
-    return {"items": [{"key": k, "when": WORDS[k][0], **w} for k, w in ways(db).items()], "mailReady": bool(smtp.config(db))}
+    on = {f: _on(db, f) for f in set(NEEDS.values())}
+    return {"items": [{"key": k, "when": WORDS[k][0], "off": k in NEEDS and not on[NEEDS[k]], **w} for k, w in ways(db).items()], "mailReady": bool(smtp.config(db)), "mails": mailed(db)}
 @router.put("/admin/notice-ways")
 def put_ways(b: WayIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
     if b.key not in KINDS: raise HTTPException(404, "No such notice")
     if b.mail and not KINDS[b.key][0]: raise HTTPException(422, "This one never goes by e-mail")
-    r = kv_lock(db, "appcfg", CFG); r.value = {**(r.value or {}), b.key: {"push": b.push, "mail": b.mail}}
-    audit(db, a.handle, "notice.ways", f"{b.key}: phone {b.push}, e-mail {b.mail} ({b.reason})"[:300]); db.commit(); return get_ways(a, db)
+    if not b.send and b.key not in STOP: raise HTTPException(422, "People need this one: it can't be stopped")
+    r = kv_lock(db, "appcfg", CFG); r.value = {**(r.value or {}), b.key: {"push": b.push, "mail": b.mail, **({} if b.send else {"send": False})}}
+    audit(db, a.handle, "notice.ways", f"{b.key}: phone {b.push}, e-mail {b.mail}{'' if b.send else ', stopped'} ({b.reason})"[:300]); db.commit(); return get_ways(a, db)

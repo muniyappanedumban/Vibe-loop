@@ -6540,5 +6540,7 @@
   "shopCookFirst": {"name": "Put an order first", "line": "The kitchen marks one order to be made before the others."},
   "shopGroupCart": {"name": "Order together from one store", "line": "In a chat everyone adds products of one store to one list. One person takes it into the cart and pays."},
   "shopQuickCheckout": {"name": "Quick checkout", "line": "People who ordered before see address, delivery and payment as last time on one page with one button."},
-  "myBookings": {"name": "All my bookings", "line": "One page with everything a person booked: food, orders, tables, helpers, rides, parcels and trips, coming and earlier."}
+  "myBookings": {"name": "All my bookings", "line": "One page with everything a person booked: food, orders, tables, helpers, rides, parcels and trips, coming and earlier."},
+  "bookingNotices": {"name": "Notices about bookings", "line": "Staff choose the words and the way of notices about orders, tables, helpers and lifts. The same one is never sent twice."},
+  "noticeLanguages": {"name": "Notices in the person's language", "line": "Staff write a notice in another language too. People whose app is in that language get it. Nothing is translated by a machine."}
 }

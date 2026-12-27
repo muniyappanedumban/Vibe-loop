@@ -84,8 +84,8 @@ def event(db: Session, s: M.Subscription, kind: str, detail: str = "", by: str =
     db.add(SubEvent(sub_id=s.id, kind=kind, detail=detail[:300], by=by))
 
 def notify(db: Session, s: M.Subscription, key: str, **v):
-    from .notice_words import say
-    title, body = say(db, key, **v)
+    from .notice_words import lang_of, say
+    title, body = say(db, key, lang_of(db, s.user_id), **v)
     db.add(M.Notice(user_id=s.user_id, kind="subscription", title=title, body=body[:500], route="Subscription"))
 
 def period_ms(db: Session, plan_id: str) -> int:

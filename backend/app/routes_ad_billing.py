@@ -111,8 +111,8 @@ def after_spend(db: Session, adv_id: str):
     adv = db.get(A.Advertiser, adv_id)
     if not adv: return
     b.alerted_at = now
-    from .notice_words import say
-    db.add(M.Notice(user_id=adv.owner_id, kind="business", title=(w := say(db, "ads.low", limit=f"₹{b.recharge_below / 100:g}", add=f"₹{b.recharge_amount / 100:g}"))[0], body=w[1], route="BusinessBilling"))
+    from .notice_words import lang_of, say
+    db.add(M.Notice(user_id=adv.owner_id, kind="business", title=(w := say(db, "ads.low", lang_of(db, adv.owner_id), limit=f"₹{b.recharge_below / 100:g}", add=f"₹{b.recharge_amount / 100:g}"))[0], body=w[1], route="BusinessBilling"))
 
 
 # ---------------- advertiser ----------------
