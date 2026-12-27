@@ -2,10 +2,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, Row, Section } from './UI';
+import { VideoClip } from './VideoClip';
 import { RajiHelpRow } from './RajiHelpRow';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
+import { mediaUri } from '../lib/mediaUri';
+import { pickMedia, uploadPicked } from '../lib/media';
+import { play } from '../lib/playingNow';
 
 const K = 'app.ppm.'; const gap = { marginTop: S.sm };
 type More = { intro?: string; question?: { text: string; answers: { id: string; by: string; text: string; hidden?: boolean }[]; canAnswer: boolean };
@@ -14,15 +18,21 @@ type More = { intro?: string; question?: { text: string; answers: { id: string; 
 /** On a profile: hello video link, checked place badge, pinned question with answers, guestbook. `mine` = the owner's own page. */
 export function ProfileMore({ handle, mine, show }: { handle: string; mine?: boolean; show: (m: string, k?: any) => void }) {
   const on = { iv: useSwitch('introVideo'), gb: useSwitch('guestbook'), pq: useSwitch('pinnedQ'), vp: useSwitch('verifiedPlace') };
-  const any = on.iv || on.gb || on.pq || on.vp; const [d, setD] = useState<More | null>(null); const [ans, setAns] = useState(''); const [note, setNote] = useState(''); const [q, setQ] = useState('');
+  const any = on.iv || on.gb || on.pq || on.vp; const [d, setD] = useState<More | null>(null); const [ans, setAns] = useState(''); const [note, setNote] = useState(''); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [inline, setInline] = useState(false);      // inline: the app's player is off
   const load = useCallback(() => { if (any && handle) call<More>('GET', `/people/${encodeURIComponent(handle)}/more`).then(setD).catch(() => setD(null)); }, [any, handle]);
   useEffect(load, [load]);
   if (!any || !d) return null;
   const run = (p: Promise<unknown>, ok: string) => p.then(() => { show(ok); load(); }).catch((e: any) => show(e?.message ?? 'Error', 'err'));
+  /** null takes the hello video away; undefined: nothing was chosen. */
+  const setIntro = async (get: () => Promise<string | null | undefined>) => { setBusy(true); try { const url = await get(); if (url !== undefined) await run(call('PUT', '/me/profile/more', { intro: url }), $t(K + 'saved', 'Saved')); } catch (e: any) { show(e?.message ?? 'Error', 'err'); } finally { setBusy(false); } };
   const decide = (what: 'guestbook' | 'answer', id: string, body: object) => run(call('POST', `/me/profile/more/${what}/${id}`, body), $t(K + 'saved', 'Saved'));
   return <Section title={$t(K + 'more', 'About')}>
     {d.verifiedPlace ? <Chip label={$t(K + 'checked_place', 'Checked place: {n}').replace('{n}', d.verifiedPlace.name)} icon="check" /> : null}
-    {d.intro ? <Row icon="play" title={$t(K + 'hello', 'Hello video')} sub={d.intro} /> : null}
+    {d.intro ? <Row icon="play" title={$t(K + 'hello', 'Hello video')} onPress={() => play({ key: `intro:${handle}`, uri: mediaUri(d.intro!)!, title: $t(K + 'hello', 'Hello video'), kind: 'video' }) || setInline(x => !x)}
+      right={mine ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={busy} onPress={() => setIntro(async () => null)} /> : undefined} /> : null}
+    {d.intro && inline ? <VideoClip uri={mediaUri(d.intro)!} h={320} fit="contain" sound seek /> : null}
+    {mine && on.iv ? <Btn small kind="ghost" icon="film" title={busy ? $t(K + 'sending', 'Sending…') : $t(K + 'pick_hello', 'Choose a hello video')} disabled={busy} style={{ alignSelf: 'flex-start' }}
+      onPress={() => setIntro(async () => { const f = await pickMedia('gallery', 'videos'); return f ? (await uploadPicked(f)).url : undefined; })} /> : null}
     {on.pq && (d.question || mine) ? <Card style={gap}>
       {mine ? <><Field label={$t(K + 'pin_q', 'Pinned question')} value={q} onChangeText={setQ} maxLength={140} placeholder={d.question?.text ?? ''} />
         <Btn small kind="ghost" title={$t(K + 'save', 'Save')} disabled={!q.trim()} style={{ alignSelf: 'flex-start' }} onPress={() => { run(call('PUT', '/me/profile/more', { question: q.trim() }), $t(K + 'saved', 'Saved')); setQ(''); }} /></> : <Text style={T.h3}>{d.question!.text}</Text>}
