@@ -33,6 +33,7 @@
 "CapsulePair": {"t":"Capsule for two","needs":["capsulePair"]},
 "CartHere": {"t":"Carts near me","needs":["cartHere"]},
 "CashFlow": {"t":"Cash Flow","needs":["money","earn"]},
+"CateringHome": {"t":"Food, Catering & Events","needs":["catering","shop"]},
 "ChangeEmail": {"t":"Sign-in e-mail","needs":[]},
 "ChangeHandle": {"t":"New @ID","needs":[]},
 "ChangePassword": {"t":"Password","needs":["passwordChange"]},
