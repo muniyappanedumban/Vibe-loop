@@ -30103,5 +30103,6 @@
   "app.components.LookPicker.cinema": "Cinema",
   "app.components.LookPicker.modern": "Modern",
   "app.screens.Social.open_profile": "Open the profile of {name}",
-  "app.components.SnapCamera.photo": "Photo"
+  "app.components.SnapCamera.photo": "Photo",
+  "app.sync.not_saved": "Not saved. It is back as it was."
 }
