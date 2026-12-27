@@ -439,6 +439,7 @@ def make_bills(db: Session, o: O, p: P) -> None:
     """Once, when the part is packed: the store's bill, and LoopVib's for its fee and for bringing it."""
     r = kv_lock(db, BILL, p.id); q = p.quote or {}
     if r.value or o.way != "loopvib" or not q.get("items"): return
+    if k := db.get(M.KV, (BACK, p.id)): q = MO.after(q, (k.value or {}).get("refunds") or [])      # taken out or weighed lighter before it was packed: the bill says what is sold
     from . import buyer_gst, gst_series
     from .shop_base import gst_no
     s = db.get(S.ShopStore, p.store_id); now = M.now_ms(); t = test_mode(db, o); first = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.bill_no.is_not(None)).limit(1))
@@ -633,17 +634,17 @@ def on_problem(db: Session, o: O, p: P, r: S.ShopProblem) -> None:
     if it and it["qty"] <= done.get(it["id"], 0): return
     money_back(db, p.id, {it["id"]: it["qty"] - done.get(it["id"], 0)} if it else None, {"damaged": "It came damaged", "wrong": "The wrong product came", "missing": "It didn't come", "spoilt": "It was spoilt"}.get(r.what, "The store agreed"), f"problem:{r.id}", "store", extras=it is None or len(p.quote["items"]) == 1)
 
-def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str, key: str, by: str, extras: bool = False, bank_took: bool = False, person_left: bool = False) -> dict:
+def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str, key: str, by: str, extras: bool = False, bank_took: bool = False, person_left: bool = False, weighed: tuple[str, int, int] | None = None) -> dict:
     """For a problem, a refusal or a cancelled part. back: {product id of the quote: pieces}, None = all that is left. extras: packing and delivery too (never came, or our or the store's fault).
-    Writes the credit notes, asks for the refund when it was paid in LoopVib, and lowers what the store gets. The same key again gives the same answer. person_left: the buyer cancelled it, so the rule kept on the order says what stays (cancel_rules.py). The caller commits."""
+    Writes the credit notes, asks for the refund when it was paid in LoopVib, and lowers what the store gets. The same key again gives the same answer. person_left: the buyer cancelled it, so the rule kept on the order says what stays (cancel_rules.py). weighed: (product id of the quote, grams, grams ordered), a loose product that was lighter. The caller commits."""
     p = db.scalar(select(P).where(P.id == part_id).with_for_update()); o = db.get(O, p.order_id) if p else None
     if not p or not (p.quote or {}).get("items"): raise HTTPException(404, "Not found")
     r = kv_lock(db, BACK, p.id); v = r.value or {}; done, refunds = dict(v.get("done") or {}), list(v.get("refunds") or [])
     if old := next((x for x in refunds if x["key"] == key), None): return old
     q = p.quote; every = back is None; back = {i["id"]: i["qty"] - done.get(i["id"], 0) for i in q["items"] if i["qty"] > done.get(i["id"], 0)} if every else back
     extras = extras and not any(x["extra"] for x in refunds)
-    if not back and not extras: raise HTTPException(409, "All of it went back already")
-    x = MO.refund(q, back, done, extras); order_paid = o.pay_state in ("paid", "back_part"); fee = 0
+    if not back and not extras and not weighed: raise HTTPException(409, "All of it went back already")
+    x = MO.lighter(q, *weighed, refunds) if weighed else MO.refund(q, back, done, extras, refunds); order_paid = o.pay_state in ("paid", "back_part"); fee = 0
     if every and p.state != "delivered" and not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.state.not_in(("refused", "cancelled"))).limit(1)): fee = sum(c["amount"] for c in o.costs or [] if c["key"] == "fee")      # nothing of the order is left: our fee goes back too
     now = M.now_ms(); s = db.get(S.ShopStore, p.store_id); x = {**x, "store": p.store_id, "key": key, "why": why[:300], "at": now, "by": by, "buyerFee": fee, "state": "taken by the bank" if bank_took else "asked" if order_paid else "by hand" if p.state == "delivered" else "nothing was paid"}
     b = db.get(M.KV, (BILL, p.id), with_for_update=True, populate_existing=True)
@@ -665,10 +666,26 @@ def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str,
     if p.state == "delivered": settle(db, o, p)
     return x
 
+def less(db: Session, o: O, p: P, line_id: str, why: str, key: str, by: str, qty: int = 0, grams: tuple[int, int] | None = None) -> dict | None:
+    """Before it leaves the store: pieces of one line taken out, or grams (weighed, ordered). The one way for money back, so the refund, the bill and what the store gets agree. Lowers the sums of the order too. None: an order without a price sheet."""
+    if o.pay_state in ("waiting", "failed"): raise HTTPException(409, "The payment isn't finished yet. Try again when it is")      # the sum that is being paid stays as it is
+    q = p.quote or {}
+    if o.way != "loopvib" or not q.get("items"): return None
+    if not (i := next((x for x in q["items"] if x.get("line") == line_id), None)): raise HTTPException(409, "That product can't be found in the bill. Ask our staff")
+    x = money_back(db, p.id, {} if grams else {i["id"]: qty}, why, key, by, weighed=(i["id"], *grams) if grams else None); lower(o, p, x["gross"]); return x
+
+def lower(o: O, p: P, n: int) -> None:
+    if p.total is not None: p.total = max(0, p.total - n)
+    if o.total is not None: o.total = max(0, o.total - n)
+
+def less_sum(q: dict | None) -> int:
+    """What was taken out or weighed lighter before this part left the store."""
+    return sum(x.get("paise", 0) for x in (q or {}).get("cut", [])) + sum(x.get("back", 0) for x in ((q or {}).get("weighed") or {}).values())
+
 def left_of(db: Session, o: O, p: P) -> tuple[int, bool]:
     """(what would go back if this part ended now, was it the last one). The same sums as money_back."""
     v = (db.get(M.KV, (BACK, p.id)) or M.KV(value={})).value or {}; done = v.get("done") or {}; back = {i["id"]: i["qty"] - done.get(i["id"], 0) for i in (p.quote or {}).get("items", []) if i["qty"] > done.get(i["id"], 0)}
-    more = not any(x["extra"] for x in v.get("refunds") or []); n = MO.refund(p.quote, back, done, more)["gross"] if back or more else 0
+    more = not any(x["extra"] for x in v.get("refunds") or []); n = MO.refund(p.quote, back, done, more, v.get("refunds") or [])["gross"] if back or more else 0
     last = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.state.not_in(("refused", "cancelled"))).limit(1)); return n + (sum(c["amount"] for c in o.costs or [] if c["key"] == "fee") if last else 0), last
 
 def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:

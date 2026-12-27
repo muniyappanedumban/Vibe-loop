@@ -48,15 +48,14 @@ def weighed(sid: str, pid: str, lid: str, b: WeighIn, u: M.User = Depends(WRITE)
     q = dict(p.quote or {}); done = q.get("weighed") or {}
     if lid in done: raise HTTPException(409, "Weighed already")
     ordered = item.grams * ln.qty; paid = ln.price * ln.qty
-    back = max(0, paid - MO.half_up(paid * b.grams, ordered)) if b.grams < ordered else 0
+    from . import shop_pay as SP
+    o = db.get(S.ShopOrder, p.order_id); x = SP.less(db, o, p, lid, f"{ln.name} weighed {b.grams} g of {ordered} g", f"weighed:{lid}", u.handle, grams=(b.grams, ordered)) if b.grams < ordered else None
+    back = x["gross"] if x else max(0, paid - MO.half_up(paid * b.grams, ordered)) if b.grams < ordered else 0; q = dict(p.quote or {})
     q["weighed"] = {**done, lid: {"ordered": ordered, "grams": b.grams, "back": back, "at": M.now_ms()}}; p.quote = q
-    o = db.get(S.ShopOrder, p.order_id); refund = None
-    if back:
-        if p.total is not None: p.total = max(0, p.total - back)
-        if o.total is not None: o.total = max(0, o.total - back)
-        if o.pay_state == "paid" and o.pay_order_id:
-            from .shop_pay import start_refund
-            refund = start_refund(db, o.pay_order_id, back, f"{o.number}: {ln.name} weighed {b.grams} g of {ordered} g")
+    refund = (x or {}).get("refundId")
+    if back and not x:
+        SP.lower(o, p, back)
+        if o.pay_state == "paid" and o.pay_order_id: refund = SP.start_refund(db, o.pay_order_id, back, f"{o.number}: {ln.name} weighed {b.grams} g of {ordered} g")
     audit(db, u.handle, "shop.order.weighed", f"{p.id} {lid} {b.grams}/{ordered}"); db.commit()
     return {"ordered": ordered, "grams": b.grams, "back": back, "refund": refund is not None}
 
@@ -147,13 +146,14 @@ def reconcile(sid: str, days: int = Query(7, ge=1, le=90), a: M.User = Depends(p
     _desk(db, a)
     s = db.get(S.ShopStore, sid); w = SA.where_of(db, a)
     if not s or not w.covers(s.state_code, s.district) or not w.takes(s): raise HTTPException(404, "Not found")
-    rows = []
+    rows = []; old = 0      # old: delivered before 27 Dec with something taken out that its settlement doesn't know. Only counted: a person looks at them
     for p in db.scalars(select(S.ShopOrderPart).where(S.ShopOrderPart.store_id == sid, S.ShopOrderPart.at >= _since(days))):
         o = db.get(S.ShopOrder, p.order_id); q = p.quote or {}
-        cut = sum(x.get("paise", 0) for x in q.get("cut", [])) + sum(x.get("back", 0) for x in (q.get("weighed") or {}).values())
+        from .shop_pay import BACK, less_sum
+        cut = less_sum(q); k = db.get(M.KV, (BACK, p.id)) if cut and p.state == "delivered" else None; old += bool(cut and p.state == "delivered" and q.get("items") and o.way == "loopvib" and not any(str(x.get("key")).startswith(("cut:", "weighed:")) for x in ((k.value or {}).get("refunds") or [] if k else [])))
         rows.append({"part": p.id, "number": o.number, "state": p.state, "pay": o.pay_state, "total": p.total, "cutBack": cut})
     paid = [r for r in rows if r["pay"] == "paid"]
-    return {"rows": rows, "paidTotal": sum(r["total"] or 0 for r in paid), "cutBack": sum(r["cutBack"] for r in paid), "unpaid": sum(1 for r in rows if r["pay"] != "paid")}
+    return {"rows": rows, "paidTotal": sum(r["total"] or 0 for r in paid), "cutBack": sum(r["cutBack"] for r in paid), "unpaid": sum(1 for r in rows if r["pay"] != "paid"), **({"lookAt": old} if old else {})}
 
 @router.get("/admin/shop/driver-earnings")
 def earnings(days: int = Query(7, ge=1, le=90), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):

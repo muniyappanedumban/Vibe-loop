@@ -343,9 +343,9 @@ def to_open(rules: list[dict], where: dict, at: int, want: tuple[str, ...] = ("f
     return {"lines": ls, "total": sum(l["gross"] for l in ls), "tax": sum(l["tax"] for l in ls), "notSet": [l["kind"] for l in ls if l.get("notSet")], "backIfNo": sum(l["gross"] for l in ls)}
 
 # ---- money back, and money to the store ----
-def refund(part: dict, back: dict[str, int], done: dict[str, int] | None = None, extras: bool = False) -> dict:
+def refund(part: dict, back: dict[str, int], done: dict[str, int] | None = None, extras: bool = False, earlier: list[dict] = ()) -> dict:
     """Money back for `back` {item id: pieces}, after `done` went back before. Counted from the start each time, so many small ones add up to exactly the whole.
-    extras: packing and delivery too. The caller gives them back once, when the part never came or it was the store's or our fault."""
+    extras: packing and delivery too. The caller gives them back once, when the part never came or it was the store's or our fault. earlier: the money back before; a line that was weighed lighter is shared from what is left of it."""
     done = done or {}; lines, known = [], {i["id"]: i for i in part["items"]}
     if not back and not extras: raise HTTPException(400, "Choose what comes back")
     for k, n in back.items():
@@ -353,9 +353,30 @@ def refund(part: dict, back: dict[str, int], done: dict[str, int] | None = None,
         had = done.get(k, 0); whole(n, "How many", 1, 10_000)
         if had + n > i["qty"]: raise HTTPException(409, "More than was bought")
         cut = lambda v: v * (had + n) // i["qty"] - v * had // i["qty"]  # noqa: E731
+        if any(l.get("grams") for l in _lines(earlier, k)): i = _left(i, earlier); cut = lambda v: v * n // (i["qty"] - had)  # noqa: E731
         lines.append({"id": k, "qty": n, "gross": cut(i["pay"]), "tax": cut(i["tax"]), "bps": i["bps"], "off": cut(i["off"])})
     ex = [{"kind": l["kind"], "gross": l["gross"], "tax": l["tax"], "bps": l["bps"]} for l in part["extra"] if l["gross"]] if extras else []
     return {"lines": lines, "extra": ex, "gross": sum(x["gross"] for x in lines + ex), "tax": sum(x["tax"] for x in lines + ex)}
+
+def _lines(backs: list[dict], k: str) -> list[dict]: return [l for r in backs for l in r["lines"] if l["id"] == k]
+def _left(i: dict, backs: list[dict]) -> dict:
+    """One product line with its money as it is after `backs`. Its pieces stay as they were ordered."""
+    gone = {f: sum(l[f] for l in _lines(backs, i["id"])) for f in ("gross", "tax", "off")}; return {**i, "pay": i["pay"] - gone["gross"], "tax": i["tax"] - gone["tax"], "off": i["off"] - gone["off"]}
+
+def lighter(part: dict, key: str, grams: int, ordered: int, earlier: list[dict] = ()) -> dict:
+    """refund()'s answer for a loose product that weighed `grams` and not `ordered`: the same share of its price, its GST and its discount goes back."""
+    i = next((x for x in part["items"] if x["id"] == key), None)
+    if not i: raise HTTPException(404, "That product is not in this order")
+    whole(grams, "Grams", 0); whole(ordered, "Grams", 1); i = _left(i, earlier); less = lambda v: max(0, v - half_up(v * grams, ordered))      # noqa: E731
+    l = {"id": key, "qty": 0, "grams": max(0, ordered - grams), "gross": less(i["pay"]), "tax": less(i["tax"]), "bps": i["bps"], "off": less(i["off"])}; return {"lines": [l], "extra": [], "gross": l["gross"], "tax": l["tax"]}
+
+def after(part: dict, backs: list[dict]) -> dict:
+    """The part as it is sold after `backs`, for a bill that is written later than the money back."""
+    if not any(r["lines"] for r in backs): return part
+    items = [{**(x := _left(i, backs)), "qty": i["qty"] - sum(l["qty"] for l in _lines(backs, i["id"])), "full": i["full"] - (i["pay"] - x["pay"]) - (i["off"] - x["off"])} for i in part["items"]]
+    off = sum(i["off"] for i in items); out = {**part, "items": [i for i in items if i["qty"] > 0]}
+    if part.get("offer2") and part["off"]: a = half_up(part["offer"]["off"] * off, part["off"]); out |= {"offer": {**part["offer"], "off": a}, "offer2": {**part["offer2"], "off": off - a}}
+    return out
 
 def settle(part: dict, *, self_delivery: bool | None = None, cash_with: str = "gateway", refunds: list[dict] = (), tcs_bps: int | None = None, tds_bps: int | None = None) -> dict:
     """What one store gets for its part. cash_with: gateway, driver or store (it took the cash itself, then it may owe us: toStore is below zero).

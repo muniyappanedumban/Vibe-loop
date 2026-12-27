@@ -60,7 +60,8 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             seen: set = set(); out = []
             for x, p, o, s in ps:
                 q = p.quote; carry = sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME); fee = 0 if o.id in seen else sum(c["amount"] for c in o.costs or [] if c["key"] == "fee"); seen.add(o.id)
-                out.append({"at": x.at, "order": o.number, "store": s.name, "goods": q["goods"] - q["off"], "delivery": carry, "packing": sum(l["gross"] for l in q["extra"] if l["kind"] in MO.HOME), "buyerFee": fee, "total": q["total"] + fee, "paidBy": {"cash": "Cash", "upi": "UPI", "cards": "Card or bank"}.get(o.pay_way, o.pay_way), "state": {"back_part": "Part went back", "back_all": "All went back"}.get(o.pay_state, "Paid")})
+                less = SP.less_sum(q) if o.pay_way == "cash" else 0      # never paid, so never collected
+                out.append({"at": x.at, "order": o.number, "store": s.name, "goods": q["goods"] - q["off"] - less, "delivery": carry, "packing": sum(l["gross"] for l in q["extra"] if l["kind"] in MO.HOME), "buyerFee": fee, "total": q["total"] + fee - less, "paidBy": {"cash": "Cash", "upi": "UPI", "cards": "Card or bank"}.get(o.pay_way, o.pay_way), "state": {"back_part": "Part went back", "back_all": "All went back"}.get(o.pay_state, "Paid")})
             return out
         if name == "courier": return [{"at": x.at, "order": o.number, "courier": None, "amount": sum(l["gross"] for l in p.quote["extra"] if l["kind"] == "courier"), "cost": None, "left": None} for x, p, o, s in ps if p.service == "courier"]
         pay = _driver_pay(db, [p.id for _, p, _, _ in ps])

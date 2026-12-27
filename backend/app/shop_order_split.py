@@ -8,7 +8,7 @@ Extends shop_orders / routes_shop: an order already has one part per store; this
   GET  /shop/orders/{oid}/parts/{pid}/ships                   the packets and what was cut
 Both order pages carry the same as "packets" (packets_of) when an order was cut or split, whatever the switch says now.
 
-A paid order gets back what was cut through the refunds page (shop_pay.start_refund): staff send it, nothing moves from here.
+A paid order gets back what was cut the way of all money back (shop_pay.less): the price after the discount, on the refunds page: staff send it, nothing moves from here.
 """
 from fastapi import APIRouter, Depends, HTTPException
 from typing import Literal
@@ -41,14 +41,14 @@ def _cut(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, ln: S.ShopOrderLine, q
     if qty > ln.qty: raise HTTPException(422, f"Only {ln.qty} in the order")
     left = sum(x.qty for x in db.scalars(select(S.ShopOrderLine).where(S.ShopOrderLine.part_id == p.id))) - qty
     if left <= 0: raise HTTPException(409, "That is everything: cancel the whole order instead")
-    paise = ln.price * qty; ln.qty -= qty; q = dict(p.quote or {})
+    from . import shop_pay as SP
+    x = SP.less(db, o, p, ln.id, f"{qty} × {ln.name} taken out", f"cut:{ln.id}:{len((p.quote or {}).get('cut', []))}", by, qty=qty)
+    paise = x["gross"] if x else ln.price * qty; ln.qty -= qty; q = dict(p.quote or {})
     q["cut"] = [*q.get("cut", []), {"line": ln.id, "name": ln.name, "qty": qty, "paise": paise, "by": who, "why": why[:200], "at": M.now_ms()}]; p.quote = q
-    if p.total is not None: p.total = max(0, p.total - paise)
-    if o.total is not None: o.total = max(0, o.total - paise)
-    refund = None
-    if o.pay_state == "paid" and o.pay_order_id:
-        from .shop_pay import start_refund
-        refund = start_refund(db, o.pay_order_id, paise, f"{o.number}: {qty} × {ln.name} cut")
+    refund = (x or {}).get("refundId")
+    if not x:
+        SP.lower(o, p, paise)
+        if o.pay_state == "paid" and o.pay_order_id: refund = SP.start_refund(db, o.pay_order_id, paise, f"{o.number}: {qty} × {ln.name} cut")
     audit(db, by, "shop.order.cut", f"{p.id} {ln.id} {qty}"); db.flush(); return {"paise": paise, "refund": refund is not None}
 
 class CutIn(BaseModel): qty: int = Field(ge=1, le=1000); why: str = Field("", max_length=200)
