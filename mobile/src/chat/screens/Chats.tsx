@@ -826,7 +826,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
         {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} />{sealedOn ? null : <PollPics options={pollO.split(',').map(x => x.trim()).filter(Boolean)} pics={pollPics} onChange={setPollPics} onError={m => show(m, true)} />}<QuizPick options={pollO.split(',').map(x => x.trim()).filter(Boolean)} right={quizRight} why={quizWhy} onRight={setQuizRight} onWhy={setQuizWhy} /></View>) : null}
         {wayAsk && wayOn ? <PlaceAsk one={!!cards.placeDrop} send={sendCard} show={show} onClose={() => setWayAsk(false)} /> : null}
-        {thingAsk && thingsOn && !sealed ? <ThingsPick cid={id} show={show} onClose={() => setThingAsk(false)} /> : null}
+        {thingAsk && thingsOn && !sealed && !sealedOn ? <ThingsPick cid={id} show={show} onClose={() => setThingAsk(false)} /> : null}
         {liveAsk && liveHere && !v3 ? <LiveAsk coded={sealed} cid={id} show={show} onClose={() => setLiveAsk(false)} /> : null}
         {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {tableOpen && upiOn && !sealed && c.group ? <DishTable cid={id} members={c.members} show={show} onClose={() => setTableOpen(false)} /> : null}
@@ -868,9 +868,9 @@ function ChatRoomScreen({ navigation, route }: any) {
             {listenOn && !c.request ? <CChip icon="speaker" label={$t("app.chat.MoreChat.together", "Listen together")} active={songAsk} onPress={() => setSongAsk(!songAsk)} /> : null}
             {songAsk && listenOn ? <View style={{ width: '100%' }}><ListenStart c={c} show={show} onClose={() => { setSongAsk(false); setAttach(false); }} /></View> : null}
             {boardOn && !c.request ? <CChip icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => { setAttach(false); navigation.navigate('SharedBoard', { convId: id }); }} /> : null}
-            {wayOn ? <CChip icon="pin" label={$t("app.chat.PlaceAsk.title", "Send a place or a way")} onPress={() => { setAttach(false); setWayAsk(true); }} /> : null}
-            {thingsOn && !sealed && !toApp ? <CChip icon="share" label={$t("app.chat.Things.title", "Send something of mine")} onPress={() => { setAttach(false); setThingAsk(true); }} /> : null}
-            {billOn && !toApp ? <CChip icon="board" label={$t("app.chat.Things.bill", "Send a bill")} onPress={() => { setAttach(false); navigation.navigate('Transactions'); }} /> : null}
+            {wayOn && !sealedOn ? <CChip icon="pin" label={$t("app.chat.PlaceAsk.title", "Send a place or a way")} onPress={() => { setAttach(false); setWayAsk(true); }} /> : null}
+            {thingsOn && !sealed && !sealedOn && !toApp ? <CChip icon="share" label={$t("app.chat.Things.title", "Send something of mine")} onPress={() => { setAttach(false); setThingAsk(true); }} /> : null}
+            {billOn && !toApp ? <CChip icon="copy" label={$t("app.chat.Things.bill", "Send a bill")} onPress={() => { setAttach(false); navigation.navigate('Transactions'); }} /> : null}
             {!c.request && !toApp ? <GoChips people={c.members.length + 1} one={!c.group && c.members.length === 1 ? c.title : null} close={() => setAttach(false)} /> : null}
             {liveHere && !v3 ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
             {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}

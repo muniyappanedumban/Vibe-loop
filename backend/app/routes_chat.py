@@ -206,7 +206,7 @@ def last_kind(m: M.ChatMsg) -> str:
     if m.kind in ("viewonce", "snap"): return "once"
     if m.enc: return "sealed"
     if m.kind == "file": k = (m.attachment or {}).get("kind"); return k if k in ("image", "video", "audio") else "file"
-    return m.kind if m.kind in ("voice", "contact", "ping", "call") else "post" if m.ref else "other"
+    return m.kind if m.kind in ("voice", "contact", "ping", "call") else "thing" if (m.ref or {}).get("type") == "thing" else "post" if m.ref else "other"
 
 def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> dict:
     """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,

@@ -8,7 +8,7 @@ import { LoopIconParts, loopStroke } from '../components/LoopIcon';
 import { loopWorn } from '../theme/skyline';
 export type ChatIconName = 'copy' | 'chats' | 'speaker' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
   | 'unlock' | 'poll' | 'forward' | 'search' | 'mute' | 'bell' | 'plus' | 'back' | 'qr' | 'scan' | 'wave' | 'heart' | 'shield' | 'switch' | 'eye' | 'check' | 'close' | 'clock'
-  | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark' | 'trash' | 'pause' | 'play' | 'tune' | 'micOff';
+  | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark' | 'trash' | 'pause' | 'play' | 'tune' | 'micOff' | 'bag' | 'ticket' | 'box';
 const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   copy: (c, f) => <><Rect x="8.5" y="8.5" width="11.5" height="11.5" rx="3" fill={f} stroke={c} /><Path d="M15.5 5.5A2 2 0 0 0 13.7 4H6.5A2.5 2.5 0 0 0 4 6.5v7.2a2 2 0 0 0 1.5 1.8" stroke={c} /></>,
   chats: (c, f) => <><Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h8A2.5 2.5 0 0 1 17 6.5v5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3v-3.2A2.5 2.5 0 0 1 4 11.5z" fill={f} stroke={c} /><Path d="M19 9.5a2 2 0 0 1 1 1.7V15a2 2 0 0 1-1 1.7V19l-3-2h-3.5" stroke={c} /></>,
@@ -60,6 +60,9 @@ const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   globe: (c, f) => <><Circle cx="12" cy="12" r="8.5" fill={f} stroke={c} /><Path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z" stroke={c} /></>,
   hash: (c) => <Path d="M9.5 4 8 20M16 4l-1.5 16M4.5 9h15M4 15h15" stroke={c} />,
   board: (c, f) => <><Path d="M4 9.5 14.5 5v14L4 14.5z" fill={f} stroke={c} /><Path d="M14.5 9.5h3a2.5 2.5 0 0 1 0 5h-3M7 14.8l1 4.7h3l-1-4" stroke={c} /></>,
+  bag: (c, f) => <><Path d="M5.5 8.5h13l1 11.5h-15z" fill={f} stroke={c} /><Path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11" stroke={c} /></>,
+  ticket: (c, f) => <><Path d="M3.5 7h17v3.2a1.8 1.8 0 0 0 0 3.6V17h-17v-3.2a1.8 1.8 0 0 0 0-3.6z" fill={f} stroke={c} /><Path d="M14.5 9.5v1M14.5 13.5v1" stroke={c} /></>,
+  box: (c, f) => <><Path d="M4 8 12 4l8 4v8.5l-8 4-8-4z" fill={f} stroke={c} /><Path d="m4 8 8 4 8-4M12 12v8.5" stroke={c} /></>,
   crown: (c, f) => <Path d="M4 17.5 3 8l5 4 4-6 4 6 5-4-1 9.5z" fill={f} stroke={c} />,
   key: (c, f) => <><Circle cx="8" cy="12" r="4" fill={f} stroke={c} /><Path d="M12 12h8.5M17.5 12v3M20.5 12v2.5" stroke={c} /></>,
   ghost: (c, f) => <><Path d="M5.5 20V11a6.5 6.5 0 0 1 13 0v9l-2.2-1.6-2.1 1.6-2.2-1.6-2.1 1.6-2.2-1.6z" fill={f} stroke={c} /><Path d="M9.5 10.5v1M14.5 10.5v1" stroke={c} /></>,
