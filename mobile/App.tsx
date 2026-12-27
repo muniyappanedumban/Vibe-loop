@@ -6,7 +6,8 @@ import { LeaveDialog } from './src/components/LeaveDialog';
 import { onePageBack } from './src/lib/onePageBack';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { useSkyline } from './src/theme/skylineHooks';
-import { LaunchSplash, splashFor, ModuleSplash } from './src/components/LaunchSplash';
+import { StartCover } from './src/components/LaunchSplash';
+import { START } from './src/components/StartGround';
 import { GroupInvites } from './src/chat/screens/GroupInvites';
 import { rootKey, useThemeVersion } from './src/theme/themeVersion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -21,7 +22,7 @@ import { RajiDot, RajiSide } from './src/components/RajiSide';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -309,14 +310,6 @@ const STACK: Record<string, React.ComponentType<any>> = {
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', bySide(FollowRequests)),
   HushCatchUp: needs('hushCatchUp', HushCatchUp), ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView: needs('statuses', StatusView), MoodSettings: needs('statuses', MoodSettings), CreateTown: needs('towns', CreateTown), TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion: bySide(LanguageRegion), BubbleMojiGallery: needs('bubbleMojiGallery', BubbleMojiGallery), Accounts: bySide(Accounts), Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, YourActivity: needs('yourActivity', YourActivity), ElderMode: needs('elderMode', ElderMode), SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
 };
-/** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
-function LaunchLogo({ module }: { module: string }) {
-  // Same picture as the start splash, then a soft fade: no second logo popping in after the app mounts (round D fix).
-  const mo = useMotion('both.launch_logo'); const [show, setShow] = useState(true); const fade = useRef(new Animated.Value(1)).current;
-  useEffect(() => { const t = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: mo ? 320 : 0, useNativeDriver: Platform.OS !== 'web' }).start(() => setShow(false)), 500); return () => clearTimeout(t); }, []);
-  if (!show) return null;
-  return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: fade }}><ModuleSplash module={module} /></Animated.View>;
-}
 function GateOverlay() {
   const gs = useSkyline('glow');   // conform check 13 Dec: this page kept the old lime look under Skyline
   const net = useGate(); const acc = useCfgGate(s => s.cfg.access);
@@ -409,7 +402,7 @@ export default function App() {
   bootMark('appRender');
   const desk = useDesk();   // owner 15 Dec: on a wide browser pages opened on top keep the left rail (webDesk, OFF)
   const col = webCol(Platform.OS, useWindowDimensions().width, desk);   // owner 20 Dec: wide browser without the rail, one centred column for header, page and tab bar
-  const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
+  const [ready, setReady] = useState(false); const [drawn, setDrawn] = useState(false);      // drawn: the first page stands, the start picture may go
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
   useEffect(() => () => linkSub.current?.remove(), []);
@@ -440,10 +433,11 @@ export default function App() {
     return () => { sub.remove(); stopAuth(); stopConfig(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
-  useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 600 : 0); return () => clearTimeout(t); } }, [ready]);
   const lookV = useThemeVersion(x => x.v); const lookSeen = useRef(lookV); const lookState = useRef<any>(undefined);      // live look change (theme/liveSheet)
   const uiLang = useConfig(s => s.cfg.resolvedFor?.lang ?? 'en');      // translated screens redraw when the language changes (extract-strings)
-  if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
+  // One start picture (owner 27 Dec): the same view stays from here until the first page is drawn; the app is built underneath it.
+  const framed = (app: React.ReactNode) => <View style={{ flex: 1, backgroundColor: START.blue }}>{app}<StartCover module={module} ready={ready} leave={drawn} /></View>;
+  if (!ready) return framed(null);
   const q = qs(); const rawTarget = allowedWebTarget(q?.get('s'));   // anyone can send a web link: only listed screens, with checked params
   const target = rawTarget ? (allowedWebTab(tabAlias(rawTarget)) ?? rawTarget) : rawTarget;   // a config alias may only lead to another tab
   const chatRoot = landOn(modules, module === 'chat' ? 'chat' : 'social') === 'chat' && mode === 'online';
@@ -466,12 +460,12 @@ export default function App() {
   };
   // Live look: a light / dark / glass change redraws the tree with the new tokens and opens it on the screen the person was on.
   if (lookSeen.current !== lookV) { lookSeen.current = lookV; try { lookState.current = navRef.isReady() ? navRef.getRootState() : undefined; } catch { lookState.current = undefined; } }
-  return (
-    <SafeAreaProvider style={{ backgroundColor: C.bg }}>
+  return framed(
+    <SafeAreaProvider initialMetrics={initialWindowMetrics /* without it the first draw was an empty page */} style={{ backgroundColor: C.bg }}>
       <QuickHide goHome={() => { try { if (navRef.isReady()) (navRef as any).navigate(chatRoot ? 'ChatMain' : 'Main'); } catch {} }}>
       <AppStatusBar mod={chatRoot ? "chat" : "social"} />
       <AppErrorBoundary>
-      <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} documentTitle={{ enabled: false }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
+      <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); requestAnimationFrame(() => setDrawn(true)); }} onStateChange={trackRoute} documentTitle={{ enabled: false }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
         <ShareSheetHost go={(r, p) => { if (navRef.isReady()) (navRef as any).navigate(r, p); }} />
         {/* a row (RAJI may stand beside the page): the column is centred by the row. alignSelf 'center' centres up and down here and took the page's whole height away on a computer */}<HandyRoot go={p => { if (navRef.isReady()) (navRef as any).navigate(p); }}><View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, paddingTop: vsp(12), overflow: 'hidden' }]}>
@@ -514,7 +508,6 @@ export default function App() {
       <PartyWindow />
       <CallHost nav={navRef} />
       <GateOverlay />
-      {splashFor(module) ? null : <LaunchLogo module={module} />}
       <PrivacyCover />
       <QuickHideCover /><AppLockOverlay />
       </QuickHide>

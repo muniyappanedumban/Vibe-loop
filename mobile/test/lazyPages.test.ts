@@ -47,3 +47,16 @@ test('what the five files use of phone notifications is all in the small web fil
   const has = readFileSync('src/lib/notifyNone.ts', 'utf8');
   for (const f of ['chat/importantDigest', 'lib/myDayReminders', 'lib/styleWeekly', 'lib/appPin', 'lib/push', 'lib/notifyRule']) { let s = ''; try { s = readFileSync(`src/${f}.ts`, 'utf8'); } catch { continue; }
     for (const [, n] of s.matchAll(/Notifications\.(\w+)/g)) assert.ok(new RegExp(`\\b${n} =|\\b${n}\\b`).test(has), `${f}: ${n}`); } });
+
+test('code that comes between the drawing and the effect is still drawn; a page that is there is drawn once', async () => {
+  const ts = req('typescript'); const js = ts.transpileModule(readFileSync(root + 'src/lib/lazyPage.tsx', 'utf8'), { compilerOptions: { module: 1, jsx: 2, target: 9, esModuleInterop: true } }).outputText;
+  let effects: (() => any)[] = [], redrawn = 0;
+  const React = { createElement: (type: any) => ({ type }), useState: (v: any) => [v, (x: any) => { if (typeof x === 'function') redrawn += 1; }], useEffect: (f: () => any) => { effects.push(f); } };
+  const mod: any = {}; const need = (n: string) => (n === 'react' ? { __esModule: true, default: React, ...React } : n.endsWith('lazyPages') ? { calm, pick, pause: 1 } : n === 'react-native' ? { Platform: { OS: 'ios' } } : { C: {}, vfs: Number, vsp: Number, t: String });
+  new Function('require', 'exports', js)(need, mod);
+  const Real = () => null; const Piece = mod.lazyPage(async () => ({ Real }), 'Real', true);
+  assert.equal(Piece({}), null); assert.equal(Piece({}), null);      // two places draw it before it has come
+  const [first, second] = effects; first(); await new Promise(r => setTimeout(r, 5)); assert.equal(redrawn, 1);
+  second(); assert.equal(redrawn, 2);      // its effect runs only now: it must draw again
+  effects = []; assert.equal(Piece({}).type, Real); effects[0](); assert.equal(redrawn, 2); });
+test('the frame around the content of every page never comes apart', () => { assert.doesNotMatch(make("import { Sections } from './OwnSections';\nexport const A = () => <Sections />;", 'src/components/UI.tsx'), /lazyPage/); });

@@ -29,7 +29,8 @@ export function lazyPage(load: Loader, name: string, inline = false): React.Comp
   waiting.push(get); fetchQuietly();
   return function LazyPage(p: any) {
     const [, draw] = useState(0); const [bad, setBad] = useState(false); const [slow, setSlow] = useState(false); const [n, setN] = useState(0);
-    useEffect(() => { if (Page) return; let live = true, w2: any; setBad(false); const w = setTimeout(() => live && setSlow(true), 350);
+    const drawn = !!Page;      // the code may come between this drawing and the effect (another place asked for it): then draw again, or this place stays empty for good
+    useEffect(() => { if (Page) { if (!drawn) draw(x => x + 1); return; } let live = true, w2: any; setBad(false); const w = setTimeout(() => live && setSlow(true), 350);
       get().then(() => { tries = 0; if (live) draw(x => x + 1); }, () => { tries += 1; if (!live) return; if (inline) w2 = setTimeout(() => live && setN(x => x + 1), Math.min(60000, 4000 * tries)); else setBad(true); }).finally(() => clearTimeout(w));
       return () => { live = false; clearTimeout(w); clearTimeout(w2); }; }, [n]);      // a part (the ringing page, a toast) tries again by itself
     if (Page) return <Page {...p} />;
