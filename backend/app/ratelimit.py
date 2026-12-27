@@ -16,6 +16,14 @@ from .server_bridge import SHARED_WINDOW, bridge
 
 log = logging.getLogger("vibeloop.ratelimit")
 
+def share(limit: int, window_sec: int) -> int:
+    """A limit counted over less than SHARED_WINDOW is counted per server (sharing every hit would flood the bridge). There are no
+    sticky sessions (deploy/nginx/nginx.conf), so requests spread evenly over the servers: each takes its share of the limit,
+    rounded up and never below 1, and N servers together allow about the configured number, not N times it (27 Dec, row 2)."""
+    if window_sec >= SHARED_WINDOW or limit <= 1 or not bridge.active(): return limit
+    n = bridge.servers()
+    return limit if n <= 1 else max(1, -(-limit // n))
+
 class MemoryBackend:
     name = "memory"
     def __init__(self):
@@ -24,7 +32,7 @@ class MemoryBackend:
 
     def hit(self, key: str, limit: int, window_sec: int) -> int | None:
         """Record a hit. Returns None if allowed, else seconds until the oldest hit leaves the window (Retry-After)."""
-        now = time.monotonic()
+        now = time.monotonic(); limit = share(limit, window_sec)
         with self._lock:
             q = self._hits.setdefault(key, deque())
             while q and q[0] <= now - window_sec: q.popleft()
@@ -77,7 +85,7 @@ class RedisBackend:
         self.fallback = MemoryBackend()  # used only while Redis is unreachable
 
     def hit(self, key: str, limit: int, window_sec: int) -> int | None:
-        now, who = time.time(), uuid.uuid4().hex
+        now, who = time.time(), uuid.uuid4().hex; limit = share(limit, window_sec)
         try:
             retry = int(self._script(keys=[self.prefix + key], args=[now, window_sec, limit, who]))
         except Exception as e:  # fail to local counting, not open

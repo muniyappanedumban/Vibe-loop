@@ -234,6 +234,11 @@ class Bridge:
             to_database()
         except Exception as e: self.errors += 1; self._warn("running matches weren't written down", e)
 
+    def servers(self) -> int:
+        """How many servers there are right now, this one included (for the limits counted per server: ratelimit.share)."""
+        if not self.many: return 1
+        now = time.monotonic(); return 1 + sum(1 for t in self.others.values() if t > now - ALIVE_SEC)
+
     def view(self) -> dict:
         """For the staff page: this process's own picture."""
         return {"on": self.started, "listening": self.ready, "server": self.host, "others": len(self.others) if self.many else 0, "reads": self.lead, "waiting": len(self.ops),

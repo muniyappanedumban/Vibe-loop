@@ -187,6 +187,18 @@ def test_the_same_hit_told_by_two_servers_counts_once():
     assert len(m._hits["otp_verify:x"]) == 4 and m.hit("otp_verify:x", 5, 900) is None and m.hit("otp_verify:x", 5, 900)
 
 
+def test_a_short_limit_is_divided_among_the_servers(monkeypatch):
+    """Row 2 (27 Dec): a limit under SHARED_WINDOW is per server; three servers each take a third (rounded up), so together they allow about the configured number."""
+    from app.ratelimit import MemoryBackend, share
+    assert share(6, 60) == 6      # bridge off: as before
+    monkeypatch.setattr(SB.bridge, "active", lambda: True); monkeypatch.setattr(SB.bridge, "many", True)
+    now = time.monotonic(); monkeypatch.setattr(SB.bridge, "others", {"a": now, "b": now, "gone": now - 2 * SB.ALIVE_SEC})
+    assert SB.bridge.servers() == 3 and share(6, 60) == 2 and share(7, 60) == 3 and share(1, 60) == 1 and share(6, 900) == 6      # the gone one doesn't count; long windows are shared whole
+    m = MemoryBackend(); assert m.hit("k", 6, 60) is None and m.hit("k", 6, 60) is None and m.hit("k", 6, 60)
+    assert all(m.hit("long", 6, 900) is None for _ in range(6)) and m.hit("long", 6, 900)
+    monkeypatch.setattr(SB.bridge, "many", False); assert share(6, 60) == 6      # alone again
+
+
 def test_running_matches_are_written_down_when_a_server_appears(client, monkeypatch):
     from app import cache as C, chat_games as G, game_play as P, models as M
     from app.db import SessionLocal
