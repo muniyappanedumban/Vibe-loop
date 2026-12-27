@@ -118,8 +118,8 @@ export const SKY_TYPE = {
   bodySm: { fontSize: 13, lineHeight: 19, fontWeight: '500' as const },
   label: { fontSize: 12.5, lineHeight: 18, fontWeight: '600' as const },
   small: { fontSize: 11.5, lineHeight: 17, fontWeight: '500' as const },
-  tiny: { fontSize: 10.5, lineHeight: 15, fontWeight: '600' as const },
-  micro: { fontSize: 10, lineHeight: 15, fontWeight: '600' as const },
+  tiny: { fontSize: 11, lineHeight: 15, fontWeight: '600' as const },
+  micro: { fontSize: 11, lineHeight: 15, fontWeight: '600' as const },
 } as const;
 
 /** Spacing steps used by the preview. */

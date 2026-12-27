@@ -103,7 +103,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         {Array.from({ length: 100 }, (_, i) => i + 1).map(n => { const { x, y } = cellXY(n, size); const dark = isDark(n);   // a true checkerboard by row and column on screen
           return <G key={n}><Rect x={x - c / 2} y={y - c / 2} width={c} height={c} fill={n === 100 ? '#FCE4EC' : dark ? SAFFRON : CREAM} opacity={dark ? 0.55 : 1} />
-            <SText fontFamily={svgFace() ?? 'sans-serif'} x={x - c / 2 + 3} y={y - c / 2 + 10} fontSize={8} fill={INDIGO} opacity={0.7}>{n}</SText></G>; })}
+            <SText fontFamily={svgFace() ?? 'sans-serif'} x={x - c / 2 + 3} y={y - c / 2 + 10} fontSize={11} fill={INDIGO} opacity={0.7}>{n}</SText></G>; })}
         {jumps.filter(([a, b]) => b > a).map(([a, b]) => { const L = ladder(cellXY(a, size), cellXY(b, size), c * 0.42);
           return <G key={`l${a}`}>{L.rails.map((r, i) => <Line key={i} x1={r[0]} y1={r[1]} x2={r[2]} y2={r[3]} stroke="#8B5A2B" strokeWidth={3.5} strokeLinecap="round" />)}{L.rungs.map((r, i) => <Line key={`r${i}`} x1={r[0]} y1={r[1]} x2={r[2]} y2={r[3]} stroke="#B07A3F" strokeWidth={2.5} />)}</G>; })}
         {jumps.filter(([a, b]) => b < a).map(([a, b], k) => { const h = cellXY(a, size), t = cellXY(b, size); const d = snakePath(h, t, c * 0.9 * (k % 2 ? 1 : -1));
