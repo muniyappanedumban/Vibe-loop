@@ -100,3 +100,15 @@ test('start again and volume: behind an OFF switch, only where the seek bar is',
   assert.match(c, /videoControls === true\) && seek && !once/); assert.match(c, /const at = tr\?\.a \?\? 0; seekBy\(at\)/);   // never before the author's trim
   assert.match(read('../../backend/app/config_resolver.py'), /BASE\["features"\]\["videoControls"\] = False/);
 });
+
+test('on the web the keyboard works the bar that played last: space or k plays and pauses, the arrow keys step; fields keep their keys', () => {
+  const src = readFileSync(new URL('../src/components/SeekBar.tsx', import.meta.url), 'utf8');
+  assert.match(src, /let keysTo: object \| null = null;/);
+  assert.match(src, /if \(Platform\.OS !== 'web' \|\| typeof window === 'undefined'\) return;/);
+  assert.match(src, /if \(keysTo !== me\.current\) return;/);
+  assert.match(src, /tag === 'input' \|\| tag === 'textarea' \|\| tag === 'select' \|\| el\?\.isContentEditable\) return;/);
+  assert.match(src, /if \(e\.key === ' ' \|\| e\.key === 'k'\) \{ e\.preventDefault\(\); c\.onPaused\(!c\.paused\); \}/);
+  assert.match(src, /c\.to\(K\.stepBy\(c\.r, c\.t, e\.key === 'ArrowRight' \? 1 : -1\)\)/);
+  assert.match(src, /useEffect\(\(\) => \{ if \(!paused\) keysTo = me\.current; \}, \[paused\]\);/);
+  assert.match(src, /\$t\('app\.components\.SeekBar\.play', 'Play'\) : \$t\('app\.components\.SeekBar\.pause', 'Pause'\)/);
+});
