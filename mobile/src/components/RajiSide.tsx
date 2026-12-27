@@ -1,5 +1,6 @@
 /** RAJI in a panel beside the page on a computer. The same RAJI screen as everywhere; only its place is new. Phones never see it. */
 import { runs } from '../lib/tourRoutes';
+import { useCovers } from '../lib/cover';
 import { inkOn } from '../lib/contrast';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { linkInk } from '../lib/linkInk';
@@ -33,7 +34,7 @@ export function RajiSide({ navRef }: { navRef: any }) {
  *  Needs rajiEverywhere + raji01 + rji (admin, per person through rollouts) and the person's own AI switch. Hidden on RAJI's own pages and sign-in. */
 const NO_DOT = new Set(['Onboarding', 'SignIn', 'AccountRecovery', 'RajiAsk', 'RjiAi', 'RajiTalk']);
 export function RajiDot({ navRef }: { navRef: any }) {
-  const desk = useDesk(); const e = useSwitch('rajiEverywhere'), a = useSwitch('raji01'), b = useSwitch('rji'); const on = e && a && b; const talk = useSwitch('rajiTalk');
+  const covered = useCovers(x => x.n > 0); const desk = useDesk(); const e = useSwitch('rajiEverywhere'), a = useSwitch('raji01'), b = useSwitch('rji'); const on = e && a && b; const talk = useSwitch('rajiTalk');
   const own = useStore(s => s.settings.aiEnabled); const [route, setRoute] = useState(''); const [menu, setMenu] = useState(false); const beside = useBubbleUp(x => x.up), foot = useRoomFoot(x => x.foot), up = dotBottom(route, foot, beside, useWindowDimensions().height);
   useEffect(() => { const f = () => { try { setRoute(navRef.getCurrentRoute()?.name || ''); } catch {} }; f(); return navRef.addListener?.('state', f); }, [navRef]);
   const right = beside ? 82 : S.md, bottom = up ?? 96, floor = route === 'ChatRoom' ? bottom : 24, win = useWindowDimensions(), put = useDotAt(), at = put.held || (!put.dx && !put.dy) ? put : dotStop(put.dx < 0 ? -win.width : 0, put.dy, right, bottom, win.width, win.height, floor), now = useRef({ right, bottom, floor, win, at }), from = useRef({ dx: 0, dy: 0 }); now.current = { right, bottom, floor, win, at };
@@ -42,7 +43,7 @@ export function RajiDot({ navRef }: { navRef: any }) {
     onPanResponderGrant: () => { from.current = { dx: now.current.at.dx, dy: now.current.at.dy }; setMenu(false); }, onPanResponderMove: (_, g) => useDotAt.setState({ held: true, dx: from.current.dx + g.dx, dy: from.current.dy + g.dy }),
     onPanResponderRelease: (_, g) => { const n = now.current; useDotAt.setState({ held: false, ...dotStop(from.current.dx + g.dx, from.current.dy + g.dy, n.right, n.bottom, n.win.width, n.win.height, n.floor) }); } }), []);
   const low = at.dy < 200 - win.height / 2, onLeft = at.dx < 0;      // near the top the menu opens downward
-  if (desk || !on || !own || !route || NO_DOT.has(route) || runs(route) || up === null) return null;
+  if (desk || !on || !own || !route || NO_DOT.has(route) || runs(route) || up === null || covered) return null;
   const go = (r: string) => { setMenu(false); try { if (navRef.isReady()) navRef.navigate(r); } catch {} };
   const row = (label: string, r: string) => <Pressable key={r} accessibilityRole="button" accessibilityLabel={label} onPress={() => go(r)} style={{ minHeight: 44, paddingHorizontal: S.md, justifyContent: 'center' }}><Text style={[T.body, { color: C.ink }]}>{label}</Text></Pressable>;
   return <View {...pan.panHandlers} pointerEvents="box-none" style={{ position: 'absolute', right, bottom, transform: [{ translateX: at.dx }, { translateY: at.dy }], alignItems: 'flex-end' }}>

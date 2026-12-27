@@ -13,6 +13,7 @@ import { useConfig } from '../lib/config';
 import { useConsents, DOCS } from '../lib/consents';
 import { mayAskPlace } from '../lib/locationConsent';
 import { useRoute } from '../lib/guard';
+import { useCovers } from '../lib/cover';
 import { locationNotice, NOTICE_VERSION, notNowKey, sendPoint, shouldAsk, type Choice, type ConsentState } from '../lib/locationConsent';
 
 /** Only for this account, and only what the phone already allows. */
@@ -30,7 +31,7 @@ export function LocationConsentHost() {
   /* APK215 fault 7: never on top of the Terms page. Wait until the papers are loaded and none that must be accepted is open;
      a server that never answers about the papers (old one) stops the wait after 4 seconds. */
   const [waited, setWaited] = useState(false); useEffect(() => { setWaited(false); const t = setTimeout(() => setWaited(true), 4000); return () => clearTimeout(t); }, [account]);
-  const ready = useConsents(x => mayAskPlace(x.c, d => DOCS[d as keyof typeof DOCS]?.required === true, waited)); const papers = useRoute(x => x.overlay === 'consent');
+  const ready = useConsents(x => mayAskPlace(x.c, d => DOCS[d as keyof typeof DOCS]?.required === true, waited)); const papers = useRoute(x => x.overlay === 'consent'); const covered = useCovers(x => x.n > 0);      // the camera is open over the whole screen: the question waits, it stood on top of the shutter
   useEffect(() => {
     setAsk(null); setErr(null);   // a question for one account is never answered by another
     if (!on || !account || !ready || !online()) return; const trigger: 'login' | 'switch' = seen.current ? 'switch' : 'login'; seen.current = account; let live = true;
@@ -53,7 +54,7 @@ export function LocationConsentHost() {
     setBusy(false); setAsk(a => (a === who ? null : a));
     if ((choice === 'approx' || choice === 'precise') && mine()) { const r = await askPlace(require('expo-location')).catch(() => null); if (r?.granted) send(who, choice, 'login').catch(() => {}); }
   };
-  if (!ask || papers) return null;
+  if (!ask || papers || covered) return null;
   return <MoModal low transparent animationType="fade" visible onRequestClose={() => decide('later')}>
     <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.45)', justifyContent: 'flex-end' }}>
       <View style={{ backgroundColor: C.surface, padding: S.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} accessibilityViewIsModal>
