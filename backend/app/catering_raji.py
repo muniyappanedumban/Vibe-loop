@@ -58,27 +58,27 @@ def raji(db: Session, u: M.User, t: str) -> dict | None:
     # ---- the provider's own side: profile, registration, menus, slabs, pricing, staff, quotes
     mine = _own(db, u)
     if has(t, "register", "registration", "list my", "become a", "set up my", "setup my", "my catering", "my menus", "my menu", "slab", "my prices", "my pricing", "staff rate", "my quotes", "my enquiries") and (mine or has(t, "register", "registration", "become a", "list my")):
-        if not mine: return {"say": f"To be a {NAMES[kind]} on LoopVib you open a store of that kind, add your papers and send it; our people look at it before it opens. Then the menus, packages, guest slabs, per-guest prices, staff rates and travel area are yours to fill. " + NEVER, "rows": [row("Open a store", "Catering or event planning", "StoreHome", kind=kind)]}
+        if not mine: return {"say": f"To be a {NAMES[kind]} on LoopVib you open a store of that kind, add your papers and send it; our people look at it before it opens. Then the menus, packages, guest slabs, per-guest prices, staff rates and travel area are yours to fill. " + NEVER, "rows": [row("Set up", "Catering or event planning", "CateringSetup", kind=kind)]}
         waits = [x for x, ok in (("papers", mine.sent_at), ("an open state", mine.state == "open"), ("menus or packages", (mine.settings or {}).get("cater", {}).get("menus") or (mine.settings or {}).get("cater", {}).get("packages")), ("per-guest prices", (mine.settings or {}).get("cater", {}).get("rates"))) if not ok]
         state = {"draft": "not sent yet", "sent": "under review", "open": "open", "refused": "sent back with a reason", "paused": "paused"}.get(mine.state, mine.state)
         say = f"{mine.name} is {state}." + (f" Still to fill: {', '.join(waits)}." if waits else " Your profile is complete as far as the server can see.") + " Quotes you send and the enquiries waiting are on your desk. " + NEVER
-        return {"say": say, "rows": [row("My store", mine.name, "StoreHome", id=mine.id), row("Catering desk", "Enquiries, quotes, bookings", "StoreHome", id=mine.id, tab="catering")]}
+        return {"say": say, "rows": [row("My setup", mine.name, "CateringSetup", id=mine.id), row("Catering desk", "Enquiries, quotes, bookings", "CateringDesk", id=mine.id)]}
 
     # ---- compare quotes
     if has(t, "compare", "which quote", "best quote", "cheaper quote", "quotes"):
         qs = [b for b in _mine(db, u) if b.state in QUOTES]
-        if not qs: return {"say": "You have no quote to compare yet. Ask two or three providers for a quote from their page; when they answer, I can put them side by side. " + NEVER, "rows": [row("Find providers", "", "Catering")]}
+        if not qs: return {"say": "You have no quote to compare yet. Ask two or three providers for a quote from their page; when they answer, I can put them side by side. " + NEVER, "rows": [row("Find providers", "", "CateringFind", kind="catering")]}
         return {"say": f"You have {len(qs)} quote{'s' if len(qs) > 1 else ''} to compare: " + "; ".join(f"{_store_name(db, b)} {rupees(int(_cater(b).get('price', {}).get('total') or 0)) if _cater(b).get('price') else '(price on the page)'}" for b in qs[:4]) + ". The comparison shows the total, the per-guest price, what is included, delivery and the cancel terms. You accept one yourself on its page.",
-                "rows": [row("Compare", f"{len(qs)} quotes", "CateringCompare", ids=",".join(b.id for b in qs[:6]))]}
+                "rows": [row("Compare", f"{len(qs)} quotes", "CateringCompare", ids=[b.id for b in qs[:6]])]}
 
     # ---- fees, advance, payment terms, receipts, GST
     if has(t, "fee", "fees", "commission", "advance", "payment terms", "how do i pay", "pay the caterer", "when do i pay", "balance", "receipt", "invoice", "bill", "gst"):
         bs = [b for b in _mine(db, u) if b.state in LIVE]; b = bs[0] if bs else None; p = _cater(b).get("price") if b else None
-        if has(t, "gst") and mine: return {"say": "Your GST number and the GST on each line go in your store's papers and price settings; the quotation, invoice and receipts show them. " + NEVER, "rows": [row("Store papers", mine.name, "StoreHome", id=mine.id, tab="papers")]}
+        if has(t, "gst") and mine: return {"say": "Your GST number and the GST on each line go in your store's papers and price settings; the quotation, invoice and receipts show them. " + NEVER, "rows": [row("My setup", mine.name, "CateringSetup", id=mine.id)]}
         say = "You pay the provider directly for the food, staff and travel. LoopVib's own charge is only what the price page lists as a booking or platform fee, before you accept. The advance and the balance are on the quote, with their due dates."
         if p: say = f"For {_store_name(db, b)}: total {rupees(int(p.get('total') or 0))} to the provider" + (f", LoopVib fee {rupees(int(p.get('fees') or 0))}" if p.get("fees") else "") + (f", advance {rupees(int(p.get('advance') or 0))}, balance {rupees(int(p.get('balance') or 0))}" if p.get("advance") is not None else "") + ". " + ("It is an estimate until the provider's quote." if p.get("estimated") else "")
         if has(t, "receipt", "invoice", "bill") and b: say += " The quotation, confirmation, invoice and receipts are papers of the booking; save or share them from there."
-        return {"say": say.strip() + " " + NEVER, "rows": [row("Open the booking", b.what, "CateringBooking", id=b.id)] if b else [row("Find providers", "", "Catering")]}
+        return {"say": say.strip() + " " + NEVER, "rows": [row("Open the booking", b.what, "CateringBooking", id=b.id)] if b else [row("Find providers", "", "CateringFind", kind="catering")]}
 
     # ---- track a booking, support
     if has(t, "my booking", "where is my", "status", "track", "what happened", "confirmed", "support", "problem", "complain", "help with my") and (bs := [b for b in _mine(db, u) if b.state in LIVE or has(t, "what happened")]):
@@ -90,14 +90,14 @@ def raji(db: Session, u: M.User, t: str) -> dict | None:
         if C and hasattr(C, "suggest") and guests:
             try:
                 kinds = C.KINDS_BASE if hasattr(C, "KINDS_BASE") else {}; style = next((s for s in ("buffet", "sitdown", "sit-down", "live", "plated", "banana leaf", "ilai") if s in t), "buffet"); got = C.suggest(kinds, style, guests)
-                return {"say": f"An estimate for {guests} guests, {style} style: " + ", ".join(f"{v} {k}" for k, v in (got.items() if isinstance(got, dict) else got)) + ". The provider's quote has the real number and rate. " + NEVER, "rows": [row("Find providers", "", "Catering")]}
+                return {"say": f"An estimate for {guests} guests, {style} style: " + ", ".join(f"{v} {k}" for k, v in (got.items() if isinstance(got, dict) else got)) + ". The provider's quote has the real number and rate. " + NEVER, "rows": [row("Find providers", "", "CateringFind", kind="catering")]}
             except Exception: pass
-        return {"say": ("Tell me the number of guests and the style (buffet or sit-down) and I give an estimate." if not guests else "The staff estimate is not set up on this server yet; the provider's quote lists the staff and their rates.") + " " + NEVER, "rows": [row("Find providers", "", "Catering")]}
+        return {"say": ("Tell me the number of guests and the style (buffet or sit-down) and I give an estimate." if not guests else "The staff estimate is not set up on this server yet; the provider's quote lists the staff and their rates.") + " " + NEVER, "rows": [row("Find providers", "", "CateringFind", kind="catering")]}
     if has(t, "prep time", "how early", "how many days before", "lead time", "when should i book", "deadline"):
         if C and hasattr(C, "deadlines") and guests:
-            try: d = C.deadlines(guests=guests); return {"say": "An estimate: " + "; ".join(f"{k}: {v}" for k, v in (d.items() if isinstance(d, dict) else d)) + ". Each provider sets its own days ahead; the page shows them. " + NEVER, "rows": [row("Find providers", "", "Catering")]}
+            try: d = C.deadlines(guests=guests); return {"say": "An estimate: " + "; ".join(f"{k}: {v}" for k, v in (d.items() if isinstance(d, dict) else d)) + ". Each provider sets its own days ahead; the page shows them. " + NEVER, "rows": [row("Find providers", "", "CateringFind", kind="catering")]}
             except Exception: pass
-        return {"say": "Each provider sets how many days ahead it takes bookings and shows its free days on its page. For big events most ask for a week or more. " + NEVER, "rows": [row("Find providers", "", "Catering")]}
+        return {"say": "Each provider sets how many days ahead it takes bookings and shows its free days on its page. For big events most ask for a week or more. " + NEVER, "rows": [row("Find providers", "", "CateringFind", kind="catering")]}
 
     # ---- quantity estimates (labelled), veg and non-veg
     if guests and has(t, "how much", "quantity", "kg", "kilo", "enough", "evlo", "kitna"):
@@ -106,14 +106,14 @@ def raji(db: Session, u: M.User, t: str) -> dict | None:
         for k in picks[:6]:
             n, unit = est[k]; total = n * guests
             parts.append(f"{k}: about {total / 1000:g} kg" if unit == "g" else f"{k}: about {total} {unit}")
-        return {"say": f"An estimate for {guests} guests, not a quote: " + "; ".join(parts) + ". Caterers add 10 to 15 percent for second helpings, and their quote is per guest, so the quantity is theirs to get right. " + NEVER, "rows": [row("Find providers", "", "Catering")]}
+        return {"say": f"An estimate for {guests} guests, not a quote: " + "; ".join(parts) + ". Caterers add 10 to 15 percent for second helpings, and their quote is per guest, so the quantity is theirs to get right. " + NEVER, "rows": [row("Find providers", "", "CateringFind", kind="catering")]}
     if has(t, "veg or non", "veg and non", "non-veg", "nonveg", "non veg", "pure veg", "jain", "halal"):
-        return {"say": "Each provider says if it does veg, non-veg or both, and Jain or halal needs, on its page; you choose the count of veg and non-veg guests when you ask for a price. " + NEVER, "rows": [row("Find providers", "Filter by veg, non-veg, diet", "Catering", veg="veg" if has(t, "pure veg", "jain") else "mixed")]}
+        return {"say": "Each provider says if it does veg, non-veg or both, and Jain or halal needs, on its page; you choose the count of veg and non-veg guests when you ask for a price. " + NEVER, "rows": [row("Find providers", "Filter by veg, non-veg, diet", "CateringFind", kind="catering", veg="veg" if has(t, "pure veg", "jain") else "mixed")]}
 
     # ---- find providers and planners, packages
     n = _open(db, kind); other = _open(db, "event_plan" if kind == "catering" else "catering"); name = NAMES[kind]
-    if not n and not other: return {"say": f"No {name} is open on LoopVib yet. When one is, I can show it here, and you compare and book on the page yourself. " + NEVER, "rows": [row("Food & Catering", "", "Catering")]}
+    if not n and not other: return {"say": f"No {name} is open on LoopVib yet. When one is, I can show it here, and you compare and book on the page yourself. " + NEVER, "rows": [row("Food & Catering", "", "CateringHome")]}
     say = f"{n} {name}{'s are' if n != 1 else ' is'} open on LoopVib" + (f", and {other} {NAMES['event_plan' if kind == 'catering' else 'catering']}{'s' if other != 1 else ''}" if other else "") + "."
     if guests: say += f" Filter for {guests} guests and your day; the price page gives the per-guest and total price before you ask."
     if has(t, "package", "packages", "menu", "menus"): say += " Every provider lists menus and packages with what is included, per guest, and slabs by guest count."
-    return {"say": say + " You choose, look at the quote and book yourself. " + NEVER, "rows": [row("Find " + ("event planners" if kind == "event_plan" else "caterers"), "Near you, by day and guests", "Catering", kind=kind, **({"guests": guests} if guests else {}))]}
+    return {"say": say + " You choose, look at the quote and book yourself. " + NEVER, "rows": [row("Find " + ("event planners" if kind == "event_plan" else "caterers"), "Near you, by day and guests", "CateringFind", kind=kind, **({"guests": guests} if guests else {}))]}
