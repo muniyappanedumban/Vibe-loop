@@ -106,6 +106,7 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
 export function WorthItCompare({ navigation }: any) {
   const me = useSession(s => s.activeId); const list = useCompare(s => chosenOf(s, me)); const key = list.map(x => x.id).join();
   const r = useFresh<{ id: string; p: Product | null }[]>(() => Promise.all(list.map(x => call<Product>('GET', `/posts/${x.id}/worthit`).then(p => ({ id: x.id, p }), (e: any) => { if (e?.status === 404) return { id: x.id, p: null }; throw e; }))), key);
+  const best = useConfig(s => s.cfg.features['glow.worthitBest'] === true);      // worthitBest (OFF): choose what matters and see which one fits best
   const [want, setWant] = useState<Want[]>([]); const there = (r.d ?? []).filter(x => x.p); const items = there.map(x => toItem(x.id, x.p!)); const keys = shared(items);
   const live = want.filter(w => keys.includes(w.key)); const pick = bestPick(items, live);
   const keysAll = [...new Set(there.flatMap(x => x.p!.facts.map(f => f.key)))];
@@ -119,10 +120,12 @@ export function WorthItCompare({ navigation }: any) {
           <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} accessibilityRole="button" onPress={() => navigation.navigate('WorthIt', { id: x.id })}><Text style={T.h3}>{x.p!.name}</Text></Pressable>
           {keysAll.map(k => { const f = x.p!.facts.find(y => y.key === k); return <View key={k} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 6 }}><Text style={T.small}>{k}</Text>{f ? <Ev motionKey={there.length > 1 && there.every(y => y.p!.facts.find(z => z.key === k)?.value === f.value) ? 'both.moment_worthit_32' : 'both.moment_worthit_31'} kind="slide"><Text style={T.body}>{f.value}</Text></Ev> : <Ev motionKey="both.moment_worthit_33" kind="shimmer"><Text style={T.body}>{$t("app.screens.WorthIt.not_stated", "not stated")}</Text></Ev>}</View>; })}
         </Card></Ev>)}
+        {best ? <>
         <Text accessibilityRole="header" style={T.h3}>{$t("app.screens.WorthIt.what_matters_to_you", "What matters to you")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{keys.map(k => { const w = live.find(x => x.key === k); return <Ev key={k} motionKey="both.moment_worthit_38" kind="pop" when={!!w} trigger={w?.better}><Ev motionKey="both.moment_worthit_39" kind="slide" when={!w} trigger={!!w}><Chip label={w ? `${k}: ${w.better}` : k} active={!!w} onPress={() => turn(k)} /></Ev></Ev>; })}</View>
         {!keys.length ? <Text style={T.small}>{$t("app.screens.WorthIt.they_state_no_fact_as_a_number_in_the_sa", "They state no fact as a number in the same unit, so none can be called best.")}</Text>
           : <Ev motionKey="both.moment_worthit_41" kind="stamp" when={!!pick.best} trigger={pick.best?.id}><Ev motionKey="both.moment_worthit_43" kind="wobble" when={!pick.best && live.length > 0} trigger={pick.best ? null : pick.reason}><Card>{pick.best ? <MomentArt motionKey="both.moment_worthit_41" trigger={pick.best.id} /> : null}<Text style={T.h3}>{pick.best ? `Best for what you chose: ${pick.best.name}` : NO_BEST[pick.reason]}</Text>{pick.best ? pick.why.map(w => <Ev key={w} motionKey="both.moment_worthit_42" kind="rise"><Text style={T.small}>{w}</Text></Ev>) : null}</Card></Ev></Ev>}
+        </> : null}
       </>}
     </Screen>
   );

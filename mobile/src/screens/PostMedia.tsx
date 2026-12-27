@@ -1,3 +1,4 @@
+import { CaptionFiles } from '../components/CaptionFiles';
 import { rowAt } from '../lib/rtl';
 import { usePageWindow } from '../lib/pageWidth';
 import { sayWith } from '../lib/sayWith';
@@ -344,6 +345,7 @@ export function EditPost({ navigation, route }: any) {
           <Field label={$t("app.screens.PostMedia.caption", "Caption")} value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionTracksCard postId={p.id} /> : null}
+          {p.mediaKind === 'video' ? <CaptionFiles postId={p.id} /> : null}
           {p.mediaKind === 'video' && p.mediaUrl ? <CoverPicker postId={p.id} mediaUrl={p.mediaUrl} /> : null}
           {p.mediaKind === 'video' && timelineOn ? <Card style={{ marginBottom: 12 }}><Row icon="scissors" title={$t("app.screens.PostMedia.timeline", "Timeline")} sub={$t("app.screens.PostMedia.timeline_sub", "Cut parts, find pauses, add captions")} onPress={() => navigation.navigate('VideoTimeline', { id: p.id, mode: 'glow' })} /></Card> : null}
           <AdultMark postId={p.id} fail={e => show(e.message, 'err')} />
