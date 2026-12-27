@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_orders as OR, shop_view as V
 from .db import get_db
+from . import catering_raji  # noqa: F401  registers features.rajiCatering at start-up (its raji() is asked in buyer())
 from .ratelimit import write_limit
 from .security import current_user
 

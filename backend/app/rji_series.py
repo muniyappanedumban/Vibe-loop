@@ -69,7 +69,8 @@ def model_plan(db: Session, u: M.User, pack: dict, words: str, n: int) -> dict |
     ask = (pack["prompt"].replace("{n}", str(n)).replace("{words}", words) + f" Answer only JSON: {{\"title\": str, \"caption\": str, \"cards\": [{{\"title\": str, \"hero\": str, \"items\": [{{\"name\": str, \"line\": str}}]}}]}} with exactly {n} cards and at most {pack['items']} items a card. "
            f"Rules: {pack['rules']} The hero is what to draw, in English, no people. Never use these words: {', '.join(pack['never'])}.")
     try:
-        t = server_reply({**mcfg(db), "_feature": "rajiSeries"}, [{"from": "system", "text": ask}, {"from": "user", "text": words}])
+        cfg = {**mcfg(db), "_feature": "rajiSeries"}
+        t = server_reply(cfg, [{"from": "system", "text": ask}, {"from": "user", "text": words}])
         if not t: return None
         d = json.loads(t[t.index("{"):t.rindex("}") + 1]); cards = d.get("cards")
         if not isinstance(cards, list) or len(cards) != n: return None
