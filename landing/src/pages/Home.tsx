@@ -42,10 +42,10 @@ function Spotlight({ f, tint, eyebrow, title, lead, points, cta }: { f: Feature;
 }
 
 /** Every part by what it is for, small enough to see them all. A part that isn't open to everyone yet carries a mark, explained once below. */
-export function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
+export function PartPanels({ look, h: H = 'h3' }: { look: ReturnType<typeof useSiteLook>; h?: 'h2' | 'h3' }) {
   const groups = FEATURE_GROUPS.map(g => ({ title: g.title, parts: g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => withText(look, featureBySlug(s)!)) })).filter(g => g.parts.length);
   return <>
-    <div className="parts">{groups.map(g => <section key={g.title} className="parts__panel" aria-label={g.title}><h3>{g.title}</h3><ul>{g.parts.map(f => <li key={f.slug}>
+    <div className="parts">{groups.map(g => <section key={g.title} className="parts__panel" aria-label={g.title}><H>{g.title}</H><ul>{g.parts.map(f => <li key={f.slug}>
       <Link to={`/features/${f.slug}`} className="parts__link"><span className="card__icon" style={tileStyle(f.tile)}><Icon name={f.icon} size={18} /></span><span><strong>{f.name}{f.soon ? <span className="parts__soon">Not for everyone yet</span> : null}</strong><span>{f.tagline}</span></span></Link></li>)}</ul></section>)}</div>
     {groups.some(g => g.parts.some(f => f.soon)) ? <p className="fine" style={{ marginTop: 'var(--s-4)' }}>"Not for everyone yet" means: it works today, but only for some people. If you don't see it in the app, it is not on for you.</p> : null}
   </>;
