@@ -218,7 +218,7 @@ class Look:
         det = [*({"name": n, "value": v} for n, v in (("Brand", i.brand), ("Size of the pack", i.unit), ("Weight", f"{i.grams} g" if i.grams else "")) if v), *(i.details or [])]
         return {**c, "pictures": [*(i.pictures or []), *(i.videos or [])] or ([c["picture"]] if c["picture"] else []), "about": p.desc, "gst": i.gst_included or bool(self.bps(i)),
                 "variants": [{"id": v.id, "name": v.name, "price": (n := self.price(i, p, v)), "was": self.was(i, p, v, n), "stock": self.left(i, v.id)} for v in self.sizes(p.id)], "details": det, "ways": self.ways(i, s), "returns": ret,
-                "asks": {"chat": True}, "orderWays": self.order_ways(i, s), "combo": combo, "bulk": [{"from": b["from"], "price": self.gross(i, b["price"])} for b in i.bulk or []] if self.on("shopBulk", s) else []}
+                "asks": {"chat": True}, "cakeWishes": self.on("shopCake", s), "orderWays": self.order_ways(i, s), "combo": combo, "bulk": [{"from": b["from"], "price": self.gross(i, b["price"])} for b in i.bulk or []] if self.on("shopBulk", s) else []}
 
 def one(db: Session, u: M.User, pid: str) -> tuple | None: return (r := db.execute(base().where(I.product_id == pid, *visible(u))).first()) and tuple(r)
 def many(db: Session, u: M.User, ids: list[str]) -> list[tuple]:

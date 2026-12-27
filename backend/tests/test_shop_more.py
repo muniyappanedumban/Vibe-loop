@@ -65,6 +65,7 @@ def test_off_means_not_there(shop):      # noqa: F811
 
 def test_cake_words_go_to_the_order_and_leave_the_cart(x):      # vl6 19 Dec: café and bakery
     with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
+    assert item(x)["cakeWishes"] is True      # 27 Dec: the product page shows the cake fields only where the store takes cake wishes
     ln = ok(add(x, 1, cake={"write": "Happy birthday Asha", "eggless": True}))["parts"][0]["lines"][0]
     assert ln["name"].endswith("(eggless, on the cake: Happy birthday Asha)")
     o = buy(x)
@@ -75,6 +76,7 @@ def test_cake_words_go_to_the_order_and_leave_the_cart(x):      # vl6 19 Dec: ca
 def test_cake_wishes_off_by_default(x, monkeypatch):
     monkeypatch.setitem(BASE["features"], "shopCake", False)
     with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
+    assert item(x)["cakeWishes"] is False
     assert add(x, 1, cake={"write": "Hi"}).status_code == 403 and MR.cake_words({"write": "x" * 99}) == "on the cake: " + "x" * 99
 
 def test_flash_sale_price_countdown_and_last_piece(x):      # vl6 19 Dec
