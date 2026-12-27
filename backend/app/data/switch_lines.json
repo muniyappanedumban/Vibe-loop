@@ -2711,6 +2711,14 @@
     "name": "VibeMap ground in the app",
     "line": "With no map background set, the phone draws its own ground (land and a zoom grid) under the places, never an empty box."
   },
+  "designToProfile": {
+    "name": "A design as my profile picture or cover",
+    "line": "In the Design maker, a square design can become the profile picture and a cover-size design the cover. Sent only when Save is tapped."
+  },
+  "postFollowChip": {
+    "name": "Follow on a post",
+    "line": "A small Follow button beside the name on a post from somebody not followed yet. The same follow as on the profile page."
+  },
   "placeLooks": {
     "name": "Looks by place",
     "line": "Place looks in the one-tap list: hill station, sea, temple town, old city, tea garden, backwaters, desert fort, city night. Own drawings."

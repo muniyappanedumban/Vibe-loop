@@ -30157,5 +30157,9 @@
   "app.screens.CityMap.f_save": "Save this filter",
   "app.screens.CityMap.f_saved": "Filter saved on this phone",
   "app.screens.CityMap.group_pins": "places here, tap to look closer",
-  "app.screens.CityMap.open_settings": "Open phone settings for location"
+  "app.screens.CityMap.open_settings": "Open phone settings for location",
+  "app.components.ElevenFeed.follow": "Follow",
+  "app.screens.DesignMaker.to_avatar": "Use as my profile picture",
+  "app.screens.DesignMaker.to_cover": "Use as my cover",
+  "app.screens.EditProfile.cover_ready": "Cover ready. Tap Save."
 }

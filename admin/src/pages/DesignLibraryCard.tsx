@@ -49,6 +49,7 @@ export function DesignLibraryCard() {
     <Gate rs={[r]}>{() => { const d = r.data!; return <>
       <p className="note">{d.all} designs, {d.hidden} hidden. {d.total ? `Showing ${start + 1} to ${start + d.items.length} of ${d.total}.` : 'Nothing found.'} A hidden design cannot be chosen by anyone; designs people saved earlier stay theirs.</p>
       <p style={{ margin: '4px 0 8px' }}><SwitchHere k={'heroPosters'} /> <small style={{ opacity: 0.7 }}>Hero poster and Hero story: the person's own photo in a film-poster scene with a drawn crew; ten kinds of person. Needs the Design library.</small></p>
+    <p style={{ margin: '4px 0 8px' }}><SwitchHere k={'designToProfile'} /> <small style={{ opacity: 0.7 }}>A design as my profile picture (square) or my cover (cover size); sent only when Save is tapped on the profile page.</small></p>
       <div className="row" style={{ flexWrap: 'wrap', gap: 12, marginBottom: 10 }}>{Object.entries(d.sets).map(([k, st]) => { const on = !(d.setsOff ?? []).includes(k);
         return <span key={k} className="row" style={{ gap: 6 }}><Toggle on={on} disabled={busy} label={`${st.name} on for everyone`} onClick={() => kindOn(k, !on, st.name)} />{st.name}</span>; })}</div>
       <div className="row" style={{ marginBottom: 10 }}><button className="btn sm ghost" disabled={busy || !d.items.length} onClick={() => show(d.items.map(x => x.id), false, 'These designs')}>Hide these {d.items.length}</button>
