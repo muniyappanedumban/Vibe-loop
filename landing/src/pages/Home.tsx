@@ -266,7 +266,7 @@ export default function Home() {
         <div className="container getapp">
           <div>
             <span className="eyebrow"><Icon name="download" size={16} /> Get the app</span>
-            <h2 id="get-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.getTitle", "LoopVib for Android and iPhone.")}</h2>
+            <h2 id="get-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.getTitle", "Get LoopVib on your phone.")}</h2>
             <p className="lead" style={{ color: '#d9d5f2' }}>{say(look, "home.getLead", "One account opens Glow and Hush, in Light, Dark or Glass.")}</p>
             <StoreBadges night />
           </div>
