@@ -77,14 +77,16 @@ for (const lookName of LOOKS) for (const mode of MODES) await Promise.all([0, 1]
   });
   const stopped = async () => { if (!await p.locator('.content .pageguard').count()) return false; add('the page stopped with an error'); return true; };
   const settle = async () => { let was = -1; for (let i = 0; i < 100; i++) { await p.waitForTimeout(250); const now = await p.evaluate(() => { const t = document.querySelector('.content')?.innerText ?? ''; return /Loading/.test(t) ? -2 : t.length; }); if (now > 0 && now === was) return; was = now; } };
+  const openAgain = async key => { await p.evaluate(() => { location.hash = '#/audit'; }); await settle(); await p.evaluate(h => { location.hash = h; }, '#/' + key); await p.waitForTimeout(150); await settle(); };
   await p.goto(W + '/#/dashboard'); await settle();
   for (const key of PAGES.filter((_, i) => i % 2 === part)) {
     on = `${key} ${lookName}${mode === 'full' ? '' : ' ' + mode}`; await p.setViewportSize({ width: 360, height: 780 }); if (mode === 'broken' && key === 'dashboard') { await p.evaluate(() => { location.hash = '#/audit'; }); await settle(); }      /* it is the page we start on: leave it first */ cut = mode === 'broken';
     await p.evaluate(h => { location.hash = h; }, '#/' + key); await p.waitForTimeout(150); await settle(); const dead = await stopped();
     const tabs = mode === 'broken' || dead ? 0 : await p.locator('.content .tabs[role=tablist]').first().locator('[role=tab]').count().catch(() => 0), only = key.includes('?');
     for (let t = 0; t < Math.max(1, only ? 1 : tabs); t++) {
-      if (tabs && !only) { const tab = p.locator('.content .tabs[role=tablist]').first().locator('[role=tab]').nth(t); const n = (await tab.innerText()).trim(); await tab.click(); await p.waitForTimeout(150); await settle(); on = `${key} › ${n} ${lookName}${mode === 'full' ? '' : ' ' + mode}`; if (await stopped()) { await p.evaluate(() => { location.hash = '#/audit'; }); await settle(); await p.evaluate(h => { location.hash = h; }, '#/' + key); await p.waitForTimeout(150); await settle(); if (await tab.count() === 0) break; continue; } }      /* one broken tab: say it, open the page again and go on with the others */
+      if (tabs && !only) { const tab = p.locator('.content .tabs[role=tablist]').first().locator('[role=tab]').nth(t); const n = (await tab.innerText()).trim(); await tab.click(); await p.waitForTimeout(150); await settle(); on = `${key} › ${n} ${lookName}${mode === 'full' ? '' : ' ' + mode}`; if (await stopped()) { await openAgain(key); if (await tab.count() === 0) break; continue; } }      /* one broken tab: say it, open the page again and go on with the others */
       for (const width of WIDTHS) { await p.setViewportSize({ width, height: 780 }); await p.waitForTimeout(120); let found = await p.evaluate(look, mode); if (found.includes('still says Loading…')) { await settle(); found = await p.evaluate(look, mode); } for (const f of found) add(`${width}px ${f}`); }
+      if (tabs && !only && await stopped()) { await openAgain(key); if (await p.locator('.content .tabs[role=tablist]').count() === 0) break; }      /* it stopped only when a late answer came: say which tab, and the next one is there to be pressed */
       if (process.env.WORDS && lookName === LOOKS[0]) seen[on] = await p.locator('.content').innerText();
     }
     if (mode === 'broken') {      // the connection is back: one press and the page is there
