@@ -29975,5 +29975,6 @@
   "app.lib.avatarPeople.white_shirt": "Layered brown hair and an open cream shirt over a black T-shirt",
   "app.lib.avatarPeople.blue_turban": "A blue turban, a full dark beard and a cream T-shirt",
   "app.chat.screens.ChatGames.no_room": "There is no room for another game now. Finish one to start another.",
-  "app.components.engines.live27.shop.l_partyWeight": "Weight of things (%)"
+  "app.components.engines.live27.shop.l_partyWeight": "Weight of things (%)",
+  "app.pay.way_upi": "Paid by UPI"
 }
