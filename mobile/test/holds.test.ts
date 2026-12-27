@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { tapsInside } from '../src/lib/holds.ts';
+import { tapsInside } from '../src/lib/tapsInside.ts';
 const el = (props: object) => ({ type: 'x', props });
 test('a button inside a card or a line is found, words alone are not', () => {
   const tap = () => {};

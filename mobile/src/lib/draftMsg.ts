@@ -10,4 +10,4 @@ export function quoteOf(id: string | undefined, all: Msg[]): Msg['replyTo'] {
 }
 export const draftRow = (convId: string, id: string, b: { text: string; replyTo?: string; effect?: string }, at: number, all: Msg[]): Msg => ({ ...blankRow(convId, id, at), text: b.text, replyTo: quoteOf(b.replyTo, all), ...(b.effect ? { effect: b.effect } : {}) });
 /** What can change a bubble's height, or must be seen again at once. */
-export const rowSig = (m: Msg, look: string) => [look, m.text, m.plain, m.edited, m.deleted, m.reactions?.length ?? 0, m.starred, m.pinned, m.opened, m.status, m.failed, m.attachment?.url ? 1 : 0, m.poll?.options.map(o => o.votes).join(), (m.ref as any)?.steps?.length ?? 0].join('|');
+export const rowSig = (m: Msg, look: string) => [look, m.text, m.plain, m.edited, m.deleted, m.reactions?.length ?? 0, m.starred, m.pinned, m.opened, m.status, m.failed, m.attachment?.url ? 1 : 0, m.poll?.options.map(o => o.votes).join(), (m.ref as { steps?: unknown[] } | null | undefined)?.steps?.length ?? 0].join('|');
