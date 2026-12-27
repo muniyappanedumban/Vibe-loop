@@ -439,6 +439,7 @@ def make_bills(db: Session, o: O, p: P) -> None:
     """Once, when the part is packed: the store's bill, and LoopVib's for its fee and for bringing it."""
     r = kv_lock(db, BILL, p.id); q = p.quote or {}
     if r.value or o.way != "loopvib" or not q.get("items"): return
+    if k := db.get(M.KV, (BACK, p.id)): q = MO.after(q, (k.value or {}).get("refunds") or [])      # taken out or weighed lighter before it was packed: the bill says what is sold
     from . import buyer_gst, gst_series
     from .shop_base import gst_no
     s = db.get(S.ShopStore, p.store_id); now = M.now_ms(); t = test_mode(db, o); first = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.bill_no.is_not(None)).limit(1))
@@ -447,7 +448,7 @@ def make_bills(db: Session, o: O, p: P) -> None:
     part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0, **({"lines": [{"kind": c.get("kind") or "buyer_fee", "name": c["name"], "gross": c["amount"], "tax": c.get("tax") or 0, "bps": c.get("bps") or 0} for c in fee["lines"]]} if fee.get("lines") else {})} if fee else None}
     if not sellers["loopvib"]["gstin"]:      # no GST number of our own yet: our lines carry no GST
         whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0, "lines": [{**l, "tax": 0, "bps": 0} for l in whole["buyerFee"].get("lines") or []]}; part["extra"] = [l if l["kind"] in MO.HOME or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
-    if not sellers[s.id]["gstin"]: part["items"] = [{**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if l["kind"] in MO.HOME or q["selfDelivery"] else l for l in part["extra"]]
+    if not sellers[s.id]["gstin"]: part["items"] = [i if MO.by_us(i) else {**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if (l["kind"] in MO.HOME or q["selfDelivery"]) and not MO.by_us(l) else l for l in part["extra"]]
     n = _number(db, s, "inv", now); numbers = {s.id: n if sellers[s.id]["gstin"] else None, "loopvib": gst_series.assign(db, f"shop:{p.id}", "inv", now, t)}
     papers = PA.bills(whole, o.number, now, sellers, {"gstin": (b or {}).get("gstin"), "state": _state2((o.place or {}).get("state"))}, numbers, t)
     for d in papers: d["storeNo"] = n if d["who"] == s.id else None
@@ -511,12 +512,18 @@ def _fee_at(db: Session, o: O, p: P) -> int:
     f = _fee(o); return f["amount"] if f and db.scalar(select(P.id).where(P.order_id == o.id).order_by(P.at, P.id).limit(1)) == p.id else 0
 
 def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
-    """The journal's lines of one delivered part. They add up to nothing, with and without money back."""
-    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] not in MO.HOME) * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME) or 1) if carry else 0
+    """The journal's lines of one delivered part. They add up to nothing, with and without money back. GST of the delivery: what stands on the bill, so nothing for the part that an offer made free."""
+    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] not in MO.HOME) * (carry - pays - q["freeDelivery"]), sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME) or 1) if carry else 0
     paid = q["total"] - gone; gift = x["gift"] + (q["freeDelivery"] if ours else 0)
-    lines = {"offer_funding": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
+    lines = {"offer_funding": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"] + x.get("gstByUs", 0))}
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
     return lines
+
+def _our_gst(x: dict, q: dict) -> dict:
+    """GST in this part that LoopVib pays itself: {food, delivery}. It is in _booked too; here it is told apart for its own line in the tax report."""
+    carry = [l for l in q["extra"] if l["kind"] not in MO.HOME]; pays = x.get("storePays") or 0; n = 0
+    if x["forCarrying"]: n = sum(l["tax"] for l in q.get("storePays") or [] if MO.by_us(l)) + MO.half_up(sum(l["tax"] for l in carry if MO.by_us(l)) * (x["forCarrying"] - pays - q["freeDelivery"]), sum(l["gross"] for l in carry) or 1)
+    return {"food": x.get("gstByUs", 0), "delivery": n}
 
 def _by_hand(backs: list[dict], cash: str) -> tuple[int, dict]:
     """Money back of a cash order that staff wrote down as paid: (what it changes for the store, the lines of the journal). The store had the cash and paid it back itself: nothing changes."""
@@ -541,9 +548,13 @@ def settle(db: Session, o: O, p: P) -> SE | None:
     n = old.get("times", 0) + 1; sent = old.get("sent", 0)
     diff = [(a, p.store_id if a == OWED_TO else None, now_.get(a, 0) - had.get(a, 0)) for a in {*now_, *had}]
     if sum(d for *_, d in diff): log.error("shop money of %s doesn't add up: %s", p.id, diff); raise HTTPException(500, "The sums of this order don't add up. Nothing was booked")
+    own = _our_gst(x, q); was = old.get("ourGst") or {}; f, d_ = own["food"] - was.get("food", 0), own["delivery"] - was.get("delivery", 0)
+    if f or d_:      # GST that LoopVib pays itself is its own entry in the books (gst.platform_pays)
+        apart = {OWED_TO: f, "revenue_commission": d_, "tax_payable": -(f + d_)}; diff = [(a, w, n_ - apart.get(a, 0)) for a, w, n_ in diff]
+        post(db, "shop_gst", [(a, p.store_id if a == OWED_TO else None, n_) for a, n_ in apart.items() if n_], f"shopgst:{p.id}:{n}", p.id, o.number, test_mode(db, o))
     if any(d for *_, d in diff): post(db, "shop_settle", diff, f"shopset:{p.id}:{n}", p.id, o.number, test_mode(db, o))
     comes = old.get("comes") or money_sending.next_day(money_sending.days_of(db, "store", p.store_id), M.now_ms() + settle_days(db, v, db.get(S.ShopStore, p.store_id)) * DAY)
-    sums = {**x, "comes": comes, "booked": now_, "times": n, "sent": sent, "cashWith": cash, "till": _till(db, o), "test": test_mode(db, o)}; left = x["toStore"] - sent
+    sums = {**x, "comes": comes, "booked": now_, "times": n, "sent": sent, "cashWith": cash, "till": _till(db, o), "test": test_mode(db, o), **({"ourGst": own} if any(own.values()) or was else {})}; left = x["toStore"] - sent
     if row: row.sums, row.amount, row.state = sums, left, row.state if row.state == "held" else "paid" if sent and not left else "ready" if sent else row.state
     else: row = SE(part_id=p.id, store_id=p.store_id, sums=sums, amount=left, state="waiting"); db.add(row)
     db.flush(); return row
@@ -623,17 +634,17 @@ def on_problem(db: Session, o: O, p: P, r: S.ShopProblem) -> None:
     if it and it["qty"] <= done.get(it["id"], 0): return
     money_back(db, p.id, {it["id"]: it["qty"] - done.get(it["id"], 0)} if it else None, {"damaged": "It came damaged", "wrong": "The wrong product came", "missing": "It didn't come", "spoilt": "It was spoilt"}.get(r.what, "The store agreed"), f"problem:{r.id}", "store", extras=it is None or len(p.quote["items"]) == 1)
 
-def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str, key: str, by: str, extras: bool = False, bank_took: bool = False, person_left: bool = False) -> dict:
+def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str, key: str, by: str, extras: bool = False, bank_took: bool = False, person_left: bool = False, weighed: tuple[str, int, int] | None = None) -> dict:
     """For a problem, a refusal or a cancelled part. back: {product id of the quote: pieces}, None = all that is left. extras: packing and delivery too (never came, or our or the store's fault).
-    Writes the credit notes, asks for the refund when it was paid in LoopVib, and lowers what the store gets. The same key again gives the same answer. person_left: the buyer cancelled it, so the rule kept on the order says what stays (cancel_rules.py). The caller commits."""
+    Writes the credit notes, asks for the refund when it was paid in LoopVib, and lowers what the store gets. The same key again gives the same answer. person_left: the buyer cancelled it, so the rule kept on the order says what stays (cancel_rules.py). weighed: (product id of the quote, grams, grams ordered), a loose product that was lighter. The caller commits."""
     p = db.scalar(select(P).where(P.id == part_id).with_for_update()); o = db.get(O, p.order_id) if p else None
     if not p or not (p.quote or {}).get("items"): raise HTTPException(404, "Not found")
     r = kv_lock(db, BACK, p.id); v = r.value or {}; done, refunds = dict(v.get("done") or {}), list(v.get("refunds") or [])
     if old := next((x for x in refunds if x["key"] == key), None): return old
     q = p.quote; every = back is None; back = {i["id"]: i["qty"] - done.get(i["id"], 0) for i in q["items"] if i["qty"] > done.get(i["id"], 0)} if every else back
     extras = extras and not any(x["extra"] for x in refunds)
-    if not back and not extras: raise HTTPException(409, "All of it went back already")
-    x = MO.refund(q, back, done, extras); order_paid = o.pay_state in ("paid", "back_part"); fee = 0
+    if not back and not extras and not weighed: raise HTTPException(409, "All of it went back already")
+    x = MO.lighter(q, *weighed, refunds) if weighed else MO.refund(q, back, done, extras, refunds); order_paid = o.pay_state in ("paid", "back_part"); fee = 0
     if every and p.state != "delivered" and not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.state.not_in(("refused", "cancelled"))).limit(1)): fee = sum(c["amount"] for c in o.costs or [] if c["key"] == "fee")      # nothing of the order is left: our fee goes back too
     now = M.now_ms(); s = db.get(S.ShopStore, p.store_id); x = {**x, "store": p.store_id, "key": key, "why": why[:300], "at": now, "by": by, "buyerFee": fee, "state": "taken by the bank" if bank_took else "asked" if order_paid else "by hand" if p.state == "delivered" else "nothing was paid"}
     b = db.get(M.KV, (BILL, p.id), with_for_update=True, populate_existing=True)
@@ -655,10 +666,26 @@ def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str,
     if p.state == "delivered": settle(db, o, p)
     return x
 
+def less(db: Session, o: O, p: P, line_id: str, why: str, key: str, by: str, qty: int = 0, grams: tuple[int, int] | None = None) -> dict | None:
+    """Before it leaves the store: pieces of one line taken out, or grams (weighed, ordered). The one way for money back, so the refund, the bill and what the store gets agree. Lowers the sums of the order too. None: an order without a price sheet."""
+    if o.pay_state in ("waiting", "failed"): raise HTTPException(409, "The payment isn't finished yet. Try again when it is")      # the sum that is being paid stays as it is
+    q = p.quote or {}
+    if o.way != "loopvib" or not q.get("items"): return None
+    if not (i := next((x for x in q["items"] if x.get("line") == line_id), None)): raise HTTPException(409, "That product can't be found in the bill. Ask our staff")
+    x = money_back(db, p.id, {} if grams else {i["id"]: qty}, why, key, by, weighed=(i["id"], *grams) if grams else None); lower(o, p, x["gross"]); return x
+
+def lower(o: O, p: P, n: int) -> None:
+    if p.total is not None: p.total = max(0, p.total - n)
+    if o.total is not None: o.total = max(0, o.total - n)
+
+def less_sum(q: dict | None) -> int:
+    """What was taken out or weighed lighter before this part left the store."""
+    return sum(x.get("paise", 0) for x in (q or {}).get("cut", [])) + sum(x.get("back", 0) for x in ((q or {}).get("weighed") or {}).values())
+
 def left_of(db: Session, o: O, p: P) -> tuple[int, bool]:
     """(what would go back if this part ended now, was it the last one). The same sums as money_back."""
     v = (db.get(M.KV, (BACK, p.id)) or M.KV(value={})).value or {}; done = v.get("done") or {}; back = {i["id"]: i["qty"] - done.get(i["id"], 0) for i in (p.quote or {}).get("items", []) if i["qty"] > done.get(i["id"], 0)}
-    more = not any(x["extra"] for x in v.get("refunds") or []); n = MO.refund(p.quote, back, done, more)["gross"] if back or more else 0
+    more = not any(x["extra"] for x in v.get("refunds") or []); n = MO.refund(p.quote, back, done, more, v.get("refunds") or [])["gross"] if back or more else 0
     last = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.state.not_in(("refused", "cancelled"))).limit(1)); return n + (sum(c["amount"] for c in o.costs or [] if c["key"] == "fee") if last else 0), last
 
 def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
@@ -680,7 +707,7 @@ def store_money(sid: str, cursor: int | None = None, limit: int = Query(50, ge=1
     store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid)); more = sum(f.value["n"] for f in money_sending.fixes(db, "store", sid))
     rows = list(db.execute(select(SE, O.number).join(P, P.id == SE.part_id).join(O, O.id == P.order_id).where(SE.store_id == sid, *([SE.at < cursor] if cursor else [])).order_by(SE.at.desc()).limit(limit)))
     return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now + more, "next": rows[-1][0].at if len(rows) == limit else None,
-            "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "storePays", "toStore", "sent")}} for x, n in rows]}
+            "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "gstByUs", "tookCash", "storePays", "toStore", "sent")}} for x, n in rows]}
 
 NO_BANK = "Their bank account or UPI ID isn't checked yet. Check it on Payouts, then send"
 def bank_ok(db: Session, uid: str) -> bool:

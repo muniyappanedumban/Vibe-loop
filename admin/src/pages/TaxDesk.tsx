@@ -9,10 +9,12 @@ import { Off } from '../TurnOn';
 import { ruleForm, ruleOf, ruleProblem, type Rule, type RuleForm } from '../payoutTaxModel';
 import { codeWord } from '../plainWords';
 import { RuleFields, TaxHanded } from './PayoutTax';
+import { PlatformPays, PriceSteps } from './ShopTax';
+import { paysOf, rowsOf, shopTaxProblem, stepsOf, type Pays, type Step, type StepRow } from '../shopTaxModel';
 
 type Gst = { enabled: boolean; on: boolean; gstin: string; stateCode: string; rateBps: number | null; noRate?: string[]; legalName: string; gstLegalName: string; address: string; /** switch taxCare: every rate needs the accountant's reference */ careful?: boolean };
 type Sum = { gross: number; taxable: number; cgst: number; sgst: number; igst: number; count: number };
-type Report = { shopTax?: number; totals: Sum; bySource: Record<string, Sum>; byPlaceOfSupply: Record<string, Sum> };
+type Report = { shopTax?: number; platformPays?: { food: number; delivery: number }; totals: Sum; bySource: Record<string, Sum>; byPlaceOfSupply: Record<string, Sum> };
 type Inv = { id: string; number: string; kind: string; month: string; gross: number; taxable: number; tax: number; taxInvoice: boolean; buyerGstin: string; at: number };
 type Full = Inv & { seller: Record<string, unknown>; buyer: { name: string; address: string; gstin: string } };
 const rs = (p: number) => (p / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
@@ -59,7 +61,7 @@ function Rows({ q }: { q: string }) {
   const { Gate } = KIT; const r = useApi<Report>(`/admin/gst/report?${q}`);
   const head = (t: string) => <tr key={t}><th colSpan={6} scope="colgroup">{t}</th></tr>;
   const line = (k: string, s: Sum) => <tr key={k}><td>{k}</td><td className="num">{s.count}</td><td className="num">{rs(s.taxable)}</td><td className="num">{rs(s.cgst)}</td><td className="num">{rs(s.sgst)}</td><td className="num">{rs(s.igst)}</td></tr>;
-  return <Gate rs={[r]}>{() => <>{r.data!.shopTax ? <p className="note">Not in this list: ₹{(r.data!.shopTax / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })} of tax booked for the shop (its fees, fees from wallets, TCS and TDS). See Shop, Reports, GST.</p> : null}{!r.data!.totals.count ? <p className="muted">No GST was recorded in these months.</p> : <div className="tablewrap"><table><thead><tr><th /><th>Entries</th><th>Before tax</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>
+  return <Gate rs={[r]}>{() => <>{r.data!.shopTax ? <p className="note">Not in this list: ₹{(r.data!.shopTax / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })} of tax booked for the shop (its fees, fees from wallets, TCS and TDS). See Shop, Reports, GST.</p> : null}{r.data!.platformPays?.food || r.data!.platformPays?.delivery ? <p className="note">Of it, GST that LoopVib pays itself: {rs(r.data!.platformPays.food)} for food of stores, {rs(r.data!.platformPays.delivery)} for delivery.</p> : null}{!r.data!.totals.count ? <p className="muted">No GST was recorded in these months.</p> : <div className="tablewrap"><table><thead><tr><th /><th>Entries</th><th>Before tax</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>
     {head('By source')}{Object.entries(r.data!.bySource).map(([k, s]) => line(word(k), s))}{head('The same, by state')}{Object.entries(r.data!.byPlaceOfSupply).map(([k, s]) => line(`State code ${k}`, s))}{line('Total', r.data!.totals)}</tbody></table><p className="muted small">GST on ads counts in the month its invoice was made.</p></div>}</>}</Gate>;
 }
 
@@ -77,18 +79,19 @@ function Invoices() {
         <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => open?.id === i.id ? setOpen(null) : run(async () => setOpen(await api<Full>(`/admin/ads/invoices/${i.id}`)))}>{open?.id === i.id ? 'Close' : 'Buyer'}</button></td></tr>)}</tbody></table>{r.data!.invoices.length >= 500 ? <p className="muted small">Only the newest 500 are shown. Choose a month to see the others.</p> : null}</div>}</Gate></Card>;
 }
 
-type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[]; rateBps?: Record<string, number>; names?: Record<string, string>; /** creators' payouts; shown while the switch payoutTax is on */ payout?: Partial<Rule>; payoutOn?: boolean; careful?: boolean };
+type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[]; rateBps?: Record<string, number>; names?: Record<string, string>; /** creators' payouts; shown while the switch payoutTax is on */ payout?: Partial<Rule>; payoutOn?: boolean; careful?: boolean;
+  /** the shop: the lists come only while the switches platformGst and gstPriceSteps are on */ platformPays?: Partial<Pays>; priceSteps?: Record<string, Step>; storeKinds?: { id: string; name: string }[]; productKinds?: { id: string; name: string; under?: string | null }[] };
 const RATES = [0, 500, 1200, 1800, 2800, 4000];
 /** Owner decision 2: SAC per category, TDS/TCS and promo credit booking (tax_rules.py, switch taxRules). Nothing is preset: values come from the CA. */
 function TaxRules() {
-  const { Card, Gate } = KIT; const r = useApi<Rules>('/admin/finance/tax-rules'); const [e, setE] = useState<Partial<Rules> & { tds?: string; tcs?: string; reason?: string; pay?: RuleForm }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const { Card, Gate } = KIT; const r = useApi<Rules>('/admin/finance/tax-rules'); const [e, setE] = useState<Partial<Rules> & { tds?: string; tcs?: string; reason?: string; pay?: RuleForm; pays?: Pays; steps?: StepRow[] }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   return <Gate rs={[r]}>{() => {
     const g = r.data!; const sac = { ...g.sac, ...(e.sac ?? {}) }; const rates = e.rateBps ?? g.rateBps ?? {}; const called = (c: string) => g.names?.[c] ?? word(c); const pct = (v: number | null) => v === null ? '' : String(v / 100);
     const tds = e.tds ?? pct(g.tdsBps), tcs = e.tcs ?? pct(g.tcsBps); const bps = (v: string) => v.trim() === '' ? null : Math.round(Number(v) * 100);
     const bad = Object.values(sac).some(v => v && !/^99\d{4}$/.test(v)) || [tds, tcs].some(v => v.trim() !== '' && !(Number(v) >= 0 && Number(v) <= 30)) || (e.reason ?? '').trim().length < 5;
-    const pay = e.pay ?? ruleForm(g.payout), ca = e.caReference ?? g.caReference, payBad = (g.payoutOn ? ruleProblem(pay, ca) : '') || (g.careful && !ca.trim() && (e.rateBps || e.tds?.trim() || e.tcs?.trim()) ? 'Write the accountant’s reference: every tax rate comes from them.' : '');
+    const pay = e.pay ?? ruleForm(g.payout), ca = e.caReference ?? g.caReference, payBad = (g.payoutOn ? ruleProblem(pay, ca) : '') || (g.careful && !ca.trim() && (e.rateBps || e.tds?.trim() || e.tcs?.trim()) ? 'Write the accountant’s reference: every tax rate comes from them.' : '') || shopTaxProblem(e.pays, e.steps, ca);
     const save = async () => { setBusy(true); setMsg('');
-      try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, rateBps: rates, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: ca, ...(g.payoutOn ? { payout: ruleOf(pay) } : {}), reason: e.reason } });
+      try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, rateBps: rates, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: ca, ...(g.payoutOn ? { payout: ruleOf(pay) } : {}), ...(e.pays ? { platformPays: e.pays } : {}), ...(e.steps ? { priceSteps: stepsOf(e.steps) } : {}), reason: e.reason } });
         setE({}); setMsg(res?.approvalRequired ? 'Sent for approval: a second finance person must approve it' : 'Saved successfully.'); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
     return <Card title="Tax rules (from your CA)">
       <p className="small">One line for each kind of payment. No rate chosen: the one GST rate above counts. No SAC: none is printed. Nothing is guessed.</p>
@@ -102,8 +105,9 @@ function TaxRules() {
         <label><small>CA reference</small><input maxLength={200} value={e.caReference ?? g.caReference} onChange={ev => setE({ ...e, caReference: ev.target.value })} /></label>
         <label><small>Why (for the record)</small><input maxLength={300} value={e.reason ?? ''} onChange={ev => setE({ ...e, reason: ev.target.value })} /></label></div>
       {g.payoutOn ? <RuleFields f={pay} set={p => setE({ ...e, pay: p })} ca={ca} /> : null}
+      {g.storeKinds ? <PlatformPays p={e.pays ?? paysOf(g.platformPays)} set={pays => setE({ ...e, pays })} kinds={g.storeKinds} /> : null}{g.productKinds ? <PriceSteps rows={e.steps ?? rowsOf(g.priceSteps)} set={steps => setE({ ...e, steps })} kinds={g.productKinds} /> : null}
       <div className="row mt"><button className="btn sm" disabled={busy || bad || !!payBad} onClick={save}>Save</button></div>
-      {payBad && g.careful ? <p className="small">{payBad}</p> : null}{g.careful ? <WithGst kinds={g.categories.map(c => [c, called(c)])} /> : null}
+      {payBad && (g.careful || e.pays || e.steps) ? <p className="small">{payBad}</p> : null}{g.careful ? <WithGst kinds={g.categories.map(c => [c, called(c)])} /> : null}
       {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
   }}</Gate>;
 }

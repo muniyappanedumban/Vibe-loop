@@ -7,7 +7,7 @@
 import datetime as dt
 from fastapi import HTTPException
 from . import csv_safe
-from .shop_money import HOME, by_state, used_offers, who_gives
+from .shop_money import HOME, by_state, by_us, used_offers, who_gives
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"packing": "Packing", "pickup": "Collecting at the store", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders", "convenience": "Convenience fee", "cancel_fee": "Cancellation fee"}
@@ -18,38 +18,40 @@ def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).str
 def rupees(n: int | None) -> str: return "" if n is None else f"{'-' if n < 0 else ''}{abs(n) // 100}.{abs(n) % 100:02d}"
 
 # ---- bills ----
-def _taxes(rows: list[dict], seller: str, buyer: str, before: list[dict] = ()) -> list[dict]:
-    """GST by rate. before: the same of earlier credit notes, so the two halves never drift by a paisa."""
+def _taxes(rows: list[dict], seller: str, buyer: str, before: list[dict] = (), us: str = "") -> list[dict]:
+    """GST by rate. before: the same of earlier credit notes, so the two halves never drift by a paisa. us: the state of LoopVib, for the lines whose GST it pays itself: a row of their own."""
     out = []
-    for bps in sorted({r["bps"] for r in rows if r["bps"]}):      # also when the tax rounds to nothing: its "before GST" still counts
-        mine = [r for r in rows if r["bps"] == bps]; tax = sum(r["tax"] for r in mine); had = [x for x in before if x["bps"] == bps]; got = sum(x["tax"] for x in had); now = by_state(got + tax, seller, buyer)
-        out.append({"bps": bps, "taxable": sum(r["gross"] - r["tax"] for r in mine), "tax": tax, **{k: v - sum(x[k] for x in had) for k, v in now.items()}})
+    for bps, who in sorted({(r["bps"], r.get("taxBy") or "") for r in rows if r["bps"]}):      # also when the tax rounds to nothing: its "before GST" still counts
+        mine = [r for r in rows if r["bps"] == bps and (r.get("taxBy") or "") == who]; tax = sum(r["tax"] for r in mine); had = [x for x in before if x["bps"] == bps and (x.get("taxBy") or "") == who]; got = sum(x["tax"] for x in had); now = by_state(got + tax, us or seller if who else seller, buyer)
+        out.append({"bps": bps, "taxable": sum(r["gross"] - r["tax"] for r in mine), "tax": tax, **{k: v - sum(x[k] for x in had) for k, v in now.items()}, **({"taxBy": who} if who else {})})
     return out
 
 def _paper(kind: str, seller: dict, buyer: dict, number: str | None, at: int, rows: list[dict], test: bool, **more) -> dict:
     """seller: {name, address, gstin?, state}; buyer: {name, address, gstin?, state}. state: the two digits GST uses."""
     g = seller.get("gstin"); tax = sum(r["tax"] for r in rows)
-    if tax and not g: raise HTTPException(409, "This seller has no GST number, so its bill can't have GST on it")
+    payer = more.get("taxPaidBy") or {}; us = (payer.get("gstin") or payer.get("state") or "")[:2]
+    if sum(r["tax"] for r in rows if not by_us(r)) and not g: raise HTTPException(409, "This seller has no GST number, so its bill can't have GST on it")
     s = (g or seller.get("state") or "")[:2]; place = (buyer.get("gstin") or buyer.get("state") or s)[:2]
-    return {"kind": kind, "number": number, "at": at, "test": test, "seller": seller, "buyer": buyer, "placeOfSupply": place if g else "", "rows": rows,
-            "taxes": _taxes(rows, s, place, more.pop("_before", ())), "total": sum(r["gross"] for r in rows), "tax": tax, **more}
+    return {"kind": kind, "number": number, "at": at, "test": test, "seller": seller, "buyer": buyer, "placeOfSupply": place if g or any(by_us(r) and r["bps"] for r in rows) else "", "rows": rows,
+            "taxes": _taxes(rows, s, place, more.pop("_before", ()), us), "total": sum(r["gross"] for r in rows), "tax": tax, **more}
 
 def _title(seller: dict, number: str | None, tax: int) -> str:
     if not seller.get("gstin"): return "Bill"
     return ("Tax invoice" if tax else "Bill of supply") if number else "Receipt with tax details"
 
-def _row(l: dict) -> dict: return {"id": l["kind"], "name": l.get("name") or NAMES[l["kind"]], "hsn": "", "qty": 1, "full": l.get("full", l["gross"]), "off": l.get("full", l["gross"]) - l["gross"], "gross": l["gross"], "tax": l["tax"], "bps": l["bps"]}
+def _row(l: dict) -> dict: return {"id": l["kind"], "name": l.get("name") or NAMES[l["kind"]], "hsn": "", "qty": 1, "full": l.get("full", l["gross"]), "off": l.get("full", l["gross"]) - l["gross"], "gross": l["gross"], "tax": l["tax"], "bps": l["bps"], **({"taxBy": l["taxBy"]} if by_us(l) else {})}
 
 def bills(q: dict, order: str, at: int, sellers: dict[str, dict], buyer: dict, numbers: dict[str, str] | None = None, test: bool = False) -> list[dict]:
     """sellers and numbers: by store, and "loopvib" for our own. Ask when the order is made; the answer is kept, so an old bill never changes."""
     numbers = numbers or {}; ours: list[dict] = []; out = []
     def add(who: str, rows: list[dict], part: int | None):
         if who not in sellers: raise HTTPException(409, "The seller's details are missing")
-        out.append(_paper("bill", sellers[who], buyer, numbers.get(who), at, rows, test, who=who, order=order, part=part))
-        out[-1]["title"] = _title(sellers[who], numbers.get(who), out[-1]["tax"])
+        payer = sellers.get("loopvib") if who != "loopvib" and any(by_us(r) for r in rows) else None
+        out.append(_paper("bill", sellers[who], buyer, numbers.get(who), at, rows, test, who=who, order=order, part=part, **({"taxPaidBy": {k: payer.get(k) for k in ("name", "gstin", "state")}} if payer else {})))
+        own = sum(r["tax"] for r in rows if not by_us(r)) if payer else out[-1]["tax"]; out[-1]["title"] = "Bill" if payer and not own else _title(sellers[who], numbers.get(who), own)
         out[-1]["noReturn"] = [i["name"] for p in q["parts"] if p["store"] == who for i in p["items"] if i["noReturn"]]
     for n, p in enumerate(q["parts"], 1):
-        rows = [{"id": i["id"], "name": i["name"], "hsn": i["hsn"], "qty": i["qty"], "full": i["full"], "off": i["full"] - i["pay"], "gross": i["pay"], "tax": i["tax"], "bps": i["bps"]} for i in p["items"]]
+        rows = [{"id": i["id"], "name": i["name"], "hsn": i["hsn"], "qty": i["qty"], "full": i["full"], "off": i["full"] - i["pay"], "gross": i["pay"], "tax": i["tax"], "bps": i["bps"], **({"taxBy": i["taxBy"]} if by_us(i) else {})} for i in p["items"]]
         for l in p["extra"]:
             if not l["gross"] and not l.get("full"): continue
             if l["kind"] in HOME or p["selfDelivery"]: rows.append(_row(l))
@@ -71,14 +73,15 @@ def credit_note(bill: dict, back: dict, at: int, number: str | None, reason: str
     for r in rows:
         if r["gross"] + sum(x["gross"] for n in earlier for x in n["rows"] if x["id"] == r["id"]) > on[r["id"]]["gross"]: raise HTTPException(409, "More than is on the bill")
     real = bool(number and bill["number"] and bill["seller"].get("gstin")); c = _paper("credit", bill["seller"], bill["buyer"], number if real else None, at, rows, bill["test"], who=bill["who"], order=bill["order"], part=bill["part"],
-                                                                                      against=bill["number"] or bill.get("storeNo") or bill["order"], reason=reason.strip()[:300], _before=[t for n in earlier for t in n["taxes"]])
+                                                                                      against=bill["number"] or bill.get("storeNo") or bill["order"], reason=reason.strip()[:300], _before=[t for n in earlier for t in n["taxes"]], **({"taxPaidBy": bill["taxPaidBy"]} if bill.get("taxPaidBy") else {}))
     return {**c, "title": "Credit note" if real else "Money back receipt"}
 
 def words(d: dict) -> list[str]:
     """The small lines under the sums, in plain words."""
     out = [f"LoopVib's fees of {d['order']}" if d.get("month") else f"Order {d['order']}" + (f", part {d['part']}" if d.get("part") else "")]
     if d["kind"] == "credit": out += [f"For {d['against']}. Why: {d['reason']}", "Less: our fee on what went back to buyers." if d.get("month") else "Less: what went back to the buyer."]
-    elif not d["seller"].get("gstin"): out.append("This seller has no GST number. No GST was taken.")
+    if (t := d.get("taxPaidBy")): out.append("GST on the lines of this paper that " + f"{t.get('name') or 'LoopVib'} pays to the government itself: Rs {rupees(sum(x['tax'] for x in d['taxes'] if x.get('taxBy')))}" + (f". GST number {t['gstin']}." if t.get("gstin") else "."))
+    elif d["kind"] != "credit" and not d["seller"].get("gstin"): out.append("This seller has no GST number. No GST was taken.")
     out += [f"Offer {o['name']}: Rs {rupees(o['off'])} less, {o['who']}." for o in d.get("offers") or []]
     if d.get("noReturn"): out.append("No return, unless it came damaged, wrong, spoilt or not at all: " + ", ".join(d["noReturn"]))
     return [*out, "TEST: no real payment."] if d["test"] else out
@@ -105,7 +108,7 @@ REPORTS: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
     "collected": ("Payments collected", [_W, _O, _S, ("goods", "Products", "money"), ("delivery", "Delivery", "money"), ("packing", "Packing", "money"), ("buyerFee", "LoopVib fee", "money"), ("total", "Paid", "money"), ("paidBy", "Paid by", "text"), ("state", "State", "text")]),
     "store_sales": ("What stores sold", [_S, ("city", "City", "text"), ("orders", "Orders", "count"), ("sold", "Sold", "money"), ("back", "Money back", "money"), ("net", "Sold, less money back", "money")]),
     "store_fees": ("Fees on sales", [_S, ("sold", "Sold", "money"), _F, _T]),
-    "to_stores": ("Money to stores", [_W, _O, _S, ("sold", "Sold", "money"), ("packing", "Packing", "money"), ("delivery", "Delivery", "money"), ("storePays", "Quick delivery the store paid", "money"), _F, ("tcs", "TCS", "money"), ("tds", "TDS", "money"), ("tookCash", "Cash the store took", "money"), ("toStore", "To the store", "money"), ("comes", "Comes on", "time"), ("state", "State", "text"), ("reference", "Reference", "text")]),
+    "to_stores": ("Money to stores", [_W, _O, _S, ("sold", "Sold", "money"), ("packing", "Packing", "money"), ("delivery", "Delivery", "money"), ("storePays", "Quick delivery the store paid", "money"), _F, ("tcs", "TCS", "money"), ("tds", "TDS", "money"), ("gstByUs", "GST LoopVib pays itself", "money"), ("tookCash", "Cash the store took", "money"), ("toStore", "To the store", "money"), ("comes", "Comes on", "time"), ("state", "State", "text"), ("reference", "Reference", "text")]),
     "driver_earnings": ("What drivers earned", [_D, ("vehicle", "Vehicle", "text"), ("jobs", "Jobs", "count"), ("earned", "Earned", "money"), ("tips", "Tips", "money"), ("cash", "Cash still with the driver", "money")]),
     "to_drivers": ("Money to drivers", [_W, _D, ("job", "Job", "text"), ("earned", "Earned", "money"), ("comes", "Comes on", "time"), ("state", "State", "text"), ("reference", "Reference", "text")]),
     "driver_deductions": ("Taken from drivers", [_W, _D, ("why", "Why", "text"), ("amount", "Amount", "money"), ("decidedBy", "Decided by", "text"), ("givenBack", "Given back", "money")]),
@@ -133,14 +136,14 @@ def by_service(recs: list[dict]) -> list[dict]:
 
 def gst_rows(papers: list[dict]) -> list[dict]:
     """The GST report from bills and credit notes: a credit note counts as less."""
-    return [{"paper": d["number"] or d["order"], "at": d["at"], "gstin": d["buyer"].get("gstin") or "", "place": d["placeOfSupply"], "rate": t["bps"], **{k: t[k] * (-1 if d["kind"] == "credit" else 1) for k in ("taxable", "cgst", "sgst", "igst")}}
+    return [{"paper": (d["number"] or d["order"]) + (" (GST LoopVib pays itself)" if t.get("taxBy") else ""), "at": d["at"], "gstin": d["buyer"].get("gstin") or "", "place": d["placeOfSupply"], "rate": t["bps"], **{k: t[k] * (-1 if d["kind"] == "credit" else 1) for k in ("taxable", "cgst", "sgst", "igst")}}
             for d in papers if not d["test"] for t in d["taxes"]]
 
 def table(name: str, rows: list[dict]) -> dict:
     """{title, header, rows, total}: text ready for a file. An amount that isn't known stays empty, it is never shown as 0."""
     from .shop_reports_more import MORE      # the reports of 27 Dec, behind their own switch
     if name not in REPORTS and name not in MORE: raise HTTPException(404, "No such report")
-    title, cols = REPORTS.get(name) or MORE[name]
+    title, cols = REPORTS.get(name) or MORE[name]; cols = [c for c in cols if c[0] != "gstByUs" or any(r.get("gstByUs") for r in rows)]      # its column only when there is some
     def show(kind, v):
         if v is None: return ""
         if kind == "money": return rupees(v)
