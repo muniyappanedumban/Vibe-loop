@@ -1,4 +1,4 @@
-// Something of mine as a card in a chat (owner 27 Dec; chatThings, OFF): a booking, a shop order, a ride, a ticket, a Hood event, an offer of my store.
+// Something of mine as a card in a chat (owner 27 Dec; chatThings, OFF): a booking, a shop order, a ride, a ticket, a Hood event, an offer of my store, a parcel I sent.
 // Server: chat_things.py. The chat keeps no words of it: the card is made at each reading, so it shows how things stand now.
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -15,8 +15,8 @@ import { CBtn, CCard, CRow, ct } from './ui';
 import { chat } from './useChat';
 
 const K = 'app.chat.Things.';
-const ICON: Record<Thing['kind'], ChatIconName> = { booking: 'clock', order: 'board', ride: 'pin', ticket: 'board', event: 'friends', offer: 'star' };
-const kindName = (k: Thing['kind']) => ({ booking: $t(K + 'booking', 'Booking'), order: $t(K + 'order', 'Shop order'), ride: $t(K + 'ride', 'Ride'), ticket: $t(K + 'ticket', 'Ticket'), event: $t(K + 'event', 'Event'), offer: $t(K + 'offer', 'Offer') })[k];
+const ICON: Record<Thing['kind'], ChatIconName> = { booking: 'clock', order: 'board', ride: 'pin', ticket: 'board', event: 'friends', offer: 'star', parcel: 'board' };
+const kindName = (k: Thing['kind']) => ({ booking: $t(K + 'booking', 'Booking'), order: $t(K + 'order', 'Shop order'), ride: $t(K + 'ride', 'Ride'), ticket: $t(K + 'ticket', 'Ticket'), event: $t(K + 'event', 'Event'), offer: $t(K + 'offer', 'Offer'), parcel: $t(K + 'parcel', 'Parcel') })[k];
 const said = (t: Pick<Thing, 'kind'>, state?: string) => { const s = thingState(t.kind, state); return s ? $t(K + s.key, s.en) : ''; };
 const under = (t: Thing) => [t.line, t.at && t.kind !== 'order' ? dateTime(t.at) : '', t.people && t.people > 1 ? $t(K + 'people', '{n} people').replace('{n}', String(t.people)) : ''].filter(Boolean).join(' · ');
 
@@ -32,7 +32,7 @@ export function ThingsPick({ cid, onClose, show }: { cid: string; onClose: () =>
     <Text style={ct.h3}>{$t(K + 'title', 'Send something of mine')}</Text>
     <Text style={ct.small}>{$t(K + 'why', 'Everyone in this chat sees how it stands now. No codes, prices or addresses are on it.')}</Text>
     {bad ? <View style={{ gap: S.sm }}><Text accessibilityRole="alert" style={ct.small}>{$t(K + 'failed', "This didn't load.")}</Text><CBtn small kind="ghost" title={$t(K + 'again', 'Try again')} onPress={load} /></View>
-      : !list ? <Text style={ct.small}>{$t(K + 'loading', 'Loading…')}</Text> : !list.length ? <Text style={ct.small}>{$t(K + 'none', 'Nothing to send now. Bookings, orders, rides, tickets and events of yours come here.')}</Text>
+      : !list ? <Text style={ct.small}>{$t(K + 'loading', 'Loading…')}</Text> : !list.length ? <Text style={ct.small}>{$t(K + 'none', 'Nothing to send now. Bookings, orders, parcels, rides, tickets and events of yours come here.')}</Text>
         : list.map(t => <CRow key={t.id} icon={ICON[t.kind]} title={t.title} sub={[kindName(t.kind), under(t)].filter(Boolean).join(' · ')} onPress={busy ? undefined : () => send(t.id)} />)}
     <CBtn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={onClose} />
   </CCard>;

@@ -323,7 +323,7 @@
   },
   "chatThings": {
     "name": "Something of mine in a chat",
-    "line": "People send a booking, an order, a ride, a ticket, an event or a store's offer as a card. No codes, prices or addresses are on it."
+    "line": "People send a booking, an order, a parcel, a ride, a ticket, an event or a store's offer as a card. No codes, prices or addresses are on it."
   },
   "onMyWay": {
     "name": "I'm on my way",

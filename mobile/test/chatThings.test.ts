@@ -6,9 +6,14 @@ const t = (o: Partial<Thing>): Thing => ({ kind: 'booking', title: 'x', ...o });
 test('a tap opens my own thing, and for others only what is open to them', () => {
   assert.deepEqual(thingPage(t({ mine: true, id: 'b1', store: 's1' })), { name: 'ShopBookings', params: { id: 'b1' } });
   assert.deepEqual(thingPage(t({ store: 's1' })), { name: 'ShopStorePage', params: { id: 's1' } });
-  for (const kind of ['order', 'ride', 'ticket'] as const) assert.equal(thingPage(t({ kind })), null);
+  for (const kind of ['order', 'ride', 'ticket', 'parcel'] as const) assert.equal(thingPage(t({ kind })), null);
   assert.equal(thingPage(t({ kind: 'offer', store: 's1', gone: true })), null);
   assert.deepEqual(thingPage(t({ kind: 'event', hood: 't1' })), { name: 'HoodEvents', params: { id: 't1' } });
+});
+test('my parcel opens its page, and every parcel state of the server has words', () => {
+  assert.deepEqual(thingPage(t({ kind: 'parcel', mine: true, id: 'pc1' })), { name: 'ShopParcel', params: { id: 'pc1' } });
+  const py = readFileSync(new URL('../../backend/app/shop_parcels.py', import.meta.url), 'utf8'); const states = [...py.match(/^STATES = \{(.*)\}$/m)![1].matchAll(/"(\w+)": "/g)].map(m => m[1]);
+  assert.equal(states.length, 7); for (const s of states) assert.ok(thingState('parcel', s), s);
 });
 test('a state is said in words, an unknown one not at all', () => {
   assert.equal(thingState('order', 'picked_up')?.en, 'On the way'); assert.equal(thingState('order', 'new_one'), null); assert.equal(thingState('event', 'yes'), null);

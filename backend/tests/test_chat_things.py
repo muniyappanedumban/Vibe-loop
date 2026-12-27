@@ -63,3 +63,18 @@ def test_an_event_of_a_closed_hood_stays_inside(client, two, monkeypatch):
     t = client.post("/towns", headers=a, json={"name": "Closed lab", "open": False}).json()["id"]; e = client.post(f"/towns/{t}/events", headers=a, json={"title": "Tea evening", "at": M.now_ms() + 9_000_000, "place": "Hall"}).json()
     x = next(x for x in items(client, a) if x["kind"] == "event"); assert x["id"] == f"event:{t}:{e['id']}" and x["hood"] == t
     m = send(client, a, cid, x["id"]).json(); assert m["ref"]["title"] == "Tea evening" and ref(client, b, cid, m["id"])["gone"] and "Tea" not in str(ref(client, b, cid, m["id"]))
+
+
+def test_a_parcel_says_only_the_way_and_the_state(client, two, monkeypatch):
+    from app import shop_parcels as P
+    a, b, cid, _ = two; flags(monkeypatch, "shopParcels"); v = {"at": M.now_ms(), "way": "post", "name": "Post", "courier": True, "size": "small", "grams": 900, "fragile": False, "price": 77700, "body": "SEALEDCT", "steps": []}
+    with SessionLocal() as db:
+        for i, s in (("pcct1", "sent"), ("pcct2", "got")): db.merge(M.KV(ns=P.NS, key=f"u1:{i}", value={**v, "state": s}))
+        db.commit()
+    l = [x for x in items(client, a) if x["kind"] == "parcel"]; assert [x["id"] for x in l] == ["parcel:pcct1"] and not [x for x in items(client, b) if x["kind"] == "parcel"]      # an ended one isn't offered
+    assert send(client, b, cid, "parcel:pcct1").status_code == 404      # somebody else's
+    m = send(client, a, cid, "parcel:pcct1").json(); assert m["ref"]["id"] == "pcct1"
+    r = ref(client, b, cid, m["id"]); assert (r["title"], r["state"]) == ("Post", "sent") and "id" not in r and not [w for w in ("SEALED", "777", "900", "small") if w in str(r)]
+    with SessionLocal() as db: x = db.get(M.KV, (P.NS, "u1:pcct1")); x.value = {**x.value, "state": "got"}; db.commit()
+    assert ref(client, b, cid, m["id"])["state"] == "got"      # the card follows to the end
+    flags(monkeypatch, "shopParcels", on=False); assert ref(client, b, cid, m["id"])["gone"]

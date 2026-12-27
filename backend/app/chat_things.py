@@ -1,4 +1,4 @@
-"""Something of mine as a card in a chat (owner 27 Dec: everything also usable from chat; chatThings, OFF): a booking, a shop order, a ride, a ticket, a Hood event, an offer of my store.
+"""Something of mine as a card in a chat (owner 27 Dec: everything also usable from chat; chatThings, OFF): a booking, a shop order, a ride, a ticket, a Hood event, an offer of my store, a parcel I sent.
   GET  /me/chat-things          what I can send now, each only while its own part is on for me
   POST /bridge/share {type: "thing", id: "<kind>:<id>"}      the ordinary share of routes_chat, with its rules
 The message keeps the kind, the id and whose it is, nothing else. What the card says is made at each reading, so it shows how things stand now, and says nothing any more once the thing,
@@ -67,18 +67,26 @@ def offer(db: Session, u: M.User, i: str, me: M.User) -> dict | None:
     if x.state != "live" or x.from_at > now or (x.until_at and x.until_at <= now): return None
     return {"title": _cut(x.name), "line": _cut(s.name), "text": _cut(x.text), "until": x.until_at, "store": s.id}
 
-KINDS = {"booking": booking, "order": order, "ride": ride, "ticket": ticket, "event": event, "offer": offer}
+def parcel(db: Session, u: M.User, i: str, me: M.User) -> dict | None:
+    """name is the way it goes (a courier, a LoopVib driver), never a person. What is inside, the number and the price stay out."""
+    from . import shop_parcels as P
+    r = db.get(M.KV, (P.NS, f"{u.id}:{i}")); v = r.value if r else {}
+    return {"title": _cut(v["name"]), "line": "", "at": v["at"], "state": v["state"]} if v.get("state") and B.on(db, u, "shopParcels") else None
+
+KINDS = {"booking": booking, "order": order, "ride": ride, "ticket": ticket, "event": event, "offer": offer, "parcel": parcel}
 
 
 def mine(db: Session, u: M.User) -> list[tuple[str, str]]:
     """Ids only, the nearest first; each one is then read by its own rule above."""
-    from . import hood_plus as H, trip_tickets as T
+    from . import hood_plus as H, shop_parcels as P, trip_tickets as T
     now = M.now_ms(); L = S.ShopBooking; out = [("booking", i) for i in db.scalars(select(L.id).where(L.user_id == u.id, L.from_at > now - DAY, L.state.in_(("asked", "pay", "yes"))).order_by(L.from_at).limit(MOST))]
     out += [("order", i) for i in db.scalars(select(S.ShopOrder.id).where(S.ShopOrder.buyer_id == u.id, S.ShopOrder.at > now - 30 * DAY).order_by(S.ShopOrder.at.desc()).limit(MOST))]
     out += [("ride", i) for i in db.scalars(select(LiftOrder.id).where(LiftOrder.person_id == u.id, LiftOrder.state.in_(RIDE)).order_by(LiftOrder.begin_at).limit(MOST))]
     out += [("ticket", t["id"]) for t in T._view(T._load(db, u.id))["ahead"][:MOST] if t.get("id")]
     ev = [(r.value.get("at", 0), r.key) for t in list(db.scalars(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id).limit(30))) for r in H._events(db, t) if isinstance(r.value, dict) and H._end(r.value) > now]
     out += [("event", k) for _, k in sorted(ev)[:MOST]]
+    ps = [(-r.value["at"], r.key.split(":", 1)[1]) for r in db.scalars(select(M.KV).where(M.KV.ns == P.NS, M.KV.key.startswith(u.id + ":", autoescape=True))) if r.value.get("state") and r.value["state"] not in P.END]
+    out += [("parcel", i) for _, i in sorted(ps)[:MOST]]
     return out + [("offer", i) for i in db.scalars(select(S.ShopOffer.id).join(S.ShopStore, S.ShopStore.id == S.ShopOffer.store_id).where(S.ShopStore.owner_id == u.id, S.ShopOffer.state == "live").order_by(S.ShopOffer.at.desc()).limit(MOST))]
 
 

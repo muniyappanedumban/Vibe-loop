@@ -215,7 +215,7 @@
   },
   "chatThings": {
     "name": "Something of mine in a chat",
-    "purpose": "A person sends a booking, a shop order, a ride, a ticket, an event or an offer of their store as a card in a chat. The card shows how it stands now",
+    "purpose": "A person sends a booking, a shop order, a parcel, a ride, a ticket, an event or an offer of their store as a card in a chat. The card shows how it stands now",
     "category": "future",
     "place": "Hush chat",
     "status": "development"
