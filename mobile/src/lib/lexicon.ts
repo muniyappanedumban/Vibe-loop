@@ -290,3 +290,15 @@ export function useLexLabel(label: string) {
 }
 /** Inline component so lists (Segmented options) can translate without breaking the rules of hooks. */
 export function Lx({ s }: { s: string }) { return useLexLabel(s) as any; }
+
+// Owner 28 Dec (LV-G21): no other company's model or program names on screens. Plain labels for the admin RAJI and models pages; the
+// program's own name stays in the row's `program` field of /admin/models/local. mobile/test/noProgramWords.test.ts keeps RAJI's own screens free of these words.
+export const PROGRAM_WORDS = ['qwen', 'whisper.cpp', 'ollama', 'vosk', 'piper', 'tesseract', 'ffmpeg', 'mediapipe', 'llama', 'openai', 'chatgpt', 'gemini', 'gemma', 'mistral', 'deepseek'] as const;
+export const PLAIN_PROGRAMS: Record<string, string> = {
+  "Qwen 2.5 1.5B (phone)": "RAJI phone model",
+  "Qwen 2.5 (server, through Ollama)": "RAJI server model",
+  "Whisper small (whisper.cpp)": "Caption listener",
+  "Selfie segmenter": "Person cut-out",
+  "FFmpeg 7.1 (LGPL build)": "Video and sound tool",
+  "Vosk small en-IN (wake word)": "Wake-word listener",
+};

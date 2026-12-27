@@ -45,21 +45,21 @@ def local(db: Session) -> list[dict]:
     ff = tools(); ffl = _file("ffmpeg-lgpl", "bin", "ffmpeg")
     wake = _file("raji-wake-words", "files.json"); wake_files = (v.get("wakeModel") or {}).get("files") or []
     ollama = os.environ.get("OLLAMA_URL", "")
-    def row(id: str, name: str, job: str, licence: str, folder: str, switches: list[str], present: bool, path: str | None, waits: list[str]) -> dict:
-        return {"id": id, "name": name, "job": job, "licence": licence, "folder": folder, "switches": switches, "on": all(f.get(k) is True for k in switches),
+    def row(id: str, name: str, program: str, job: str, licence: str, folder: str, switches: list[str], present: bool, path: str | None, waits: list[str]) -> dict:
+        return {"id": id, "name": name, "program": program, "job": job, "licence": licence, "folder": folder, "switches": switches, "on": all(f.get(k) is True for k in switches),
                 "present": present, "path": path, "mb": _mb(path), "waits": waits, "ready": present and not waits}
     return [
-        row("qwen-phone", "Qwen 2.5 1.5B (phone)", "RAJI's answers on the phone itself, without the server", "Apache-2.0", "qwen2.5-1.5b-instruct-q4_k_m", ["rji"],
+        row("qwen-phone", "RAJI phone model", "Qwen 2.5 1.5B instruct, q4_k_m", "RAJI's answers on the phone itself, without the server", "Apache-2.0", "qwen2.5-1.5b-instruct-q4_k_m", ["rji"],
             bool(gguf), gguf, [*([] if gguf else ["the .gguf file in the folder"]), *([] if r.get("phoneOn") else ["phoneOn in Admin > RAJI > models, with the file's address and SHA-256"])]),
-        row("qwen-server", "Qwen 2.5 (server, through Ollama)", "RAJI's answers from the server", "Apache-2.0", "ollama", ["rji"],
+        row("qwen-server", "RAJI server model", "Qwen 2.5 through Ollama", "RAJI's answers from the server", "Apache-2.0", "ollama", ["rji"],
             bool(ollama), ollama or None, [] if ollama else ["OLLAMA_URL on the server; the models page shows which model answers"]),
-        row("whisper-small", "Whisper small (whisper.cpp)", "Words of a film from its sound: auto captions", "MIT", "whisper-small", ["autoCaptions"],
+        row("whisper-small", "Caption listener", "Whisper small, whisper.cpp", "Words of a film from its sound: auto captions", "MIT", "whisper-small", ["autoCaptions"],
             bool(whisper_file and os.path.isfile(whisper_file)), whisper_file, [*([] if whisper_file and os.path.isfile(whisper_file) else ["ggml-small.bin in the folder, or WHISPER_MODEL"]), *([] if wb else ["the whisper-cli program (WHISPER_BIN)"])]),
-        row("selfie-segmenter", "Selfie segmenter", "Cuts a person out of a photo for stickers and backgrounds", "Apache-2.0", "selfie_segmenter", ["selfieCutout"],
+        row("selfie-segmenter", "Person cut-out", "MediaPipe selfie segmenter (.tflite)", "Cuts a person out of a photo for stickers and backgrounds", "Apache-2.0", "selfie_segmenter", ["selfieCutout"],
             bool(tflite), tflite, ["a reader of .tflite files: tflite-runtime on the server or a native package in the app; both need the owner's yes"]),
-        row("ffmpeg-lgpl", "FFmpeg 7.1 (LGPL build)", "Measures, cuts and converts video and sound", "LGPL-2.1", "ffmpeg-lgpl", ["uploadHealthGate"],
+        row("ffmpeg-lgpl", "Video and sound tool", "FFmpeg 7.1, LGPL build", "Measures, cuts and converts video and sound", "LGPL-2.1", "ffmpeg-lgpl", ["uploadHealthGate"],
             ff["ffmpeg"] and ff["ffprobe"], shutil.which("ffmpeg") or ffl, [] if ff["ffmpeg"] and ff["ffprobe"] else ["ffmpeg and ffprobe on the PATH (the folder's bin can be linked there)"]),
-        row("raji-wake-words", "Vosk small en-IN (wake word)", "Hears “Hello RAJI” on the phone, all day", "Apache-2.0", "raji-wake-words", ["rji", "rjiVoice", "rjiWakeWord"],
+        row("raji-wake-words", "Wake-word listener", "Vosk small en-IN", "Hears “Hello RAJI” on the phone, all day", "Apache-2.0", "raji-wake-words", ["rji", "rjiVoice", "rjiWakeWord"],
             bool(wake), wake, [*([] if wake else ["files.json and the model files in the folder"]), *([] if wake_files else ["the file list entered in Admin > RAJI > voice (wakeModel), with real addresses"])]),
     ]
 
