@@ -11,7 +11,7 @@ test('cricket: every ball and timing', () => {
   const server = py('print(json.dumps([cricket.play(n, t) for n in range(24) for t in [None, *range(0, 1000, 3)]]))'); let i = 0;
   for (let n = 0; n < 24; n++) for (const t of [null, ...Array.from({ length: 334 }, (_, k) => k * 3)]) assert.deepEqual(server[i++], play(delivery(n), t), `ball ${n}, tap ${t}`);
 });
-import { PHONE_SCREEN, boardOf, boardStep, inChat, matchLine } from '../src/lib/phoneGames';
+import { PHONE_SCREEN, boardOf, boardStep, enoughFor, inChat, matchLine } from '../src/lib/phoneGames';
 import { readFileSync } from 'node:fs';
 test('every two-phone game has a screen that takes the game id; others are never offered in a chat', () => {
   const routes = readFileSync(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8');
@@ -32,4 +32,7 @@ test('what a person can do with a game in their chat', () => {
 });
 test('every two-phone game offers Find a player on its own screen', () => {
   for (const [id, f] of Object.entries({ chess: 'games16/Chess', ludo: 'games16/Ludo', carrom: 'games16/Carrom', football: 'games16/Football', cricket: 'games16/Cricket', badminton: 'games16/Badminton', volleyball: 'games16/Volleyball', mokshapatam: 'MokshaPatam' })) { assert.ok(id in PHONE_SCREEN, id); assert.ok(readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8').includes(`<FindPlayer game="${id}"`), f); assert.ok(readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8').includes('<GamePlayers '), f); }
+});
+test('two people are enough for a game of two phones, four for two against two', () => {
+  assert.deepEqual([enoughFor('chess', 2), enoughFor('chess'), enoughFor('ludo', 1), enoughFor('badminton4', 3), enoughFor('badminton4', 4)], [true, true, false, false, true]);
 });

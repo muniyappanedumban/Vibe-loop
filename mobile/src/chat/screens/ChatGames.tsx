@@ -17,7 +17,7 @@ import { gamesOn } from '../../lib/games';
 import { useChat } from '../useChat';
 import { KindRematch } from '../../handy/live/Play';
 import { useHandy } from '../../handy/store';
-import { PHONE_SCREEN, boardOf, boardStep, phonesFor, switchOf } from '../../lib/phoneGames';
+import { PHONE_SCREEN, boardOf, boardStep, enoughFor, phonesFor, switchOf } from '../../lib/phoneGames';
 import { Disc, FourBoard } from '../../components/engines/FourRow';
 import { GAME_NAMES, MAX_OPEN, STALE, mayStart, offered, placesUsed, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
 import { count } from '../../lib/plural';
@@ -32,7 +32,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
   usePulled(() => { if (on && cid) load(); });
   useEffect(() => { if (on && cid) { load(); const off = onEvent('game.updated', ev => { if (ev?.convId === cid) load(); }); return () => { off(); }; } }, [on, cid]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by LoopVib.")}</Text></CScreen>;
-  const offer = offered(features), open = (games ?? []).filter(g => g.status === 'open' && (g.game in GAME_NAMES ? offer.includes(g.game) : true)); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(switchOf(k)) && (conv ? memberTotal(conv) - 1 : 2) >= phonesFor(k));
+  const offer = offered(features), open = (games ?? []).filter(g => g.status === 'open' && (g.game in GAME_NAMES ? offer.includes(g.game) : true)); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(switchOf(k)) && enoughFor(k, conv ? memberTotal(conv) : undefined));
   const nameOf = (id?: string) => conv?.members.find(m => m.id === id)?.name; const act = (go: Promise<ChatGame>, then?: (g: ChatGame) => void) => { setBusy(true); go.then(g => { then?.(g); return load(); }).catch(e => show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_start', 'Could not start'), true)).finally(() => setBusy(false)); };
   const who = (g: ChatGame) => { const m = conv?.members.find(x => x.id === g.players.find(p => p !== me)); return { other: m?.name, hue: m?.hue, pic: m?.avatar, ...(phonesFor(g.game) === 4 ? { people: Object.fromEntries((conv?.members ?? []).filter(x => x.id !== me).map(x => [x.id, { name: x.name, hue: x.hue, pic: x.avatar }])) } : {}) }; };
   const play = (g: ChatGame) => navigation.navigate(boardOf(g.game)!.route, { gameId: g.id, convId: cid, ...who(g) });
