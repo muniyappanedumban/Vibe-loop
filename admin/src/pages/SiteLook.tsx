@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { storyRows, storyText } from '../storyRows';
 import { noted, SAVED } from '../noted';
+import drafts from '../siteDrafts.json';
 import { linkProblem, linksReady, siteProblem, type SiteFields } from '../siteParts';
 import { builtText, HomeParts, PagesInSearch, SiteQuestions } from './SiteParts';
 
@@ -23,7 +24,8 @@ export const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title']
   ['company.aboutTitle', 'About page: title'], ['company.helpTitle', 'Help page: title'],
   ['home.partsTitle', 'Home: main parts title'], ['home.travelTitle', 'Home: Travel guide title'], ['home.travelLead', 'Home: Travel guide text'], ['home.adsTitle', 'Home: Ads Manager title'], ['home.adsLead', 'Home: Ads Manager text'],
   ['home.faqTitle', 'Home: questions title'], ['home.getTitle', 'Home: get the app title'], ['home.getLead', 'Home: get the app text'], ['home.joinTitle', 'Home: last line title'], ['home.joinLead', 'Home: last line text'],
-  ['home.ringTitle', 'New look: day ring title'], ['home.ringLead', 'New look: day ring text'], ['home.printTitle', 'New look: name pattern title'], ['home.printLead', 'New look: name pattern text'], ['home.feelTitle', 'New look: feelings title'], ['home.feelLead', 'New look: feelings text']];
+  ['home.ringTitle', 'New look: day ring title'], ['home.ringLead', 'New look: day ring text'], ['home.printTitle', 'New look: name pattern title'], ['home.printLead', 'New look: name pattern text'], ['home.feelTitle', 'New look: feelings title'], ['home.feelLead', 'New look: feelings text'],
+  ['features.studioPictureTitle', 'Studio page: picture title'], ['features.studioPictureLead', 'Studio page: picture text'], ['features.studioVideoTitle', 'Studio page: video title'], ['features.studioVideoLead', 'Studio page: video text'], ['features.studioVoiceTitle', 'Studio page: voice title'], ['features.studioVoiceLead', 'Studio page: voice text'], ['features.studioPersonTitle', 'Studio page: 3D person title'], ['features.studioPersonLead', 'Studio page: 3D person text']];
 /** The parts the landing website tells about: landing/src/content/features.ts, the same list (a test compares them). true: it follows a switch of the app. */
 export const PARTS: [string, string, boolean][] = [['glow', 'Glow', false], ['hush', 'Hush', false], ['blinks', 'Stories', false], ['loops', 'Videos', false], ['raji', 'RAJI', true], ['my-day', 'My Day', true], ['travel', 'Travel guide', true], ['hoods', 'Local groups', false], ['moods', 'Moods', false], ['vibe-studio', 'Create', false], ['festcraft', 'Festcraft', false], ['vault', 'Hideaway', false], ['echo', 'Voice replies', false], ['feed-dial', 'Feed settings', false], ['personas', 'Facets', false], ['wellbeing', 'Wellbeing', false], ['shop', 'Shop', true], ['home-services', 'Home services', true], ['lift', 'Lift', true], ['vibe-map', 'VibeMap', true], ['watch-together', 'Watch together', true], ['games', 'Games', true], ['shared-board', 'Shared board', true], ['colleges', 'Colleges', true], ['pets', 'Pet Corner', true], ['circuit-mode', 'Circuit Mode', true], ['scam-shield', 'Family Scam Shield', true], ['elder-mode', 'Elder Mode', true], ['passport', 'LoopVib Passport', true], ['bills', 'Transactions and bills', true], ['creator-campaigns', 'Creator campaigns', true], ['business-api', 'Business Messaging API', true], ['hangout', 'Hangout', true], ['jobs', 'Jobs', true], ['deliver', 'Deliver with us', true], ['post-planner', 'Post planner', true]];
 const NAMES: Record<string, string> = { pages: 'Public profile, post and help pages', landing: 'Public website', webapp: 'User web app', adsPortal: 'Ads Manager website' };
@@ -97,6 +99,8 @@ function Stories({ v, up }: { v: Look; up: (x: Partial<Look>) => void }) {
 const LANGS: [string, string][] = [['hi', 'Hindi'], ['ta', 'Tamil'], ['te', 'Telugu'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['bn', 'Bengali'], ['mr', 'Marathi'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['or', 'Odia']];
 const WEB_WORDS: [string, string][] = [['web.nav.overview', 'Overview'], ['web.nav.campaigns', 'Campaigns'], ['web.nav.create', 'Create'], ['web.nav.library', 'Creatives'], ['web.nav.audiences', 'Audiences'], ['web.nav.leads', 'Leads'],
   ['web.nav.analytics', 'Reports'], ['web.nav.billing', 'Billing'], ['web.nav.team', 'Team'], ['web.nav.settings', 'Settings'], ['web.signOut', 'Sign out']];
+/** 27 Dec: machine-made drafts for the websites' words, unread by a native speaker. They are only shown here in grey; "Take" copies one into its box. */
+const DRAFTS: Record<string, Record<string, string> | undefined> = drafts;
 function LangWords({ site, v, up }: { site: string; v: Look; up: (x: Partial<Look>) => void }) {
   const t = v.texts ?? {}; const list = (t['languages.reviewed'] ?? '').split(',').map(x => x.trim()).filter(Boolean);
   const set = (k: string, val: string) => up({ texts: { ...t, [k]: val } });
@@ -105,7 +109,8 @@ function LangWords({ site, v, up }: { site: string; v: Look; up: (x: Partial<Loo
     <span className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 8 }} role="group" aria-label="Checked languages">
       {LANGS.map(([c, name]) => <label key={c} className="small"><input type="checkbox" checked={list.includes(c)} onChange={e => set('languages.reviewed', (e.target.checked ? [...list, c] : list.filter(x => x !== c)).join(','))} /> {name}</label>)}</span>
     {list.filter(c => LANGS.some(l => l[0] === c)).map(c => <details key={c} style={{ marginTop: 8 }}><summary>{LANGS.find(l => l[0] === c)?.[1]} words</summary>
-      <div className="grid" style={{ gap: 6, marginTop: 6 }}>{keys.map(([k, name]) => <label key={k} className="small">{name} <input lang={c} value={t[`${c}:${k}`] ?? ''} maxLength={k.startsWith('brand.') || k.startsWith('web.') ? 80 : 600} style={{ width: '100%' }} onChange={e => set(`${c}:${k}`, e.target.value)} /></label>)}</div></details>)}
+      {DRAFTS[c] ? <p className="small"><b>Drafts, not read yet.</b> Grey words are drafts nobody who speaks {LANGS.find(l => l[0] === c)?.[1]} has read. The website never shows them. “Take” puts one into its box, to correct there; it counts only after you save.</p> : null}
+      <div className="grid" style={{ gap: 6, marginTop: 6 }}>{keys.map(([k, name]) => <div key={k} className="small"><label>{name} <input lang={c} placeholder={DRAFTS[c]?.[k] ?? ''} value={t[`${c}:${k}`] ?? ''} maxLength={k.startsWith('brand.') || k.startsWith('web.') ? 80 : 600} style={{ width: '100%' }} onChange={e => set(`${c}:${k}`, e.target.value)} /></label>{DRAFTS[c]?.[k] && !t[`${c}:${k}`] ? <button className="btn sm ghost" aria-label={`Take the draft of ${name}`} onClick={() => set(`${c}:${k}`, DRAFTS[c][k])}>Take</button> : null}</div>)}</div></details>)}
   </details>;
 }
 
