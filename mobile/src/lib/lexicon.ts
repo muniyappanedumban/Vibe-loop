@@ -210,6 +210,8 @@ export const TERMS: Record<string, string> = {
   "LifeReel": "Yearbook",
   "Reels": "Flicks",
   "Reel": "Flick",
+  // LV-G21 (28 Dec): the map screen carries LoopVib's own map name
+  "City view": "VibeMap",
   "Lenses": "Tints",
 };
 

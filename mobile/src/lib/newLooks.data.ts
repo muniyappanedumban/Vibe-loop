@@ -45,7 +45,7 @@ export const ROWS: LookRow[] = [
   ["lklilac", "Lilac", "Cool", 1.06, 0.95, 1.02, 0, 0, 0, "#e8d6ff@1@multiply+#160a26@1@screen", 0.12, 0, "", ""],
   ["lkoldfilm", "Old Film", "Film", 1.04, 0.92, 0.8, 0, 0.3, 0, "#ffeccc@1@multiply+#16120a@1@screen", 0.35, 0.35, "", ""],
   ["lkcinema", "Cinema", "Film", 0.98, 1.2, 1.02, 0, 0, 0, "#ffe7cf@1@multiply+#001a24@1@screen", 0.3, 0.06, "", ""],
-  ["lkreel", "Reel", "Film", 1.02, 0.95, 0.85, -4, 0.2, 0, "#ffd29a@0.9@multiply+#1c0a14@1@screen", 0.35, 0.25, "", ""],
+  ["lkreel", "Flick", "Film", 1.02, 0.95, 0.85, -4, 0.2, 0, "#ffd29a@0.9@multiply+#1c0a14@1@screen", 0.35, 0.25, "", ""],
   ["lkcassette", "Cassette", "Film", 1.03, 0.93, 1.22, 10, 0, 0, "#ffdcee@1@multiply+#1a0822@1@screen", 0.2, 0.22, "", ""],
   ["lkbazaar", "Old Bazaar", "Film", 0.93, 1.1, 0.5, 0, 0.42, 0, "", 0.4, 0.25, "", ""],
   ["lkblockbuster", "Blockbuster", "Film", 0.92, 1.3, 0.9, 0, 0, 0, "#ffe9d2@1@multiply+#04181e@1@screen", 0.42, 0.08, "", ""],
