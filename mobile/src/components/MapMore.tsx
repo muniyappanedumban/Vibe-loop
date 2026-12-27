@@ -31,7 +31,7 @@ function MyOwn({ onGo, onErr }: { onGo: (p: At) => void; onErr: (m: string) => v
     {!d.items.length ? <Text style={T.small}>{$t(K + 'mine_none', 'Home, work, the best tea. Tap a place on the map and keep it. Then one tap is enough.')}</Text>
       : d.items.map(p => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <Pressable onPress={() => onGo({ lat: p.lat, lng: p.lng })} accessibilityRole="button" accessibilityLabel={word(p)} style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
-          <Icon name={p.kind === 'home' ? 'home' : 'pin'} size={22} color={C.ink} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{word(p)}</Text>{word(p) !== p.name ? <Text style={T.small} numberOfLines={1}>{p.name}</Text> : null}</View></Pressable>
+          <Icon name={p.kind === 'home' ? 'home' : 'pin'} size={22} color={C.ink} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{word(p)}</Text>{word(p) !== p.name ? <Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.name}</Text> : null}</View></Pressable>
         {p.from === 'mine' ? <Pressable onPress={() => drop(p.id)} disabled={busy} accessibilityRole="button" accessibilityLabel={`${$t(K + 'away', 'Take away')}: ${word(p)}`} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</View>)}</Card>;
 }
 

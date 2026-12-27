@@ -12,7 +12,7 @@ export function inOrder(built: string[], cfg: Record<string, Entry>): string[] {
 export function moved(order: string[], id: string, step: 1 | -1): string[] { const i = order.indexOf(id), j = i + step; if (i < 0 || j < 0 || j >= order.length) return order; const o = [...order]; [o[i], o[j]] = [o[j], o[i]]; return o; }
 export const numbered = (order: string[], mine: Record<string, Entry>): Record<string, Entry> => ({ ...mine, ...Object.fromEntries(order.map((id, i) => [id, { ...(mine[id] ?? {}), pos: i + 1 }])) });
 /** The order as built again: the numbers go, what else was set stays, own sections go to the end. */
-export const asBuilt = (mine: Record<string, Entry>): Record<string, Entry> => Object.fromEntries(Object.entries(mine).map(([id, { pos, ...e }]) => [id, e.own ? { ...e, pos: 99 } : (void pos, e)] as const).filter(([, e]) => Object.keys(e).length));
+export const asBuilt = (mine: Record<string, Entry>): Record<string, Entry> => Object.fromEntries(Object.entries(mine).map(([id, { pos: _pos, ...e }]) => [id, e.own ? { ...e, pos: 99 } : e] as const).filter(([, e]) => Object.keys(e).length));
 export function newOwnId(ids: string[]): string { let n = 1; while (ids.includes(`own-${n}`)) n++; return `own-${n}`; }
 /** What the server would refuse, said before saving; null when fine. */
 export const ownProblem = (o: Own): string | null => !o.title.en?.trim() ? 'Write a title in English' : !!o.button?.en?.trim() !== !!o.page ? 'A button needs its words and a page' : null;

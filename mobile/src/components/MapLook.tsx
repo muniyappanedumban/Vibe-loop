@@ -2,7 +2,7 @@
 import React from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useSwitch } from '../lib/config';
-import { C, S, T, vfs, vsp } from '../theme/tokens';
+import { C, S, T, vfs } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
 
 const DEEP = '#143A9E', MAIN = '#2A66FA', PAPER = 'rgba(255,255,255,0.94)';
@@ -16,7 +16,7 @@ export function MapRound({ icon, words, label, onPress, active, disabled }: { ic
 }
 
 export const MapMark = ({ name }: { name: string }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 27, borderRadius: 30, paddingLeft: 5, paddingRight: 11, backgroundColor: 'rgba(8,14,40,0.78)' }}>
-  <Image source={require('../../assets/icon.png')} accessible={false} style={{ width: 19, height: 19, borderRadius: 6 }} /><Text maxFontSizeMultiplier={1.3} style={{ color: '#FFFFFF', fontSize: vfs(13), fontWeight: '700' }}>{name}</Text></View>;
+  <Image source={require('../../assets/icon.png')} accessible={false} style={{ width: 19, height: 19, borderRadius: 6 }} /><Text maxFontSizeMultiplier={1.3} style={{ color: '#FFFFFF', fontSize: vfs(13), fontWeight: '700', flexShrink: 1 }}>{name}</Text></View>;
 
 const SIGNS: [string, string][] = [['restaurant cafe fast_food tea_stall', 'gift'], ['supermarket convenience shop mall marketplace', 'shop'], ['hotel guest_house hostel', 'building'], ['atm bank', 'cash'],
   ['hospital clinic pharmacy doctors', 'plus'], ['museum gallery attraction', 'image'], ['viewpoint peak', 'eye'], ['fuel', 'bolt'], ['charging_station', 'plug']];
