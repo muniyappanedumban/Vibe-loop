@@ -469,7 +469,7 @@ def _buyer(db: Session, o: O, d: dict) -> dict:
 def bill_json(db: Session, o: O, ps: list[P]) -> dict:
     ds = [d for p in ps for d in papers(db, p)]
     if not ds: raise HTTPException(404, "The bill comes when the order is packed")
-    return {"order": o.number, "payWay": o.pay_way, "papers": [{"number": d["number"] or d.get("storeNo") or o.number, "title": d["title"], "soldBy": d["seller"]["name"], "gstin": d["seller"].get("gstin"), "at": d["at"], "order": o.number, "lines": [{"name": r["name"], "qty": r["qty"], "full": r["full"], "off": r["off"], "amount": r["gross"]} for r in d["rows"]],
+    return {"order": o.number, "payWay": o.pay_way, "papers": [{"number": d["number"] or d.get("storeNo") or o.number, "title": d["title"], "soldBy": d["seller"]["name"], "gstin": d["seller"].get("gstin"), "at": d["at"], "order": o.number, "lines": [{"name": r["name"], "qty": r["qty"], "full": r["full"], "off": r["off"], "amount": r["gross"]} for r in d["rows"]], **({"offers": d["offers"]} if d.get("offers") else {}),
             "taxes": d["taxes"], "total": d["total"], "tax": d["tax"], "words": PA.words(d), "credit": d["kind"] == "credit", "test": d["test"]} for d in ds], "pdf": f"/shop/orders/{o.id}/bill?format=pdf"}
 
 def _bill(db: Session, o: O, ps: list[P], fmt: str):

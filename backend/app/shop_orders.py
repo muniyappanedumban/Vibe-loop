@@ -147,9 +147,10 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
             from . import shop_flash as _F; _F.sold(db, i.product_id, l["qty"])      # a flash sale counts its pieces down
             from . import fair_queue as _Q; _Q.used(db, u.id, i.product_id)      # and the turn in its waiting room is over
             taken += [(c["productId"], c["variantId"] or "", c["qty"] * l["qty"]) for c in inside] if inside else [(i.product_id, v.id if v else "", l["qty"])]
-        if qp["offer"] and not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == qp["offer"]["id"], or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
-        if qp["offer"] and (ru := db.scalar(select(S.ShopOffer.rule).where(S.ShopOffer.id == qp["offer"]["id"]))) and ru.get("budget") and given(db, [qp["offer"]["id"]]).get(qp["offer"]["id"], 0) > ru["budget"]: raise _reply("changed", "This offer has just ended", js)      # this order is in the sum; the row is locked
-        if qp["offer"] and B.used_up(db, u.id, [x for x in B.offers(db) if x["id"] == qp["offer"]["id"]], but=o.id): raise _reply("changed", "You have already used this offer", js)      # counted again behind the lock of the line above: a second order at the same moment waits there
+    for f in sorted((f["id"] for qp in quotes.values() for f in MO.used_offers(qp))):      # always in one order, so two orders never wait for each other
+        if not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f, or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
+        if (ru := db.scalar(select(S.ShopOffer.rule).where(S.ShopOffer.id == f))) and ru.get("budget") and given(db, [f]).get(f, 0) > ru["budget"]: raise _reply("changed", "This offer has just ended", js)      # this order is in the sum; the row is locked
+        if B.used_up(db, u.id, [x for x in B.offers(db) if x["id"] == f], but=o.id): raise _reply("changed", "You have already used this offer", js)      # counted again behind the lock of the line above: a second order at the same moment waits there
     h = K.key_of(u.id, key)
     try: K.hold(db, u, h, taken, B.setting(db, "holdMin"))
     except HTTPException as e: raise _reply("sold_out", e.detail["message"], js) from None
@@ -184,7 +185,7 @@ def paid(db: Session, order_id: str, pay_order_id: str) -> bool:
         o.pay_state = "back_all"
         for p in ps:
             p.state, p.state_at, p.door_code, p.collect_code = "cancelled", M.now_ms(), None, None
-            if (f := (p.quote or {}).get("offer")): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
+            for f in MO.used_offers(p.quote): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
         B.tell(db, o.buyer_id, "Sold out while you paid", "All of your money goes back.", "ShopOrder", o.id); db.flush(); return False
     o.pay_state = "paid"; _begin(db, o, h); return True
 
@@ -194,7 +195,7 @@ def failed(db: Session, order_id: str) -> None:
     o.pay_state = "failed"; K.free(db, K.key_of(o.buyer_id, o.key))
     for p in parts_of(db, o):
         p.state, p.state_at = "cancelled", M.now_ms()
-        if (f := (p.quote or {}).get("offer")): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
+        for f in MO.used_offers(p.quote): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
     db.flush()
 
 
@@ -214,7 +215,7 @@ def move(db: Session, part_id: str, to: str, by: str, who: str, why: str = "", k
     now = M.now_ms(); p.state, p.state_at, p.answer_by = to, now, None; p.steps = [*(p.steps or []), {"to": to, "at": now, "who": who, "by": by, **({"why": why.strip()[:300]} if why.strip() else {})}]
     if to in ("refused", "cancelled"):
         K.give_back(db, o.id, p.store_id)
-        if (f := (p.quote or {}).get("offer")) and frm == "placed": db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
+        for f in MO.used_offers(p.quote) if frm == "placed" else []: db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
     if to == "delivered":
         for l in db.scalars(select(LN).where(LN.part_id == p.id)): db.execute(update(S.ShopItem).where(S.ShopItem.product_id == l.product_id).values(sold=S.ShopItem.sold + l.qty))
     if to in S.OVER: p.door_code = p.collect_code = None

@@ -135,9 +135,10 @@ def _offers(db: Session, a: int, b: int, q: Pick) -> list[dict]:
     from .code_desk import BACK
     use: dict = {}
     def add(i, ref, who, off, sold): r = use.setdefault(i, {"refs": set(), "who": set(), "off": 0, "sold": 0}); r["refs"].add(ref); r["who"].add(who); r["off"] += off; r["sold"] += sold or 0
-    which = P.quote["offer"]["id"].as_string()
-    for i, p, buyer in _all(db, select(which, P, O.buyer_id).join(O, O.id == P.order_id).join(ST, ST.id == P.store_id).where(which.is_not(None), P.at >= a, P.at < b, P.state.not_in(("refused", "cancelled")), O.pay_state.not_in(PAID_NOT), ~_test(O.pay_order_id), *q.f(ST.state_code, ST.district), *([P.service == q.service] if q.service else []))):
-        add(i, p.order_id, buyer, (p.quote.get("off") or 0) + (p.quote.get("freeDelivery") or 0), p.total)
+    for k in ("offer", "offer2"):      # two on one part (shopTwoOffers): each with its own sum
+        which = P.quote[k]["id"].as_string()
+        for i, p, buyer in _all(db, select(which, P, O.buyer_id).join(O, O.id == P.order_id).join(ST, ST.id == P.store_id).where(which.is_not(None), P.at >= a, P.at < b, P.state.not_in(("refused", "cancelled")), O.pay_state.not_in(PAID_NOT), ~_test(O.pay_order_id), *q.f(ST.state_code, ST.district), *([P.service == q.service] if q.service else []))):
+            add(i, p.order_id, buyer, (p.quote[k].get("off") or p.quote.get("off") or 0) + (p.quote.get("freeDelivery") or 0), p.total)
     if not q.service:
         F = L.LiftFee
         for f, o in _all(db, select(F, LO).join(LO, LO.id == F.order_id).where(F.why.like("offer:%"), F.state.not_in(BACK), F.at >= a, F.at < b, ~_test(LO.pay_id), *q.f(LO.state_code, LO.district))):
