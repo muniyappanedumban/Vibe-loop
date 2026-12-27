@@ -1,7 +1,8 @@
 // Calm sounds (features.calmSounds, OFF; owner yes 26 Dec 2026): twelve sounds one mixes for sleep, work or prayer. The phone makes every sound itself (calm.ts), so nothing is loaded and no song is used.
 // Three arcs round a drawing show how loud it is; the dark page for the night shows only the time and tonight's real moon. The admin chooses the sounds and the longest time.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { usePageWindow } from '../lib/pageWidth';
+import { Animated, AppState, Platform, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useAudioPlayer } from 'expo-audio';
@@ -71,7 +72,7 @@ function DarkPage({ left, onClose }: { left: number | null; onClose: () => void 
 
 const readMixes = (raw: any): { last: Mix; mine: Mix[] } => ({ last: allowed(raw?.last ?? {}, EVERY), mine: (Array.isArray(raw?.mine) ? raw.mine : []).slice(0, 6).map((m: any) => allowed(m ?? {}, EVERY)).filter((m: Mix) => Object.keys(m).length) });
 export function CalmSounds() {
-  const may = useChoice('calmSounds', EVERY), hours = useMost('calmHours', 8), list = useMemo(() => SOUNDS.filter(k => may.includes(k)), [may]); const { width } = useWindowDimensions(), rm = useReduceMotion(), audioPosts = useFeature('audioPosts'); const { run, busy, toast, show } = useDo();
+  const may = useChoice('calmSounds', EVERY), hours = useMost('calmHours', 8), list = useMemo(() => SOUNDS.filter(k => may.includes(k)), [may]); const { width } = usePageWindow(), rm = useReduceMotion(), audioPosts = useFeature('audioPosts'); const { run, busy, toast, show } = useDo();
   const [kept, keep] = useKept('calm', { last: {}, mine: [] } as { last: Mix; mine: Mix[] }, readMixes), mix = useMemo(() => allowed(kept.last, may), [kept.last, may]); const [on, setOn] = useState(false), [uris, setUris] = useState<Partial<Record<Calm, string>>>({}), [making, setMaking] = useState<Calm | null>(null), [min, setMin] = useState(60), [end, setEnd] = useState(0), [now, setNow] = useState(Date.now()), [dark, setDark] = useState(false);
   const active = list.filter(k => (mix[k] ?? 0) > 0), empty = !active.length, times = useMemo(() => timers(hours), [hours]), left = on ? Math.max(0, end - now) : null, beat = useRef(new Animated.Value(0)).current;
   const owner = useRef({ stop: () => {} }), stop = useCallback(() => { setOn(false); setDark(false); releaseSound(owner.current); }, []); owner.current.stop = stop;

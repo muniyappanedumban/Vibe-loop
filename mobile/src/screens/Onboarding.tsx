@@ -1,4 +1,5 @@
 import { DoorTop } from '../components/DoorTop';
+import { usePageWindow } from '../lib/pageWidth';
 import { rowAt, pageX } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { LightStatusBar } from '../components/LightStatusBar';
@@ -14,7 +15,7 @@ import { useStillFor } from '../lib/motion';
 import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { MadeBy, MADE_BY } from '../components/MadeBy';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Animated, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, S } from '../theme/tokens';
@@ -92,7 +93,7 @@ const POINT_MOVES: Record<string, [string, 'shimmer' | 'stamp' | 'fan']> = { spa
 function PointMove({ icon, on, children }: { icon: string; on: boolean; children: React.ReactNode }) { const m = POINT_MOVES[icon]; return m ? <Ev motionKey={m[0]} kind={m[1]} when={on}>{children}</Ev> : <>{children}</>; }
 
 function OnboardingInner({ navigation }: any) {
-  const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
+  const ins = useSafeAreaInsets(); const { width } = usePageWindow();
   const [loading, setLoading] = useState(true); const [i, setI] = useState(0); const ref = useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
   const explainOn = useConfig(c => (c.cfg.features as any).permissionExplain === true);   // features.permissionExplain (OFF)

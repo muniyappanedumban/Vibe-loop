@@ -33,6 +33,9 @@ module.exports = function lazyPages({ types: t }, opts = {}) {
     if (p.isJSXIdentifier()) { const u = p.parentPath; if (ns) return u.isJSXMemberExpression() && (u.parentPath.isJSXOpeningElement() || u.parentPath.isJSXClosingElement()); return u.isJSXClosingElement() || (u.isJSXOpeningElement() && !u.node.attributes.some(a => a.type === 'JSXAttribute' && a.name.name === 'ref')); }
     return (!ns || p.parentPath.isMemberExpression()) && drawn(p, list);
   });
+  // Drawn by App() itself, beside the pages (the player, notices, the call): a piece, never a page. As a page each of them took a share of the window while it came, and a slow line showed a pile of wheels.
+  const inApp = p => { const f = p.findParent(q => q.isFunctionDeclaration()); return !!f && f.node.id?.name === 'App'; };
+  const beside = b => b.referencePaths.every(p => p.isJSXIdentifier() && inApp(p));
   return { name: 'vibeloop-lazy-pages', visitor: { Program: { enter(prog, state) {      // enter: before JSX and imports are rewritten by the preset
     const file = (state.filename || '').split(path.sep).join('/'); if (!file.startsWith(root.split(path.sep).join('/') + '/') || /\/node_modules\//.test(file) || /\/src\/lib\/lazyPage\.tsx$/.test(file)) return;
     const list = REGISTER.test(file), part = !list && !/\/src\/(chat\/CallHost|components\/Gate)\.tsx$/.test(file), made = [];      // part: a piece of a page. The call above all pages is a page of its own
@@ -50,7 +53,7 @@ module.exports = function lazyPages({ types: t }, opts = {}) {
       const load = () => t.arrowFunctionExpression([], t.callExpression(t.import(), [t.stringLiteral(d.node.source.value)]));
       const one = (name, inline) => t.callExpression(t.cloneNode(use), [load(), t.stringLiteral(name), t.booleanLiteral(inline)]);
       for (const x of live) {
-        if (!x.ns) { made.push(t.variableDeclaration('const', [t.variableDeclarator(t.identifier(x.name), one(x.s.isImportDefaultSpecifier() ? 'default' : x.s.node.imported.name, part))])); continue; }
+        if (!x.ns) { made.push(t.variableDeclaration('const', [t.variableDeclarator(t.identifier(x.name), one(x.s.isImportDefaultSpecifier() ? 'default' : x.s.node.imported.name, part || beside(x.b)))])); continue; }
         const names = [...new Set(x.b.referencePaths.map(p => p.parent.property.name))];
         made.push(t.variableDeclaration('const', [t.variableDeclarator(t.identifier(x.name), t.objectExpression(names.map(n => t.objectProperty(t.identifier(n), one(x.pre + n, part)))))]));
       }

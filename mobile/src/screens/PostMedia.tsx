@@ -1,4 +1,5 @@
 import { rowAt } from '../lib/rtl';
+import { usePageWindow } from '../lib/pageWidth';
 import { sayWith } from '../lib/sayWith';
 import { PostExtras } from '../components/PostExtras';
 import { linkInk } from '../lib/linkInk';
@@ -40,7 +41,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
-import { View, Text, ScrollView, Pressable, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions, PanResponder } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, PanResponder } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadError } from '../components/UI';
 import { FieldRow } from '../components/FieldRow';
@@ -85,7 +86,7 @@ export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string; /*
 
 /** Swipeable carousel with page dots. Order = the order the author picked. */
 export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos, sound = false, active = true, onIndex }: { sound?: boolean; active?: boolean; onIndex?: (i: number) => void; items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
-  const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = useWindowDimensions();
+  const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = usePageWindow();
   const width = w || win.width - 40;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(rowAt(e.nativeEvent) / width); if (i !== idx) { setIdx(i); onIndex?.(i); } };
   return (
@@ -127,7 +128,7 @@ function BeforeAfter({ items, h, pic, width, onLayoutW }: { items: any[]; h: num
 }
 
 export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex, onTap, labels, look }: { /** how the small one looks (features.twoWayPhoto) */ look?: any; /** L1157 Now & Then: a word on each photo */ labels?: string[] | null; layout?: DualLayout; onTap?: () => void; items: (Pick<MediaItem, 'url'> & { alt?: string | null })[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
-  const twoWay = useFeature('twoWayPhoto'); const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
+  const twoWay = useFeature('twoWayPhoto'); const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = usePageWindow(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
   const pic = (i: number, pw: number, ph: number) => photos?.[i] ? <EditedMedia uri={mediaUri(items[i].url)!} edit={photos[i]} width={pw} height={ph} /> : <Media uri={mediaUri(items[i].url)} hue={hue ?? 200} lens={lens} city={place?.split(',').pop()?.trim()} h={ph} />;
   if (layout === 'slider') return <BeforeAfter items={items} h={h} pic={pic} width={width} onLayoutW={setW} />;
   if (layout !== 'corner') {   // each photo is a button: the one that was tapped opens, also with a mouse, a keyboard or a screen reader
