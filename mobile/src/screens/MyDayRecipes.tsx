@@ -1,6 +1,6 @@
 // My Day: recipes (features.myDayRecipes; OFF). Only recipes that a named person has checked come from the server, and each one says who checked it.
 // The energy range is shown only where the server sends it (adults with the calories part); nothing is worked out or invented on the phone.
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -14,16 +14,17 @@ import { ingredientLine, listPath, servingsIn, toBuy, type Recipe, type RecipeCa
 
 const K = 'app.screens.MyDayRecipes.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const; const gap = { marginBottom: S.md } as const;
 const DIET: Record<string, () => string> = { veg: () => $t(K + 'veg', 'Veg'), egg: () => $t(K + 'egg', 'Egg'), nonveg: () => $t(K + 'nonveg', 'Non-veg'), jain: () => $t(K + 'jain', 'Jain') };
+export const dietWord = (d: string) => (DIET[d] ?? (() => d))();
 const TIMES = [15, 30, 60]; let n = 0; const id = () => `r${Date.now().toString(36)}${n++}`;
 type List = { items: RecipeCard[]; diets: string[]; regions: string[] };
 const mins = (m: number) => $t(K + 'minutes', '{n} minutes').replace('{n}', String(m));
 const checked = (c: RecipeCard['checkedBy']) => $t(K + 'checked_by', 'Checked by {name}').replace('{name}', c.role ? `${c.name}, ${c.role}` : c.name);
 
-export const MyDayRecipes = ({ route }: any) => <MyDayPart part="recipes" title={$t(K + 'title', 'Recipes')}>{(act, busy) => <Recipes act={act} busy={busy} first={typeof route?.params?.slug === 'string' ? route.params.slug : null} />}</MyDayPart>;
-function Recipes({ act, busy, first }: { act: Act; busy: boolean; first: string | null }) {
+export const MyDayRecipes = ({ route, navigation }: any) => <MyDayPart part="recipes" title={$t(K + 'title', 'Recipes')}>{(act, busy) => <Recipes nav={navigation} act={act} busy={busy} first={typeof route?.params?.slug === 'string' ? route.params.slug : null} />}</MyDayPart>;
+function Recipes({ nav, act, busy, first }: { nav: any; act: Act; busy: boolean; first: string | null }) {
   const [diet, setDiet] = useState<string | null>(null); const [region, setRegion] = useState<string | null>(null); const [max, setMax] = useState<number | null>(null); const [open, setOpen] = useState<string | null>(first);
   const g = useGet<List>(listPath({ diet, region, maxMinutes: max }));
-  if (open) return <One slug={open} back={() => setOpen(null)} act={act} busy={busy} />;
+  if (open) return <One nav={nav} slug={open} back={() => setOpen(null)} act={act} busy={busy} />;
   if (g.err && !g.d) return <LoadState err={g.err} onRetry={g.load} />; if (!g.d) return <LoadState loading />;
   return <>
     <Card style={gap}><Text style={T.h3}>{$t(K + 'find', 'Find a recipe')}</Text>
@@ -35,8 +36,8 @@ function Recipes({ act, busy, first }: { act: Act; busy: boolean; first: string 
   </>;
 }
 
-function One({ slug, back, act, busy }: { slug: string; back: () => void; act: Act; busy: boolean }) {
-  const [serves, setServes] = useState<number | null>(null); const g = useGet<Recipe>(`/myday/recipes/${encodeURIComponent(slug)}${serves ? `?servings=${serves}` : ''}`); const buy = useMyDayList<Buy[]>('shopping', []);
+function One({ nav, slug, back, act, busy }: { nav: any; slug: string; back: () => void; act: Act; busy: boolean }) {
+  const shop = useSwitch('shop'), cook = useSwitch('shopCookFor') && shop; const [serves, setServes] = useState<number | null>(null); const g = useGet<Recipe>(`/myday/recipes/${encodeURIComponent(slug)}${serves ? `?servings=${serves}` : ''}`); const buy = useMyDayList<Buy[]>('shopping', []);
   if (g.err && !g.d) return <><Btn small kind="ghost" icon="back" title={$t(K + 'all', 'All recipes')} onPress={back} style={{ alignSelf: 'flex-start' }} /><LoadState err={g.err} onRetry={g.load} /></>;
   if (!g.d) return <LoadState loading />; const r = g.d; const change = (d: number) => setServes(servingsIn(r.servings + d));
   const add = () => act(() => saveMyDayList('shopping', toBuy(r).reduce((l, t) => addToBuy(l, t, id), buy.value)), $t(K + 'added', 'Added to your shopping list'));
@@ -51,7 +52,8 @@ function One({ slug, back, act, busy }: { slug: string; back: () => void; act: A
         <Text style={T.body} accessibilityLiveRegion="polite">{$t(K + 'serves', 'Serves {n}').replace('{n}', String(r.servings))}</Text>
         <Btn small kind="ghost" title={$t(K + 'more', 'More')} disabled={r.servings >= 20} onPress={() => change(1)} /></View>
       {r.ingredients.map((i, k) => <Text key={k} style={[T.body, { marginTop: S.sm }]}>{ingredientLine(i)}</Text>)}
-      {buy.ready && !buy.failed ? <Btn small icon="plus" title={$t(K + 'to_list', 'Add all to my shopping list')} disabled={busy} onPress={add} style={{ alignSelf: 'flex-start', marginTop: S.md }} /> : null}</Card>
+      {buy.ready && !buy.failed ? <Btn small icon="plus" title={$t(K + 'to_list', 'Add all to my shopping list')} disabled={busy} onPress={add} style={{ alignSelf: 'flex-start', marginTop: S.md }} /> : null}
+      {cook ? <Btn small kind="ghost" icon="shop" title={$t(K + 'buy_near', 'Find these in a store near me')} onPress={() => nav.navigate('ShopCook', { slug })} style={{ alignSelf: 'flex-start', marginTop: S.sm }} /> : null}</Card>
     <Card><Text style={T.h3}>{$t(K + 'steps', 'Steps')}</Text>{r.steps.map((s, k) => <Text key={k} style={[T.body, { marginTop: S.sm }]}>{`${k + 1}. ${s}`}</Text>)}</Card>
     <RecipeSave r={r} meta={[(DIET[r.diet] ?? (() => r.diet))(), mins(r.minutes), r.region].filter(Boolean).join(' · ')} checked={checked(r.checkedBy)} serves={$t(K + 'serves', 'Serves {n}').replace('{n}', String(r.servings))} />
   </>;

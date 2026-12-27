@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_drivers as D, shop_order_times as OT, shop_orders as OR
-from .city_base import MIN, field, kv, on, part
+from .city_base import MIN, kv, on, part
 from .db import get_db
 from .kvutil import kv_lock
 from .models_shop_drivers import LIVE, OVER, ShopDriver, ShopJob

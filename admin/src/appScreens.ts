@@ -74,7 +74,7 @@ export const APP_SCREENS: string[] = [
   'SaveStack', 'Saved', 'Scheduled', 'ScreenProtection', 'ScriptTogether', 'Search', 'SearchAll', 'SecretSanta', 'SecurityCenter',
   'SendFeedback', 'SendToDevices', 'SeriesView', 'ServiceStatus', 'Settings', 'SettingsBackup', 'SettingsHub', 'ShareToChat', 'SharedBoard',
   'SharedBudget', 'SharedNotesPad', 'ShopAgreement', 'ShopAgreements', 'ShopBannerChoice', 'ShopBill', 'ShopBook', 'ShopBookingSetup', 'ShopBookings', 'ShopBrand',
-  'ShopBrandChoice', 'ShopBrandList', 'ShopBrands', 'ShopCart', 'ShopCases', 'ShopCheckout', 'ShopGifts', 'ShopCompare', 'ShopCorner',
+  'ShopBrandChoice', 'ShopBrandList', 'ShopBrands', 'ShopCart', 'ShopCases', 'ShopCheckout', 'ShopGifts', 'ShopCompare', 'ShopCook', 'ShopCorner',
   'ShopDriverMoney', 'ShopGuides', 'ShopHelp', 'ShopHome', 'ShopHygiene', 'ShopKinds', 'ShopMine', 'ShopMyBanners', 'ShopNear', 'ShopOffers',
   'ShopOrder', 'ShopOrders', 'ShopParcel', 'ShopParcelNew', 'ShopParcels', 'ShopPlans', 'ShopPoints', 'ShopPrint', 'ShopPrintPrices',
   'ShopPrints', 'ShopProblem', 'ShopProduct', 'ShopRatings', 'ShopRepeats', 'ShopReviews', 'ShopSearch', 'ShopSend', 'ShopSendSetup', 'ShopSettings',

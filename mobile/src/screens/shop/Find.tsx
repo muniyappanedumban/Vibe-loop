@@ -43,7 +43,7 @@ function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: str
 export function ShopHome({ navigation }: any) {
   const { d, load, state } = useLoad(() => shop.home(), []); const [q, setQ] = useState('');
   const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), bids = useSwitch('shopBids'), brands = useSwitch('shopBrands'), parcel = useSwitch('shopParcels'); const raji = rajiPart && rajiOn;
-  const gifts = useSwitch('shopGifts'); const finding = useSwitch('shopFoodFind') && near, collect = useSwitch('shopSelfPickup'); const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
+  const cook = useSwitch('shopCookFor'); const gifts = useSwitch('shopGifts'); const finding = useSwitch('shopFoodFind') && near, collect = useSwitch('shopSelfPickup'); const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
@@ -52,6 +52,7 @@ export function ShopHome({ navigation }: any) {
   const doors = ([
     finding && { key: 'finding', icon: 'flame', title: $t('app.shop.FoodFind.title', 'Food near me'), sub: $t('app.shop.FoodFind.sub', 'By cuisine, veg, open now'), open: () => navigation.navigate('ShopNear', { food: true }) },
     finding && collect && { key: 'collect', icon: 'pin', title: $t('app.shop.FoodFind.collect_near', 'Collect near me'), sub: $t('app.shop.FoodFind.collect_sub', 'Order here, fetch it yourself'), open: () => navigation.navigate('ShopNear', { way: 'collect' }) },
+    cook && { key: 'cook', icon: 'book', title: $t('app.shop.Cook.title', 'What will you cook?'), sub: $t('app.shop.Cook.sub', 'A dish for so many people, into the cart'), open: () => navigation.navigate('ShopCook') },
     gifts && { key: 'gifts', icon: 'gift', title: $t('app.shop.gifts.title', 'Gift cards'), sub: $t('app.shop.gifts.row', 'Your balance, buy one or send one'), open: () => navigation.navigate('ShopGifts') },
     print && { key: 'print', icon: 'book', title: $t('app.shop.print', 'Print and Xerox'), open: () => navigation.navigate('ShopPrint') },
     parcel && { key: 'parcel', icon: 'layers', title: $t('app.shop.Parcel.list', 'Parcels'), open: () => navigation.navigate('ShopParcels') },
@@ -68,6 +69,7 @@ export function ShopHome({ navigation }: any) {
         {!loop && finding && collect ? <Row icon="pin" title={$t('app.shop.FoodFind.collect_near', 'Collect near me')} sub={$t('app.shop.FoodFind.collect_sub', 'Order here, fetch it yourself')} onPress={() => navigation.navigate('ShopNear', { way: 'collect' })} /> : null}
         {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}
         {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
+        {!loop && cook ? <Row icon="book" title={$t('app.shop.Cook.title', 'What will you cook?')} sub={$t('app.shop.Cook.sub', 'A dish for so many people, into the cart')} onPress={() => navigation.navigate('ShopCook')} /> : null}
         {!loop && gifts ? <Row icon="gift" title={$t('app.shop.gifts.title', 'Gift cards')} sub={$t('app.shop.gifts.row', 'Your balance, buy one or send one')} onPress={() => navigation.navigate('ShopGifts')} /> : null}
         {!loop && print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
         {!loop && parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}

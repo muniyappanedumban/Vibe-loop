@@ -584,6 +584,8 @@ Object.assign(ADDON_SCREENS, { ShopPlans, ShopStoreAlerts });
 Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });
 // The shop, the buyer's side (features.shop, OFF): finding, one product, buying, my orders, and what a person wants to see
 import { ShopHome, ShopKinds, ShopSearch, ShopNear } from '../shop/Find';
+import { ShopCook } from '../shop/Cook';      // what will you cook, for how many (shopCookFor, OFF)
+Object.assign(ADDON_SCREENS, { ShopCook });
 import { ShopProduct, ShopReviews, ShopCompare } from '../shop/Product';
 import { ShopCart, ShopCheckout } from '../shop/Buy';
 import { ShopGifts } from '../shop/Gifts';

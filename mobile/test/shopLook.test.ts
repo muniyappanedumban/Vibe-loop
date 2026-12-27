@@ -11,6 +11,12 @@ test('help at home: chips stay inside the new parts, with the same choice behind
   assert.equal(h.match(/<DayTiles /g)!.length, 2); assert.equal(h.match(/planDays\(x(\.at)?, way, h\.closed\)\.slice\(0, h\.datesMost\)/g)!.length, 2);
 });
 test('shop front page: a door is a row or a tile, never both; closed parts have neither', () => {
-  const f = src('screens/shop/Find.tsx'); const n = ['finding', 'finding && collect', 'gifts', 'print', 'parcel', 'book', 'brands', 'raji'];
+  const f = src('screens/shop/Find.tsx'); const n = ['finding', 'finding && collect', 'cook', 'gifts', 'print', 'parcel', 'book', 'brands', 'raji'];
   for (const k of n) { assert.ok(f.includes(`{!loop && ${k} ? <Row`), k); assert.ok(f.includes(`    ${k} && { key:`), k); }
+});
+test('visits and tables: the old drawing stays inside the new parts; a full time is never a button', () => {
+  const b = src('screens/ShopBook.tsx'), t = src('screens/ShopTables.tsx'), l = src('shop/ShopLook.tsx');
+  for (const p of ['DayTiles', 'TimeTiles', 'KindTiles', 'CountStep']) assert.match(b, new RegExp(`<${p} [^]*?<(Wrap|Card|View|ScrollView)[^]*?</${p}>`), p);
+  assert.match(t, /<CountStep [^]*?<View[^]*?<\/CountStep>/); assert.match(l, /if \(full\.includes\(at\)\) return <View /); assert.match(b, /if \(ok\(here\[i\]\)\) onTable/);
+  assert.equal(src('shop/StoreHome.tsx').match(/<HomeBookings /g)!.length, 1);
 });

@@ -117,9 +117,9 @@ export function CampaignsScreen() {
       {campaigns.data && rows.length === 0 ? <Notice text={$t('app.ads.screens.none', 'No campaigns yet. Start one in the web Ads Manager. It shows here once it is sent for review.')} /> : null}
       {rows.filter(c => inFilter(f, c.status)).map(c => (
         <Card key={c.id} onPress={() => setOpen(c.id)}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: sky.space.md }}>
+          <View style={{ flexDirection: 'row', flexWrap: ring ? 'wrap' : 'nowrap', justifyContent: 'space-between', alignItems: 'center', gap: sky.space.md }}>
             <BudgetRing spent={c.spent} budget={c.budget} />
-            <Text style={[sky.type.label, { color: sky.c.ink, flex: 1, fontWeight: '700', fontSize: vfs(16) }]} numberOfLines={1}>{c.name}</Text>
+            <Text style={[sky.type.label, { color: sky.c.ink, flex: 1, minWidth: ring ? 120 : undefined, fontWeight: '700', fontSize: vfs(16) }]} numberOfLines={ring ? 2 : 1}>{c.name}</Text>
             <KindTag c={c as any} />{(c as any).say ? <SayTag c={c as any} upper /> : <StatusTag status={statusOf(c)} />}
           </View>
           <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2 }]} numberOfLines={1}>{c.objective}</Text>
