@@ -6,7 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Loop, Reaction, Txn, Payout, ApprovalToken, Notice, Audit, Asset, Clip, Insight, Draft, Role } from './types';
 import { uid, now, hash, DAY } from '../lib/util';
 import { loopScore } from '../lib/score';
-import { bg, replaceLoop } from '../lib/sync';
+import { bg, must, replaceLoop } from '../lib/sync';
+import { online } from '../lib/api';
 
 
 type Settings = {
@@ -23,7 +24,7 @@ type State = {
 type Actions = {
   finishOnboarding: (name: string, handle: string) => void;
   createLoop: (p: { title: string; template: string; sizeLimit: number; minScore: number; draft: Draft; paidOnly?: boolean }) => string;
-  addVersionB: (loopId: string, d: Draft) => void;
+  addVersionB: (loopId: string, d: Draft) => Promise<void>;
   react: (loopId: string, r: Omit<Reaction, 'id' | 'at'>) => { ok: boolean; reason?: string };
   makeInvite: (loopId: string) => string;
   setLoopStatus: (loopId: string, s: Loop['status'], reason?: string) => void;
@@ -33,7 +34,7 @@ type Actions = {
   issueToken: (action: ApprovalToken['action'], payload: string) => ApprovalToken;
   consumeToken: (tokenId: string, payload: string) => { ok: boolean; reason?: string };
   publish: (loopId: string, visibility: string, tokenId: string) => { ok: boolean; reason?: string };
-  withdraw: (loopId: string) => void;
+  withdraw: (loopId: string) => Promise<void>;
   requestPayout: (amount: number, tokenId: string) => { ok: boolean; reason?: string };
   readNotice: (id: string) => void; readAll: () => void;
   setSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
@@ -67,7 +68,8 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
     bg('POST', '/loops', { id, title: p.title, template: p.template, sizeLimit: p.sizeLimit, minScore: p.minScore, paidOnly: !!p.paidOnly, draft: p.draft }, replaceLoop);
     return id;
   },
-  addVersionB: (loopId, d) => { set(s => { const l = s.loops.find(x => x.id === loopId); if (l && l.drafts.length < 2) l.drafts.push({ ...d, version: 'B' }); }); bg('PATCH', `/loops/${loopId}`, { versionB: d }, replaceLoop); },
+  addVersionB: async (loopId, d) => { if (online()) return replaceLoop(await must('PATCH', `/loops/${loopId}`, { versionB: d }));      // waited for: the page says "added" after it
+    set(s => { const l = s.loops.find(x => x.id === loopId); if (l && l.drafts.length < 2) l.drafts.push({ ...d, version: 'B' }); }); },
   react: (loopId, r) => {
     const l = get().loops.find(x => x.id === loopId);
     if (!l) return { ok: false, reason: 'Loop not found' };
@@ -107,7 +109,8 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
     set(s => { const L = s.loops.find(x => x.id === loopId)!; L.status = 'released'; s.published.unshift({ loopId, at: now(), visibility, approver: s.user.handle, tokenId }); s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'publish', detail: `${L.title} · ${visibility}` }); });
     return { ok: true };
   },
-  withdraw: loopId => { bg('POST', `/loops/${loopId}/withdraw`, undefined, replaceLoop); set(s => { const l = s.loops.find(x => x.id === loopId); if (l) l.status = 'locked'; s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'publish.withdraw', detail: loopId }); }); },
+  withdraw: async loopId => { const r = online() ? await must('POST', `/loops/${loopId}/withdraw`) : null;      // waited for: a post still public is never called withdrawn
+    set(s => { const l = s.loops.find(x => x.id === loopId); if (l) l.status = 'locked'; s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'publish.withdraw', detail: loopId }); }); if (r) replaceLoop(r); },
   requestPayout: (amount, tokenId) => {
     const st = get(); const bal = st.txns.reduce((a, t) => a + t.gross - t.fee, 0) - st.payouts.filter(p => p.status !== 'rejected').reduce((a, p) => a + p.amount, 0);
     if (amount < st.settings.minPayout) return { ok: false, reason: `Minimum payout is ${st.settings.minPayout}` };
