@@ -8,7 +8,7 @@ const REGISTER = /\/(App\.tsx|src\/screens\/extras\/index\.ts)$/;      // the li
 const WRAP = /^(needs|gate|bySide|withElder)$/;
 // Never apart: what stands around every page (bars, gates, locks, dialogs, the frame of its sections)
 const CORE = /^src\/(components\/(Gate|UI|OwnSections|PageGuard|Icon|Dialog|SystemStates|LaunchSplash|SideGate|HushLock|VaultGate|ConsentGate|Fx|Mark|Avatar|ModuleSwitch|FlashHost)\.tsx|navigation\/|theme\/|lib\/|chat\/FarRow\.tsx$)/;      // and what stands around every message (FarRow)
-const APART = /^src\/(screens|shop|learn|ads|lift|own|chat\/screens)\/|^src\/(components|chat)\/[A-Z]\w+\.tsx$/;
+const APART = /^src\/(screens|shop|learn|ads|lift|own|chat\/screens|engines|components\/engines)\/|^src\/(components|chat)\/[A-Z]\w+\.tsx$/;      // engines (27 Dec): 780 KB of them stood in the first file of the web app, drawn by App.tsx; apart they come when their page opens
 const NO_NOTIFY = /\/src\/(chat\/importantDigest|lib\/(myDayReminders|styleWeekly|appPin|push))\.ts$/;      // never notify in a browser: src/lib/notifyNone.ts
 const EXT = ['.web.tsx', '.web.ts', '.tsx', '.ts'];
 
