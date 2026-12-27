@@ -683,4 +683,4 @@ def erase(db: Session, uid: str) -> None:
     from .driver_stars import forget; forget(db, uid)      # the ready sentences of both sides
     db.execute(update(L.LiftStar).where(L.LiftStar.by_id == uid).values(words=""), execution_options={"synchronize_session": False})      # the star stays for the other side, their words do not
     db.execute(update(V).where(V.user_id == uid).values(state="ended", plate_enc=None, plate_hash=None, photos=[], name="", reason=""))
-    db.execute(delete(M.KV).where(M.KV.ns == "driver_hours", M.KV.key == uid))      # city_rides: the weekly hours
+    db.execute(delete(M.KV).where(M.KV.ns.in_(("driver_hours", "driver_cash")), M.KV.key == uid))      # city_rides: the weekly hours; city_driver: no cash jobs
