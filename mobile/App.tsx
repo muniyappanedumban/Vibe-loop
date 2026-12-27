@@ -65,6 +65,7 @@ import { HushLock } from './src/components/HushLock';
 import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
 import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, OFF
+import { SnapShotHost } from './src/components/SnapShotHost';   // one camera in every place (features.snapFirst, OFF)
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost, PastAnnouncements } from './src/components/AnnouncementHost';
 import { SendFeedback } from './src/components/FeedbackPrompt';
@@ -488,6 +489,7 @@ export default function App() {
       </AppErrorBoundary>
       <ConsentGate />
       <LocationConsentHost />
+      <SnapShotHost />
       <AdsAboutHost />
       <WellbeingNudge />
       <PlayerHost />

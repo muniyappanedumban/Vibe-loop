@@ -12,7 +12,7 @@ import { HEART_MOJI } from '../bubblemoji';
 import { inkOn } from '../../lib/contrast';
 import { useSkyline } from '../../theme/skylineHooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useConfig, useFeature, useSwitch } from '../../lib/config';

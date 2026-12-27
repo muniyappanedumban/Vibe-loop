@@ -54,7 +54,8 @@ export function LocationConsentHost() {
     setBusy(false); setAsk(a => (a === who ? null : a));
     if ((choice === 'approx' || choice === 'precise') && mine()) { const r = await askPlace(require('expo-location')).catch(() => null); if (r?.granted) send(who, choice, 'login').catch(() => {}); }
   };
-  if (!ask || papers || covered) return null;
+  if (covered) return null;      // a camera over the whole screen: the question waits
+  if (!ask || papers) return null;
   return <MoModal low transparent animationType="fade" visible onRequestClose={() => decide('later')}>
     <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.45)', justifyContent: 'flex-end' }}>
       <View style={{ backgroundColor: C.surface, padding: S.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} accessibilityViewIsModal>

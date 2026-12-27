@@ -19,7 +19,7 @@ import { topEdge } from '../lib/topEdge';
 import { S, vfs } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { LensOverlay, Media } from './Lens';
-import { LightStatusBar } from './LightStatusBar';
+import { StatusBar } from 'expo-status-bar';
 import { SwipeLooks, useLookList } from './LookPicker';
 import { useTrueLooks } from './TrueLook';
 
@@ -31,16 +31,19 @@ export const RoundBtn = ({ icon, label, onPress, on, size = 48, word }: { icon: 
   style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#fff' : glass, opacity: pressed ? 0.7 : 1 })}>
   {word ? <Text style={{ color: on ? '#0E0B14' : '#fff', fontWeight: '800', fontSize: vfs(14) }}>{word}</Text> : <Icon name={icon} size={22} color={on ? '#0E0B14' : '#fff'} />}</Pressable>;
 
-type Props = { navigation: any; mode: SnapMode; onMode: (m: SnapMode) => void; look: string; onLook: (key: string, amt?: number) => void; onTaken: (f: PickedMedia) => void; onGallery: () => void; onClose: () => void; show: (m: string, k?: 'ok' | 'err') => void; live: boolean; /** a frame for a chain: the lens page would lose which chain */ noLenses?: boolean; /** other ways than post, story, clip, words and live */ modes?: SnapMode[];
+type Props = { navigation: any; mode: SnapMode; onMode: (m: SnapMode) => void; look: string; onLook: (key: string, amt?: number) => void; onTaken: (f: PickedMedia) => void; onGallery?: () => void; onClose: () => void; show: (m: string, k?: 'ok' | 'err') => void; live: boolean; /** no looks and no lenses: a paper, a proof, a message (the picture goes on as it is taken) */ plain?: boolean; /** the front camera first, whatever was used last */ selfie?: boolean; /** longest video here, in seconds */ maxSec?: number; /** a frame for a chain: the lens page would lose which chain */ noLenses?: boolean; /** other ways than post, story, clip, words and live */ modes?: SnapMode[];
   /** an unfinished draft on this phone */ offer?: { go: () => void; drop: () => void } | null };
-export function SnapCamera({ navigation, mode, onMode, look, onLook, onTaken, onGallery, onClose, show, live, noLenses, modes, offer }: Props) {
-  const focused = useIsFocused(), { width: W, height: H } = useWindowDimensions(), low = useLowEdge(14), max = useLimit('shortVideoMaxSec', 60);
+/** On a page of the app. */
+export function SnapCamera(p: Props) { const focused = useIsFocused(); useCover(); return <SnapCameraView {...p} focused={focused} />; }
+/** The same camera where there is no page around it (components/SnapShotHost.tsx). */
+export function SnapCameraView({ navigation, mode, onMode, look, onLook, onTaken, onGallery, onClose, show, live, noLenses, modes, offer, plain, selfie, maxSec, focused }: Props & { focused: boolean }) {
+  const { width: W, height: H } = useWindowDimensions(), low = useLowEdge(14), most = useLimit('shortVideoMaxSec', 60), max = maxSec ?? most;
   const [perm, ask] = Cam?.useCameraPermissions?.() ?? [null, async () => null]; const [mic, askMic] = Cam?.useMicrophonePermissions?.() ?? [null, async () => null];
-  const ref = useRef<any>(null), prefs = useCameraPrefs(); const [front, setFront] = useState(prefs.front), [flash, setFlash] = useState(false), [timer, setTimer] = useState(0), [count, setCount] = useState(0), [secs, setSecs] = useState<number>(15), [rec, setRec] = useState(false), [busy, setBusy] = useState(false);
-  const clip = mode === 'clip', kind = clip ? 'video' as const : 'photo' as const; const trueOn = useTrueLooks(), looks = useLookList(kind); const mine = useLens30(), lenses = FILM && !clip && !noLenses ? mine : [];
-  const items = useMemo(() => railOf(trueOn ? looks : [], lenses, $t(K + 'plain', 'Plain')), [trueOn, looks, lenses]); const base = look.split('@')[0] || 'none'; const at = Math.max(0, items.findIndex(i => !i.lens && i.key === base));
+  const ref = useRef<any>(null), prefs = useCameraPrefs(); const [front, setFront] = useState(selfie ?? prefs.front), [flash, setFlash] = useState(false), [timer, setTimer] = useState(0), [count, setCount] = useState(0), [secs, setSecs] = useState<number>(plain && maxSec ? allowedSecs(60, maxSec) : 15), [rec, setRec] = useState(false), [busy, setBusy] = useState(false);
+  const clip = mode === 'clip', kind = clip ? 'video' as const : 'photo' as const; const trueOn = useTrueLooks(), looks = useLookList(kind); const mine = useLens30(), lenses = FILM && !clip && !noLenses && !plain ? mine : [];
+  const items = useMemo(() => railOf(trueOn && !plain ? looks : [], lenses, $t(K + 'plain', 'Plain')), [trueOn, looks, lenses]); const base = look.split('@')[0] || 'none'; const at = Math.max(0, items.findIndex(i => !i.lens && i.key === base));
   const list = useRef<FlatList<RailItem>>(null), byHand = useRef(false), down = useRef(false), rest = useRef<any>(null), tick = useRef<any>(null), gone = useRef(false);
-  useCover(); useEffect(() => () => { gone.current = true; clearInterval(tick.current); clearTimeout(rest.current); }, []);
+  useEffect(() => () => { gone.current = true; clearInterval(tick.current); clearTimeout(rest.current); }, []);
   const stopCount = () => { clearInterval(tick.current); tick.current = null; setCount(0); }; useEffect(() => { if (!focused) stopCount(); }, [focused]);      // nothing is taken from the background
   useEffect(() => { if (!byHand.current) list.current?.scrollToOffset({ offset: at * STEP, animated: !reduceMotion() }); byHand.current = false; }, [at, items.length]);
   const pick = (i: number, hand = false) => { const x = items[i]; if (!x) return; if (x.lens) { list.current?.scrollToOffset({ offset: at * STEP, animated: false }); navigation.navigate('FaceTints', { lens: x.key, mode: mode === 'story' ? 'story' : 'post' }); return; } if (x.key !== base) { byHand.current = hand; onLook(x.key, x.amt); } };
@@ -61,7 +64,7 @@ export function SnapCamera({ navigation, mode, onMode, look, onLook, onTaken, on
     let left = timer; setCount(left); tick.current = setInterval(() => { left -= 1; setCount(left); if (left <= 0) { stopCount(); void shoot(); } }, 1000); };
   const [late, setLate] = useState(false); useEffect(() => { if (perm || !Cam) return; const w = setTimeout(() => setLate(true), 2500); return () => clearTimeout(w); }, [!perm]);      // eslint-disable-line react-hooks/exhaustive-deps
   const waiting = !!Cam && !perm && !late;      // the phone has not answered yet: nothing is asked of people who allowed the camera long ago
-  const ok = !!Cam && !!perm?.granted; const NAMES: Record<SnapMode, string> = { story: $t(K + 'story', 'Story'), post: $t(K + 'post', 'Post'), clip: $t(K + 'clip', 'Clip'), words: $t(K + 'words', 'Words'), live: $t(K + 'live', 'Live'), mood: $t(K + 'mood', 'Mood'), voice: $t(K + 'voice', 'Voice') };
+  const ok = !!Cam && !!perm?.granted; const NAMES: Record<SnapMode, string> = { story: $t(K + 'story', 'Story'), post: $t(K + 'post', 'Post'), clip: $t(K + 'clip', 'Clip'), words: $t(K + 'words', 'Words'), live: $t(K + 'live', 'Live'), photo: $t(K + 'photo', 'Photo'), mood: $t(K + 'mood', 'Mood'), voice: $t(K + 'voice', 'Voice') };
   const say = rec ? $t(K + 'stop', 'Stop recording') : clip ? $t(K + 'film', 'Record a video') : $t(K + 'take', 'Take a photo');
   const tile = (x: RailItem, i: number) => { const on = i === at, n = x.lens ? LENS30.findIndex(l => l.id === x.key) : -1; return <Pressable onPress={() => (on ? press() : pick(i))} accessibilityRole="button" accessibilityLabel={on ? `${say}. ${x.name}` : x.name} accessibilityState={{ selected: on, busy: on && busy }} style={{ width: STEP, height: 84, alignItems: 'center', justifyContent: 'center' }}>
     <View style={{ width: on ? 66 : 54, height: on ? 66 : 54, borderRadius: 33, overflow: 'hidden', backgroundColor: x.key === 'none' && !x.lens ? '#fff' : '#1D1826' }}>
@@ -71,10 +74,10 @@ export function SnapCamera({ navigation, mode, onMode, look, onLook, onTaken, on
       {on && busy ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={x.key === 'none' ? '#0E0B14' : '#fff'} /></View> : null}
     </View></Pressable>; };
 
-  return <View style={{ flex: 1, backgroundColor: '#0E0B14' }}><LightStatusBar />
+  return <View style={{ flex: 1, backgroundColor: '#0E0B14' }}>{focused ? <StatusBar style="light" /> : null}
     {ok ? <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={front ? 'front' : 'back'} mirror={front} flash={flash ? 'on' : 'off'} enableTorch={clip && flash} mode={clip ? 'video' : 'picture'} active={focused} /> : null}
     {ok && base !== 'none' ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look} /></View> : null}
-    {ok && !rec ? <View style={StyleSheet.absoluteFill}><SwipeLooks kind={kind} value={look || 'none'} onPick={onLook}><View style={{ width: W, height: H }} /></SwipeLooks></View> : null}
+    {ok && !rec && !plain ? <View style={StyleSheet.absoluteFill}><SwipeLooks kind={kind} value={look || 'none'} onPick={onLook}><View style={{ width: W, height: H }} /></SwipeLooks></View> : null}
     {waiting ? <View accessibilityState={{ busy: true }} style={{ flex: 1 }} /> : !ok ? <View style={{ flex: 1, justifyContent: 'center', padding: S.xl, gap: S.md, paddingBottom: 200 }}>
       <Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(22), fontWeight: '800' }}>{!Cam ? $t(K + 'none', 'The camera is not available here') : $t(K + 'ask', 'Take your photo right here')}</Text>
       <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: vfs(15), lineHeight: vfs(22) }}>{!Cam ? $t(K + 'none_why', 'Choose a photo or video from your gallery, or write words.') : $t(K + 'ask_why', 'LoopVib needs your camera for this. Nothing is shared until you press Share.')}</Text>
@@ -100,10 +103,10 @@ export function SnapCamera({ navigation, mode, onMode, look, onLook, onTaken, on
           <View pointerEvents="none" style={{ position: 'absolute', alignSelf: 'center', top: 0, width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: '#fff' }}><Ev motionKey="glow.camera_shutter" kind="pop" trigger={rec}><View /></Ev></View>
         </View></> : null}
       {rec ? null : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: S.md, marginTop: S.sm }}>
-        <RoundBtn icon="image" label={$t(K + 'gallery', 'Choose from the gallery')} onPress={onGallery} />
-        <View accessibilityRole="tablist" style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}>{(modes ?? snapModes({ live, film: FILM && !!Cam })).map(m => <Pressable key={m} onPress={() => onMode(m)} accessibilityRole="tab" accessibilityState={{ selected: m === mode }} style={{ minHeight: 48, minWidth: 44, paddingHorizontal: W < 350 ? 3 : 7, alignItems: 'center', justifyContent: 'center' }}>
+        {onGallery ? <RoundBtn icon="image" label={$t(K + 'gallery', 'Choose from the gallery')} onPress={onGallery} /> : <View style={{ width: 48 }} />}
+        <View accessibilityRole="tablist" style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}>{(modes ?? snapModes({ live, film: FILM && !!Cam })).filter((_m, _i, all) => all.length > 1).map(m => <Pressable key={m} onPress={() => onMode(m)} accessibilityRole="tab" accessibilityState={{ selected: m === mode }} style={{ minHeight: 48, minWidth: 44, paddingHorizontal: W < 350 ? 3 : 7, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#fff', opacity: m === mode ? 1 : 0.75, fontWeight: m === mode ? '900' : '600', fontSize: vfs(14), ...shade }}>{NAMES[m]}</Text>{m === mode ? <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff', marginTop: 3 }} /> : <View style={{ height: 8 }} />}</Pressable>)}</View>
-        {ok ? <RoundBtn icon="loops" label={$t(K + 'turn', 'Turn the camera')} onPress={() => { setFront(f => !f); prefs.set({ front: !front }); }} /> : <View style={{ width: 48 }} />}
+        {ok ? <RoundBtn icon="loops" label={$t(K + 'turn', 'Turn the camera')} onPress={() => { setFront(f => !f); if (selfie === undefined) prefs.set({ front: !front }); }} /> : <View style={{ width: 48 }} />}
       </View>}
     </View>
   </View>;

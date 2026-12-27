@@ -20,7 +20,7 @@ test('design off = today exactly: no bar, no backdrop, no card shape, today\'s m
 });
 test('the tab bar and the screen read the design', () => {
   assert.match(__RFS(new URL('../src/navigation/TabBar.tsx', import.meta.url), 'utf8'), /const bar = barFor\(partOf\('bar'\)\)/);
-  const ui = __RFS(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /inTabs && room\.right > 0 && \{ paddingRight: \(pad \? S\.lg \+ 4 : 0\) \+ room\.right \}/);
+  const ui = __RFS(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /inTabs && room\.right > 0 && \{ paddingRight: \(pad \? pageSide\(S\.lg \+ 4\) : 0\) \+ room\.right \}/);
 });
 
 test('Hush bubbles: Saffron, Clean light and Midnight shape them; today and the other designs are unchanged', () => {
