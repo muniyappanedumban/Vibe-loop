@@ -5,7 +5,7 @@ export const MONEY_PAGES: [string, string, string][] = [
   ['refunds', 'Refunds', 'Refunds and disputes'], ['disputes', 'Disputes', 'Refunds and disputes'],
   ['taxdesk', 'GST & invoices', 'Tax and books'], ['earn', 'Earn & Books', 'Tax and books'], ['costs', 'What LoopVib costs', 'Tax and books'],
   ['payouts', 'Payouts', 'Creators'], ['kyc', 'Payout identity checks (KYC)', 'Creators'], ['monetization', 'Earning eligibility', 'Creators'], ['creatorincome', 'Creators’ income', 'Creators'], ['brandbooks', 'Books of our brands', 'Tax and books'],
-  ['subsdesk', 'Subscriptions', 'Plans and prices'], ['workpricing', 'All prices (price book)', 'Plans and prices'], ['coupons', 'Coupon codes', 'Plans and prices'], ['compare', 'Price Comparison', 'Plans and prices'], ['accessdesk', 'Access & Credits', 'Plans and prices'],
+  ['subsdesk', 'Subscriptions', 'Plans and prices'], ['workpricing', 'All prices (price book)', 'Plans and prices'], ['coupons', 'Coupons', 'Plans and prices'], ['compare', 'Price Comparison', 'Plans and prices'], ['accessdesk', 'Access & Credits', 'Plans and prices'],
   ['adsdesk', 'Ads Desk', 'Ads'], ['adspricing', 'Ad prices and rates', 'Ads'], ['promocentre', 'Promotion Centre', 'Ads'],
   ['approvals', 'Approvals', 'Approvals'], ['settingsapprovals', 'Settings Approvals', 'Approvals'],
 ];

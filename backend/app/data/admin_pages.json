@@ -1,5 +1,5 @@
 {"pages": [
- {"key":"dashboard","name":"Main dashboard","help":"The first page of the day: what is waiting for you, and whether the app is healthy.","section":"01 Overview","sub":"Home","words":""},
+ {"key":"dashboard","name":"Overview","help":"The first page of the day: what is waiting for you, and whether the app is healthy.","section":"01 Overview","sub":"Home","words":""},
  {"key":"wayfinder","name":"Learn Route","help":"Say what you want to do, and this page shows you the way to the right place, step by step.","section":"01 Overview","sub":"Home","words":""},
  {"key":"users","name":"People","help":"Find one person. See their account, stop them for a while, or bring the account back.","section":"02 Users and accounts","sub":"People","words":"ban block suspend member profile account find person"},
  {"key":"moderation","name":"Reports to review","help":"Posts, people and messages that were reported. Decide what happens to each.","section":"04 Content and moderation","sub":"Review queues","words":"reported post complaint abuse remove delete"},
@@ -97,7 +97,7 @@
  {"key":"noticewords","name":"Notice wording","help":"The exact words people read in the app about plans, payouts and ads. Change the words here.","section":"08 Communication","sub":"Messages to people","words":""},
  {"key":"aimodels","name":"AI models","help":"The versions of our own AI. Train a new one, start using it, or go back to the one before.","section":"03 Application management","sub":"RAJI","words":""},
  {"key":"modelsengines","name":"Models and engines","help":"Every free model and program the platform can use: whether its files are on this server, its switch and who may use it. Shows only; nothing is downloaded or paid for here.","section":"03 Application management","sub":"RAJI","words":"model engine whisper ffmpeg ollama file present free licence"},
- {"key":"coupons","name":"Coupon codes","help":"Codes that make the first period of a plan cheaper. A second person approves each code.","section":"05 Commerce and services","sub":"Pricing and fees","words":"discount offer promo code"},
+ {"key":"coupons","name":"Coupons","help":"Codes that make the first period of a plan cheaper. A second person approves each code.","section":"05 Commerce and services","sub":"Pricing and fees","words":"discount offer promo code"},
  {"key":"personbilling","name":"One person’s billing","help":"One person’s orders, plans, refunds and receipts. Opening it is recorded.","section":"06 Finance","sub":"Plans and subscriptions","words":""},
  {"key":"settingshealth","name":"Settings health","help":"Finds settings that are missing or work against each other. It only shows them; nothing is changed here.","section":"10 Configuration","sub":"Features and settings","words":""},
  {"key":"studioadmin","name":"Studio Tools","help":"The photo and video editing tools: which are on, the best quality, how many a day, the LoopVib mark on the result, and the avatars: invented people, rights, checks and the 3D workshop.","section":"03 Application management","sub":"Studio, games and calls","words":"avatar 3d people workshop movement blender"},

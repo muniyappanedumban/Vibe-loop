@@ -221,3 +221,6 @@ Spec "Vibe X" names describe areas; they are not shown as extra names next to th
 
 Decided: saved content keeps "Stash"; the creator store is "Kiosk" (lexicon key name.store).
 All new names were checked for clashes with app, admin, backend and docs text on 27 Nov.
+
+## Admin panel names (owner's naming command, 28 Dec 2026; vibeloop3)
+The 220 admin page titles were read against the owner's table: plain words already; the panel keeps "People" (not "Users"), "Change history" (not "Activity logs") and "All switches" (not "Feature controls") because they are plainer and already on every screen and help line. Changed: "Main dashboard" → "Overview", "Coupon codes" → "Coupons". Allowed technical words on titles: "AI models" (owner's table), "Business API" (a product term for businesses). No other company's product name stands on an admin screen (check_brands).
