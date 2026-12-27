@@ -37,6 +37,7 @@ def erase(db: Session, uid: str) -> None:
     from .shop_trial import left; left(db, uid)      # test stores they could use, and the test of their own store
     db.execute(update(S.ShopItem).where(S.ShopItem.store_id.in_(stores), S.ShopItem.state != "blocked").values(state="hidden"), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopStore).where(S.ShopStore.owner_id == uid).values(state="closed", about="", logo=None, banner=None, address="", pin="", town="", district="", lat=None, lng=None, hours={}, site_url=None, app_url=None, settings={}))
+    from .shop_bids import erase as bids; bids(db, uid)      # their bids, and the live bids of their own stores
     from .shop_supply import erase as supply; supply(db, uid)      # a store's suppliers, their papers and files
     from .shop_pantry import erase as pantry; pantry(db, uid)
     from .models_food import SpecialDay as Day

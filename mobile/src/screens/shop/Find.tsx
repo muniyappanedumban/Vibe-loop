@@ -42,7 +42,7 @@ function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: str
 
 export function ShopHome({ navigation }: any) {
   const { d, load, state } = useLoad(() => shop.home(), []); const [q, setQ] = useState('');
-  const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), brands = useSwitch('shopBrands'), parcel = useSwitch('shopParcels'); const raji = rajiPart && rajiOn;
+  const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), bids = useSwitch('shopBids'), brands = useSwitch('shopBrands'), parcel = useSwitch('shopParcels'); const raji = rajiPart && rajiOn;
   const gifts = useSwitch('shopGifts'); const finding = useSwitch('shopFoodFind') && near, collect = useSwitch('shopSelfPickup'); const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
@@ -56,6 +56,7 @@ export function ShopHome({ navigation }: any) {
     print && { key: 'print', icon: 'book', title: $t('app.shop.print', 'Print and Xerox'), open: () => navigation.navigate('ShopPrint') },
     parcel && { key: 'parcel', icon: 'layers', title: $t('app.shop.Parcel.list', 'Parcels'), open: () => navigation.navigate('ShopParcels') },
     book && { key: 'book', icon: 'calendar', title: $t('app.shop.book', 'Book a visit'), open: () => navigation.navigate('ShopBook') },
+    bids && { key: 'bids', icon: 'clock', title: $t('app.shop.bids.title', 'Live bids'), sub: $t('app.shop.bids.door', 'Say what you would pay'), open: () => navigation.navigate('ShopBids') },
     brands && { key: 'brands', icon: 'star', title: $t('app.shop.brands', 'Brands'), sub: $t('app.shop.brands_sub', 'Opens their own page'), open: () => navigation.navigate('ShopBrandList') },
     raji && { key: 'raji', icon: 'spark', title: $t("app.screens.shop.Find.ask_raji", "Ask RAJI"), sub: $t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help"), open: () => navigation.navigate('RjiAi') },
   ] as (Door | false)[]).filter((x): x is Door => !!x);
@@ -71,6 +72,7 @@ export function ShopHome({ navigation }: any) {
         {!loop && print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
         {!loop && parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}
         {!loop && book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
+        {!loop && bids ? <Row icon="clock" title={$t('app.shop.bids.title', 'Live bids')} sub={$t('app.shop.bids.door', 'Say what you would pay')} onPress={() => navigation.navigate('ShopBids')} /> : null}
         {!loop && brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
         {!loop && raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
         <ShopDoor kind="shopAisle" navigation={navigation} /><ShopDoor kind="surpriseDish" navigation={navigation} />

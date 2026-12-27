@@ -6518,6 +6518,7 @@
   "shopContact": {"name": "Contact person of a store", "line": "A new store names who we may call. Staff see stores with the same details and can ask for a paper from the same page."},
   "storeJoinStop": {"name": "No new stores", "line": "Stops new stores everywhere, in chosen places or for some kinds. Stores that are open go on."},
   "priceJump": {"name": "Warning when a price jumps", "line": "A store is asked once more when a price moves a lot, and staff see it in a list. You set the percent."},
+  "shopBids": {"name": "Live bids", "line": "A store sells one piece to the person who offers the most. Nobody is charged by a bid. The winner orders it as usual."},
   "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."},
   "storeReviews": {"name": "Reviews of stores and deliveries", "line": "After an order or a visit people can rate the store and how it was brought."},
   "reviewRules": {"name": "Rules for reviews", "line": "Staff take a review down only for a written reason. The writer is told why and can ask again."},

@@ -162,6 +162,7 @@ GIVEN = {
     "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)
     "towncover": (["=by"], some("url", "at")), "townmedia": (["=by"], some("town", "url", "kind", "caption", "at")),   # L120: a Hood cover they set, what they shared into Hood media tabs
     "townfile": (["=by"], some("town", "url", "name", "size", "mime", "at")),   # L1246: files they shared into Hood libraries
+    "shopbidin": (["*:{u}"], some("most", "at")), "shopbidno": (["{u}"], some("at")),      # live bids: the most they would pay, and wins they did not order
     "shoptrial": (["=by"], some("number", "state", "way", "lines", "total", "note", "at", "steps")),      # test orders they made at a store that was being tested (no order, no money)
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }
