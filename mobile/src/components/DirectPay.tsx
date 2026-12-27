@@ -9,9 +9,9 @@ import { Btn, Card } from './UI';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
-import { rupees } from '../lib/locale';
+import { dateTime, rupees } from '../lib/locale';
 
-export type Direct = { intent?: string; upiId?: string; payee?: string; accounts?: { id: string; upiId: string; name: string }[]; amount?: number; utr?: string | null };
+export type Direct = { intent?: string; upiId?: string; payee?: string; accounts?: { id: string; upiId: string; name: string }[]; amount?: number; utr?: string | null; /** when an unpaid payment ends */ until?: number; /** it ended: only the number of a payment that was made can be sent */ late?: boolean };
 type Show = (m: string, k?: 'ok' | 'err') => void;
 const K = 'app.directPay.';
 
@@ -26,14 +26,16 @@ export function DirectPay({ orderId, d: given, onDone, show, said }: { orderId: 
     catch (e: any) { show(e?.message ?? 'Something went wrong', 'err'); } finally { setBusy(false); }
   };
   const wrong = d.utr === 'refused' && !!d.intent;      // our team found no money with that number: it can be sent again. The code to pay comes only when asked for, so nobody pays twice
-  if (d.utr && !wrong) return <Card><Text style={T.body}>{d.utr === 'waiting' ? $t(K + 'checking', 'We have your UTR and are checking it with the bank.') : d.utr === 'refused' ? $t(K + 'refused', 'We could not find this payment. Check the UTR in your UPI app, or tell us below.') : $t(K + 'done', 'Checked.')}</Text></Card>;
-  if (!d.intent) return null;
+  const over = d.late === true && d.utr !== 'waiting' && d.utr !== 'paid';
+  if (d.utr && !wrong && !over) return <Card><Text style={T.body}>{d.utr === 'waiting' ? $t(K + 'checking', 'We have your UTR and are checking it with the bank.') : d.utr === 'refused' ? $t(K + 'refused', 'We could not find this payment. Check the UTR in your UPI app, or tell us below.') : $t(K + 'done', 'Checked.')}</Text></Card>;
+  if (!d.intent && !over) return null;
   const typeIt = <>
     <Text style={T.small}>{wrong ? $t(K + 'utr_again', 'Type the 12-digit UTR (reference) your UPI app shows for this payment') : $t(K + 'utr_line', 'After paying, type the 12-digit UTR (reference) your UPI app shows')}</Text>
     <TextInput value={utr} onChangeText={v => setUtr(v.replace(/\D/g, '').slice(0, 12))} keyboardType="number-pad" maxLength={12} placeholder="123456789012" placeholderTextColor={C.inkSoft}
       accessibilityLabel={$t(K + 'utr', 'UTR')} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, marginVertical: S.sm, color: C.ink, minHeight: 44 }} />
     <Btn title={$t(K + 'send', 'Send UTR')} disabled={busy || utr.length !== 12} onPress={() => { void send(); }} />
   </>;
+  if (over) return <Card><Text style={[T.body, { marginBottom: S.sm }]}>{d.utr === 'refused' ? $t(K + 'not_found', "We couldn't find a payment with the UTR you sent. Look at the 12 digits in your UPI app and send them again.") : $t(K + 'late', 'Did you pay? Send us the UTR and we look for the money.')}</Text>{typeIt}</Card>;
   if (wrong && !payNow) return <Card>
     {said ? null : <Text accessibilityRole="alert" style={[T.body, { marginBottom: S.sm }]}>{$t(K + 'not_found', "We couldn't find a payment with the UTR you sent. Look at the 12 digits in your UPI app and send them again.")}</Text>}
     {typeIt}
@@ -46,8 +48,9 @@ export function DirectPay({ orderId, d: given, onDone, show, said }: { orderId: 
     <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'to', 'To {id}. Your UPI app asks for your PIN; we never do.').replace('{id}', d.payee ? `${d.payee}, ${d.upiId ?? ''}` : d.upiId ?? '')}</Text>
     {d.upiId ? <Btn small kind="ghost" icon="copy" title={$t(K + 'copy_id', 'Copy the UPI ID')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} onPress={() => { Clipboard.setStringAsync(d.upiId!).then(() => show($t('app.pay.copied', 'Copied'), 'ok'), () => show($t('app.pay.not_copied', 'It could not be copied.'), 'err')); }} /> : null}
     <Btn title={$t(K + 'open', 'Open my UPI app')} disabled={busy} onPress={() => { void Linking.openURL(d.intent!).catch(() => show($t(K + 'noapp', 'No UPI app opened. Scan the code with another phone'), 'err')); }} />
-    <View style={{ alignItems: 'center', marginVertical: S.md }} accessible accessibilityLabel={$t(K + 'qr', 'UPI code to scan with another phone')}><QRCode value={d.intent} size={168} /></View>
+    <View style={{ alignItems: 'center', marginVertical: S.md }} accessible accessibilityLabel={$t(K + 'qr', 'UPI code to scan with another phone')}><QRCode value={d.intent!} size={168} /></View>
     {typeIt}
+    {d.until ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'until', 'You can pay until {d}.').replace('{d}', dateTime(new Date(d.until), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</Text> : null}
   </Card>;
 }
 

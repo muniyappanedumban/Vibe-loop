@@ -37,7 +37,7 @@ def bill_lines(d: dict, seller: dict, buyer: str, share: bool = False) -> dict:
     rows += [["Total paid", _rs(d["amount"])]]
     for c in d.get("creditNotes") or []: rows += [[f"Credit note {c.get('number') or c['ref']}", "-" + _rs(c["amount"])]]
     to = tax.get("buyer") or {}
-    return {"title": ("Wallet deposit receipt" if dep else d["document"]) + (" (TEST: not a real payment)" if d.get("testMode") else ""), "name": d["document"], "no": tax.get("number") or d["id"], "test": bool(d.get("testMode")),
+    return {"title": ("Wallet deposit receipt" if dep else d["document"]) + (" (test of our own UPI ID, nothing was bought)" if d.get("kind") == "upi_test" else " (TEST: not a real payment)" if d.get("testMode") else ""), "name": d["document"], "no": tax.get("number") or d["id"], "test": bool(d.get("testMode")),
             "left": [x for x in (sup.get("legalName"), sup.get("address"), f"GSTIN {sup['gstin']}" if sup.get("gstin") else "") if x],
             "right": [f"No. {tax.get('number') or (d['id'] if not share else 'on the original')}", f"Date {_date(d.get('paidAt'))}", *([f"Place of supply {tax['placeOfSupply']}"] if tax.get("placeOfSupply") else [])],
             "to": [f"Billed to: {to.get('name') or buyer}", *[x for x in (to.get("address"), f"GSTIN {to['gstin']}" if to.get("gstin") else "") if x]], "rows": rows,

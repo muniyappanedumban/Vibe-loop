@@ -174,6 +174,8 @@ def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
     sent = amount
     if o.kind in ("shop_wallet", "shop_order"):      # not our sale: held for a person or a store
         from .shop_pay import returned; return returned(db, o, refund_id, amount)
+    if o.kind == "upi_test":      # not a sale
+        from .pay_own_test import returned as _test_back; return _test_back(db, o, refund_id, amount)
     if o.kind == "part":      # held (pay_parts.py), not a sale
         from .pay_parts import returned as _part_back; return _part_back(db, o, refund_id, amount)
     if o.kind == "ad_topup":   # no sale in this ledger: the money is in the business's ad wallet

@@ -39,7 +39,7 @@ export function GeoIndia() {
         {bad.length ? <ul className="small">{bad.map((b, i) => <li key={i}>Row {b.line}: {b.why}</li>)}</ul> : null}{bad.length ? <a className="small" download="rows-to-put-right.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(badFile(bad))}`}>Save these as a file</a> : null}
       </Card>
       <Card title="PIN lookup">
-        <div className="row"><input placeholder="6-digit PIN" value={pin} onChange={e => setPin(e.target.value)} />
+        <div className="row"><input aria-label="6-digit PIN" placeholder="6-digit PIN" value={pin} onChange={e => setPin(e.target.value)} />
           <button className="btn sm ghost" disabled={!/^\d{6}$/.test(pin.trim())} onClick={() => go(async () => { const r = await api<{ district: string; office: string; state: { name: string } }>(`/geo/pin/${pin.trim()}`); return `${pin}: ${r.office || '—'}, ${r.district}, ${r.state?.name}`; })}>Look up</button></div>
       </Card>
     </div>

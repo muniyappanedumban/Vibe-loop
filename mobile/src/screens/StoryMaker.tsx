@@ -89,7 +89,7 @@ export function StoryMaker({ navigation, route }: any) {
   const cardChip = cardOn ? <Chip label={$t(K + 'kind_card', 'Post card')} active={card} onPress={() => { if (!busy) setCard(!card); }} /> : null;
   if (card && cardOn) return <View style={{ flex: 1 }}><Screen><Header title={$t(K + 'card_title', 'Post card')} sub={$t(K + 'card_sub', 'A post or your own words as a picture for your story.')} /><PostCard key={String(route?.params?.card?.of ?? '')} start={route?.params?.card} show={show} navigation={navigation} /></Screen>{toast}</View>;
   if (st === undefined || noSt) return <Screen><Header title={$t(K + 'title', 'Story maker')} /><LoadState loading={!noSt} err={noSt} onRetry={readSt} /></Screen>;
-  if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Story maker')} /><OffNote text={$t(K + 'off', "The story maker isn't available right now.")} /></Screen>;
+  if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Story maker')} /><OffNote text={$t(K + 'off', "The story maker isn't available right now.")} of={['storyMaker']} /></Screen>;
   const may = counted.current || canMake(mine); const stop = busy || !slides.length || !may || !!ask;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'Story maker')} sub={st?.raji?.story ? $t(K + 'sub_raji', 'Your words, made into pictures. RAJI drafts only when you ask.') : $t(K + 'sub', 'Your own words, made into pictures. Nothing is written for you.')} />

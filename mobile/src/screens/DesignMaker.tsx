@@ -64,7 +64,7 @@ export function DesignMaker({ route, navigation }: any) {
     } finally { setBusy(false); }
   };
   if (st === undefined || noSt) return <Screen><Header title={$t(K + 'title', 'Design maker')} /><LoadState loading={!noSt} err={noSt} onRetry={readSt} /></Screen>;
-  if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Design maker')} /><OffNote text={$t(K + 'off', "The design maker isn't available right now.")} /></Screen>;
+  if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Design maker')} /><OffNote text={$t(K + 'off', "The design maker isn't available right now.")} of={['designMaker']} /></Screen>;
   const shown = Math.min(width - S.lg * 2, 420); const may = counted.current || canMake(mine);
   if (browse) return <Screen><Header title={$t(K + 'lib_title', 'Ready-made designs')} sub={$t(K + 'lib_sub', 'Tap one, then put in your own words.')} onBack={() => setBrowse(false)} /><TemplatePicker first={route?.params?.find} onPick={pickTpl} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>

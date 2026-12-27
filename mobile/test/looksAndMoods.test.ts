@@ -1,6 +1,6 @@
 // Owner 27 Dec, 18:45: no childish frames, a clean Videos page whose face and name open the profile, small Moods rows with what was missing, a photo that is never just black.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { moodRows } from '../src/chat/inbox.ts';
+import { moodRows, stillOpen, withOpened } from '../src/chat/inbox.ts';
 const read = (p: string) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const m = (id: string, by: string, at: number, seen?: boolean) => ({ id, by: by === 'me' ? 'me' : { id: by }, at, seen });
 test('one row a person: new people first, a tap opens the first new Mood, mine are not there', () => {
@@ -19,4 +19,19 @@ test('Lensbox: the photo has its own place after the camera, at screen size, and
 test('Videos: the face and the name open the profile, and pause stands at the top, not in the column', () => {
   const s = read('../src/screens/Social.tsx'); const row = s.slice(s.indexOf('the face and the name open the profile'), s.indexOf('glow.follow_from_flick'));
   assert.match(row, /onPress=\{\(\) => openAuthor\(p\)\}/); assert.match(row, /<Avatar /); assert.match(row, /c\.handle/); assert.match(s, /style=\{\[s\.topBtn/); assert.doesNotMatch(s, /\[\{ i: stopped === p\.id/);
+});
+test('a Mood opened on this phone is seen at once, for that account only, also when the server keeps no line of it', () => {
+  const list = [m('a1', 'a', 10), m('a2', 'a', 20, true), m('b1', 'b', 30)], ids = { 'u1:a1': 500, 'u2:b1': 500 };
+  assert.deepEqual(withOpened(list, ids, 'u1').map(s => !!s.seen), [true, true, false]); assert.deepEqual(withOpened(list, ids, 'u2').map(s => !!s.seen), [false, true, true]);
+  assert.deepEqual(withOpened(list, ids, null).map(s => !!s.seen), [false, true, false]); assert.equal(withOpened(list, {}, 'u1')[0], list[0], 'untouched rows are the same objects');
+  assert.equal(moodRows(withOpened(list, ids, 'u1'), 'u1').find(r => r.id === 'a')!.fresh, 0); assert.deepEqual(stillOpen({ x: 5, y: 50 }, 10), { y: 50 }, 'an ended Mood is forgotten');
+  assert.match(read('../src/chat/MoodPeople.tsx'), /moodRows\(withOpened\(list, opened, me\), me\)/); assert.match(read('../src/chat/screens/Mood.tsx'), /!mine\) useMoodsOpened\.getState\(\)\.open\(/);
+  assert.doesNotMatch(read('../src/chat/moodsOpened.ts'), /call\(|fetch\(/, 'kept on the phone, never sent');
+});
+test('Lensbox: a camera refused for good leads to the phone settings, not to a button that does nothing', () => {
+  const s = read('../src/chat/screens/Parity.tsx'); const p = s.slice(s.indexOf('if (!perm?.granted) return'), s.indexOf('EM-13-036'));
+  assert.match(p, /canAskAgain === false && Platform\.OS !== 'web' \? \$t\("app\.chat\.screens\.Parity\.open_settings_camera"/); assert.match(p, /Linking\.openSettings\(\)/); assert.match(p, /camera_in_settings/);
+});
+test('a locked look says why on a tap, and is still read as locked', () => {
+  const s = read('../src/components/LookPicker.tsx'); assert.match(s, /if \(x\.locked\) \{ setSaid\(true\)/); assert.match(s, /locked_why/); assert.match(s, /accessibilityState=\{\{ checked: on, disabled: x\.locked \}\}/); assert.doesNotMatch(s, /disabled=\{x\.locked\}/);
 });

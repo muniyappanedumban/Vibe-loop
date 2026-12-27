@@ -33,10 +33,10 @@ export const STUDIO: [id: string, name: string, lines: [sw: string, words: strin
 export function StudioParts({ look }: { look: SiteLook | null }) {
   const live = (k: string) => look?.live?.[k] === true;
   const words: Record<string, [string, string, ReactNode]> = {
-    picture: [say(look, "features.studioPictureTitle", "Change the place, keep the person."), say(look, "features.studioPictureLead", "The person and the place are two layers. Choose another place and see."), <Picture />],
-    video: [say(look, "features.studioVideoTitle", "Cut it on the bus."), say(look, "features.studioVideoLead", "Join clips, set the words, done. Choose how the words move."), <Film />],
-    voice: [say(look, "features.studioVoiceTitle", "Type it. Hear it."), say(look, "features.studioVoiceLead", "For the days when you don't want to speak yourself."), <Scene slug="moods" />],
-    person: [say(look, "features.studioPersonTitle", "You, in 3D."), say(look, "features.studioPersonLead", "Not a photo. Choose one of the people we drew."), <Person />],
+    picture: [say(look, "features.studioPictureTitle", "Change the place, keep the person."), say(look, "features.studioPictureLead", "The person and the place are two layers. Choose another place and see."), <Picture key="art" />],
+    video: [say(look, "features.studioVideoTitle", "Cut it on the bus."), say(look, "features.studioVideoLead", "Join clips, set the words, done. Choose how the words move."), <Film key="art" />],
+    voice: [say(look, "features.studioVoiceTitle", "Type it. Hear it."), say(look, "features.studioVoiceLead", "For the days when you don't want to speak yourself."), <Scene key="art" slug="moods" />],
+    person: [say(look, "features.studioPersonTitle", "You, in 3D."), say(look, "features.studioPersonLead", "Not a photo. Choose one of the people we drew."), <Person key="art" />],
   };
   return <><nav className="container rstudio__go" aria-label="Parts of the Studio">{STUDIO.map(([id, name]) => <a key={id} href={`#${id}`}>{name}</a>)}</nav>
     {STUDIO.map(([id, name, lines], i) => <section key={id} id={id} className="section rdemo" aria-labelledby={`${id}-title`}><div className="container"><div className={`rdemo__pair ${i % 2 ? '' : 'rdemo__pair--turn'}`}>

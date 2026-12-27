@@ -93,6 +93,11 @@ def p95(rows: list[dict]) -> int | None:
 def capture(source: str, message: str, stack: str = "", **meta):
     item = {"id": os.urandom(5).hex(), "at": M.now_ms(), "source": source, "message": scrub(message, 300), "stack": scrub(stack, 4000),
             **{k: scrub(str(v), 120) for k, v in meta.items() if v is not None}}
+    from .server_bridge import bridge
+    bridge.send("err", item)      # staff see the faults of every server, whichever one answers them
+    return keep(item)
+
+def keep(item: dict):
     r = _redis()
     if r is not None:
         try: r.pipeline(transaction=False).lpush("vl:err", json.dumps(item)).ltrim("vl:err", 0, RING_MAX - 1).execute(); return item

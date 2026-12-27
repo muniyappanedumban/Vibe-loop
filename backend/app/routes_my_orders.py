@@ -23,7 +23,7 @@ router = APIRouter()
 
 LABEL = {"shop": "Shop order", "join_fee": "Joining fee", "join_second": "Another account", "edition_fee": "Creator or brand edition", "subscription": "Backstage Pass", "membership": "Membership", "product": "Kiosk purchase", "tip": "Props (tip)", "gift": "Gift",
          "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "booking": "Booked service", "service": "LoopVib services", "ticket": "Live ticket", "early": "Early access", "apply_fee": "Application fee", "shop_order": "Shop order", "shop_fee": "Shop plan", "lift_fee": "Lift fee", "shop_wallet": "Shop wallet", "shop_banner": "Shop banner",
-         "rji": "RAJI plan", "myday": "My Day", "brief": "Partnership", "part": "Part of a payment"}
+         "rji": "RAJI plan", "myday": "My Day", "brief": "Partnership", "part": "Part of a payment", "upi_test": "Test of our own UPI ID"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
 RESTART = {"join_fee": "JoinFee", "join_second": "JoinFee", "subscription": "BackstagePass", "membership": "CreatorProfile", "product": "CreatorProfile", "tip": "CreatorProfile", "gift": "CreatorProfile", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "CashFlow", "ticket": "Live", "booking": "MyMeetings"}
 STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled", "chargeback": "refunded"}      # an app from before `phase` has no word for a payment the bank took back; its money is back with the person
@@ -73,7 +73,7 @@ def order_json(o: M.Order, db: Session, full: bool = False, back: dict | None = 
         from .pay_direct import NS, intent
         u = db.get(M.KV, (NS, o.id)); d.update({"providerRef": o.provider_ref or ((u.value if u else None) or {}).get("utr")} if full and o.paid_at else {})      # the receipt's reference: the payer's own bank number
         d["direct"] = {**(intent(db, o) if o.status == "created" and of(db, o.id) else {}),
-                                                     "utr": ((u.value if u else None) or {}).get("state")}
+                                                     **({"late": True} if o.status == "expired" else {}), "utr": ((u.value if u else None) or {}).get("state")}
     if o.provider == "parts" or o.kind == "part":      # pay_parts.py: the parts, what is paid and what is open
         from .pay_parts import main_of, view
         m = main_of(db, o) or o; d["parts"] = view(db, m); d["partOf"] = {"id": m.id, "label": label_of(db, m)} if m.id != o.id else None

@@ -92,7 +92,7 @@ import { mentionAbove } from '../../lib/mentionJump';
 import { forEach, outcome, stillThere, toggle } from '../../lib/multiSelect';
 import { TheirSnapScore } from '../SnapScore';
 import { FarRow, RowPlace, StillRow } from '../FarRow';
-import { useRoomFoot } from '../../lib/rajiSide';
+import { useRoomFoot, useSideFree } from '../../lib/rajiSide';
 import { retry as retrySend, useOutbox } from '../../lib/outbox';
 import { currentUploadMax } from '../../lib/uploads';
 import { sizeLabel } from '../../lib/uploadLoop';
@@ -137,7 +137,7 @@ import * as Clipboard from 'expo-clipboard';
 import { polish, phrasebook } from '../textTools';
 import { useFeature as useFlag } from '../../lib/config';
 import { planLine } from '../../ideas/rules';
-import { mayGoPlain } from '../sealGate';
+import { mayGoPlain, shutBefore } from '../sealGate';
 import { PartEnd } from '../PartEnd';
 import { sealedSupported, sealedReadyFor, startSealed, decideDevice, deviceSnapshot, NewDeviceError, type PendingDevice } from '../sealed/machine';
 import { unverifiedSenderNote, groupDeviceLines, keyStateNote } from '../keyPins';
@@ -430,7 +430,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const trayAcct = useSession(x => x.activeId) ?? ''; useEffect(() => { let live = true; loadHidden(trayAcct).then(h => { if (live) setTrayHidden(h); }); return () => { live = false; }; }, [trayAcct]);
   const secOn = (k: string) => sectionOn(k, { grid: gridOn, picked: trayPick, hidden: trayHidden });
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const night = useNight(); const [sheet, setSheet] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null); const [hist, setHist] = useState<string | null>(null); const infoOn = useConfig(x => (x.cfg.features as any).messageInfo === true && x.cfg.features.readReceipts !== false); const [infoId, setInfoId] = useState<string | null>(null); const infoOf = infoId ? msgs.find(x => x.id === infoId && !x.deleted) : undefined; const histOf = hist ? msgs.find(x => x.id === hist) : undefined;
-  const [compH, setCompH] = useState(0); useEffect(() => { useRoomFoot.setState({ foot: compH }); return () => useRoomFoot.setState({ foot: 0 }); }, [compH]); const { toast, show } = useCToast(compH || undefined); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');   // owner 13 Dec: notices sit above the composer
+  const [compH, setCompH] = useState(0); useEffect(() => { useRoomFoot.setState({ foot: compH }); useSideFree.setState({ free: vsp(18) }); return () => { useRoomFoot.setState({ foot: 0 }); useSideFree.setState({ free: null }); }; }, [compH]);      // RAJI's tab stands above the writing row and inside the bubbles' side strip, never on a time or tick const { toast, show } = useCToast(compH || undefined); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');   // owner 13 Dec: notices sit above the composer
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const billsOn = useSwitch('transactions'), photoCol = useSwitch('photoColours'); const sealedMediaOn = useFlag('e2eeMedia'); const groupCallsOn = useFlag('groupCalls'); const threadsOn = useConfig(x => (x.cfg.features as any).groupThreads === true); /* R164 (OFF) */ const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
   const skySt = useSkyline('hush'); const skyRoom = !!skySt; const leanRoom = [useFeature('lookCompact'), isSimple()].some(Boolean); const roomGlass = skySt?.glass ? skySt : null;   // Skyline: at 360 four round buttons squeezed the name, so search moves into the chat menu
   const callTypes = useDefaults()?.hush?.callTypes; const audioOk = !Array.isArray(callTypes) || callTypes.includes('audio'); const videoOk = !Array.isArray(callTypes) || callTypes.includes('video');
@@ -563,6 +563,8 @@ function ChatRoomScreen({ navigation, route }: any) {
   const once = viewOnceChoice({ sealed, group: !!c.group, on: onceOn });   // hidden: no view-once button in this encrypted chat, and a line says why
   const said = { on: !!e2eeOn, group: !!c.group, server: c.e2ee === true, key: myKey };   // words only; never decides how a message is sent
   const sealMedia = sealedMediaOn && !v3 && !!(e2eeOn && c.e2ee && !c.group);   // photos/videos encrypted on this phone (OFF)
+  // Sealed on: a photo, a file or a voice note is refused. Said BEFORE the camera, the gallery or the recorder opens (it was said only at Send, after the photo was taken and edited), and the rows that can only refuse are not offered.
+  const sealedWhy = $t("app.chat.screens.Chats.sealed_is_on_only_text_is_sealed_for_now", "Sealed is on: only text is sealed for now, so files, photos, voice notes, polls and cards won't send, and messages can't be planned for later."); const filesShut = !!shutBefore(c, 'photo'), mediaShut = !sealMedia && filesShut, laterShut = !!shutBefore(c, 'scheduled'); const shutNow = (shut: boolean) => { if (shut) throw new Error(sealedWhy); };
   const onceNoMedia = onceMediaHidden({ viewOnce: mode === 'viewonce', once, sealedMedia: sealMedia });   // v3 Sealed: view-once is words only
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number; viewOnce?: boolean; effect?: string } = {}) => {
     if (!sealed) { const u = urgentNext; const q = silentOn && silentNext && !u; setUrgentNext(false); setSilentNext(false); return chat.send(id, { text, ...meta, ...(expSec ? { expireAfterSec: expSec } : {}), ...(u ? { urgent: true } : {}), ...(q ? { silent: true } : {}) }); }
@@ -599,7 +601,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     setTxt(''); setReply(null); setFx(null); if (mode !== 'text') { show(mode === 'later' ? $t('app.chat.screens.Chats.scheduled_for_1_hour_from_now', 'Scheduled for 1 hour from now') : $t('app.chat.screens.Chats.sent_as_view_once', 'Sent as view-once')); setMode('text'); }
   };
   /** L1284: answer one message with a selfie from the front camera: a photo reply the app shows round. */
-  const sendSelfie = (to: string) => run(async () => {
+  const sendSelfie = (to: string) => run(async () => { shutNow(filesShut);
     const list = await pickMany('camera', { allow: 'images', max: 1, front: true }); if (!list.length) return;
     await mayGoPlain(c, 'photo');
     if (!(await okToUploadNow(list[0].size ?? 0, 'hush'))) return;
@@ -607,7 +609,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     show(netOn ? $t("app.chat.screens.Chats.selfie_sending", "Selfie sending") : $t("app.chat.screens.Chats.selfie_offline", "Saved offline. It sends when you reconnect"));
   });
   /** Round video message (roundVideo, OFF): the front camera, then straight to the chat. */
-  const sendRound = () => run(async () => {
+  const sendRound = () => run(async () => { shutNow(filesShut);
     const list = await pickMany('camera', { allow: 'videos', max: 1, front: true, maxVideoSec: roundMax }); if (!list.length) return;
     await mayGoPlain(c, 'photo');
     if (!(await okToUploadNow(list[0].size ?? 0, 'hush'))) return;
@@ -618,12 +620,12 @@ function ChatRoomScreen({ navigation, route }: any) {
   const canVoice = !txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web';
   // held: the finger is up by the time an encrypted chat has asked, so it says "hold again"; tapped (simple version): it can start at once
   sealedRef.current = !!sealed; sealMediaRef.current = sealMedia;
-  const record = (tapped = false) => { if (!sealed || sealMedia || voiceOk.current) { voiceTold.current = voiceOk.current; voiceOk.current = false; return voice.start(); } run(async () => { await mayGoPlain(c, 'voice');
+  const record = (tapped = false) => { if (!sealMedia && shutBefore(c, 'voice')) return show(sealedWhy, true); if (!sealed || sealMedia || voiceOk.current) { voiceTold.current = voiceOk.current; voiceOk.current = false; return voice.start(); } run(async () => { await mayGoPlain(c, 'voice');
     if (tapped) { voiceTold.current = true; return voice.start(); }
     voiceOk.current = true; clearTimeout(voiceEnds.current); voiceEnds.current = setTimeout(() => { voiceOk.current = false; }, 60_000); show($t('app.chat.screens.Chats.hold_again_to_record', 'Hold again to record')); }); };
   leaveDo.current = w => { if (w === 'video') return sendMedia('camera', 'videos'); if (!canVoice) return show($t('app.chat.screens.Chats.voice_phone', 'Voice notes can be recorded in the LoopVib app on your phone.')); setHands(true); record(true); };
   const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all', cropFirst = false, to: Msg | null = reply) => {   // to: named by the button that also sets it (a photo chain), because `reply` here is still the old one
-    setAttach(false); run(async () => {
+    setAttach(false); run(async () => { shutNow(mediaShut);
     const words = (await guardWords(txt))?.trim(); if (words === undefined) return;
     if (onceNoMedia) throw new Error($t('app.chat.screens.Chats.once_words_only', 'In this Sealed chat, view-once is for words only, so photos and videos are hidden.'));
     // V7 media: pick up to 10 photos/videos at once; each is its own message (caption on the first), uploads queue in order
@@ -653,7 +655,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     await chat.sendBatch(id, list.map(f => ({ uri: f.uri, name: f.name, mime: f.mime, size: f.size ?? 0 })), { text: words, replyTo: to?.id, expireAfterSec: expSec || undefined, album, noForward: noFwdOn && noFwd });
     setTxt(''); setReply(null); show($t("app.chat.screens.Chats.multi_sent", "{n} files sent").replace('{n}', String(list.length)));
   };
-  const pickFiles = () => { setAttach(false); run(async () => {
+  const pickFiles = () => { setAttach(false); run(async () => { shutNow(filesShut);
     const words = (await guardWords(txt))?.trim(); if (words === undefined) return;
     const r = await (opening(), DocumentPicker).getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: '*/*' }); const list = !r.canceled ? r.assets : []; if (!list.length) return;
     if (list.length > multiCap) throw new Error($t("app.chat.screens.Chats.multi_too_many", "Up to {n} files at once").replace('{n}', String(multiCap)));
@@ -696,7 +698,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         rows={[{ icon: 'gear', label: c.group ? $t('app.chat.night.group_info', 'Group info') : $t('app.chat.night.chat_info', 'Chat info'), note: $t('app.chat.night.everything', 'everything else'), onPress: () => (c.group ? navigation.navigate('GroupInfo', { id }) : showSettings(true)) },
           ...(leanRoom ? [{ icon: 'search' as const, label: $t('app.chat.screens.Chats.search_this_chat', 'Search this chat'), onPress: () => navigation.navigate('ChatSearch', { convId: id }) }] : []),
           { icon: 'pin', label: c.pinned ? $t('app.chat.night.unpin', 'Unpin') : $t('app.chat.night.pin', 'Pin to the top'), onPress: () => { chat.patchConv(c.id, { pinned: !c.pinned }).catch(e => show(e.message, true)); } },
-          ...(c.group || c.self || !c.members[0]?.id ? [] : [{ icon: 'shield' as const, label: $t('app.chat.night.block', 'Block or report'), danger: true, onPress: () => showSettings(true) }])]} /> : null}
+          ...(c.group || c.self || !c.members[0]?.id ? [] : [{ icon: 'shield' as const, label: $t('app.chat.night.block', 'Block or report'), danger: true, onPress: () => navigation.navigate('SpeakUp', { target: { type: 'user', id: c.members[0].id } }) }])]} /> : null}
       <View style={{ flex: 1 }} onLayout={e => { listTop.current = e.nativeEvent.layout.y; }}><Ev motionKey="hush.wallpaper_change" kind="rise" trigger={c.wallpaper ?? c.wallpaperUrl} style={StyleSheet.absoluteFill}>{c.wallpaper || c.wallpaperUrl ? null : <MotionArt slot="admin.chat_wallpapers" motionKey="admin.chat_wallpapers" kind="fade" cover style={StyleSheet.absoluteFill} />}{sky2 ? <SkyWall land={sky2.land} /> : <Wallpaper value={c.wallpaper} url={c.wallpaperUrl} />}{sky2 || c.wallpaper || c.wallpaperUrl ? null : <RoomMoodWall mood={c.roomMood} />}</Ev>
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={32} onScrollBeginDrag={() => { pos.drag = true; }} onContentSizeChange={onSize} onLayout={onView} refreshControl={<RefreshControl refreshing={olderBusy} onRefresh={pull} tintColor={CC.teal} colors={[CC.teal]} />} maintainVisibleContentPosition={HOLDS_ITSELF && !settings ? KEEP_SPOT : undefined} contentContainerStyle={{ paddingTop: S.sm, paddingHorizontal: vsp(18), paddingBottom: S.xl, opacity: placed || !kept || settings ? 1 : 0 }}>
         {more || olderErr ? <Pressable onPress={more ? loadOlder : pull} disabled={olderBusy} accessibilityRole="button" accessibilityState={{ busy: olderBusy }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: S.lg }}><Text style={{ fontWeight: '700', color: CC.teal }}>{olderBusy ? 'Loading older messages…' : olderErr ? $t('app.chat.screens.Chats.couldn_t_load_tap_to_try_again', 'Couldn’t load. Tap to try again') : $t('app.chat.screens.Chats.load_older_messages', 'Load older messages')}</Text></Pressable> : null}
@@ -848,8 +850,8 @@ function ChatRoomScreen({ navigation, route }: any) {
         <Mo motionKey="hush.r72_hush_messages_attach_sheet_rise" trigger={attach}>{attach ? (
           <View>
             {once === 'hidden' ? <Text style={ct.small}>{$t('app.chat.screens.Chats.once_hidden', 'View-once isn’t available in this encrypted chat yet, so its button is hidden.')}</Text> : null}
-            {sealedOn ? <Text style={ct.small}>{$t("app.chat.screens.Chats.sealed_is_on_only_text_is_sealed_for_now", "Sealed is on: only text is sealed for now, so files, photos, voice notes, polls and cards won't send, and messages can't be planned for later.")}</Text> : null}
-            {gridOn ? <TrayGrid tiles={trayTiles({ avail: (k: string) => (k !== 'stickers' || stickersOn) && (k !== 'avatar-stickers' || (avStickersOn && !sealed)) && (k !== 'moji-favs' || mojiFavsOn) && (k !== 'date' || notesOn), admin: (k: string) => sectionShownByAdmin(secCfg, 'AttachSheet', k), hidden: trayHidden, editing: trayEdit })}
+            {sealedOn ? <Text style={ct.small}>{sealedWhy}</Text> : null}
+            {gridOn ? <TrayGrid tiles={trayTiles({ avail: (k: string) => (k !== 'stickers' || stickersOn) && (k !== 'avatar-stickers' || (avStickersOn && !sealed)) && (k !== 'moji-favs' || mojiFavsOn) && (k !== 'date' || notesOn) && (k !== 'later' || !laterShut), admin: (k: string) => sectionShownByAdmin(secCfg, 'AttachSheet', k), hidden: trayHidden, editing: trayEdit })}
               picked={trayPick} hidden={trayHidden} editing={trayEdit} onPick={k => { useSectionsOpen.getState().set('AttachSheet', k, true); setTrayPick(p => (p === k ? null : k)); }}
               onToggle={k => setTrayHidden(h => { const n = toggled(h, k); saveHidden(trayAcct, n); return n; })} onEdit={() => setTrayEdit(e => !e)} /> : null}
             {secOn('send-as') ? <CollapsibleSection hush screen="AttachSheet" id="send-as" index={4} title={$t("app.chat.screens.Chats.send_as", "Send as")}><View style={s.attach}>
@@ -896,23 +898,23 @@ function ChatRoomScreen({ navigation, route }: any) {
             <CChip icon="poll" label={$t("app.chat.screens.Chats.decision_tap", "Decision Tap")} onPress={() => { setAttach(false); if (!txt.trim()) return show($t('app.chat.screens.Chats.type_the_question_first', 'Type the question first'), true); run(async () => { await chat.send(id, { text: txt.trim(), kind: 'poll', poll: { q: txt.trim(), options: ['Yes', 'No'] } }); setTxt(''); }); }} />
             <EngineTray convId={id} onSend={words => { setAttach(false); run(() => sendCard(words)); }} onOpen={(route, p) => { setAttach(false); navigation.navigate(route, p); }} />
             </View></CollapsibleSection> : null}
-            {secOn('later') ? <CollapsibleSection hush screen="AttachSheet" id="later" index={3} title={$t("app.chat.screens.Chats.future_drop", "Future Drop")}><View style={s.attach}>
+            {secOn('later') && !laterShut ? <CollapsibleSection hush screen="AttachSheet" id="later" index={3} title={$t("app.chat.screens.Chats.future_drop", "Future Drop")}><View style={s.attach}>
             {[['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Send Later · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show($t('app.chat.screens.Chats.type_the_message_first', 'Type the message first'), true); run(async () => { const words = await guardWords(txt.trim()); if (words === null) return; await sendText(words, { sendAt: f() }); setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
             </View></CollapsibleSection> : null}
             {secOn('media') ? <CollapsibleSection hush screen="AttachSheet" id="media" index={0} title={$t("app.chat.screens.Chats.photos_gifs_files", "Photos, GIFs & files")}><View style={s.attach}>
             {gifOn && !sealedOn ? <CChip icon="spark" label={$t("app.chat.screens.Chats.gif", "GIF")} onPress={() => { setAttach(false); setGifOpen(true); }} /> : null}
             {gamesOnNow ? <CChip icon="spark" label={$t("app.chat.screens.Chats.games", "Games")} onPress={() => { setAttach(false); navigation.navigate('ChatGamesList', { convId: c.id }); }} /> : null}
             {mediaOn && onceNoMedia ? <Text style={ct.small}>{$t('app.chat.screens.Chats.once_words_only', 'In this Sealed chat, view-once is for words only, so photos and videos are hidden.')}</Text> : null}
-            {mediaOn && !onceNoMedia ? <CChip icon="camera" label={$t("app.chat.screens.Chats.gallery_up_to_10", "Gallery · up to 10")} onPress={() => sendMedia('gallery')} /> : null}
-            {mediaOn && !onceNoMedia && Platform.OS !== 'web' ? <CChip icon="edit" label={$t("app.chat.screens.Chats.photo_crop_first", "Photo · crop first")} onPress={() => sendMedia('gallery', 'images', true)} /> : null}
-            {mediaOn && !onceNoMedia && Platform.OS !== 'web' ? <CChip icon="camera" label={$t("app.chat.screens.Chats.camera_photo", "Camera · photo")} onPress={() => sendMedia('camera', 'images')} /> : null}
-            {mediaOn && !onceNoMedia && Platform.OS !== 'web' ? <CChip icon="video" label={$t("app.chat.screens.Chats.camera_video_60_s", "Camera · video (60 s)")} onPress={() => sendMedia('camera', 'videos')} /> : null}
+            {mediaOn && !onceNoMedia && !mediaShut ? <CChip icon="camera" label={$t("app.chat.screens.Chats.gallery_up_to_10", "Gallery · up to 10")} onPress={() => sendMedia('gallery')} /> : null}
+            {mediaOn && !onceNoMedia && !mediaShut && Platform.OS !== 'web' ? <CChip icon="edit" label={$t("app.chat.screens.Chats.photo_crop_first", "Photo · crop first")} onPress={() => sendMedia('gallery', 'images', true)} /> : null}
+            {mediaOn && !onceNoMedia && !mediaShut && Platform.OS !== 'web' ? <CChip icon="camera" label={$t("app.chat.screens.Chats.camera_photo", "Camera · photo")} onPress={() => sendMedia('camera', 'images')} /> : null}
+            {mediaOn && !onceNoMedia && !mediaShut && Platform.OS !== 'web' ? <CChip icon="video" label={$t("app.chat.screens.Chats.camera_video_60_s", "Camera · video (60 s)")} onPress={() => sendMedia('camera', 'videos')} /> : null}
             {noFwdOn && !sealed ? <CChip icon="lock" active={noFwd} label={$t("app.chat.screens.Chats.no_forward", "Don’t let others forward")} onPress={() => setNoFwd(v => !v)} /> : null}
-            {multiOn && !sealed ? <CChip icon="clip" label={$t("app.chat.screens.Chats.multi_files", "Several files · up to {n}").replace('{n}', String(multiCap))} onPress={pickFiles} /> : null}
-            {multiOn && mediaOn && !sealMedia && !onceNoMedia ? <CChip icon="camera" label={original ? $t("app.chat.screens.Chats.original_on", "Original quality: on") : $t("app.chat.screens.Chats.original_off", "Original quality: off")} active={original} onPress={() => setOriginal(x => !x)} /> : null}
-            <CChip icon="clip" label={`File (up to ${sizeLabel(fileMB * 1048576)})`} onPress={async () => { setAttach(false); const r = await (opening(), DocumentPicker).getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); run(async () => {
+            {multiOn && !sealed && !filesShut ? <CChip icon="clip" label={$t("app.chat.screens.Chats.multi_files", "Several files · up to {n}").replace('{n}', String(multiCap))} onPress={pickFiles} /> : null}
+            {multiOn && mediaOn && !sealMedia && !mediaShut && !onceNoMedia ? <CChip icon="camera" label={original ? $t("app.chat.screens.Chats.original_on", "Original quality: on") : $t("app.chat.screens.Chats.original_off", "Original quality: off")} active={original} onPress={() => setOriginal(x => !x)} /> : null}
+            {mediaShut ? null : <CChip icon="clip" label={`File (up to ${sizeLabel(fileMB * 1048576)})`} onPress={async () => { setAttach(false); const r = await (opening(), DocumentPicker).getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); run(async () => {
               if (sealMedia) { if (!(await okToUploadNow(a.size ?? 0, 'hush'))) return; return sendSealedFile({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0, kind: 'paper' }); }   // sealed on this phone, or refused with a reason; never sent open by itself
-              await chat.send(id, { text: a.name, kind: 'file', replyTo: reply?.id, ...(noFwdOn && noFwd ? { noForward: true } : {}) } as any, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); setReply(null); show(netOn ? $t('app.chat.screens.Chats.uploading_you_can_keep_chattin', 'Uploading — you can keep chatting') : $t('app.chat.screens.Chats.saved_offline_sends_when_you_r', 'Saved offline — sends when you reconnect')); }); }} />
+              await chat.send(id, { text: a.name, kind: 'file', replyTo: reply?.id, ...(noFwdOn && noFwd ? { noForward: true } : {}) } as any, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); setReply(null); show(netOn ? $t('app.chat.screens.Chats.uploading_you_can_keep_chattin', 'Uploading — you can keep chatting') : $t('app.chat.screens.Chats.saved_offline_sends_when_you_r', 'Saved offline — sends when you reconnect')); }); }} />}
             </View></CollapsibleSection> : null}
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }, skySt && { color: skySt.c.inkSoft }]}>{toApp ? '' : chatWords(said)}</Text>
@@ -946,14 +948,14 @@ function ChatRoomScreen({ navigation, route }: any) {
           {txt.length > 3500 ? <Text style={{ position: 'absolute', right: 70, top: -18, fontSize: vfs(11), fontWeight: '700', color: txt.length > 4000 ? CC.coral : CC.inkSoft }} accessibilityLiveRegion="polite">{$t('app.chat.screens.Chats.n_left', '{n} left').replace('{n}', () => String(4000 - txt.length))}</Text> : null}
           {mode !== 'poll' ? <TextInput {...quietKeys} value={toBox(txt)} {...(loopWorn() && Platform.OS === 'web' ? { rows: 1 } : null)} autoFocus={simple && route?.params?.write === true /* straight from New chat: start typing */} onChangeText={v => onType(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} keyboardAppearance={keyboardLook('chat')} placeholder={voice.on ? (simple ? $t("app.chat.screens.Chats.slide_to_delete", "Slide left to delete") : 'Recording… release to send') : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : ownRoom ? (c.group ? $t('app.components.OwnLook.write_group', 'Write to everyone') : $t('app.components.OwnLook.write_to', 'Write to {name}').replace('{name}', c.title.split(' ')[0])) : 'Message'} placeholderTextColor={typing?.ink ?? CC.inkSoft} style={[s.input, { fontSize: vfs(15) * fs }, typing && { color: typing.ink }, loopWorn() && Platform.OS === 'web' && { fieldSizing: 'content', minHeight: 46, height: 'auto' } as any, { outlineStyle: 'none' } as any /* web: the cursor shows focus; no hard box inside the pill */]} multiline={!hp.enterToSend} onContentSizeChange={e => { const h = Math.round(e.nativeEvent.contentSize.height); if (growOn && boxH.current && h !== boxH.current) LayoutAnimation.configureNext(LayoutAnimation.create(DUR.base, 'easeInEaseOut', 'opacity')); boxH.current = h; }} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onKeyPress={deskEnter(() => { if (txt.trim()) send(); })} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel={$t("app.chat.screens.Chats.message", "Message")} /> : <View style={{ flex: 1 }} />}
           {mode !== 'poll' ? <MojiKeyButton f={mf} /> : null}
-          {simple && !txt && mode === 'text' && !editing && mediaOn && !onceNoMedia && Platform.OS !== 'web' ? <Pressable accessibilityRole="button" onPress={() => sendMedia('camera')} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.camera", "Camera")}><ChatIcon name="camera" size={20} color={CC.ink} /></Pressable> : null}
+          {simple && !txt && mode === 'text' && !editing && mediaOn && !onceNoMedia && !mediaShut && Platform.OS !== 'web' ? <Pressable accessibilityRole="button" onPress={() => sendMedia('camera')} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.camera", "Camera")}><ChatIcon name="camera" size={20} color={CC.ink} /></Pressable> : null}
           {!simple && copyOn && !txt ? <Pressable accessibilityRole="button" onPress={() => Clipboard.getStringAsync().then(t => t && setTxt(t.slice(0, 4000)))} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.paste", "Paste")}><ChatIcon name="clip" size={18} color={CC.ink} /></Pressable> : null}
           {!simple && polishOn && txt.trim().length > 3 ? <Pressable accessibilityRole="button" onPress={() => { const p = polish(txt); if (!p.changes) show($t('app.chat.screens.Chats.looks_good_already', 'Looks good already')); else { setTxt(p.text); show(`Polished · ${p.changes} fix${p.changes > 1 ? 'es' : ''}`); } }} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.quick_polish", "Quick Polish")}><ChatIcon name="spark" size={18} color={CC.teal} /></Pressable> : null}
           <Pressable {...hover('send', moodRoom)} onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : simple && canVoice ? () => { setHands(true); record(true); } : () => show($t('app.chat.screens.Chats.hold_to_record_a_voice_note', 'Hold to record a voice note'))} onLongPress={canVoice ? () => { held.current = true; setHands(false); record(); } : undefined} onPressOut={() => { micAt.current = null; if (held.current) { held.current = false; voice.stop(true); } }}
             pressRetentionOffset={simple ? { left: 400, right: 40, top: 120, bottom: 60 } : undefined} onTouchStart={simple ? e => { micAt.current = e.nativeEvent.pageX; } : undefined}
             onTouchMove={simple ? e => { if (voice.on && !hands && micAt.current !== null && cancels(micAt.current, e.nativeEvent.pageX)) { micAt.current = null; voice.stop(false); show($t("app.chat.screens.Chats.voice_dropped", "Voice note deleted")); } } : undefined} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><Mo motionKey="hush.r72_hush_messages_send_button_morph" trigger={!!txt.trim()}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></Mo></LinearGradient></Pressable>
         </Ev>}
-        {ownRoom && !toApp && !voice.on && !txt && !attach && mode === 'text' && !editing ? <TalkWays photo={mediaOn && !onceNoMedia ? () => sendMedia('gallery') : undefined} voice={canVoice ? () => { setHands(true); record(true); } : undefined}
+        {ownRoom && !toApp && !voice.on && !txt && !attach && mode === 'text' && !editing ? <TalkWays photo={mediaOn && !onceNoMedia && !mediaShut ? () => sendMedia('gallery') : undefined} voice={canVoice ? () => { setHands(true); record(true); } : undefined}
           place={cards.placeDrop ? sendPlace : undefined} money={upiOn && !sealed && !c.group && c.members.length === 1 ? () => setUpiAsk(true) : undefined} /> : null}
       </View>
       {mode !== 'poll' ? <MojiKeyboard f={mf} hush /> : null}

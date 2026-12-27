@@ -15,6 +15,9 @@ import { SkeletonCard } from '../lib/motion';
 import { MyShortId } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
+import { askSetup, useSetupLeft } from '../lib/setupLeft';
+import { shownNext } from '../lib/setupRule';
+import { useFocusEffect } from '@react-navigation/native';
 
 type Quiz = { id: string; q: string; options: { id: string; label: string }[] };
 type Ob = { steps: string[]; step: string | null; done: boolean; interests: string[]; catalog: string[]; quiz?: Quiz[]; presets?: { id: string; label: string; blurb: string }[]; preset?: string | null };
@@ -27,13 +30,11 @@ const abs = (u?: string | null) => (u ? (u.startsWith('/') ? useSession.getState
 
 /** Shown on your profile until onboarding is done (or skipped). Renders nothing when it isn't needed. */
 export function GetStartedCard({ navigation }: any) {
-  const on = useFeature('onboardingV2'); const [need, setNeed] = useState(false); const [pct, setPct] = useState<number | null>(null);
-  useEffect(() => { if (on && online()) call<Ob>('GET', '/onboarding').then(r => {
-    setNeed(!r.done);
-    // CAT10K M054.A10: how far along you are (steps the server runs; the current step counts as not done yet)
-    const i = (r.steps ?? []).indexOf(r.step ?? ""); setPct(r.steps?.length && i >= 0 ? Math.round((100 * i) / r.steps.length) : null);
-  }).catch(() => setNeed(false)); }, [on]);
-  if (!need) return null;
+  const on = useFeature('onboardingV2'), id = useSession(x => x.activeId), left = useSetupLeft(x => x.left), mine = on && left?.id === id ? left : null, need = mine?.need === true, pct = mine?.pct ?? null;
+  const [shown, setShown] = useState(need); const now = useRef(need); now.current = need;
+  useFocusEffect(React.useCallback(() => { setShown(o => shownNext(o, now.current, true)); void askSetup(); }, [on, id]));
+  useEffect(() => { setShown(o => shownNext(o, need, false)); }, [need]);
+  if (!shown || !need) return null;
   return (
     <Card style={{ marginTop: S.md }} onPress={() => navigation.navigate('GetStarted')}>
       <Row icon="spark" title={$t("app.screens.GetStarted.finish_setting_up", "Finish setting up")} sub={$t("app.screens.GetStarted.pick_what_you_re_into_and_follow_a_few_p", "Pick what you're into and follow a few people, so your Stream has something for you")} />

@@ -30,6 +30,9 @@ FILES["head.js"] = _one("H3", "const HEAD=" + open(os.path.join(_A, "..", "eye",
 FILES |= {f"fest/{i}.webp": b for i, b in PICS.items()}
 MARK = hashlib.sha256(b"".join(n.encode() + hashlib.sha256(b).digest() for n, b in sorted((FILES | BODIES).items()))).hexdigest()[:12]
 PAGE = _read("page.html").decode()
+import logging as _logging
+if not [o for o in CORS_ORIGINS if o != "*"]:      # 27 Dec: a copy with CORS_ORIGINS unset or "*" draws every engine black, because the frame takes the app's messages from no origin
+    _logging.getLogger("vibeloop.live").warning("CORS_ORIGINS names no origin: every live engine stays black on the web until it does (the phone app is not affected)")
 def _url(name: str) -> str: return f"live-engine/{MARK}/{name}"      # beside the page itself, so it also works where the API stands under /api
 RULES = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' data: blob:; media-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors "
          + ("*" if "*" in CORS_ORIGINS else " ".join(CORS_ORIGINS) or "'none'"))

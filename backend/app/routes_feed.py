@@ -1,7 +1,7 @@
 """v4 paged feed + comments (paged list, delete, like). /bootstrap stays as is."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import select, func, case, delete, update
+from sqlalchemy import select, func, case, delete, update, or_
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import plain_json
@@ -108,6 +108,7 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(M.Post.at.desc(), M.Post.id)
     elif mode == "trending":
         q = q.where(M.Post.at > M.now_ms() - 7 * 86_400_000).order_by((M.Post.shares * 20 + M.Post.views).desc(), M.Post.at.desc(), M.Post.id)
+        if tag: q = q.where(tagged(tag))      # Explore: a tapped tag shows only posts with it (before, the tag was read and dropped)
     elif mode == "foryou":
         # For You: engagement with time decay (Hacker-News style) + a boost for people you follow / are friends with.
         from .v2common import followed_by, friends_of
@@ -138,6 +139,13 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     from .adult_posts import hidden_for; hide = hidden_for(db, u, [p.id for p in out])   # R193 18+ block (empty while OFF)
     out = [p for p in out if p.id not in hide]
     return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": off if more else None}
+
+
+def tagged(tag: str):
+    """Posts that carry #tag or have it as their interest, as the Explore grid counts them."""
+    from sqlalchemy import String
+    k = tag.strip().lstrip("#").lower()
+    return or_(func.lower(M.Post.interest) == k, func.lower(func.cast(M.Post.tags, String)).contains(f'"#{k}"', autoescape=True))
 
 
 def _page(db: Session, u: M.User, q, mode: str, cursor: int, topics: set, circles, hid) -> tuple[list, int, bool]:

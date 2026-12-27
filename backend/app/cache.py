@@ -7,6 +7,7 @@ Values must be JSON-serialisable. Every hit returns a fresh copy, so callers may
 import json, logging, threading, time
 from .config import REDIS_URL
 from .reqcache import drop, forget_resolved, memo
+from .server_bridge import bridge
 
 log = logging.getLogger("vibeloop")
 PREFIX = "vl:c:"
@@ -105,6 +106,10 @@ class Cache:
 
     def incr(self, key: str) -> int | None:
         """A shared counter with no expiry (Redis INCR; in memory without Redis). None on a cache error."""
+        if key == "cfg:gen": bridge.send("inc", key)      # the settings' own. Not "cfg:wgen": it is raised at every save, and what hangs on it is kept for 5 seconds
+        return self.incr_here(key)
+
+    def incr_here(self, key: str) -> int | None:
         forget_resolved(); drop(("cache", key))
         try:
             if self.url: return int(self._redis().incr(PREFIX + key))
@@ -113,6 +118,14 @@ class Cache:
         except Exception as e: self.errors += 1; log.warning("cache incr failed (%s)", type(e).__name__); return None
 
     def delete(self, *keys: str):
+        if self is cache: bridge.send("del", keys)      # servers with a Redis of their own keep a copy too
+        self.drop_here(keys)
+
+    def forget_settings(self):
+        """We may have missed that a setting changed."""
+        self.drop_here(["cfg:meta"]); self.incr_here("cfg:gen")
+
+    def drop_here(self, keys):
         forget_resolved()
         for k in keys: drop(("cache", k))
         with self.lock:

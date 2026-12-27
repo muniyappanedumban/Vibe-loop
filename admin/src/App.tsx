@@ -1079,7 +1079,7 @@ function MaintenanceCard() {
       {row('maintenance', 'Maintenance mode', 'People see the message below and cannot use the app. Staff can still sign in.')}
       {row('readOnly', 'Read-only mode', 'People can browse and sign in. Posting, messaging and payments wait.')}
       <label className="lbl">Message people see during maintenance</label>
-      <div className="row"><input className="wide" maxLength={200} value={text} placeholder="We're tuning things up. Back soon." onChange={e => setMsg(e.target.value)} />
+      <div className="row"><input aria-label="We're tuning things up. Back soon." className="wide" maxLength={200} value={text} placeholder="We're tuning things up. Back soon." onChange={e => setMsg(e.target.value)} />
         <button className="btn sm" disabled={busy || msg === null || msg.trim() === (acc.maintenanceMessage ?? '')} onClick={() => save({ maintenanceMessage: text.trim() }, 'Saved successfully.')}>Save message</button></div>
       <p className="note">Turning either on asks you to confirm. Every change is written to Change history.</p>
     </>; }}</Gate></Card>;
@@ -1187,7 +1187,7 @@ function Abuse() {
   return <>
     <p className="note">Rules and limits live in <a className="link" href="#/userapp">User App Settings → Global → spam.*</a>: new-account chat limit, bulk same-text detection, auto-restrict.</p>
     <div className="grid g2">
-      <Card title="Spam flags" extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
+      <Card title="Spam flags" extra={<div className="row"><Fresh r={r} /><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {first(r.data.flags, f => f.status === 'open' && String(f.id)).map(f => <div key={f.id} className="mitem"><Score v={f.user.score} />
             <div className="grow"><b><Who id={f.user.id}>{f.user.handle}</Who></b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>{f.status === 'open' ? <WorkLine q="spam" id={String(f.id)} at={f.at} label={`the flag of ${f.user.handle}`} /> : null}
@@ -1212,7 +1212,7 @@ function Appeals() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (a: AppealRow, decision: 'uphold' | 'reverse') => run(() => api(`/admin/appeals/${a.id}/decide`, { method: 'POST', body: { decision, note: notes[a.id] ?? '' } }), `Appeal ${decision === 'reverse' ? 'reversed' : 'upheld'}`, r.reload);
   const what: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Blocked file', restrict: 'Spam restriction', item: 'Removed content' };
-  return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
+  return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><Fresh r={r} /><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
     <p className="note">Members appeal from the app (Account standing). Reversing lifts the suspension or restriction, restores the post, or clears the file. The member is notified either way.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
       {first(r.data, a => a.status === 'open' && a.id).map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
@@ -1220,7 +1220,7 @@ function Appeals() {
           {a.status === 'open' ? <WorkLine q="appeals" id={a.id} at={a.at} label={`the appeal of ${a.user.handle}`} /> : null}<p style={{ margin: '6px 0' }}>“{a.reason}”</p>
           {a.content?.text ? <small className="muted">{a.kind === 'post' ? 'Post: ' : ''}{a.content.text.slice(0, 200) || '(no text)'}</small> : null}
           {a.content?.mediaId ? <small className="muted">File {a.content.mediaId} · {codeWord(a.content.kind)} · {a.content.note}</small> : null}
-          {a.status === 'open' ? <input style={{ marginTop: 8, width: '100%' }} placeholder="Note to the member (optional)" value={notes[a.id] ?? ''} onChange={e => setNotes({ ...notes, [a.id]: e.target.value })} /> : <small>Decision: <St v={a.status} /> {a.note}</small>}
+          {a.status === 'open' ? <input aria-label="Note to the member (optional)" style={{ marginTop: 8, width: '100%' }} placeholder="Note to the member (optional)" value={notes[a.id] ?? ''} onChange={e => setNotes({ ...notes, [a.id]: e.target.value })} /> : <small>Decision: <St v={a.status} /> {a.note}</small>}
         </div>
         {a.status === 'open' && <div className="row"><button className="btn sm ghost" disabled={busy} onClick={() => decide(a, 'uphold')}>Keep decision</button><button className="btn sm prism" disabled={busy} onClick={() => decide(a, 'reverse')}>Reverse</button></div>}
       </div>)}
@@ -1260,7 +1260,7 @@ function ScanQueue() {
   return <>
     <p className="note">When <a className="link" href="#/userapp">“Hold new uploads until scanned or reviewed”</a> is on, new uploads are held until the <a className="link" href="#/plugs">Scanner plug</a> clears them or a moderator does here. Files on the hash blocklist are always refused, and an incident is opened.</p>
     <div className="grid g2-1">
-      <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
+      <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><Fresh r={r} /><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {first(r.data, m => m.status === 'pending' && m.id).map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
@@ -1271,7 +1271,7 @@ function ScanQueue() {
         </div>}
       </Card>
       <Card title={`Hash blocklist${hl.data ? ` · ${hl.data.length}` : ''}`}>
-        <div className="row"><input placeholder="SHA-256 (64 hex)" value={hash} onChange={e => setHash(e.target.value.trim())} className="mono" /><input placeholder="Label" value={label} onChange={e => setLabel(e.target.value)} />
+        <div className="row"><input aria-label="SHA-256 (64 hex)" placeholder="SHA-256 (64 hex)" value={hash} onChange={e => setHash(e.target.value.trim())} className="mono" /><input aria-label="Label" placeholder="Label" value={label} onChange={e => setLabel(e.target.value)} />
           <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) tell(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
         <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={async () => { const why = (await ask('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in Change history)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
       </Card>
@@ -1350,13 +1350,13 @@ function Incidents() {
   return <>
     <p className="note">Playbooks: <code>docs/RUNBOOK.md</code>. Auto-opened for blocklisted uploads, scanner child-safety flags and mass-messaging waves.</p>
     <div className="grid g2-1">
-      <Card title={r.data ? `${r.data.length} ${status} incidents` : 'Incidents'} extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['active', 'open', 'investigating', 'resolved', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
+      <Card title={r.data ? `${r.data.length} ${status} incidents` : 'Incidents'} extra={<div className="row"><Fresh r={r} /><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>{['active', 'open', 'investigating', 'resolved', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {first(r.data, i => i.status !== 'resolved' && i.id).map(i => <div key={i.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <div className="grow"><div className="row"><Pill tone={tone[i.severity] ?? 'gray'}>{i.severity}</Pill><b>{i.title}</b><St v={i.status} /></div>
               <small className="muted">{codeWord(i.kind)} · opened {ago(i.at)}{i.userId ? ` · user ${i.userId}` : ''}</small>{i.detail && <small style={{ whiteSpace: 'pre-wrap' }}>{i.detail}</small>}{i.status !== 'resolved' ? <WorkLine q="incidents" id={i.id} at={i.at} label={i.title} /> : null}
               <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 16 }}>{i.timeline.map((t, k) => <li key={k}><span className="muted">{when(t.at)} · {t.by}:</span> {t.note}</li>)}</ul>
-              {i.status !== 'resolved' && <div className="row mt"><input placeholder="Timeline note" value={notes[i.id] ?? ''} onChange={e => setNotes({ ...notes, [i.id]: e.target.value })} style={{ flex: 1 }} />
+              {i.status !== 'resolved' && <div className="row mt"><input aria-label="Timeline note" placeholder="Timeline note" value={notes[i.id] ?? ''} onChange={e => setNotes({ ...notes, [i.id]: e.target.value })} style={{ flex: 1 }} />
                 <button className="btn sm ghost" disabled={busy || !(notes[i.id] ?? '').trim()} onClick={() => upd(i, {})}>Add note</button>
                 {i.status === 'open' && <button className="btn sm ghost" disabled={busy} onClick={() => upd(i, { status: 'investigating' })}>Investigating</button>}
                 <button className="btn sm prism" disabled={busy} onClick={() => upd(i, { status: 'resolved' })}>Resolve</button></div>}
@@ -1366,7 +1366,7 @@ function Incidents() {
         </div>}
       </Card>
       <Card title="Open an incident">
-        <label className="lbl">Title</label><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="What's happening" />
+        <label className="lbl">Title</label><input aria-label="What's happening" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="What's happening" />
         <label className="lbl">Severity</label><select value={f.severity} onChange={e => setF({ ...f, severity: e.target.value })}>{['low', 'medium', 'high', 'critical'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
         <label className="lbl">Details</label><textarea rows={4} value={f.detail} onChange={e => setF({ ...f, detail: e.target.value })} />
         <button className="btn prism mt" disabled={busy || f.title.trim().length < 3} onClick={() => run(() => api('/admin/incidents', { method: 'POST', body: f }), 'Incident opened', () => { setF({ title: '', severity: 'medium', detail: '' }); r.reload(); })}>Open incident</button>
@@ -1415,8 +1415,8 @@ function Announcements() {
   const pick = (id: string, on: boolean) => run(() => api(`/admin/announcements/${encodeURIComponent(id)}/whats-new`, { method: 'PUT', body: { on } }), on ? "Listed on What's new" : "Taken off What's new", () => wn.reload());
   return <div className="grid g1-2">
     <Card title="Compose">
-      <label className="lbl">Title</label><input value={t} onChange={e => setT(e.target.value)} placeholder="e.g. Scheduled maintenance Friday" />
-      <label className="lbl">Message</label><textarea rows={5} value={b} onChange={e => setB(e.target.value)} placeholder="What should people know?" />
+      <label className="lbl">Title</label><input aria-label="e.g. Scheduled maintenance Friday" value={t} onChange={e => setT(e.target.value)} placeholder="e.g. Scheduled maintenance Friday" />
+      <label className="lbl">Message</label><textarea aria-label="What should people know?" rows={5} value={b} onChange={e => setB(e.target.value)} placeholder="What should people know?" />
       <label className="lbl">Audience</label><Tabs v={aud} set={setAud} opts={[['all', 'Everyone'], ['creators', 'Creators'], ['fans', 'Fans'], ['staff', 'Staff']]} />
       <label className="row mt" style={{ gap: 8 }}><input type="checkbox" checked={listNew} onChange={e => setListNew(e.target.checked)} />Also list it on What's new in the app</label>
       <button className="btn prism mt" disabled={busy || !t.trim() || !b.trim()} onClick={() => run(() => api<{ id?: string }>('/admin/announcements', { method: 'POST', body: { title: t.trim(), body: b.trim(), audience: aud } }), 'Broadcast sent', (x) => { setT(''); setB(''); r.reload(); if (listNew && x?.id) pick(x.id, true); })}><Icon name="announcements" size={16} />Broadcast</button>
@@ -1495,7 +1495,7 @@ function SModeration({ v, set }: Sec<'moderation'>) {
     <table><thead><tr><th>Code</th><th>Label</th><th /></tr></thead><tbody>
       {v.reasons.map((r, i) => <tr key={r.code}><td><code>{r.code}</code></td><td><input className="wide" value={r.label} onChange={e => set({ reasons: v.reasons.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} /></td>
         <td className="r"><button className="btn sm danger" onClick={() => set({ reasons: v.reasons.filter((_, j) => j !== i) })}>Remove</button></td></tr>)}
-      <tr><td><input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="R-NEW" /></td><td><input className="wide" value={label} onChange={e => setLabel(e.target.value)} placeholder="Description" /></td>
+      <tr><td><input aria-label="R-NEW" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="R-NEW" /></td><td><input aria-label="Description" className="wide" value={label} onChange={e => setLabel(e.target.value)} placeholder="Description" /></td>
         <td className="r"><button className="btn sm ghost" disabled={!code.trim() || !label.trim() || v.reasons.some(r => r.code === code.trim())} onClick={() => { set({ reasons: [...v.reasons, { code: code.trim(), label: label.trim() }] }); setCode(''); setLabel(''); }}>Add code</button></td></tr>
     </tbody></table>
   </>;
@@ -1578,7 +1578,7 @@ function SAdmins({ v, set }: Sec<'admins'>) {
         <td className="muted">{st.last ? when(st.last) : 'Invited'}</td>
         <td className="r">{st.id !== 's1' && <button className="btn sm danger" onClick={() => set({ staff: v.staff.filter((_, j) => j !== i) })}>Remove</button>}</td></tr>; })}
     </tbody></table>
-    <div className="row mt"><input value={email} onChange={e => setEmail(e.target.value)} placeholder="new.staff@vibeloop" /><button className="btn sm ghost" disabled={!/^\S+@\S+$/.test(email)} onClick={() => { set({ staff: [...v.staff, { id: 's' + Date.now(), email, name: email.split('@')[0], role: 'Read-only', mfa: true, last: '' }] }); setEmail(''); }}>Invite as Read-only</button></div>
+    <div className="row mt"><input aria-label="new.staff@vibeloop" value={email} onChange={e => setEmail(e.target.value)} placeholder="new.staff@vibeloop" /><button className="btn sm ghost" disabled={!/^\S+@\S+$/.test(email)} onClick={() => { set({ staff: [...v.staff, { id: 's' + Date.now(), email, name: email.split('@')[0], role: 'Read-only', mfa: true, last: '' }] }); setEmail(''); }}>Invite as Read-only</button></div>
     <p className="note">Invites are recorded only — email delivery needs the backend. The primary super admin cannot be demoted.</p>
   </>;
 }
@@ -1720,7 +1720,7 @@ function GlobalSearch() {
   if (d) groups.splice(1, 0, ...extra, ...mextra, ...cextra);
   const total = groups.reduce((a, g) => a + g[2].length, 0);
   return <>
-    <Card><form className="bigsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(q); }}><Icon name="search" size={20} /><input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search users, content, pages, tickets, reviews, promos, plans, config, emoji…" /><button className="btn sm prism">Search</button></form>
+    <Card><form className="bigsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(q); }}><Icon name="search" size={20} /><input aria-label="Search users, content, pages, tickets, reviews, promos, plans, config, emoji…" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search users, content, pages, tickets, reviews, promos, plans, config, emoji…" /><button className="btn sm prism">Search</button></form>
       <p className="note">{!t ? 'Users (name, email, @handle), posts, Loops, stores, products, promos, uploads and audit entries are searched on the server; settings, screens, switches, zones, creator tiers, words in other languages, local groups, Backstage Pass plans, Stash products, Boosts, Plugs, CMS pages, reviews, Speak Up tickets and the masked OTP log come from their admin APIs; features and VibeMoji from the bundled catalog.' : r.loading ? 'Searching…' : `${total} result${total === 1 ? '' : 's'} for “${rq.trim()}” across ${groups.filter(g => g[2].length).length} groups.`}</p></Card>
     {!t && (mine.recent.length || mine.saved.length) ? <Card title="Your searches" extra={<button className="btn sm ghost" onClick={() => { clearSearches(localStorage); setMine(searches(localStorage)); }}>Clear</button>}><div className="row wrap">{[...mine.saved.map(x => ['Saved', x]), ...mine.recent.map(x => ['Recent', x])].map(([k, x]) => <a key={k + x} className="pill" href={'#/search?q=' + encodeURIComponent(x)} title={k}>{k === 'Saved' ? <Icon name="star" size={12} filled /> : null}{x}</a>)}</div><p className="note">Kept only in this browser: the words, never the results.</p></Card> : null}
     {t ? <button className="btn sm ghost" onClick={() => { saveSearch(localStorage, rq); setMine(searches(localStorage)); }}><Icon name="star" size={14} /> Save this search</button> : null}
@@ -2082,7 +2082,7 @@ function LanguagesPage() {
           {shown.map(k => <tr key={k} className={sd[k] ? '' : 'missing'}><td className="mono small">{k}</td><td className="muted">{enNav[k] ?? enFor(k)}</td>
             <td><input className="wide" aria-label={k} value={sd[k] ?? ''} placeholder="(English)" onChange={ev => setSd(s => { const n = { ...s }; if (ev.target.value) n[k] = ev.target.value; else delete n[k]; return n; })} /></td></tr>)}
         </tbody></table>
-        <form className="row mt" onSubmit={ev => { ev.preventDefault(); const k = nk.trim(); if (k) setSd(s => ({ ...s, [k]: s[k] ?? '…' })); setNk(''); }}><input className="mono" placeholder="section.NewKey" value={nk} onChange={ev => setNk(ev.target.value)} /><button className="btn sm ghost" disabled={!nk.trim()}>Add key</button></form>
+        <form className="row mt" onSubmit={ev => { ev.preventDefault(); const k = nk.trim(); if (k) setSd(s => ({ ...s, [k]: s[k] ?? '…' })); setNk(''); }}><input aria-label="section.NewKey" className="mono" placeholder="section.NewKey" value={nk} onChange={ev => setNk(ev.target.value)} /><button className="btn sm ghost" disabled={!nk.trim()}>Add key</button></form>
         {err && <div className="errbox" role="alert">Server rejected the save: {err}</div>}
         {sDirty ? <Changes was={JSON.parse(savedStr)} now={sd} /> : null}
         <div className={'savebar' + (sDirty ? ' dirty' : '')}><span>{sDirty ? `Unsaved strings for ${code}.` : 'Saving applies at once and is written to Change history.'}</span>
@@ -2910,7 +2910,7 @@ function ReconPage() {
     <div className="grid g2">
       <Card title="Check our own records"><p className="note">Checks every order: stale unpaid, fees, missing subscriptions, over-refunds, status mismatches. Money totals count real (not test) orders only.</p>
         <button className="btn prism" disabled={busy} onClick={ledger}>Run the check</button></Card>
-      <Card title="Compare the provider's settlement file"><div className="row"><select value={provider} onChange={e => setProvider(e.target.value as any)}><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option><option value="phonepe">PhonePe</option><option value="paytm">Paytm</option><option value="payu">PayU</option></select></div>
+      <Card title="Compare the provider's settlement file"><div className="row"><select aria-label="Provider" value={provider} onChange={e => setProvider(e.target.value as any)}><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option><option value="phonepe">PhonePe</option><option value="paytm">Paytm</option><option value="payu">PayU</option></select></div>
         <textarea className="wide" rows={5} placeholder={'One row per order: orderId, amount in ₹\nord_abc123, 499\nord_def456, 99.50'} value={csv} onChange={e => setCsv(e.target.value)} />
         <button className="btn prism" disabled={busy || !csv.trim()} onClick={settle}>Compare with our records</button></Card>
     </div>
@@ -2940,7 +2940,7 @@ function AnalyticsPage() {
       <Card title="Daily active accounts" extra={<Fresh r={act} />}><div className="vbars" style={{ gap: a.series.length > 14 ? 3 : 10 }}>{a.series.map((x, i) => <div key={x.day} title={`${x.day}: ${x.dau} active`} style={{ minWidth: 0 }}><span className="num">{x.dau || ''}</span><i style={{ height: Math.max(2, (x.dau / max) * 140) }} /><small>{i % every === 0 || i === a.series.length - 1 ? x.day.slice(5) : ''}</small></div>)}</div><p className="note">{a.note}</p></Card>
     </>; }}</Gate>
     <div className="grid g2">
-      <Gate rs={[ret]}>{() => <Card title="Retention cohorts" extra={<div className="row"><Fresh r={ret} /><select value={unit} onChange={e => setUnit(e.target.value as any)}><option value="week">Weekly</option><option value="day">Daily</option></select></div>}>
+      <Gate rs={[ret]}>{() => <Card title="Retention cohorts" extra={<div className="row"><Fresh r={ret} /><select aria-label="Unit" value={unit} onChange={e => setUnit(e.target.value as any)}><option value="week">Weekly</option><option value="day">Daily</option></select></div>}>
         <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Cohort</th><th className="num">Size</th>{ret.data!.cohorts[0]?.periods.map((_, i) => <th key={i} className="num">{unit === 'week' ? 'W' : 'D'}{i}</th>)}</tr></thead><tbody>
           {ret.data!.cohorts.map(c => <tr key={c.cohort}><td className="mono">{c.cohort}</td><td className="num">{c.size}</td>{Array.from({ length: ret.data!.cohorts[0]?.periods.length ?? 0 }, (_, i) => c.periods[i]).map((v, i) => <td key={i} className="num" style={{ background: heat(v ?? null), color: v != null && v > 55 ? '#fff' : undefined }}>{v == null ? '' : `${v}%`}</td>)}</tr>)}
         </tbody></table></div></Card>}</Gate>
@@ -2985,7 +2985,7 @@ function StickersPage() {
         <td className="num"><button className="btn sm ghost" onClick={() => showResp(s.id)}>{n0(s.responses)}</button></td>
         <td className="num">{s.reports ? <Pill tone={s.reports >= 3 ? 'bad' : 'amber'}>{s.reports}</Pill> : '0'}</td>
         <td><St v={s.status} />{s.moderatedBy && <><br /><small className="muted">{s.moderatedBy}{s.note ? ` — ${s.note}` : ''}</small></>}</td>
-        <td className="r"><div className="row end"><input placeholder="Note (optional)" value={notes[s.id] ?? ''} onChange={e => setNotes({ ...notes, [s.id]: e.target.value })} />
+        <td className="r"><div className="row end"><input aria-label="Note (optional)" placeholder="Note (optional)" value={notes[s.id] ?? ''} onChange={e => setNotes({ ...notes, [s.id]: e.target.value })} />
           {s.status === 'active' && <><button className="btn sm ghost" disabled={busy} onClick={() => act(s.id, 'hide')}>Hide</button><button className="btn sm danger" disabled={busy} onClick={() => act(s.id, 'remove')}>Remove</button></>}
           {s.status !== 'active' && <button className="btn sm prism" disabled={busy} onClick={() => act(s.id, 'restore')}>Restore</button>}</div></td></tr>
         {open === s.id && <tr><td colSpan={7}>{resp == null ? <span className="muted">Loading answers…</span> : resp.length ? <div>{resp.map((x, i) => <div key={i} className="frow"><b>{x.handle}</b><span className="grow">{respText(x.value)}</span><small className="muted">{when(x.at)}</small></div>)}</div> : <span className="muted">No answers.</span>}</td></tr>}
@@ -3003,14 +3003,14 @@ function CopyrightPage() {
   const { run, busy } = useAct(); const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (id: string, action: 'takedown' | 'reject' | 'restore') => run(() => api(`/admin/copyright/${id}/decide`, { method: 'POST', body: { action, note: notes[id] ?? '' } }),
     { takedown: 'Post taken down — author notified', reject: 'Notice rejected', restore: 'Post restored — author notified' }[action], r.reload);
-  return <Gate rs={[r]}>{() => <Card title={`${r.data!.length} notices`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'taken_down', 'countered', 'rejected', 'restored', ''].map(x => <option key={x} value={x}>{x ? x.replace('_', ' ') : 'All'}</option>)}</select><Fresh r={r} /></div>}>
+  return <Gate rs={[r]}>{() => <Card title={`${r.data!.length} notices`} extra={<div className="row"><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>{['open', 'taken_down', 'countered', 'rejected', 'restored', ''].map(x => <option key={x} value={x}>{x ? x.replace('_', ' ') : 'All'}</option>)}</select><Fresh r={r} /></div>}>
     {r.data!.length ? first(r.data!, n => ['open', 'countered'].includes(n.status) && n.id).map(n => <div key={n.id} className="frow" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6, borderBottom: '1px solid var(--line)', paddingBottom: 12, marginBottom: 12 }}>
       <div className="row" style={{ flexWrap: 'wrap' }}><St v={n.status} /><code>{n.id}</code><span>post <code>{n.postId}</code></span><span className="muted">{when(n.at)}</span>{n.authorStrikes ? <Pill tone={n.authorStrikes >= 3 ? 'bad' : 'amber'}>{n.authorStrikes} strike{n.authorStrikes > 1 ? 's' : ''}</Pill> : null}</div>{['open', 'countered'].includes(n.status) ? <WorkLine q="copyright" id={n.id} at={n.status === 'countered' ? n.counteredAt ?? n.at : n.at} label={`the notice ${n.id}`} /> : null}
       <div><b>{n.claimantName}</b> <span className="muted">{n.claimantEmail} · signed “{n.signature}”</span></div>
       <div><small className="muted">Original work</small><br />{n.work}</div>
       {n.counterStatement && <div><small className="muted">Counter-notice ({n.counteredAt ? when(n.counteredAt) : ''}) · signed “{n.counterSignature}”</small><br />{n.counterStatement}</div>}
       {n.decidedBy && <div className="muted">Decided by {n.decidedBy}{n.decisionNote ? ` — ${n.decisionNote}` : ''}</div>}
-      {['open', 'countered', 'taken_down'].includes(n.status) && <div className="row" style={{ flexWrap: 'wrap' }}><input className="grow" placeholder="Decision note (sent to the author on restore)" value={notes[n.id] ?? ''} onChange={e => setNotes({ ...notes, [n.id]: e.target.value })} />
+      {['open', 'countered', 'taken_down'].includes(n.status) && <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Decision note (sent to the author on restore)" className="grow" placeholder="Decision note (sent to the author on restore)" value={notes[n.id] ?? ''} onChange={e => setNotes({ ...notes, [n.id]: e.target.value })} />
         {n.status === 'open' && <><button className="btn sm danger" disabled={busy} onClick={() => decide(n.id, 'takedown')}>Take down</button><button className="btn sm ghost" disabled={busy} onClick={() => decide(n.id, 'reject')}>Reject</button></>}
         {n.status !== 'open' && <button className="btn sm prism" disabled={busy} onClick={() => decide(n.id, 'restore')}>Restore post</button>}</div>}
     </div>) : <p className="empty">No notices in this state.</p>}
@@ -3030,7 +3030,7 @@ function RenderPage() {
         <Kpi label="Queued" value={c('queued')} sub={`${c('running')} running`} /><Kpi label="Rendered" value={c('done')} tone="good" />
         <Kpi label="Failed" value={c('failed')} tone={d.counts.failed ? 'bad' : ''} sub="after 3 attempts" /><Kpi label="Skipped" value={c('skipped')} sub="no video tool, or switched off" />
       </div>
-      <Card title="Jobs" extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'queued', 'running', 'done', 'failed', 'skipped', 'dropped'].map(x => <option key={x} value={x}>{x ? codeWord(x) : 'All'}</option>)}</select><Fresh r={r} /></div>}>
+      <Card title="Jobs" extra={<div className="row"><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>{['', 'queued', 'running', 'done', 'failed', 'skipped', 'dropped'].map(x => <option key={x} value={x}>{x ? codeWord(x) : 'All'}</option>)}</select><Fresh r={r} /></div>}>
         {d.items.length ? <table><thead><tr><th>Post</th><th>Status</th><th>Tries</th><th>Result</th><th>Updated</th><th /></tr></thead><tbody>
           {d.items.map(j => <tr key={j.postId}><td><code>{j.postId}</code></td><td><b>{codeWord(j.status)}</b></td><td>{j.attempts}</td>
             <td className="muted">{j.error ?? (j.out ? `${j.durationSec ? j.durationSec.toFixed(1) + ' s · ' : ''}${j.out}` : '—')}</td><td>{new Date(j.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>

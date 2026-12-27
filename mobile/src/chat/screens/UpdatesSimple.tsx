@@ -2,7 +2,7 @@
 // Same data and screens as before: StatusCompose, StatusView, MoodSettings, Channels, Channel.
 import { vsp } from '../../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { call, useSession } from '../../lib/api';
 import { t as $t, useFeature } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';

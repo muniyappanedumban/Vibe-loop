@@ -10,7 +10,8 @@ import { ChatIcon } from './ChatIcon';
 import { MoodThumb } from './media';
 import { BubbleMoji } from './BubbleMojiView';
 import { inkOn } from '../lib/contrast';
-import { moodRows, type MoodRow } from './inbox';
+import { moodRows, withOpened, type MoodRow } from './inbox';
+import { useMoodsOpened } from './moodsOpened';
 import { left } from '../lib/moodView';
 import { chat, type CUser, type Status } from './useChat';
 import { CAvatar, CIconBtn, ct, when } from './ui';
@@ -59,7 +60,7 @@ function PersonRow({ r, onOpen }: { r: MoodRow<Status>; onOpen: (s: Status) => v
 }
 /** Everybody else: first who has something new, then who I have already seen. */
 export function MoodPeople({ list, me, onOpen }: { list: readonly Status[]; me?: string | null; onOpen: (s: Status) => void }) {
-  const rows = moodRows(list, me), fresh = rows.filter(r => r.fresh), old = rows.filter(r => !r.fresh);
+  const opened = useMoodsOpened(s => s.ids); const rows = moodRows(withOpened(list, opened, me), me), fresh = rows.filter(r => r.fresh), old = rows.filter(r => !r.fresh);
   const part = (t: string, l: MoodRow<Status>[]) => l.length ? <><Text style={[ct.tiny, { marginTop: S.md, marginBottom: S.xs }]} accessibilityRole="header">{t}</Text>{l.map(r => <PersonRow key={r.id} r={r} onOpen={onOpen} />)}</> : null;
   return <>{part($t(K + 'new', 'New'), fresh)}{part($t(K + 'seen', 'Seen'), old)}</>;
 }

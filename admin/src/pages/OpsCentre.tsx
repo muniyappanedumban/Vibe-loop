@@ -75,7 +75,7 @@ export function PulsePage() {
   const { Card, Gate, Kpi } = KIT;
   const [days, setDays] = useState(7); const r = useApi<any>(`/admin/pulse/overview?days=${days}`);
   return <Gate rs={[r]}>{() => { const d = r.data; return <div className="grid">
-    <Card title="Vibe Pulse" extra={<div className="row"><Fresh r={r} /><select value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 30, 90].map(x => <option key={x} value={x}>Last {x} day{x > 1 ? 's' : ''}</option>)}</select></div>}>
+    <Card title="Vibe Pulse" extra={<div className="row"><Fresh r={r} /><select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 30, 90].map(x => <option key={x} value={x}>Last {x} day{x > 1 ? 's' : ''}</option>)}</select></div>}>
       <div className="kpis"><Kpi label="Active today" value={String(d.people.activeToday)} sub={`${d.people.activeInWindow} in window`} />
         <Kpi label="Hush messagers" value={String(d.modules.hushMessagers)} /><Kpi label="Glow posters" value={String(d.modules.glowPosters)} />
         <Kpi label="Crash-free" value={pct(d.app.crashFreeShare)} sub={`${d.app.sessions} sessions`} /></div></Card>
@@ -98,10 +98,10 @@ export function CreatorDeskPage() {
   const list = useApi<any[]>(`/admin/creators?sort=${sort}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
   const one = useApi<any>(open ? `/admin/creators/${open}` : null);
   return <div className="grid">
-    <Card title="Creators" extra={<div className="row"><input placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />
-      <select value={sort} onChange={e => setSort(e.target.value)}><option value="followers">Most followers</option><option value="recent">Most active</option><option value="reports">Most reported</option></select></div>}>
+    <Card title="Creators" extra={<div className="row"><input aria-label="Search" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />
+      <select aria-label="Sort by" value={sort} onChange={e => setSort(e.target.value)}><option value="followers">Most followers</option><option value="recent">Most active</option><option value="reports">Most reported</option></select></div>}>
       <Gate rs={[list]}>{() => <table className="tbl"><thead><tr><th>Creator</th><th>Followers</th><th>Posts 30d</th><th>Open reports</th><th>Earn</th></tr></thead><tbody>
-        {list.data!.map(c => <tr key={c.id} onClick={() => setOpen(c.id)} style={{ cursor: 'pointer' }}><td>{c.handle} {c.verified && <Pill tone="blue">verified</Pill>} {c.suspended && <Pill tone="red">suspended</Pill>}</td>
+        {list.data!.map(c => <tr key={c.id} tabIndex={0} aria-label={`Open ${c.handle}`} onKeyDown={e => { if (e.key === 'Enter') setOpen(c.id); }} onClick={() => setOpen(c.id)} style={{ cursor: 'pointer' }}><td>{c.handle} {c.verified && <Pill tone="blue">verified</Pill>} {c.suspended && <Pill tone="red">suspended</Pill>}</td>
           <td>{c.followers}</td><td>{c.posts30d}</td><td>{c.openReports}</td><td>{c.monetization ?? '—'}</td></tr>)}</tbody></table>}</Gate></Card>
     {open && <Gate rs={[one]}>{() => { const d = one.data; return <Card title={d.profile.handle}>
       <p>{d.audience.followers} followers · {d.content.posts} posts ({d.content.posts30d} in 30 days, {d.content.removed} removed) · {d.content.reactions30d} reactions in 30 days</p>
@@ -120,7 +120,7 @@ export function HoodDeskPage() {
   const act = async (path: string, body: object, ok: string) => { try { await api(path, { method: path.endsWith('/rules') ? 'PUT' : 'POST', body }); setMsg(ok); d.reload(); } catch (e) { setMsg((e as Error).message); } };
   const reason = async (what: string) => { const r = await ask(`Reason to ${what} (shown to the people affected)`); return r && r.trim().length >= 5 ? r.trim() : null; };
   return <div className="grid">
-    <Card title="Hood management" extra={<div className="row"><input placeholder="Hood id (from Hush & Hoods)" value={tid} onChange={e => setTid(e.target.value)} /><button className="btn sm prism" disabled={!tid.trim()} onClick={() => setId(tid.trim())}>Open</button></div>}>
+    <Card title="Hood management" extra={<div className="row"><input aria-label="Hood id (from Hush & Hoods)" placeholder="Hood id (from Hush & Hoods)" value={tid} onChange={e => setTid(e.target.value)} /><button className="btn sm prism" disabled={!tid.trim()} onClick={() => setId(tid.trim())}>Open</button></div>}>
       <p className="note">Staff never see Hood messages here — only what reports contain.</p>{msg && <p className="small" role="status">{msg}</p>}</Card>
     <HoodSponsors />
     {id && <Gate rs={[d]}>{() => { const h = d.data; return <Card title={h.name}>

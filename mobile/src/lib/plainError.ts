@@ -28,6 +28,8 @@ function oneBox(x: any): string {
   return `Please check ${it}.`;
 }
 /** The words for any refusal of the server: its own sentence, the first two boxes to put right, or a plain sentence when it said nothing. */
+/** A server fault carries the request's number (x-request-id): the same number is in the staff fault list, so support finds it at once (27 Dec). */
+export const withRef = (status: number, msg: string, rid?: string | null) => (status >= 500 && rid && /^[\w-]{6,64}$/.test(rid) && !msg.includes(rid) ? `${msg} Reference ${rid.slice(0, 16)}.` : msg);
 export function refusal(status: number, detail: unknown): string {
   if (typeof detail === 'string' && detail.trim()) return plainError(detail);
   if (Array.isArray(detail) && detail.length) return [...new Set(detail.map(oneBox))].slice(0, 2).map(s => /[.!?]$/.test(s) ? s : s + '.').join(' ');

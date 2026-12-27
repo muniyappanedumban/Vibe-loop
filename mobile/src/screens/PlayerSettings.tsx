@@ -17,7 +17,7 @@ const K = 'app.screens.PlayerSettings.';
 const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'The player is not available right now.')} of={of} /></Screen>;
 
 export function PlayerSettings({ navigation }: any) {
-  const c = usePlayerCfg(); const p = usePlaying(s => s.prefs); const title = $t(K + 'title', 'Player'); if (!c) return <Off title={title} />;
+  const c = usePlayerCfg(); const p = usePlaying(s => s.prefs); const title = $t(K + 'title', 'Player'); if (!c) return <Off title={title} of={['inAppPlayer', 'playerEverywhere']} />;
   const rows: [keyof Prefs, boolean, string, string?][] = [
     ['clean', !!c.clean, $t(K + 'clean', 'Hide the buttons while a video plays'), $t(K + 'clean_note', 'In Videos they go after a moment. Touch the screen to see them again.')],
     ['tapPause', !!c.tapPause, $t(K + 'tap_pause', 'Double tap to pause and play'), $t(K + 'tap_pause_note', 'Off: a double tap gives a heart, as before.')],
@@ -37,7 +37,7 @@ export function PlayerSettings({ navigation }: any) {
 }
 
 export function PhoneVideos() {
-  const c = usePlayerCfg(); const { recent, places } = usePlaying(); const title = $t(K + 'phone_title', 'On this phone'); if (!c?.openWith) return <Off title={title} />;
+  const c = usePlayerCfg(); const { recent, places } = usePlaying(); const title = $t(K + 'phone_title', 'On this phone'); if (!c?.openWith) return <Off title={title} of={['inAppPlayer', 'playerEverywhere', 'playerOpenWith']} />;
   const choose = async () => {
     try {
       const r = await DocumentPicker.getDocumentAsync({ type: ['video/*', 'audio/*'], multiple: true, copyToCacheDirectory: Platform.OS !== 'android' }); if (r.canceled || !r.assets?.length) return;

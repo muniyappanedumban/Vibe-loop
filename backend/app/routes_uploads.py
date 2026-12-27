@@ -339,6 +339,7 @@ def media_for(db: Session, url: str | None) -> M.MediaFile | None:
 def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
     """At startup and every hour: drop unfinished upload sessions older than 24 h and their partial files; and chunks in the bucket whose session is done or gone (an erased account)."""
     from .kvutil import kv_lock, kv_ms
+    from .server_bridge import sweep; sweep()
     db = SessionLocal(); n = 0
     try:
         now = M.now_ms(); busy = {k for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == LAST)) if (v or {}).get("at", 0) > now - max_age_ms}

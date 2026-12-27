@@ -10,6 +10,11 @@ module.exports = function textSize({ types: t }) {
       const f = () => t.memberExpression(t.identifier('globalThis'), t.identifier('__fz'));
       return t.conditionalExpression(f(), t.callExpression(f(), [t.numericLiteral(n.value), t.numericLiteral(limit)]), t.numericLiteral(n.value));
     }
+    // 27 Dec: sizes that go through the app's one size dial, vfs(13) and fs(13), follow the person's text size like a plain number (they stayed small before).
+    if (t.isCallExpression(n) && t.isIdentifier(n.callee) && ['vfs', 'fs'].includes(n.callee.name) && n.arguments.length === 1 && t.isNumericLiteral(n.arguments[0])) {
+      const f = () => t.memberExpression(t.identifier('globalThis'), t.identifier('__fz'));
+      return t.conditionalExpression(f(), t.callExpression(f(), [n, t.numericLiteral(limit)]), t.cloneNode(n));
+    }
     if (t.isConditionalExpression(n)) return t.conditionalExpression(n.test, wrap(n.consequent, limit), wrap(n.alternate, limit));
     return n;
   };

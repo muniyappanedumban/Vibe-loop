@@ -286,6 +286,7 @@ def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["a
 def suggest(q: str = Query(..., min_length=1, max_length=60), module: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Type-ahead: up to 8 mixed suggestions (your past searches first, then people, tags, Hoods)."""
     nq = norm(q); out: list[dict] = []
+    if not nq: return out      # only spaces: nothing to suggest (before, every person matched)
     for h in db.scalars(select(SearchHistory.q).where(SearchHistory.user_id == u.id, SearchHistory.module == module, SearchHistory.q.startswith(nq)).order_by(SearchHistory.at.desc()).limit(3)):
         out.append({"kind": "history", "text": h})
     out += [{"kind": "person", "text": x.handle, "id": x.id} for x in people(db, u, nq, 3)]

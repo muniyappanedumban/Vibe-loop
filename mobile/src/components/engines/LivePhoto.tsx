@@ -9,7 +9,7 @@ import { t as $t, useConfig } from '../../lib/config';
 import { confirm } from '../../lib/dialog';
 import { useEngineRun } from '../../lib/engineRun';
 import { bakeFrag, PLAIN } from '../../lib/glBake';
-import { readable, ALBUM, BLANK, clipSecs, forPage, heard, LiveKey, MAY_PHOTO, NO_CUT, Own, ownOf, pageAddress, startValues, tell, TYPED, WORDS_ONLY } from '../../lib/liveEngines';
+import { readable, ALBUM, BLANK, clipSecs, DRAWN_PEOPLE, forPage, heard, LiveKey, MAY_PHOTO, NO_CUT, Own, ownOf, pageAddress, startValues, tell, TYPED, WORDS_ONLY } from '../../lib/liveEngines';
 import { pickMany, pickMedia } from '../../lib/media';
 import { FILE as MINE } from '../../lib/myAvatar';
 import { toCreate } from '../../lib/toCreate';
@@ -113,7 +113,8 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
   return <View style={{ gap: S.md }}>
     <View style={{ alignSelf: 'center', width: w, height: h, borderRadius: 18, overflow: 'hidden', backgroundColor: '#07070c' }}>{View1}</View>
     {offer && ready ? <ToggleRow label={$t(K + 'sound', 'Sound')} value={loud} onChange={setLoud} /> : null}
-    {!only && !photo ? <Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{BLANK.includes(engine) ? $t(K + 'blank', 'Nothing is shown until you choose a photo.') : $t(K + 'example', 'This is an example with drawn pictures. Choose your own and it becomes yours.')}</Text> : null}
+    {!only && !photo ? <Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{BLANK.includes(engine) ? $t(K + 'blank', 'Nothing is shown until you choose a photo.') : $t(K + 'example', 'This is an example with drawn pictures. Choose your own and it becomes yours.')}</Text>
+      : only && !photo && DRAWN_PEOPLE.includes(engine) ? <Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{$t(K + 'drawn', 'The people here are drawings, not real people.')}</Text> : null}
     {run === 'still' && stillLow !== undefined ? <Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{low && stillLow ? $t(K + 'still_low', 'The battery is low, so this is a standing picture. It moves again when the phone is charged.') : $t(K + 'still_less', 'This is a standing picture, because less movement is chosen.')}</Text> : null}
     {err ? <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{err}</Text>{!ready ? <Btn kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /> : null}</View> : null}
     {busy ? <Text style={T.small} accessibilityLiveRegion="polite">{busy === 'photo' ? $t(K + 'cutting', 'Looking at your photo on this phone…') : busy === 'clip' ? $t(K + 'filming', 'Saving the clip…') : $t(K + 'saving', 'Making your picture…')}</Text> : null}

@@ -201,6 +201,7 @@ BASE["features"]["trendcheck"] = False  # vlq #374: the "What's In" / Trendcheck
 BASE["features"]["blinkRichReplies"] = False  # vlq #372: reply to a Blink with photo/video/file/GIF, voice or a template (same checks as chat)
 BASE["features"]["loopBattles"] = False  # A/L3 Loop Battles (loop_battles.py)
 BASE["features"]["magicLooks"] = False  # R150: one-tap looks (travel, outing, mood, season) on photos, Blinks and Hush stickers; needs lookRecipes for photos
+BASE["features"]["placeLooks"] = False  # 27 Dec: one-tap looks by the kind of place (hill station, seaside, temple town…) inside the one-tap looks; own drawings, the town only from what the person typed
 BASE["features"]["snapLooks"] = False  # R150: a Zap carries its lens, words and town to the other person (needs lookRecipes for drawings)
 BASE["features"]["zapTools"] = False  # ONE LIST 574: gallery, zoom and flash in the Zap camera (the app only)
 BASE["features"].setdefault("webKeyWrap", False)  # L1513: in the browser the E2EE key pair is kept wrapped by a non-extractable key (mobile/src/chat/keyWrap.ts)

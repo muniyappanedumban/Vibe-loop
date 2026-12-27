@@ -38,7 +38,7 @@ export function PhotoMaker({ navigation, route }: any) {
   const [mv, setMv] = useState('back');
   const save = (as: SaveAs) => { if (ready) keep(as); };
   const title = $t(K + 'title', 'Photo Maker');
-  if (off || (d && !d.status.on)) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "Photo Maker isn't available right now.")} /></Screen>;
+  if (off || (d && !d.status.on)) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "Photo Maker isn't available right now.")} of={['photoMaker']} /></Screen>;
   const shown = Math.min(width - 48, 420); const may = !!d && (counted || canMake(d.status)); const go = ready && may && !busy && !ask && (counted || online()); const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={title} sub={$t(K + 'sub', 'Your photo stays on this phone while you make it.')} />

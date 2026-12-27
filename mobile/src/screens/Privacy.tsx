@@ -104,7 +104,7 @@ export function DeactivateAccount({ navigation }: any) {
     } catch (e: any) { if (e?.status === 403 && !/suspended/i.test(String(e.message))) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
     finally { setBusy(false); }
   };
-  if (!canDeactivate) return <Screen><Header title={$t("app.screens.Privacy.take_a_break", "Take a break")} /><OffNote text={$t("app.screens.Privacy.taking_a_break_isn_t_available_right_now", "Taking a break isn’t available right now.")} /></Screen>;
+  if (!canDeactivate) return <Screen><Header title={$t("app.screens.Privacy.take_a_break", "Take a break")} /><OffNote text={$t("app.screens.Privacy.taking_a_break_isn_t_available_right_now", "Taking a break isn’t available right now.")} page="deactivate" /></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Privacy.take_a_break", "Take a break")} sub={$t("app.screens.Privacy.deactivate_your_account_for_a_while", "Deactivate your account for a while")} />
