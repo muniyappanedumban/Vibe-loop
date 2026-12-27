@@ -9,7 +9,7 @@ def _on(monkeypatch, *keys):
 
 
 def _riya(state="TN"):
-    db = SessionLocal(); u = db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app")); u.state = state; db.commit(); uid = u.id; db.close(); return uid
+    db = SessionLocal(); u = db.scalar(select(M.User).where(M.User.id == "usr_riya")); u.state = state; db.commit(); uid = u.id; db.close(); return uid
 
 
 def test_off_says_nothing(client, riya):

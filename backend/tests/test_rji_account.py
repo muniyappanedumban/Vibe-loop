@@ -13,11 +13,10 @@ def on(monkeypatch):
     for k in ("rji", "rjiSupport"): monkeypatch.setitem(BASE["features"], k, True)
 
 
-def _seed_for(handle_email, other_email):
-    from sqlalchemy import select
+def _seed_for(mine="usr_riya", others="usr_admin"):
+    """By id: riya@ is the address of two demo accounts (usr_riya, usr_riya_chat), and either may come first."""
     with SessionLocal() as db:
-        me = db.scalar(select(M.User).where(M.User.email == handle_email))
-        other = db.scalar(select(M.User).where(M.User.email == other_email))
+        me = db.get(M.User, mine); other = db.get(M.User, others)
         db.add(M.Order(user_id=me.id, kind="rji", ref_id="plus:month", amount=19900, currency="INR", provider="test", status="paid", note="RAJI Plus"))
         db.add(M.Ticket(code="SUP-ME01", reporter_id=me.id, category="payment", details="my payment question", status="open"))
         # another person's rows — must never appear for me
@@ -32,7 +31,7 @@ def test_account_off_without_switch(client, riya):
 
 
 def test_account_shows_only_my_own(client, riya, admin, on):
-    _seed_for("riya@vibeloop.app", "admin@vibeloop.app")
+    _seed_for()
     r = client.get("/rji/support/account", headers=riya); assert r.status_code == 200, r.text
     d = r.json()
     assert d["account"]["handle"] and d["account"]["status"] in ("active", "suspended")
@@ -46,6 +45,6 @@ def test_account_shows_only_my_own(client, riya, admin, on):
 
 
 def test_amount_text_is_formatted_not_raw(client, riya, admin, on):
-    _seed_for("riya@vibeloop.app", "admin@vibeloop.app")
+    _seed_for()
     d = client.get("/rji/support/account", headers=riya).json()
     assert all("amountText" in o and isinstance(o["amountText"], str) for o in d["orders"])

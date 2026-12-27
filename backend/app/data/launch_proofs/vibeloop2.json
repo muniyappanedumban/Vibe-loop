@@ -31,7 +31,7 @@
   "callMini": {"app": ["doorsBase.test.ts"], "seen": ""},
   "callNoAnswer": {"server": ["test_call_parts.py"], "seen": ""},
   "callQuickReply": {"server": ["test_call_parts.py"], "seen": ""},
-  "callRinging": {"server": ["test_ring.py"], "seen": ""},
+  "callRinging": {"server": ["test_ring.py"], "seen": "in an automatic browser run, 27 Dec: two people, web only: rings, stops at answer, refuse, Not now, caller ends and time over, no name on the card; not on a phone yet"},
   "callWaiting": {"server": ["test_call_parts.py"], "app": ["callLines.test.ts"], "seen": ""},
   "calls": {"app": ["callSwitches.test.ts"], "seen": ""},
   "callsHub": {"app": ["doorsBase.test.ts"], "seen": "27 Dec, 390 and 320 wide, light and dark, web copy: the calls page with voice, video, link, plan and pinned people"},
