@@ -17,3 +17,7 @@ test('Android: permission, service and pages are added once, and only the app ca
   assert.match(_test.inPackage(kt, 'app.loopvib.mobile.staging'), /^package app\.loopvib\.mobile\.staging/); const once = _test.register('super.onCreate()\n'); assert.equal(_test.register(once), once);
 });
 test('one channel name in the app, the phone part and the sound', () => { const c = CHANNELS.find(x => x.id === 'orders_ring') as any; assert.ok(c && c.ring); assert.match(kt, /CHANNEL = "orders_ring"/); assert.ok(readFileSync(new URL('../app.json', import.meta.url), 'utf8').includes('./assets/sounds/ring.wav')); });
+test('a call rings on a channel of its own, says no name on a locked screen, and only while callRinging is on', () => {
+  assert.ok((CHANNELS.find(x => x.id === 'calls_ring') as any)?.ring); assert.match(kt, /CALLS = "calls_ring"/); assert.match(kt, /"call_invite" -> "Somebody is calling you"/); assert.match(readFileSync(new URL('../../backend/app/push.py', import.meta.url), 'utf8'), /CALL_RING = "calls_ring"/);
+  const app = readFileSync(new URL('../src/shop/Ring.tsx', import.meta.url), 'utf8'); assert.match(app, /features\.calls === true && x\.cfg\.features\.callRinging === true/); assert.match(app, /useConfig\(calls\) \|\| orders/); assert.match(app, /r\?\.what === 'call' \? undefined/);      // never read aloud as an order
+});

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import FESTS from '../../src/content/festivalStates.json';
-import { DEMOS, FeatureDemo, RingTiles, SCENE } from '../../src/components/RingFeature';
+import { DEMOS, FeatureDemo, PAGES, RingTiles, SCENE } from '../../src/components/RingFeature';
 import { FEATURES } from '../../src/content/features';
 import { FLOOR, hear, walk } from '../../src/lib/ring';
 
@@ -40,6 +40,12 @@ describe('demos', () => {
   });
   it('turns the light and says that the tool is not on for everyone yet', () => {
     render(<FeatureDemo slug="vibe-studio" look={null} />); const r = screen.getByLabelText('Evening to night'); fireEvent.change(r, { target: { value: '90' } }); expect(r).toHaveAttribute('aria-valuetext', 'Night');
+  });
+  it('shows real pages of our app for shop, lift and travel, and every picture is there', () => {
+    const shots = Object.keys(import.meta.glob('../../public/screens/ring/*.webp')).map(x => x.split('/').pop());
+    for (const [slug, [, , pages]] of Object.entries(PAGES)) { expect(FEATURES.some(f => f.slug === slug), slug).toBe(true); for (const [file] of pages) expect(shots, file).toContain(`${file}.webp`); }
+    render(<FeatureDemo slug="lift" look={null} />); fireEvent.click(screen.getByRole('button', { name: 'Every way to go' }));
+    expect(screen.getByRole('img')).toHaveAttribute('src', '/screens/ring/lift-go.webp'); expect(screen.getByRole('button', { name: 'Every way to go' })).toHaveAttribute('aria-pressed', 'true');
   });
   it('shows nothing where there is nothing to touch', () => { const { container } = render(<FeatureDemo slug="bills" look={null} />); expect(container).toBeEmptyDOMElement(); });
 });

@@ -1,5 +1,6 @@
 // The sealed capsule of features.capsuleGather (OFF): it shakes when somebody arrives, and its two halves part when it opens.
 import React, { useEffect, useRef } from 'react';
+import { useArtId } from '../../lib/artId';
 import { Animated, Easing, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { t as $t } from '../../lib/config';
@@ -9,8 +10,8 @@ import { Icon } from '../Icon';
 import { S, T } from '../../theme/tokens';
 import { DUR } from '../../theme/motionTokens';
 const K = 'app.components.engines.CapsuleShell.';
-const Half = ({ top }: { top: boolean }) => <Svg width={104} height={100} viewBox="0 0 104 100"><Defs><LinearGradient id={top ? 'capTop' : 'capLow'} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={top ? '#FFE08A' : '#FF6B57'} /><Stop offset="1" stopColor={top ? '#FF9D4D' : '#B3264A'} /></LinearGradient></Defs>
-  <Path d={top ? 'M0 100V52A52 52 0 0 1 104 52V100Z' : 'M0 0V48A52 52 0 0 0 104 48V0Z'} fill={`url(#${top ? 'capTop' : 'capLow'})`} /><Rect x={12} y={top ? 26 : 10} width={12} height={58} rx={6} fill="rgba(255,255,255,.35)" /></Svg>;
+const Half = ({ top }: { top: boolean }) => { const id = useArtId('cap'); return <Svg width={104} height={100} viewBox="0 0 104 100"><Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={top ? '#FFE08A' : '#FF6B57'} /><Stop offset="1" stopColor={top ? '#FF9D4D' : '#B3264A'} /></LinearGradient></Defs>
+  <Path d={top ? 'M0 100V52A52 52 0 0 1 104 52V100Z' : 'M0 0V48A52 52 0 0 0 104 48V0Z'} fill={`url(#${id})`} /><Rect x={12} y={top ? 26 : 10} width={12} height={58} rx={6} fill="rgba(255,255,255,.35)" /></Svg>; };
 export function CapsuleShell({ open, here, children }: { open: boolean; /** how many are there now */ here: number; /** what is inside */ children?: React.ReactNode }) {
   const { still } = useEngineRun('capsuleGather'); const u = useRef(new Animated.Value(open ? 1 : 0)).current, shake = useRef(new Animated.Value(0)).current; const n = useRef(here);
   useEffect(() => { if (still) { u.setValue(open ? 1 : 0); return; } const a = Animated.timing(u, { toValue: open ? 1 : 0, duration: DUR.long, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [open, still, u]);

@@ -51,3 +51,8 @@ test('said with the second PIN without a net: kept, shown as done, and only the 
 });
 test('a place goes out with its age, and not at all after ten minutes', () => { assert.deepEqual(withAge({ lat: 1, lng: 2, t: 1000 }, 41_000), { lat: 1, lng: 2, age: 40_000 }); assert.deepEqual(withAge({ lat: 1, lng: 2, t: 9000 }, 1000), { lat: 1, lng: 2, age: 0 }); assert.deepEqual(withAge({ lat: 1, lng: 2, t: 0 }, 600_001), {}); assert.deepEqual(withAge(null, 5), {}); });
 test('the time is over: shown as an alarm', () => { assert.equal(stateOf(w({ told: 'time' }), true, true), 'told'); });
+test('on the dark page of a call no button has the dark words of a light page', async () => {
+  const { readFileSync } = await import('node:fs'), read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const looks = read('../src/components/engines/live27/city.tsx').split('function useCallLooks')[1].split('// ---- the street stage')[0], points = read('../src/chat/NextParts.tsx').split('function CallAgenda')[1].split('\nexport ')[0];
+  for (const part of [looks, points]) { assert.match(part, /<C?Btn /); assert.doesNotMatch(part, /kind="ghost"/); }
+});

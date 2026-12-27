@@ -7,7 +7,7 @@ from app.config_resolver import BASE
 
 
 def _seed(db):
-    u = db.query(M.User).filter(M.User.email == "riya@vibeloop.app").order_by(M.User.id).first()
+    u = db.query(M.User).filter(M.User.id == "usr_riya").order_by(M.User.id).first()
     adv = A.Advertiser(owner_id=u.id, business_name="Riya Sarees", website="https://riyasarees.example", email="shop@riyasarees.example", category="retail", status="active"); db.add(adv); db.flush()
     from app.business_page import NS
     kv_put(db, NS, adv.id, {"live": True, "handle": "riyasareesx", "about": "Handloom sarees from Kanchipuram", "hours": [{"open": "10:00", "close": "19:00"}] * 6 + [None]})

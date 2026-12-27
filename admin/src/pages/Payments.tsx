@@ -17,7 +17,7 @@ import { PlayPay } from './PlayPay';
 import { PayConfig, PayProblems, SellerWays, UtrChecks } from './PayWays';
 
 type Upi = { id: string; upiId: string; payee: string; label: string; on: boolean; default: boolean };
-type Upis = { items: Upi[]; guarded: boolean; most: number };
+type Upis = { /** the seller name of the GST settings: the name a new UPI ID starts with */ seller?: string; items: Upi[]; guarded: boolean; most: number };
 type Modes = { kinds: { kind: string; name: string; mode: string }[] };
 type Live = { live: boolean; serverLock: boolean; gateways: { name: string; active: boolean }[] };
 type Slot = { slot: string; id: string; name: string; what: string; period: string; lengths: string[]; price: number | null; active: boolean; features: string[]; all: boolean; perks: string[]; trialDays: number; people: number };
@@ -85,7 +85,7 @@ function Qr({ upi, payee, big }: { upi: string; payee: string; big?: boolean }) 
   return <div className={'payqr' + (big ? ' big' : '')}>{p ? <><img src={p} alt={`UPI QR code for ${upi}`} />{big ? <a className="btn sm ghost" download={`upi-qr-${upi.replace(/[^a-z0-9]+/gi, '-')}.png`} href={p}>Download QR</a> : null}</> : <div />}</div>;
 }
 type Form = { upiId: string; payee: string; label: string };
-const EMPTY: Form = { upiId: '', payee: 'LoopVib', label: '' };
+const EMPTY: Form = { upiId: '', payee: '', label: '' };
 function UpiForm({ start, save, cancel, busy, word }: { start: Form; save: (f: Form) => void; cancel?: () => void; busy: boolean; word: string }) {
   const [f, setF] = useState(start), [said, setSaid] = useState(''), [reading, setReading] = useState(false); const fault = upiFault(f.upiId), good = !!f.upiId.trim() && !fault && !!f.payee.trim();
   const read = async (x: File | undefined) => {
@@ -98,7 +98,7 @@ function UpiForm({ start, save, cancel, busy, word }: { start: Form; save: (f: F
       <div className="row wrap"><label className="btn sm">Upload my QR<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy || reading} onChange={e => { void read(e.target.files?.[0]); e.target.value = ''; }} /></label><span className="small muted">From your UPI app or your bank. It fills in the rest.</span></div>
       {said ? <p className="small" role="status">{said}</p> : null}
       <label className="upi-field">UPI ID<input value={f.upiId} placeholder="name@bank" autoComplete="off" spellCheck={false} aria-invalid={!!fault} onChange={e => { setF({ ...f, upiId: e.target.value.replace(/\s/g, '') }); setSaid(''); }} /></label>{fault ? <p className="small neg" role="alert">{fault}</p> : null}
-      <label className="upi-field">Name people see<input value={f.payee} maxLength={50} onChange={e => setF({ ...f, payee: e.target.value })} /></label>
+      <label className="upi-field">Name people see<input value={f.payee} maxLength={50} onChange={e => setF({ ...f, payee: e.target.value })} /></label><p className="small muted">Use the name your bank has for this account. A UPI app shows the bank's own name before the person pays.</p>
       <label className="upi-field">Your own name for it (optional)<input value={f.label} maxLength={40} placeholder="For example: main bank account" onChange={e => setF({ ...f, label: e.target.value })} /></label>
       <div className="row mt"><button className="btn" disabled={!good || busy || reading}>{busy ? 'Saving…' : word}</button>{cancel ? <button type="button" className="btn ghost" onClick={cancel}>Cancel</button> : null}</div>
     </div>
@@ -113,7 +113,7 @@ function UpiIds({ upis, own, write, go }: P) {
     <Card title="My UPI IDs" extra={may && open !== 'new' ? <button className="btn sm" onClick={() => { setOpen('new'); a.setMsg(''); }}>Add a UPI ID</button> : undefined}>
       <p className="small muted">People pay to the default one. They can choose another one that is on before they pay.</p>
       {a.msg ? <p className="note" role="status">{a.msg} {gone ? <button className="btn sm ghost" onClick={() => void act(() => api<Upis>(U, { method: 'POST', body: { upiId: gone.upiId, payee: gone.payee, label: gone.label, makeDefault: gone.default, on: gone.on } }), `${gone.upiId} is back.`)}>Undo</button> : null}</p> : null}
-      {open === 'new' ? <section className="upi-new"><h4>Add a UPI ID</h4><UpiForm start={EMPTY} busy={a.busy} word="Save UPI ID" cancel={l.length ? () => setOpen(null) : undefined} save={f => void act(() => api<Upis>(U, { method: 'POST', body: f }), `${f.upiId} is saved.`)} /></section> : null}
+      {open === 'new' ? <section className="upi-new"><h4>Add a UPI ID</h4><UpiForm start={{ ...EMPTY, payee: upis.data!.seller ?? '' }} busy={a.busy} word="Save UPI ID" cancel={l.length ? () => setOpen(null) : undefined} save={f => void act(() => api<Upis>(U, { method: 'POST', body: f }), `${f.upiId} is saved.`)} /></section> : null}
       <ul className="upi-list">{l.map(x => <li key={x.id} className={x.on ? '' : 'off'}>{open === x.id ? <div className="grow"><UpiForm start={x} busy={a.busy} word="Save" cancel={() => setOpen(null)} save={f => void act(() => api<Upis>(`${U}/${x.id}`, { method: 'PUT', body: f }), 'Saved.')} /></div> : <>
         <Qr upi={x.upiId} payee={x.payee} />
         <div className="grow"><b>{x.upiId}</b><small>{x.label ? `${x.label} · ` : ''}{x.payee}</small>{x.default ? <Pill tone="mint">Default</Pill> : null}

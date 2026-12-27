@@ -2,10 +2,11 @@
 // Cut, words, sound, look and add work on the saved project (lib/studioEdit.ts); the server makes the film (studio_project.py) and looks it over.
 // The original files are never changed, and nothing is posted or sent before the person says so.
 import { dateTime } from '../lib/locale';
+import { usePageWindow } from '../lib/pageWidth';
 import { TourSpot } from '../components/Tour';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Bar, Btn, Card, Chip, Choices, Field, Header, LoadState, Screen, Tag, ToggleRow, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -111,7 +112,7 @@ const Sounds = React.memo(function Sounds({ p, seen, s, px }: { p: E.Project; se
 });
 
 function Editor({ id, navigation }: { id: string; navigation: any }) {
-  const { toast, show } = useToast(); const win = useWindowDimensions(); const wide = win.width >= 1000; const sky = useSkyline('glow'), glass = sky?.glass ? sky : null; const [tapping, setTapping] = useState(false); const cfg = useConfig(c => c.cfg.features as any);
+  const { toast, show } = useToast(); const win = usePageWindow(); const wide = win.width >= 1000; const sky = useSkyline('glow'), glass = sky?.glass ? sky : null; const [tapping, setTapping] = useState(false); const cfg = useConfig(c => c.cfg.features as any);
   const [h, setH] = useState<E.Hist | null>(null); const [bad, setBad] = useState<string | null>(null); const [t, setT] = useState(0); const [playing, setPlaying] = useState(false); const [sel, setSel] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('cut'); const [busy, setBusy] = useState<string | null>(null); const [view, setView] = useState<'edit' | 'save' | 'old'>('edit'); const [quiet, setQuiet] = useState(false); const [zoom, setZoom] = useState(1);
   const [me] = useState(() => useSession.getState().activeId); const ver = useRef<number | undefined>(undefined); const kept = useRef<string>(''); const saving = useRef<Promise<boolean> | null>(null); const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);

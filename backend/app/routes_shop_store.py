@@ -387,6 +387,8 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
     who = None if gone_for(me, b) else {"id": b.id, "name": b.name} if not off else {"id": b.id, "name": b.name.split(" ")[0]}; calls = s.self_delivery or o.call_on_arrival or p.service == "courier"; pl = o.place or {}
     out = {"id": p.id, "orderId": o.id, "number": o.number, "at": p.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "state": p.state, "stateAt": p.state_at, "service": p.service, "answerBy": p.answer_by, "laterAt": o.later_at, "total": p.total or 0, "buyer": who, "town": pl.get("town") or None if p.service != "collect" else None,
            "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "missing": dict((p.quote or {}).get("missing") or {}), "ifMissing": (p.quote or {}).get("ifMissing"), "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
+    from .shop_order_split import packets_of
+    out |= packets_of(db, p)
     if st := (p.quote or {}).get("street"): from .shop_street import tag; out["street"] = tag(db, p.store_id, st["run"])      # what is brought in one trip
     if B.on(db, me, "shopCancelAsk", s) and (v := OR.asked(db, p.id)): out["cancelAsk"] = OR.ask_json(v)
     if full:

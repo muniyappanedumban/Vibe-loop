@@ -14,3 +14,9 @@ export function sideNav(ref: { isReady: () => boolean; navigate: (r: any, p?: an
 
 /** The round Hush button is on the page: RAJI's small button stands beside it, not on it. */
 export const useBubbleUp = create<{ up: boolean }>(() => ({ up: false }));
+
+/** How high the writing row of the open chat is, with its "+" tools and the phone's own bar: RAJI's button stands above it, never on the voice button or a tool. */
+export const useRoomFoot = create<{ foot: number }>(() => ({ foot: 0 }));
+/** Where the button stands, from the bottom. null: the open tools leave no room for it, so it waits until they are closed. */
+export const dotBottom = (route: string, foot: number, beside: boolean, high: number): number | null =>
+  route === 'ChatRoom' && foot > 0 ? (foot + 60 > high * 0.6 ? null : Math.max(96, foot + 12)) : beside ? 112 : 96;

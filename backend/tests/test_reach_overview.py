@@ -8,7 +8,7 @@ from tests.conftest import login
 def seed_rows():
     now = M.now_ms()
     with SessionLocal() as db:
-        owner = db.query(M.User).filter(M.User.email == "riya@vibeloop.app").first().id
+        owner = db.query(M.User).filter(M.User.id == "usr_riya").first().id
         adv = A.Advertiser(owner_id=owner, business_name="Sweets Co", legal_name="", email="s@x.co", phone="", category="food", website="", address="", tax_id="", representative="")
         db.add(adv); db.flush()
         c = A.Campaign(advertiser_id=adv.id, name="Diwali", type="profile_promotion", objective="reach", creative={}, pricing="cpm", budget=100000,

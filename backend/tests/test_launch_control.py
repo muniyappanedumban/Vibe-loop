@@ -7,7 +7,7 @@ R = {"reason": "Launch day test"}
 PROOF = {"state": "ready", "words": "Server and app test passed, 16 Dec", **R}
 
 @pytest.fixture(autouse=True)
-def clean():
+def clean(client):      # `client` makes the tables; without it this file failed on an empty database
     with SessionLocal() as db: r = db.get(M.KV, ("config", "base")); was = r.value if r else None
     yield
     with SessionLocal() as db:
