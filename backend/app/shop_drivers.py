@@ -65,6 +65,8 @@ def on(db: Session, u: M.User | None, key: str = "shopDrivers") -> bool:
 
 def _quiet(db: Session, u: M.User) -> bool:
     from .driver_rules import quiet_now; return quiet_now(db, u)      # the person's own quiet hours (driver_rules.py, driverRules OFF): nothing is offered then
+def _takes(db: Session, u: M.User, buyer_id: str | None) -> bool:
+    from .driver_rules import takes; return takes(db, u, buyer_id)      # "only women may book me" (driverWomenOnly OFF): the buyer's own optional word
 def _speaks(db: Session, u: M.User, uid: str) -> list[str] | None:
     from .driver_rules import spoken; return spoken(db, u, uid)      # the languages of the person who carries it, on the buyer's page
 
@@ -315,7 +317,7 @@ def jobs(b: Near, u: M.User = Depends(write_limit("shop_place")), db: Session = 
         else: q = q.where(ShopJob.own_only.is_(False), or_(ShopJob.from_pin == d.pin, ShopJob.from_lat.between(cen[0] - box, cen[0] + box) & ShopJob.from_lng.between(cen[1] - box, cen[1] + box)) if cen else ShopJob.from_pin == d.pin)
         js = list(db.scalars(q.order_by(ShopJob.at).limit(100))); shut = {y for _, y in apart(db, [u.id], [x for j in js for x in (j.buyer_id, j.sender_id)])}
         for j in js:
-            if u.id in (j.buyer_id, j.sender_id) or shut & {j.buyer_id, j.sender_id} or not _fits(d, j, here): continue
+            if u.id in (j.buyer_id, j.sender_id) or shut & {j.buyer_id, j.sender_id} or not _fits(d, j, here) or not _takes(db, u, j.buyer_id): continue
             near = [m for r in running if (m := metres(r.to_lat, r.to_lng, j.to_lat, j.to_lng)) is not None]
             free.append({**job_view(j, False, cen, d.vehicle), "sameWay": bool(near) and min(near) <= c["sameWayM"]})
         fs = {i for f in FIRST for i in f(db, [x["id"] for x in free])}; [x.update(first=True) for x in free if x["id"] in fs]

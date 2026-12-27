@@ -30325,5 +30325,18 @@
   "app.shop.DriverRules.quiet_to": "To, like 06:00",
   "app.shop.DriverRules.speaks": "I speak",
   "app.shop.DriverRules.save": "Save",
-  "app.shop.Track.speaks": "Speaks {l}"
+  "app.shop.Track.speaks": "Speaks {l}",
+  "app.shop.Steps.failed": "Could not load the steps",
+  "app.shop.g20.saving": "Saving…",
+  "app.shop.g20.bb_failed": "Could not load the best-before date",
+  "ownQuestions.failed": "Could not load the questions",
+  "app.shop.DeclaredSelf.saved": "Saved",
+  "app.shop.DeclaredSelf.failed": "That didn’t work. Try again.",
+  "app.shop.DeclaredSelf.title": "I am (optional)",
+  "app.shop.DeclaredSelf.why": "Some helpers and delivery people take bookings only from women. Say it only if you want your orders shown to them too. Nobody else sees this, and it changes nothing else.",
+  "app.shop.DeclaredSelf.woman": "A woman",
+  "app.shop.DeclaredSelf.man": "A man",
+  "app.shop.DeclaredSelf.none": "Rather not say",
+  "app.shop.DriverRules.women": "Only women may book me",
+  "app.shop.DriverRules.women_note": "Then only orders from people who said in their profile that they are a woman come to you. Nobody has to say it; orders of people who said nothing are not shown to you."
 }
