@@ -30103,5 +30103,14 @@
   "app.components.LookPicker.cinema": "Cinema",
   "app.components.LookPicker.modern": "Modern",
   "app.screens.Social.open_profile": "Open the profile of {name}",
-  "app.components.SnapCamera.photo": "Photo"
+  "app.components.SnapCamera.photo": "Photo",
+  "app.components.MagicPick.place": "Place",
+  "app.components.MagicPick.hillstation": "Hill station",
+  "app.components.MagicPick.seaside": "By the sea",
+  "app.components.MagicPick.templetown": "Temple town",
+  "app.components.MagicPick.oldcity": "Old city",
+  "app.components.MagicPick.teagarden": "Tea garden",
+  "app.components.MagicPick.backwater": "Backwaters",
+  "app.components.MagicPick.desertfort": "Desert fort",
+  "app.components.MagicPick.citynight": "City at night"
 }
