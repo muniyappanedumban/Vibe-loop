@@ -30163,5 +30163,6 @@
   "app.components.engines.LivePhoto.clip_hint": "Records the drawing for a few seconds, as a clip for your post",
   "app.screens.Chains.personas_saved": "Personas saved",
   "app.screens.StudioFx.needs_a_connection": "Needs a connection",
-  "app.screens.StudioFx.posted": "Posted"
+  "app.screens.StudioFx.posted": "Posted",
+  "app.screens.StudioFx.rendering_failed": "Rendering failed"
 }
