@@ -1,5 +1,6 @@
 // A complaint about a business without an order (server business_cases.py; switch bizCases, OFF, under the Business master): the person's page and the business's page.
 // Private: apart from the public reviews, and the business sees the name only when the person chose so. Only the person says that it is solved.
+import { withParams } from '../components/RouteGuard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -35,7 +36,7 @@ function Say({ label, busy, onSend }: { label: string; busy: boolean; onSend: (t
 const State = ({ c }: { c: Case }) => <Text style={[T.small, { color: C.inkSoft }]}>{c.code} · {ago(c.at, Date.now())} · {!c.open ? $t('app.screens.BusinessCases.solved', 'Solved') : c.asked ? $t('app.screens.BusinessCases.with_us', 'LoopVib is looking at it') : c.talk.some(x => x.from === 'business') ? $t('app.screens.BusinessCases.answered', 'Answered') : $t('app.screens.BusinessCases.waiting', 'Waiting for an answer')}</Text>;
 
 /** The person's side: {id} = the business. */
-export function BusinessComplain({ route }: any) {
+function BusinessComplainPage({ route }: any) {
   const on = useOn(); const id = String(route?.params?.id ?? ''); const [d, setD] = useState<{ business: string; items: Case[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [named, setNamed] = useState(false);
   const load = useCallback(() => { if (!on || !id) return; setErr(null); call<{ business: string; items: Case[] }>('GET', `/companies/${e(id)}/cases`).then(setD).catch(x => setErr(x?.message ?? $t('app.screens.BusinessCases.not_loaded', 'Not loaded'))); }, [on, id]);
   useEffect(load, [load]); const { toast, busy, run } = useWork(load); const title = $t('app.screens.BusinessCases.title', 'Something went wrong'); if (!on || !id) return <Off title={title} of={['loopvibBusiness', 'bizCases']} />;
@@ -63,3 +64,4 @@ export function BusinessCases() {
     {d?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{$t('app.screens.BusinessCases.who_ends', 'Only the customer can say that it is solved.')}</Text> : null}
   </Screen>{toast}</View>;
 }
+export const BusinessComplain = withParams(BusinessComplainPage, ['id'], 'Something went wrong');

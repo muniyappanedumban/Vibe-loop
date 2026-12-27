@@ -1,5 +1,6 @@
 // Pictures in words (features.pictureWords, OFF; owner yes 26 Dec 2026): photos without a description get a sentence from what is measured in them (server: picture_words.py), in the language of the one who reads. A screen reader says it;
 // whoever wants can have it under each photo. It never says who or what is in a photo, and it says so. The person who posted writes better words here, or wants none.
+import { withParams } from '../components/RouteGuard';
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -35,7 +36,7 @@ function Under({ post }: { post: any }) {
 }
 
 type Item = { id: string; url: string; alt: string | null; seen: Seen | null; state: string; said: boolean };
-export function PictureWords({ route }: any) {
+function PictureWordsPage({ route }: any) {
   const id = String(route?.params?.id ?? ''), on = useSwitch('pictureWords'), read = useRead<{ items: Item[]; off: boolean; mine: boolean }>(on && id ? `/posts/${encodeURIComponent(id)}/picture-words` : null), { d, setD } = read, { run, busy, toast, show } = useDo(), [own, setOwn] = useState<Record<string, string>>({});
   const put = (body: object, ok: string) => run(async () => { setD(await call('PUT', `/posts/${encodeURIComponent(id)}/picture-words`, body)); setOwn({}); show(ok); });
   const wrong = (x: Item, why: 'wrong' | 'hurts') => run(async () => { await call('POST', `/posts/${encodeURIComponent(id)}/picture-words/wrong`, { id: x.id, why }); setD({ ...d!, items: d!.items.map(y => (y.id === x.id ? { ...y, said: true } : y)) }); show($t(K + 'thanks', 'Thank you. Staff look at it.')); });
@@ -47,3 +48,4 @@ export function PictureWords({ route }: any) {
     {d.mine ? <Card><ToggleRow value={!d.off} onChange={v => void put({ off: !v }, v ? $t(K + 'on_now', 'Photos without your words get automatic ones.') : $t(K + 'off_now', 'This post has no automatic words.'))} label={$t(K + 'auto_on', 'Automatic words for this post')} /></Card> : null}
     <Note>{$t(K + 'how', 'The automatic words only name what can be measured: shape, light, colours and writing. They can be wrong.')}</Note></> : null}</Page>;
 }
+export const PictureWords = withParams(PictureWordsPage, ['id'], 'Pictures in words');
