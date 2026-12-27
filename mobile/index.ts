@@ -22,6 +22,8 @@ const ADS = process.env.EXPO_PUBLIC_APP_VARIANT === 'ads';
 bootMark('imports');
 function Boot() {
   const [App, setApp] = useState<React.ComponentType | null>(null);
+  let opened = false;
+  const open = () => { if (ADS) { opened = true; import('./src/ads/AdsRoot').then(m => setApp(() => m.default)); } else { const A = require('./App').default; bootMark('appModule'); opened = true; setApp(() => A); } };      // import(): the website's main file leaves the Ads app out
   useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y(), loadDesign(), loadFont(), loadSkyline().then(async on => { if (on) { await loadSkyFonts(); skyFontEverywhere(); } return on; }), loadFestival()]).then(([t, m, a, , , sky]) => { bootMark('look');   // R190: Skyline's fonts load before the first screen
     // Live look (no restart on light / dark / glass): the tokens are remembered as shipped, and the same dressing runs again on a change.
     const { keep, setDresser } = require('./src/theme/liveSheet'); const tok = require('./src/theme/tokens'); const cth = require('./src/chat/theme'); const cui = require('./src/chat/ui'); const at = require('./src/theme/applyTheme');
@@ -36,11 +38,11 @@ function Boot() {
       inkChat();
     };
     dress(); rebuildSheets(); setDresser(() => { dress(); applyA11y(); });
-    applyA11y(a); if (ADS) import('./src/ads/AdsRoot').then(m => setApp(() => m.default)); else { const A = require('./App').default; bootMark('appModule'); setApp(() => A); }      // import(): the website's main file leaves the Ads app out
+    applyA11y(a); open();
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
     const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance, allowFont, allowDensity } = require('./src/theme/appearance');
     const check = (st: any) => { const f = st.loadedAt ? st.cfg?.features : null; if (f) { allowFont(f.fontChoice === true); allowDensity(f.lookDensity === true); } const so = blackFallback(appearanceMode('social'), f), ch = blackFallback(appearanceMode('chat'), f); if (so || ch) setAppearance({ ...(so ? { social: so } : {}), ...(ch ? { chat: ch } : {}) }); };   // per module (APPEAR-2)
-    check(useConfig.getState()); useConfig.subscribe(check); }); }, []);
+    check(useConfig.getState()); useConfig.subscribe(check); }).catch(e => { try { require('./src/lib/crash').report(e, false, 'start'); } catch {} if (!opened) open(); }); }, []);      // a saved look that can't be put on: the app opens with the usual one, never an empty screen
   return App ? React.createElement(App) : null;
 }
 registerRootComponent(Boot);
