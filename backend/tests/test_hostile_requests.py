@@ -56,6 +56,8 @@ def test_a_date_outside_any_calendar_is_refused(client, admin):
 BUILT = {
     "gst.py:freeze_sellers": "one of our own fixed queries, the values bound",
     "jobs.py:_ask": "three fixed lock commands of the same file",
+    "server_bridge.py:_write": "one fixed INSERT joined from constants at import (_INSERT_SQL: the database clock expression), the values bound",
+    "server_bridge.py:sweep": "the same for the DELETE of old rows (_SWEEP_SQL), the values bound",
     "kvutil.py:kv_by": "a namespace and a field name written in our code (the value is compared as a bound one)", "kvutil.py:kv_ms_col": "the same",
     "ledger.py:creator_lock": "wait or don't wait: two fixed texts", "media_closing.py:counts": "a fixed number of milliseconds",
     "models.py:": "the conditions of partial indexes", "plan_extras.py:seat_rows": "the text of a partial index", "post_upgrade.py:backfill_last_at": "one fixed command",
