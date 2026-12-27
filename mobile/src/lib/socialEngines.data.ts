@@ -7,6 +7,9 @@ export const ENGINE_DEFAULTS = {
     "lookEdges": 100
   },
   "faceLens30": {
+    "lensesFlat": [],
+    "lensesDeep": [],
+    "lensesTint": [],
     "lensesOn": [
       "marigold",
       "starShades",
