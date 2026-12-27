@@ -211,7 +211,7 @@ export function Personas({ navigation }: any) {
   const face = (k: 'close' | 'work') => d[k] ?? { name: '', bio: '' };
   const set = (k: 'close' | 'work', patch: any) => setD({ ...d, [k]: { ...face(k), ...patch } });
   const save = () => call<any>('PUT', '/me/personas', { close: closeOn && face('close').name.trim() ? face('close') : null, work: workOn && face('work').name.trim() ? face('work') : null, workIds: d.workIds })
-    .then(r => { setD(r); show('Personas saved'); }).catch(e => show(e.message, 'err'));
+    .then(r => { setD(r); show($t('app.screens.Chains.personas_saved', 'Personas saved')); }).catch(e => show(e.message, 'err'));
   return (
     <FooterHost><Screen>
       <Header title={$t("app.screens.Chains.personas", "Personas")} sub={$t("app.screens.Chains.one_account_the_right_face_for_each_audi", "One account · the right face for each audience")} />
