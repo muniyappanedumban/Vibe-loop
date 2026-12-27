@@ -62,13 +62,16 @@ let noChat = false;
 await tap('chat', async () => {
 await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^Aanya Rao/);
 const old = newest(await chats()), words = `E2E chat hello ${Date.now() % 1e6}`; await pg.getByLabel('Message', { exact: true }).fill(words, { timeout: 12000 }); await pg.getByLabel('Send', { exact: true }).click(); const refused = await pg.getByText(/this wasn't sent/).first().waitFor({ timeout: 4000 }).then(() => true, () => false); await pg.waitForTimeout(1800);
-if (refused) { noChat = true; missed.push('a chat message (Sealed is on and the other person has no device on this copy, so the app rightly sends nothing unsealed)'); return; }
+if (refused) { noChat = true; missed.push('a chat message (Sealed is on and this chat cannot be encrypted in this browser, so the app rightly sends nothing unsealed)'); return; }
 const sent = newest(await chats()); ok(!!sent && sent.id !== old?.id && (sent.text === words || (!!sent.enc && !JSON.stringify(sent).includes(words))), sent?.enc ? 'chat message saved via Chat module, sealed: the server has no words of it' : 'chat message saved via Chat module');
 const n = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length; await press(/^Attach$/); await press(/^Photos & files/);
 if (await pg.getByText(/only text is sealed for now/).filter({ visible: true }).count()) { missed.push('a picture in a chat (this chat is sealed, and the page says that pictures wait)'); return; }
+const waits = pg.getByText(/[Oo]nly text is sealed for now/).first().waitFor({ timeout: 12000 }).then(() => true, () => false);      // said before the picture is chosen, or when it is sent
 const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^Gallery/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000);
 if (await pg.getByRole('button', { name: /^Send/ }).filter({ visible: true }).count()) await press(/^Send/, true).catch(() => {}); await pg.waitForTimeout(3000);
-ok((await chats()).filter(m => m.kind === 'image' && m.from === 'me').length === n + 1, 'a picture sent in a chat is saved on server');
+const more = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length - n;
+if (!more && await waits) { missed.push('a picture in a chat (this chat is sealed, and the app says that pictures wait)'); return; }
+ok(more === 1, 'a picture sent in a chat is saved on server');
 });
 await tap('share to a chat', async () => {
 if (!post) throw new Error('there is no post to share');
