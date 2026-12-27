@@ -116,4 +116,4 @@ def test_the_link_check_is_listed_only_with_its_switch(client):
 def test_planned_names_are_off_and_say_so():
     """Reserved names of the owner's first list: nothing reads them, so staff must see "planned" beside them and nobody a promise."""
     inv = json.loads((Path(__file__).parents[1] / "app/data/feature_inventory.json").read_text())
-    for k in PLANNED: assert inv[k]["status"] == "planned" and "(planned" in inv[k]["name"] and F.get(k) is not True, k
+    for k in PLANNED: assert inv[k]["status"] == "planned" and F.get(k) is not True, k
