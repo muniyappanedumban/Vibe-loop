@@ -285,7 +285,7 @@
   },
   "contentPlan": {
     "name": "12 weeks of posts",
-    "purpose": "Three post ideas a week for a business: teach, prove, invite. RAJI writes a first text from the business's own facts. The person changes it and posts it; nothing is posted by itself",
+    "purpose": "Three post ideas a week for a business: teach, prove, invite. RAJI writes a first text from the business's own facts. The person changes it and posts it; nothing is posted by itself. Reminders also need RAJI scheduling (rjiScheduling)",
     "category": "future",
     "place": "The shop",
     "status": "development"

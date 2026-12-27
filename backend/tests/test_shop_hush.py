@@ -38,10 +38,10 @@ def test_a_row_as_it_is_now(room):
 
 def test_cart_order_and_the_one_card(room):
     x = room; assert look(x)["cart"] is None and look(x)["order"] is None; ok(put(x, x.rice, 2)); c = look(x); assert c["cart"] == {"count": 2, "total": 10000, "others": False} and c["open"] is True and look(x, x.seller)["cart"] is None
-    n = len(ok(x.c.get("/notices", headers=x.seller))); key = k(); o = buy(x, key=key); again = ok(x.c.post("/shop/orders", headers=x.buyer, json={"key": key, "payWay": "cash", "mark": "x"})); assert again["id"] == o["id"]; p = o["parts"][0]["id"]
+    seen = lambda: {n["id"]: n["title"] for n in ok(x.c.get("/notices", headers=x.seller))["items"]}; was = seen(); key = k(); o = buy(x, key=key); again = ok(x.c.post("/shop/orders", headers=x.buyer, json={"key": key, "payWay": "cash", "mark": "x"})); assert again["id"] == o["id"]; p = o["parts"][0]["id"]
     a = cards(x, x.buyer, "order"); b = cards(x, x.seller, "order"); assert len(a) == len(b) == 1 and a[0]["text"] == f"Order {o['number']}: Selvi Foods" and (a[0]["ref"]["side"], b[0]["ref"]["side"]) == ("buyer", "store")
     r = a[0]["ref"]; assert r["lines"] == [{"name": "Rice", "variant": None, "qty": 2}] and r["total"] == 10000 and [s["state"] for s in r["steps"]] == ["placed"] and not {"doorCode", "collectCode", "address", "phone", "by"} & set(r) and "Lake" not in str(b) and "98765" not in str(b)
-    assert len(ok(x.c.get("/notices", headers=x.seller))) == n + 1      # one notice for one order: the shop's own
+    assert [t for i, t in seen().items() if i not in was] == ["New order"]      # one notice for one order: the shop's own
     do(x, p, "accept"); r = cards(x, x.seller, "order"); assert len(r) == 1 and [s["state"] for s in r[0]["ref"]["steps"]] == ["placed", "accepted"]; s = look(x); assert s["cart"] is None and s["order"] == {"order": o["id"], "part": p}
 
 def test_sent_on_blocked_and_shut(room):
@@ -51,7 +51,7 @@ def test_sent_on_blocked_and_shut(room):
     with SessionLocal() as db: db.get(S.ShopStore, x.sid).state = "closed"; db.commit()
     look(x, code=404); assert "store" not in (bar(x, x.buyer)["shop"] or {}) and cards(x, x.buyer, "order") == [] and next(i for i in msgs(x, x.buyer) if i["id"] == m["id"])["ref"] == X.GONE
     with SessionLocal() as db: db.get(S.ShopStore, x.sid).state = "open"; db.commit()
-    look(x); ok(x.c.post("/users/usr_riya/block", headers=x.buyer)); look(x, code=404)
+    look(x); ok(x.c.post("/edges/block/usr_riya", headers=x.buyer)); look(x, code=404)
 
 def test_nothing_in_a_sealed_or_secret_chat(room, monkeypatch):
     x = room; monkeypatch.setattr("app.routes_chat.conv_e2ee", lambda *a: True); look(x); monkeypatch.setitem(BASE["features"], "sealed", True); look(x, code=404); assert send(x, [x.rice]).status_code == 404
