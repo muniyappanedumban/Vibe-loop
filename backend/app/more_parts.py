@@ -344,11 +344,21 @@ def notes(oid: str, b: NotesIn, u: M.User = Depends(WRITE), db: Session = Depend
         mf = visible_file(db, given["spot"])
         if not mf or getattr(mf, "owner_id", u.id) != u.id: raise HTTPException(422, "Send the photo first")
     r = kv_lock(db, "lift_notes", o.id, {}); r.value = {**(r.value or {}), **given}
-    if o.driver_id: F.tell(db, o.driver_id, "A note for your lift", o.number, o.id)
+    if o.driver_id: F.tell(db, o.driver_id, "A note for your lift", o.number, o.id, "LiftWork")
     db.commit(); return {"notes": r.value}
 def _notes_json(db: Session, o, me) -> dict:
-    v = _val(db, "lift_notes", o.id); return {"notes": v} if v else {}
+    """For the passenger and the chosen driver, until the lift is over: then nobody needs the photo of somebody's door any more."""
+    v = {} if o.state in F.L.OVER else dict(_val(db, "lift_notes", o.id) or {})
+    if v.get("spot"):
+        from .town_common import signed, visible_file
+        v["spot"] = (signed(v["spot"]) or {}).get("url") if visible_file(db, v["spot"]) else None
+    return {"notes": v} if v else {}
 F.EXTRA.append(_notes_json)
+ASKED = ("liftLuggage", "liftPets", "liftSpot", "liftHourly", "liftStops", "liftForOther")
+def _parts_json(db: Session, o, me) -> dict:
+    """Which extras the passenger can use on this order in its place: the page draws no button that would only answer no."""
+    return {} if me.id != o.person_id or o.state in F.L.OVER else {"parts": [p for p in ASKED if F.on(db, me, p) and F.open_at(db, p, o.state_code, o.district)]}
+F.EXTRA.append(_parts_json)
 
 class CheckIn(BaseModel): ok: bool
 @router.get("/lift/orders/{oid}/check")
@@ -433,13 +443,14 @@ def _bk(db: Session, u: M.User, bid: str, part: str):
     if not b or not is_home(s) or u.id not in (b.user_id, s.owner_id): raise HTTPException(404, "Not found")
     _home(db, u, part, s); return b, s, ("helper" if s.owner_id == u.id else "customer")
 
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"); M12 = {f"{i:02d}" for i in range(1, 13)}
 class DayIn(BaseModel): day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); came: bool
 @router.get("/home/helpers/{sid}/days")
 def days(sid: str, month: str = Query(pattern=r"^\d{4}-\d{2}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = _helper(db, sid, u); _home(db, u, "homeDays", s)
     if _side(db, u, s) != "customer": raise HTTPException(404, "Not found")
     v = {k: x for k, x in _val(db, "home_days", f"{s.id}:{u.id}").items() if k.startswith(month)}
-    came = sum(1 for x in v.values() if x); return {"days": v, "came": came, "missed": len(v) - came, "raji": f"{month}: came {came} days, missed {len(v) - came}."}
+    came = sum(1 for x in v.values() if x); return {"days": v, "came": came, "missed": len(v) - came, "raji": f"{MONTHS[int(month[5:]) - 1] if month[5:] in M12 else month}: came {came} {'day' if came == 1 else 'days'}, missed {len(v) - came}."}
 @router.post("/home/helpers/{sid}/days")
 def day_put(sid: str, b: DayIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     s = _helper(db, sid, u); _home(db, u, "homeDays", s)
@@ -480,7 +491,7 @@ def menu(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     key = f"{s.id}:{u.id}" if side == "customer" else None
     if side == "helper": return {"items": [{"customer": "" if gone_for(u, p := db.get(M.User, k.split(":")[1])) else p.name, **x} for k, x in _menus(db, s.id)], "side": side}
     v = _val(db, "home_menu", key); empty = [d for d in DAYS if not v.get("days", {}).get(d)]
-    return {"menu": v, "side": side, "raji": f"{len(empty)} days have no dish yet. Seasonal: lighter dishes in summer, more greens in winter." if empty else None}
+    return {"menu": v, "side": side, "raji": f"{len(empty)} {'day has' if len(empty) == 1 else 'days have'} no dish yet. Seasonal: lighter dishes in summer, more greens in winter." if empty else None}
 def _menus(db: Session, sid: str): return [(r.key, r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "home_menu", M.KV.key.like(f"{sid}:%")).limit(100))]
 @router.put("/home/helpers/{sid}/menu")
 def menu_put(sid: str, b: MenuIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -565,10 +576,11 @@ def checklist_tick(bid: str, i: int, u: M.User = Depends(WRITE), db: Session = D
 @router.get("/home/helpers/{sid}/card")
 def card(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = _helper(db, sid, u); _home(db, u, "homeCard", s)
-    from .home_services import _done, mine
-    h = mine(s); paper_ok = not (s.settings or {}).get("paperEnded")
+    from .home_services import _done, mine, papers_checked
+    h = mine(s); ended = (s.settings or {}).get("paperEnded"); ok = s.state == "open" and papers_checked(db, s)
     return {"name": s.name, "picture": s.logo, "town": s.town, "since": h["since"], "kinds": h["kinds"], "languages": h["languages"], "done": _done(db, [s.id]).get(s.id, 0),
-            "checked": s.state == "open" and paper_ok, "number": s.id[-6:].upper(), "raji": "Checked: LoopVib staff saw this helper's papers before the page opened." if paper_ok else "Papers have ended: book only after they are renewed."}
+            "checked": ok, "number": s.id[-6:].upper(), "raji": "Papers have ended: book only after they are renewed." if ended else "LoopVib checked this helper's papers before the page opened." if ok
+            else "LoopVib staff looked at this page. No papers were asked for: ask for an ID when they come." if s.decided_at else "Our staff haven't looked at this page yet: ask for an ID when they come."}
 
 class GiftIn(BaseModel): what: str = Field(min_length=2, max_length=80); day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
 @router.get("/home/helpers/{sid}/gifts")

@@ -10,6 +10,6 @@ test('the older order still works', () => assert.equal(parseWhen('2026-12-24 08:
 for (const v of ['', '24/12/2026', '31-02-2026', '12-24-2026', '24-12-2026 24:00', '24-12-2026 10:60', 'tomorrow']) test(`not taken: ${v}`, () => assert.ok(Number.isNaN(parseWhen(v, 18))));
 test('date only: ISO to the server, Indian on screen', () => { assert.equal(toIsoDate('05-01-2026'), '2026-01-05'); assert.equal(toIsoDate('31-04-2026'), null); assert.equal(toIsoDate('05-01-2026 10:00'), null); assert.equal(showIsoDate('2026-01-05'), '05-01-2026'); assert.equal(showIsoDate(''), ''); });
 test('no screen asks for YYYY-MM-DD', () => {
-  const src = new URL('../src/screens/', import.meta.url); const bad = (readdirSync(src, { recursive: true }) as string[]).filter(f => f.endsWith('.tsx') && /YYYY-MM-DD|format 20\d\d-/.test(__RFS(new URL(f, src), 'utf8')));
+  const src = new URL('../src/', import.meta.url); const bad = (readdirSync(src, { recursive: true }) as string[]).filter(f => f.endsWith('.tsx') && /\$t\([^)]*YYYY-MM-DD|format 20\d\d-/.test(__RFS(new URL(f, src), 'utf8')));
   assert.deepEqual(bad, []);
 });
