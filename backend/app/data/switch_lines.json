@@ -449,9 +449,6 @@
     "name": "Boost several posts at once",
     "line": "One budget split evenly over two to twenty of your own posts, one receipt. Each post is checked like a single boost."
   },
-  "catering": {"name": "Food, Catering & Events", "line": "Caterers and event planners take bookings; the customer pays them directly and LoopVib takes only its own fees."},
-  "cateringFees": {"name": "Catering: fees to LoopVib", "line": "Booking fee, platform fee on both sides, commission and registration fees, each a rule the admin typed."},
-  "cateringPlans": {"name": "Catering: plans", "line": "Monthly, six-month and yearly plans for caterers and event planners, priced by the admin."},
   "creatorAgency": {
     "name": "Agency for creators",
     "line": "A creator lets an agency do only what they tick, and can end it at any time. Money stays with the creator."

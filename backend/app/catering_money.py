@@ -20,20 +20,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import join_fee as JF, models as M, models_shop as S, money_pauses as MP, price_book as PB, shop_admin as SA, shop_base as B, shop_money as MO, shop_pay as SP, shop_pay_desks as SD, shop_plan_limits as PLM
-from .config_resolver import BASE
 from .db import get_db
-from .feature_registry import META
-from .kvutil import kv_lock, kv_put
+from .kvutil import kv_lock
 from .perms import perm
 from .security import audit, current_user
 
 SWITCH, FEES_SW, PLANS_SW = "catering", "cateringFees", "cateringPlans"
-for _k in (SWITCH, FEES_SW, PLANS_SW): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("shop", "vibeloop5", "normal", ["shop", "shopBookings"] if _k == SWITCH else [SWITCH]))
+# the switches catering / cateringFees / cateringPlans and their plain lines are registered once, in catering.py (vibeloop5)
 GROUP, SIDE, KIND = "Catering & Events", "catering", "cater_fee"      # the admin's desk group; the plan side; the order kind of every LoopVib payment of this part
 if GROUP not in SA.GROUPS: SA.GROUPS.insert(SA.GROUPS.index("Plans and fees") + 1, GROUP)
-SA.PARTS.setdefault(SWITCH, ("Food, Catering & Events", "Caterers and event planners take bookings; the customer pays them directly, LoopVib takes only its own fees.", GROUP))
-SA.PARTS.setdefault(FEES_SW, ("Catering: fees to LoopVib", "Booking fee, platform fee on both sides, commission and registration fees, each a rule the admin typed.", GROUP))
-SA.PARTS.setdefault(PLANS_SW, ("Catering: plans", "Monthly, six-month and yearly plans for caterers and event planners, priced by the admin.", GROUP))
 OWED, OUTSIDE, PAID_JOIN = "cater_owed", "cater_outside", "cater_join"      # KV: receivables by booking; evidence of payments outside; registration fees paid, by store
 US, PROVIDER = "loopvib", "provider"
 WALLET_TAG = {"fee_store": "fee", "commission": "share"}      # the wallet key of each of the provider's lines: cater:{bid}:fee / :share
