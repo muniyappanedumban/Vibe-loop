@@ -69,11 +69,13 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         sets = [{w["id"] for w in L.ways(l["item"], s)} for l in pt["lines"]]; ws = [w for w in L.ways(None, s) if all(w["id"] in x for x in sets)]
         chosen = ways.get(sid) if ways.get(sid) in {w["id"] for w in ws} else next((w["id"] for w in ws if w["open"]), None); far = B.km(*(point(addr).get(k) for k in ("lat", "lng")), s.lat, s.lng); gst = bool(B.gst_no(db, s)) or None
         one = {"store": sid, "ours": sid in L.own, "brand": s.brand_id, "category": pt["lines"][0]["item"].kind_id if pt["lines"] else None, "way": order_way, "gst": gst is True, "selfDelivery": s.self_delivery, "metres": round((far or 0) * 1000), "grams": sum((l["item"].grams or 0) * l["qty"] for l in pt["lines"]),
-               "items": [{"id": l["key"], "name": l["name"], "qty": l["qty"], "price": l["price"], "gstBps": L.bps(l["item"]), "hsn": l["item"].hsn, "noReturn": l["item"].no_return} for l in pt["lines"]]}
+               "items": [{"id": l["key"], "name": l["name"], "qty": l["qty"], "price": l["price"], "gstBps": L.bps(l["item"]), **({"step": st} if (st := L.tax_parts(l["item"])[1]) else {}), "hsn": l["item"].hsn, "noReturn": l["item"].no_return} for l in pt["lines"]]}
+        ride = L.ride_bps() if order_way == "loopvib" and not s.self_delivery and sid not in L.own else None; fees = MO.riders(rules, ride); food = L.tax_parts(pt["lines"][0]["item"])[0] if order_way == "loopvib" and pt["lines"] else None
+        one |= {**({"foodBps": food} if food is not None else {}), **({"rideBps": ride} if ride is not None else {})}      # GST that LoopVib pays itself
         street = None
         for w in ws:
             kind = "courier" if w["id"] == "courier" else "delivery"
-            fee = MO.line(rules, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "product": [l["item"].product_id for l in pt["lines"]], "way": order_way, "service": w["id"], "own": s.self_delivery}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
+            fee = MO.line(fees, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "product": [l["item"].product_id for l in pt["lines"]], "way": order_way, "service": w["id"], "own": s.self_delivery}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
             if w["id"] == "collect" and (L.on("shopPickupPlan", s) or FM.on(db)): one["pickup"] = True; fee = MO.line(rules, "pickup", {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": "collect"}, L.now, gst=one["gst"], base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"])
             w["fee"] = (fee or {}).get("gross", 0) if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
             if w["id"] == SR.WAY and w["fee"] and order_way == "loopvib" and when is None and (run := SR.for_cart(db, u, s, addr, M.now_ms())):      # one fee for a street (shop_street.py)
@@ -85,7 +87,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         w = {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": chosen, "own": s.self_delivery, "busy": busy(db, s, rules)}; base = sum((l["price"] or 0) * l["qty"] for l in pt["lines"]); one["busy"] = w["busy"]
         if order_way == "loopvib" and chosen:
             pt["limits"] = MO.limits(rules, w, L.now); pt["json"]["limit"] = MO.outside(pt["limits"], base, one["metres"], chosen == "collect")
-            pt["json"]["next"] = MO.next_step(rules, "delivery", w, L.now, base, one["metres"], one["grams"]) if chosen in ("quick", "standard") and not (street and chosen == SR.WAY) else None
+            pt["json"]["next"] = MO.next_step(fees, "delivery", w, L.now, base, one["metres"], one["grams"]) if chosen in ("quick", "standard") and not (street and chosen == SR.WAY) else None
         if L.on("shopAddressReach") and addr is not None: pt["json"]["reach"] = reach_of(pt["json"])
         if not chosen or not next(w for w in ws if w["id"] == chosen)["open"]: bad = True
         ask.append({**one, "service": chosen, **({"street": street} if street and chosen == SR.WAY else {})})

@@ -54,10 +54,20 @@ def _part(b: OrderIn, w: dict) -> dict:
     return {"store": w.get("store") or "try", "category": w.get("category"), "brand": w.get("brand"), "plan": w.get("plan"), "service": b.service, "way": b.way, "gst": b.gst, "selfDelivery": b.selfDelivery, "metres": b.metres, "grams": b.grams, "busy": b.busy, "pickup": b.service == "collect",
             "items": [{"id": "goods", "name": "Products", "qty": n, "price": b.amount // n, "gstBps": b.goodsGstBps}]}
 
+def _gst(db: Session, b: OrderIn, s) -> dict:
+    """GST that LoopVib pays itself, as the cart puts it in (shop_cart.view)."""
+    from . import tax_rules as T
+    if s and s.id in SP.own(db): return {}
+    r = T.shop_rules(db); f = r.get("food"); return {**({"foodBps": f["bps"]} if f and s and s.kind in f["kinds"] else {}), **({"rideBps": r["delivery"]} if r.get("delivery") is not None else {})}
+
+def _step(db: Session, b: OrderIn) -> dict | None:
+    from . import tax_rules as T
+    return T.step_of(db, T.shop_rules(db), b.category)
+
 def order(db: Session, b: OrderIn, w: dict, s, rs: list[dict], offers: list[dict], at: int) -> dict:
     """One order of the shop: what the buyer pays, and who gets what after it was delivered, sent back or cancelled."""
     if not b.amount: raise HTTPException(422, "Type what the products cost")
-    pt = _part(b, w); q = MO.quote([pt], rs, {k: x for k, x in w.items() if k not in ("store", "brand", "plan", "category")}, at, offers, (b.code or "").strip().upper() or None); p = q["parts"][0]; on = {"base": b.amount, "metres": b.metres}; f = q["buyerFee"]
+    pt = {**_part(b, w), **_gst(db, b, s)}; pt["items"] = [{**i, **({"step": st} if (st := _step(db, b)) else {})} for i in pt["items"]]; q = MO.quote([pt], rs, {k: x for k, x in w.items() if k not in ("store", "brand", "plan", "category")}, at, offers, (b.code or "").strip().upper() or None); p = q["parts"][0]; on = {"base": b.amount, "metres": b.metres}; f = q["buyerFee"]
     ww = {**w, "way": b.way, "service": b.service, "own": b.selfDelivery, "busy": b.busy}; lim = MO.limits(rs, ww, at); lines = [_say(l, rs, "buyer") for l in [*p["extra"], *((f.get("lines") or [f]) if f else [])]] + [_say(l, rs, "store") for l in [*([p["saleFee"]] if p["saleFee"] else []), *(p.get("storePays") or [])]]
     for l in lines:
         r = next((r for r in rs if r.get("id") == l["rule"]), None)
@@ -75,7 +85,7 @@ def order(db: Session, b: OrderIn, w: dict, s, rs: list[dict], offers: list[dict
     if b.then == "failed": paid = gone = 0
     dead = b.then in ("failed", "all_back", "cancelled"); x = MO.settle(p, refunds=refunds, tcs_bps=tcs, tds_bps=tds); store = 0 if dead or b.way != "loopvib" else x["toStore"]
     pay = MO.pick(rs, "driver_pay", {**ww, "side": "driver"}, at); drives = b.service in ("standard", "quick") and not b.selfDelivery and b.way == "loopvib" and not dead; driver = MO.fee(pay, **on, grams=b.grams) if drives and pay and MO.is_set(pay) else None if drives else 0
-    carry = [l for l in p["extra"] if l["kind"] not in MO.HOME and not b.selfDelivery]; taxes = 0 if dead or b.way != "loopvib" else (f["tax"] if f else 0) + x["feeTax"] + sum(l["tax"] for l in carry) + sum(l["tax"] for l in p.get("storePays") or [])
+    carry = [l for l in p["extra"] if l["kind"] not in MO.HOME and not b.selfDelivery]; taxes = 0 if dead or b.way != "loopvib" else (f["tax"] if f else 0) + x["feeTax"] + sum(l["tax"] for l in carry) + sum(l["tax"] for l in p.get("storePays") or []) + x.get("gstByUs", 0)
     held = (x["tcs"] + x["tds"]) if not dead and b.way == "loopvib" else 0; stays = (paid - gone if b.way == "loopvib" else (0 if dead else fee)) - store - held; out = MO.outside(lim, b.amount, b.metres, b.service == "collect")
     return {"base": q["goods"], "goodsTax": sum(i["tax"] for i in p["items"]), "lines": lines, "off": p["off"], "freeDelivery": p["freeDelivery"], "offer": {"name": of.get("name") or of.get("code") or "Offer", "code": of.get("code"), "store": 0 if ours else given, "loopvib": given if ours else 0} if of and not p.get("offer2") else {"name": " + ".join(x["name"] for x in MO.used_offers(p)), "code": next((x.get("code") for x in offers if x.get("code") and x["id"] in [y["id"] for y in MO.used_offers(p)]), None), "store": MO.of_store(p, given), "loopvib": given - MO.of_store(p, given)} if of else None,
             "code": None if (of or {}).get("code") and (of or {}).get("code") == (b.code or "").strip().upper() else CD.why_not(db, b.person, b.code, [{"goods": b.amount, "where": {**ww}}], ww, at), "total": q["total"], "tax": q["tax"], "notSet": q["notSet"], "notTaken": q.get("notTaken") or [], "limits": lim, "outside": out,

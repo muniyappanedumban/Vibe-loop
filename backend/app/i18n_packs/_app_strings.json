@@ -29993,5 +29993,6 @@
   "app.screens.Hub.urgent_in": "Your urgent report {t} is with our team. If somebody is in danger now, do not wait for us: call.",
   "app.screens.extras.B17.write_them": "Write",
   "app.screens.extras.B17.fine_now": "I’m fine now",
-  "app.screens.extras.B17.ended": "Ended. We tell the friends who were asked."
+  "app.screens.extras.B17.ended": "Ended. We tell the friends who were asked.",
+  "app.shop.store.ml_gstus": "GST that LoopVib pays for you"
 }
