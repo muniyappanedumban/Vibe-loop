@@ -341,6 +341,7 @@ BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
 BASE["features"].setdefault("webOfflineShell", False)  # 27 Dec: the web app opens without a network (its own page and build files kept by a small worker; mobile/public/sw.js)
+BASE["features"].setdefault("lookVersions", False)  # 27 Dec: versions of a website's look, drafts, go live and go back (look_versions.py)
 BASE["features"].setdefault("rjiLinkCheck", False)  # vl9 21 Dec idea: RAJI: link safety check, OFF
 BASE["features"].setdefault("linkShopPrice", False)  # vl9 21 Dec idea: Shop price on links, OFF
 BASE["features"].setdefault("speedAlert", False)  # vl9 21 Dec idea: VibeMap: speed alert, OFF

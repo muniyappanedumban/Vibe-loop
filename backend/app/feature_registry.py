@@ -251,6 +251,7 @@ META["adsPerson"] = ("ads", "vibeloop4", "money", [])      # owner 12 Dec: per-p
 META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
 META["glowWeb"] = ("reach", "vibeloop9", "normal", [])      # owner 21 Dec: Glow videos on the website, OFF
 META["webOfflineShell"] = ("reach", "vibeloop14", "normal", [])      # 27 Dec: the web app opens without a network, OFF
+META["lookVersions"] = ("website", "vibeloop4b", "normal", [])      # 27 Dec: versions of a website's look, OFF
 META["rjiLinkCheck"] = ("rji", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["linkShopPrice"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["speedAlert"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
