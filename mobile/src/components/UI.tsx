@@ -153,7 +153,7 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
 
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
-export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
+export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly, hint }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; /** what the press does, for a screen reader, when the title alone doesn't say */ hint?: string; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   // owner 22 Dec (simple): one tap = one action. While the press is still working (a promise) or within 250 ms (a bounce), more taps do nothing; steppers still count every deliberate tap.
   const busy = React.useRef(0);
   const bk = useScreenKey(); const once = onPress ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; if (kind !== 'ghost') clearEdited(bk); let r: any; try { r = (onPress as any)(); } catch (e) { busy.current = 0; throw e; }
@@ -174,13 +174,13 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   if (sky) {
     const fill = off ? sky.c.surface2 : kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'lime' ? sky.c.accent2 : kind === 'danger' ? sky.c.danger : undefined;
     return (
-      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ maxWidth: '100%', borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
+      <PressScale accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint} disabled={disabled} onPress={tap} style={[{ maxWidth: '100%', borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
         {kind === 'prism' && !off ? <LinearGradient colors={mainOf(sky.c).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.pill }}>{content}</LinearGradient> : content}
       </PressScale>
     );
   }
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
+    <PressScale accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint} disabled={disabled} onPress={tap} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
     </PressScale>
   );
