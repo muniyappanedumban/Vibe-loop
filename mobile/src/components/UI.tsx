@@ -27,7 +27,7 @@ import { markEdited, clearEdited } from '../lib/unsaved';
 import { usePageMotion } from '../lib/pageMotion';
 import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
 import { design, partOf } from '../theme/designs';
-import { isDark } from '../theme/appearance';
+import { isDark, pageSide } from '../theme/appearance';
 import { t as $t, useSwitch as useSwitchUI } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from './ScrollHost';
 import React from 'react';
@@ -82,7 +82,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   } : undefined;
   const sh = useScrollHost(extra, keep);
   const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: Math.max(bottom, 58 + Math.max(ins.bottom, 14) + 28) }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, PAGE_COL, style]}><Sections>{children}</Sections></View>;   /* PAGE_COL: a readable width on tablets, in every design */
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? pageSide(S.lg + 4) : 0, paddingBottom: Math.max(bottom, 58 + Math.max(ins.bottom, 14) + 28) }, inTabs && room.right > 0 && { paddingRight: (pad ? pageSide(S.lg + 4) : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? pageSide(S.lg + 4) : 0) + room.left }, PAGE_COL, style]}><Sections>{children}</Sections></View>;   /* PAGE_COL: a readable width on tablets, in every design */
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
@@ -526,12 +526,12 @@ export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode
   // While the keyboard is up the home-indicator inset isn't needed: keep the button flush above the keyboard
   React.useEffect(() => { const a = Keyboard.addListener('keyboardWillShow', () => setKb(true)); const b = Keyboard.addListener('keyboardWillHide', () => setKb(false));
     const c = Keyboard.addListener('keyboardDidShow', () => setKb(true)); const d = Keyboard.addListener('keyboardDidHide', () => setKb(false)); return () => { a.remove(); b.remove(); c.remove(); d.remove(); }; }, []);
-  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: vsp(10), paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, { ...PAGE_COL, maxWidth: PAGE_MAX - 2 * (S.lg + 4) }]/* in line with the page above it on wide screens */}>{children}</View></View>;
+  return <View style={{ paddingHorizontal: pageSide(S.lg + 4), paddingTop: vsp(10), paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, { ...PAGE_COL, maxWidth: PAGE_MAX - 2 * (S.lg + 4) }]/* in line with the page above it on wide screens */}>{children}</View></View>;
 }
 /** Wraps a screen that has a FixedFooter: the keyboard pushes the footer up instead of covering it (vibeloop3 L1); the inner Screen then skips its own KAV.
  *  Use in place of the screen's outer <View style={{ flex: 1 }}>. */
-export function FooterHost({ children }: { children: React.ReactNode }) {
-  return <FooterHostCtx.Provider value={true}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{children}</KeyboardAvoidingView></FooterHostCtx.Provider>;
+export function FooterHost({ children, lifted }: { children: React.ReactNode; lifted?: boolean /* a sheet that rises with the keyboard itself */ }) {
+  return <FooterHostCtx.Provider value={true}><KeyboardAvoidingView enabled={!lifted} behavior="padding" style={{ flex: 1 }}>{children}</KeyboardAvoidingView></FooterHostCtx.Provider>;
 }
 const FooterHostCtx = React.createContext(false);
 

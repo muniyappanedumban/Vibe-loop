@@ -65,7 +65,7 @@ import { snapLayers, snapLook, townOnly } from '../../lib/magicLooks';
 import { MAX_BLINK, MAX_TEXT, type Layer } from '../../lib/layers';
 import { VideoClip } from '../../components/VideoClip';
 import { useHushPrefs } from '../hushPrefs';
-import { LENSES, LensOverlay } from '../../components/Lens';
+import { LENSES, LensOverlay } from '../../components/Lens'; import { snapOn } from '../../lib/snapFirst';
 import { LookPicker, SwipeLooks } from '../../components/LookPicker';
 import { LookPic, useTrueLooks } from '../../components/TrueLook';
 import { nowKey } from '../../lib/newLooks';
@@ -569,7 +569,13 @@ function LiveCameraScreen({ navigation, route }: any) {
     </View>
   );
 }
-export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
+/** One camera for everything (features.snapFirst, OFF): without a chat to send to, Lensbox is the same full-screen camera as +. */
+const LiveCameraGate = withVault('LiveCamera', LiveCameraScreen);
+export function LiveCamera(p: any) {
+  const one = useConfig(x => snapOn(x.cfg.features)) && !p.route?.params?.convId && online();
+  useEffect(() => { if (one) p.navigation.replace('NewPost', { mode: 'story' }); }, [one]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return one ? <View style={{ flex: 1, backgroundColor: '#0E0B14' }} /> : <LiveCameraGate {...p} />;
+}
 const make_lc = () => StyleSheet.create({ field: { minWidth: 0, minHeight: 44, paddingVertical: 0, borderRadius: 12, paddingHorizontal: vsp(12), color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
 /** The picture is taken: the screen flashes white once (OFF, or Reduce Motion: nothing). */

@@ -83,7 +83,7 @@ export function MakeCamera({ navigation }: any) {
     <LightStatusBar />
     <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} flash={flash} enableTorch={mode === 'video' && flash === 'on'} zoom={zoom} mode={mode === 'video' ? 'video' : 'picture'} active={focused} {...pro.camera} />
     {look && !peek ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look} /></View> : null}
-    {trueOn && !recording ? <View style={StyleSheet.absoluteFill}><SwipeLooks kind={mode} value={look ?? 'none'} onPick={k => setLook(k === 'none' ? null : k)}><View style={{ width: '100%', height: '100%' }} /></SwipeLooks></View> : null}
+    {trueOn && !recording ? <View style={StyleSheet.absoluteFill}><SwipeLooks kind={mode} value={look ?? 'none'} onPick={k => setLook(k === 'none' ? null : k)}><View style={{ width, height }} /></SwipeLooks></View> : null}
     {look && !recording ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.MakeCamera.compare', 'Hold to see without the look')} onPressIn={() => setPeek(true)} onPressOut={() => setPeek(false)}
       style={{ position: 'absolute', right: 16, top: '45%', minWidth: 44, minHeight: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}><Icon name="eye" size={22} color="#fff" /></Pressable> : null}
     <ProView pro={pro} box={g} />

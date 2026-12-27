@@ -41,7 +41,7 @@ import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
 import { ShareInbox } from './src/components/ShareInbox';
 import { ShareSheetHost } from './src/components/ShareSheet';   // only the admin's apps when sharing (shareApps, OFF)
-import { useConfig as useCfgGate, versionLt } from './src/lib/config';
+import { useConfig as useCfgGate, versionLt, useSwitch } from './src/lib/config';
 import { refresh } from './src/lib/sync';
 import { registerEngine } from './src/lib/rjiEngine';
 import { startUsageReporter } from './src/lib/usage';
@@ -348,6 +348,7 @@ import { bootMark } from './src/lib/bootMarks';
 import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
 // RAJI all day (rjiVoice247 + the person's voice247, both OFF): start or stop the "Hello RAJI" listener once signed in; quiet on failure.
 setTimeout(() => { Promise.all([import('./src/lib/rjiAlways'), import('./src/screens/RjiAi')]).then(([a, r]) => a.syncAlways(r.alwaysText(navRef as any))).catch(() => {}); }, 15_000);
+const OVER_PAGE = { presentation: 'transparentModal' as const, animation: 'slide_from_bottom' as const, contentStyle: { backgroundColor: 'transparent' } };
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
 /** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */
@@ -405,6 +406,7 @@ const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new U
 
 export default function App() {
   bootMark('appRender');
+  const overPage = useSwitch('commentSheet');      // comments lie over the post or video they belong to (OFF)
   const desk = useDesk();   // owner 15 Dec: on a wide browser pages opened on top keep the left rail (webDesk, OFF)
   const col = webCol(Platform.OS, useWindowDimensions().width, desk);   // owner 20 Dec: wide browser without the rail, one centred column for header, page and tab bar
   const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
@@ -482,7 +484,7 @@ export default function App() {
           {/* no fade between Glow and Hush: the old side went half see-through over a dark window, which looked like the app blinking (owner's phone, 14 Dec) */}
           <Stack.Screen name="Main" component={GlowSide} options={{ animation: 'none' }} />
           <Stack.Screen name="ChatMain" component={HushSide} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
-          {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
+          {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} {...(k === 'Comments' && overPage ? { options: OVER_PAGE } : {})} />)}
         </Stack.Navigator>
         </View><RajiSide navRef={navRef} /></View></HandyRoot>
         <RajiDot navRef={navRef} />

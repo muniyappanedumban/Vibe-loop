@@ -43,6 +43,18 @@
     "name": "Home: a tile for each side",
     "line": "Big colour tiles under the greeting open Hush, Shop, Lift and Ads Manager. A tile shows only while its side is on."
   },
+  "commentSheet": {
+    "name": "Comments over the post",
+    "line": "Comments open over the post or video, which stays in sight above them. Pull down or tap outside to close."
+  },
+  "slimPages": {
+    "name": "Slim pages",
+    "line": "Less empty room round and between things, and slightly smaller words, on every page. People who chose bigger text keep it."
+  },
+  "snapFirst": {
+    "name": "Camera first",
+    "line": "A post, story or Mood opens the camera on the full screen. One tap takes it, a swipe changes the filter, then Share. Needs the new filters."
+  },
   "cameraModes": {
     "name": "Camera: post, story, clip, live",
     "line": "Pick where a shot goes: post, story, clip or live. Open on the front camera, tools left or right. Needs the Create camera."

@@ -19,7 +19,7 @@ import { S, T } from '../theme/tokens';
 const NAMES: Record<LensId, string> = { shades: 'Shades', crown: 'Crown', catEars: 'Cat ears', bindi: 'Bindi', moustache: 'Moustache', halo: 'Halo', flowerCrown: 'Flower crown', stars: 'Stars', laceMask: 'Lace mask', sugarSkull: 'Painted face', roseCrown: 'Gold roses', tiger: 'Tiger' };
 
 /** The one lens screen: the 30 lenses of 26 Dec when they are on, else the 12 drawn tints. */
-export function FaceTints({ navigation }: any) { const list = useLens30(); return list.length ? <LensCamera navigation={navigation} list={list} /> : <DrawnTints />; }
+export function FaceTints({ navigation, route }: any) { const list = useLens30(); return list.length ? <LensCamera navigation={navigation} list={list} start={route?.params?.lens} to={route?.params?.mode} /> : <DrawnTints />; }
 
 function DrawnTints() {
   const low = useLowEdge(40);

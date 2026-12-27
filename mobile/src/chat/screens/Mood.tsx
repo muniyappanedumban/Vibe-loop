@@ -22,6 +22,7 @@ import { Fx, MoModal, useMotion } from '../../lib/motion';
 import { dayOf, endChoices, left, step, together } from '../../lib/moodView';
 import { date, dateTime } from '../../lib/locale';
 import { tabAlias } from '../../lib/tabs';
+import { LensOverlay } from '../../components/Lens'; import { LookPic } from '../../components/TrueLook';
 import { isDark } from '../../theme/appearance';
 import { R, S } from '../../theme/tokens';
 import { CC } from '../theme';
@@ -142,11 +143,11 @@ function StatusViewInner({ navigation, route }: any) {
           {mine ? <CIconBtn size={44} name="gear" label={$t("app.chat.screens.Mood.mood_settings", "Mood settings")} onPress={() => navigation.navigate('MoodSettings')} /> : <CIconBtn size={44} name="more" label={$t("app.chat.screens.Mood.more", "More")} onPress={() => setSheet('more')} />}
         </View>
         <View onLayout={e => { setH(e.nativeEvent.layout.height); w.current = e.nativeEvent.layout.width; }} style={{ flex: 1, minHeight: 300, borderRadius: R.lg, overflow: 'hidden', backgroundColor: dark ? STAGE : v.bg ?? CC.teal }}>
-          {kind === 'video' ? (h && !bad ? <VideoClip key={`${v.id}${tries}`} uri={absUrl(v.media!.url)} h={h} fit="contain" sound seek ctlTop={12} player={{ hush: true, style: { top: 12 } }} active={focused && !sheet} onReady={() => setReady(true)} onError={() => setBad(true)} /> : null)
+          {kind === 'video' ? (h && !bad ? <VideoClip key={`${v.id}${tries}`} uri={absUrl(v.media!.url)} lens={v.media!.lens} h={h} fit="contain" sound seek ctlTop={12} player={{ hush: true, style: { top: 12 } }} active={focused && !sheet} onReady={() => setReady(true)} onError={() => setBad(true)} /> : null)
             : <Pressable onPress={e => press(e.nativeEvent.locationX, w.current)} onLongPress={() => setHeld(true)} onPressOut={() => setHeld(false)} delayLongPress={200} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
                 accessibilityRole="imagebutton" accessibilityLabel={kind === 'image' ? $t("app.chat.screens.Mood.photo_mood", "Photo Mood") : v.text || $t("app.chat.screens.Mood.mood", "Mood")} accessibilityHint={$t("app.chat.screens.Mood.hold_to_pause", "Hold to pause")}
                 accessibilityActions={[{ name: 'increment', label: $t("app.chat.screens.Mood.next_mood", "Next Mood") }, { name: 'decrement', label: $t("app.chat.screens.Mood.previous_mood", "Previous Mood") }]} onAccessibilityAction={e => go(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
-                {kind === 'image' ? (bad ? null : <Image key={tries} source={{ uri: absUrl(v.media!.url) }} onLoad={() => setReady(true)} onError={() => setBad(true)} resizeMode="contain" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />)
+                {kind === 'image' ? (bad ? null : <><LookPic lens={v.media!.lens} key={tries} source={{ uri: absUrl(v.media!.url) }} onLoad={() => setReady(true)} onError={() => setBad(true)} resizeMode="contain" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />{v.media!.lens && ready ? <LensOverlay lens={v.media!.lens} live={false} /> : null}</>)
                   : kind === 'audio' ? <View style={{ width: '88%', padding: vsp(20), borderRadius: R.lg, backgroundColor: 'rgba(255,255,255,.12)' }}><VoicePlayer uri={absUrl(v.media!.url)} me durationSec={v.media!.durationSec ?? undefined} /></View>
                   : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={170} /> : <Text style={{ color: inkOn(v.bg ?? CC.teal), fontWeight: '700', fontSize: vfs(28), textAlign: 'center', padding: vsp(24) }}>{v.text}</Text>}
               </Pressable>}
