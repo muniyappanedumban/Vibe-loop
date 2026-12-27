@@ -29994,5 +29994,6 @@
   "app.screens.extras.B17.write_them": "Write",
   "app.screens.extras.B17.fine_now": "I’m fine now",
   "app.screens.extras.B17.ended": "Ended. We tell the friends who were asked.",
-  "app.shop.store.ml_gstus": "GST that LoopVib pays for you"
+  "app.shop.store.ml_gstus": "GST that LoopVib pays for you",
+  "app.chat.screens.Parity.calls_loading": "Loading calls"
 }

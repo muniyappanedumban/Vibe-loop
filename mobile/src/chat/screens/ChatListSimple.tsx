@@ -153,7 +153,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
         {hits.length ? <><Text style={[ct.h3, { marginTop: S.lg, marginBottom: S.sm }]} accessibilityRole="header">{$t(K + 'in_messages', 'In messages')}</Text>
           <CCard>{hits.map(m => <CRow key={m.id} icon="chats" title={shortWords(m.plain ?? m.text)} sub={`${st.convs.find(c => c.id === m.convId)?.title ?? ''} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId, at: m.id })} />)}</CCard></> : null}
 
-        {!st.ready && !st.error ? <ListSkeleton rows={5} label={$t(K + 'loading', 'Loading chats')} /> : null}
+        {!st.ready && !st.error ? <ListSkeleton hush rows={5} label={$t(K + 'loading', 'Loading chats')} /> : null}
         {!all.length && !hits.length && st.ready && !(st.error && !st.convs.length) ? <View style={{ alignItems: 'center', gap: S.md, marginTop: S.xl }}>
           <Text style={[ct.h3, { textAlign: 'center' }]}>{none}</Text>
           {view === 'chats' && !q && f === 'all' ? <><Text style={[ct.small, { textAlign: 'center' }]}>{side === 'glow' ? $t(K + 'glow_hint', 'Write to someone you found on Glow.') : $t(K + 'hush_hint', 'Say hello to a friend or your family.')}</Text>
