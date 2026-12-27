@@ -8,7 +8,7 @@ LENSES = ["marigold", "starShades", "moonHelmet", "paperCrown", "lightVisor", "c
           "freckles", "goldCracks", "kolam", "galaxy", "paint", "comic", "glass", "gum", "confetti", "thoughts", "disco", "tinyMe", "echo", "water", "balloon"]
 ENGINES = [
     (8, "trueFilters", "Camera", "glow", "normal", ["filterCatalog", "lookRecipes"], "New filters", "One new filter list for posts, stories, Studio and both cameras. The old filters leave the pickers, and old posts keep a matching look."),
-    (0, "artFilters", "Camera", "glow", "normal", ["trueFilters"], "30 photo filters", "Thirty filters that remake a photo on the phone, like mango light, paper fold and pencil, each with its own control."),
+    (0, "artFilters", "Camera", "glow", "normal", ["trueFilters"], "44 photo filters", "Filters that remake a photo on the phone, like night flash, long exposure, red halo and studio skin, each with its own control."),
     (7, "faceLens30", "Camera", "glow", "normal", ["faceLenses"], "30 face lenses", "Thirty moving lenses that follow your face, live or on a photo you have. They take the place of the 12 drawn tints."),
     (9, "twoWayPhoto", "Camera", "glow", "normal", ["dualCamera"], "Two-way photo", "Front and back photo as one: drag the small one, tap it to swap, and it swaps by itself. The author picks its shape."),
     (10, "cutoutBorder", "Camera", "hush", "normal", ["photoSticker"], "Cut-out sticker border", "Stickers from a photo get a white border, and people choose how closely the photo is cut."),

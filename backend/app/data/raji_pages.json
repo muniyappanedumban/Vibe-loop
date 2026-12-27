@@ -197,6 +197,7 @@
 "RetentionView": {"t":"How long we keep things","needs":[],"side":"social"},
 "RjiAi": {"t":"RAJI","needs":["rji"]},
 "RjiInbox": {"t":"RAJI Inbox","needs":["rji","rjiAutomation"]},
+"RjiIntegrations": {"t":"Connected apps","needs":["rji"]},
 "RjiLearn": {"t":"Learn RAJI","needs":["rji","rjiLearning"]},
 "RjiPhone": {"t":"Phone actions","needs":["rji","rjiPhone"]},
 "RjiShield": {"t":"RAJI Shield","needs":["rji","rjiShield"]},
