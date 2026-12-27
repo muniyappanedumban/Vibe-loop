@@ -537,6 +537,12 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Every sub-list is bounded (PAGE_MAX); full histories are paged by their own endpoints (/feed, /me/likes, /conv …).
     N = PAGE_MAX
     loops = db.scalars(select(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Loop.opened_at.desc()).limit(N)).all()
+    if len(loops) < N:      # 27 Dec: the Loops the person joined come after their own; before, a member could reach a Loop only by its invite link
+        from sqlalchemy import cast
+        from sqlalchemy.dialects.postgresql import JSONB
+        from .routes_loop_extras import inside
+        joined = db.scalars(select(M.Loop).where(M.Loop.owner_id != u.id, cast(M.Loop.members, JSONB).contains([{"id": u.id}])).order_by(M.Loop.opened_at.desc()).limit(N - len(loops))).all()
+        loops += [l for l in joined if inside(db, l, u.id)]
     # PERF-2: all of this user's edges in one query (was one query per kind), newest first, max 1000 per kind
     _ek = _my_edges(db, u)
     E = lambda kind: list(_ek.get(kind, []))
@@ -570,7 +576,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _no = __import__("app.adult_posts", fromlist=["hidden_for"]).hidden_for(db, u, [q.id for q in posts])   # R193 18+ block: asked once for the page, not once for each post in it
     return {
         "user": {"id": u.id, "name": u.name, "handle": u.handle, "role": u.role},
-        "loops": [loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id) for l in loops],
+        "loops": [{**loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id), **({} if l.owner_id == u.id else NOT_FOR_MEMBERS)} for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": __import__("app.payout_tax", fromlist=["listed"]).listed(db, db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))),
         "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": v2common.shown_params(n)} | ({"why": NL.why_of(n)} if _why else {}) for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],

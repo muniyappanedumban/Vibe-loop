@@ -4238,6 +4238,7 @@
   "app.screens.Loops.never_suggest_again": "Never suggest again",
   "app.screens.Loops.new_loop": "New Loop",
   "app.screens.Loops.no_loops_here_yet": "No Loops here yet.",
+  "app.screens.Loops.joined": "JOINED",
   "app.screens.Loops.no_reactions_yet_share_your_invite_link": "No reactions yet. Share your invite link.",
   "app.screens.Loops.nothing_archived_yet": "Nothing archived yet.",
   "app.screens.Loops.on_device_keyword_summary_of": "On-device keyword summary of",
