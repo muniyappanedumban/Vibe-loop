@@ -1,4 +1,5 @@
 // QR to shop visits (features.bizQrVisits) and Win back customers (features.bizWinBack); both OFF. The shop sees counts only; the customer says yes first, each time.
+import { withParams } from '../components/RouteGuard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -49,7 +50,7 @@ export function ShopVisits() {
 }
 
 /** The customer, after scanning. Nothing is counted until they tap yes. */
-export function ShopVisit({ route, navigation }: any) {
+function ShopVisitPage({ route, navigation }: any) {
   const on = useSwitch('bizQrVisits'); const code = String(route?.params?.code ?? ''); const x = useThing<{ shop: { id: string; name: string }; from: { id: string; name: string }[]; counted: boolean }>(on && !!code, `/shop-visits/${encodeURIComponent(code)}`);
   const [from, setFrom] = useState('none'); const [done, setDone] = useState(false); const title = x.d?.shop.name ?? $t(V + 'visit', 'Your visit');
   if (!on) return <Off title={title} />;
@@ -100,3 +101,4 @@ export function WinBackOffers() {
         <Btn small kind="ghost" title={$t(W + 'stop', 'Stop offers from this shop')} disabled={x.busy} onPress={() => x.act(async () => { await call('PUT', `/businesses/${o.shop.id}/broadcasts`, { on: false }); x.show($t(W + 'stopped', 'Stopped. This shop can’t send you offers.')); x.load(); })} /></View></Card>)}
   </Screen>{x.toast}</View>;
 }
+export const ShopVisit = withParams(ShopVisitPage, ['code'], 'Your visit');

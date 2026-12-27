@@ -1,3 +1,4 @@
+import { withParams } from '../components/RouteGuard';
 import { OffNote } from '../components/OffNote';
 /* R167-06 VibeForge (tab vibeloop6): create one Drop together. The author invites up to 8 editors; an invited person says yes or no;
    anyone leaves any time. Your own off: Settings, or the switch at the bottom here. features.vibeForge, strict OFF. */
@@ -10,7 +11,7 @@ import { Btn, Card, Field, Header, LoadState, Screen } from '../components/UI';
 import { Mark } from '../components/Mark';
 import { C, S, T } from '../theme/tokens';
 
-export function ForgeTeam({ route }: any) {
+function ForgeTeamPage({ route }: any) {
   const on = useConfig(s => forgeOn(s.cfg.features)); const pid: string = route?.params?.id; const me = useSession(s => s.activeId) ?? '';
   const [d, setD] = useState<{ author: string; editors: Editor[]; max: number } | null>(null); const [loadErr, setLoadErr] = useState<string | null>(null); const [off, setOff] = useState<boolean | null>(null); const [offErr, setOffErr] = useState<string | null>(null);
   const [handle, setHandle] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -53,3 +54,4 @@ export function ForgeTeam({ route }: any) {
     </>}
   </Screen>;
 }
+export const ForgeTeam = withParams(ForgeTeamPage, ['id'], 'Create together');
