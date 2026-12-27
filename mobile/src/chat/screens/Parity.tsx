@@ -31,6 +31,7 @@ import { loopWorn } from '../../theme/skyline'; import { LOOP_CALL, LOOP_ROW } f
 import { CallLook, CallNew, DragBox, MiniCall, ToHost, NoAnswer, WaitLine, QuickReply } from '../CallParts';
 import { AddToCall } from '../CallPeople';
 import { DUR } from '../../theme/motionTokens';
+import { useLowEdge } from '../../lib/lowEdge';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../../lib/holds';
 import { Mo } from '../../lib/motionKit';
@@ -133,7 +134,7 @@ export function HostedCall(p: { navigation: any; route: any; mini: boolean; fron
 }
 export function CallScreen(p: any) { const r = p.route?.params ?? {}; const [up] = useState(hosted); if (up) return <ToHost {...p} />; return <><LightStatusBar />{r.incoming || r.peer ? <CallRoom key={r.incoming?.callId ?? 'out'} {...p} /> : <CallWaking {...p} />}</>; }   // L1794: calls are dark: light clock and icons
 function CallRoom({ navigation, route, mini = false, front = true, line, onMini, onFull }: any) {
-  const cs = useStyles(make_cs, 'chat.Parity.cs');
+  const cs = useStyles(make_cs, 'chat.Parity.cs'); const low = useLowEdge(60);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
   const { peer, media: m0, incoming } = route?.params ?? {};
@@ -386,7 +387,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {state === 'incoming' && incoming?.shield ? <Text accessibilityLabel={$t("app.chat.screens.Parity.raji_shield", "RAJI Shield")} style={{ color: incoming.shield.verdict === 'trusted' ? '#CFE0FF' : incoming.shield.verdict === 'caution' ? '#FFD6A5' : '#E8E8FF', fontSize: vfs(13), fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: vsp(12), paddingVertical: vsp(5), borderRadius: 12, overflow: 'hidden', textAlign: 'center', marginTop: 6, marginHorizontal: 24 }}>
           {`RAJI Shield · ${incoming.shield.verdict === 'trusted' ? 'friend' : incoming.shield.verdict}${incoming.shield.why?.length ? ' · ' + incoming.shield.why.slice(0, 2).join(' · ') : ''}`}</Text> : null}{/* R192: the server's caller summary, only when the person's Shield is on */}
       </View>
-      <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: 60, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: loopWorn() ? 14 : 18, paddingHorizontal: vsp(16), alignItems: loopWorn() ? 'center' : undefined }}>
+      <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: low, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: loopWorn() ? 14 : 18, paddingHorizontal: vsp(16), alignItems: loopWorn() ? 'center' : undefined }}>
         {state === 'incoming' && quickOn ? <View style={{ width: '100%', alignItems: 'center', marginBottom: 4 }}><QuickReply who={who} callId={callId.current} open={quick} setOpen={setQuick} onDone={() => end()} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} /></View> : null}
         {['calling', 'ringing', 'connected'].includes(state) ? <CallAgenda callId={callId.current} caller={isCaller} /> : null}
         {state === 'connected' ? <View style={{ alignItems: 'center', marginBottom: 4 }}><CallBoard callId={callId.current} /></View> : null}
@@ -470,7 +471,7 @@ export function CallLog({ navigation }: any) {
 
 // ---------- Live camera + lenses → Snap (Hush) or Drop (Glow) ----------
 function LiveCameraScreen({ navigation, route }: any) {
-  const lc = useStyles(make_lc, 'chat.Parity.lc');
+  const lc = useStyles(make_lc, 'chat.Parity.lc'); const low = useLowEdge(36);
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
   const Cam = Platform.OS === 'web' ? (webCameraAvailable() ? WebCam : null) : (() => { try { return require('expo-camera'); } catch { return null; } })();  // web: browser camera (getUserMedia)
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
@@ -543,7 +544,7 @@ function LiveCameraScreen({ navigation, route }: any) {
         <TextInput onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} value={words} onChangeText={setWords} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} accessibilityLabel={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 3 }]} />
         <TextInput onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} value={town} onChangeText={v => setTown(townOnly(v))} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.town", "Town")} accessibilityLabel={$t("app.chat.screens.Parity.town", "Town")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 2 }]} />
       </View> : null}
-      <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0, display: typing && shot ? 'none' : 'flex' }}>{/* the keyboard would push these rows over the words */}
+      <View style={{ position: 'absolute', bottom: low, left: 0, right: 0, display: typing && shot ? 'none' : 'flex' }}>{/* the keyboard would push these rows over the words */}
         {lookOn && shot ? <View style={{ paddingHorizontal: vsp(16) }}><MagicPick dark mode="hush" list={picked} onChange={setPicked} before={before} max={MAX_BLINK - 2} teenPublic={false} place="" onLens={k => setLens(trueOn ? nowKey(k) : k)} onError={m => show(m, true)} /></View> : null}
         {trueOn ? <View style={{ marginBottom: 14 }}><LookPicker dark uri={shot} value={lens} onPick={k => setLens(k)} art={shot && !busy ? { uri: shot, onMade: f => { live.swap(shot, f.uri); } } : null} /></View> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: vsp(16), marginBottom: 18 }}>
           {LENSES.map(l => <React.Fragment key={l.key}><Ev motionKey="hush.magic_filter_swipe" kind="pop" when={lens === l.key} trigger={lens}><Pressable hitSlop={{ top: 6, bottom: 6, left: 12, right: 12 }} accessibilityRole="button" accessibilityState={{ selected: lens === l.key }} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{(l as any).name ?? l.key}</Text></Pressable></Ev></React.Fragment>)}

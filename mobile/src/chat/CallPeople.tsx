@@ -1,6 +1,7 @@
 // Who is on the call, and bringing another person in (preview screens 3, 35, 36; callAddPeople, OFF). The server checks everything again (call_parts.py, group_call_rooms.py).
 import { vfs, vsp } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
+import { useLowEdge } from '../lib/lowEdge';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -14,7 +15,7 @@ import { roomShapes, SHEET_SHAPES } from './loopRoom';
 
 export type Seat = { id: string; name: string; hue?: number; note: string; muted?: boolean; camOff?: boolean; video?: boolean };
 const Small = ({ title, onPress, main, busy }: { title: string; onPress: () => void; main?: boolean; busy?: boolean }) => <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={[st.small, main && { backgroundColor: '#fff' }]}>{busy ? <ActivityIndicator color={main ? '#1F5CFF' : '#fff'} /> : <Text style={{ color: main ? '#1F5CFF' : '#fff', fontWeight: '800' }}>{title}</Text>}</Pressable>;
-const Sheet = ({ title, onClose, right, children }: { title: string; onClose: () => void; right?: React.ReactNode; children: React.ReactNode }) => { const up = useKeyboardLift(); return <View style={[st.sheet, up ? { bottom: up + 8, maxHeight: '50%' } : null]} accessibilityViewIsModal>{/* above the keyboard: with few friends found the sheet is short, and the box you type in was under it */}
+const Sheet = ({ title, onClose, right, children }: { title: string; onClose: () => void; right?: React.ReactNode; children: React.ReactNode }) => { const up = useKeyboardLift(), low = useLowEdge(18); return <View style={[st.sheet, up ? { bottom: up + 8, maxHeight: '50%' } : { bottom: low }]} accessibilityViewIsModal>{/* above the keyboard: with few friends found the sheet is short, and the box you type in was under it */}
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}><Text accessibilityRole="header" style={{ flex: 1, color: '#fff', fontSize: vfs(18), fontWeight: '800' }}>{title}</Text>{right}<IconBtn icon="close" label={$t('app.chat.CallParts.close', 'Close')} onPress={onClose} /></View>{children}</View>; };
 const IconBtn = ({ icon, label, onPress }: { icon: ChatIconName; label: string; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={st.icon}><ChatIcon name={icon} size={20} color="#fff" /></Pressable>;
 
