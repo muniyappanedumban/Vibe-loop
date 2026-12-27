@@ -9,7 +9,7 @@ import { t as $t, useConfig } from '../../lib/config';
 import { confirm } from '../../lib/dialog';
 import { useEngineRun } from '../../lib/engineRun';
 import { bakeFrag, PLAIN } from '../../lib/glBake';
-import { ALBUM, BLANK, clipSecs, forPage, heard, LiveKey, MAY_PHOTO, NO_CUT, Own, ownOf, pageAddress, startValues, tell, TYPED, WORDS_ONLY } from '../../lib/liveEngines';
+import { readable, ALBUM, BLANK, clipSecs, forPage, heard, LiveKey, MAY_PHOTO, NO_CUT, Own, ownOf, pageAddress, startValues, tell, TYPED, WORDS_ONLY } from '../../lib/liveEngines';
 import { pickMany, pickMedia } from '../../lib/media';
 import { FILE as MINE } from '../../lib/myAvatar';
 import { toCreate } from '../../lib/toCreate';
@@ -107,7 +107,7 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
       geolocationEnabled={false} mixedContentMode="never" mediaCapturePermissionGrantType={engine === 'voiceFlyer' ? 'grantIfSameHostElseDeny' : 'deny'} javaScriptEnabled {...(play === undefined && !films ? {} : { mediaPlaybackRequiresUserAction: false, allowsInlineMediaPlayback: true })} scrollEnabled={false} bounces={false} overScrollMode="never" onShouldStartLoadWithRequest={(r: { url: string }) => r.url === src} style={{ width: w, height: h, backgroundColor: 'transparent' }} />; })();
   const again = () => { setErr(''); setReady(null); setTurn(n => n + 1); };
   const offered = (o: Own) => { const q = real?.offer?.[o.c]; return q && o.options?.includes(q.x) ? q : null; }, inRow = (o: Own) => { const q = offered(o); return q ? [q.x, ...o.options!.filter(x => x !== q.x)] : o.options!; };
-  const control = (o: Own) => o.t === 'int' ? <SlideBar key={o.c} label={label(o.s)} min={o.min} max={o.max} step={Math.max(1, Math.round((o.max! - o.min!) / 40))} unit="" value={v[o.c]} onChange={x => put(o.c, x)} />
+  const control = (o: Own) => o.t === 'int' ? <SlideBar key={o.c} label={label(o.s)} min={o.min} max={o.max} step={Math.max(1, Math.round((o.max! - o.min!) / 40))} unit="" shown={readable(o.s, v[o.c])} value={v[o.c]} onChange={x => put(o.c, x)} />
     : o.t === 'bool' ? <ToggleRow key={o.c} label={label(o.s)} value={v[o.c]} onChange={(x: boolean) => put(o.c, x)} />
       : <View key={o.c} style={{ gap: 6 }}><Text style={T.small}>{label(o.s)}</Text>{offered(o) ? <Text style={[T.small, { color: C.inkSoft }]}>{offered(o)!.why}</Text> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{inRow(o).map(x => <Chip key={x} label={say1[x] ?? x} active={v[o.c] === x} onPress={() => put(o.c, x)} />)}</View></View>;
   return <View style={{ gap: S.md }}>

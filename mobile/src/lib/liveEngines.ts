@@ -38,3 +38,8 @@ export function heard(text: unknown): Said | null {
   if (m.film !== undefined && !(typeof m.film === 'number' && m.film > 0 && m.film <= 60)) return null;
   if (m.act !== undefined && (typeof m.act !== 'string' || m.act.length > 24 || !['string', 'number', 'boolean'].includes(typeof m.val) || (typeof m.val === 'string' && m.val.length > 200))) return null; return m;
 }
+/** Some values are kept in tenths, so that they stay whole numbers; a person reads a clock or seconds. */
+export const readable = (setting: string, v: unknown): string | undefined => {
+  if (typeof v !== 'number') return undefined; const m = Math.round(v * 6);
+  return /^(keyHour|dreamHour|filmStartHour)$/.test(setting) ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : /^(filmDaySecs|touchSecs)$/.test(setting) ? (v / 10).toFixed(1) : undefined;
+};
