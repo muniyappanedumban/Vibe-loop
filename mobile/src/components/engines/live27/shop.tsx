@@ -220,7 +220,8 @@ export function TableChip({ onPress }: { onPress: () => void }) { const on = use
 
 /* ---- style and shop shows ---- */
 const priced = (n: number | null) => (n === null ? '' : inr(n)), still = (p: { pictures?: string[]; picture: string | null }) => [...new Set([...(p.pictures ?? []), p.picture].filter((u): u is string => !!u && !isVideo(u)))];
-const fromShop = (navigation: any, text: string) => <Start text={text} title={lookShop()} go={() => navigation.navigate('ShopHome')} />;
+const FromShop = ({ navigation, text }: { navigation: any; text: string }) => { const on = useSwitch('shop'); return on ? <Start text={text} title={lookShop()} go={() => navigation.navigate('ShopHome')} /> : <Text style={T.body}>{text}</Text>; };
+const fromShop = (navigation: any, text: string) => <FromShop navigation={navigation} text={text} />;
 const toProduct = (navigation: any, p: { id: string; name: string; price: number | null }) => <Row key={p.id} icon="shop" title={p.name} sub={priced(p.price)} onPress={() => navigation.push('ShopProduct', { id: p.id })} />;
 function Fit({ navigation, route }: any) {
   const id = route?.params?.id as string | undefined; const [at, setAt] = useState(0), [pick, setPick] = useState([0, 0]); const l = useLoad(async () => { if (!id) return null; const d = await shop.product(id); if (!still(d).length || !isCloth(d)) return { d, looks: [] };
@@ -303,12 +304,12 @@ export const shopPages = (): EnginePage[] => [
   { key: 'surpriseDish', title: $t(K + 't_surpriseDish', 'Lift the lid'), sub: $t(K + 's_surpriseDish', 'A dish from a kitchen near you'), icon: 'spark', page: Surprise },
   { key: 'warmClock', title: $t(K + 't_warmClock', 'Since the kitchen'), sub: $t(K + 's_warmClock', 'How long ago your food was packed'), icon: 'flame', page: WarmClock },
   { key: 'kitchenCity', title: $t(K + 't_kitchenCity', 'Kitchen city'), sub: $t(K + 's_kitchenCity', 'Fly over the kitchens open now'), icon: 'pin', page: City },
-  { key: 'flameDial', title: $t(K + 't_flameDial', 'Flame dial'), sub: $t(K + 's_flameDial', 'How hot do you dare?'), icon: 'flame', page: Flame },
+  { key: 'flameDial', title: $t(K + 't_flameDial', 'Spice dial'), sub: $t(K + 's_flameDial', 'How hot do you dare?'), icon: 'flame', page: Flame },
   { key: 'pauseShop', title: $t(K + 't_pauseShop', 'Pause and look'), sub: $t(K + 's_pauseShop', 'The products on a video, one at a time'), icon: 'shop', page: Paused },
   { key: 'hourMenu', title: $t(K + 't_hourMenu', 'Hour menu'), sub: $t(K + 's_hourMenu', 'Turn the clock and the dish changes'), icon: 'clock', page: Hours },
   { key: 'fitFilm', title: $t(K + 't_fitFilm', 'Fit film'), sub: $t(K + 's_fitFilm', 'The cloth of a shop on your own photo'), icon: 'user', page: Fit },
   { key: 'clothTouch', title: $t(K + 't_clothTouch', 'Cloth touch'), sub: $t(K + 's_clothTouch', 'Press the cloth and see it move'), icon: 'spark', page: ClothTouch },
   { key: 'jewelLight', title: $t(K + 't_jewelLight', 'Jewel light'), sub: $t(K + 's_jewelLight', 'Turn a stone in the light'), icon: 'spark', page: JewelLight },
   { key: 'livingWindow', title: $t(K + 't_livingWindow', 'Living shopfront'), sub: $t(K + 's_livingWindow', 'Look into the window of a store'), icon: 'shop', page: Window },
-  { key: 'dropCurtain', title: $t(K + 't_dropCurtain', 'Drop curtain'), sub: $t(K + 's_dropCurtain', 'Wait at the curtain and pull it up at the start'), icon: 'bell', page: Curtain },
+  { key: 'dropCurtain', title: $t(K + 't_dropCurtain', 'Curtain before the start'), sub: $t(K + 's_dropCurtain', 'Wait at the curtain and pull it up at the start'), icon: 'bell', page: Curtain },
 ];

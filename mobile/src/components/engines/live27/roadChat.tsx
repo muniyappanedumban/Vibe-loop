@@ -45,7 +45,7 @@ function TouchPage({ c, onClose }: { c: Conv; onClose: () => void }) {
   useEffect(() => { if (mine && at && !covered) tell({ x: at.x, y: at.y, on: true }); }, [mine, covered, at?.x, at?.y]);      // and goes along when they move
   return <Over title={$t(K + 'touch_door', 'Touch together')} onClose={onClose}><LivePhoto bare engine="touchSync" navigation={null} real={{ data: { friend: { name: p.name, hue: p.hue }, there: at ? { x: at.x, y: at.y, d: at.d } : null, mine: mine ? { x: at?.x ?? 0.5, y: at?.y ?? 0.625, d: true } : null }, look: true }} onAct={(n, v) => { if (n === 'open') setOpened(x => x + 1); const s = n === 'touch' ? spotOf(v) : null; if (s) tell(s); }} />
     <Text accessibilityLiveRegion="polite" style={{ color: '#fff', textAlign: 'center' }}>{opened ? $t(K + 'touch_done', 'The light opened for both of you.') : at ? $t(K + 'touch_there', '{name} is here').replace('{name}', p.name) : $t(K + 'touch_wait', 'Waiting for {name}. They see it when this chat is open.').replace('{name}', p.name)}</Text>
-    <Btn kind="ghost" title={mine ? $t(K + 'touch_off', 'Let go') : $t(K + 'touch_on', 'Hold for me')} onPress={() => hold(!mine)} /></Over>;
+    <Btn title={mine ? $t(K + 'touch_off', 'Let go') : $t(K + 'touch_on', 'Hold for me')} onPress={() => hold(!mine)} /></Over>;
 }
 /** In the open chat: the other one is holding the glass. */
 export function TouchInvite({ c }: { c: Conv }) { return useSwitch('touchSync') && !c.group && !c.request && !c.self && c.members[0]?.id ? <Invite c={c} /> : null; }
