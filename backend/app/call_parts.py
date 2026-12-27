@@ -160,7 +160,7 @@ def run(db: Session, now: int | None = None, limit: int = 200) -> int:
     """Every few seconds (chat_due.due_loop): reminders whose time has come, and asks nobody can answer any more."""
     from .v2common import blocked_between, chat_notice
     now = now or M.now_ms(); sent = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("due:%"), M.KV.key <= f"due:{now:013d}:~").order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all():
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("due:%"), M.KV.key < f"due:{now + 1:013d}").order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all():
         _, at, what, uid, *ref = r.key.split(":"); db.delete(r)
         if int(at) > now: continue
         if what == "free":
