@@ -25,7 +25,7 @@ export const crowdWords = (): LiveWords => ({
     'Pink': $t(K + 'p_pink', 'Pink'), 'Blue': $t(K + 'p_blue', 'Blue'), 'Tap to send a wave through the lights': $t(K + 'p_tap_to_send_a', 'Tap to send a wave through the lights'),
     '{n} messages': $t(K + 'p_n_messages', '{n} messages'), 'Tap for the next': $t(K + 'p_tap_for_the_next', 'Tap for the next'), '7 days': $t(K + 'p_7_days', '7 days'),
     '30 days': $t(K + 'p_30_days', '30 days'), '90 days': $t(K + 'p_90_days', '90 days'), 'Listen': $t(K + 'p_listen', 'Listen'), 'Watch': $t(K + 'p_watch', 'Watch'),
-    '{n} of {m} live now': $t(K + 'p_n_of_m_live', '{n} of {m} live now'), '{n} votes': $t(K + 'p_n_votes', '{n} votes'), 'Vote to see the result': $t(K + 'p_vote_to_see_the', 'Vote to see the result'),
+    '{n} of {m} live now': $t(K + 'p_n_of_m_live', '{n} of {m} live now'), '{n} votes': $t(K + 'p_n_votes', '{n} votes'), '1 vote': $t(K + 'p_1_vote', '1 vote'), 'Vote to see the result': $t(K + 'p_vote_to_see_the', 'Vote to see the result'),
     'The result is not shown': $t(K + 'p_the_result_is_not', 'The result is not shown'), 'Your vote': $t(K + 'p_your_vote', 'Your vote'),
     'Full! This live did it together.': $t(K + 'p_full_this_live_did', 'Full! This live did it together.'), '{n} of {m} reactions': $t(K + 'p_n_of_m_reactions', '{n} of {m} reactions'),
     '{n} in a row': $t(K + 'p_n_in_a_row', '{n} in a row'), 'Tap the core to send a heart': $t(K + 'p_tap_the_core_to', 'Tap the core to send a heart'),
