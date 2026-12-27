@@ -24,6 +24,7 @@ Borrowed platform words replaced in copy: Snaps → Zaps, Snap → Zap (owner 29
 | Book Nook | **Booknook** |
 | Boost this | **Lift** |
 | Brain Map | **Mindmap** |
+| City view | **VibeMap** |
 | Bucket Board | **Dreamboard** |
 | Cash Flow | **Cashflow** |
 | Chat Streak | **Chatflame** |
