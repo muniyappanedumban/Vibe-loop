@@ -53,8 +53,11 @@ test('the order of the new look holds every part once and comes only from its bu
 
 test('drafts in other languages stay in the admin: known texts only, short enough, and nothing of the website or the server reads them', () => {
   const d = JSON.parse(read('admin/src/siteDrafts.json')) as Record<string, Record<string, string>>, texts = Object.keys(JSON.parse(read('admin/src/siteBuilt.json')).texts); assert.deepEqual(Object.keys(d), ['hi', 'ta', 'te']);
-  for (const [c, words] of Object.entries(d)) for (const [k, v] of Object.entries(words)) { assert.ok(texts.includes(k) || k.startsWith('web.'), `${c}:${k}`); assert.ok(v.trim() && v.length <= (k.startsWith('web.') ? 80 : 600) && !/[<>|]/.test(v), `${c}:${k}`); }
+  const look = read('admin/src/pages/SiteLook.tsx'); const nav = [...look.matchAll(/\['(nav\.\w+)', '/g)].map(m => m[1]);      // 27 Dec: the menu and footer words (NAV_WORDS) have drafts too, 80 characters like the Ads Manager's
+  assert.equal(nav.length, 48);
+  for (const [c, words] of Object.entries(d)) for (const [k, v] of Object.entries(words)) { assert.ok(texts.includes(k) || k.startsWith('web.') || nav.includes(k), `${c}:${k}`); assert.ok(v.trim() && v.length <= (k.startsWith('web.') || k.startsWith('nav.') ? 80 : 600) && !/[<>|]/.test(v), `${c}:${k}`); }
   assert.deepEqual(texts.filter(k => !d.ta[k]), ['home.langLead', 'home.langTitle']);      // they say that the app is in English
-  const look = read('admin/src/pages/SiteLook.tsx'); assert.match(look, /Drafts, not read yet/); assert.equal(look.split("'../siteDrafts.json'").length, 2);
+  assert.deepEqual(nav.filter(k => !d.ta[k] || !d.hi[k] || !d.te[k]), []);      // every menu word has its three drafts
+  assert.match(look, /Drafts, not read yet/); assert.equal(look.split("'../siteDrafts.json'").length, 2);
   for (const f of ['landing/src/lib/siteLook.ts', 'landing/server/index.mjs', 'backend/app/site_look.py']) assert.ok(!read(f).includes('siteDrafts'), f);
 });
