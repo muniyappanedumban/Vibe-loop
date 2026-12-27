@@ -18,3 +18,13 @@ test('the party panel sends one invite, removal or mute at a time; its buttons w
   for (const f of ['send = (path: string, body: object) => once(', 'number = () => once(', 'friend = (id: string) => once(']) assert.ok(src.includes(f), f);
   assert.equal((src.match(/disabled=\{busy/g) || []).length, 6);
 });
+
+test('a party that ended while the line was down says so and goes back; the state is asked again when the connection returns', () => {
+  const src = readFileSync(new URL('../src/screens/Chains.tsx', import.meta.url), 'utf8');
+  assert.match(src, /const ended = \(\) => \{ show\(\$t\('app\.screens\.Chains\.host_ended', 'The host ended the watch-party'\)\)/);
+  assert.match(src, /if \(s\) \{ had\.current = true; setState\(s\); \} else if \(had\.current\) ended\(\);/);
+  assert.match(src, /onEvent\('party\.end', e => \{ if \(e\.convId === convId\) ended\(\); \}\)/);
+  assert.match(src, /useRealtime\(s => s\.status === 'live'\), wasLive = useRef\(false\)/);
+  assert.match(src, /if \(wasLive\.current\) again\.current\(\); wasLive\.current = true;/);
+  assert.ok(!src.includes("show('The host ended"), 'the ended text goes through the catalogue');
+});
