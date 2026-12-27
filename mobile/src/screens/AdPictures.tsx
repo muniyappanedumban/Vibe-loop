@@ -1,7 +1,8 @@
 // Ad pictures and short ad videos (owner's yes 16 Dec 2026; server switches adPictures and adPictureVideo, OFF). One sentence and the person's own photos become ads.
 // The layouts are drawn on the phone (lib/adPicture); the server reads the sentence, cuts the photo and moves the finished parts. No price, offer or place is ever added.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { usePageWindow } from '../lib/pageWidth';
+import { Image, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
 import { S, T, C } from '../theme/tokens';
@@ -34,7 +35,7 @@ type Found = { designs: { id: string; set: string; name: string }[]; sets: Recor
 const EMPTY = { title: '', facts: '', price: '', unit: '', shop: '' }; const clean = (b64: string) => b64.replace(/\s/g, '').replace(/^data:image\/png;base64,/, '');
 
 export function AdPictures({ navigation, route }: any) {
-  const [m, setM] = useState<MakerState | null>(null), [err, setErr] = useState<string | null>(null); const { toast, show } = useToast(); const { width } = useWindowDimensions();
+  const [m, setM] = useState<MakerState | null>(null), [err, setErr] = useState<string | null>(null); const { toast, show } = useToast(); const { width } = usePageWindow();
   const easy = useAdOptions()?.on.easy === true, adOpen = useConfig(c => sectionOn('BusinessCampaignNew', c.cfg.features as any)) && easy;      // only the easy ad takes a ready picture
   const [text, setText] = useState(String(route?.params?.text ?? '').slice(0, 300)), [f, setF] = useState(EMPTY), [read, setRead] = useState(false), [busy, setBusy] = useState('');
   const [pics, setPics] = useState<Pic[]>([]), [at, setAt] = useState(0), [touch, setTouch] = useState(false); const [design, setDesign] = useState<AdDesign>('shelf'), [colour, setColour] = useState('sky'), [size, setSize] = useState<AdSize>('post'), [all, setAll] = useState(false);

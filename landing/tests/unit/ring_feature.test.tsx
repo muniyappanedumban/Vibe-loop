@@ -1,13 +1,15 @@
 // The new look's feature pages (features.landingRing, OFF): a picture for every feature, tiles, and the demos.
 import { fireEvent, render, screen } from '@testing-library/react';
+// @ts-expect-error: node's own types aren't in this website's settings; the test runs in node
+import { readFileSync } from 'node:fs';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import LIST from '../../../backend/app/data/festivals.json';
 import FESTS from '../../src/content/festivalStates.json';
 import { DEMOS, FeatureDemo, RingTiles, SCENE } from '../../src/components/RingFeature';
 import { FEATURES } from '../../src/content/features';
 import { FLOOR, hear, walk } from '../../src/lib/ring';
 
+const LIST = JSON.parse(readFileSync('../backend/app/data/festivals.json', 'utf8'));      // the tests run in landing/; the website's own build has no backend folder
 const pics = Object.keys(import.meta.glob('../../public/ring/*.webp')).map(x => x.split('/').pop());
 describe('pictures', () => {
   it('has one for every feature, from files that are there', () => {

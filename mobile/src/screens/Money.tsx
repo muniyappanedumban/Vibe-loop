@@ -1,4 +1,5 @@
 import { vfs, vsp, TAP44 } from '../theme/tokens';
+import { usePageWindow } from '../lib/pageWidth';
 import { skyHero } from '../theme/skylineTheme';
 import { searchRoute } from '../lib/searchPage';
 import { linkInk } from '../lib/linkInk';
@@ -21,7 +22,7 @@ import { call } from '../lib/api';
 import { isVideoUrl, posterOf } from '../lib/uploads';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useSimple } from '../lib/simple';
-import { useWindowDimensions, Animated } from 'react-native';
+import { Animated } from 'react-native';
 import { useSwitch } from '../lib/config';
 import { useAdsEntry } from '../ads/section';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -73,7 +74,7 @@ const PROFILE_W = (() => { try { const v = require('../theme/applyTheme').TOKENS
 export function Profile({ navigation }: any) {
   const simple = useSimple(); const words = simple ? { all: 'Posts', motion: 'Videos' } : { all: 'Posts', motion: 'Videos' };      // simple mode: photo, counts, Edit, Share, Tools, posts; the rest is on the Tools page
   const sky = useSkyline('glow');      // R190 Skyline choice 1: Edit and Share; null (switch OFF) = today's buttons
-  const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0) - sideRoom(partOf('bar')).left; const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
+  const room = usePageWindow().width - (design() === 'tiles' ? 64 : 0) - sideRoom(partOf('bar')).left; const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
   const narrowMe = room < 400;  // vlq #374: keep 'New post' on one line on small phones
   const hushNew = usePulse()['chat']; const chatOn = useConfig(x => x.cfg.modules.chat !== false && x.cfg.features.chatBubble !== false);   // the floating chat button stood over this page's cards
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(undefined, null), sells = useMoney(undefined, 'product'); const adsOn = useMoney('ads', 'ad_topup'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);

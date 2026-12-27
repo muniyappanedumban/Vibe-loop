@@ -1,4 +1,5 @@
 import { tileOf } from '../theme/loopRules';
+import { usePageWindow } from '../lib/pageWidth';
 import { Sections } from '../components/OwnSections';
 import { useHeldTip } from '../components/ButtonTips';
 import { vfs, vsp } from '../theme/tokens';
@@ -37,7 +38,7 @@ import { topFit, TopBtnCap, useBtnSize } from '../lib/topFit';
 import { HOLDS } from '../lib/holds';
 import { PressScale } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
-import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl, useWindowDimensions } from 'react-native';
+import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl } from 'react-native';
 import { tabRows } from '../lib/tabRows';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -82,7 +83,7 @@ function CTopClassic({ title, sub, right, onTitleLongPress }: TopProps) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
   const simple = useSimple();
-  const winW = useWindowDimensions().width;
+  const winW = usePageWindow().width;
   const kids = (el: any): number => !el ? 0 : Array.isArray(el) ? el.reduce((a: number, e: any) => a + kids(e), 0) : el.props?.children ? Math.max(1, React.Children.toArray(el.props.children).filter(Boolean).length) : 1;
   const fit = topFit(winW, 18, kids(right) + (simple ? 1 : 0));
   const skyT = useSkyline('hush');   // vl9 iOS: the big title was dark-on-dark in dark and glass; Skyline ink follows the live mode
@@ -288,7 +289,7 @@ export function useCToast(bottom?: number) {   // bottom: keep the notice above 
 }
 /** v6 pill segmented control for Hush (grey-sea track, white raised selection). */
 export function CSegmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
-  const sky = useSkyline('hush'); const { width, fontScale } = useWindowDimensions(), rows = tabRows(options.map(o => o.label), width, fontScale);
+  const sky = useSkyline('hush'); const { width, fontScale } = usePageWindow(), rows = tabRows(options.map(o => o.label), width, fontScale);
   // R190 full rebuild (Hush): a quiet pill track; the chosen tab is the brand gradient (as the kit's Segmented).
   if (sky) return (
     <View style={[{ flexDirection: 'row', flexWrap: rows ? 'wrap' : 'nowrap', borderRadius: rows ? 24 : sky.radius.pill, backgroundColor: sky.c.surface2, padding: sky.space.xs }, style]} accessibilityRole="tablist">

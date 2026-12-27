@@ -1,4 +1,5 @@
 import { tileOf } from '../theme/loopRules';
+import { usePageWindow } from '../lib/pageWidth';
 import { Sections } from './OwnSections';
 import { useHeldTip } from './ButtonTips';
 import { num } from '../lib/locale';
@@ -36,7 +37,7 @@ import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { buzz, usePlain } from '../lib/comfort';
 import { isRtl } from '../lib/rtl';
-import { useWindowDimensions, PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
+import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
 import { tabRows } from '../lib/tabRows';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusVeil } from './StatusVeil';
@@ -446,7 +447,7 @@ export function LoadState({ loading, err, onRetry, empty, offline, mark, action,
 
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */
 export function Segmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
-  const sky = useSkyline('glow'); const { width, fontScale } = useWindowDimensions(), rows = tabRows(options.map(o => o.label), width, fontScale);
+  const sky = useSkyline('glow'); const { width, fontScale } = usePageWindow(), rows = tabRows(options.map(o => o.label), width, fontScale);
   // R190 full rebuild: a quiet pill track; the chosen tab is the brand gradient.
   if (sky) return (
     <View style={[seg.track, { flexWrap: rows ? 'wrap' : 'nowrap', borderRadius: rows ? 24 : sky.radius.pill, backgroundColor: sky.c.surface2, borderWidth: 0, padding: sky.space.xs }, style]} accessibilityRole="tablist">

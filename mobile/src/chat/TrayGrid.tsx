@@ -1,9 +1,10 @@
 // The Hush compose tray as one grid of tools (features.trayGrid). Tap a tool to open it below; "Edit" lets the person hide tools
 // for themselves (their own switch); the admin's per-tool switch still decides what exists. Light, dark and glass via CC / Skyline.
 import { vfs } from '../theme/tokens';
+import { usePageWindow } from '../lib/pageWidth';
 import React from 'react';
 import { liveSheet } from '../theme/liveSheet';
-import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
 import { useSkyline } from '../theme/skylineHooks';
@@ -16,7 +17,7 @@ export function TrayGrid({ tiles, picked, hidden, editing, onPick, onToggle, onE
   tiles: TrayTool[]; picked: string | null; hidden: ReadonlySet<string>; editing: boolean;
   onPick: (id: string) => void; onToggle: (id: string) => void; onEdit: () => void;
 }) {
-  const sky = useSkyline('hush'); const { width } = useWindowDimensions();
+  const sky = useSkyline('hush'); const { width } = usePageWindow();
   const per = width >= 600 ? 8 : 4;                                   // tablet: one row of eight; phone (360/412): rows of four
   const accent = sky?.c.accent ?? CC.teal; const ink = sky?.c.ink ?? CC.ink; const soft = sky?.c.inkSoft ?? CC.inkSoft;
   const tileBg = sky?.c.surface2 ?? CC.surface;

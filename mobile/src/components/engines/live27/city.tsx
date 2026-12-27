@@ -1,7 +1,8 @@
 // Live engines: calls, street and the way home (owner 26 Dec 2026, all OFF; backend app/live27/city.py). Each is another look at a part the app has: the call, the live, the follower list, the stay.
 // Nothing of a call is recorded, no place is shown in a live, no name without its person's yes. Walk me home is in cityWalk.tsx.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { usePageWindow } from '../../../lib/pageWidth';
+import { AppState, BackHandler, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { call, useSession } from '../../../lib/api';
@@ -35,7 +36,7 @@ function OverCall({ title, onClose, children }: { title: string; onClose: () => 
 /** The two looks of a call. window: both draw on one glass; the lines go only through the running call. film: only on this phone. */
 export function useCallLooks({ callId, live, seen, name, hue }: { callId: string | null | undefined; live: boolean; /** the friend's camera picture is on */ seen: boolean; name: string; hue?: number }) {
   const mayWin = useSwitch('callWindow'), mayFilm = useSwitch('callStage'), sent = useConfig(c => (c.cfg.defaults as any)?.social), still = useReduceMotion(), mine = useSession(s => (s.accounts.find(a => a.id === s.activeId) as any)?.hue ?? 200);
-  const [win, setWin] = useState(false), [film, setFilm] = useState(false), [cam, setCam] = useState(1), [lines, setLines] = useState<Line[]>([]), [ok, setOk] = useState(true), [asked, setAsked] = useState(false); const n = useRef(0), secs = Math.max(3, Number(sent?.stageSecs) || 6), { height, width } = useWindowDimensions();
+  const [win, setWin] = useState(false), [film, setFilm] = useState(false), [cam, setCam] = useState(1), [lines, setLines] = useState<Line[]>([]), [ok, setOk] = useState(true), [asked, setAsked] = useState(false); const n = useRef(0), secs = Math.max(3, Number(sent?.stageSecs) || 6), { height, width } = usePageWindow();
   const add = (p: Point[], me: boolean, id: string) => setLines(l => [...l, { id, me, p }].slice(-60));
   useEffect(() => { setWin(false); setFilm(false); setLines([]); setAsked(false); setOk(true); }, [callId]); useEffect(() => { if (!live) { setWin(false); setFilm(false); } }, [live]);
   useEffect(() => { if (!mayWin || !callId) return; const a = onEvent('call.glass', (e: any) => { if (e.callId !== callId) return; setOk(true); setAsked(true); if (e.w === 'line' && Array.isArray(e.p)) add(e.p, false, `t${n.current++}`); }), b = onEvent('error', (e: any) => { if (e.ref === 'call.glass') setOk(false); }); return () => { a(); b(); }; }, [mayWin, callId]);
@@ -60,7 +61,7 @@ export function useCallLooks({ callId, live, seen, name, hue }: { callId: string
 type Street = { shows: Show[]; hoods: { id: string; name: string }[]; mine: { id: string; townId: string | null } | null };
 /** Lives of my own Hoods whose host said so. A tap is a real reaction. */
 export function StreetDoor({ navigation }: { navigation: any }) {
-  const on = useSwitch('streetStage'), [d, setD] = useState<Street | null>(null), [k, setK] = useState<Show | null>(null), [err, setErr] = useState(''), wait = useRef(0), wide = useWindowDimensions().width - 60;
+  const on = useSwitch('streetStage'), [d, setD] = useState<Street | null>(null), [k, setK] = useState<Show | null>(null), [err, setErr] = useState(''), wait = useRef(0), wide = usePageWindow().width - 60;
   const load = useCallback(() => { if (AppState.currentState !== 'background') call<Street>('GET', '/live/street').then(setD).catch(() => {}); }, []);
   useEffect(() => { if (!on) return; load(); const t = setInterval(load, k ? 6000 : 20_000); return () => clearInterval(t); }, [on, load, !!k]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!on || !(d?.shows.length || k)) return null; const now = k && d?.shows.find(s => s.id === k.id), s = now || k;

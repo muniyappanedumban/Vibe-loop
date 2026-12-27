@@ -3,8 +3,9 @@
 // While a festival dresses the app, the sky has its colours in place of the hour's.
 // whoever has no place on the ring is in the usual row below it. Rules: arcRules.ts.
 import { LinearGradient } from 'expo-linear-gradient';
+import { usePageWindow } from '../lib/pageWidth';
 import React, { useMemo, useRef, useState } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Icon } from '../components/Icon';
 import { TourSpot } from '../components/Tour';
@@ -24,7 +25,7 @@ const K = 'app.engines.DayArc.', IST = 19_800_000, SUN = 34;
 const hourOf = (t: number) => ((t + IST) % 86_400_000) / 3_600_000, dayOf = (t: number) => Math.floor((t + IST) / 86_400_000);
 
 export function DayArc({ navigation, row }: { navigation: any; /** the usual row: when nobody posted, and for the people without a place on the ring */ row: React.ReactElement }) {
-  const sparks = useSocial(s => s.sparks), seen = useSocial(s => s.seenSparks), most = useMost('dayArcPeople', 8), { width } = useWindowDimensions(), now = Date.now();
+  const sparks = useSocial(s => s.sparks), seen = useSocial(s => s.seenSparks), most = useMost('dayArcPeople', 8), { width } = usePageWindow(), now = Date.now();
   const { on, left } = useMemo(() => arcOf(circles(sparks, seen).map(c => ({ ...c, at: c.x.at, start: c.at })), now, most), [sparks, seen, most, Math.floor(now / 60_000)]);
   const [f, setF] = useState<number | null>(null), box = useRef<any>(null), from = useRef({ x: 0, y: 0 });
   const w = Math.min(width - 40, 520), h = Math.round(Math.min(w * 0.92, 340));
