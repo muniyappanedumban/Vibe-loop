@@ -141,6 +141,55 @@ export function Privacy() {
   );
 }
 
+/** The same words in the Terms and on their own page. */
+function HouseRuleList() {
+  return <>
+      <p>Be kind and respect others. You must not post, share or send content that:</p>
+      <ul>
+        <li>Harasses, bullies, threatens or impersonates anyone.</li>
+        <li>Is obscene, pornographic, paedophilic, or harmful to children.</li>
+        <li>Is hateful or promotes enmity on the basis of religion, caste, race, gender or any other identity.</li>
+        <li>Invades someone's privacy, including their body or private information, or is shared without consent.</li>
+        <li>Infringes copyright, trademarks or other rights — rights holders can report it through the app.</li>
+        <li>Is knowingly false or misleading, or promotes gambling, scams or illegal activity.</li>
+        <li>Threatens the unity, integrity, security or sovereignty of India, or public order.</li>
+        <li>Contains viruses or code meant to disrupt any system.</li>
+      </ul>
+      <p>You must also not spam, buy or fake engagement, access accounts or data that aren't yours, or interfere with LoopVib.</p>
+  </>;
+}
+
+/** Own addresses for two parts of the Terms people look for (27 Dec): the words are the ones of the Terms, nothing new is promised here. */
+export function HouseRules() {
+  return (
+    <LegalShell title="House rules" crumb="House rules" intro="What is not allowed on LoopVib, in one place. The rules are part of our Terms.">
+      <HouseRuleList />
+      <h2>If somebody breaks them</h2>
+      <p>Report the post, message or account in the app, or write to our <Link to="/grievance">Grievance Officer</Link>. We may remove content, limit features, or suspend or close accounts that break the rules or the law.</p>
+      <p>If content shows you in a state of nudity or a sexual act, or impersonates you, report it to us and we will act on it within 24 hours.</p>
+      <h2>If we made a mistake</h2>
+      <p>You can see your account standing in the app and contact us if you think a decision was wrong.</p>
+      <p>The whole agreement: <Link to="/terms">Terms of service</Link>. About children: <Link to="/child-safety">Child safety standards</Link>.</p>
+    </LegalShell>
+  );
+}
+export function Grievance() {
+  return (
+    <LegalShell title="Grievance Officer" crumb="Grievance Officer" intro="The person who answers complaints about LoopVib: content, accounts, privacy and decisions.">
+      <GrievanceBlock />
+      <h2>What helps us answer faster</h2>
+      <ul>
+        <li>The name or the LoopVib ID of the account it is about.</li>
+        <li>A link to the post or page, or the day and the place where you saw it.</li>
+        <li>What you want us to do.</li>
+      </ul>
+      <p>Never send a password, a code or your full card number.</p>
+      <h2>Other ways</h2>
+      <p>You can report content and accounts in the app. Questions that are not a complaint: <Link to="/contact">Contact</Link>. What is not allowed: <Link to="/house-rules">House rules</Link>.</p>
+    </LegalShell>
+  );
+}
+
 export function Terms() {
   const pub = usePublishedPolicy('terms');   // the admin-published version; the text below is the offline fallback
   if (pub) return (
@@ -157,18 +206,7 @@ export function Terms() {
       <p>You own what you post. By posting on LoopVib, you give us a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate LoopVib and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within LoopVib or we must keep it by law.</p>
 
       <h2>3. House rules</h2>
-      <p>Be kind and respect others. You must not post, share or send content that:</p>
-      <ul>
-        <li>Harasses, bullies, threatens or impersonates anyone.</li>
-        <li>Is obscene, pornographic, paedophilic, or harmful to children.</li>
-        <li>Is hateful or promotes enmity on the basis of religion, caste, race, gender or any other identity.</li>
-        <li>Invades someone's privacy, including their body or private information, or is shared without consent.</li>
-        <li>Infringes copyright, trademarks or other rights — rights holders can report it through the app.</li>
-        <li>Is knowingly false or misleading, or promotes gambling, scams or illegal activity.</li>
-        <li>Threatens the unity, integrity, security or sovereignty of India, or public order.</li>
-        <li>Contains viruses or code meant to disrupt any system.</li>
-      </ul>
-      <p>You must also not spam, buy or fake engagement, access accounts or data that aren't yours, or interfere with LoopVib.</p>
+      <HouseRuleList />
 
       <h2>4. Local groups and communities</h2>
       <p>Local group owners and moderators set house rules for their local group and can approve members. These terms still apply in every local group, and we can act on any local group that breaks them.</p>
