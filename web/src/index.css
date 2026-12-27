@@ -25,7 +25,7 @@ input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border
 .check{display:flex;align-items:center;gap:8px;margin:4px 0}.check input{width:auto;min-height:0}
 .btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;padding:8px 14px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .btn:disabled{opacity:.55;cursor:not-allowed}.btn--primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
-.btn--danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}.btn--link{border:0;background:none;color:var(--brand);padding:8px 4px}
+.btn--danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}.btn--link{border:0;background:none;color:var(--brand-text,var(--brand));padding:8px 4px}.auth a{color:var(--brand-text,var(--brand))}      /* coral as text on white is 2.8:1; the darker coral reads (5:1) */
 .btn--block{width:100%;justify-content:center}.btn--icon{padding:6px 10px}
 .row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.row--field>.field{margin-bottom:0}.grow{flex:1}
 .muted{color:var(--muted)}.small{font-size:.85rem}.neg{color:var(--bad)}.pos{color:var(--ok)}
@@ -337,8 +337,8 @@ meter::-webkit-meter-optimum-value{background:var(--brand)}meter::-moz-meter-bar
 @media(max-width:720px){.adpic__show{position:static}}
 
 /* Redesign 19 Dec (owner: "DESIGN APPROVED"), the C look of Ads Manager: gradient side menu, warm action buttons, rounder cards, a gradient first number. No green. Added last so it wins; nothing above is removed. */
-:root{--brand:#ff6a4d;--brand-ink:#fff;--ok:#2f6bff;--warn:#9a5b00;--radius:18px;--sun:#ffb21e;--coral:#ff6a4d;--ink-deep:#1a1470;--bg:#fbfaff;--surface:#fff;--text:#0e1838;--muted:#5b6480;--line:#e6e9f5}
-@media (prefers-color-scheme:dark){:root{--brand:#ff8a6d;--brand-ink:#14101f;--ok:#8ab4ff;--bg:#090d1d;--surface:#141a33;--text:#eef1fb;--muted:#a2abc8;--line:#232b4a}}
+:root{--brand:#ff6a4d;--brand-text:#c73f24;--brand-ink:#fff;--ok:#2f6bff;--warn:#9a5b00;--radius:18px;--sun:#ffb21e;--coral:#ff6a4d;--ink-deep:#1a1470;--bg:#fbfaff;--surface:#fff;--text:#0e1838;--muted:#5b6480;--line:#e6e9f5}
+@media (prefers-color-scheme:dark){:root{--brand:#ff8a6d;--brand-text:#ff8a6d;--brand-ink:#14101f;--ok:#8ab4ff;--bg:#090d1d;--surface:#141a33;--text:#eef1fb;--muted:#a2abc8;--line:#232b4a}}
 body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
 .side{background:linear-gradient(180deg,#1a1470,#2f2a9a 60%,#0d1240);border-right:0;padding:14px 10px}
 .side a{color:#ffffffc8;border-radius:12px;font-weight:600}.side a:hover{background:#ffffff14;color:#fff}
