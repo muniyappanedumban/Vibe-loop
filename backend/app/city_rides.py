@@ -117,7 +117,7 @@ def say_time(oid: str, b: SayIn, u: M.User = Depends(F.WRITE), db: Session = Dep
     if not q or q["by"] == u.id or q["at"] != b.at: raise HTTPException(409, "This was changed. Look again")
     if b.yes:
         _new(db, u, o, q["at"]); long = o.end_at - o.begin_at; db.scalar(select(ShopDriver.user_id).where(ShopDriver.user_id == o.driver_id).with_for_update())
-        if F.busy(db, o.driver_id, q["at"], q["at"] + long, but=o.id): raise HTTPException(409, "The driver has something else at that time")
+        if F.busy(db, o.driver_id, q["at"], q["at"] + long, but=o.id): raise HTTPException(409, "You have something else at that time" if u.id == o.driver_id else "The driver has something else at that time")
         caps(db, db.get(M.User, o.person_id), (o.state_code, o.district), q["at"], True, but=o.id); LT._write(o, newTime=None, times=[*(LT.kept(o).get("times") or []), {"from": o.later_at, "to": q["at"], "by": q["by"], "yes": u.id, "at": M.now_ms()}][-10:]); o.later_at = o.begin_at = q["at"]; o.end_at = q["at"] + long
     else: LT._write(o, newTime=None)
     F.tell(db, q["by"], "The new time is agreed" if b.yes else "The time stays", f"{o.number}: {_when(o.later_at)}", o.id, "LiftWork" if q["by"] == o.driver_id else "LiftOrder"); out = F.order_json(db, o, u); db.commit(); return out

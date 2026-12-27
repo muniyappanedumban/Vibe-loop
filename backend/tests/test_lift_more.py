@@ -73,6 +73,24 @@ def test_the_driver_reads_what_the_passenger_wrote(lift):      # noqa: F811
     n = see(lift, o, lift.d)["notes"]; assert n["bag"] == "L" and n["pet"] is True and lift.c.get(n["spot"]).status_code == 200      # opens for the driver
     with SessionLocal() as db: assert {r for r in db.scalars(select(M.Notice.route).where(M.Notice.user_id == lift.did, M.Notice.title == "A note for your lift"))} == {"LiftWork"}
     code = see(lift, o)["code"]; do(lift, o, "here"); do(lift, o, "riding", code=code); do(lift, o, "done"); assert "notes" not in see(lift, o, lift.d) and "notes" not in see(lift, o)
+    assert lift.c.get(n["spot"]).status_code in (403, 404)      # the link the driver kept opens nothing now
+    from app.more_parts import sweep_notes
+    with SessionLocal() as db:
+        fid = db.scalar(select(M.MediaUse.media_id).where(M.MediaUse.place == "lift_spot", M.MediaUse.ref_id == o["id"])); assert fid and sweep_notes(db) >= 1
+        assert db.get(M.MediaFile, fid) is None and db.get(M.KV, ("lift_notes", o["id"])) is None and sweep_notes(db) == 0
+
+def test_a_new_photo_of_the_spot_deletes_the_old_one(lift):      # noqa: F811
+    """liftSpot: changed, the first file goes; a photo already used somewhere else isn't taken; a driver who was only asked opens nothing. liftStops, liftForOther: the driver keeps neither after the end."""
+    from tests.test_lift import A, do, pick, see
+    from tests.test_switch_lift import upload_png
+    lift.m.fee = {"amount": 0, "gst": 0}; o = want(lift); u = f"/lift/orders/{o['id']}/notes"
+    ok(lift.c.post(f"/lift/orders/{o['id']}/stops", headers=lift.u, json={"name": "Shop", "lat": A["lat"], "lng": A["lng"]})); ok(lift.c.post(f"/lift/orders/{o['id']}/for", headers=lift.u, json={"name": "Amma"}))
+    one, two = upload_png(lift.c, lift.u), upload_png(lift.c, lift.u); mid = lambda x: x.split("/")[-1].split("?")[0].split(".")[0]
+    ok(lift.c.post(u, headers=lift.u, json={"spot": one})); ok(lift.c.post(u, headers=lift.u, json={"spot": one})); ok(lift.c.post(u, headers=lift.u, json={"spot": two}))
+    with SessionLocal() as db: assert db.get(M.MediaFile, mid(one)) is None and db.get(M.MediaFile, mid(two)) is not None
+    p = want(lift); assert lift.c.post(f"/lift/orders/{p['id']}/notes", headers=lift.u, json={"spot": two}).status_code == 409
+    yes(lift, o); pick(lift, o); d = see(lift, o, lift.d); assert d["stops"][0]["lat"] and d["forName"] == "Amma" and lift.c.get(d["notes"]["spot"]).status_code == 200
+    code = see(lift, o)["code"]; do(lift, o, "here"); do(lift, o, "riding", code=code); do(lift, o, "done"); d = see(lift, o, lift.d); assert "stops" not in d and "forName" not in d
 
 def test_an_order_names_only_the_extras_open_in_its_place(lift):      # noqa: F811
     from app import lift as F, more_parts as MP

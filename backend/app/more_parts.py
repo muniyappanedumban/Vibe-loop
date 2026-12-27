@@ -38,7 +38,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from . import lift as F, models as M, models_lift as L, models_shop as S, shop_admin as SA, shop_base as B
 from .config_resolver import BASE
@@ -338,26 +338,57 @@ def notes(oid: str, b: NotesIn, u: M.User = Depends(WRITE), db: Session = Depend
     o = F._of(db, u, oid, "person")
     if o.state in ("done", "cancelled", "not_there"): raise HTTPException(409, "This lift has ended")
     want = {"bag": "liftLuggage", "pet": "liftPets", "spot": "liftSpot"}; given = {k: x for k, x in b.model_dump().items() if x is not None}
+    if o.service == "parcel" and given.keys() - {"spot"}: raise HTTPException(409, "Bags and pets are for lifts with people")
     for k in given: _lift(db, u, want[k], o.state_code, o.district)
-    if "spot" in given:
+    r = kv_lock(db, "lift_notes", o.id, {}); was = (r.value or {}).get("spot"); gone = []
+    if "spot" in given and given["spot"] != was:
         from .town_common import visible_file
         mf = visible_file(db, given["spot"])
-        if not mf or getattr(mf, "owner_id", u.id) != u.id: raise HTTPException(422, "Send the photo first")
-    r = kv_lock(db, "lift_notes", o.id, {}); r.value = {**(r.value or {}), **given}
+        if not mf or mf.owner_id != u.id or mf.kind != "image" or mf.view_once: raise HTTPException(422, "Send the photo first")
+        if mf.public or db.scalar(select(M.MediaUse.media_id).where(M.MediaUse.media_id == mf.id).limit(1)): raise HTTPException(409, "Take a new photo for this lift")
+        if was: gone = _spot_off(db, was)
+        _spot_on(db, o, mf)
+    r.value = {**(r.value or {}), **given}
     if o.driver_id: F.tell(db, o.driver_id, "A note for your lift", o.number, o.id, "LiftWork")
-    db.commit(); return {"notes": r.value}
+    db.commit(); out = {"notes": dict(r.value)}
+    if gone:
+        from .shop_print import _delete
+        _delete(db, gone)      # the photo it replaces
+    return out
+def _spot_on(db: Session, o, mf: M.MediaFile) -> None:
+    """From now on the photo opens by a link of the viewer's own, and spot_seen is asked at every opening: when the lift is over, an old link opens nothing."""
+    from . import media_scope as MS
+    db.merge(M.MediaUse(media_id=mf.id, place="lift_spot", ref_id=o.id, audience=MS.AUDIENCE, owner_id=mf.owner_id)); mf.public = True; db.flush(); MS.recompute(db, [mf.id])
+def _spot_off(db: Session, url: str) -> list:
+    """Takes the photo off its lift. Returns the file to delete after the commit; one its owner has used somewhere else since then stays."""
+    from .media_scope import _mid
+    f = db.get(M.MediaFile, _mid(url) or "")
+    if not f: return []
+    db.execute(delete(M.MediaUse).where(M.MediaUse.media_id == f.id, M.MediaUse.place == "lift_spot"))
+    if db.scalar(select(M.MediaUse.media_id).where(M.MediaUse.media_id == f.id).limit(1)): return []
+    f.public = False; return [(f.id, f.owner_id)]
+def spot_seen(db: Session, me: M.User, oid: str) -> bool:
+    o = db.get(L.LiftOrder, oid); return bool(o) and o.state not in F.L.OVER and me.id in (o.person_id, o.driver_id)
+def sweep_notes(db: Session) -> int:
+    """Notes and photos of lifts that are over: deleted, whatever the switch says. Hourly."""
+    from .shop_print import _delete
+    n = 0
+    for oid in db.scalars(select(M.KV.key).join(L.LiftOrder, L.LiftOrder.id == M.KV.key).where(M.KV.ns == "lift_notes", L.LiftOrder.state.in_(F.L.OVER)).limit(500)).all():
+        r = kv_lock(db, "lift_notes", oid, {}); url = (r.value or {}).get("spot"); gone = _spot_off(db, url) if url else []
+        db.delete(r); db.commit(); _delete(db, gone); n += 1
+    return n
 def _notes_json(db: Session, o, me) -> dict:
     """For the passenger and the chosen driver, until the lift is over: then nobody needs the photo of somebody's door any more."""
     v = {} if o.state in F.L.OVER else dict(_val(db, "lift_notes", o.id) or {})
     if v.get("spot"):
-        from .town_common import signed, visible_file
-        v["spot"] = (signed(v["spot"]) or {}).get("url") if visible_file(db, v["spot"]) else None
+        from .town_common import visible_file
+        v["spot"] = B.shown(db, me, v["spot"]) if visible_file(db, v["spot"]) else None
     return {"notes": v} if v else {}
 F.EXTRA.append(_notes_json)
 ASKED = ("liftLuggage", "liftPets", "liftSpot", "liftHourly", "liftStops", "liftForOther")
 def _parts_json(db: Session, o, me) -> dict:
     """Which extras the passenger can use on this order in its place: the page draws no button that would only answer no."""
-    return {} if me.id != o.person_id or o.state in F.L.OVER else {"parts": [p for p in ASKED if F.on(db, me, p) and F.open_at(db, p, o.state_code, o.district)]}
+    return {} if me.id != o.person_id or o.state in F.L.OVER else {"parts": [p for p in (("liftSpot",) if o.service == "parcel" else ASKED) if F.on(db, me, p) and F.open_at(db, p, o.state_code, o.district)]}
 F.EXTRA.append(_parts_json)
 
 class CheckIn(BaseModel): ok: bool
