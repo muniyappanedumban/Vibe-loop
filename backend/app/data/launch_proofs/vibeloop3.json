@@ -160,7 +160,7 @@
   "rjiWhen": {"server": ["test_raji_tasks.py"], "seen": ""},
   "rjiYes": {"server": ["test_raji_yes.py"], "seen": ""},
   "routeStory": {"server": ["test_map_notes.py"], "app": ["tripStory21.test.ts"], "seen": ""},
-  "safeWord": {"server": ["test_alarms_reach.py", "test_safety_more.py"], "app": ["safeAlarm.test.ts"], "seen": ""},
+  "safeWord": {"server": ["test_alarms_reach.py", "test_safety_more.py"], "app": ["safeAlarm.test.ts"], "seen": "saved, used, alarm ended and word cleared at 390 in a browser on a local copy, 27 Dec"},
   "safetyWords": {"server": ["test_safety_words.py"], "seen": ""},
   "searchMoreTypes": {"server": ["test_search_more_types.py"], "seen": ""},
   "sectionAge": {"server": ["test_adult_posts.py"], "seen": ""},

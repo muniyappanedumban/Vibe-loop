@@ -87,7 +87,7 @@ function CircleAsk({ navigation }: any) {
     {a.line ? <Text style={T.body} selectable accessibilityLiveRegion="polite">{a.line}</Text> : null}{err ? <Text style={T.small} accessibilityLiveRegion="polite">{err}</Text> : null}
     {a.state === 'said' && raji ? <Btn title={$t(K + 'ask_more', 'Ask RAJI about this')} onPress={() => navigation.navigate('RajiAsk', { text: a.line })} /> : null}
     {p ? <Btn kind="ghost" title={$t(K + 'ask_all', 'Ask about the whole photo')} disabled={a.state === 'busy'} onPress={() => ask('all')} /> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm }}><Btn style={{ flex: 1 }} kind={p ? 'ghost' : undefined} icon="image" title={p ? $t(K + 'other', 'Another photo') : $t(K + 'choose', 'Choose a photo')} disabled={busy} onPress={() => pick('gallery')} />{Platform.OS === 'web' ? null : <Btn style={{ flex: 1 }} kind="ghost" icon="camera" title={$t(K + 'camera', 'Camera')} disabled={busy} onPress={() => pick('camera')} />}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn style={{ flexGrow: 1 }} kind={p ? 'ghost' : undefined} icon="image" title={p ? $t(K + 'other', 'Another photo') : $t(K + 'choose', 'Choose a photo')} disabled={busy} onPress={() => pick('gallery')} />{Platform.OS === 'web' ? null : <Btn style={{ flexGrow: 1 }} kind="ghost" icon="camera" title={$t(K + 'camera', 'Camera')} disabled={busy} onPress={() => pick('camera')} />}</View>
     <Note>{$t(K + 'ask_private', 'Only the part you circle goes to LoopVib to be read, and it is not kept as a post. RAJI never says who is in a picture.')}</Note>
   </View>;
 }

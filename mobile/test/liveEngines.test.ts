@@ -1,4 +1,4 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { clipSecs, forPage, heard, ownOf, pageAddress, startValues, tell, TYPED } from '../src/lib/liveEngines'; import { LIVE } from '../src/lib/liveEngines.data'; import { monthsOf, photosOf, weekOf } from '../src/lib/liveReal';
 test('the admin\'s value counts only inside its limits; the page gets its own numbers', () => {
   assert.deepEqual(startValues('portalWindow', undefined), { to: 'Lake', r: 92 });
@@ -26,12 +26,25 @@ test('real facts: a week of shares, months in India time, only photos of a chat'
 
 // 27 Dec: "Flame dial" was shown as "Chain dial" and "Drop curtain" as "Post curtain", because the plain-names list also reads the names of the engines.
 test('the plain-names list leaves the names of the engines as they are written', async () => {
-  const { skyCopy } = await import('../src/lib/skyCopy.ts'); const { readFileSync, readdirSync } = await import('node:fs'); const dir = new URL('../src/components/engines/live27/', import.meta.url);
+  const { skyCopy } = await import('../src/lib/skyCopy.ts'); const { readdirSync } = await import('node:fs'); const dir = new URL('../src/components/engines/live27/', import.meta.url);
   const from = [new URL('../src/screens/Engines.tsx', import.meta.url), ...readdirSync(dir).filter(f => f.endsWith('.tsx')).map(f => new URL(f, dir))]; let n = 0;
   for (const f of from) for (const m of readFileSync(f, 'utf8').matchAll(/title: \$t\(K \+ '\w+', '([^'\\]+)'\)/g)) { n++; assert.equal(skyCopy(m[1]), m[1]); }
   assert.ok(n >= 80, `${n} names read`);
 });
 test('less motion: only a real finger keeps a standing picture moving', async () => {
-  const { readFileSync } = await import('node:fs'); const read = (n: string) => readFileSync(new URL(`../../backend/app/assets/live/${n}`, import.meta.url), 'utf8');
+  const read = (n: string) => readFileSync(new URL(`../../backend/app/assets/live/${n}`, import.meta.url), 'utf8');
   assert.match(read('host.js'), /LV\.run==='still'&&v\.t>1\.2&&!\(v\.p\.d&&v\.p\.real\)/); assert.match(read('core.js'), /LV\.run==='still'&&this\.t>1\.2\)\{if\(this\.p\.d&&!this\.p\.real\)/);
+});
+test('two buttons beside each other go under each other on a narrow phone, so no word is cut', () => {
+  const D = new URL('../src/components/engines/', import.meta.url);
+  for (const f of ['LivePhoto', 'WeekRecap', 'AutoCollage', 'MirrorLens', 'PhotoBooth', 'LoopCode', 'VibeDeck', 'live27/craft', 'live27/crowd', 'live27/move'])
+    for (const line of readFileSync(new URL(`${f}.tsx`, D), 'utf8').split('\n')) if ((line.match(/<Btn /g) ?? []).length > 1 && /flexDirection: 'row'/.test(line)) assert.doesNotMatch(line, /<Btn[^>]*style=\{\{ flex: 1 \}\}/, f);
+});
+test('the week card that says "Use as a story" opens Create as a story', () => {
+  const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(read('../src/components/engines/WeekRecap.tsx'), /toCreate\(navigation, f, 'week', 'story'\)/); assert.match(read('../src/lib/toCreate.ts'), /mode \? \{ mode \}/); assert.match(read('../src/screens/Studio.tsx'), /params\.mode === 'story'\) setMode\('story'\)/);
+});
+test('the film page: Closer and Whole film stand on the dark table with a ground of their own', () => {
+  const s = readFileSync(new URL('../src/screens/StudioEditor.tsx', import.meta.url), 'utf8');
+  for (const k of ['closer', 'whole']) assert.ok(s.includes(`style={{ backgroundColor: C.surface }} title={w('${k}'`), k);
 });

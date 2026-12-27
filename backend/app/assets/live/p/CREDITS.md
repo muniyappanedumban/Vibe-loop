@@ -1,6 +1,6 @@
 # Where the moving 3D people come from
 
-The same 24 invented grown-ups as in `../../people`, from head to toe and dressed, for `g_move.js`. No photo of anybody was used in any way, and nobody is meant to be recognised.
+The same 48 invented grown-ups as in `../../people`, from head to toe and dressed, for `g_move.js`. No photo of anybody was used in any way, and nobody is meant to be recognised.
 Made by us with `tools/people3d/whole.py` from the parameter files in `tools/people3d/people` and `whole.json`; packed by `pack.py bodies`.
 
 | What was used | From | Licence, read at the source on 26 Dec 2026 |

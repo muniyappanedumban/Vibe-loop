@@ -11,7 +11,10 @@ export const MAX_OPEN = 3;
 /** Open for everybody all day (server live_games.SIDE): they take none of the three places. */
 const SIDE: readonly string[] = ['ghostRun', 'laserLine'];
 export const placesUsed = (open: Pick<ChatGame, 'game'>[]) => open.filter(g => !SIDE.includes(g.game)).length;
-export const mayStart = (open: Pick<ChatGame, 'game' | 'mine'>[], k: ChatGame['game']) => { if (!SIDE.includes(k)) return placesUsed(open) < MAX_OPEN; const same = open.filter(g => g.game === k); return same.length < MAX_OPEN && !same.some(g => g.mine); };
+/** This game already waits for somebody: a friend joins it from the list, so two people never sit waiting in two games. */
+export const waitsAlready = (open: Startable[], k: string) => open.some(g => g.game === k && (g.mine ? (g.players?.length ?? 9) < (g.minPlayers ?? 2) && g.seats !== 1 && !g.state?.together : (g.players?.length ?? 9) < (g.seats ?? 0)));
+type Startable = Pick<ChatGame, 'game' | 'mine'> & Partial<Pick<ChatGame, 'players' | 'seats' | 'minPlayers' | 'state'>>;
+export const mayStart = (open: Startable[], k: ChatGame['game']) => { if (waitsAlready(open, k)) return false; if (!SIDE.includes(k)) return placesUsed(open) < MAX_OPEN; const same = open.filter(g => g.game === k); return same.length < MAX_OPEN && !same.some(g => g.mine); };
 /** A move the server will take: line3 0–8 on an empty cell, guess 1–100, chain one word. Never sends what can't be right. */
 export function validMove(g: ChatGame, move: unknown): boolean {
   if (g.game === 'ghostRun' && (move as any)?.drop === true) return true;      // a run can be taken back when it is over, too

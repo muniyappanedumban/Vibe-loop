@@ -62,11 +62,11 @@ def test_with_rights_records_only_approved_people_are_offered(client, riya, monk
     from app import live_page, rights
     _both(monkeypatch); see = lambda: [p["id"] for p in client.get("/me/avatar-maker/people", headers=riya).json()["people"]]
     monkeypatch.setattr(rights, "usable_ids", lambda db, kind: {"turban", "bangs"} if kind == "avatar" else set())
-    monkeypatch.setattr(rights, "TYPES", ("sound", "avatar")); assert len(see()) == 24                     # the reviewers' rule is switched off
+    monkeypatch.setattr(rights, "TYPES", ("sound", "avatar")); assert len(see()) == 48                     # the reviewers' rule is switched off
     monkeypatch.setattr(rights, "settings", lambda db: {"enforce": True}); assert see() == ["turban", "bangs"]
     pic = lambda i: client.get(f"/avatar-people/{MARK}/{i}.webp"); assert pic("turban").status_code == 200 and pic("stole").status_code == 404 and client.get(f"/live-engine/{live_page.MARK}/p/stole.bin").status_code == 404 and client.get(f"/live-engine/{live_page.MARK}/p/turban.bin").status_code == 200      # not by address either
     assert client.post("/me/avatar-maker/person", headers=riya, json={"person": "stole"}).status_code == 400
-    monkeypatch.setattr(rights, "TYPES", ("sound",)); assert len(see()) == 24                              # no records for people yet: nothing is held back
+    monkeypatch.setattr(rights, "TYPES", ("sound",)); assert len(see()) == 48                              # no records for people yet: nothing is held back
 
 
 
@@ -81,11 +81,11 @@ def test_people_are_off_and_need_the_maker(client, riya, monkeypatch):
 def test_every_ready_person_is_small_square_and_see_through():
     import io
     from PIL import Image
-    assert len(AVATAR_PEOPLE) == len(set(AVATAR_PEOPLE)) == 24 and set(PICTURES) == set(AVATAR_PEOPLE)
+    assert len(AVATAR_PEOPLE) == len(set(AVATAR_PEOPLE)) == 48 and set(PICTURES) == set(AVATAR_PEOPLE)
     for i, raw in PICTURES.items():
         im = Image.open(io.BytesIO(raw)); assert im.format == "WEBP" and im.size == (512, 512) and im.mode == "RGBA" and len(raw) < 40 * 1024, i
         assert im.getpixel((2, 2))[3] == 0 and im.getpixel((256, 250))[3] == 255, i
-    assert len({hash(v) for v in PICTURES.values()}) == 24
+    assert len({hash(v) for v in PICTURES.values()}) == 48
 
 
 def test_a_person_becomes_my_own_picture_on_the_chosen_colour(client, riya, monkeypatch):
@@ -116,7 +116,7 @@ def test_the_admin_chooses_who_is_offered_and_who_stands_first(client, riya, mon
 def test_the_admin_chooses_which_movements_are_offered(client, riya, monkeypatch):
     from app import user_app
     ask = lambda: client.get("/me/avatar-maker/moves", headers=riya); assert BASE["features"]["avatarMove"] is False
-    _both(monkeypatch); assert ask().status_code == 404; monkeypatch.setitem(BASE["features"], "avatarMove", True); got = ask().json(); assert got["moves"] == user_app.AVATAR_MOVES and len(got["people"]) == 24
+    _both(monkeypatch); assert ask().status_code == 404; monkeypatch.setitem(BASE["features"], "avatarMove", True); got = ask().json(); assert got["moves"] == user_app.AVATAR_MOVES and len(got["people"]) == 48
     real = user_app.setting; monkeypatch.setattr(user_app, "setting", lambda db, path, u=None: ["Walk", "Nod", "Fly"] if path == "defaults.avatar.moves" else real(db, path, u)); assert ask().json()["moves"] == ["Nod", "Walk"]
     monkeypatch.setitem(BASE["features"], "avatarPeople", False); assert ask().status_code == 404
 

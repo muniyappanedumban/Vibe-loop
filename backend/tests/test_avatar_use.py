@@ -80,8 +80,8 @@ def test_our_people_have_all_four_faces(client, riya, on):
 def test_everybody_of_the_avatar_maker_is_here_and_only_whom_a_reviewer_approved(client, riya, on, monkeypatch):
     from app import rights as R
     from app.user_app import AVATAR_PEOPLE
-    lib = U.library(); assert {x["asset"] for x in lib.values()} == set(AVATAR_PEOPLE) and len({x["name"] for x in lib.values()}) == 24 and lib["meera"]["asset"] == "longHair"
-    ids = lambda: [x["id"] for x in client.get("/me/avatar/people", headers=riya).json()["items"]]; assert len(ids()) == 24      # noqa: E731
+    lib = U.library(); assert {x["asset"] for x in lib.values()} == set(AVATAR_PEOPLE) and len({x["name"] for x in lib.values()}) == 48 and lib["meera"]["asset"] == "longHair"
+    ids = lambda: [x["id"] for x in client.get("/me/avatar/people", headers=riya).json()["items"]]; assert len(ids()) == 48      # noqa: E731
     monkeypatch.setattr(R, "settings", lambda db: {"enforce": True}); monkeypatch.setattr(R, "usable_ids", lambda db, k: {"turban"} if k == "avatar" else set()); assert ids() == ["gurbaaz"]
     at = lambda n: client.get(f"/avatar-film/{U._served()[0]}/{n}.webp").status_code; assert (at("gurbaaz-talk"), at("meera"), at("meera-wear-silkRed")) == (200, 404, 404)      # noqa: E731
     with SessionLocal() as db:
