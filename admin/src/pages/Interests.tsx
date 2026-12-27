@@ -29,14 +29,14 @@ export function Interests({ module }: { module: 'glow' | 'hush' }) {
       </Card>
       <Card title="New interest">
         <div className="row wrap">
-          <input placeholder="English name" value={f.en} onChange={e => setF({ ...f, en: e.target.value })} />
-          <input placeholder="தமிழ்" value={f.ta} onChange={e => setF({ ...f, ta: e.target.value })} />
-          <input placeholder="हिन्दी" value={f.hi} onChange={e => setF({ ...f, hi: e.target.value })} />
+          <input aria-label="English name" placeholder="English name" value={f.en} onChange={e => setF({ ...f, en: e.target.value })} />
+          <input aria-label="தமிழ்" placeholder="தமிழ்" value={f.ta} onChange={e => setF({ ...f, ta: e.target.value })} />
+          <input aria-label="हिन्दी" placeholder="हिन्दी" value={f.hi} onChange={e => setF({ ...f, hi: e.target.value })} />
           <select value={f.parent} onChange={e => setF({ ...f, parent: e.target.value })}><option value="">Top-level category</option>
             {tops.map(t => <option key={t.id} value={t.id}>under {t.names.en}</option>)}</select>
           <select value={f.module} onChange={e => setF({ ...f, module: e.target.value })}><option value="both">Glow + Hush</option><option value="glow">Glow only</option><option value="hush">Hush only</option></select>
-          <input placeholder="States (TN, KA…) — empty = everywhere" value={f.states} onChange={e => setF({ ...f, states: e.target.value })} />
-          <input placeholder="icon" value={f.icon} onChange={e => setF({ ...f, icon: e.target.value })} style={{ width: 90 }} />
+          <input aria-label="States (TN, KA…) — empty = everywhere" placeholder="States (TN, KA…) — empty = everywhere" value={f.states} onChange={e => setF({ ...f, states: e.target.value })} />
+          <input aria-label="icon" placeholder="icon" value={f.icon} onChange={e => setF({ ...f, icon: e.target.value })} style={{ width: 90 }} />
           <label className="row"><input type="checkbox" checked={f.default} onChange={e => setF({ ...f, default: e.target.checked })} />Suggest in onboarding</label>
           <button className="btn prism" disabled={!f.en.trim()} onClick={() => go(() => api('/admin/interests', { method: 'POST', body: {
             names: Object.fromEntries(Object.entries({ en: f.en, ta: f.ta, hi: f.hi }).filter(([, v]) => v.trim())), parent: f.parent || null, module: f.module,
