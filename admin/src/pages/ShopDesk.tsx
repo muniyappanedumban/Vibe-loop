@@ -98,7 +98,8 @@ function Calendar({ d, tab, setTab, open }: { d: DeskPage; tab: string; setTab: 
 }
 
 function DeskView({ desk }: { desk: Desk }) {
-  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(''); const [sent, setSent] = useState(''); const [state, setState] = useState(''); const [tab, setTab] = useState(''); const [days, setDays] = useState(['', '']); const [bad, setBad] = useState(''); const [after, setAfter] = useState<string[]>([]); const [open, setOpen] = useState<string | null>(() => deskOf(location.hash)?.[0] === desk.key ? deskOf(location.hash)![1] : null);
+  const fromLink = new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '';      // a link may open the desk already filtered (#/shop?desk=fees&q=cater_)
+  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(fromLink); const [sent, setSent] = useState(fromLink); const [state, setState] = useState(''); const [tab, setTab] = useState(''); const [days, setDays] = useState(['', '']); const [bad, setBad] = useState(''); const [after, setAfter] = useState<string[]>([]); const [open, setOpen] = useState<string | null>(() => deskOf(location.hash)?.[0] === desk.key ? deskOf(location.hash)![1] : null);
   useEffect(() => { const t = setTimeout(() => { setSent(q.trim()); setAfter([]); }, 350); return () => clearTimeout(t); }, [q]);
   const states = useApi<State[]>('/geo/states'); const path = `/admin/shop/desks/${desk.key}`; const last = after[after.length - 1] ?? '';
   const r = useApi<DeskPage>(`${path}?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}&after=${encodeURIComponent(last)}`);
