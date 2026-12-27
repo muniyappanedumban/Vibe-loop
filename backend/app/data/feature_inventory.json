@@ -276,6 +276,20 @@
     "place": "The shop",
     "status": "development"
   },
+  "driverRules": {
+    "name": "A delivery person's own rules",
+    "purpose": "A delivery person sets a rest line, quiet hours in which no job is offered, and the languages they speak; the buyer sees the languages while the order moves.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "driverWomenOnly": {
+    "name": "Only women may book me",
+    "purpose": "A delivery person takes only orders of buyers who said in their profile that they are a woman. The word is optional, never asked at sign-up, cleared at will.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
   "growthView": {
     "name": "Growth of a store",
     "purpose": "On Grow my store: buyers by where they came from, and what changed since the days before. Small numbers are hidden so nobody can be picked out",

@@ -1,7 +1,7 @@
 """Where a store's buyers come from, and its growth page (leadDoors, growthView): OFF; one closed word, first door 90 days, asked once, small numbers hidden."""
 import pytest
 from sqlalchemy import select
-from app import export_kv, models as M, models_shop as S, shop_base as B, shop_doors as D, shop_erase
+from app import export_kv, models as M, models_shop as S, shop_base as B, shop_doors as D, shop_erase, shop_hush as X
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_shop_orders import buy, do, k, ok, put, shop      # noqa: F401
@@ -59,3 +59,14 @@ def test_a_word_under_a_post_brings_a_buyer_to_the_writers_store(shop):
     x = shop; me = ok(x.c.get("/me", headers=x.buyer))["id"]
     with SessionLocal() as db: D.brought(db, db.get(M.User, me), "usr_riya", "post"); D.brought(db, db.get(M.User, "usr_riya"), "usr_riya", "post"); db.commit()
     assert {k: v["w"] for k, v in rows(D.FIRST).items()} == {f"{me}:{x.sid}": "post"}
+
+def test_a_chat_opened_through_a_door(shop, monkeypatch):
+    """The buyer's app says the 1:1 chat with the owner came from a post: the same first door as on the store, the owner's chat bar reads the word, the next order takes it; the owner is no buyer; switch off, nothing."""
+    x = shop; me = ok(x.c.get("/me", headers=x.buyer))["id"]; monkeypatch.setitem(BASE["features"], X.PART, True)
+    cid = ok(x.c.post(f"/shop/stores/{x.sid}/chat", headers=x.buyer, json={}))["convId"]
+    assert x.c.get(f"/conv/{cid}/door", headers=x.buyer).status_code == 404 and ok(x.c.get(f"/conv/{cid}/door", headers=x.seller)) == {"door": None}
+    assert ok(x.c.put(f"/conv/{cid}/door", headers=x.buyer, json={"door": "post"})) == {"kept": 1} and rows(D.FIRST)[f"{me}:{x.sid}"]["w"] == "post"
+    assert ok(x.c.put(f"/conv/{cid}/door", headers=x.buyer, json={"door": "ad"})) == {"kept": 0} and ok(x.c.get(f"/conv/{cid}/door", headers=x.seller)) == {"door": "post"}      # the first door stands
+    o = bought(x); assert ok(get(x, f"orders/{o['parts'][0]['id']}/door")) == {"door": "post"}      # the order takes it
+    assert x.c.put(f"/conv/{cid}/door", headers=x.seller, json={"door": "post"}).status_code == 404      # the owner is no buyer of their own store
+    monkeypatch.setitem(BASE["features"], D.DOORS, False); assert x.c.put(f"/conv/{cid}/door", headers=x.buyer, json={"door": "post"}).status_code == 404 and x.c.get(f"/conv/{cid}/door", headers=x.seller).status_code == 404

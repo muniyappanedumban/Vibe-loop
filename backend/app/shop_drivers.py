@@ -63,6 +63,13 @@ def on(db: Session, u: M.User | None, key: str = "shopDrivers") -> bool:
     from .realtime import feature
     return feature(db, u, "shop") is True and feature(db, u, "shopDrivers") is True and (key == "shopDrivers" or feature(db, u, "shopLiveMap") is True)
 
+def _quiet(db: Session, u: M.User) -> bool:
+    from .driver_rules import quiet_now; return quiet_now(db, u)      # the person's own quiet hours (driver_rules.py, driverRules OFF): nothing is offered then
+def _takes(db: Session, u: M.User, buyer_id: str | None) -> bool:
+    from .driver_rules import takes; return takes(db, u, buyer_id)      # "only women may book me" (driverWomenOnly OFF): the buyer's own optional word
+def _speaks(db: Session, u: M.User, uid: str) -> list[str] | None:
+    from .driver_rules import spoken; return spoken(db, u, uid)      # the languages of the person who carries it, on the buyer's page
+
 def _need(db: Session, u: M.User, join: bool = False):
     """join: one driver account for all work, so joining and being on duty also work where only lifts are on."""
     from .adult import need_adult
@@ -303,14 +310,14 @@ def jobs(b: Near, u: M.User = Depends(write_limit("shop_place")), db: Session = 
     if not d: raise HTTPException(404, "Not found")
     running = list(db.scalars(select(ShopJob).where(ShopJob.driver_id == u.id, ShopJob.state.in_(LIVE)).order_by(ShopJob.at)))      # a running job is finished also when a switch closes
     c = cfg(db); here = (b.at.lat, b.at.lng) if b.at and _places(db, u) else None; free = []; apps = other_apps(db, u); bring = len(running) + sum(x["state"] in OURS for x in apps)
-    if on(db, u) and d.on_since is not None and bring < c["atOnce"] and not cannot(db, d, c) and not on_ride(db, [u.id]):
+    if on(db, u) and d.on_since is not None and bring < c["atOnce"] and not cannot(db, d, c) and not on_ride(db, [u.id]) and not _quiet(db, u):
         cen = here or ((d.lat, d.lng) if d.lat is not None else None); box = d.km / 100
         q = select(ShopJob).where(ShopJob.state == "open", ShopJob.work.in_([w for w in d.works if w in d.allowed] or [""]))
         if d.store_id: q = q.where(ShopJob.store_id == d.store_id)
         else: q = q.where(ShopJob.own_only.is_(False), or_(ShopJob.from_pin == d.pin, ShopJob.from_lat.between(cen[0] - box, cen[0] + box) & ShopJob.from_lng.between(cen[1] - box, cen[1] + box)) if cen else ShopJob.from_pin == d.pin)
         js = list(db.scalars(q.order_by(ShopJob.at).limit(100))); shut = {y for _, y in apart(db, [u.id], [x for j in js for x in (j.buyer_id, j.sender_id)])}
         for j in js:
-            if u.id in (j.buyer_id, j.sender_id) or shut & {j.buyer_id, j.sender_id} or not _fits(d, j, here): continue
+            if u.id in (j.buyer_id, j.sender_id) or shut & {j.buyer_id, j.sender_id} or not _fits(d, j, here) or not _takes(db, u, j.buyer_id): continue
             near = [m for r in running if (m := metres(r.to_lat, r.to_lng, j.to_lat, j.to_lng)) is not None]
             free.append({**job_view(j, False, cen, d.vehicle), "sameWay": bool(near) and min(near) <= c["sameWayM"]})
         fs = {i for f in FIRST for i in f(db, [x["id"] for x in free])}; [x.update(first=True) for x in free if x["id"] in fs]
@@ -535,7 +542,7 @@ def track(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get
     spot = j.live if moving and j.live and w and on(db, w, "shopLiveMap") and on(db, u, "shopLiveMap") and _places(db, w) and _places(db, u) else None
     go = way(db, j, d.vehicle if d else None) if spot else {"to": None, "metres": None, "minutes": None, "byRoad": False}
     from .map_shapes import map_tiles
-    return {"ref": ref, "state": j.state, "from": j.from_name, "steps": [{k: s.get(k) for k in ("to", "at", "why")} for s in j.steps], "driver": {"name": w.name.split(" ")[0], "vehicle": d.vehicle if d else None} if w and moving else None,
+    return {"ref": ref, "state": j.state, "from": j.from_name, "steps": [{k: s.get(k) for k in ("to", "at", "why")} for s in j.steps], "driver": {"name": w.name.split(" ")[0], "vehicle": d.vehicle if d else None, "speaks": _speaks(db, u, w.id)} if w and moving else None,
             "dueAt": j.due_at, "late": bool(j.due_at) and moving and M.now_ms() > j.due_at, **go, "live": LE.shown(spot), "store": {"lat": j.from_lat, "lng": j.from_lng} if spot and j.state == "taken" and j.from_lat is not None else None, "map": map_tiles(db) if spot else None,
             "home": {"lat": j.to_lat, "lng": j.to_lng} if spot and j.to_lat is not None else None, "code": C.decrypt(j.code_enc) if j.code_enc and j.state in ("picked", "at_door") else None,
             "cashPaise": j.cash_paise, "wishes": (json.loads(C.decrypt(j.to_enc)).get("wishes") or {}) if j.to_enc and j.state not in OVER else None, "neighbour": (j.home or {}).get("neighbour"), "got": bool((j.home or {}).get("buyer"))}

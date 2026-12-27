@@ -39,10 +39,7 @@ def asked(db: Session, c: M.Conv, u: M.User, s: S.ShopStore, about: str | None) 
     last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False).order_by(M.ChatMsg.at.desc()).limit(1))      # noqa: E712
     if last and last.sender == u.id and (last.ref or {}).get("k") == "row" and (last.ref or {}).get("ids") == [about]: return None
     from .routes_chat import add_message
-    from .routes_trust import check_message
-    text = f"{s.name}: {got[0][1].title}"
-    try: check_message(db, u, c, text)
-    except HTTPException: return None
+    text = f"{s.name}: {got[0][1].title}"      # made by the server from the catalogue, not typed: the spam check of typed messages does not apply; who may chat with whom was asked when the chat was opened
     return add_message(db, c, u, "text", text[:500], ref={"type": "shop", "k": "row", "by": u.id, "store": s.id, "ids": [about]})
 
 def _sealed(db: Session, c: M.Conv, u: M.User) -> bool:

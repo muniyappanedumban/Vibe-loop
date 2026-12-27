@@ -21,7 +21,7 @@ const hush = (id: string) => { if (Platform.OS !== 'web') try { require('expo-no
 
 export function RingHost({ navRef }: { navRef: any }) {
   const orders = useRingOn(), on = useConfig(calls) || orders, me = useSession(s => s.activeId); const [list, setList] = useState<Ring[]>([]), [now, setNow] = useState(Date.now());
-  const load = useCallback(() => { if (AppState.currentState === 'active') call<{ items: Ring[] }>('GET', '/me/rings').then(r => { setNow(Date.now()); setList(r.items); }).catch(() => {}); }, []);
+  const load = useCallback(() => { if (AppState.currentState === 'active') call<{ items: Ring[] }>('GET', '/me/rings').then(r => { setNow(Date.now()); setList(r.items); }).catch(() => { if (AppState.currentState === 'active') setTimeout(() => load(), 20_000); }); }, []);      // a failed look is tried again in 20 s; nothing is shown, the person asked for nothing
   useEffect(() => { setList([]); if (!on || !me) return; load(); const a = AppState.addEventListener('change', s => { if (s === 'active') load(); });
     const b = onEvent('ring.start', (e: any) => { if (e?.ring?.id) { setNow(Date.now()); setList(l => [...l.filter(x => x.id !== e.ring.id), e.ring]); } }), c = onEvent('ring.stop', (e: any) => { hush(String(e?.id)); setList(l => l.filter(x => x.id !== e?.id)); });
     return () => { a.remove(); b(); c(); }; }, [on, me, load]);

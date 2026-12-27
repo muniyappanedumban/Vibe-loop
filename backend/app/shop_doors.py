@@ -4,6 +4,8 @@
               GET  /shop/orders/{oid}/door                           which stores of my order may ask me, once
               POST /shop/orders/{oid}/parts/{pid}/door {door|null}   my answer; null = rather not. Never asked again for that order
               GET  /shop/stores/{sid}/orders/{pid}/door              the store: the word on one order, nothing else
+              PUT  /conv/{cid}/door {door}                           the buyer's app: this 1:1 chat with the store's owner was opened through a door (same first door, 90 days)
+              GET  /conv/{cid}/door                                  the store's owner: the word of this chat's buyer with my store, or null
   growthView  GET  /shop/stores/{sid}/growth?days=                   buyers by door, the share that came by itself, signals. Part of the page "Grow my store"
 Nothing outside LoopVib is read, no page visit is kept, only the word and the time. Not repeated by itself: a repeat order, the store's own people and test orders have no door.
 Growth counts different buyers. Groups below the admin's number are hidden with small_groups, the one rule for small numbers; None means "not enough yet", never 0.
@@ -45,6 +47,38 @@ def came(sid: str, b: DoorIn, u: M.User = Depends(WRITE), db: Session = Depends(
         r = kv_lock(db, FIRST, _key(u.id, sid))
         if (r.value or {}).get("at", 0) < M.now_ms() - KEEP: r.value = {"w": b.door, "at": M.now_ms()}; db.commit()
     return {"ok": True}
+
+def _pair_in(db: Session, cid: str, u: M.User) -> tuple[str, list[S.ShopStore]]:
+    """A 1:1 chat and the other person's open stores (none: not a store's chat)."""
+    from .routes_chat import get_conv
+    c = get_conv(db, cid, u); ms = list(c.members or [])
+    if c.group or len(ms) != 2: raise HTTPException(404, "Not a store's chat")
+    other = next(x for x in ms if x != u.id); ss = db.scalars(select(S.ShopStore).where(S.ShopStore.owner_id == other, S.ShopStore.state.in_(("open", "paused")))).all()
+    return other, ss
+
+@router.put("/conv/{cid}/door")
+def chat_came(cid: str, b: DoorIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """The buyer's app says how this 1:1 chat with a store's owner was opened (a post, a group, an ad, a friend...). The same first door, 90 days,
+    as a store opened through a door: a later word changes nothing, and the next order takes it. The owner's own people are no buyers."""
+    other, ss = _pair_in(db, cid, u); ss = [s for s in ss if B.on(db, u, "shop", s) and B.on(db, u, DOORS, s) and not B.seller_gone(db, u, s) and not B.role_in(db, u, s)]
+    if not ss: raise HTTPException(404, "Not a store's chat")
+    kept = 0
+    for s in ss:
+        r = kv_lock(db, FIRST, _key(u.id, s.id))
+        if (r.value or {}).get("at", 0) < M.now_ms() - KEEP: r.value = {"w": b.door, "at": M.now_ms()}; kept += 1
+    db.commit(); return {"kept": kept}
+
+@router.get("/conv/{cid}/door")
+def chat_from(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The store's owner: the word of this chat's other person with my store (the first door, while it stands), else null. Only the word."""
+    from .routes_chat import get_conv
+    c = get_conv(db, cid, u); ms = list(c.members or [])
+    if c.group or len(ms) != 2: raise HTTPException(404, "Not a store's chat")
+    other = next(x for x in ms if x != u.id); mine = [s for s in db.scalars(select(S.ShopStore).where(S.ShopStore.owner_id == u.id, S.ShopStore.state.in_(("open", "paused")))) if B.on(db, u, DOORS, s)]
+    if not mine: raise HTTPException(404, "Not a store's chat")
+    for s in mine:
+        if (r := db.get(M.KV, (FIRST, _key(other, s.id)))) and r.value.get("at", 0) >= M.now_ms() - KEEP: return {"door": r.value["w"]}
+    return {"door": None}
 
 def brought(db: Session, u: M.User, owner: str, word: str) -> None:
     """Another part of LoopVib brought this person to somebody's store (word_link: a word under a post). Only when they run exactly one open store; in the caller's transaction."""

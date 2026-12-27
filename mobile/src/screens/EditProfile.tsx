@@ -3,6 +3,7 @@ import { readOn } from '../lib/contrast';
 import { MomentArt } from '../components/MomentArt';
 import { hushShown } from '../lib/sides';
 import { EditMore, LineCard } from './ProfileParts';
+import { DeclaredSelf } from '../shop/DeclaredSelf';
 import { LinearGradient } from 'expo-linear-gradient';
 import { mainOf } from '../theme/skyline';
 import { toBox, fromBox } from '../lib/mojiText';
@@ -165,7 +166,7 @@ export function EditProfile({ navigation, route }: any) {
         <Field {...fs} label={linksMost === 3 ? $t("app.screens.EditProfile.links_optional_up_to_3_space_separated", "Links (optional, up to 3, space separated)") : $t("app.screens.EditProfile.links_up_to_n", "Links (optional, up to {n}, space separated)").replace('{n}', String(linksMost))} value={f.links ?? ''} onChangeText={v => setF({ ...f, links: v })} autoCapitalize="none" placeholder={$t("app.screens.EditProfile.https", "https://…")} />
       </Card>
       </CollapsibleSection>
-      <LineCard show={show} />{which === 'social' ? <EditMore show={show} /> : null}
+      <LineCard show={show} />{which === 'social' ? <EditMore show={show} /> : null}<DeclaredSelf />
       <CollapsibleSection screen="EditProfile" id="state" index={5} title={$t("app.screens.EditProfile.state", "State")} summary={f.state ? (IN_STATES.find(x => x.code === f.state)?.name ?? f.state) : 'Not set'}>
       <Card>
         <Text style={T.tiny}>{$t("app.screens.EditProfile.state_optional_for_local_hoods_promos_ta", "STATE (OPTIONAL · for local Hoods & promos · tap again to clear)")}</Text>
