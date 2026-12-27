@@ -257,7 +257,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     except HTTPException as e:
         if e.status_code != 404 and (alone := care_alone(db, u, text_in, asked_lang)): return alone      # a used-up day, a pause or a missing plan never stands before the care answer
         raise
-    from . import clear_sound, festival_looks, media_player, raji_basics, raji_care, raji_parts, raji_remind, raji_topics, raji_trust, raji_why, rji_phone
+    from . import clear_sound, festival_looks, media_player, raji_basics, raji_care, raji_pages, raji_parts, raji_remind, raji_topics, raji_trust, raji_why, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
     from .rji_languages import answers_in
     lang = answers_in(db, pick_lang(db, u, s, text or text_in, asked_lang, heard))
@@ -295,6 +295,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         if it.get("fallback"): reply["actions"].append({"label": "Set a RAJI reminder instead", "route": "RjiTasks", "fallback": it["fallback"]})
     elif len(text.split()) < 8 and rji_phone.danger(text):      # the phone part is off for them: the number is said all the same
         own = raji_remind.spoken(db, text, lang); reply["intent"] = "sos"; parts.append(raji_care.told(db, "sos", own)); reply["actions"].append({"label": raji_said.say("call", own, n="112"), "url": "tel:112"})
+    elif (nav := raji_pages.find(db, u, _flat(text))):      # any other page of the menus by its name, while it is open for this person
+        reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({"label": nav["label"], "route": nav["route"]})
     elif LIST_MEM.search(text):
         items = memory_items(db, u) if use_memory else []; reply["intent"] = "memory"
         parts.append("I remember: " + " · ".join(x["text"] for x in items[-10:]) if items else "I have nothing in memory for you yet. Say “remember …” to add something.")
