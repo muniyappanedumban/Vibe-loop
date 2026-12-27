@@ -5,7 +5,7 @@ export type Reaction = { id: string; memberId: string; version: 'A' | 'B'; kind:
 export type Draft = { version: 'A' | 'B'; title: string; hook: string; caption: string; hue: number; durationSec: number; synthetic: boolean };
 export type LoopStatus = 'draft' | 'testing' | 'locked' | 'released' | 'archived';
 export type Loop = {
-  id: string; title: string; template: string; sizeLimit: number; minScore: number; windowHours: number;
+  id: string; ownerId?: string; title: string; template: string; sizeLimit: number; minScore: number; windowHours: number;
   members: Member[]; drafts: Draft[]; reactions: Reaction[]; status: LoopStatus; openedAt: number;
   invite?: { code: string; expiresAt: number; used: boolean }; notes: string[]; silent: boolean; paidOnly: boolean;
   dna: { mood: string; energy: number; depth: number; pace: number }; failReason?: string; demo?: boolean;
