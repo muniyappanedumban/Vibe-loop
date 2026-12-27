@@ -10,7 +10,7 @@ import { ruleForm, ruleOf, ruleProblem, type Rule, type RuleForm } from '../payo
 import { codeWord } from '../plainWords';
 import { RuleFields, TaxHanded } from './PayoutTax';
 
-type Gst = { enabled: boolean; on: boolean; gstin: string; stateCode: string; rateBps: number | null; noRate?: string[]; legalName: string; gstLegalName: string; address: string };
+type Gst = { enabled: boolean; on: boolean; gstin: string; stateCode: string; rateBps: number | null; noRate?: string[]; legalName: string; gstLegalName: string; address: string; /** switch taxCare: every rate needs the accountant's reference */ careful?: boolean };
 type Sum = { gross: number; taxable: number; cgst: number; sgst: number; igst: number; count: number };
 type Report = { shopTax?: number; totals: Sum; bySource: Record<string, Sum>; byPlaceOfSupply: Record<string, Sum> };
 type Inv = { id: string; number: string; kind: string; month: string; gross: number; taxable: number; tax: number; taxInvoice: boolean; buyerGstin: string; at: number };
@@ -21,24 +21,25 @@ const thisMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia
 const word = (s: string) => s.replace(/_/g, ' ');
 
 function Details() {
-  const { Card, Gate, Pill, Toggle } = KIT; const r = useApi<Gst>('/admin/gst/settings'); const [edit, setEdit] = useState<Partial<Gst> & { rate?: string }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const { Card, Gate, Pill, Toggle } = KIT; const r = useApi<Gst>('/admin/gst/settings'); const [edit, setEdit] = useState<Partial<Gst> & { rate?: string; ca?: string }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const save = async (g: Gst) => {
     const x = { ...g, ...edit }; const gstin = x.gstin.trim().toUpperCase(); setBusy(true); setMsg('');
     try {
-      await api('/admin/gst/settings', { method: 'PUT', body: { enabled: x.enabled, gstin, stateCode: gstin ? gstin.slice(0, 2) : x.stateCode, rateBps: edit.rate === undefined ? g.rateBps : edit.rate.trim() === '' ? null : Math.round(Number(edit.rate) * 100), legalName: x.legalName, gstLegalName: x.gstLegalName.trim(), address: x.address } });
+      await api('/admin/gst/settings', { method: 'PUT', body: { enabled: x.enabled, gstin, stateCode: gstin ? gstin.slice(0, 2) : x.stateCode, rateBps: edit.rate === undefined ? g.rateBps : edit.rate.trim() === '' ? null : Math.round(Number(edit.rate) * 100), legalName: x.legalName, gstLegalName: x.gstLegalName.trim(), address: x.address, ...(edit.ca?.trim() ? { caReference: edit.ca.trim() } : {}) } });
       setEdit({}); setMsg('Saved successfully.'); r.reload();
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   return <Gate rs={[r]}>{() => {
     const g = r.data!; const x = { ...g, ...edit }; const rate = edit.rate ?? (g.rateBps === null ? '' : String(g.rateBps / 100)); const n = Number(rate);
-    const bad = (x.gstin.trim() !== '' && !/^\d{2}[A-Z0-9]{13}$/i.test(x.gstin.trim())) || !(n >= 0 && n <= 40) || x.gstLegalName.trim().length < 2;
+    const bad = (x.gstin.trim() !== '' && !/^\d{2}[A-Z0-9]{13}$/i.test(x.gstin.trim())) || !(n >= 0 && n <= 40) || x.gstLegalName.trim().length < 2 || (!!g.careful && !!edit.rate?.trim() && !edit.ca?.trim());
     return <Card title="GST details" extra={<Pill tone={g.on ? 'mint' : 'amber'}>{g.on ? 'GST is charged' : 'GST is off'}</Pill>}>
       {g.on && g.noRate?.length ? <p className="note" role="alert">No GST rate is set for: {g.noRate.join(', ')}. These are sold without a GST line. Type the rate here, or one for each kind under Tax rules.</p> : null}
       <div className="fgrid">
         <label><small>GSTIN</small><input maxLength={15} value={x.gstin} onChange={e => setEdit({ ...edit, gstin: e.target.value })} /></label>
         <label><small>Rate in %</small><input type="number" min={0} max={40} step={0.5} value={rate} onChange={e => setEdit({ ...edit, rate: e.target.value })} /></label>
         <label><small>Registered name on invoices</small><input maxLength={160} value={x.gstLegalName} onChange={e => setEdit({ ...edit, gstLegalName: e.target.value })} /></label>
-        <label><small>Address, ending with the PIN code</small><input maxLength={300} value={x.address} onChange={e => setEdit({ ...edit, address: e.target.value })} /></label></div>
+        <label><small>Address, ending with the PIN code</small><input maxLength={300} value={x.address} onChange={e => setEdit({ ...edit, address: e.target.value })} /></label>
+        {g.careful && edit.rate?.trim() ? <label><small>The accountant's reference for this rate</small><input maxLength={200} value={edit.ca ?? ''} onChange={e => setEdit({ ...edit, ca: e.target.value })} /></label> : null}</div>
       <div className="row mt"><Toggle on={x.enabled} onClick={() => setEdit({ ...edit, enabled: !x.enabled })} label="Charge GST" /><span className="small">Charge GST</span>
         <button className="btn sm" disabled={busy || bad || !Object.keys(edit).length} onClick={() => save(g)}>Save</button></div>
       {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
@@ -76,7 +77,7 @@ function Invoices() {
         <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => open?.id === i.id ? setOpen(null) : run(async () => setOpen(await api<Full>(`/admin/ads/invoices/${i.id}`)))}>{open?.id === i.id ? 'Close' : 'Buyer'}</button></td></tr>)}</tbody></table>{r.data!.invoices.length >= 500 ? <p className="muted small">Only the newest 500 are shown. Choose a month to see the others.</p> : null}</div>}</Gate></Card>;
 }
 
-type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[]; rateBps?: Record<string, number>; names?: Record<string, string>; /** creators' payouts; shown while the switch payoutTax is on */ payout?: Partial<Rule>; payoutOn?: boolean };
+type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[]; rateBps?: Record<string, number>; names?: Record<string, string>; /** creators' payouts; shown while the switch payoutTax is on */ payout?: Partial<Rule>; payoutOn?: boolean; careful?: boolean };
 const RATES = [0, 500, 1200, 1800, 2800, 4000];
 /** Owner decision 2: SAC per category, TDS/TCS and promo credit booking (tax_rules.py, switch taxRules). Nothing is preset: values come from the CA. */
 function TaxRules() {
@@ -85,7 +86,7 @@ function TaxRules() {
     const g = r.data!; const sac = { ...g.sac, ...(e.sac ?? {}) }; const rates = e.rateBps ?? g.rateBps ?? {}; const called = (c: string) => g.names?.[c] ?? word(c); const pct = (v: number | null) => v === null ? '' : String(v / 100);
     const tds = e.tds ?? pct(g.tdsBps), tcs = e.tcs ?? pct(g.tcsBps); const bps = (v: string) => v.trim() === '' ? null : Math.round(Number(v) * 100);
     const bad = Object.values(sac).some(v => v && !/^99\d{4}$/.test(v)) || [tds, tcs].some(v => v.trim() !== '' && !(Number(v) >= 0 && Number(v) <= 30)) || (e.reason ?? '').trim().length < 5;
-    const pay = e.pay ?? ruleForm(g.payout), ca = e.caReference ?? g.caReference, payBad = g.payoutOn ? ruleProblem(pay, ca) : '';
+    const pay = e.pay ?? ruleForm(g.payout), ca = e.caReference ?? g.caReference, payBad = (g.payoutOn ? ruleProblem(pay, ca) : '') || (g.careful && !ca.trim() && (e.rateBps || e.tds?.trim() || e.tcs?.trim()) ? 'Write the accountant’s reference: every tax rate comes from them.' : '');
     const save = async () => { setBusy(true); setMsg('');
       try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, rateBps: rates, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: ca, ...(g.payoutOn ? { payout: ruleOf(pay) } : {}), reason: e.reason } });
         setE({}); setMsg(res?.approvalRequired ? 'Sent for approval: a second finance person must approve it' : 'Saved successfully.'); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
@@ -102,8 +103,17 @@ function TaxRules() {
         <label><small>Why (for the record)</small><input maxLength={300} value={e.reason ?? ''} onChange={ev => setE({ ...e, reason: ev.target.value })} /></label></div>
       {g.payoutOn ? <RuleFields f={pay} set={p => setE({ ...e, pay: p })} ca={ca} /> : null}
       <div className="row mt"><button className="btn sm" disabled={busy || bad || !!payBad} onClick={save}>Save</button></div>
+      {payBad && g.careful ? <p className="small">{payBad}</p> : null}{g.careful ? <WithGst kinds={g.categories.map(c => [c, called(c)])} /> : null}
       {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
   }}</Gate>;
+}
+
+/** A price without GST: what to type, because every price in LoopVib is typed with GST inside. */
+function WithGst({ kinds }: { kinds: string[][] }) {
+  const [kind, setKind] = useState('subscription'); const [n, setN] = useState(''); const [out, setOut] = useState('');
+  const go = async () => { try { const x = await api<{ total: number; tax: number; bps: number }>(`/admin/finance/with-gst?kind=${encodeURIComponent(kind)}&amount=${Math.round(Number(n) * 100)}`); setOut(`Type ${rs(x.total)}: ${rs(x.tax)} of it is GST (${x.bps / 100}%).`); } catch (e) { setOut((e as Error).message); } };
+  return <div className="row mt"><label className="small">Price without GST ₹<input className="input" inputMode="decimal" value={n} onChange={e => setN(e.target.value.replace(/[^0-9.]/g, ''))} /></label><label className="small">For<select value={kind} onChange={e => setKind(e.target.value)}>{kinds.map(([k, w]) => <option key={k} value={k}>{w}</option>)}</select></label>
+    <button className="btn sm ghost" disabled={!(Number(n) > 0)} onClick={go}>Work out the price with GST</button><span className="small" aria-live="polite">{out}</span></div>;
 }
 
 /** R193: every invoice and receipt in one list (routes_invoice_register.py, switch invoiceRegister). */

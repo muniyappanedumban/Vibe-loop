@@ -2082,6 +2082,7 @@ from . import my_bookings as _my_bookings; app.include_router(_my_bookings.route
 from . import booking_notices as _booking_notices; app.include_router(_booking_notices.router)  # booking list C8: words, ways and once for notices about bookings (bookingNotices OFF)
 from . import shop_street as _shop_street; app.include_router(_shop_street.router)  # booking list D2: one delivery fee for a street (shopStreetFee OFF)
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
+from . import order_try as _order_try; app.include_router(_order_try.router)  # owner list 27: try a whole order before a fee is published (shopRuleDesk OFF, staff)
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
 from . import state_season as _state_season; app.include_router(_state_season.router)  # festivals, state language, exam weeks per state (vibeloop6, next phase, OFF)

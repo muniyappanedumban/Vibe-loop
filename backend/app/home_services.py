@@ -86,7 +86,8 @@ def helper(db: Session, u: M.User, sid: str, new: bool = True) -> S.ShopStore:
     """new: somebody looks or books now. False: a visit that is booked already looks for another helper or another time."""
     s = db.get(S.ShopStore, sid[:40]); o = db.get(M.User, s.owner_id) if s else None
     if not s or s.state != "open" or not o or o.suspended or not opened(db, u, s) or not mine(s)["on"] or B.seller_gone(db, u, s) or s.owner_id == u.id or (s.settings or {}).get("paperEnded") or (wallet_open(db, s) and SP.may_sell(db, s)): raise HTTPException(404, "This helper isn't available now")
-    if new and not cash(db, u): raise HTTPException(404, "This helper isn't available now")
+    from .shop_plan_limits import full
+    if new and (not cash(db, u) or full(db, s, "bookings")): raise HTTPException(404, "This helper isn't available now")
     return s
 
 def wallet_open(db: Session, s: S.ShopStore) -> bool:
@@ -298,6 +299,7 @@ def book(sid: str, b: BookIn, u: M.User = Depends(WRITE), db: Session = Depends(
     if old := ready(db, u, b): return old
     s = helper(db, u, sid); s = db.get(S.ShopStore, s.id, with_for_update=True, populate_existing=True); h = mine(s)
     b.at = sorted(set(b.at)); n = _length(db, s, b.by, b.minutes); most = rule(db, "homeDatesMost", s); now = M.now_ms()
+    from .shop_plan_limits import take as in_plan
     if len(b.at) > 1 and not opened(db, u, s, "dates"): raise HTTPException(404, "One day at a time here")
     if len(b.at) > most: raise HTTPException(422, f"At most {most} days in one booking")
     if b.gate and not opened(db, u, s, "gate"): raise HTTPException(404, "The gate pass isn't open here")
@@ -313,6 +315,7 @@ def book(sid: str, b: BookIn, u: M.User = Depends(WRITE), db: Session = Depends(
             a0 = [x for x in b.at if _day(x) == d]
             if len(a0) > 1 and len(a0) + _count(db, s, d) > h["mostDay"]: raise HTTPException(409, "That is more than this helper takes on one day")
     if q["offer"] and not _use_offer(db, q["offer"]): raise HTTPException(409, "This offer is used up")
+    if not in_plan(db, s, "bookings", len(b.at)): raise HTTPException(409, "This helper can't take that many bookings now")
     rows = make(db, u, b, s, n, h["pause"], q, "asked", {}); days = f" and {len(rows) - 1} more" if len(rows) > 1 else ""; team = B.people_of(db, s, "orders")
     rung = ring.start(db, f"home-{rows[0].id}", team, "order", "HomeBooking", {"id": rows[0].id}, rule(db, "homeAnswerMin", s) * 60)      # shopRing: the whole screen when the phone allows it; off: the usual notice
     if rung < len(team): [tell(db, i, "New request", f"{rows[0].what}, {K.when(b.at[0])}{days}", "HomeBooking", rows[0].id) for i in team]

@@ -49,10 +49,14 @@ export type KitchenLimits = { most: number | null; bigFrom: number | null; bigHo
 export type ListRow = Partial<Pick<Item, 'name' | 'price' | 'was' | 'unit' | 'brand' | 'barcode' | 'sku' | 'hsn' | 'about' | 'gstBps'>> & { stock?: number; bad: string[] };
 export type MoneyRow = { id: string; order: string; partId: string; state: 'waiting' | 'ready' | 'paid' | 'held'; at: number; ref: string | null; left: number; sold: number | null; packing: number | null; delivery: number | null; fee: number | null; feeTax: number | null; tcs: number | null; tds: number | null; storePays?: number; tookCash: number | null; toStore: number | null; sent: number | null };
 export type CashLine = { id: string; kind: string; amount: number; who: string; note: string; at: number };
+/** An offer of LoopVib that this store gives a part of, only after its yes. */
+export type SharedOffer = { id: string; name: string; text: string; code: string | null; from: number; until: number | null; rule: { amount?: number; bps?: number; most?: number; leastOrder?: number }; storeBps: number; yes: boolean | null };
 export type StoreOffer = { id: string; code: string | null; name: string; text: string; rule: Record<string, unknown>; from: number; until: number | null; mostUses: number | null; used: number; state: string };
 /** A plan of LoopVib for a store or a driver. `notSet` names what the admin has not priced. */
 export type PlanCost = { lines: { kind: string; gross: number; tax: number; notSet?: boolean }[]; total: number; tax: number; notSet: string[]; backIfNo: number };
-export type PlanOffer = { id: string; name: string; days: number; price: number | null; what: { lines?: string[]; level?: string; bannerDays?: number }; trialDays: number; cost: PlanCost };
+export type PlanOffer = { id: string; name: string; days: number; price: number | null; what: { lines?: string[]; level?: string; bannerDays?: number }; trialDays: number; cost: PlanCost; limits?: PlanLimit[] };
+/** What a plan carries (switch shopPlanLimits). used and newAt only for the plan that runs. */
+export type PlanLimit = { what: string; most: number; used?: number; newAt?: number | null };
 export type PlanUse = { id: string; planId: string; name: string; state: string; from: number; until: number; storeId: string | null };
 /** How a new order rings: for the store, and for each person who works with the orders. */
 export type StoreAlerts = { on: boolean; from: string | null; to: string | null; mayChange: boolean; seconds: number; people: { id: string; name: string; me: boolean; on: boolean }[] };

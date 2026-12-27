@@ -37,10 +37,17 @@ def kinds_json(db: Session) -> list[dict]:
     def total(k): return n.get(k.id, 0) + sum(total(c) for c in kids.get(k.id, []))
     return [{"id": k.id, "name": k.name, "icon": k.icon, "count": total(k), "children": [{"id": c.id, "name": c.name} for c in kids.get(k.id, [])]} for k in kids.get(None, [])]
 
+def _code_no(db: Session, u: M.User, code: str) -> str | None:
+    """Why a real code can't be kept in the cart at all (shopCodeWhy, OFF: the old answers). What depends on the cart is said there."""
+    from .code_desk import why_not
+    from .realtime import feature
+    if feature(db, u, "shopCodeWhy") is not True: return None
+    w = why_not(db, u.id, code, [{"goods": 10**12, "where": {}}], {}, M.now_ms()); return w["text"] if w and w["why"] in ("ended", "begin", "paused", "other", "who", "used", "up") else None
+
 def offers_json(db: Session, u: M.User, L: V.Look) -> list[dict]:
     if not L.on("shopOffers"): return []
     from .code_desk import not_for
-    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; gone = B.used_up(db, u.id, rows); shut = not_for(db, u.id, rows); out = []
+    rows = [o for o in B.offers(db) if (o["left"] is None or o["left"] > 0) and u.id in ((o.get("scope") or {}).get("person") or [u.id])]; gone = B.used_up(db, u.id, rows); shut = not_for(db, u.id, rows); out = []
     from .walk_unlock import locked, on as _walk_on      # next phase #24: an arrive offer is listed shut, with "come to the store" (switch ON only)
     wait = (locked(db, u.id, [o for o in rows if o["id"] not in gone]) - not_for(db, u.id, [{**o, "arrive": None} for o in rows])) if _walk_on(db, u) else set()
     live = ({o["id"] for o in rows} - gone - shut) | wait
@@ -166,6 +173,7 @@ def put_cart(b: CartIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db
     if b.usePoints is not None: c.use_points = b.usePoints
     if "offer" in d:
         code = (b.offer or "").strip().upper() or None
+        if code and not any(o["code"] == code for o in offers_json(db, u, V.Look(db, u))) and (said := _code_no(db, u, code)): raise HTTPException(409, said)
         if code and not any(o["code"] == code for o in offers_json(db, u, V.Look(db, u))): raise HTTPException(409, "You have already used this code") if B.used_up(db, u.id, [o for o in B.offers(db) if o["code"] == code]) else HTTPException(404, "This code doesn't work")
         c.offer = code
     db.flush(); out = C.view(db, u, c)[0]; db.commit(); return out

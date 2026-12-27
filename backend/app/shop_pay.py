@@ -221,8 +221,9 @@ def _side(db: Session, u: M.User, side: str, store_id: str | None) -> S.ShopStor
 
 @router.get("/shop/plans")
 def plans(side: Side, storeId: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .shop_plan_limits import told
     s = _side(db, u, side, storeId); cur = plan_now(db, u.id, side, s.id if s else None); SA.need(db, u, "shopDrivers" if side == "driver" else SA.MASTER) if not cur else None
-    out = [{"id": p.id, "name": p.name, "days": p.days, "price": p.price, "what": p.what or {}, "trialDays": trial_left(db, u.id, p), "cost": cost(db, u.id, p, s)} for p in db.scalars(select(PL).where(PL.side == side, PL.active.is_(True)).order_by(PL.pos, PL.id))]
+    out = [{"id": p.id, "name": p.name, "days": p.days, "price": p.price, "what": p.what or {}, "limits": told(db, p.what or {}) if side == "store" else [], "trialDays": trial_left(db, u.id, p), "cost": cost(db, u.id, p, s)} for p in db.scalars(select(PL).where(PL.side == side, PL.active.is_(True)).order_by(PL.pos, PL.id))]
     return {"items": out, "now": use_json(cur, db.get(PL, cur.plan_id) if cur else None), "wallet": MO.left(wallet(db, u.id, side)), "mayOpen": _good(db, u.id, side, s.id if s else None)}
 
 class TakeIn(BaseModel): key: str = Field(min_length=8, max_length=60); storeId: str | None = Field(None, max_length=40); pay: Literal["online", "wallet"] = "online"; total: int | None = Field(None, ge=0)
@@ -873,7 +874,7 @@ def add_cash(sid: str, b: CashIn, u: M.User = Depends(write_limit("shop")), db: 
 # ---------------------------------------------------------------- a store's offers
 class OfferIn(BaseModel): name: str = Field(min_length=2, max_length=60); text: str = Field("", max_length=300); code: str | None = Field(None, min_length=3, max_length=24, pattern=r"^[A-Za-z0-9]+$"); rule: dict = Field(max_length=12); fromAt: int | None = None; untilAt: int | None = None; mostUses: int | None = Field(None, ge=1, le=1_000_000)
 
-def offer_json(x: S.ShopOffer) -> dict: return {"id": x.id, "storeId": x.store_id, "code": x.code, "name": x.name, "text": x.text, "rule": x.rule, "from": x.from_at, "until": x.until_at, "mostUses": x.most_uses, "used": x.used, "state": x.state}
+def offer_json(x: S.ShopOffer) -> dict: return {"id": x.id, "storeId": x.store_id, "code": x.code, "name": x.name, "text": x.text, "rule": {k: v for k, v in x.rule.items() if k != "tag"}, "from": x.from_at, "until": x.until_at, "mostUses": x.most_uses, "used": x.used, "state": x.state}
 
 def new_offer(db: Session, b: OfferIn, store_id: str | None, state: str) -> S.ShopOffer:
     from sqlalchemy.exc import IntegrityError
@@ -889,8 +890,17 @@ def new_offer(db: Session, b: OfferIn, store_id: str | None, state: str) -> S.Sh
 
 @router.get("/shop/stores/{sid}/offers")
 def offers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .code_desk import asked
     from .shop_base import store_of
-    store_of(db, u, sid, ("products", "accounts")); return {"items": [offer_json(x) for x in db.scalars(select(S.ShopOffer).where(S.ShopOffer.store_id == sid).order_by(S.ShopOffer.at.desc()).limit(200))]}
+    store_of(db, u, sid, ("products", "accounts")); return {"items": [offer_json(x) for x in db.scalars(select(S.ShopOffer).where(S.ShopOffer.store_id == sid).order_by(S.ShopOffer.at.desc()).limit(200))], "asked": asked(db, sid)}
+
+class ShareIn(BaseModel): yes: bool
+@router.post("/shop/stores/{sid}/offers/{oid}/share")
+def share_offer(sid: str, oid: str, b: ShareIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
+    """The owner answers a shared offer of LoopVib: it is the store's money, so nobody who only works there can."""
+    from .code_desk import asked, shared
+    from .shop_base import need, store_of
+    s = store_of(db, u, sid, "owner"); need(db, u, "shopOffers", s) if b.yes else None; shared(db, u, sid, oid, b.yes); db.commit(); return {"asked": asked(db, sid)}
 
 @router.post("/shop/stores/{sid}/offers")
 def add_offer(sid: str, b: OfferIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):

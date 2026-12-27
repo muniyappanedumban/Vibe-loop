@@ -181,6 +181,8 @@ def book(sid: str, b: NewIn, u: M.User = Depends(write_limit("message")), db: Se
     db.get(S.ShopStore, s.id, with_for_update=True, populate_existing=True); x = _service(s, b.service); _take(db, s, x["minutes"], b.at, None, b.people, wish(b.marks), b.table); note = b.note.strip()
     if note: check_words(loose=(note,))
     if db.scalar(select(func.count()).select_from(S.ShopBooking).where(S.ShopBooking.user_id == u.id, S.ShopBooking.store_id == s.id, S.ShopBooking.state.in_(LIVE), S.ShopBooking.from_at > M.now_ms())) >= 5: raise HTTPException(409, "You have 5 open bookings here. Call one off first")
+    from .shop_plan_limits import take as in_plan
+    if not in_plan(db, s, "bookings"): raise HTTPException(409, "This store can't take new bookings now")
     st, more = X.begin(db, u, s, x, b); r = S.ShopBooking(store_id=s.id, user_id=u.id, key=b.key, what=x["name"], from_at=b.at, until_at=b.at + x["minutes"] * B.MIN, people=b.people, note=note, state=st, code=encrypt(f"{secrets.randbelow(10**6):06d}"),
         data={"service": x["id"], "minutes": x["minutes"], "price": x["price"], "remind": b.remind, **more})
     X.note(r, st, "customer"); db.add(r); db.flush(); TB.give(db, s, r)
