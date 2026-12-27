@@ -69,7 +69,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         sets = [{w["id"] for w in L.ways(l["item"], s)} for l in pt["lines"]]; ws = [w for w in L.ways(None, s) if all(w["id"] in x for x in sets)]
         chosen = ways.get(sid) if ways.get(sid) in {w["id"] for w in ws} else next((w["id"] for w in ws if w["open"]), None); far = B.km(*(point(addr).get(k) for k in ("lat", "lng")), s.lat, s.lng); gst = bool(B.gst_no(db, s)) or None
         one = {"store": sid, "ours": sid in L.own, "brand": s.brand_id, "category": pt["lines"][0]["item"].kind_id if pt["lines"] else None, "way": order_way, "gst": gst is True, "selfDelivery": s.self_delivery, "metres": round((far or 0) * 1000), "grams": sum((l["item"].grams or 0) * l["qty"] for l in pt["lines"]),
-               "items": [{"id": l["key"], "name": l["name"], "qty": l["qty"], "price": l["price"], "gstBps": L.bps(l["item"]), **({"step": st} if (st := L.tax_parts(l["item"])[1]) else {}), "hsn": l["item"].hsn, "noReturn": l["item"].no_return} for l in pt["lines"]]}
+               "items": [{"id": l["key"], "pid": l["item"].product_id, "name": l["name"], "qty": l["qty"], "price": l["price"], "gstBps": L.bps(l["item"]), **({"step": st} if (st := L.tax_parts(l["item"])[1]) else {}), "hsn": l["item"].hsn, "noReturn": l["item"].no_return} for l in pt["lines"]]}
         ride = L.ride_bps() if order_way == "loopvib" and not s.self_delivery and sid not in L.own else None; fees = MO.riders(rules, ride); food = L.tax_parts(pt["lines"][0]["item"])[0] if order_way == "loopvib" and pt["lines"] else None
         one |= {**({"foodBps": food} if food is not None else {}), **({"rideBps": ride} if ride is not None else {})}      # GST that LoopVib pays itself
         street = None

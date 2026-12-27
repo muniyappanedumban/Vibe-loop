@@ -497,6 +497,7 @@ code { overflow-wrap: anywhere; }
   .vbars { gap: 8px; height: 180px; }
   .svc-m { flex-wrap: wrap; gap: 14px; }
   .rvtext { max-width: 100%; }
+  .newparts, .newparts tbody, .newparts td, .newparts th { display: block; min-width: 0 !important; } .newparts tr { display: grid; grid-template-columns: 1fr auto; align-items: center; } .newparts td[colspan], .newparts th, .newparts td:first-child { grid-column: 1 / -1; } .newparts td:first-child { border-bottom: 0; } .newparts td:nth-child(2) { justify-self: start; }   /* the two buttons stand under the words, not off the edge */
   .btn { padding: 10px 16px; }                       /* keep tap targets ≥ 40px */
   .btn.sm { padding: 8px 12px; }
   .toast { left: 12px; right: 12px; transform: none; justify-content: center; bottom: 16px; }

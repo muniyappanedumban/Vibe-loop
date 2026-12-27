@@ -6613,5 +6613,9 @@
   "doorQr": {"name": "Door code as a picture", "line": "The buyer shows the door code as a QR picture and the delivery person reads it with the camera."},
   "shopStreetFee": {"name": "One delivery fee for a street", "line": "Homes close to each other order from one store at the same time and share one delivery fee. Only numbers are shown."},
   "platformGst": {"name": "GST that LoopVib pays itself", "line": "For food that stores cook and for our delivery: LoopVib pays the GST, not the store. Empty until your accountant gives the rate."},
-  "gstPriceSteps": {"name": "GST by the price of one piece", "line": "One GST rate up to a price and another above it, for each kind of product. Empty until your accountant gives the numbers."}
+  "gstPriceSteps": {"name": "GST by the price of one piece", "line": "One GST rate up to a price and another above it, for each kind of product. Empty until your accountant gives the numbers."},
+  "shopOfferMore": {
+    "name": "Offers in steps, free pieces",
+    "line": "A store's offer can give more from a higher order value, or a piece free: buy 2, get 1."
+  }
 }

@@ -905,7 +905,9 @@ def offer_json(x: S.ShopOffer) -> dict: return {"id": x.id, "storeId": x.store_i
 
 def new_offer(db: Session, b: OfferIn, store_id: str | None, state: str) -> S.ShopOffer:
     from sqlalchemy.exc import IntegrityError
-    rule = MO.check_offer(b.rule, own=store_id is not None); now = M.now_ms(); a = b.fromAt or now
+    rule = MO.check_offer(b.rule, own=store_id is not None)
+    if (rule.get("tiers") or rule.get("buy")) and not SA.live(db, "shopOfferMore"): raise HTTPException(409, "Offers in steps and free pieces are switched off")
+    now = M.now_ms(); a = b.fromAt or now
     if b.untilAt is not None and b.untilAt <= max(a, now): raise HTTPException(422, "It ends before it starts")
     from .code_desk import free_or_409
     free_or_409(db, b.code)
