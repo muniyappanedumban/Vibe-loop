@@ -15,7 +15,7 @@ import { useBackNav } from './src/lib/backNav';
 import { reduceMotion, Fx, useMotion } from './src/lib/motion';
 import { PrivacyCover } from './src/chat/PrivacyCover';
 import { useRealtime } from './src/lib/realtime';
-import { Platform, View, AppState, useWindowDimensions, Text, Pressable, Image, Linking, Animated } from 'react-native';
+import { Platform, View, AppState, useWindowDimensions, Text, Pressable, Image, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
 import { HomeWidgetHost } from './src/components/HomeWidget';
 import { RajiDot, RajiSide } from './src/components/RajiSide';
