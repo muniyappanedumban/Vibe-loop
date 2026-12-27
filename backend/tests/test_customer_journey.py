@@ -73,4 +73,4 @@ def test_a_new_person_from_sign_up_to_the_review(shop, monkeypatch):      # noqa
     url = f"/shop/products/{x.rice}/reviews"; assert c.post(url, headers=x.other, json={"stars": 5}).status_code == 403
     r = ok(c.post(url, headers=me, json={"stars": 5, "kind": "full", "text": "Soft and fresh"})); assert r["mine"]
     with SessionLocal() as db: i = db.get(S.ShopItem, x.rice); assert (i.stars_sum, i.stars_n) == (5, 1)
-    d = ok(c.get(url, headers=me)); assert d["count"] == 1 and d["own"]["stars"] == 5 and ok(c.get(f"/shop/orders/{oid}", headers=me))["parts"][0]["lines"][0]["canReview"] is False
+    d = ok(c.get(url, headers=me)); assert d["count"] == 1 and d["own"]["stars"] == 5 and {l["productId"]: l["canReview"] for l in ok(c.get(f"/shop/orders/{oid}", headers=me))["parts"][0]["lines"]} == {x.rice: False, x.dal: True}      # by product: the lines come in the order of their ids, not of the cart

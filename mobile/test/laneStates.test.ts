@@ -30,3 +30,12 @@ test('an old chat: not on this device, reading, and an empty one has a line of i
   assert.ok(at > 0 && at < list, 'the empty line stands before the list, not inside it (a turned list shows its empty part upside down)');
   assert.match(s, /\{!rows\.length \? <Text/);
 });
+
+// Release gate LV-G21 (owner 28 Dec): labels are plain words; the value the server gets is not a label.
+test('photo frame chips show plain words, never the value sent to the server', () => {
+  const s = read('src/screens/StudioFx.tsx');
+  assert.match(s, /FRAME_WORDS = \{ polaroid: 'White frame', film: 'Film strip', border: 'Border', split2: 'Side by side' \}/);
+  assert.match(s, /label=\{FRAME_WORDS\[k\]\}/);
+  assert.match(s, /MOVE_WORDS = \{ zoom: 'Zoom', pan: 'Slide', parallax: 'Depth' \}/); assert.match(s, /label=\{MOVE_WORDS\[e\]\}/); assert.doesNotMatch(s, /'[^']*Polaroid[^']*'/);
+  assert.match(s, /useState<'polaroid' \| 'film' \| 'border' \| 'split2'>\('polaroid'\)/, 'the value sent stays as it was');
+});
