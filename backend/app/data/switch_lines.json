@@ -6626,7 +6626,23 @@
     "name": "Offers in steps, free pieces",
     "line": "A store's offer can give more from a higher order value, or a piece free: buy 2, get 1."
   },
-  "phonePermissions": {"name": "Phone permissions page", "line": "One page in Control Room shows what the phone lets LoopVib use (camera, microphone, notifications, location, photos, contacts), why each is used, and the way to the phone's settings. It only reads; nothing is asked."},
-  "brandVoice": {"name": "Voice of the brand", "line": "The brand kit keeps a tone and words the brand never uses; the writing helper follows them and says when one of those words slipped into its text."},
-  "lookVersions": {"name": "Versions of a website's look", "line": "Staff keep drafts of a website's look, set one live, go back to an earlier one, and see who changed what and when."}
+  "webOfflineShell": {"name": "Web app opens offline", "line": "The web app opens without a network and shows its own pages; what needs the server waits with a plain line."},
+  "leadDoors": {"name": "Where buyers come from", "line": "One word on an order: where the buyer found the store. The first door counts for 90 days; one question after an order."},
+  "growthView": {"name": "Growth of a store", "line": "On Grow my store: where buyers come from and what changed. Small numbers are hidden."},
+  "contentPlan": {"name": "12 weeks of posts", "line": "Three post ideas a week for a business: with a first text. Nothing is posted by itself. Reminders also need RAJI scheduling."},
+  "shopInHush": {"name": "Order in the store's chat", "line": "In its Hush chat a store shows products; the buyer orders from there with the shop's cart and pay page. Only chats opened from the store."},
+  "shopChatCart": {"name": "Order inside the chat", "line": "A product in a store's chat opens over the chat: size, how many, add to cart. A bar shows what is in the cart from this store."},
+  "shopChatCard": {"name": "Live order card in the chat", "line": "An order in a store's chat is one card that follows each step. Off: a plain line that leads to the order."},
+  "shopChatMenu": {"name": "Store's menu on hello", "line": "When a buyer writes to a store, its greeting and some products come, once a day, if the store turned it on."},
+  "shopChatRaji": {"name": "RAJI help in the store's chat", "line": "The buyer asks RAJI about an order, price or delivery in a sheet only they see. Money and safety go to a person."},
+  "guideDone": {"name": "Finished guides and certificates", "line": "A person marks a guide as finished; when all of a section are done, a certificate with a checkable number. Nothing is posted."},
+  "lookVersions": {"name": "Website look versions", "line": "Staff keep drafts of a website's look, set one live, go back to an earlier one, and see who changed what and when."},
+  "selfieCutout": {"name": "Cut a person out of a photo", "line": "Stickers and backgrounds from the person in a photo, with the selfie model in the models folder. Off until its reader is installed."},
+  "heroPosters": {"name": "Hero posters", "line": "Film-poster scenes on the person's own photo with a drawn crew: ten kinds of person, as a poster and a story. Needs the Design library."},
+  "phonePermissions": {"name": "Phone permissions page", "line": "One page shows what the phone lets LoopVib use (camera, microphone, notices, location, photos, contacts), why, and the way to settings."},
+  "brandVoice": {"name": "Voice of the brand", "line": "The brand kit keeps a tone and never-words; the writing helper follows them and says when one of those words slipped into its text."},
+  "mapGround": {"name": "VibeMap ground in the app", "line": "With no map background set, the phone draws its own ground (land and a zoom grid) under the places, never an empty box."},
+  "studioCutSounds": {"name": "Sound on every cut", "line": "A short own sound (pop, whoosh or ding) at every cut of a Studio film, made by the engine, no file needed."},
+  "studioEndCard": {"name": "Closing card", "line": "A three-second card at the end of a Studio film: the person's name, one line of their own and the LoopVib mark."},
+  "studioAllShapes": {"name": "All shapes at once", "line": "One Studio film made in the other shapes too (tall, feed, square, wide) in one go, one film for each shape."}
 }

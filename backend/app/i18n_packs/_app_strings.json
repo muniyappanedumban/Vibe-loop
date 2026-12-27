@@ -30151,5 +30151,17 @@
   "app.chat.screens.GroupCall.host_controls": "Host controls",
   "app.screens.MyReceipts.all": "All",
   "app.chat.screens.HushSettings.fx_play": "Play effects sent to me",
-  "app.chat.screens.HushSettings.fx_play_sub": "Off: a message with an effect arrives as plain text on this phone. You can still send effects."
+  "app.chat.screens.HushSettings.fx_play_sub": "Off: a message with an effect arrives as plain text on this phone. You can still send effects.",
+  "app.screens.PhonePermissions.title": "Phone permissions",
+  "app.screens.PhonePermissions.sub": "What LoopVib may use on this phone, and why",
+  "app.screens.PhonePermissions.none_needed": "Nothing here is needed to use LoopVib. Each one is asked only when you first use that part, and you can change any of them in your phone’s settings.",
+  "app.screens.PhonePermissions.checking": "Checking…",
+  "app.screens.PhonePermissions.allowed": "Allowed",
+  "app.screens.PhonePermissions.off": "Off",
+  "app.screens.PhonePermissions.not_asked": "Not asked",
+  "app.screens.PhonePermissions.open_settings": "Open my phone’s settings",
+  "app.screens.StudioExtras.voice": "How your brand speaks. The writing helper follows it and tells you when a word you avoid slipped in.",
+  "app.screens.StudioExtras.tone": "Tone, in your words",
+  "app.screens.StudioExtras.tone_eg": "Tone, in your words: warm and short",
+  "app.screens.StudioExtras.never_word": "A word your brand never uses"
 }
