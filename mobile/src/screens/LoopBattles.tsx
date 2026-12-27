@@ -28,7 +28,7 @@ export function LoopBattles({ navigation, route }: any) {
         {b.canVote ? <Btn small title={$t("app.screens.LoopBattles.vote", "Vote")} disabled={busy} onPress={() => run(() => call('POST', `/loop-battles/${b.id}/vote`, { choice: k }), 'Vote counted')} /> : b.myVote === k ? <Text style={T.small}>{$t("app.screens.LoopBattles.your_vote", "Your vote")}</Text> : null}
       </View>)}
       <Text style={T.small}>{b.status === 'ended' ? $t("app.screens.LoopBattles.ended", "Ended") : b.status === 'asked' ? (b.asked ? $t("app.screens.LoopBattles.they_ask", "They're asking you. It starts only if you say yes.") : $t("app.screens.LoopBattles.waiting", "Waiting for their answer")) : left(b.endsAt!)}</Text>
-      {own ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+      {own ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {b.asked ? <Btn small title={$t("app.screens.LoopBattles.start", "Yes, start")} disabled={busy} onPress={() => run(() => call('POST', `/loop-battles/${b.id}/answer`, { accept: true }), 'The battle is on')} /> : null}
         <Btn small kind="ghost" title={b.asked ? $t("app.screens.LoopBattles.no_thanks", "No thanks") : $t("app.screens.LoopBattles.remove", "Remove battle")} disabled={busy} onPress={() => run(() => call('DELETE', `/loop-battles/${b.id}`), 'Removed')} /></View> : null}
     </Card>;

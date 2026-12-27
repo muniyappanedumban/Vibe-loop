@@ -52,7 +52,7 @@ export function HoodEvents({ route }: any) {
       <CInput label={$t("app.chat.screens.HoodEvents.length", "Length in hours (optional)")} value={f.hours} keyboardType="number-pad" onChangeText={hours => put({ hours })} />
       <CInput label={$t("app.chat.screens.HoodEvents.place", "Place (optional)")} value={f.place} maxLength={EVENT_LIMITS.place} onChangeText={place => put({ place })} />
       <CInput label={$t("app.chat.screens.HoodEvents.about", "Details (optional)")} value={f.about} maxLength={EVENT_LIMITS.about} multiline onChangeText={about => put({ about })} />
-      <View style={{ flexDirection: 'row', gap: S.sm }}><CBtn small title={$t("app.chat.screens.HoodEvents.save", "Save event")} disabled={busy} onPress={save} /><CBtn small kind="ghost" title={$t("app.chat.screens.HoodEvents.cancel", "Cancel")} onPress={() => setF(null)} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={$t("app.chat.screens.HoodEvents.save", "Save event")} disabled={busy} onPress={save} /><CBtn small kind="ghost" title={$t("app.chat.screens.HoodEvents.cancel", "Cancel")} onPress={() => setF(null)} /></View>
     </CCard> : null}
     <LoadState loading={!ev.d && !ev.err} err={ev.err} onRetry={ev.load} empty={ev.d && !ev.d.items.length ? $t("app.chat.screens.HoodEvents.none", "No events coming up.") : null} />
     {(ev.d?.items ?? []).map(e => <CCard key={e.id} style={{ marginBottom: S.sm }}>

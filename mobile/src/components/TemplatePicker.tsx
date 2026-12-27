@@ -49,7 +49,7 @@ export function TemplatePicker({ onPick, first }: { onPick: (t: Template, set: L
     {page && !bad ? <>
       <Text style={[T.small, { color: C.inkSoft, marginBottom: S.sm }]} accessibilityLiveRegion="polite">{page.total ? `${start + 1}–${start + page.items.length} / ${page.total}` : $t(K + 'none', 'Nothing found. Try another word.')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md, opacity: busy ? 0.5 : 1 }}>{page.items.map(x => page.sets[x.set] ? <Tile key={x.id} item={x} set={page.sets[x.set]} w={w} onPick={onPick} /> : null)}</View>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
         {start > 0 ? <Btn small kind="ghost" title={$t(K + 'back', 'Back')} disabled={busy} onPress={() => setStart(n => Math.max(0, n - 12))} /> : null}
         {page.next != null ? <Btn small title={$t(K + 'more', 'More designs')} disabled={busy} onPress={() => setStart(page.next!)} /> : null}</View></> : null}
   </View>;

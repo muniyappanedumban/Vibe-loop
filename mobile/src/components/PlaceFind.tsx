@@ -45,7 +45,7 @@ export function PlacesForYou({ side, at, onPick, onErr }: { side: Side; at: At |
   return <View style={{ marginTop: S.md }}>
     <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'you', "Places for you")}</Text>
     {s.ask ? <Card><Text style={T.small}>{$t(K + 'you_ask', "LoopVib can pick places from what you like, save and follow in Glow. Your Hush chats are never read.")}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}><Btn small disabled={busy} title={$t(K + 'yes', "Yes, pick for me")} onPress={() => set(true)} /><Btn small kind="ghost" disabled={busy} title={$t(K + 'no', "No")} onPress={() => set(false)} /></View></Card> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn small disabled={busy} title={$t(K + 'yes', "Yes, pick for me")} onPress={() => set(true)} /><Btn small kind="ghost" disabled={busy} title={$t(K + 'no', "No")} onPress={() => set(false)} /></View></Card> : null}
     {s.recent.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>{s.recent.map(f => <Chip key={f.id} icon="clock" label={f.name} onPress={() => onPick(f)} />)}</View> : null}
     {s.places.length ? <Card style={{ paddingVertical: vsp(4), marginTop: 6 }}>{s.places.map(f => <PressRow key={f.id} f={f} q="" onPress={() => onPick(f)} />)}</Card>
       : at && !s.ask ? <Text style={T.small}>{$t(K + 'you_none', "No places to suggest here yet.")}</Text> : null}

@@ -85,14 +85,14 @@ function WatchQueueScreen({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B7.watch_queue", "Watch Queue")} sub={$t("app.screens.extras.B7.what_to_watch_together_next", "What to watch together next")} />
     <Card><Field label={$t("app.screens.extras.B7.add_a_title", "Add a title")} value={title} onChangeText={setTitle} maxLength={120} placeholder={$t("app.screens.extras.B7.movie_or_show_name", "Movie or show name")} />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label={$t("app.screens.extras.B7.movie", "Movie")} icon="film" active={kind === 'movie'} onPress={() => setKind('movie')} /><Chip label={$t("app.screens.extras.B7.show", "Show")} icon="play" active={kind === 'show'} onPress={() => setKind('show')} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}><Chip label={$t("app.screens.extras.B7.movie", "Movie")} icon="film" active={kind === 'movie'} onPress={() => setKind('movie')} /><Chip label={$t("app.screens.extras.B7.show", "Show")} icon="play" active={kind === 'show'} onPress={() => setKind('show')} /></View>
       <Btn title={$t("app.screens.extras.B7.add", "Add")} disabled={busy || !title.trim() || !cid} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       <BlindDoor queue={d.queue} vote={id => run('POST', `/addons/b7/watch/${id}/vote`)} />
       <CollapsibleSection screen="WatchQueue" id="up-next" index={0} title={$t("app.screens.extras.B7.up_next", "Up next")}>{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <Ev key={w.id} motionKey="hush.r72_hush_extras_watch_queue_reorder" kind="slide" trigger={d.queue.indexOf(w)}><View>
         <Row icon={w.kind === 'show' ? 'play' : 'film'} title={w.title} sub={`Added by ${w.addedBy?.name ?? 'someone'}`}
           right={<Pressable onPress={() => run('POST', `/addons/b7/watch/${w.id}/vote`)} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B7.upvote", "Upvote")}><Tag label={`▲ ${w.votes}`} color={w.voted ? C.violet : C.inkSoft} bg={w.voted ? C.violetSoft : C.track} /></Pressable>} />
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
           <Btn small kind="ghost" title={rate === w.id ? 'Pick stars' : 'Watched it'} icon="check" onPress={() => setRate(rate === w.id ? null : w.id)} />
           {w.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.remove", "Remove")} icon="trash" onPress={() => run('DELETE', `/addons/b7/watch/${w.id}`, undefined, 'Removed')} /> : null}
         </View>
@@ -146,7 +146,7 @@ function LendLogScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B7.lend_log", "Lend Log")} sub={$t("app.screens.extras.B7.who_has_what_and_when_it_comes_back", "Who has what, and when it comes back")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card><Field label={$t("app.screens.extras.B7.item", "Item")} value={item} onChangeText={setItem} maxLength={120} placeholder={$t("app.screens.extras.B7.camping_tent", "Camping tent")} />
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}><Chip label={$t("app.screens.extras.B7.i_lent", "I lent")} active={dir === 'lent'} onPress={() => setDir('lent')} /><Chip label={$t("app.screens.extras.B7.i_borrowed", "I borrowed")} active={dir === 'borrowed'} onPress={() => setDir('borrowed')} /></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}><Chip label={$t("app.screens.extras.B7.i_lent", "I lent")} active={dir === 'lent'} onPress={() => setDir('lent')} /><Chip label={$t("app.screens.extras.B7.i_borrowed", "I borrowed")} active={dir === 'borrowed'} onPress={() => setDir('borrowed')} /></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>{d.members.map(m => m && <Chip key={m.id} label={m.name} icon="user" active={other === m.id} onPress={() => setOther(m.id)} />)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{[null, 3, 7, 14, 30].map(n => <Chip key={String(n)} label={n ? `Back in ${n}d` : 'No due date'} active={due === n} onPress={() => setDue(n)} />)}</View>
         <Btn title={$t("app.screens.extras.B7.log_it", "Log it")} icon="book" disabled={busy || !item.trim() || !other} onPress={add} /></Card>

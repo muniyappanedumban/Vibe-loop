@@ -34,7 +34,7 @@ export function FeedbackPrompt({ app }: { app: 'glow' | 'hush' }) {
           style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: score === n ? on : off }}>
           <Text style={{ color: score === n ? (sky ? sky.c.onAccent : '#fff') : ink, fontWeight: '700' }}>{n}</Text></Pressable>)}</View>
       {score ? <TextInput value={note} onChangeText={setNote} maxLength={600} placeholder={$t(K + 'note', 'What should we fix or keep? (optional)')} accessibilityLabel={$t(K + 'note', 'What should we fix or keep? (optional)')} style={{ borderWidth: 1, borderColor: sky ? sky.c.line : C.line, borderRadius: 10, padding: vsp(8), marginBottom: 8, color: ink }} /> : null}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Btn small title={$t(K + 'send', 'Send')} disabled={!score} onPress={() => send(score)} /><Btn small kind="ghost" title={$t(K + 'not_now', 'Not now')} onPress={() => send(null)} /></View>
     </Card>
   );

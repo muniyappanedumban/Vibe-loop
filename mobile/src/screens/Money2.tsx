@@ -94,7 +94,7 @@ export function Purchases({ navigation }: any) {
         : !xs ? <ListLoading style={{ marginTop: 24 }} />
         : !xs.length ? <LoadState empty={$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")} {...nextStep({ route: 'Stash', title: $t('app.next.kiosk', 'Look in the Kiosk') })} />
         : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${date(new Date(p.paidAt), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : ''}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
               {(p as any).orderId ? <Btn small kind="ghost" title={$t("app.screens.Money2.request_a_refund", "Request a refund")} onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
       <Btn kind="ghost" title={$t("app.screens.Money2.my_refund_requests", "My refund requests")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('RefundRequests')} />
       {walletOn ? <Btn kind="ghost" icon="book" title={$t("app.screens.Money2.money_tools", "My money tools")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('MyWallet')} /> : null}

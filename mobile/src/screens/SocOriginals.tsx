@@ -76,7 +76,7 @@ export function Fame({ navigation }: any) {
     <Header title="60-Second Fame" sub={$t("app.screens.SocOriginals.a_new_emerging_creator_every_minute", "A new emerging creator every minute")} />
     {err ? <LoadError msg={err} onRetry={load} /> : d ? (d.creator ? <Card>
       <Text style={T.h2}>{d.creator.name}</Text><Text style={T.small}>{d.creator.handle} · {left}{$t("app.screens.SocOriginals.s_left", "s left")}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
         {d.post ? <Btn small title={$t("app.screens.SocOriginals.see_their_drop", "See their Drop")} onPress={() => navigation.navigate('PostDetail', { id: d.post })} /> : null}
         <Btn small kind="ghost" title={$t("app.screens.SocOriginals.send_a_cheer", "Send a cheer")} onPress={() => navigation.navigate('Cheers', { userId: d.creator.id, name: d.creator.name })} />
       </View></Card> : <Card><Text style={T.small}>{$t("app.screens.SocOriginals.no_emerging_creators_right_now_check_bac", "No emerging creators right now — check back soon.")}</Text></Card>) : <LoadState loading />}

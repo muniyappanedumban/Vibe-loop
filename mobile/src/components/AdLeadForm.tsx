@@ -43,7 +43,7 @@ export function AdLeadForm({ form, sponsor, shown, onClose }: { form: AdForm; sp
     <Text {...linkKey(privacy)} style={[T.small, { color: linkInk(), paddingVertical: vsp(12) }]} onPress={privacy}>{$t("app.components.AdLeadForm.privacy", "How this business uses your details")}</Text>
     <Text style={[T.small, { marginBottom: 10 }]}>{$t("app.components.AdLeadForm.kept", "Days until your details are deleted here:")} {form.keptDays}</Text>
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       <Btn small title={busy ? $t("app.components.AdLeadForm.sending", "Sending…") : $t("app.components.AdLeadForm.send", "Send")} disabled={!ok || busy} onPress={send} />
       <Btn small kind="ghost" title={$t("app.components.AdLeadForm.cancel", "Cancel")} disabled={busy} onPress={onClose} />
     </View>

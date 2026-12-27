@@ -55,7 +55,7 @@ export function MyPlans({ route, navigation }: any) {
     try { await call(method, path, body); if (same(who)) { setSure(null); again.current(); } return true; } catch (e: any) { if (same(who)) show(e.message, 'err'); return false; } finally { setBusy(false); }
   };
   const remove = (id: string, go: () => void) => sure === id
-    ? <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small kind="danger" disabled={busy} title={$t("app.screens.MyPlans.yes_remove", "Yes, remove")} onPress={go} /><Btn small kind="ghost" title={$t("app.screens.MyPlans.keep", "Keep")} onPress={() => setSure(null)} /></View>
+    ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="danger" disabled={busy} title={$t("app.screens.MyPlans.yes_remove", "Yes, remove")} onPress={go} /><Btn small kind="ghost" title={$t("app.screens.MyPlans.keep", "Keep")} onPress={() => setSure(null)} /></View>
     : <Btn small kind="ghost" title={$t("app.screens.MyPlans.remove", "Remove")} onPress={() => setSure(id)} />;
   const theirs = (x: { id: string; owner?: string }, base: string) => <View style={{ gap: S.sm }}><Text style={T.small}>{$t("app.screens.MyPlans.shared", "Shared with you")}</Text>{remove(x.id, () => run('POST', `${base}/invites/${x.owner}/${x.id}`, { accept: false }))}</View>;   // out of my list; the owner keeps it
   const inFolder: Note[] = folder ? (items ?? []).filter((n: Note) => isMine(n, me) && n.folder === folder) : items ?? [];
@@ -115,7 +115,7 @@ function Invites({ base, show, changed }: { base: string; show: (m: string, k?: 
   };
   return <>{list.map(x => <Card key={x.id} style={{ marginBottom: S.sm, gap: S.sm }}>
     <Text style={T.small}>{$t("app.screens.MyPlans.wants_to_share", "Wants to share this with you:")} {x.ownerName ?? ''}</Text><Text style={T.h3}>{x.title ?? ''}</Text>{x.at ? <Text style={T.small}>{said(x.at)}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small disabled={busy} title={$t("app.screens.MyPlans.accept", "Accept")} onPress={() => answer(x, true)} /><Btn small kind="ghost" disabled={busy} title={$t("app.screens.MyPlans.decline", "No, thanks")} onPress={() => answer(x, false)} /></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small disabled={busy} title={$t("app.screens.MyPlans.accept", "Accept")} onPress={() => answer(x, true)} /><Btn small kind="ghost" disabled={busy} title={$t("app.screens.MyPlans.decline", "No, thanks")} onPress={() => answer(x, false)} /></View>
   </Card>)}</>;
 }
 
@@ -150,7 +150,7 @@ function NoteForm({ note, theirs, folders, folder, busy, save, done }: { note: N
     {note || !canHide ? null : <View style={{ flexDirection: 'row' }}><Chip label={$t("app.screens.MyPlans.make_private", "Private: hidden in the list and in Search")} active={priv} onPress={() => setPriv(!priv)} /></View>}
     {folders.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{folders.map(f => <Chip key={f.id} label={f.name} active={dir === f.id} onPress={() => setDir(dir === f.id ? null : f.id)} />)}</View> : null}
     <Remind at={at} setAt={setAt} /></>}
-    <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.screens.MyPlans.save", "Save")} disabled={busy || !full || at === undefined} onPress={() => { const t = tagsOf(tags); save({ title: title.trim() || null, body: body.trim() ? body : null, ...(t.join() !== (note?.tags ?? []).join() ? { tags: t } : {}), ...(!note && priv ? { private: true } : {}), ...(at !== had ? { remindAt: at } : {}), ...(dir !== was ? { folder: dir } : {}) }); }} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t("app.screens.MyPlans.save", "Save")} disabled={busy || !full || at === undefined} onPress={() => { const t = tagsOf(tags); save({ title: title.trim() || null, body: body.trim() ? body : null, ...(t.join() !== (note?.tags ?? []).join() ? { tags: t } : {}), ...(!note && priv ? { private: true } : {}), ...(at !== had ? { remindAt: at } : {}), ...(dir !== was ? { folder: dir } : {}) }); }} />
       <Btn small kind="ghost" title={$t("app.screens.MyPlans.cancel", "Cancel")} onPress={done} /></View>
   </Card>;
 }

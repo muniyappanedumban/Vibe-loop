@@ -261,7 +261,7 @@ export function CityMap({ route, navigation }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={2}>{sel.name}</Text>
           <Text style={T.small}>{[word(sel.kind), sel.hours, far(sel.km)].filter(Boolean).join(' · ')}</Text>
           {info.streets && !off && !isGoal ? <PlaceWords id={sel.id} side={side} /> : null}
-          {sel.id.startsWith('mark:') ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.xs }}><Btn small kind="ink" title={$t('app.screens.CityMap.still_there', 'Still there')} onPress={() => voteMark(sel.id.slice(5), true)} /><Btn small kind="ghost" title={$t('app.screens.CityMap.not_there', 'Not there')} onPress={() => voteMark(sel.id.slice(5), false)} /></View> : null}
+          {sel.id.startsWith('mark:') ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.xs }}><Btn small kind="ink" title={$t('app.screens.CityMap.still_there', 'Still there')} onPress={() => voteMark(sel.id.slice(5), true)} /><Btn small kind="ghost" title={$t('app.screens.CityMap.not_there', 'Not there')} onPress={() => voteMark(sel.id.slice(5), false)} /></View> : null}
           {moreLines(sel.kind, sel.more).map(l => <Text key={l} style={[T.small, { color: C.inkSoft }]}>{l}</Text>)}</View>
           <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel={$t("app.screens.CityMap.close", "Close")} hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>

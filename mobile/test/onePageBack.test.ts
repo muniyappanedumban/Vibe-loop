@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { CommonActions, StackActions, StackRouter } from '@react-navigation/routers';
 import { onePageBack } from '../src/lib/onePageBack';
 
-const names = ['Main', 'Settings', 'EditProfile', 'Sparks', 'ChatRoom', 'BusinessCampaign'];
+const names = ['Main', 'ChatMain', 'NewPost', 'Settings', 'EditProfile', 'Sparks', 'ChatRoom', 'BusinessCampaign'];
 const opts = { routeNames: names, routeParamList: {}, routeGetIdList: {} } as any;
 const make = () => { const own = StackRouter({ initialRouteName: 'Main' } as any) as any; const r = { ...own, ...onePageBack(own) };
   let s = r.getInitialState(opts); const go = (a: any) => { const n = r.getStateForAction(s, a, opts); if (n) s = r.getRehydratedState(n, opts); return n; };
@@ -29,5 +29,10 @@ test('a tab inside a page, the first page and the phone\'s own closing are untou
   const a = make(); a.open('Settings'); a.go(back('Home-tab-key')); assert.equal(a.at(), 'Main', 'a tab is no page of this stack');
   assert.equal(a.go(back()), null, 'nothing to close'); const s = a.open('Settings'); a.open('ChatRoom');
   a.go({ ...StackActions.pop(1), source: s, target: a.key() }); assert.equal(a.at(), 'Main>ChatRoom', 'the phone says itself which page went');
+});
+test('one Home of each side: after a post, Back does not open the sent post, and nothing piles up', () => {
+  const a = make(); a.open('NewPost'); a.go(CommonActions.navigate('Main', { screen: 'Home' })); assert.equal(a.at(), 'Main'); assert.equal(a.go(back()), null);
+  a.open('ChatMain'); a.open('ChatRoom'); a.open('ChatMain'); assert.equal(a.at(), 'Main>ChatMain'); a.open('Main'); a.open('ChatMain'); a.open('Main'); assert.equal(a.at(), 'Main');
+  a.open('Settings'); a.open('ChatMain'); assert.equal(a.at(), 'Main>Settings>ChatMain', 'the other side the first time: a page like any other');
 });
 test('the app\'s stack uses it', () => assert.match(readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'), /<Stack\.Navigator[^\n]*UNSTABLE_router=\{onePageBack/));

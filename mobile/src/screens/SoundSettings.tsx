@@ -36,7 +36,7 @@ function NoteTry() {
     <Text style={T.body}>{$t(K + 'try_title', 'Hear a voice note before and after cleaning')}</Text>
     <Text style={T.small}>{$t(K + 'try_note', 'Say a few words. Nothing is sent or kept. Turn cleaning off above to send voice notes in original quality.')}</Text>
     <Btn small kind={rec.on ? 'danger' : 'ghost'} icon="mic" disabled={busy} title={rec.on ? $t(K + 'try_stop', 'Stop') : busy ? $t(K + 'try_busy', 'Cleaning...') : $t(K + 'try_rec', 'Record up to 15 seconds')} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />
-    {pair ? <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small kind="ghost" title={$t(K + 'try_raw', 'As recorded')} onPress={() => hear(pair.raw)} /><Btn small kind="ghost" title={$t(K + 'try_clean', 'Cleaned')} onPress={() => hear(pair.clean)} /></View> : null}
+    {pair ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="ghost" title={$t(K + 'try_raw', 'As recorded')} onPress={() => hear(pair.raw)} /><Btn small kind="ghost" title={$t(K + 'try_clean', 'Cleaned')} onPress={() => hear(pair.clean)} /></View> : null}
     {pair && pair.clean === pair.raw ? <Text style={T.small}>{$t(K + 'try_same', 'Cleaning could not run just now, so both sound the same.')}</Text> : null}
     {checks.length ? <CheckLines checks={checks} /> : null}
     {err ? <Text style={T.small}>{err}</Text> : null}

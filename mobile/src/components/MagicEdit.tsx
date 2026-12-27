@@ -123,7 +123,7 @@ export function MagicScreen({ file, tools, use, onUse, onAddAll, onClose }: { fi
         {tool === 'filters' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{looks.map(l => <Chip key={l.id} label={l.label} onPress={() => { if (!busy) goFilter(l.id); }} />)}</View> : null}
         {busy ? <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: S.sm, marginTop: S.md }}><ActivityIndicator color={brand} /><Text style={T.small}>{busy}</Text></View> : null}
         {msg ? <Text accessibilityLiveRegion="polite" style={[T.body, { color: C.danger, marginTop: S.md }]}>{msg}</Text> : null}
-        {ask ? <View style={{ marginTop: S.md, gap: S.sm }}><Text style={T.body}>{ask.text}</Text><View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t('app.components.MagicEdit.pay', 'Pay and continue')} onPress={ask.go} /><Btn small kind="ghost" title={$t('app.components.MagicEdit.not_now', 'Not now')} onPress={() => setAsk(null)} /></View></View> : null}
+        {ask ? <View style={{ marginTop: S.md, gap: S.sm }}><Text style={T.body}>{ask.text}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small title={$t('app.components.MagicEdit.pay', 'Pay and continue')} onPress={ask.go} /><Btn small kind="ghost" title={$t('app.components.MagicEdit.not_now', 'Not now')} onPress={() => setAsk(null)} /></View></View> : null}
         <Text style={[T.small, { marginTop: S.lg, textAlign: 'center' }]}>{$t('app.components.MagicEdit.private', 'Your photo is worked on by our own server and isn’t sent to another company. The original is kept.')}</Text>
       </ScrollView>
     </View>

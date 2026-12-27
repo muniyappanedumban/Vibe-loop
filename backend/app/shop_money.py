@@ -229,10 +229,10 @@ def used_offers(q: dict | None) -> list[dict]:
 
 def of_store(part: dict, left: int) -> int:
     """How much of `left` paise of this part's discount the store itself gives: all of its own offer, the agreed part of a shared one, nothing of LoopVib's. Money back lowers two offers alike."""
-    one = lambda o, n: n if o["by"] != "loopvib" else half_up(n * (o.get("storeBps") or 0), 10_000)      # noqa: E731
+    given = lambda o, n: n if o["by"] != "loopvib" else half_up(n * (o.get("storeBps") or 0), 10_000)      # noqa: E731
     xs = used_offers(part)
-    if len(xs) < 2: return one(xs[0], left) if xs else left
-    return half_up(left * sum(one(o, o["off"]) for o in xs), part["off"]) if part["off"] else 0
+    if len(xs) < 2: return given(xs[0], left) if xs else left
+    return half_up(left * sum(given(o, o["off"]) for o in xs), part["off"]) if part["off"] else 0
 
 def who_gives(o: dict, store: str, rupees) -> str:
     """Who pays one of two offers, in words for the cart and the bill."""

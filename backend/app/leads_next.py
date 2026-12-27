@@ -128,7 +128,7 @@ def league(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_leadforms import LeadResponse
     rows = db.execute(select(LeadResponse.assignee, func.count()).where(LeadResponse.form_id.in_(_mine_ids(u)), LeadResponse.status == "converted",
                                                                         LeadResponse.at >= M.now_ms() - 7 * 24 * HOUR, LeadResponse.assignee.is_not(None)).group_by(LeadResponse.assignee).order_by(func.count().desc())).all()
-    names = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_([a for a, _ in rows])))) if rows else {}
+    names = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_([a for a, _ in rows]))).all()) if rows else {}
     return {"days": 7, "items": [{"rank": n + 1, "member": names.get(a, a), "won": c} for n, (a, c) in enumerate(rows)]}
 
 

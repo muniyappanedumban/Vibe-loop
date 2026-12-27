@@ -66,7 +66,7 @@ function CampaignActions({ campaign, can, hold, onChanged }: { hold?: boolean; c
   return <Card>
     {ask ? <>
       <Text style={T.body}>{ACTION_WORDS[ask].confirm}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
         <Btn small title={ACTION_WORDS[ask].button} disabled={busy} onPress={() => go(ask)} />
         <Btn small kind="ghost" title={$t("app.ads.readScreens.keep_it_as_it_is", "Keep it as it is")} disabled={busy} onPress={() => { setAsk(null); setErr(null); }} />
       </View>
@@ -101,14 +101,14 @@ function BudgetChange({ campaign, can, owner, onChanged }: { campaign: Campaign;
     <Fx on={moBudget} kind="slide" trigger={campaign.budget} changesOnly><Text style={T.small}>{rupees(campaign.budget)} · spent {rupees(campaign.spent)}{owner ? '' : ' · you can lower it; only the owner can raise it'}</Text></Fx>
     {!open ? <Btn small kind="ghost" title={$t("app.ads.readScreens.change_budget", "Change budget")} onPress={() => { setOpen(true); setMsg(null); }} /> : ask ? <>
       <Text style={[T.body, { marginTop: S.sm }]}>{(ask.raise ? $t("app.ads.readScreens.raise_budget", "Raise the budget from {from} to {to}? More can be spent from your wallet.") : $t("app.ads.readScreens.lower_budget", "Lower the budget from {from} to {to}?")).replace('{from}', () => rupees(campaign.budget)).replace('{to}', () => rupees(ask.paise))}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
         <Btn small title={ask.raise ? 'Raise budget' : 'Lower budget'} disabled={busy} onPress={send} />
         <Btn small kind="ghost" title={$t("app.ads.readScreens.keep_it_as_it_is", "Keep it as it is")} disabled={busy} onPress={() => setAsk(null)} />
       </View>
     </> : <>
       <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" placeholder={$t("app.ads.readScreens.new_budget_in", "New budget in ₹")} accessibilityLabel={$t("app.ads.readScreens.new_budget_in_rupees", "New budget in rupees")} maxLength={12} style={[T.body, { paddingVertical: S.sm }]} />
       <TextInput value={why} onChangeText={setWhy} placeholder={$t("app.ads.readScreens.why_shown_in_your_notices", "Why (shown in your notices)")} accessibilityLabel={$t("app.ads.readScreens.reason_for_the_change", "Reason for the change")} maxLength={300} style={[T.body, { paddingVertical: S.sm }]} />
-      <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         <Btn small title={$t("app.ads.readScreens.next", "Next")} onPress={check} />
         <Btn small kind="ghost" title={$t("app.ads.readScreens.close", "Close")} onPress={() => { setOpen(false); setMsg(null); }} />
       </View>
@@ -187,7 +187,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
       <Text style={T.small}>{dayText(l.at)} · {STAGE_LABEL[stageOf({ stage: stages[l.id] ?? l.stage })]}</Text>
       {owner && l.stage !== undefined ? (ask?.id === l.id ? <View style={{ marginTop: S.xs }}>
         <Text style={T.small}>{$t("app.ads.readScreens.mark_lead", "Mark this lead as {stage}?").replace('{stage}', () => STAGE_LABEL[stageOf({ stage: ask.stage })])}</Text>
-        <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>
           <Btn small title={$t("app.ads.readScreens.yes_change_it", "Yes, change it")} disabled={busy} onPress={() => save(l.id, ask.stage)} />
           <Btn small kind="ghost" title={$t("app.ads.readScreens.no", "No")} disabled={busy} onPress={() => setAsk(null)} />
         </View>

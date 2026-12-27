@@ -65,7 +65,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
       {privateMe ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t(K + 'follow_requests', 'People who want to follow you')} onPress={() => navigation.navigate('FollowRequests')} /></CCard> : null}
       {waiting ? <><Text accessibilityRole="header" style={[ct.h3, { marginBottom: S.sm }]}>{$t(K + 'requests', 'Friend requests')}</Text><CCard style={{ marginBottom: S.lg }}>{st.incoming.map(r => <View key={r.id}>
         <CRow lead={face(r.from)} title={r.from.name} sub={r.text || `${at(r.from.handle)} · ${when(r.at)}`} onPress={() => profile(r.from.id)} />
-        <View style={{ flexDirection: 'row', gap: S.sm, paddingBottom: S.md }}><CBtn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => run(() => chat.answer(r.id, true), $t(K + 'now_friends', 'You are friends now'))} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, paddingBottom: S.md }}><CBtn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => run(() => chat.answer(r.id, true), $t(K + 'now_friends', 'You are friends now'))} />
           <CBtn small kind="ghost" title={$t(K + 'decline', 'Decline')} disabled={busy} onPress={() => run(() => chat.answer(r.id, false), $t(K + 'declined', 'Declined'))} /></View></View>)}</CCard></> : null}
       {st.friends.length ? <CCard><Steps items={friends} row={p => <CRow key={p.id} lead={face(p)} title={p.name} onPress={() => write(p.id)}
       sub={[at(p.handle), p.bestie ? $t(K + 'bestie', 'Bestie') : '', p.close ? $t(K + 'inner', 'Inner Circle') : ''].filter(Boolean).join(' · ')}
