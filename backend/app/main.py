@@ -2123,6 +2123,7 @@ from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.ro
 from . import more_parts as _more_parts; app.include_router(_more_parts.router)  # owner 21 Dec: vl8 preview ideas, 29 parts for Shop, Vibe Store, Lift and home (all OFF)
 from . import shop_doors as _shop_doors; app.include_router(_shop_doors.router)  # owner 27 Dec: came from, and growth of a store (leadDoors, growthView OFF)
 from . import driver_rules as _driver_rules; app.include_router(_driver_rules.router)  # owner 27 Dec: a delivery person's own rules, package page partner.tsx (driverRules OFF)
+from . import catering as _catering  # noqa: F401  owner 28 Dec: Food, Catering & Events, the price engine, switches and fee kinds (catering OFF); routes in catering_routes
 from . import shop_growth as _shop_growth; app.include_router(_shop_growth.router)  # owner growth spec 21 Dec: product feed, outside shop sync, cart to order, sales (all OFF)
 from . import town_ask as _town_ask; app.include_router(_town_ask.router)  # vibeloop4 26 Dec: Ask my town (OFF)
 from . import near_now as _near_now; app.include_router(_near_now.router)  # vibeloop4 26 Dec: Right now nearby, My cart is here (OFF)
