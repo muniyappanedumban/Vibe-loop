@@ -92,11 +92,11 @@ const sent = newest(await chats()); ok(!!sent && sent.id !== old?.id && (sent.te
 const n = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length; await press(/^Attach$/); await press(/^Photos & files/);
 if (await pg.getByText(/only text is sealed for now/).filter({ visible: true }).count()) { missed.push('a picture in a chat (this chat is sealed, and the page says that pictures wait)'); return; }
 const waits = pg.getByText(/[Oo]nly text is sealed for now/).first().waitFor({ timeout: 12000 }).then(() => true, () => false);      // said before the picture is chosen, or when it is sent
-const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^Gallery/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000);
+const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^Gallery/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000); const chosen = await buttons();
 if (await pg.getByRole('button', { name: /^Send/ }).filter({ visible: true }).count()) await press(/^Send/, true).catch(() => {});
 let more = 0; for (let i = 0; i < 10 && more < 1; i++) { await pg.waitForTimeout(1500); more = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length - n; }      // the upload takes its time on a shared Mac
 if (!more && await waits) { missed.push('a picture in a chat (this chat is sealed, and the app says that pictures wait)'); return; }
-ok(more === 1, `a picture sent in a chat is saved on server${more === 1 ? '' : ` (${more} new picture messages after 15 s; the page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(-300)})`}`);
+ok(more === 1, `a picture sent in a chat is saved on server${more === 1 ? '' : ` (${more} new picture messages after 15 s; buttons after choosing the file: ${chosen.slice(0, 500)}; the page ends: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(-200)})`}`);
 });
 await tap('share to a chat', async () => {
 if (!post) throw new Error('there is no post to share');
