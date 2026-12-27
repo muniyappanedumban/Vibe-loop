@@ -1,19 +1,20 @@
 """Per-request memo (reqcache): repeated reads of the caller's users row, session, config layer and follower count are served once per
 request; any write in the request, ORM or bulk, is seen by the next read; nothing survives the request."""
 import pytest
-from sqlalchemy import delete, event, update
+from sqlalchemy import delete, update
 from app import models as M, reqcache as RC
 from app.config_resolver import followers
 from app.db import SessionLocal, engine
+from tests.counted import count_on, count_off
 
 
 def _users_reads(client, h, path):
     for _ in range(2): assert client.get(path, headers=h).status_code == 200
     seen = []
     def cb(conn, cur, stmt, *a, **k): seen.append(stmt)
-    event.listen(engine, "before_cursor_execute", cb)
+    count_on(engine, cb)
     try: assert client.get(path, headers=h).status_code == 200
-    finally: event.remove(engine, "before_cursor_execute", cb)
+    finally: count_off(engine, cb)
     return sum("FROM auth_sessions" in s for s in seen), len(seen)
 
 

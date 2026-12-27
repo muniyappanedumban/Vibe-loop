@@ -6,6 +6,7 @@ import pytest
 from app import ai_stop as A_stop
 from app import main, models as M, private_account as PA, push, focus_modes as FM, notif_rules as NR, privacy_rules as PR, routes_duet as D, routes_hush_settings as HS, routes_onboarding as N, routes_ranking as RR, routes_signals as SG, routes_trust as T, safe_search as SS, storage_tools as ST
 from tests.turns import blocked
+from tests.counted import count_on, count_off
 
 U, STAFF = "sl_u", "usr_admin"
 OTHERS = {"deleteAt": 8_888_888_888_888, "deleteRequestedAt": 1, "restrictedUntil": 8_888_888_888_888, "suspendedAt": 5, "nominee": {"name": "n"}, "allowDuets": False, "safeSearch": True, "notifRules": {"priority": ["x"]}, "privacyRules": {"hideOnlineFrom": ["x"]},
@@ -196,12 +197,12 @@ def staff_carry_out_only_what_still_stands(S):
         with S() as db: db.get(M.User, U).suspended = False; db.commit()
         assert both() == (202, 200)
         setup(); no(); assert next(x for x in _q(S, lambda db: main.admin_privacy(50, 0, db.get(M.User, STAFF), db)) if x["id"] == "sl_pr")["first"]["reason"] == "The documents are missing."
-        from sqlalchemy import event as ev; setup()
+        setup()
         with S() as db:      # the list's questions don't grow with it
             a = db.get(M.User, STAFF); [db.add(M.PrivacyRequest(id=f"sl_many{n}", user_id=U, kind="access", at=n)) for n in range(30)]; db.commit(); n = []
-            hook = lambda *x: n.append(1); ev.listen(db.get_bind(), "before_cursor_execute", hook)
+            hook = lambda *x: n.append(1); count_on(db.get_bind(), hook)
             try: main.admin_privacy(50, 0, a, db)
-            finally: ev.remove(db.get_bind(), "before_cursor_execute", hook)
+            finally: count_off(db.get_bind(), hook)
             assert len(n) <= 8, len(n); [db.delete(db.get(M.PrivacyRequest, f"sl_many{i}")) for i in range(30)]; db.commit()
         setup(); go(); info = next(x for x in _q(S, lambda db: main.admin_privacy(50, 0, db.get(M.User, STAFF), db)) if x["id"] == "sl_pr"); assert info["first"]["action"] == "fulfil" and info["first"]["by"] and info["first"]["until"] > now and "held" not in info
         for odd in ([], "x", 5):      # a note nobody can read counts for nothing

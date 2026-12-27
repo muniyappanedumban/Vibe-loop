@@ -1,6 +1,5 @@
 """What holds an erasure, and what doesn't: each state of each kind, for the payer, the creator and somebody else."""
 import pytest
-from sqlalchemy import event
 from app import models as M, money_settled as S
 from app.db import SessionLocal, engine
 from app.models_recon import Refund
@@ -35,9 +34,9 @@ def test_it_only_reads_and_locks_nothing(db):
     order(db, "unknown"); db.commit(); seen = []
     u = db.get(M.User, BUYER); u.name = "not flushed"
     def see(conn, cur, sql, *a): seen.append(sql)
-    event.listen(engine, "before_cursor_execute", see)
+    count_on(engine, see)
     try: S.unsettled(db, BUYER); S.owed(db, BUYER)
-    finally: event.remove(engine, "before_cursor_execute", see)
+    finally: count_off(engine, see)
     assert seen and all(q.lstrip().upper().startswith("SELECT") and not any(w in q.upper() for w in ("FOR UPDATE", "FOR SHARE", "FOR KEY", "FOR NO KEY")) for q in seen)
     with SessionLocal() as other: assert other.get(M.User, BUYER, with_for_update={"nowait": True})
 def test_what_is_owed_holds_nothing(db):
@@ -52,6 +51,7 @@ def test_what_is_owed_holds_nothing(db):
 # ---- nothing new with money of somebody who is leaving
 from fastapi import HTTPException  # noqa: E402
 from tests.turns import blocked
+from tests.counted import count_on, count_off
 def mark(uid, **kw):
     with SessionLocal() as s: u = s.get(M.User, uid); u.settings = {**(u.settings or {}), **kw}; s.commit()
 def begin(*a, **k):

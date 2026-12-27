@@ -1,16 +1,17 @@
 """PERF-2: opening the app costs the same number of database questions whether somebody has one Loop or thirty, and a big account's followers
 aren't counted again on every request."""
-from sqlalchemy import event, insert
+from sqlalchemy import insert
 from app import follower_counts as FC, models as M
 from app.db import SessionLocal, engine
+from tests.counted import count_on, count_off
 
 
 def _asked(client, h, path="/bootstrap"):
     n = []
     def see(conn, cur, stmt, *a, **k): n.append(stmt)
-    client.get(path, headers=h); event.listen(engine, "before_cursor_execute", see)
+    client.get(path, headers=h); count_on(engine, see)
     try: r = client.get(path, headers=h); assert r.status_code == 200, r.text
-    finally: event.remove(engine, "before_cursor_execute", see)
+    finally: count_off(engine, see)
     return n, r.json()
 
 

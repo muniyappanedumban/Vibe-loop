@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from app.db import SessionLocal
 from app import models as M
 from tests.test_v6 import u
+from tests.counted import count_on, count_off
 
 pytestmark = pytest.mark.usefixtures("dated")   # going live, posting and commenting are for known adults (first release)
 
@@ -86,7 +87,7 @@ def test_post_owner_can_still_delete_and_staff_still_see(client, riya, admin, th
         assert client.delete(f"/comments/{thread['root']}", headers=u(client, "u3")).status_code == 200
 
 def test_no_extra_query_per_page(client, riya):
-    from sqlalchemy import event, true
+    from sqlalchemy import true
     from app import serial
     db = SessionLocal(); me = db.get(M.User, "usr_riya"); posts = [M.Post(id=f"bq_{i}", author_id=f"u{1 + i % 6}", kind="thought", text="q") for i in range(50)]
     db.add_all(posts); db.commit(); ids = [p.id for p in posts]; db.add_all([M.Comment(post_id=i, by="u2", text="c") for i in ids]); db.commit()
@@ -94,9 +95,9 @@ def test_no_extra_query_per_page(client, riya):
         for p in posts: db.refresh(p)
         me.id; n = []; hook = lambda *a: n.append(1); eng = db.get_bind()
         def count():
-            n.clear(); event.listen(eng, "before_cursor_execute", hook)
+            n.clear(); count_on(eng, hook)
             try: serial.posts_json(db, posts, me)
-            finally: event.remove(eng, "before_cursor_execute", hook)
+            finally: count_off(eng, hook)
             return len(n)
         count()   # warm the config cache first: a fixed cost, not a per-page one
         now = count(); keep = serial.comments_visible; serial.comments_visible = lambda *a: true()

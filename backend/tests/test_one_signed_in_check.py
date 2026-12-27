@@ -4,6 +4,7 @@ from app.db import SessionLocal
 from app import models as M, routes_config as RC, routes_trust as RT
 from app.security import decode_access
 from tests.conftest import login
+from tests.counted import count_on, count_off
 
 
 def _tok(h): return h["Authorization"]
@@ -201,13 +202,12 @@ def test_a_dead_thread_is_replaced(monkeypatch, caplog):
 def test_one_query_for_many_sockets(client, riya):
     from app import realtime as RT2
     from app.db import engine
-    from sqlalchemy import event
     from types import SimpleNamespace as N
     cl = decode_access(_tok(riya)[7:]); conns = [RT2.Conn(N(), None, "usr_riya", cl) for _ in range(500)]; n = []; f = lambda *a: n.append(1)   # noqa: E731
     with SessionLocal() as db:
-        db.connection(); event.listen(engine, "before_cursor_execute", f)
+        db.connection(); count_on(engine, f)
         try: assert RT2.ended(db, conns) == []
-        finally: event.remove(engine, "before_cursor_execute", f)
+        finally: count_off(engine, f)
     assert len(n) == 1
 
 
@@ -217,11 +217,10 @@ def test_the_same_answer_as_a_signed_in_request(client, riya):
 
 def _queries(client, h):
     from app.db import engine
-    from sqlalchemy import event
     n = []; f = lambda c, cur, st, *a: n.append(st)   # noqa: E731
-    client.get("/me/2fa", headers=h); event.listen(engine, "before_cursor_execute", f)
+    client.get("/me/2fa", headers=h); count_on(engine, f)
     try: assert client.get("/me/2fa", headers=h).status_code == 200
-    finally: event.remove(engine, "before_cursor_execute", f)
+    finally: count_off(engine, f)
     return n
 
 

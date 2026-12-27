@@ -1,12 +1,12 @@
 """Scale (vibeloop8, vibeloop1's plan): regional trends are counted in the database (GROUP BY ... HAVING >= MIN_VIEWERS, LIMIT), never every view
 of the window loaded into Python. Same answer as the earlier Python version on seeded data, and a fixed number of queries however many views."""
 import datetime as dt
-from sqlalchemy import event
 from app.db import SessionLocal, engine
 from app import models as M
 from app import regional_trends as R
 from app.models_signals import PostView
 from app.leaving import LIST
+from tests.counted import count_on, count_off
 
 AUTH = ["usr_rta", "usr_rtb", "usr_rtpriv", "usr_rtgone"]
 VIEW = [f"usr_rtv{i}" for i in range(8)]
@@ -56,10 +56,10 @@ def test_query_count_does_not_grow_with_views(client):
     def count():
         n = [0]
         def hook(*a): n[0] += 1
-        event.listen(engine, "before_cursor_execute", hook)
+        count_on(engine, hook)
         try:
             with SessionLocal() as db: R.compute(db, 24, None, None, 20)
-        finally: event.remove(engine, "before_cursor_execute", hook)
+        finally: count_off(engine, hook)
         return n[0]
     a = count()
     day = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d")
