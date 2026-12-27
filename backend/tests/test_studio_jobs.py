@@ -169,7 +169,7 @@ def test_an_own_watermark_is_refused_until_it_can_be_drawn(client, riya, monkeyp
 
 def test_colour_file_changes_and_the_split_for_moods_each_ask_their_own_switch(client, riya, monkeypatch):
     on(monkeypatch); src = media(sec=100); ask = lambda **b: client.post("/studio/jobs", headers=riya, json={"src": src, **b}).status_code
-    jobs = {"videoColour": dict(type="colour", temp=20), "fileChange": dict(type="gif", start=0, end=3), "moodSplit": dict(type="cut_video", cut="split", every=30)}
+    jobs = {"videoColour": dict(type="colour", temp=20, quality="720p", format="mp4"), "fileChange": dict(type="gif", start=0, end=3), "moodSplit": dict(type="cut_video", cut="split", every=30)}
     for sw in jobs: monkeypatch.setitem(BASE["features"], sw, False)
     on(monkeypatch); assert {k: ask(**b) for k, b in jobs.items()} == dict.fromkeys(jobs, 404)
     for sw, b in jobs.items():
