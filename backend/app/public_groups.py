@@ -111,12 +111,12 @@ def town_groups(tid: str, u: M.User = Depends(current_user), db: Session = Depen
     if feature(db, u, "publicGroups") is True:
         public = list(db.scalars(select(M.Conv).where(M.Conv.group.is_(True), M.Conv.visibility == "public", link == tid, M.Conv.id.not_in([c.id for c in inside]),
                                                       M.Conv.id.not_in(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id))).order_by(M.Conv.at.desc()).limit(100)))
-    from .group_calls import _live, active_for
-    from .group_stage import standing
+    from .group_calls import active_for
+    from .group_stage import faces, standing
     rooms = feature(db, u, "voiceRooms") is True      # the standing talk room of a group, told only to people in that group
     def talk(c) -> dict:
         if not rooms or not standing(db, c): return {}
-        k = active_for(db, c.id); return {"talk": {"callId": k.id if k else None, "n": len(_live(k)) if k else 0}}
+        k = active_for(db, c.id); return {"talk": {"callId": k.id if k else None, **faces(db, k, u.id)}}
     runs = t.owner_id == u.id or (mem and mem.role in ("owner", "admin")); boss = lambda c: role(c, u.id) in ("owner", "admin")   # noqa: E731
     return {"items": [{"id": c.id, "title": c.title, "size": len(c.members), "member": True, "canRemove": boss(c), **talk(c)} for c in inside]
             + [{k: x[k] for k in ("id", "title", "purpose", "size", "member", "approval")} for x in cards(db, u, public, 50)],
