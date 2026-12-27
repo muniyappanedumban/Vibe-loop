@@ -11,6 +11,7 @@ export const NEXT: Record<string, string> = {
   sounds: 'Add licensed sounds (with their licence) to the library. Only sounds listed here can be used on posts.',
   render: 'Empty means no video is being prepared right now.',
   creators: 'Creator applications appear here when someone applies. Review them from this desk.',
+  creatordeals: 'Campaigns that brands offer to creators wait here for a look when the rule says so. Below them: who looks after whose account as an agency.',
   hooddesk: 'Reports from Hoods (communities) appear here for moderators. Empty means the queue is clear.',
   adsdesk: 'Ads submitted by businesses wait here for review. Nothing arrives while the Ads Manager is switched off.',
   bizapi: 'Nothing happens here while the Business API is switched off.',

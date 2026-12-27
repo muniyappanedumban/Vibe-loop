@@ -210,6 +210,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   compliance: 'Control',
   pulse: 'Insight',
   creators: 'App',
+  creatordeals: 'App',
   hooddesk: 'App',
   copyright: 'Control',
   rights: 'Control',

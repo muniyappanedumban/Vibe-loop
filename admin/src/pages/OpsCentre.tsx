@@ -158,6 +158,27 @@ type Campaign = { id: string; title: string; body: string; deliverable: string; 
 type Limit = { least: number; most: number; name: string };
 type CampaignRules = { review: boolean; maxOpen: number; ratingDays: number; numbers?: Partial<Record<'maxOpen' | 'ratingDays', Limit>> };
 /** Campaigns that brands offer to creators (backend/app/marketplace.py; switches partnerships and brandCampaigns, OFF). A dispute is an ordinary ticket in Support. */
+type Who = { id: string; handle: string | null; name: string };
+type AgencyLink = { creator: Who; agency: Who; status: string; can: string[]; at: number | null; live: boolean };
+/** The Brand Manager's own page (right campaigns.read): the campaigns brands offer to creators, and the agency links between creators (backend/app/creator_team.py). */
+export function CampaignDeskPage() {
+  return <div className="grid"><BrandCampaigns /><AgencyLinks /></div>;
+}
+
+/** Who looks after whose account as an agency: a plain list, a search box, and a way to end one link with a reason that both sides read. */
+function AgencyLinks() {
+  const { Card, Gate, Pill } = KIT; const [q, setQ] = useState(''); const [msg, setMsg] = useState('');
+  const r = useApi<{ items: AgencyLink[]; total: number }>(`/admin/agency-links${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  const end = async (x: AgencyLink) => { const reason = await ask(`End the link between ${x.creator.handle ?? x.creator.name} and ${x.agency.handle ?? x.agency.name}? Why? Both of them read this.`); if (!reason || reason.trim().length < 5) return;
+    try { await api(`/admin/agency-links/${x.creator.id}/${x.agency.id}/end`, { method: 'POST', body: { reason: reason.trim().slice(0, 300) } }); setMsg('The link is ended. Both were told.'); r.reload(); } catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Agency links" extra={<input aria-label="Search agency links" placeholder="Handle or name" value={q} onChange={e => setQ(e.target.value)} />}>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    <Gate rs={[r]}>{() => r.data!.items.length ? <table className="tbl stack"><thead><tr><th>Creator</th><th>Agency</th><th>May</th><th>State</th><th></th></tr></thead><tbody>
+      {r.data!.items.map(x => <tr key={`${x.creator.id}:${x.agency.id}`}><td>{x.creator.handle ?? x.creator.name}</td><td>{x.agency.handle ?? x.agency.name}</td><td className="small">{x.can.length ? x.can.map(codeWord).join(', ') : '—'}</td>
+        <td>{x.status === 'invited' ? <Pill tone="gray">invited</Pill> : x.live ? <Pill tone="blue">working</Pill> : <Pill tone="red">paused</Pill>}</td><td><button className="ghost" onClick={() => end(x)}>End link</button></td></tr>)}</tbody></table>
+      : <p className="mute">No agency looks after a creator{q ? ' with that name' : ''}. Creators add one under Creator team in the app when the agency switch is on.</p>}</Gate></Card>;
+}
+
 function BrandCampaigns() {
   const { Card, Pill } = KIT; const first = useUrgentFirst('briefs'); const [status, setStatus] = useState(''); const [f, setF] = useState<CampaignRules | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const r = useApi<Campaign[]>(`/admin/briefs${status ? `?status=${status}` : ''}`); const rules = useApi<CampaignRules>('/admin/briefs/settings'); const v = f ?? rules.data;

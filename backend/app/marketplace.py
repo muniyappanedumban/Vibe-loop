@@ -314,7 +314,7 @@ def brief_action(bid: str, action: Literal["open", "close", "cancel"], u: M.User
     audit(db, u.handle, f"brief.{action}", b.id); db.commit(); return bj(b, db, u)
 
 # ---------------- admin ----------------
-MOD = perm("moderation")
+MOD = perm("campaigns")      # its own right (27 Dec): the Brand Manager has it; moderators keep it (perms.expand_actions)
 
 @router.get("/admin/briefs")
 def admin_list(status: str | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
