@@ -321,6 +321,10 @@
     "name": "Small things for drivers",
     "line": "A new job read aloud, a card with checked papers, and petrol near them."
   },
+  "chatThings": {
+    "name": "Something of mine in a chat",
+    "line": "People send a booking, an order, a parcel, a ride, a ticket, an event or a store's offer as a card. No codes, prices or addresses are on it."
+  },
   "onMyWay": {
     "name": "I'm on my way",
     "line": "A live card in one chat with where to and about how long. It ends on arrival."
@@ -6582,6 +6586,10 @@
   "rideKinds": {"name": "Lift: kinds of vehicle", "line": "The team keeps the list of vehicle kinds, by name and seats, each with its own prices if wanted."},
   "rideNewTime": {"name": "Lift: another time", "line": "For a planned ride either side can ask for another time. It changes only when the other side says yes."},
   "rideRounds": {"name": "Lift: ask again in rounds", "line": "A planned request asks drivers again in rounds. After the last round the team looks for one."},
+  "chatGo": {"name": "Chat: lift, visit, food, parcel", "line": "From a chat people begin a lift, a table, food or a parcel. A place somebody sent becomes the goal of a lift."},
+  "driverTown": {"name": "Driver: my town and fares", "line": "A driver sees what is open around their PIN code and how a fare is made."},
+  "driverCash": {"name": "Driver: no cash jobs", "line": "A driver can say no to jobs where cash is taken."},
+  "driverKeep": {"name": "Driver: weak network", "line": "A step that couldn't be sent waits on the open page and is sent again by itself."},
   "rideHours": {"name": "Lift: a driver's weekly hours", "line": "Drivers say when they drive in a week. People see hours with some, few or no free drivers."},
   "rideCaps": {"name": "Lift: how many rides", "line": "The most rides for one person on a day and for a district in an hour."},
   "jobAuto": {"name": "Deliveries given by themselves", "line": "A delivery nobody took goes to the nearest free delivery person, who can give it back."},

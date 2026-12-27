@@ -213,6 +213,13 @@
     "place": "The shop",
     "status": "development"
   },
+  "chatThings": {
+    "name": "Something of mine in a chat",
+    "purpose": "A person sends a booking, a shop order, a parcel, a ride, a ticket, an event or an offer of their store as a card in a chat. The card shows how it stands now",
+    "category": "future",
+    "place": "Hush chat",
+    "status": "development"
+  },
   "onMyWay": {
     "name": "I'm on my way",
     "purpose": "A person shares the way to a place with one chat: the map, about how long, and one message on arrival if they want. It ends by itself when they are there",

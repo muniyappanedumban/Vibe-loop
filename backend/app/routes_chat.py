@@ -124,6 +124,8 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     if isinstance(r, dict) and r.get("type") == "mood": return mood_ref_for(db, r, me)   # L184: asked anew for each reader
     if isinstance(r, dict) and r.get("type") == "learn":
         from .routes_learn_route_more import ref_now; return ref_now(db, r, me)      # R186: a place taken off, or not for this reader
+    if isinstance(r, dict) and r.get("type") == "thing":
+        from .chat_things import ref_now as thing; return thing(db, r, m.sender, me)      # made anew for each reader: how it stands now, or nothing
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -1276,7 +1278,7 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
 
 # ---------- bridge ----------
 class BridgeIn(BaseModel):
-    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood", "profile", "learn"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
+    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood", "profile", "learn", "thing"]; id: str = Field(min_length=1, max_length=100); note: str | None = Field(default=None, max_length=500)
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
@@ -1297,6 +1299,9 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     elif b.type == "learn":   # R186: a checked Learn Route place or course (features.learnRouteHush, OFF)
         from .routes_learn_route_more import ref_to_share
         kind, ref = "post", ref_to_share(db, u, b.id)
+    elif b.type == "thing":   # a booking, order, ride, ticket, event or offer of my own (chatThings, OFF)
+        from .chat_things import ref_to_share as thing
+        kind, ref = "post", thing(db, u, b.id)
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
