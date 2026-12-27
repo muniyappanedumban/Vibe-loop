@@ -202,7 +202,7 @@ import { OrderCard, SplitCard, UpiAsk, UpiCard } from '../MoneyCards';
 import { DishTable, TableChip } from '../../components/engines/live27/shop';
 import { LiveAsk, LiveCard, useLiveHere } from '../LiveLocation';
 import { PlaceAsk } from '../PlaceAsk';
-import { ThingCard, ThingsPick, useThings } from '../Things'; import { isThing } from '../../lib/chatThings';
+import { ThingCard, ThingsPick, useThings } from '../Things'; import { isThing } from '../../lib/chatThings'; import { GoChips } from '../ChatGo';
 import { ChatLooks, TouchInvite } from '../../components/engines/live27/roadChat';
 import { KiteDoor, KiteInvite } from '../../components/engines/live27/homeChat';
 import { rupeesOf } from '../../lib/bizShopRules';
@@ -871,6 +871,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {wayOn ? <CChip icon="pin" label={$t("app.chat.PlaceAsk.title", "Send a place or a way")} onPress={() => { setAttach(false); setWayAsk(true); }} /> : null}
             {thingsOn && !sealed && !toApp ? <CChip icon="share" label={$t("app.chat.Things.title", "Send something of mine")} onPress={() => { setAttach(false); setThingAsk(true); }} /> : null}
             {billOn && !toApp ? <CChip icon="board" label={$t("app.chat.Things.bill", "Send a bill")} onPress={() => { setAttach(false); navigation.navigate('Transactions'); }} /> : null}
+            {!c.request && !toApp ? <GoChips people={c.members.length + 1} one={!c.group && c.members.length === 1 ? c.title : null} close={() => setAttach(false)} /> : null}
             {liveHere && !v3 ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
             {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}
             {!sealed && c.group ? <TableChip onPress={() => { setAttach(false); setTableOpen(true); }} /> : null}
