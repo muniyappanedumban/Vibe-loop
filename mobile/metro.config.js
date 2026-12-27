@@ -7,5 +7,8 @@ if (process.env.METRO_INLINE_REQUIRES === '1') {
 }
 // Web only: drawings with the same gradient name on two pages must not share it (src/lib/svgWeb.tsx, vibeloop6, 27 Dec).
 const own = require('path').join(__dirname, 'src/lib/svgWeb.tsx');
-config.resolver.resolveRequest = (context, name, platform) => (platform === 'web' && name === 'react-native-svg' && context.originModulePath !== own ? { type: 'sourceFile', filePath: own } : context.resolveRequest(context, name, platform));
+// The phone's camera and face finder need parts a browser does not have: on the web they are an empty file, so nothing breaks when a photo is
+// picked and the page is lighter (vibeloop7, 27 Dec). Callers already treat an empty file as "not on this phone".
+const phoneOnly = /^react-native-(vision-camera|nitro)/;
+config.resolver.resolveRequest = (context, name, platform) => (platform === 'web' && phoneOnly.test(name) ? { type: 'empty' } : platform === 'web' && name === 'react-native-svg' && context.originModulePath !== own ? { type: 'sourceFile', filePath: own } : context.resolveRequest(context, name, platform));
 module.exports = config;

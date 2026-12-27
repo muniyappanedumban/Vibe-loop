@@ -108,7 +108,7 @@ import { TrialToggle, useTrialsOn } from './TrialVideos'; import { canTry } from
 import { Chosen, chosenBody, chosenFrom, chosenOn, chosenStop, NOBODY } from '../lib/chosenRules'; import { ChosenPicker } from '../components/ChosenPicker';
 import { enabledVideoTypes, videoMaxSec, tooLong, fmtDur, type VideoType } from '../lib/videoTypes';
 import * as DocumentPicker from 'expo-document-picker';
-import { useAutosave, listDrafts, useLocalCopy, readLocal, clearLocal, worthOffering, stillHere, COMPOSE, type LocalDraft } from '../lib/drafts';
+import { useAutosave, listDrafts, useLocalCopy, readLocal, clearLocal, worthOffering, stillHere, sameDraft, DEVICE, COMPOSE, type LocalDraft } from '../lib/drafts';
 import { DualPhoto, schedulePresets, fmt } from './PostMedia';
 import { useSoundPick } from '../store/useSoundPick';
 import { useEngineValues } from '../lib/socialEngines';
@@ -219,12 +219,16 @@ export function NewPost({ navigation, route }: any) {
   const fromGallery = (allow: 'all' | 'videos') => pickMany('gallery', { allow, max: allow === 'videos' ? 1 : mode === 'story' ? 10 : maxPhotos }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'));
   const pickedOnce = React.useRef(false);
   useEffect(() => { if (!simple || !asked || pickedOnce.current) return; const w = opensGallery(route?.params, { media: tray.items.length, text, offer: !!offer }); pickedOnce.current = true; if (w) void fromGallery(w); }, [simple, asked]);
-  const takeOffer = () => { const d = offer; setOffer(null); if (d) bringBack(d.body, d.media ?? []); };
-  const bringBack = (body: any, media: LocalDraft['media']) => { restore(body);
-    const { kept, gone } = stillHere(media); if (kept.length) tray.add(kept.map(m => ({ uri: m.uri, kind: m.kind === 'video' ? 'video' : 'image', mime: m.mime ?? (m.kind === 'video' ? 'video/mp4' : 'image/jpeg'), name: m.uri.split('/').pop() ?? 'media' }) as any));
+  const takeOffer = async () => { const d = offer; setOffer(null); if (!d) return;
+    if (d.draftId && draftsOn && online()) { const r = await Promise.race([listDrafts().catch(() => null), new Promise<null>(ok => setTimeout(() => ok(null), 1500))]); const was = r ? sameDraft(d, r.items, DEVICE) : null; if (was) draft.adopt(was.id, was.version); }      // the same draft goes on, not a second one
+    await bringBack(d.body, d.media ?? []); };
+  const bringBack = async (body: any, media: LocalDraft['media']) => { const { kept, gone } = await stillHere(media); restore(body);
+    if (kept.length) tray.add(kept.map(m => ({ uri: m.uri, kind: m.kind === 'video' ? 'video' : 'image', mime: m.mime ?? (m.kind === 'video' ? 'video/mp4' : 'image/jpeg'), name: m.uri.split('/').pop() ?? 'media' }) as any));
     if (gone) show(gone === 1 ? 'One photo or video is no longer on this phone, so it was left out' : `${gone} photos or videos are no longer on this phone, so they were left out`, 'err'); };
   const loadDraft = () => { const id = route?.params?.draftId; if (!id) return; if (!online()) { setDraftLoad('failed'); return; } setDraftLoad('loading');
-    listDrafts().then(r => { const d = r.items.find(x => x.id === id); if (d) { restore(d.body); draft.setVersion(d.version); } setDraftLoad('idle'); })
+    listDrafts().then(async r => { const d = r.items.find(x => x.id === id); if (d) { const own = localOn ? await readLocal(COMPOSE) : null; draft.setVersion(d.version);
+      if (own && own.draftId === id && own.media?.length) await bringBack(d.body, own.media); else restore(d.body); }      // its photos are still on this phone: they come back too
+      setDraftLoad('idle'); })
       .catch((e: any) => { setDraftLoad('failed'); show(`Couldn't open your draft: ${e?.message ?? 'try again'}`, 'err'); }); };
   useEffect(loadDraft, [route?.params?.draftId]);
   useEffect(() => { const it = route?.params?.queued && useOutbox.getState().items.find(x => x.id === route.params.queued && x.account === useSession.getState().activeId); if (!it) return;
