@@ -123,5 +123,6 @@ def test_expired_moods_take_their_file(client, riya):
 def test_the_older_page_of_moods(client, riya):
     ids = [client.post("/status", headers=riya, json={"kind": "text", "text": f"page {i}"}).json()["id"] for i in range(3)]
     first = client.get("/status?limit=2", headers=riya).json(); assert [x["id"] for x in first] == [ids[2], ids[1]]
-    older = client.get(f"/status?limit=2&before={first[-1]['at']}", headers=riya).json(); assert [x["id"] for x in older] == [ids[0]]
+    older = [x["id"] for x in client.get(f"/status?limit=2&before={first[-1]['at']}", headers=riya).json()]
+    assert older[0] == ids[0] and ids[1] not in older and ids[2] not in older  # seeded moods may follow
     assert client.get("/status?before=0", headers=riya).status_code == 422
