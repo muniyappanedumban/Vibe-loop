@@ -94,6 +94,7 @@ export const APP_SCREENS: string[] = [
   'VibeStage', 'VibeSwap', 'VibeTrace', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderList', 'WanderListEdit',
   'WanderLists', 'WatchParty', 'WatchQueue', 'WaysToGo', 'Wellbeing', 'WhatOthersSee', 'WhatsNew', 'WhoFindsMe', 'WinBack', 'WinBackOffers',
   'WishShelf', 'WordMessages', 'Work', 'WorkWithMe', 'WorkoutPair', 'WorthIt', 'WorthItCompare', 'WorthItEdit', 'YourActivity',
+  'CateringHome', 'CateringFind', 'CateringProvider', 'CateringBook', 'CateringBooking', 'CateringCompare', 'CateringSetup', 'CateringDesk',      // Food, Catering & Events (28 Dec)
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'Account', 'AccountActivity', 'AccountHub', 'AccountRecovery', 'AccountStanding', 'Accounts', 'AdPreferences', 'AddPhone', 'AppPin',

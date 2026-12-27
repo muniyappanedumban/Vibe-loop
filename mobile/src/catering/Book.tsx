@@ -1,9 +1,10 @@
 // Book a caterer or an event planner, one step after the other: event, day and time, place, guests, food (or items), staff and services, then the price from the server and Book or Request a quote.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Chip, Field, Header, LoadState, Row, Screen, Tag } from '../components/UI';
 import { Card } from '../components/CompactCard';
+import { FieldRow } from '../components/FieldRow';
 import { t as $t } from '../lib/config';
 import { inr } from '../lib/locale';
 import { whereIAm } from '../lift/where';
@@ -25,7 +26,7 @@ export function CateringBook({ navigation, route }: any) {
   const [need, setNeed] = useState<Partial<Need>>({ guests: { veg: 0, nonveg: 0 }, diet: [], services: [], staff: [], items: [], custom: [] });
   const [step, setStep] = useState<Step>('event'); const [month, setMonth] = useState(thisMonth()); const [dish, setDish] = useState(''); const [note, setNote] = useState('');
   const [price, setPrice] = useState<Price | null>(null); const [priceErr, setPriceErr] = useState<string | null>(null);
-  const days = useLoad(() => api.days(sid, month), [sid, month, on]);
+  const days = useLoad(() => api.days(sid, month), [sid, month, on]); const key = useRef(`vl${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);      // one booking per wizard, however often the button is tapped
   const set = (p: Partial<Need>) => { setNeed(n => ({ ...n, ...p })); setPrice(null); };
   const done = doneSteps(need, kind);
   useEffect(() => { if (step !== 'review' || !canPrice(need, kind)) return; let live = true; setPrice(null); setPriceErr(null);
@@ -34,7 +35,7 @@ export function CateringBook({ navigation, route }: any) {
   if (!d || !st) return <Screen><Header title={$t(K + 'book', 'Book or ask for a quote')} />{q.state ?? start.state}</Screen>;
   const g = need.guests ?? { veg: 0, nonveg: 0 }; const items = d.items ?? []; const planner = showsItems(kind);
   const next = () => { const i = STEPS.indexOf(step); setStep(STEPS[Math.min(STEPS.length - 1, i + 1)]); };
-  const send = (quote: boolean) => run(async () => { const v = await api.book(sid, need as Need, quote, note.trim()); show(quote ? $t(K + 'quote_sent', 'Quote asked for. The provider answers in the app.') : $t(K + 'booked', 'Booking sent. The provider answers in the app.')); navigation.replace('CateringBooking', { id: v.id }); });
+  const send = (quote: boolean) => run(async () => { if (!price) return; const v = await api.book(sid, need as Need, quote, note.trim(), key.current, price.total); show(quote ? $t(K + 'quote_sent', 'Quote asked for. The provider answers in the app.') : $t(K + 'booked', 'Booking sent. The provider answers in the app.')); navigation.replace('CateringBooking', { id: v.id }); });
   const qty = (id: string) => need.items?.find(i => i.id === id)?.qty ?? 0;
   const setQty = (id: string, n: number) => set({ items: [...(need.items ?? []).filter(i => i.id !== id), ...(n > 0 ? [{ id, qty: n }] : [])] });
   return <View style={{ flex: 1 }}><Screen><Header title={d.name} sub={$t(K + 'book_sub', 'Step by step. The price comes from the provider’s own rates.')} />
@@ -65,14 +66,14 @@ export function CateringBook({ navigation, route }: any) {
       : <><Head>{$t(K + 'q_food', 'Menu or package?')}</Head>
         {d.packages.map(m => <MenuCard key={m.id} m={m} chosen={need.packageId === m.id} onPick={() => set({ packageId: m.id, menuId: undefined, custom: [] })} />)}
         {d.menus.map(m => <MenuCard key={m.id} m={m} chosen={need.menuId === m.id} onPick={() => set({ menuId: m.id, packageId: undefined, custom: [] })} />)}
-        <Head>{$t(K + 'custom', 'Or your own menu')}</Head><View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field label={$t(K + 'dish', 'A dish')} value={dish} onChangeText={setDish} /></View><Btn small title={$t(K + 'add', 'Add')} disabled={!dish.trim()} onPress={() => { set({ custom: [...(need.custom ?? []), { name: dish.trim(), veg: true }], menuId: undefined, packageId: undefined }); setDish(''); }} /></View>
+        <Head>{$t(K + 'custom', 'Or your own menu')}</Head><FieldRow><Field label={$t(K + 'dish', 'A dish')} value={dish} onChangeText={setDish} /><Btn small title={$t(K + 'add', 'Add')} disabled={dish.trim().length < 2} onPress={() => { set({ custom: [...(need.custom ?? []), { name: dish.trim(), veg: true }], menuId: undefined, packageId: undefined }); setDish(''); }} /></FieldRow>
         <View style={wrap}>{(need.custom ?? []).map((c, i) => <Chip key={i} label={`${c.name} · ${c.veg ? $t(K + 'veg', 'Veg') : $t(K + 'nonveg', 'Non-veg')}`} active onPress={() => set({ custom: need.custom!.map((x, j) => (j === i ? { ...x, veg: !x.veg } : x)) })} onLongPress={() => set({ custom: need.custom!.filter((_, j) => j !== i) })} />)}</View>
         {items.length ? <><Head>{$t(K + 'extras', 'Extras')}</Head>{items.map(i => <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: 4 }}><View style={{ flex: 1 }}><Text style={T.body}>{i.name}</Text><Text style={T.small}>{groupWord(i.group, $t)} · {inr(i.amount)} {perWord(i.per, $t)}</Text></View>
           <Btn small kind="ghost" title="−" hint={$t(K + 'less', 'One less')} onPress={() => setQty(i.id, qty(i.id) - 1)} /><Text style={bold()}>{qty(i.id)}</Text><Btn small kind="ghost" title="+" hint={$t(K + 'more', 'One more')} onPress={() => setQty(i.id, qty(i.id) + 1)} /></View>)}</> : null}</>}
       <Btn title={$t(K + 'next', 'Next')} disabled={!done.food} style={{ marginTop: S.md }} onPress={next} /></Card> : null}
     {step === 'staff' ? <Card>{st.services.length ? <><Head>{$t(K + 'q_services', 'Which services?')}</Head><View style={wrap}>{st.services.filter(s => !d.services.length || d.services.includes(s.id)).map(s => <Chip key={s.id} label={s.name} active={need.services?.includes(s.id)} onPress={() => set({ services: need.services?.includes(s.id) ? need.services.filter(y => y !== s.id) : [...(need.services ?? []), s.id] })} />)}</View></> : null}
       {parts.staff ? <><Head>{$t(K + 'q_staff', 'Serving people')}</Head><Text style={T.small}>{$t(K + 'staff_note', 'Leave it empty and the provider suggests the staff for your guests and event. Hours are the serving hours.')}</Text>
-        {['serving', 'chef', 'supervisor', 'setup'].map(r => { const row = need.staff?.find(s => s.role === r); return <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: 4 }}><Text style={[T.body, { flex: 1 }]}>{roleWord(r, $t)}</Text>
+        {['server', 'chef', 'supervisor', 'setup'].map(r => { const row = need.staff?.find(s => s.role === r); return <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: 4 }}><Text style={[T.body, { flex: 1 }]}>{roleWord(r, $t)}</Text>
           <Btn small kind="ghost" title="−" hint={$t(K + 'less', 'One less')} onPress={() => set({ staff: (row?.count ?? 0) <= 1 ? (need.staff ?? []).filter(s => s.role !== r) : (need.staff ?? []).map(s => (s.role === r ? { ...s, count: s.count - 1 } : s)) })} /><Text style={bold()}>{row?.count ?? 0}</Text>
           <Btn small kind="ghost" title="+" hint={$t(K + 'more', 'One more')} onPress={() => set({ staff: row ? (need.staff ?? []).map(s => (s.role === r ? { ...s, count: s.count + 1 } : s)) : [...(need.staff ?? []), { role: r, count: 1, hours: 4 }] })} /></View>; })}</> : null}
       <Field label={$t(K + 'note', 'Anything else for the provider')} value={note} onChangeText={setNote} multiline />
