@@ -2695,6 +2695,10 @@
     "name": "Slow motion part",
     "line": "People can make one part of their own video slower or faster, with the rest left as filmed."
   },
+  "heroPosters": {
+    "name": "Hero posters",
+    "line": "Film-poster scenes on the person's own photo with a drawn crew: ten kinds of person, as a poster and a story. Needs the Design library."
+  },
   "placeLooks": {
     "name": "Looks by place",
     "line": "Place looks in the one-tap list: hill station, sea, temple town, old city, tea garden, backwaters, desert fort, city night. Own drawings."

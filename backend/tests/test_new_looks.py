@@ -21,7 +21,7 @@ def test_switches_ship_off_and_need_the_list():
 
 
 def test_the_list_is_whole():
-    it = FC.new_items(); ids = [x["id"] for x in it]; assert len(ids) == len(set(ids)) and sum(x["source"] == "art" for x in it) == 44 and sum(x["source"] == "look" for x in it) == 66
+    it = FC.new_items(); ids = [x["id"] for x in it]; assert len(ids) == len(set(ids)) and sum(x["source"] == "art" for x in it) == 44 and sum(x["source"] == "look" for x in it) == 74
     assert not set(ids) & {x["id"] for x in FC.items()} and {x["cat"] for x in it} == set(FC.new_cats())
     names = [x["name"].lower() for x in it]; assert len(names) == len(set(names))      # nothing twice
     old = FC.looks_file()["old"]; retired = {x["id"] for x in FC.items() if x["source"] != "magic"} - {"none"}

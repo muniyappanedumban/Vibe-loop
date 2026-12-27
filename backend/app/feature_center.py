@@ -254,6 +254,7 @@ BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2"
 BASE["features"].setdefault("simpleMode", False); META.setdefault("simpleMode", ("both", "vibeloop2", "normal", []))
 for _mk in ("designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
 BASE["features"].setdefault("designLibrary", False); META.setdefault("designLibrary", ("glow", "vibeloop5", "normal", ["designMaker"]))   # owner 14 Dec: ready-made designs inside the Design maker, OFF
+BASE["features"].setdefault("heroPosters", False); META.setdefault("heroPosters", ("both", "vibeloop2", "normal", ["designLibrary"]))   # owner 27 Dec: film-poster scenes on the person's own photo, ten kinds of person, poster and story, for Glow posts and Hush Moods
 for _mk in ("storyMap", "storyTimeline", "storyQuiz", "storyComic"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop6", "normal", ["storyMaker"]))   # owner 14 Dec: what a story can become, OFF (its video: maker_video.py)
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))

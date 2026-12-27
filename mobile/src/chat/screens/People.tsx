@@ -194,7 +194,7 @@ function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
     </Pressable>
   );
 }
-export function StatusCompose({ navigation }: any) {
+export function StatusCompose({ navigation, route }: any) {
   const s = useStyles(make_s, 'chat.People.s'); const simple = useSimple(); const [more, setMore] = useState(false);   // simple version (duplicates row 9): the story page's order and words: what, caption, who, Share; the rest under More choices, and what is set there still counts
   const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24); const [hours, setHours] = useState<number | null>(null);   // #335 end sooner
   // V7 media: pick several photos/videos at once — each becomes its own Mood, in tray order.
@@ -214,6 +214,7 @@ export function StatusCompose({ navigation }: any) {
   const ways = moodModes({ photo: photoOk, video: videoOk, voice: voiceOk, film: Platform.OS !== 'web' }); const at: SnapMode = way ?? (photoOk ? 'mood' : 'words'); const [gone, setGone] = useState(false);
   const toWay = (m: SnapMode) => { setWay(m); setGone(false); setKind(m === 'words' ? 'text' : m === 'voice' ? 'voice' : m === 'clip' ? 'video' : 'photo'); };
   const take = (f: PickedMedia[]) => { if (f.length && tray.add(f)) { setKind(f[0].kind === 'video' ? 'video' : 'photo'); setGone(false); } };
+  useEffect(() => { const c = route?.params?.captured; if (Array.isArray(c) && c.length) take(c as PickedMedia[]); }, [route?.params?.captured]);      // a picture handed over by a maker (hero posters, 27 Dec)
   if (snap && !all && !gone && !file && (at === 'mood' || at === 'clip')) return <View style={{ flex: 1 }}><SnapCamera navigation={navigation} live={false} noLenses modes={ways} mode={at} onMode={toWay} look={lens} onLook={(k, a) => { setLens(k); setPower(a ?? 1); }} onTaken={f => take([f])}
     onGallery={() => { pickMany('gallery', { allow: !photoOk ? 'videos' : !videoOk ? 'images' : 'all', max: 10 }).then(take).catch(e => show(e.message, true)); }} onClose={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))} show={(m, k) => show(m, k === 'err')} />{toast}</View>;
   if (snap && !all) { const pic = !!file, words = !pic && kind !== 'voice', vid = file?.kind === 'video'; const seen = (k: string) => pic && !vid ? <><LookPic lens={k} source={{ uri: file!.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /><LensOverlay lens={k} live={false} /></> : null;

@@ -365,6 +365,7 @@ LANG = {"en": "english", "hi": "hindi हिन्दी", "ta": "tamil தம�
 def build_all():
     out = build(0)
     for r in range(1, len(ROUNDS)): out["templates"] += build(r)["templates"]
+    hero = build_hero(); out["sets"].update(hero["sets"]); out["templates"] += hero["templates"]
     return out
 def build(rnd=0):
     sets, rows = {}, []; lang = ROUNDS[rnd]
@@ -388,6 +389,73 @@ def build(rnd=0):
             if rnd: rows[-1]["tags"] += f" {LANG[lang]}"
             if lang != "en": rows[-1].update(lang=lang, say={"title": SAY[key][lang == "ta"]})
     return {"v": 1, "sets": sets, "templates": rows}
+# ---- Hero posters (owner 27 Dec 2026, vibeloop2; features.heroPosters, OFF): the person's own photo in a film-poster scene: a sky in bands, a glowing
+# horizon, a dark ground, a drawn crew of silhouettes at the sides (our own figures, nobody real) and big rough letters with a shadow. Ten kinds of
+# person, each with its own colours and prop, as a poster (4:5) and as a story (9:16). Colours here are fixed hex values: the scene, not the palette.
+HERO_SETS = {
+ "hero": dict(name="Hero poster", w=400, h=500, mm=[148, 185]),
+ "herostory": dict(name="Hero story", w=360, h=640, mm=[108, 192]),
+}
+HERO_FIELDS = [dict(key="title", label="Name", max=24, hint="Hari"), dict(key="top", label="Occasion", max=30, hint="Happy Birthday"),
+               dict(key="line", label="One line about them", max=60, lines=2, hint="Master of mass action"), dict(key="from", label="From", max=40, hint="From all of us")]
+# key, name, tags, sky top, sky middle, horizon glow, ground, title fill, title shadow, prop
+HERO_KINDS = [
+ ("director", "Director", "film director cinema clapboard mass birthday", "#2A1A3A", "#C2471F", "#F7A33B", "#6B2E12", "#FFD27A", "#3A1606", "clap"),
+ ("police", "Police officer", "police officer uniform cap duty birthday", "#0F1F3D", "#1F4F8A", "#8FC1F0", "#1B2A3D", "#F2F5FA", "#0A1426", "cap"),
+ ("doctor", "Doctor", "doctor hospital stethoscope birthday thanks", "#0D2B2B", "#1A8A8A", "#BFF0EA", "#123A3A", "#FFFFFF", "#062222", "steth"),
+ ("teacher", "Teacher", "teacher school book guru birthday farewell", "#2B1B0E", "#A6522B", "#F5C98A", "#4A2A14", "#FFF1C9", "#2B1206", "book"),
+ ("farmer", "Farmer", "farmer field harvest sickle pongal birthday", "#14301B", "#5F8F2B", "#F3D36B", "#3B2A12", "#FFF4B0", "#1C2A0C", "sickle"),
+ ("chef", "Chef", "chef cook kitchen hotel birthday opening", "#2C0F12", "#B22A2E", "#FFC27A", "#3C1A12", "#FFF3E0", "#2A0A08", "hat"),
+ ("builder", "Builder", "builder engineer helmet site opening birthday", "#1C1F2A", "#6E7891", "#F3B13C", "#2E2A24", "#FFC94A", "#1A160C", "helmet"),
+ ("player", "Player", "cricket player sports bat match win birthday", "#0E2A3F", "#1F7FBF", "#F6E27A", "#2F6A2E", "#FFFFFF", "#0A1E2E", "bat"),
+ ("singer", "Singer", "singer music mic concert stage birthday", "#1A0B2E", "#6D2FA6", "#F68BB5", "#2A1230", "#FFE6F2", "#200A2E", "mic"),
+ ("business", "Business owner", "business owner shop company launch success birthday", "#101418", "#3A4756", "#E9C46A", "#1E2328", "#F4D27A", "#0C0E10", "case"),
+]
+def hex_mix(a, b, t):
+    """The colour t of the way from a to b."""
+    A = [int(a[i:i + 2], 16) for i in (1, 3, 5)]; B = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(A, B))
+def figure(x, base, s, prop, ink):
+    """One silhouette standing at x (its middle), feet on base, s = its height. Head, body, legs and the kind's prop: a dozen numbers, nothing real."""
+    hd = s * .11; out = [["c", n1(x), n1(base - s + hd), n1(hd), ink, .92]]
+    body = f"M{n1(x - s * .17)} {n1(base - s * .74)} Q{n1(x)} {n1(base - s * .82)} {n1(x + s * .17)} {n1(base - s * .74)} L{n1(x + s * .2)} {n1(base - s * .36)} L{n1(x + s * .12)} {n1(base - s * .36)} L{n1(x + s * .1)} {n1(base)} L{n1(x + s * .03)} {n1(base)} L{n1(x)} {n1(base - s * .3)} L{n1(x - s * .03)} {n1(base)} L{n1(x - s * .1)} {n1(base)} L{n1(x - s * .12)} {n1(base - s * .36)} L{n1(x - s * .2)} {n1(base - s * .36)} Z"
+    out.append(["p", body, ink, "", 0, .92])
+    y = base - s * .55      # where a hand holds its prop
+    if prop == "clap": out.append(["r", n1(x + s * .18), n1(y - s * .08), n1(s * .16), n1(s * .12), ink, 1, .92])
+    elif prop == "cap": out.append(["r", n1(x - hd * 1.1), n1(base - s - hd * .15), n1(hd * 2.2), n1(hd * .5), ink, 1, .92])
+    elif prop == "steth": out.append(["p", f"M{n1(x - s * .08)} {n1(base - s * .7)} Q{n1(x)} {n1(base - s * .5)} {n1(x + s * .08)} {n1(base - s * .7)}", "", "#DDEFEF", n1(max(1, s * .02)), .9])
+    elif prop == "book": out.append(["r", n1(x + s * .14), n1(y - s * .04), n1(s * .14), n1(s * .1), "#F5E6C8", 0, .9])
+    elif prop == "sickle": out.append(["p", f"M{n1(x + s * .2)} {n1(y)} Q{n1(x + s * .36)} {n1(y - s * .12)} {n1(x + s * .24)} {n1(y - s * .22)}", "", "#D9D9D9", n1(max(1, s * .02)), .9])
+    elif prop == "hat": out.append(["r", n1(x - hd * .9), n1(base - s - hd * 1.1), n1(hd * 1.8), n1(hd * 1.1), "#F4F1EA", 2, .92])
+    elif prop == "helmet": out.append(["p", f"M{n1(x - hd * 1.05)} {n1(base - s + hd * .1)} Q{n1(x)} {n1(base - s - hd * 1.1)} {n1(x + hd * 1.05)} {n1(base - s + hd * .1)} Z", "#F3B13C", "", 0, .95])
+    elif prop == "bat": out.append(["p", f"M{n1(x + s * .2)} {n1(y - s * .02)} L{n1(x + s * .26)} {n1(y + s * .34)} L{n1(x + s * .2)} {n1(y + s * .35)} L{n1(x + s * .15)} {n1(y)} Z", "#E8D7B0", "", 0, .95])
+    elif prop == "mic": out += [["p", f"M{n1(x + s * .18)} {n1(y)} L{n1(x + s * .24)} {n1(y - s * .16)}", "", ink, n1(max(1, s * .025)), .92], ["c", n1(x + s * .25), n1(y - s * .18), n1(s * .035), "#C9C9C9", .95]]
+    elif prop == "case": out.append(["r", n1(x + s * .16), n1(y + s * .02), n1(s * .16), n1(s * .12), ink, 1, .92])
+    return out
+def hero_ops(i, kind, w, h):
+    key, nm, tags, top, mid, glow, ground, fill, shadow, prop = kind; ops = [["f", 0, 0, w, h]]      # the person's photo fills the page
+    sky = h * .6
+    for j in range(8):      # the sky in bands over the photo: strongest at the top, gone by the middle
+        t = j / 7; ops.append(["r", 0, n1(sky * t), w, n1(sky / 7 + 1), hex_mix(top, mid, t), 0, n1(.62 - .5 * t)])
+    ops.append(["r", 0, n1(sky * .82), w, n1(h * .2), glow, 0, .22])      # the horizon glow
+    for j in range(5):      # the ground: dark warm bands rising from the bottom
+        t = j / 4; ops.append(["r", 0, n1(h - h * .28 * (1 - t)), w, n1(h * .07 + 1), ground, 0, n1(.3 + .14 * j)])
+    base = h * .93; ink = hex_mix(ground, "#000000", .55)
+    for x, s in ((w * .11, h * .22), (w * .26, h * .19), (w * .74, h * .19), (w * .89, h * .22)): ops += figure(x, base - (h * .22 - s) * .35, s, prop, ink)
+    tx = n1(w * .05 + (i % 3) * 4); tw = n1(w * .9 - (i % 3) * 8); ty = n1(h * .14 + (i % 5) * 2); th = n1(h * .17)
+    ops += [["t", "top", n1(w * .1), n1(h * .07), n1(w * .8), n1(h * .05), n1(w * .045), "#FFF4D6", 700, "m", "m"],
+            ["t", "title", n1(tx + 2), n1(ty + 3), tw, th, n1(w * .19), shadow, 800, "m", "m"], ["t", "title", tx, ty, tw, th, n1(w * .19), fill, 800, "m", "m"],
+            ["t", "line", n1(w * .08), n1(h * .9), n1(w * .84), n1(h * .055), n1(w * .04), "#FFF4D6", 700, "m", "m"],
+            ["t", "from", n1(w * .08), n1(h * .958), n1(w * .84), n1(h * .032), n1(w * .028), "#F2E6CF", 400, "m", "m"]]
+    return ops
+def build_hero():
+    sets = {k: {"name": st["name"], "w": st["w"], "h": st["h"], "mm": st["mm"], "need": "title", "photo": True, "fields": [dict(f) for f in HERO_FIELDS]} for k, st in HERO_SETS.items()}
+    rows = []
+    for sk, st in HERO_SETS.items():
+        for i, kind in enumerate(HERO_KINDS):
+            rows.append({"id": f"{sk}-{i + 1:02d}", "set": sk, "name": f"{kind[1]}, {st['name'].lower()}", "tags": f"{st['name']} hero poster mass film {kind[2]}".lower(), "look": "saffron", "ops": hero_ops(i, kind, st["w"], st["h"])})
+    return {"sets": sets, "templates": rows}
+
 if __name__ == "__main__":
     d = build_all(); p = pathlib.Path(__file__).parents[1] / "app" / "data" / "design_templates.json"
     p.write_text('{"v":1,"sets":' + json.dumps(d["sets"], ensure_ascii=False) + ',"templates":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in d["templates"]) + "\n]}\n")

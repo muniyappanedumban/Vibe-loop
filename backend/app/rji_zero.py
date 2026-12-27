@@ -281,7 +281,8 @@ def trip_story_answer(db: Session, u: M.User, q: str) -> dict | None:
             "say": "I'll open the trip story maker with your own posts that have a place. Check the stops, then post it."}
 
 
-def make_answer(cfg: dict, q: str) -> dict | None:
+HERO_ASK = re.compile(r"\b(hero|mass|birthday|director|police|doctor|teacher|farmer|chef|cook|builder|engineer|cricket|player|singer|business)\b", re.I)
+def make_answer(cfg: dict, q: str, hero: bool = False) -> dict | None:
     """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
     m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
     if not m or not cfg["makers"]: return None
@@ -293,6 +294,9 @@ def make_answer(cfg: dict, q: str) -> dict | None:
     if sheet:      # the Design maker's own sheets: the person types their details there; RAJI fills in nothing but the subject of an invitation
         return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "DesignMaker", "params": {"kind": sheet, "values": {"title": words[:60]} if sheet == "invitation" and words else {}},
                 "say": "I can open the Design maker for that. You type your details there and save it as a picture or a PDF."}
+    if what == "poster" and hero and HERO_ASK.search(words):      # owner 27 Dec: film-poster scenes on the person's own photo (features.heroPosters)
+        return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "DesignMaker", "params": {"find": ("hero " + words)[:60]},
+                "say": "I can open the hero poster designs: pick the kind of person, add your own photo and the name, and finish it there. Nobody real is drawn."}
     return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "PosterMaker", "params": {"lines": {"title": words[:40], "detail": "", "from": ""}},
             "say": "I can't draw pictures yet. I can open the Design maker with your words, and you finish it there."}
 
@@ -390,7 +394,7 @@ def _ask(b: AskIn, u: M.User, db: Session):
     from .raji_parts import part_answer
     if got := part_answer(db, u, q): return {**out, **got}      # by rule, so it costs no question
     from .pet_care import pet_answer
-    if (got := trip_story_answer(db, u, q)) or (got := make_answer(cfg, q)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng, raji_remind.spoken(db, q, lang))) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := trip_story_answer(db, u, q)) or (got := make_answer(cfg, q, feature(db, u, "heroPosters") is True and feature(db, u, "designLibrary") is True)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng, raji_remind.spoken(db, q, lang))) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}

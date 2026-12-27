@@ -19,7 +19,7 @@ Row: [name, category, brightness, contrast, saturate, hueRotateDeg, sepia, grays
   GET/PUT /me/filters/hidden {ids}   a person's own hidden filters (KV "filterhide", erased with them and in their download)
 Admin choices: KV ns "filtercat" key "cfg" (no migration).
 
-New list (owner 26 Dec 2026, features.trueFilters, OFF): 66 colour looks ("lk…", drawn over the photo or video; 27 Dec: the 11 frames are in no list, Studio and Cinema came) and, with features.artFilters, 44 photo filters
+New list (owner 26 Dec 2026, features.trueFilters, OFF): 74 colour looks ("lk…", drawn over the photo or video; 27 Dec: the 11 frames are in no list, Studio and Cinema came) and, with features.artFilters, 44 photo filters
 ("ar…", a new photo made on the phone) take the place of everything above. data/new_looks.json is the one source, shared with the app (lib/newLooks.data.ts).
   GET /filters?set=new               only an app that knows the new list asks for it; an older app keeps the old one
   GET /admin/filters                 has both: items/cats (old) and looks/lookCats (new); the same PUT changes both. `amt` = where the strength starts, `v` =
