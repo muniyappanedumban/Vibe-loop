@@ -69,7 +69,8 @@ def sos(b: SosIn, db: Session = Depends(get_db), u=Depends(current_user)):
     """SafeCircle's call (loop_help.call_out) to the trusted contacts: past quiet hours and Focus, tried again for an hour, and it can be ended there. Ended and used again, it goes out again."""
     from .loop_help import AGAIN, call_out, running
     from .trusted_contacts import trusted_of
-    _on(db, u, "safeWord"); db.get(M.User, u.id, with_for_update=True, populate_existing=True)      # two phones, or a try whose answer was lost: one alarm
+    if not trusted_of(db, u): _on(db, u, "safeWord")      # who chose people keeps the alarm: a switch turned off later doesn't take it away silently
+    db.get(M.User, u.id, with_for_update=True, populate_existing=True)      # two phones, or a try whose answer was lost: one alarm
     old = running(db, u.id); last = db.get(M.KV, ("sos", u.id), populate_existing=True)
     if old and last and last.value.get("id") == old.id and (old.answered_at or 0) > M.now_ms() - AGAIN: return {"sent": 0, "again": True, "id": old.id}
     ids = trusted_of(db, u)
