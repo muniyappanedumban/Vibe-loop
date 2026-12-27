@@ -50,7 +50,8 @@ def test_two_homes_one_fee(on):
     shift(x, close=-1000)
     with SessionLocal() as db: assert ST.sweep(db) == 2 and ST.sweep(db) == 0
     p = way(x); assert p["street"]["homes"] == 2 and p["street"]["saved"] == FEE // 2 and next(w["fee"] for w in p["ways"] if w["id"] == "standard") == FEE // 2 and cost(x) == FEE // 2
-    assert next((w["fee"] for w in p["ways"] if w["id"] == "quick"), FEE) == FEE and x.c.delete(url(x), headers=x.buyer).status_code == 409
+    assert next((w["fee"] for w in p["ways"] if w["id"] == "quick"), FEE) == FEE
+    r = x.c.delete(url(x), headers=x.buyer); assert r.status_code == 409
     o = buy(x); put(x, x.dal, 1); assert cost(x) == FEE and look(x, x.buyer, a)["ordered"]      # once
     buy(x, x.other)
     with SessionLocal() as db:
