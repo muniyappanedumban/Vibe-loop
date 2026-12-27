@@ -1,12 +1,12 @@
 // Pay in parts (payParts, OFF): the offer under a price, and on the payment page what is paid, what is open, the next part and the way to end it. Nothing is taken by itself. Server: pay_parts.py.
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { C, S, T } from '../theme/tokens';
+import { S, T } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { date, rupees } from '../lib/locale';
 import { sayWith } from '../lib/sayWith';
-import type { PayKind } from '../lib/payShown';
+import { usePayShown, type PayKind } from '../lib/payShown';
 import { isOffer, isParts, partState, type Offer, type Part, type Parts } from '../lib/payParts';
 import { checkout } from '../screens/Money2';
 import { Btn, Card } from './UI';
@@ -15,9 +15,9 @@ const K = 'app.components.PayParts.'; type Show = (m: string, k?: 'ok' | 'err') 
 const Line = ({ p, word, strong }: { p: Part; word: string; strong?: boolean }) => <View accessible style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 4 }}><Text style={[T.body, strong && { fontWeight: '700' }]}>{rupees(p.amount)}</Text><Text style={[T.small, { flexShrink: 1, textAlign: 'right' }]}>{word}</Text></View>;
 
 export function PartsOffer({ kind, amount, path, body, show, done }: { kind: PayKind; amount: number; path: string; body: object; show: Show; done?: () => unknown }) {
-  const on = useConfig(x => (x.cfg.features as any).payParts === true); const [d, setD] = useState<Offer | null>(null); const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const going = useRef(false);
-  useEffect(() => { let live = true; setD(null); if (on && amount >= 100 && online()) call<any>('GET', `/money/parts?kind=${kind}&amount=${amount}`).then(r => { if (live && isOffer(r)) setD(r); }).catch(() => {}); return () => { live = false; }; }, [on, kind, amount]);
-  if (!on || !d) return null;
+  const on = useConfig(x => (x.cfg.features as any).payParts === true), shown = usePayShown(kind); const [d, setD] = useState<Offer | null>(null); const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const going = useRef(false);
+  useEffect(() => { let live = true; setD(null); if (on && shown && amount >= 100 && online()) call<any>('GET', `/money/parts?kind=${kind}&amount=${amount}`).then(r => { if (live && isOffer(r)) setD(r); }).catch(() => {}); return () => { live = false; }; }, [on, shown, kind, amount]);
+  if (!on || !shown || !d) return null;
   const go = async () => { if (going.current) return; going.current = true; setBusy(true); try { await checkout(path, body, show, { 'X-Pay-Parts': '1' }); await done?.(); } finally { going.current = false; setBusy(false); } };
   return !open ? <Btn small kind="ghost" style={{ marginTop: S.sm }} title={sayWith($t(K + 'or', 'Or pay in {x} parts'), d.parts.length)} onPress={() => setOpen(true)} /> : <Card style={{ marginTop: S.sm }}>
     <Text style={T.h3}>{sayWith($t(K + 'in', 'In {x} parts'), d.parts.length)}</Text>

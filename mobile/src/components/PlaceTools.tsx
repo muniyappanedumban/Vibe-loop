@@ -1,7 +1,7 @@
 // Parts of the one place picker (LocationPicker, `exact` pages only): the person's own places, and a map that moves under a pin that stands still.
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, Pressable, Text, View } from 'react-native';
+import { Image, PanResponder, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
 import { useSession } from '../lib/api';
 import { pan, TILE, tilesFor, tileUrl, zoomBy, type At } from '../lib/cityMap';

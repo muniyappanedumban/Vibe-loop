@@ -1,4 +1,5 @@
 // The sections of a page in the admin's order, with the admin's own sections between them (features.sectionsBuild, OFF: the page as built). lib/sectionsArrange.ts has the rule.
+import { linkKey } from '../lib/linkKey';
 import React from 'react';
 import { Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -22,9 +23,10 @@ export function Sections({ children, hush }: { children: React.ReactNode; hush?:
 }
 function OwnSection({ screen, id, own, hush }: { screen: string; id: string; own: Own; hush?: boolean }) {
   const { lang } = useRule(`${screen}.${id}`); const nav = useNavigation<any>(); const title = inLang(own.title, lang), text = inLang(own.text, lang), button = inLang(own.button, lang);
+  const go = () => nav.navigate('PageView', { slug: own.page });
   if (!title) return null; const ink = hush ? CC.ink : C.ink;
   return <CollapsibleSection screen={screen} id={id} index={99} own title={title} hush={hush}>
     {text ? <Text style={[T.body, { color: ink, paddingHorizontal: vsp(4) }]}>{text}</Text> : null}
-    {button && own.page ? <Text accessibilityRole="link" onPress={() => nav.navigate('PageView', { slug: own.page })} style={{ color: hush ? CC.teal : linkInk(), fontWeight: '800', paddingHorizontal: vsp(4), paddingVertical: vsp(12), minHeight: 44 }}>{button}</Text> : null}
+    {button && own.page ? <Text {...linkKey(go)} accessibilityRole="link" onPress={go} style={{ color: hush ? CC.teal : linkInk(), fontWeight: '800', paddingHorizontal: vsp(4), paddingVertical: vsp(12), minHeight: 44 }}>{button}</Text> : null}
   </CollapsibleSection>;
 }
