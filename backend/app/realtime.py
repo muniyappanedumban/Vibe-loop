@@ -768,10 +768,16 @@ def _came_online(uid: str, ghost: bool):
     hub.mark(uid, True)
     if not ghost: _presence(uid, True)
 
+AFAR_WAIT_SEC = 2      # another server's "online" comes through the database a moment later than a socket here closes
+
 def _went_offline(uid: str, ghost: bool):
     hub.mark(uid, False)
     # Only announce "offline" when no other process still holds a socket for this user (shared presence via Redis).
-    if not ghost and not hub.online(uid): _presence(uid, False)
+    if ghost or hub.online(uid): return
+    if bridge.active():      # they may have just connected at another server: its word is on its way. Once more after a moment, in this state thread only
+        time.sleep(AFAR_WAIT_SEC)
+        if hub.online_local(uid) or hub.online(uid): return
+    _presence(uid, False)
 
 def _hidden_for(uid: str, sid: str) -> frozenset:
     from .duress import hidden_convs
