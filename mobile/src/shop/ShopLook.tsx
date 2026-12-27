@@ -30,7 +30,7 @@ export function CountStep({ value, least, most, less, more, onChange, children }
   if (!useSwitch('loopLook')) return children;
   const round = (label: string, sign: string, off: boolean, to: number) => <Pressable onPress={() => onChange(to)} disabled={off} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }}
     style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.violetSoft, opacity: off ? 0.4 : 1 }}><Text maxFontSizeMultiplier={1.3} style={{ color: C.ink, fontSize: 24, lineHeight: 28, fontWeight: '700' }}>{sign}</Text></Pressable>;
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>{round(less, '−', value <= least, value - 1)}<Text accessibilityLiveRegion="polite" style={{ minWidth: 40, textAlign: 'center', color: C.ink, fontSize: vfs(26), fontWeight: '800' }}>{value}</Text>{round(more, '+', value >= most, value + 1)}</View>;
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginVertical: S.sm }}>{round(less, '−', value <= least, value - 1)}<Text accessibilityLiveRegion="polite" style={{ minWidth: 40, textAlign: 'center', color: C.ink, fontSize: vfs(26), fontWeight: '800' }}>{value}</Text>{round(more, '+', value >= most, value + 1)}</View>;
 }
 /** One of a few kinds as coloured tiles; the chosen one has a frame. */
 export function KindTiles({ kinds, value, icon, onPick, children }: { kinds: { id: string; name: string; note?: string }[]; value: string | null; icon: IconName; onPick: (id: string) => void; children: React.ReactElement }) {
