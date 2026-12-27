@@ -1,5 +1,6 @@
 /* L1644 / L1649 experiment log (backend/app/routes_experiment_log.py; features.experimentLog, OFF). A permanent record of what was
    tried and learnt: entries are only added to, never edited. A person's data pasted by mistake is blanked by two staff. */
+import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -23,7 +24,7 @@ export function ExperimentLog() {
   };
   const why = async (what: string) => { const r = await ask(`Why: ${what}? (kept in the audit log)`); return r && r.trim().length >= 3 ? r.trim().slice(0, 300) : null; };
   const ready = f.title.trim().length >= 3 && f.hypothesis.trim().length >= 3 && f.learning.trim().length >= 3;
-  const add = async () => { const reason = await why(`record “${f.title.trim()}”`); if (!reason) return;
+  const add = async () => { const reason = await noted(`record “${f.title.trim()}”`);
     run(() => api('/admin/experiments/log', { method: 'POST', body: { ...f, reason } }).then(() => setF(blank)), 'Recorded'); };
   const note = async (e: Entry) => { const text = await ask('A later finding (kept with its date)'); if (!text || text.trim().length < 3) return; const reason = await why('add this note'); if (!reason) return;
     run(() => api(`/admin/experiments/log/${e.id}/note`, { method: 'POST', body: { text: text.trim().slice(0, 1000), reason } }), 'Note added'); };

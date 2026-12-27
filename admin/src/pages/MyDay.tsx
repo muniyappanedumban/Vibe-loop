@@ -12,7 +12,7 @@ import { ACCESS_WORDS, PART_NAMES, RECIPE_WORDS, ingredientsOf, ingredientsText,
   type Access, type MyDayCfg, type Part, type Recipe } from '../myDay';
 
 type Center = { items: { id: string; switchOn: boolean }[] };
-const why = (what: string) => ask(`${what}\nWhy? (kept in the history)`);
+const why = (what: string) => noted(what);   // owner, 27 Dec: an everyday on/off asks nothing; the note is written for the history
 const okReason = (r: string | null): r is string => r !== null && r.trim().length >= 5;
 
 function Parts({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: string) => void }) {
