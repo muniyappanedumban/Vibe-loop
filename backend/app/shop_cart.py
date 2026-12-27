@@ -28,9 +28,9 @@ def lines_of(db: Session, u: M.User) -> list[dict]:
     return [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id, "qty": l.qty, "seen": l.price_seen, "picks": MR.of_cart(ways, l.product_id, l.variant_id), "cake": MR.cake_of(ways, l.product_id, l.variant_id)} for l in db.scalars(select(S.ShopCartLine).where(S.ShopCartLine.user_id == u.id).order_by(S.ShopCartLine.at, S.ShopCartLine.id))] + SG.in_cart(ways)
 
 def _why(db: Session, u: M.User, code: str | None, q: dict | None, ask: list[dict], where: dict, at: int) -> str | None:
-    """A typed code took nothing off: why (switch couponWhy, OFF: nothing is said, as before)."""
+    """A typed code took nothing off: why (switch shopCodeWhy, OFF: nothing is said, as before)."""
     from .realtime import feature
-    if not code or not q or feature(db, u, "couponWhy") is not True: return None
+    if not code or not q or feature(db, u, "shopCodeWhy") is not True: return None
     if any(p["offer"] and p["offer"]["id"] == db.scalar(select(S.ShopOffer.id).where(S.ShopOffer.code == code)) for p in q["parts"]): return None
     from .code_desk import why_not
     w = why_not(db, u.id, code, [{"goods": p["goods"], "where": {k: a[k] for k in ("store", "service", "brand", "category") if a.get(k)}} for p, a in zip(q["parts"], ask)], where, at); return w["text"] if w else None

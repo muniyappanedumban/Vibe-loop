@@ -53,8 +53,8 @@ def test_the_shares_add_up_with_a_fee_and_money_back():
 def test_why_a_code_takes_nothing_off(x):
     x.new(name="Big orders", code="BIGONES", amount=1000, leastOrder=15000); x.new(name="Kerala", code="KERALA", amount=1000, state="KL"); end = x.new(name="Over", code="OVERNOW", amount=1000)["id"]; x.act("offers", end, "stop")
     ok(put(x, x.rice, 2)); assert "offerWhy" not in cart(x, offer="BIGONES") and x.c.put("/shop/cart", headers=x.buyer, json={"offer": "OVERNOW"}).status_code == 404      # OFF: as before
-    x.on("couponWhy"); assert cart(x, offer="BIGONES")["offerWhy"] == "Buy for ₹50.00 more to use this code" and cart(x, offer="KERALA")["offerWhy"] == "This code doesn't work at this place"
-    r = x.c.put("/shop/cart", headers=x.buyer, json={"offer": "OVERNOW"}); assert (r.status_code, r.json()["detail"]) == (409, "This code has ended") and x.c.put("/shop/cart", headers=x.buyer, json={"offer": "GUESSED"}).status_code == 409
+    x.on("shopCodeWhy"); assert cart(x, offer="BIGONES")["offerWhy"] == "Buy for ₹50.00 more to use this code" and cart(x, offer="KERALA")["offerWhy"] == "This code doesn't work at this place"
+    r = x.c.put("/shop/cart", headers=x.buyer, json={"offer": "OVERNOW"}); assert (r.status_code, r.json()["detail"]) == (409, "This code has ended") and x.c.put("/shop/cart", headers=x.buyer, json={"offer": "GUESSED"}).status_code == 404
     ok(put(x, x.rice, 3)); assert "offerWhy" not in cart(x, offer="BIGONES")
 
 def test_only_the_named_person_sees_it_and_strange_uses_are_shown(x):

@@ -4083,6 +4083,10 @@
     "name": "Wallets",
     "line": "Stores and delivery people keep money for LoopVib's plans and fees only."
   },
+  "shopCodeWhy": {
+    "name": "Why a shop code fails",
+    "line": "A real code that takes nothing off says why: order too small, other place or store, ended. A guessed code hears only no."
+  },
   "shopPlanLimits": {
     "name": "Limits of a plan",
     "line": "How many orders, bookings and people in the store a plan carries. Empty in the plan: no limit."

@@ -38,10 +38,10 @@ def kinds_json(db: Session) -> list[dict]:
     return [{"id": k.id, "name": k.name, "icon": k.icon, "count": total(k), "children": [{"id": c.id, "name": c.name} for c in kids.get(k.id, [])]} for k in kids.get(None, [])]
 
 def _code_no(db: Session, u: M.User, code: str) -> str | None:
-    """Why a real code can't be kept in the cart at all (couponWhy, OFF: the old answers). What depends on the cart is said there."""
+    """Why a real code can't be kept in the cart at all (shopCodeWhy, OFF: the old answers). What depends on the cart is said there."""
     from .code_desk import why_not
     from .realtime import feature
-    if feature(db, u, "couponWhy") is not True: return None
+    if feature(db, u, "shopCodeWhy") is not True: return None
     w = why_not(db, u.id, code, [{"goods": 10**12, "where": {}}], {}, M.now_ms()); return w["text"] if w and w["why"] in ("ended", "begin", "paused", "other", "who", "used", "up") else None
 
 def offers_json(db: Session, u: M.User, L: V.Look) -> list[dict]:
