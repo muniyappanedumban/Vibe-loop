@@ -1,8 +1,9 @@
 import { MissingParam } from '../components/RouteGuard';
+import { usePageWindow } from '../lib/pageWidth';
 import { SmallPic } from '../components/SmallPic';
 // The store's own side: what its pages share. A phone shows one page at a time; from 960 wide the store's menu stays on the left (the same pages, no second app).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Header, LoadState, Screen, FooterHost } from '../components/UI';
 import { Icon, type IconName } from '../components/Icon';
@@ -55,7 +56,7 @@ export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x
 
 /** Every page of one store. `page`: its route, to mark it in the menu. */
 export function Frame({ id, page, store, title, sub, right, children, footer, keep }: { id: string; page: string; store: MyStore | null; title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; /** UX lane 1 kept place (keptPlace, OFF) */ keep?: string }) {
-  const nav = useNavigation<any>(); const wide = useWindowDimensions().width >= WIDE; const doors = useDoors(store);
+  const nav = useNavigation<any>(); const wide = usePageWindow().width >= WIDE; const doors = useDoors(store);
   if (!id) return <MissingParam navigation={nav} what={title} />;   // opened without a store id: say so with a way back, never load for ever
   const inner = <><Screen keep={keep}><Header title={title} sub={sub} right={right} />{children}</Screen>{footer}</>;   // redesign 19 Dec: with a footer the keyboard lifts the footer too (FooterHost), not only the page
   const body = footer ? <FooterHost>{inner}</FooterHost> : <View style={{ flex: 1 }}>{inner}</View>;

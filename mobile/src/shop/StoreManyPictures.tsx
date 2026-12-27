@@ -1,7 +1,8 @@
 // Ad pictures of many products at once (server: shop_many_pictures.py; shop + shopManyPictures + adPictures, OFF). The layouts are the ad picture maker's own (lib/adPicture).
 // Name, price and photo come from the shop when the pictures are made. The preview before that is free; only "Make" counts.
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { usePageWindow } from '../lib/pageWidth';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { DesignSheet, type SheetRef } from '../components/DesignSheet';
 import { Btn, Card, Chip, Field, LoadState, ToggleRow, useToast } from '../components/UI';
 import { AD_DESIGNS, AD_SIZES, LOOKS, SIZES, adParts, allOps, liftOf, markOp, pixels, type AdDesign, type AdMark, type AdSize } from '../lib/adPicture';
@@ -20,7 +21,7 @@ const K = 'app.shop.many.'; const A = 'app.screens.AdPictures.'; type May = { mo
 const clean = (b: string) => b.replace(/\s/g, '').replace(/^data:image\/png;base64,/, '');
 
 export function ShopStoreManyPictures({ navigation, route }: any) {
-  const id = String(route?.params?.id ?? ''), on = useSwitch('shopManyPictures'), { store } = useStore(id); const { toast, show } = useToast(); const { width } = useWindowDimensions(); const at = `/shop/stores/${encodeURIComponent(id)}/many-pictures`;
+  const id = String(route?.params?.id ?? ''), on = useSwitch('shopManyPictures'), { store } = useStore(id); const { toast, show } = useToast(); const { width } = usePageWindow(); const at = `/shop/stores/${encodeURIComponent(id)}/many-pictures`;
   const may = useLoad(id && on ? () => call<May>('GET', at) : null, [id, on]); const [q, setQ] = useState(''), [ask, setAsk] = useState(''); useEffect(() => { const t = setTimeout(() => setAsk(q), 350); return () => clearTimeout(t); }, [q]);
   const l = useLoad(id && on ? () => keep.products(id, 'live', ask) : null, [id, on, ask]); const [more, setMore] = useState<Item[]>([]), [next, setNext] = useState<string | null>(null); useEffect(() => { setMore([]); setNext(l.v?.next ?? null); }, [l.v]);
   const [pick, setPick] = useState<Item[]>([]), [size, setSize] = useState<AdSize>('post'), [design, setDesign] = useState<AdDesign>('shelf'), [colour, setColour] = useState('sky'), [price, setPrice] = useState(true), [name, setName] = useState(true);
