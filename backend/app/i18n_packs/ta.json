@@ -7472,6 +7472,7 @@
   "app.screens.GuideDone.progress": "{t}-ல {n} வழிகாட்டிகள் முடிஞ்சது",
   "app.screens.GuideDone.cert_sub": "இந்த பகுதியோட எல்லா வழிகாட்டிகளும் {d} அன்று முடிஞ்சது. யார் வேணாலும் எண்ணை LoopVib-ல சரிபார்க்கலாம்.",
   "app.screens.GuideDone.progress_sub": "இங்க இருக்கற எல்லா வழிகாட்டிகளையும் முடிங்க, சான்றிதழ் தானா வரும்.",
-  "app.screens.GuideDone.share": "பகிர"
+  "app.screens.GuideDone.share": "பகிர",
+  "app.screens.GuideDone.done_tag": "முடிந்தது"
  }
 }

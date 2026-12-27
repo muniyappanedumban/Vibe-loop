@@ -30250,5 +30250,6 @@
   "app.screens.GuideDone.progress": "{n} of {t} guides finished",
   "app.screens.GuideDone.cert_sub": "Every guide of this section finished on {d}. Anybody can check the number on LoopVib.",
   "app.screens.GuideDone.progress_sub": "Finish every guide here and your certificate comes by itself.",
-  "app.screens.GuideDone.share": "Share"
+  "app.screens.GuideDone.share": "Share",
+  "app.screens.GuideDone.done_tag": "Finished"
 }

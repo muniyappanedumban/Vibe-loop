@@ -2873,6 +2873,7 @@
   "app.screens.GuideDone.progress": "{t}-ൽ {n} ഗൈഡുകൾ പൂർത്തിയായി",
   "app.screens.GuideDone.cert_sub": "ഈ വിഭാഗത്തിലെ എല്ലാ ഗൈഡുകളും {d}-ന് പൂർത്തിയായി. ആർക്കും നമ്പർ LoopVib-ൽ പരിശോധിക്കാം.",
   "app.screens.GuideDone.progress_sub": "ഇവിടുത്തെ എല്ലാ ഗൈഡുകളും പൂർത്തിയാക്കൂ, സർട്ടിഫിക്കറ്റ് താനേ വരും.",
-  "app.screens.GuideDone.share": "പങ്കിടൂ"
+  "app.screens.GuideDone.share": "പങ്കിടൂ",
+  "app.screens.GuideDone.done_tag": "പൂർത്തിയായി"
  }
 }

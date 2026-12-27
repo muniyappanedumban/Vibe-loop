@@ -8,7 +8,7 @@ import { t as $t } from '../lib/config';
 import { nextStep } from '../lib/nextStep';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { StatStrip, Screen, Header, Card, Row, Btn, Chip, LoadState } from '../components/UI';
+import { StatStrip, Screen, Header, Card, Row, Btn, Chip, LoadState, Tag } from '../components/UI';
 import { OffNote } from '../components/OffNote';
 import { C, T, S } from '../theme/tokens';
 import { useNavigation } from '@react-navigation/native';
@@ -46,7 +46,7 @@ export function GuideList({ navigation, route }: any) {
     {err ? <LoadState err={err} onRetry={load} /> : null}
     {items && !items.length ? <LoadState empty={$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")} /> : null}
     <SectionCertificate section={marks.d?.sections.find(s => s.key === key)} mode={mode} />
-    {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text>{marks.d && i.slug in marks.d.done ? <Chip label={$t('app.screens.GuideDone.finished', 'Finished')} icon="check" active /> : null}<Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
+    {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text>{marks.d && i.slug in marks.d.done ? <Tag label={$t('app.screens.GuideDone.done_tag', 'Finished')} color={C.ink} bg={C.lime} /> : null}<Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
   </View></Screen>;
 }
 
