@@ -15,6 +15,7 @@ import { RuleChanges } from './RuleChanges';
 import { PayInParts } from './PayParts';
 import { PlayPay } from './PlayPay';
 import { PayConfig, PayProblems, SellerWays, UtrChecks } from './PayWays';
+import { OwnTest } from './PayOwnTest';
 
 type Upi = { id: string; upiId: string; payee: string; label: string; on: boolean; default: boolean };
 type Upis = { /** the seller name of the GST settings: the name a new UPI ID starts with */ seller?: string; items: Upi[]; guarded: boolean; most: number };
@@ -123,6 +124,7 @@ function UpiIds({ upis, own, write, go }: P) {
         <Toggle label={`Use ${x.upiId}`} on={x.on} disabled={!may || a.busy} onClick={() => void act(() => api<Upis>(`${U}/${x.id}`, { method: 'PUT', body: { on: !x.on } }), x.on ? `${x.upiId} is off.` : `${x.upiId} is on.`)} /></>}</li>)}</ul>
       {l.length && !own.on ? <p className="note">Saved, but people can't pay to it yet. <button className="btn sm" onClick={() => go('ways')}>Switch it on in Ways to pay</button></p> : null}
     </Card>
+    {l.length ? <OwnTest upis={l} write={write} go={go} /> : null}
     {guarded ? <PayConfig write={write} /> : null}
   </div>;
 }

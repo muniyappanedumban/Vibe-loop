@@ -703,7 +703,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
 def has_order(db: Session, q: ServiceQuote) -> bool:
     """An order the gateway refused never had a payment page, and a cancelled one can't be paid any more: the quote is free again."""
     o = db.get(M.Order, q.order_id) if q.order_id else None
-    return bool(q.order_id) and not (o and (o.status == "voided" or o.status == "failed" and not o.provider_ref))
+    return bool(q.order_id) and not (o and (o.status == "voided" or o.status == "expired" and o.provider == "upi_direct" or o.status == "failed" and not o.provider_ref))
 
 class ConfirmIn(BaseModel): provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
 

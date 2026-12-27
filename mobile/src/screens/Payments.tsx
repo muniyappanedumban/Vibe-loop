@@ -131,7 +131,7 @@ export function PaymentResult({ route, navigation }: any) {
         {ph !== 'paid' || o.credits ? <Text style={[T.body, { textAlign: 'center' }]}>{paySay(o, $t, inr)}</Text> : null}
         {o.back?.coming ? <Text accessibilityLiveRegion="polite" style={[T.body, { textAlign: 'center' }]}>{$t('app.screens.Payments.coming', '{amount} is on its way back to you. A bank can take 5 to 7 working days to show it.').replace('{amount}', inr(o.back.coming))}</Text> : null}
       </Card>}
-      {o.direct && (toPay || ph === 'utr_refused') ? <View style={toPay ? undefined : { marginTop: 12 }}><DirectPay orderId={id} d={o.direct} said={!toPay} onDone={load} show={show} /></View> : null}
+      {o.direct && (toPay || ph === 'utr_refused' || (ph === 'expired' && !!o.direct.late)) ? <View style={toPay ? undefined : { marginTop: 12 }}><DirectPay orderId={id} d={o.direct} said={!toPay} onDone={load} show={show} /></View> : null}
       {o.parts ? <PartsCard parts={o.parts} show={show} onDone={load} /> : null}
       {o.status === 'paid' && o.kind === 'subscription' ? <PlanOpened navigation={navigation} /> : null}
       <View style={{ gap: 8, marginTop: 4 }}>

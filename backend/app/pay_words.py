@@ -37,6 +37,8 @@ WORDS: dict[str, tuple[str, str, str, list[str]]] = {
 }
 # An order paid with service credits: no bank is in it, and what is given back is credits again (service_credits.paid_back).
 CREDITS = {"paid": "Paid with your service credits.", "part_back": "{back} of your {amount} was given back to you as service credits.", "back": "{amount} was given back to you as service credits."}
+# Paid to our own UPI ID: there was no page of a payment company, and a UTR is still taken when the time is over.
+OWN = {"expired": "Nobody told us of a payment in time, so nothing was bought. You can start again. If you did pay, send us the 12-digit UTR from your UPI app on this page: our team looks for the money. Don't pay twice."}
 OVER = {"refunded": "back", "partially_refunded": "part_back", "disputed": "paid", "failed": "failed", "expired": "expired", "voided": "cancelled", "cancelled": "cancelled", "chargeback": "taken_back"}
 STARTS_AGAIN = ("failed", "expired", "cancelled", "owed", "late")      # nothing is open and nothing was bought
 
@@ -64,9 +66,10 @@ def phase(db: Session, o: M.Order, back: int = 0) -> str:
     if o.status == "voided":      # owed: the money came all the same, and we give it back (routes_money.owe_back)
         from .routes_money import AFTER
         return "owed" if db.get(M.KV, (AFTER, o.id)) else OVER[o.status]
-    if o.status in OVER: return OVER[o.status]
     from .money_limits import pending_ttl_ms
     from .pay_direct import NS, PROVIDER
+    if o.status == "expired" and o.provider == PROVIDER and (r := db.get(M.KV, (NS, o.id))) and (r.value or {}).get("state") == "waiting": return "utr"      # reported after the time was over: our team looks
+    if o.status in OVER: return OVER[o.status]
     if o.status == "created" and o.provider == "parts": return "unpaid"      # goes on for weeks: its parts have their own days (pay_parts.py)
     age, old = M.now_ms() - o.at, pending_ttl_ms(db)
     if o.status == "created" and o.provider == PROVIDER:      # our own UPI ID: no page that closes and nobody to ask but our team
@@ -76,7 +79,7 @@ def phase(db: Session, o: M.Order, back: int = 0) -> str:
     return "checking" if o.status in ("creating", "unknown") and age < 2 * old else "unsure"
 
 def told(o: M.Order, ph: str, back: int = 0) -> dict:
-    t, short, say, steps = WORDS[ph]; say = CREDITS.get(ph, say) if o.provider == "credits" else say; f = lambda s: s.replace("{id}", o.id).replace("{amount}", rs(o.amount)).replace("{back}", rs(back))      # noqa: E731
+    t, short, say, steps = WORDS[ph]; say = (CREDITS if o.provider == "credits" else OWN if o.provider == "upi_direct" else {}).get(ph, say); f = lambda s: s.replace("{id}", o.id).replace("{amount}", rs(o.amount)).replace("{back}", rs(back))      # noqa: E731
     return {"phase": ph, "title": t, "short": short, "say": f(say), "steps": [f(x) for x in steps]}
 
 def of(db: Session, o: M.Order, back: dict | None = None) -> dict:
