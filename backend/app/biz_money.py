@@ -19,6 +19,9 @@ from .kvutil import kv_lock
 from .security import audit, current_user
 
 PARTS = ("bizMorning", "bizGstMonth", "bizKhataNudge", "bizClosing")
+_SAY = {"bizMorning": ("Morning card", "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."), "bizGstMonth": ("GST month helper", "A store's taxable sales and GST for the month by rate, for its accountant."),
+        "bizKhataNudge": ("Credit reminder", "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."), "bizClosing": ("Closing the day", "A store compares the day's cash sales with the cash it wrote down.")}
+for _k, (_n, _l) in _SAY.items(): B.SA.PARTS.setdefault(_k, (_n, _l, "Money"))      # without this the shop answers no in every place, also with the switch on (found 27 Dec)
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("shop", "vibeloop5", "normal", ["shop"]))
 router = APIRouter(tags=["biz-money"])
 IST = ZoneInfo("Asia/Kolkata"); DAY = 86_400_000

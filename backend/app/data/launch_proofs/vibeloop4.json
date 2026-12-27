@@ -1,6 +1,6 @@
 {
   "accountLife": {"server": ["test_account_life.py", "test_admin_bulk.py"], "seen": ""},
-  "adCreditGift": {"seen": ""},
+  "adCreditGift": {"server": ["test_doors_money_more.py"], "seen": ""},
   "adDailyHush": {"seen": ""},
   "adHealth": {"server": ["test_ad_numbers.py"], "seen": ""},
   "adKeywords": {"server": ["test_ads_plus.py"], "seen": ""},
