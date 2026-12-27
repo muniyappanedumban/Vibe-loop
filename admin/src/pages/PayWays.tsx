@@ -31,7 +31,7 @@ export function SellerWays({ write }: { write: boolean }) {
 
 function UtrRow({ u, later, write, decide, other }: { u: Utr; /** staff had not found it before */ later?: boolean; write: boolean; decide: (u: Utr, ok: boolean, utr?: string) => void; other: (u: Utr, utr: string) => void }) {
   const all = numbers(u), [no, setNo] = useState(firstPick(u));
-  return <tr><td>{when(u.at)}</td><td>{u.payerHandle ? <><b>{u.payerName}</b><div className="small muted">@{u.payerHandle.replace(/^@/, '')}</div></> : '—'}</td><td>{u.orderId}{later ? null : <WorkLine q="upi" id={u.orderId} at={u.at} label={`the payment ${u.orderId}`} />}</td><td>{rs(u.amount)}</td>
+  return <tr><td>{when(u.at)}</td><td>{u.payerHandle ? <><b>{u.payerName}</b><div className="small muted">@{u.payerHandle.replace(/^@/, '')}</div></> : '—'}</td><td>{u.orderId}{u.kind === 'upi_test' ? <div className="small muted">Test of your UPI ID</div> : null}{later ? null : <WorkLine q="upi" id={u.orderId} at={u.at} label={`the payment ${u.orderId}`} />}</td><td>{rs(u.amount)}</td>
     <td>{all.length > 1 ? <select aria-label={`Which number did you find for ${u.orderId}?`} value={no} disabled={!write} onChange={e => setNo(e.target.value)}>{all.map((n, i) => <option key={n} value={n}>{n}{i ? ' (sent before)' : ''}</option>)}</select> : u.utr}{u.inBank ? <div className="small">The bank statement shows {all.length > 1 ? u.inBank : 'it'}</div> : null}</td><td>{u.to ?? '—'}</td>
     <td>{write ? <span className="row"><button className="btn sm" onClick={() => decide(u, true, no)}>{later ? 'Found now' : 'Paid'}</button>{later ? null : <button className="btn sm ghost" onClick={() => decide(u, false)}>Not found</button>}<button className="btn sm ghost" onClick={() => other(u, no)}>Another amount</button></span> : null}</td></tr>;
 }
@@ -44,7 +44,7 @@ export function UtrChecks({ write }: { write: boolean }) {
     setMsg(''); const past = ok && old.data?.items.some(x => x.orderId === u.orderId); if (past && !await sure(`Is ${rs(u.amount)} with the number ${utr} in the bank now? What the person bought opens at once.`)) return;
     if (!ok && !await sure(`${rs(u.amount)} is not in the bank? The person is told now.`)) return;
     const note = ok ? 'Seen in the bank by the person who pressed Paid' : 'Not found in the bank';
-    try { await api(`/admin/money/utr-checks/${encodeURIComponent(u.orderId)}`, { method: 'POST', body: { ok, note, ...(utr ? { utr } : {}) } }); again(); setMsg(ok ? `${rs(u.amount)} is marked paid. What they bought is open now.` : 'Not found. The person was told, and can send the number again.'); } catch (e) { setMsg((e as Error).message); }
+    try { await api(`/admin/money/utr-checks/${encodeURIComponent(u.orderId)}`, { method: 'POST', body: { ok, note, ...(utr ? { utr } : {}) } }); again(); setMsg(ok ? `${rs(u.amount)} is marked paid. ${u.kind === 'upi_test' ? 'Your UPI ID works. Give the money back on the Refunds page.' : 'What they bought is open now.'}` : 'Not found. The person was told, and can send the number again.'); } catch (e) { setMsg((e as Error).message); }
   };
   const other = async (u: Utr, utr: string) => {
     setMsg(''); const said = await ask(`How much came with the number ${utr}, in rupees? The price is ${rs(u.amount)}. This payment is then cancelled, the money can go back on the Refunds page, and the person is asked to pay the exact amount.`); if (said === null) return;

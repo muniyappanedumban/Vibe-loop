@@ -241,6 +241,10 @@ def loop(stop: threading.Event, every_sec: int = 60):
         try: sweep(db)
         except Exception: log.exception("order sweep failed"); db.rollback()
         try:
+            from .pay_direct import close_old
+            close_old(db)
+        except Exception: log.exception("closing old own-UPI payments failed"); db.rollback()
+        try:
             from .pay_notices import send_due
             send_due(db)
         except Exception: log.exception("payment mails failed"); db.rollback()
@@ -256,7 +260,7 @@ ALLOWED = {
     "creating": {"created", "unknown", "failed"},
     "created": {"paid", "failed", "expired", "voided", "unknown", "cancelled"},
     "unknown": {"created", "paid", "failed", "expired"},
-    "failed": {"paid"}, "expired": {"paid"},
+    "failed": {"paid"}, "expired": {"paid", "voided"},      # voided: another amount came late to our own UPI ID
     "paid": {"refunded", "partially_refunded", "chargeback", "disputed"},
     "partially_refunded": {"refunded", "chargeback", "disputed"},
     "disputed": {"paid", "chargeback", "refunded"},

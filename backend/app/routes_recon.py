@@ -100,7 +100,7 @@ def order_back(oid: str, a: M.User = Depends(perm("refunds")), db: Session = Dep
     o = db.get(M.Order, oid)
     if not o: raise HTTPException(404, "There is no payment with this number")
     done, coming = refunded_sum(db, oid), refunded_sum(db, oid, ("requested", "processing"))
-    return {"id": o.id, "name": NAMES.get(o.kind, o.kind), "amount": o.amount, "status": o.status, "paidAt": o.paid_at, "provider": o.provider, "test": o.test_mode, "send": ways(db, [o])[o.id],
+    return {"id": o.id, "name": NAMES.get(o.kind, "Test of our own UPI ID" if o.kind == "upi_test" else o.kind), "amount": o.amount, "status": o.status, "paidAt": o.paid_at, "provider": o.provider, "test": o.test_mode, "send": ways(db, [o])[o.id],
             "back": done, "coming": coming, "left": max(0, came(db, o) - done - coming) if may_go_back(db, o) else 0, **({"came": came(db, o)} if o.status == "voided" else {})}
 
 class RefundIn(BaseModel):
@@ -382,7 +382,7 @@ def list_refunds(status: str | None = None, orderId: str | None = None, limit: i
     if orderId: q = q.where(R.Refund.order_id == orderId)
     from .money_pauses import NAMES
     rows = db.scalars(q).all(); of = {o.id: o for o in db.scalars(select(M.Order).where(M.Order.id.in_({r.order_id for r in rows})))} if rows else {}; how = ways(db, list(of.values())); done = over(db, {r.order_id for r in rows if r.status == "failed"})      # again: the refund that took a failed one's place, or "mistake"
-    return [{**refund_json(r), **({"again": done[r.id]} if r.id in done else {}), **({"name": NAMES.get(o.kind, o.kind), "orderAmount": o.amount, "orderStatus": o.status, "provider": o.provider, "test": o.test_mode, "send": how[o.id]} if (o := of.get(r.order_id)) else {})} for r in rows]
+    return [{**refund_json(r), **({"again": done[r.id]} if r.id in done else {}), **({"name": NAMES.get(o.kind, "Test of our own UPI ID" if o.kind == "upi_test" else o.kind), "orderAmount": o.amount, "orderStatus": o.status, "provider": o.provider, "test": o.test_mode, "send": how[o.id]} if (o := of.get(r.order_id)) else {})} for r in rows]
 
 
 # ---------- reconciliation ----------
