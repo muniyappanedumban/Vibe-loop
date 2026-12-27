@@ -70,8 +70,9 @@ def offer(db: Session, u: M.User, i: str, me: M.User) -> dict | None:
 def parcel(db: Session, u: M.User, i: str, me: M.User) -> dict | None:
     """name is the way it goes (a courier, a LoopVib driver), never a person. What is inside, the number and the price stay out."""
     from . import shop_parcels as P
+    from .realtime import feature      # as GET /shop/parcels: B.on would ask for a place, and a parcel is read without one
     r = db.get(M.KV, (P.NS, f"{u.id}:{i}")); v = r.value if r else {}
-    return {"title": _cut(v["name"]), "line": "", "at": v["at"], "state": v["state"]} if v.get("state") and B.on(db, u, "shopParcels") else None
+    return {"title": _cut(v["name"]), "line": "", "at": v["at"], "state": v["state"]} if v.get("state") and feature(db, u, "shop") is True and feature(db, u, "shopParcels") is True else None
 
 KINDS = {"booking": booking, "order": order, "ride": ride, "ticket": ticket, "event": event, "offer": offer, "parcel": parcel}
 
