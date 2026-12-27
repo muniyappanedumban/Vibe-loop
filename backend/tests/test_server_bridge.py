@@ -46,8 +46,8 @@ class Socket:
         while True:
             e = json.loads(self.w.recv(timeout=max(0.01, end - time.monotonic())))
             if e["type"] == typ and all(e.get(k) == v for k, v in want.items()): return e
-    def quiet(self, typ, sec=1.5):
-        try: e = self.until(typ, sec)
+    def quiet(self, typ, sec=1.5, **want):
+        try: e = self.until(typ, sec, **want)
         except TimeoutError: return True
         raise AssertionError(e)
     def close(self): self.w.close()
@@ -92,13 +92,14 @@ def test_two_servers_are_one_for_people(place, client, riya, admin):
     t = time.monotonic(); say(a, riya, "across नमस्ते"); e = there.until("message.new"); took = time.monotonic() - t
     assert e["message"]["text"] == "across नमस्ते" and isinstance(e["seq"], int) and took < 2 and there.quiet("message.new")
     say(b, u1, "and back"); assert here.until("message.new")["message"]["text"] == "across नमस्ते" and here.until("message.new")["message"]["text"] == "and back"      # her own first, as on her other phones
+    assert there.until("message.new")["message"]["text"] == "and back"      # his own, as on his other phones
     with engine.connect() as c: assert not [v for v in c.execute(text("SELECT value::text FROM kv WHERE ns = :n"), {"n": SB.NS}).scalars() if "across" in v or "riya" in v]
     for i in range(30): say(a, riya, f"row {i}")
     got = [there.until("message.new") for _ in range(30)]; assert [x["message"]["text"] for x in got] == [f"row {i}" for i in range(30)]
     assert [x["seq"] for x in got] == sorted({x["seq"] for x in got})
 
     # who is online: also at two servers at once
-    more = a.ws(u1); there.close(); assert here.quiet("presence") if not place.redis else True
+    more = a.ws(u1); there.close(); assert here.quiet("presence", online=False)      # still online, at the other server
     more.close(); assert here.until("presence", userId="u1", online=False, sec=15)
     there = b.ws(u1); assert here.until("presence", userId="u1", online=True, sec=15)
 
