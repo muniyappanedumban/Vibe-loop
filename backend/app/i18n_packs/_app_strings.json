@@ -30424,5 +30424,10 @@
   "app.shop.g20.saving": "Saving…",
   "app.shop.g20.bb_failed": "Could not load the best-before date",
   "ownQuestions.failed": "Could not load the questions",
-  "app.shop.Track.speaks": "Speaks {l}"
+  "app.shop.Track.speaks": "Speaks {l}",
+  "app.screens.Boost.boosted_together": "Boosted — every post is marked “Boosted”",
+  "app.screens.Boost.boost_these": "Boost these",
+  "app.screens.Boost.post_one": "post",
+  "app.screens.Boost.post_other": "posts",
+  "app.screens.Boost.split_evenly": "The budget is split evenly, one receipt. Each post needs the minimum."
 }
