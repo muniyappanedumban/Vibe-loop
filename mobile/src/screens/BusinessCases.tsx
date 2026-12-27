@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Screen, Header, Btn, Field, LoadState, Segmented, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -14,7 +15,7 @@ import { t as $t, useConfig } from '../lib/config';
 const e = encodeURIComponent;
 type Case = { id: string; code: string; text: string; at: number; open: boolean; asked: boolean; canAsk?: boolean; name?: string | null; talk: { at: number; from: string; text: string }[] };
 const useOn = () => useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).bizCases === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.BusinessCases.off', "This isn't available right now.")}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t('app.screens.BusinessCases.off', "This isn't available right now.")} of={of} /></Screen>;
 
 function useWork(load: () => void) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
@@ -37,7 +38,7 @@ const State = ({ c }: { c: Case }) => <Text style={[T.small, { color: C.inkSoft 
 export function BusinessComplain({ route }: any) {
   const on = useOn(); const id = String(route?.params?.id ?? ''); const [d, setD] = useState<{ business: string; items: Case[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [named, setNamed] = useState(false);
   const load = useCallback(() => { if (!on || !id) return; setErr(null); call<{ business: string; items: Case[] }>('GET', `/companies/${e(id)}/cases`).then(setD).catch(x => setErr(x?.message ?? $t('app.screens.BusinessCases.not_loaded', 'Not loaded'))); }, [on, id]);
-  useEffect(load, [load]); const { toast, busy, run } = useWork(load); const title = $t('app.screens.BusinessCases.title', 'Something went wrong'); if (!on || !id) return <Off title={title} />;
+  useEffect(load, [load]); const { toast, busy, run } = useWork(load); const title = $t('app.screens.BusinessCases.title', 'Something went wrong'); if (!on || !id) return <Off title={title} of={['loopvibBusiness', 'bizCases']} />;
   const url = `/companies/${e(id)}/cases`;
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={d?.business ?? route?.params?.name} />
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
@@ -54,7 +55,7 @@ export function BusinessComplain({ route }: any) {
 export function BusinessCases() {
   const on = useOn(); const navigation = useNavigation<any>(); const [state, setState] = useState<'open' | 'solved'>('open'); const [d, setD] = useState<Case[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const ask = useNewest(); const load = useCallback(() => { if (!on) return; setErr(null); ask(call<{ items: Case[] }>('GET', `/org/cases?state=${state}`), x => setD(x.items), x => setErr(x?.message ?? $t('app.screens.BusinessCases.not_loaded', 'Not loaded'))); }, [on, state]);
-  useEffect(() => { setD(null); load(); }, [load]); const { toast, busy, run } = useWork(load); const title = $t('app.screens.BusinessCases.complaints', 'Complaints'); if (!on) return <Off title={title} />;
+  useEffect(() => { setD(null); load(); }, [load]); const { toast, busy, run } = useWork(load); const title = $t('app.screens.BusinessCases.complaints', 'Complaints'); if (!on) return <Off title={title} of={['loopvibBusiness', 'bizCases']} />;
   return <View style={{ flex: 1 }}><Screen><Header title={title} onBack={() => navigation.goBack()} />
     <Segmented options={[{ key: 'open', label: $t('app.screens.BusinessCases.open', 'Open') }, { key: 'solved', label: $t('app.screens.BusinessCases.solved', 'Solved') }]} value={state} onChange={setState} style={{ marginBottom: S.sm }} />
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : d.length ? d.map(c => <Card key={c.id}><Text style={T.h3}>{c.name || $t('app.screens.BusinessCases.customer', 'A customer')}</Text><State c={c} /><Talk c={c} mine={false} />

@@ -7,6 +7,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { mediaUri } from '../lib/mediaUri';
 import { saveFile } from '../lib/savePng';
 import { Btn, Chip, Field, Header, LoadError, Row, Screen } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 
@@ -26,7 +27,7 @@ export function RajiPictures({ navigation }: any) {
   const save = (p: Pic) => run(async () => { const r = await call<{ jpg: string }>('GET', `/raji/pictures/${p.id}/image`); await saveFile(r.jpg, 'raji-picture', 'jpg', 'image/jpeg'); });
   const clip = (p: Pic) => run(async () => { const r = await call<{ mp4: string }>('POST', `/raji/pictures/${p.id}/clip`, { sec: 6 }, 120000); await saveFile(r.mp4, 'raji-video', 'mp4', 'video/mp4'); });
   const title = $t('app.screens.RajiPictures.title', 'Pictures from words');
-  if (!on || shut) return <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.RajiPictures.off', 'Pictures are not available right now.')}</Text></Screen>;
+  if (!on || shut) return <Screen><Header title={title} /><OffNote text={$t('app.screens.RajiPictures.off', 'Pictures are not available right now.')} of={['rji', 'rjiStudio', 'rajiPictures']} /></Screen>;
   const say: Record<Pic['status'], string> = { queued: $t('app.screens.RajiPictures.queued', 'In the queue'), running: $t('app.screens.RajiPictures.running', 'RAJI is drawing it'), checking: $t('app.screens.RajiPictures.checking', 'Our team is looking at it first'), done: $t('app.screens.RajiPictures.done', 'Ready'), failed: $t('app.screens.RajiPictures.notmade', 'Not made'), hidden: $t('app.screens.RajiPictures.hidden', 'Not shown') };
   return <Screen><Header title={title} sub={$t('app.screens.RajiPictures.sub', 'Write it in your own words. RAJI draws it.')} />
     <Card><Field label={$t('app.screens.RajiPictures.words', 'What do you want to see?')} placeholder={$t('app.screens.RajiPictures.example', 'A red kite over green hills, morning light')} value={words} onChangeText={setWords} multiline maxLength={300} />

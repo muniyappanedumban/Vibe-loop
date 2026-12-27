@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Card, Chip, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { call, online, useSession } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 
@@ -21,7 +22,7 @@ export function ProfessionDocs() {
     Promise.all([call<Prof[]>('GET', '/trust/professions'), call<Mine>('GET', '/me/trust/profession')])
       .then(([l, m]) => { if (n === asked.current) { setList(l); setMine(m); setAge(false); } }).catch(e => { if (n === asked.current) { setErr(e.message); setAge(e.status === 403); } }); };
   useEffect(() => { setList(null); setMine(null); load(); return () => { asked.current++; }; }, [on, account]);
-  if (!on) return <Screen><Header title={$t('app.screens.ProfessionDocs.title', 'Profession documents')} /><Text style={T.small}>{$t('app.screens.ProfessionDocs.off', 'This isn’t available yet.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t('app.screens.ProfessionDocs.title', 'Profession documents')} /><OffNote text={$t('app.screens.ProfessionDocs.off', 'This isn’t available yet.')} of={['trust', 'professionPlans']} /></Screen>;
   const pick = async (id: string | null) => { if (busy) return; setBusy(true); try { await call('PUT', '/me/trust/profession', { id }); show($t('app.screens.ProfessionDocs.saved', 'Saved')); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const cur = mine?.profession?.id ?? null;
   return <Screen>

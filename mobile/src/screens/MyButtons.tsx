@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { Card, Field, Header, Screen, ToggleRow } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { call } from '../lib/api';
 import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
@@ -15,7 +16,7 @@ export function MyButtons() {
   const ask = useNewest(); useEffect(() => { if (!on) return; const go = setTimeout(() => ask(call<{ off: Off; found: Found[] }>('GET', `/me/buttons?q=${encodeURIComponent(q.trim())}`), r => { setOff(r.off); setFound(r.found); setGot(true); setErr(''); }, e => setErr(e?.message ?? 'Not loaded')), q ? 300 : 0); return () => clearTimeout(go); }, [on, q]);
   const flip = (screen: string, words: string, show: boolean) => call<{ off: Off }>('PUT', '/me/buttons', { screen, words, on: show }).then(r => setOff(r.off)).catch(e => setErr(e?.message ?? 'Not saved'));
   const hidden = Object.entries(off).flatMap(([s, v]) => Object.keys(v).map(w => ({ screen: s, words: w })));
-  if (!on) return <Screen><Header title={$t(K + 'title', 'My buttons')} /><Text style={T.small}>{$t(K + 'off', 'This is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t(K + 'title', 'My buttons')} /><OffNote text={$t(K + 'off', 'This is not available right now.')} of={['myButtons']} /></Screen>;
   return <Screen><Header title={$t(K + 'title', 'My buttons')} sub={$t(K + 'sub', 'Hide buttons you never use. Safety, money and sign-in buttons always stay.')} />
     <Field placeholder={$t(K + 'search', 'Find a button: share, music, gift')} value={q} onChangeText={setQ} maxLength={40} />
     {err ? <Text style={[T.small, { marginTop: S.sm }]}>{err}</Text> : null}

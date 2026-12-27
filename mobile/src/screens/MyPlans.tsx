@@ -11,6 +11,7 @@ import { itemId, useCatalogOn } from '../lib/catalog10k';
 import { dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../lib/plans';
 import { Answers, ExportNotes, Folders, People, ShareWith, type Folder } from './planShare';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Mo } from '../lib/motionKit';
 import { dateTime, date as fmtDate } from '../lib/locale';
 
@@ -59,7 +60,7 @@ export function MyPlans({ route, navigation }: any) {
     : <Btn small kind="ghost" title={$t("app.screens.MyPlans.remove", "Remove")} onPress={() => setSure(id)} />;
   const theirs = (x: { id: string; owner?: string }, base: string) => <View style={{ gap: S.sm }}><Text style={T.small}>{$t("app.screens.MyPlans.shared", "Shared with you")}</Text>{remove(x.id, () => run('POST', `${base}/invites/${x.owner}/${x.id}`, { accept: false }))}</View>;   // out of my list; the owner keeps it
   const inFolder: Note[] = folder ? (items ?? []).filter((n: Note) => isMine(n, me) && n.folder === folder) : items ?? [];
-  if (!on) return <Screen><Header title={$t("app.screens.MyPlans.title", "Notes & plans")} /><Card><Text style={T.body}>{$t("app.screens.MyPlans.off", "This isn’t available right now.")}</Text></Card></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.MyPlans.title", "Notes & plans")} /><OffNote text={$t("app.screens.MyPlans.off", "This isn’t available right now.")} of={['myPlans']} /></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.MyPlans.title", "Notes & plans")} />

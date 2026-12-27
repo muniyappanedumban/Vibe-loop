@@ -9,6 +9,7 @@ import { nextStep } from '../lib/nextStep';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { StatStrip, Screen, Header, Card, Row, Btn, Chip, LoadState } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { C, T, S } from '../theme/tokens';
 import { useNavigation } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
@@ -19,12 +20,12 @@ import { visibleSections, sectionOn, WINDOWS, showCount, sameAge, more, type Win
 const useMode = (route: any): 'hush' | 'glow' => (route?.params?.mode === 'hush' ? 'hush' : 'glow');
 // Two plain selectors: a selector that builds a new object each time re-renders forever (React #185 on Creator Growth and Guides).
 const useCfg = () => { const features = useConfig(x => x.cfg.features as Record<string, unknown>); const defaults = useConfig(x => (x.cfg as any).defaults); return { features, defaults }; };
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.CreatorGrowth.this_is_turned_off_by_vibeloop", "This is turned off by LoopVib.")}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.CreatorGrowth.this_is_turned_off_by_vibeloop", "This is turned off by LoopVib.")} of={of} /></Screen>;
 
 export function CreatorGrowth({ navigation, route }: any) {
   const mode = useMode(route); const cfg = useCfg(); const rows = visibleSections(cfg, mode); const [g, setG] = useState<any>(null); const loop = useMoneyTop();
   useEffect(() => { if (rows.length && online()) call<any>('GET', '/me/growth?days=7').then(setG).catch(() => setG(null)); }, [rows.length]);
-  if (!rows.length) return <Off title={$t("app.screens.CreatorGrowth.creator_growth", "Creator Growth")} />;
+  if (!rows.length) return <Off title={$t("app.screens.CreatorGrowth.creator_growth", "Creator Growth")} of={['creatorGrowth']} />;
   const net = (g?.followers ?? []).reduce((a: number, x: any) => a + (typeof x.net === 'number' ? x.net : 0), 0);
   return <Screen><View testID="creator-growth"><Header title={$t("app.screens.CreatorGrowth.creator_growth", "Creator Growth")} sub={$t("app.screens.CreatorGrowth.learn_check_what_s_working_grow_a_real_a", "Learn, check what's working, grow a real audience.")} />
     {g && loop ? <StatStrip style={{ marginBottom: S.md }} items={[{ label: $t("app.screens.CreatorGrowth.reach_last_7_days", "reach, last 7 days"), value: showCount(g.reach7d) }, { label: $t("app.screens.CreatorGrowth.followers_last_7_days", "followers, last 7 days"), value: net > 0 ? `+${net}` : String(net) }]} /> : g ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.md }}>
@@ -39,7 +40,7 @@ export function GuideList({ navigation, route }: any) {
   const key = ({ growth: 'learningCentre', video: 'videoGuide', captions: 'captionGuide', algorithm: 'algorithmGuide', ads: 'adsGuide' } as Record<string, string>)[section] ?? 'learningCentre';
   const on = sectionOn(cfg, mode, key); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState('');
   const load = () => { if (!on || !online()) return; setErr(''); call<any>('GET', `/learn/guides?module=${mode}&section=${section}`).then(r => setItems(r?.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }; useEffect(load, [on, mode, section]);
-  if (!on) return <Off title={$t("app.screens.CreatorGrowth.guides", "Guides")} />;
+  if (!on) return <Off title={$t("app.screens.CreatorGrowth.guides", "Guides")} of={['creatorGrowth', key]} />;
   return <Screen><View testID="guide-list"><Header title={$t("app.screens.CreatorGrowth.guides", "Guides")} sub={$t("app.screens.CreatorGrowth.written_by_the_vibeloop_team", "Written by the LoopVib team")} />
     {err ? <LoadState err={err} onRetry={load} /> : null}
     {items && !items.length ? <LoadState empty={$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")} /> : null}
@@ -92,7 +93,7 @@ export function ReachWindows({ route }: any) {
   useEffect(() => { setCm(null); if (on && moodOn && pid && online()) call<any>('GET', `/me/posts/${encodeURIComponent(pid)}/comment-mood`).then(setCm).catch(() => undefined); }, [on, moodOn, pid]);
   const load = () => { if (!on || !pid || !online()) return; setErr(''); call<any>('GET', `/posts/${encodeURIComponent(pid)}/insights`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(load, [on, pid]);
-  if (!on) return <Off title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} />;
+  if (!on) return <Off title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} of={['creatorGrowth', 'creatorAnalytics']} />;
   if (!pid) return <PickPost mode={mode} />;
   if (canCompare && route?.params?.compare === true) return <PickPost mode={mode} against={pid} />;
   if (canCompare && other) return <TwoPosts ids={[pid, other]} />;
@@ -118,7 +119,7 @@ export function AudienceGrowth({ route }: any) {
   const mode = useMode(route); const cfg = useCfg(); const on = sectionOn(cfg, mode, 'audienceGrowth'); const [q, setQ] = useState<any>(null); const [sent, setSent] = useState(false); const [err, setErr] = useState('');
   const load = () => { if (!on || !online()) return; setErr(''); call<any>('GET', '/me/audience/quality').then(setQ).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(load, [on]);
-  if (!on) return <Off title={$t("app.screens.CreatorGrowth.audience_growth", "Audience growth")} />;
+  if (!on) return <Off title={$t("app.screens.CreatorGrowth.audience_growth", "Audience growth")} of={['creatorGrowth', 'audienceGrowth']} />;
   return <Screen><View testID="audience-growth"><Header title={$t("app.screens.CreatorGrowth.audience_growth", "Audience growth")} sub={$t("app.screens.CreatorGrowth.grow_real_followers_a_person_reviews_any", "Grow real followers. A person reviews anything suspicious; nobody is removed automatically.")} />
     {!q ? <LoadState loading={!err} err={err} onRetry={load} offline={!online()} /> : err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {q ? <Card><Text style={T.h3}>{$t("app.screens.CreatorGrowth.audience", "Audience:")} {q.band ?? '—'}</Text>{q.unusual != null ? <Text style={T.small}>{showCount(q.unusual)} {$t("app.screens.CreatorGrowth.accounts_look_unusual", "accounts look unusual")}</Text> : null}<Text style={T.small}>{$t("app.screens.CreatorGrowth.review", "Review:")} {q.reviewState ?? 'none'}{q.method ? ` · ${q.method}` : ''}</Text>

@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
 import { S, T, C } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { DesignSheet, type SheetRef } from '../components/DesignSheet';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -87,7 +88,7 @@ export function AdPictures({ navigation, route }: any) {
   const rec = useVoiceRecorder(async v => { await go('voice', async () => { const up = await uploadMedia(v.uri, 'audio/mp4', 'voice.m4a'); if (live.current) setVoice({ uri: v.uri, url: up.url.split('?')[0], sec: v.durationSec }); }); }, e => show(e, 'err'), 30);
 
   const title = $t(K + 'title', 'Ad pictures'); if (!m) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
-  if (!m.adpic?.on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', 'Ad pictures aren’t open right now.')}</Text></Screen>;
+  if (!m.adpic?.on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', 'Ad pictures aren’t open right now.')} /></Screen>;
   const no = problem(words), shown = Math.min(width - 48, size === 'wide' ? 520 : size === 'story' ? 260 : 360), working = !!busy || !!still.busy || !!moving.busy;
   const may = !no && !working && !still.ask && (still.counted || (canMake(m.adpic) && online())), mayVid = !no && !working && !moving.ask && online() && (moving.counted || (!!m.advid && canMake(m.advid)));
   const label = (t: string) => <Text style={[T.small, { marginTop: S.md }]}>{t}</Text>;

@@ -583,7 +583,7 @@ export function Home({ navigation }: any) {
     if (!cursor) dropBoosts('feed');
     const tagQ = tag ? `&tag=${encodeURIComponent(tag)}` : '';
     const q = v2.current && feed !== 'Topics' ? `/feed/v2?mode=${MODE[feed]}${tagQ}${cursor ? `&cursor=${encodeURIComponent(String(cursor))}` : ''}` : `/feed?mode=${MODE[feed]}${tagQ}&cursor=${encodeURIComponent(String(cursor ?? 0))}`;
-    setSrv(x => ({ ...x, key, loading: true, err: undefined, ...(cursor ? {} : { items: [] }) }));
+    setSrv(x => ({ ...x, key, loading: true, err: undefined, ...(cursor || x.key === key ? {} : { items: [] }) }));      // the same tab asked again keeps its posts until the new ones are here
     apiCall<any>('GET', q).then(r => { if (keyNow.current === key) rememberBoosts('feed', r.items, !cursor); setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items ?? [], next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }); })
       .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message, closed: e?.status === 403 }); });
   };
@@ -601,7 +601,7 @@ export function Home({ navigation }: any) {
   useEffect(() => () => { for (const id of seen.current) viewEnd(id); flushViews(); seen.current = new Set(); }, [key]);
   const [cap, setCap] = React.useState(8); React.useEffect(() => setCap(8), [key]);   // speed: draw the first 8 cards, 8 more as the end nears (same cards, same order)
   const endReached = () => { if (cap < rows.length) { setCap(c => c + 8); return; } if (online() && srv.key === key && !srv.err && srv.next != null && !srv.loading) fetchTab(srv.next); else if (!(online() && srv.key === key && !srv.err) && online() && more !== null && more !== -1) loadMore(); };
-  useEffect(() => { if (online()) fetchTab(null); }, [key]);
+  const isOn = online(); useEffect(() => { if (isOn) fetchTab(null); }, [key, isOn]);
   // Topics: an empty page with a cursor means "nothing in this slice yet" — keep asking a few times, then offer Load more
   const autoTries = React.useRef(0); useEffect(() => { autoTries.current = 0; }, [key]);
   useEffect(() => { if (feed === 'Topics' && srv.key === key && !srv.loading && !srv.err && autoMore(srv.items.length, srv.next, autoTries.current)) { autoTries.current += 1; fetchTab(srv.next); } }, [srv]);
@@ -609,7 +609,7 @@ export function Home({ navigation }: any) {
   const local = feed === 'Circle' ? visible.filter(p => st.following.includes(p.by) || p.by === 'me') : feed === 'Trending' ? [...visible].sort((a, b) => score(b) - score(a))
     : feed === 'Fresh' ? [...visible].sort((a, b) => b.at - a.at) : feed === 'Mood' ? visible.filter(p => p.mood === mood) : feed === 'Interests' ? visible.filter(p => p.interest === interest) : feed === 'Topics' ? []
     : [...visible].sort((a, b) => (st.following.includes(b.by) ? 1 : 0) - (st.following.includes(a.by) ? 1 : 0) || b.at - a.at);
-  const live = online() && srv.key === key && !srv.err;
+  const asked = srv.key === key, live = isOn && !(asked && srv.err), waiting = live && (!asked || srv.loading);      // the first picture of a tab waits too: the phone's own posts stood there for a moment and were wiped
   const sparkOn = (useConfig(c => (c.cfg as any).addons?.glow?.dailySpark)) !== false;
   const [spark, setSpark] = useState<{ question: string; answered: boolean; total: number } | null>(null);
   useEffect(() => { if (sparkOn && !simple && online()) apiCall<any>('GET', '/addons/spark').then(setSpark).catch(() => {}); }, [sparkOn, simple]);
@@ -617,7 +617,7 @@ export function Home({ navigation }: any) {
   const removedMap = useRemoved(x => x.map); const backTick = useRemoved(x => x.tick); const firstTick = React.useRef(backTick);
   useEffect(() => { if (backTick !== firstTick.current && online()) fetchTab(null); firstTick.current = backTick; }, [backTick]);  // Undo after a refresh: the list on screen no longer has that Drop
   const seenSkipOn = useSwitch('seenSkip'), seenSkipMine = useSeenSkip(); const skipSeen = seenSkipOn && seenSkipMine;   // owner 21 Dec ideas: skip what I've seen (seenSkip OFF, then each person turns it on)
-  const list0 = live ? feedList(srv.items, st.posts, removedMap, st.blocked) : local; const list = skipSeen ? list0.filter(p => !seenBefore(p.id)) : list0;
+  const list0 = live ? feedList(asked ? srv.items : [], st.posts, removedMap, st.blocked) : local; const list = skipSeen ? list0.filter(p => !seenBefore(p.id)) : list0;
   const look = useHomeLook(layoutFor(design()).feed === 'tile'), tileFeed = look.grid;   // W9: the person's own choice, else the design's
   const eleven = partOf('feed');   // the eleven designs lay the Drops out their own way; the lists, tabs and counts above stay the same
   const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Tagline place="caughtup" /><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
@@ -704,12 +704,12 @@ export function Home({ navigation }: any) {
       <View style={{ height: S.lg }} />
       {showMosaic ? <Mosaic posts={mosaic.big} navigation={navigation} show={mediaUri} boxes={boxes} /> : null}
       {isEleven(eleven) && !simple ? <ElevenFeed key={key} d={eleven} mid={<View style={{ gap: S.lg, marginBottom: S.xl }}>{(Object.keys(bits) as HomePart[]).filter(k => !home!.before.includes(k)).map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}{rest}</View>} posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} play={!watch} full={p => <PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} />} promo={<PromoSlot placement="feed" />} ad={<SponsoredCard place="feed" />} /> : <>{tileFeed ? <TileGrid posts={rows} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : rows.slice(0, cap).map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => near.box(p.id, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}><FadeInUp index={i}><Placed near={near} id={p.id}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></Placed></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 1 ? later : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}{tileFeed || rows.length < 2 ? later : null}</>}
-      {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
+      {waiting && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
         : !list.length && !srv.err && simple ? <Card style={{ alignItems: 'center', gap: S.md, padding: S.xl }}><Icon name="users" size={28} color={C.violet} /><Text style={[T.h3, { textAlign: 'center' }]}>{$t("app.screens.Social.simple_empty", "Posts from people you follow show here")}</Text><Btn title={$t("app.screens.Social.simple_find", "Find people")} icon="search" onPress={() => navigation.navigate('Main', { screen: 'Explore' })} /></Card>
         : !list.length && !srv.err ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No posts in ${feed}${tag ? ` · ${tag}` : ''} yet.`}{feed === 'Circle' && online() ? <Text style={{ color: linkInk(), fontWeight: '700' }} accessibilityRole="button" onPress={() => navigation.navigate('Main', { screen: 'Explore' })}>{'\n\n'}{$t("app.screens.Social.find_people", "Find people to follow")}</Text> : null}</Text> : null}
       {srv.err && online() ? ((srv as any).closed ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{srv.err}</Text>      /* deep test 20 Dec: a closed section (e.g. 18 and older) said "retry" forever; now the server's reason */
         : <Btn small kind="ghost" title={$t('app.screens.Social.load_retry', "Couldn't load {feed}. Try again").replace('{feed}', feed)} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} />) : null}
-      {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
+      {live && asked && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older posts'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
     </Screen>{watch && nvOn ? <WatchFeed list="feed" posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}

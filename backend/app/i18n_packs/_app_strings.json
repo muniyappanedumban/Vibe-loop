@@ -30000,5 +30000,9 @@
   "app.components.engines.live27.road.touch_seconds": "Seconds",
   "app.components.engines.live27.road.hour_of": "Hour",
   "app.components.engines.live27.road.day_seconds": "Seconds a day",
-  "app.shop.store.tr_no_store": "You have no test store right now."
+  "app.shop.store.tr_no_store": "You have no test store right now.",
+  "app.components.OffNote.staff": "Staff only: off in admin: {x}",
+  "app.screens.Games5c.good": "Well done.",
+  "app.screens.Games5c.missed": "Missed this time.",
+  "app.chat.screens.Parity.calls_loading": "Loading calls"
 }

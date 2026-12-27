@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { t as $t, useConfig } from '../lib/config';
 import { nextStep } from '../lib/nextStep';
 import { call, online } from '../lib/api';
@@ -14,7 +15,7 @@ const when = (t: number) => dateTime(new Date(t), { timeZone: 'Asia/Kolkata', da
 export function GameHistory() {
   const on = useConfig(s => (s.cfg.features as Record<string, unknown>).gameHistory === true) && online(); const { d, setD, err, load } = useGet<History>(on ? '/me/games/history' : null);
   const { toast, show } = useToast(); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false); const title = $t("app.screens.GameHistory.title", "My games");
-  if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.GameHistory.off", "This isn't switched on right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t("app.screens.GameHistory.off", "This isn't switched on right now.")} of={['gameHistory']} /></Screen>;
   const forget = () => { setBusy(true); call('DELETE', '/me/games/history').then(() => { setD({ games: [], last: [] }); setSure(false); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={title} sub={$t("app.screens.GameHistory.only_you", "Only you can see this.")} />
     {!d || !d.last.length ? <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? $t("app.screens.GameHistory.none", "Games you play with others show here.") : null} {...nextStep({ route: 'GamesHub', title: $t('app.next.games', 'Play a game') })} /> : <>

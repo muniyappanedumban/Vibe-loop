@@ -8,6 +8,7 @@ import { dateTime, inr } from '../lib/locale';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { Btn, Chip, Field, Header, Row, Screen } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { paperAt, paperDay } from '../lib/rajiTalk';
 import { RajiPaperDrafts } from '../components/RajiPaperDrafts';
 import { Card, Text } from './rjiKit';
@@ -26,7 +27,7 @@ export function RajiPaper({ navigation }: any) {
   const at = paperAt(day, hour); const ok = !!text.trim() && at != null && at > Date.now();
   const save = async () => { if (!ok || busy) return; setBusy($t(K + 'saving', 'Saving…')); setErr(''); try { await call('POST', '/raji/paper/remind', { text: text.trim(), at }); if (live.current) setSaved(at); } catch (e: any) { if (live.current) setErr(e?.message ?? $t(K + 'failed', 'That did not work. Please try again.')); } finally { if (live.current) setBusy(''); } };
   const keep = async () => { if (!p?.text || busy || kept) return; setBusy($t(K + 'saving', 'Saving…')); setErr(''); try { await call('POST', '/me/notes', { title: (p.kind || $t(K + 'paper', 'Paper')).slice(0, 120), body: p.text.slice(0, 10000) }); if (live.current) setKept(true); } catch (e: any) { if (live.current) setErr(e?.message ?? $t(K + 'failed', 'That did not work. Please try again.')); } finally { if (live.current) setBusy(''); } };
-  const title = $t(K + 'title', 'Read a paper'); if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  const title = $t(K + 'title', 'Read a paper'); if (!on) return <Screen><Header title={title} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji', 'rjiScheduling', 'rajiPaper']} /></Screen>;
   return <Screen><Header title={title} sub={$t(K + 'sub', 'The photo is deleted after RAJI has read it.')} />
     {!p && !busy ? <Card><Text style={T.body}>{$t(K + 'how', 'Put the paper on a dark table in good light, and take a photo of all of it.')}</Text></Card> : null}
     {p ? <><Card><Text style={T.body} accessibilityLiveRegion="polite">{p.say}</Text>{p.amount ? <Text style={[T.h2, { marginTop: S.sm }]}>{inr(p.amount)}</Text> : null}

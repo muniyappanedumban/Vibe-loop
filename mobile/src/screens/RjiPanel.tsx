@@ -7,6 +7,7 @@ import { View, Text, ScrollView } from 'react-native';
 import * as Speech from 'expo-speech';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadState, ToggleRow } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useNewest } from '../lib/newest';
@@ -37,7 +38,7 @@ const Off = () => <Card><Text style={T.small}>{$t('app.screens.RjiPanel.off', 'T
 
 export function RjiPanel({ route }: { route?: { params?: { tab?: Tab } } }) {
   const sky = useSkyline('glow'); const on = useFlag('rji'); const [tab, setTab] = useState<Tab>(route?.params?.tab ?? 'activity'); const { toast, show } = useToast();
-  if (!on) return <Screen><Header title={$t('app.screens.RjiPanel.title', 'RAJI: my data')} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t('app.screens.RjiPanel.title', 'RAJI: my data')} /><OffNote text={$t('app.screens.RjiAi.off', 'RAJI is not available right now.')} of={['rji']} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.RjiPanel.title', 'RAJI: my data')} sub={$t('app.screens.RjiPanel.sub', 'What RAJI did, remembers and keeps for you')} />
     {(() => { const opts = [

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { PhoneField, validPhone } from '../components/PhoneField';
 import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
@@ -15,11 +16,11 @@ import { count } from '../lib/plural';
 
 const useOn = (k: 'gameRewards' | 'internships') => useConfig(s => (s.cfg.features as Record<string, unknown>)[k] === true) && online();
 const day = (t: number) => date(new Date(t), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Winners.off", "This isn't switched on right now.")}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Winners.off", "This isn't switched on right now.")} of={of} /></Screen>;
 
 export function GamePrizes() {
   const on = useOn('gameRewards'); const { d, err, load } = useGet<{ items: { key: string; type: string; name: string; amount?: number | null; status: string; at: number }[]; note: string }>(on ? '/me/r78/rewards' : null); const title = $t("app.screens.Winners.prizes", "My prizes");
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} of={['gameRewards']} />;
   return <Screen onRefresh={load}><Header title={title} />
     {d?.items.length ? <Card>{d.items.map(r => <Ev key={r.key} motionKey="glow.game_shared_reward" kind="pop"><Row icon="gift" title={r.name} sub={`${rewardLine(r)} · ${day(r.at)}`} /></Ev>)}</Card> : <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? $t("app.screens.Winners.no_prizes", "No prizes yet.") : null} />}
     {d ? <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text> : null}<DetailsForm /></Screen>;
@@ -49,7 +50,7 @@ type Prog = { id: string; title: string; partner: string; about: string; seats: 
 type App = { programme: string; status: string; at: number; history: { status: string; at: number }[]; certificate: string | null };
 export function Internships() {
   const on = useOn('internships'); const p = useGet<{ eligible: boolean; items: Prog[]; note: string }>(on ? '/internships' : null); const a = useGet<{ items: App[] }>(on ? '/me/internships' : null);
-  const [ask, setAsk] = useState<string | null>(null); const [sent, setSent] = useState<string | null>(null); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const title = $t("app.screens.Winners.internships", "Internships"); if (!on) return <Off title={title} />;
+  const [ask, setAsk] = useState<string | null>(null); const [sent, setSent] = useState<string | null>(null); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const title = $t("app.screens.Winners.internships", "Internships"); if (!on) return <Off title={title} of={['internships']} />;
   const reload = () => Promise.all([p.load(), a.load()]);
   const run = async (method: string, path: string, body?: object) => { if (busy) return; setBusy(true); try { await call(method, path, body); setSent(method === 'POST' ? ask : null); await reload(); setAsk(null); setOk(false); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const name = (id: string) => p.d?.items.find(x => x.id === id)?.title ?? id.replace(/-/g, ' ');

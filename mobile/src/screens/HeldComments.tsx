@@ -49,7 +49,7 @@ export function HeldComments({ navigation }: any) {
     catch (e: any) { if (same(who)) show(e.message, 'err'); } finally { setBusy(false); }
   };
   const title = $t("app.screens.HeldComments.title", "Comments to review");
-  if (!on) return <Screen><Header title={title} /><OffNote text={$t("app.screens.HeldComments.off", "This isn’t available right now.")} /></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t("app.screens.HeldComments.off", "This isn’t available right now.")} of={['commentFilters']} /></Screen>;
   const items = all ? shown(blocked, all) : null;
   return <View style={{ flex: 1 }}><Screen onRefresh={async () => load()}>
     <Header title={title} sub={$t("app.screens.HeldComments.row_sub", "Only you can see these")} />

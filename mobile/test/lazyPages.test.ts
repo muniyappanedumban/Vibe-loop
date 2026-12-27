@@ -60,3 +60,6 @@ test('code that comes between the drawing and the effect is still drawn; a page 
   second(); assert.equal(redrawn, 2);      // its effect runs only now: it must draw again
   effects = []; assert.equal(Piece({}).type, Real); effects[0](); assert.equal(redrawn, 2); });
 test('the frame around the content of every page never comes apart', () => { assert.doesNotMatch(make("import { Sections } from './OwnSections';\nexport const A = () => <Sections />;", 'src/components/UI.tsx'), /lazyPage/); });
+test('one page that cannot come says so once: guard, bars and tour never put a second message beside it', () => {
+  assert.doesNotMatch(make("import { PageGuard } from './PageGuard';\nexport const g = () => <PageGuard />;", 'src/components/Gate.tsx'), /lazyPage/);
+  for (const [n, f] of [['RouteTour', 'components/Tour'], ['HushTabBar', 'chat/HushTabBar'], ['ChatTabBar', 'chat/ChatTabBar'], ['PromoSlot', 'components/PromoSlot']]) assert.match(make(`import { ${n} } from './src/${f}';\nconst Beside = () => <${n} />;`), /true\)/, n); });

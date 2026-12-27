@@ -17,6 +17,7 @@ import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioRecorderState } from 'expo-audio';
 import { C } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Icon } from '../components/Icon';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { call } from '../lib/api';
@@ -33,7 +34,7 @@ export function AudioStudio() {
   const [tab, setTab] = useState<'record' | 'library'>(feature('sounds') ? 'library' : 'record');
   const { toast, show } = useToast();
   if (!feature('sounds') && !feature('audioPosts')) {
-    return <Screen><Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} /><Card><Text style={{ color: C.inkSoft }}>{$t("app.screens.AudioStudio.audio_studio_is_switched_off_right_now", "Audio Studio is switched off right now.")}</Text></Card></Screen>;
+    return <Screen><Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} /><OffNote text={$t("app.screens.AudioStudio.audio_studio_is_switched_off_right_now", "Audio Studio is switched off right now.")} of={['audioStudio']} /></Screen>;
   }
   return (
     <View style={{ flex: 1 }}>
