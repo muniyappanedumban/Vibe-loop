@@ -91,8 +91,8 @@ export function StoreMore({ id, show, products }: { id: string; show: Show; prod
 type BookRows = { items: { buyer: string; name: string; open: number }[]; raji?: string | null };
 type TryRows = { items: { id: string; products: string[]; day: string; slot: string; state: string }[] };
 export function StoreOwnerMore({ id, show }: { id: string; show: Show }) {
-  const on = { khata: useSwitch('shopKhata'), bottles: useSwitch('shopBottles'), story: useSwitch('shopStory'), live: useSwitch('storeLive'), maker: useSwitch('makerCorner'), tryOn: useSwitch('storeTryHome') };
-  const u = `/shop/stores/${enc(id)}`; const kb = useGet<BookRows>(on.khata, `${u}/khata`), bb = useGet<BookRows>(on.bottles, `${u}/bottles`), tr = useGet<TryRows>(on.tryOn, `${u}/try`);
+  const on = { khata: useSwitch('shopKhata'), bottles: useSwitch('shopBottles'), story: useSwitch('shopStory'), live: useSwitch('storeLive'), maker: useSwitch('makerCorner'), points: useSwitch('shopLoyalty'), tryOn: useSwitch('storeTryHome') };
+  const u = `/shop/stores/${enc(id)}`; const kb = useGet<BookRows>(on.khata, `${u}/khata`), bb = useGet<BookRows>(on.bottles, `${u}/bottles`), tr = useGet<TryRows>(on.tryOn, `${u}/try`), pt = useGet<{ loyalty: boolean; per100: number; days: number }>(on.points, `${u}/loyalty`);
   const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const [note, setNote] = useState(''); const [kind, setKind] = useState<'khata' | 'bottles'>('khata');
   const [story, setStory] = useState(''); const [lt, setLt] = useState(''); const [lat, setLat] = useState(''); const [craft, setCraft] = useState('');
   const { busy, run } = useRun(show);
@@ -112,9 +112,19 @@ export function StoreOwnerMore({ id, show }: { id: string; show: Show }) {
       <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || lt.trim().length < 3 || isNaN(Date.parse(lat.replace(' ', 'T') + ':00+05:30'))} onPress={() => run(() => call('PUT', `${u}/live-hour`, { title: lt.trim(), at: Date.parse(lat.replace(' ', 'T') + ':00+05:30'), minutes: 60 }), $t(K + 'saved', 'Saved'))} /></Card> : null}
     {on.maker ? <Card style={gap}><Head t={$t(K + 'maker', 'Handmade corner')} /><Field label={$t(K + 'craft', 'Your craft, e.g. pottery')} value={craft} maxLength={60} onChangeText={setCraft} />
       <View style={[wrap, gap]}><Btn small title={$t(K + 'maker_on', 'Show my store there')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/maker`, { on: true, craft }), $t(K + 'saved', 'Saved'))} /><Btn small kind="ghost" title={$t(K + 'maker_off', 'Take it off')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/maker`, { on: false, craft }), $t(K + 'saved', 'Saved'))} /></View></Card> : null}
+    {on.points && pt.v ? <Card style={gap}><Head t={$t(K + 'points', 'Points for your buyers')} /><Text style={T.small}>{$t(K + 'points_how', 'Buyers get {n} points for each ₹100 that was delivered, kept for {d} days. They use them in your store.').replace('{n}', String(pt.v.per100)).replace('{d}', String(pt.v.days))}</Text>
+      <Btn small style={gap} kind={pt.v.loyalty ? 'ghost' : undefined} title={pt.v.loyalty ? $t(K + 'points_off', 'Stop giving points') : $t(K + 'points_on', 'Give points')} disabled={busy} onPress={() => run(async () => { await call('PUT', `${u}/loyalty`, { on: !pt.v!.loyalty }); pt.load(); }, $t(K + 'saved', 'Saved'))} /></Card> : null}
     {on.tryOn && tr.v?.items.length ? <Card style={gap}><Head t={$t(K + 'try_asks', 'Try at home asks')} />{tr.v.items.slice(0, 20).map(x => <Row key={x.id} icon="gift" title={`${x.day}, ${x.slot}`} sub={$t(K + 'n_products', '{n} products').replace('{n}', String(x.products.length))}
       right={x.state === 'asked' ? <View style={wrap}><Chip label={$t(K + 'yes', 'Yes')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: true }); tr.load(); })} /><Chip label={$t(K + 'no', 'No')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: false }); tr.load(); })} /></View> : <Text style={T.small}>{plainState(x.state, $t)}</Text>} />)}</Card> : null}
   </Section>;
+}
+
+// ---------------------------------------------------------------- the Handmade corner on the shop's front page (makerCorner, OFF)
+export function MakersCorner({ navigation }: { navigation: any }) {
+  const on = useSwitch('makerCorner'); const r = useGet<{ items: { id: string; name: string; town: string | null; craft: string }[] }>(on, '/shop/makers'); const [all, setAll] = useState(false);
+  if (!on || !r.v?.items.length) return null; const l = r.v.items;
+  return <Section title={$t(K + 'maker', 'Handmade corner')}><Card>{(all ? l : l.slice(0, 4)).map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.craft, s.town].filter(Boolean).join(', ')} onPress={() => navigation.navigate('ShopStore', { id: s.id })} />)}
+    {l.length > 4 && !all ? <Chip label={$t(K + 'see_all_n', 'See all {n}').replace('{n}', String(l.length))} onPress={() => setAll(true)} /> : null}</Card></Section>;
 }
 
 // ---------------------------------------------------------------- My wishes: sizes, looks, a shared list, the weekly quest

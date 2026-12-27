@@ -62,7 +62,7 @@ SOS = {"page": "sos-lane", "title": "SOS Lane", "message": "If you're in danger 
                  {"label": "Tele-MANAS, someone to talk to, free, day and night", "value": "14416", "type": "phone"}]}
 
 def gate(db: Session, u: M.User | None):
-    if not R.resolve(db, u)["features"].get("speakUp") is True: raise HTTPException(403, "Not enabled")
+    if not R.resolve(db, u)["features"].get("speakUp") is True: raise HTTPException(403, "Speak Up is closed just now, so nobody got this. In danger call 112. To reach us, write to the grievance officer (Help, Legal)")
 
 def new_code(db: Session) -> str:
     while True:
@@ -190,6 +190,19 @@ def own_attachments(db: Session, u: M.User, evidence: list[str]):
             mf = db.get(M.MediaFile, e[7:].split("?")[0].rsplit(".", 1)[0])
             if not mf or mf.owner_id != u.id: raise HTTPException(400, "Attach files you uploaded yourself")
 
+URGENT_NOW = ("An urgent report came in", "Open Speak Up Desk in the admin")      # no names, no code, no words of the report: a phone may lie on a table
+def _urgent_staff(db: Session, t: M.Ticket) -> tuple[list[str], bool]:
+    """An urgent report reaches the team at once, every one of them: the alert clock (report_desk.waiting) only tells after an hour and once a day. Never the one who reports nor the one it is about.
+    Several from one person within ten minutes are one notice. Loud for the first five in an hour. Caller commits."""
+    from .help_now import LOUD_PER_HOUR
+    from .perms import staff_with
+    new = lambda ms, *w: db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.priority == "urgent", M.Ticket.id != t.id, M.Ticket.at > t.at - ms, *w)) or 0      # noqa: E731
+    if new(600_000, M.Ticket.reporter_id == t.reporter_id): return [], False
+    not_them = {t.reporter_id, (target_info(db, t) or {}).get("userId")}
+    ids = [s.id for s in staff_with(db, "moderation.write", "support.write") if s.id not in not_them]
+    for i in ids: db.add(M.Notice(user_id=i, kind="safety", title=URGENT_NOW[0], body=URGENT_NOW[1], route="Notifications"))
+    return ids, new(3_600_000) < LOUD_PER_HOUR
+
 @router.post("/speakup")
 def speak_up(b: SpeakUpIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u)
@@ -230,7 +243,11 @@ def speak_up(b: SpeakUpIn, req: Request, u: M.User = Depends(current_user), db: 
                 if same_report(ex, b, u): return created_json(ex, b)
                 raise HTTPException(409, ID_USED)
             if not left: raise
+    staff, loud = _urgent_staff(db, t) if urgent else ([], False)
     audit(db, u.handle, "speakup.create", f"{t.code} {b.category} {pr} {b.targetType}"); db.commit()
+    if staff:
+        from .help_now import tell_staff
+        tell_staff(staff, *URGENT_NOW, loud)
     return created_json(t, b)
 
 @router.get("/speakup/grievance-officer")
