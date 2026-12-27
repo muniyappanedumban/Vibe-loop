@@ -12,8 +12,15 @@ class R:
 def _set_key(client, admin):
     r = client.put("/admin/integrations", headers=admin, json={"maps": {"provider": "google", "mode": "test", "key": "test-key-123"}})
     assert r.status_code == 200, r.text
-    assert client.put("/admin/connect/plugs/maps", headers=admin, json={"dailyCallQuota": 1000, "reason": "test"}).status_code == 200
-    for k in ("mapGoogle", "mapGoogleSearch"): assert client.put("/admin/vibemap/switch", headers=admin, json={"key": k, "on": True}).status_code == 200
+    assert client.put("/admin/connect/plugs/maps", headers=admin, json={"dailyCallQuota": 1000, "callCostPaise": 100, "monthlySpendCapPaise": 200_000, "reason": "test"}).status_code == 200
+    on = lambda k: client.put("/admin/vibemap/switch", headers=admin, json={"key": k, "on": True})
+    r = on("mapGoogle"); assert r.status_code in (200, 202), r.text
+    if r.status_code == 202:      # a second person says yes to exactly these limits (vibemap.open)
+        from app import makerchecker as MC
+        with SessionLocal() as db:
+            db.merge(M.User(id="usr_plfin", handle="plfin", name="Fin", email="plfin@x.test", role="owner", password_hash="x")); db.commit()
+            MC.decide(db, r.json()["request"]["id"], db.get(M.User, "usr_plfin"), True, "")
+    assert on("mapGoogleSearch").status_code == 200
 
 
 def test_search_without_key_uses_known_places(client, riya):
