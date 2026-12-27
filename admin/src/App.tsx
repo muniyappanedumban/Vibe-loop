@@ -72,7 +72,7 @@ import { Translations } from './pages/Translations';
 import { IncomeDesk } from './pages/IncomeDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceRepeating, FinanceStatements, MoneyPages } from './pages/FinanceHome';
-import { BankCheck, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
+import { BankCheck, CompareState, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
 import type { ReactNode } from 'react';
 import { settlementRows } from './bankRows';
 import { dayOf } from './workMeta';
@@ -111,7 +111,7 @@ import { AdminPages, useHiddenPages } from './pages/AdminPages';
 import { SHOW_IN_MENU } from './wayfinder'; import { FindHelper } from './pages/FindHelper';
 import { AdminTour, startTour } from './pages/AdminTour';
 import { PayoutAmount } from './pages/PayoutTax';
-import type { ApiUser, Overview, MoneyNow, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
+import type { ApiUser, Overview, MoneyNow, Report, ApiPayout, AuditMoreT, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { WorkLine, useUrgentFirst } from './pages/WorkMeta';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 // Admin speed (vl9, 21 Dec): pages used only by the page switch load when opened, not with the panel.
@@ -1112,16 +1112,23 @@ function Flags() {
   }}</Gate>;
 }
 
+/** auditFields: who by role, which record, what it was and became, the second person's request, the request it came from. */
+function AuditMore({ m }: { m: AuditMoreT }) {
+  const s = (v: unknown) => v === null || v === undefined ? 'nothing' : typeof v === 'object' ? JSON.stringify(v) : String(v); const keys = Object.keys({ ...m.before, ...m.after });
+  return <details className="small muted"><summary>{[m.role, m.ref].filter(Boolean).join(', ') || 'More'}{keys.length ? `, ${keys.length} changed` : ''}</summary>
+    {keys.map(k => <div key={k}><span className="mono">{k}</span>: {s(m.before?.[k])} → <b>{s(m.after?.[k])}</b></div>)}
+    {m.approval ? <div>Second person’s request <span className="mono">{m.approval}</span></div> : null}{m.request ? <div className="mono">{m.request}</div> : null}</details>;
+}
 function AuditTable({ rows, exact }: { rows: AuditRow[]; exact?: boolean }) {      // exact: the code of the action under its words, for whoever searches the history
   return <Columns><table><thead><tr><th>#</th><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead><tbody>
-    {rows.map(a => <tr key={a.id}><td className="mono muted">{a.id}</td><td className="muted">{when(a.at)}</td><td>{a.actor}</td><td><span title={a.action} className={a.action.startsWith('kill') ? 'redc' : ''}>{actionWords(a.action)}</span>{exact ? <div className="small muted mono">{a.action}</div> : null}</td><td className="small" title={a.detail}>{detailWords(a.detail)}</td></tr>)}
+    {rows.map(a => <tr key={a.id}><td className="mono muted">{a.id}</td><td className="muted">{when(a.at)}</td><td>{a.actor}</td><td><span title={a.action} className={a.action.startsWith('kill') ? 'redc' : ''}>{actionWords(a.action)}</span>{exact ? <div className="small muted mono">{a.action}</div> : null}</td><td className="small" title={a.detail}>{detailWords(a.detail)}{a.more ? <AuditMore m={a.more} /> : null}</td></tr>)}
     {!rows.length && <tr><td colSpan={5} className="empty">No entries.</td></tr>}
   </tbody></table></Columns>;
 }
 function Audit() {
-  const [q, setQ] = useState('');
-  const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
-  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={setQ} ph="Search action, detail, actor" /><PageActions><button className="btn sm ghost" onClick={() => exportLater('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'loopvib-audit.csv').catch(e => tell(e.message))}>Export CSV</button></PageActions></div>}>
+  const [q, setQ] = useState(''); const [role, setRole] = useState(''); const ask = new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(role ? { role } : {}) }).toString();
+  const r = useApi<AuditRow[]>('/admin/audit' + (ask ? '?' + ask : ''));
+  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={setQ} ph="Search action, detail, actor" />{role || r.data?.some(x => x.more) ? <input aria-label="Role" placeholder="Role, like finance" maxLength={40} value={role} onChange={e => setRole(e.target.value.trim().toLowerCase())} /> : null}<PageActions><button className="btn sm ghost" onClick={() => exportLater('/admin/audit.csv' + (ask ? '?' + ask : ''), 'loopvib-audit.csv').catch(e => tell(e.message))}>Export CSV</button></PageActions></div>}>
     <p className="note">Search of the saved history of admin actions (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <AuditTable rows={r.data} exact />}</Card>;
 }
@@ -3057,7 +3064,7 @@ function FinancePage() {
       <FinanceStatements />
       <BrandFigures />
       <MoneyFiles />
-      <ExpectedPayouts /><BankCheck />
+      <ExpectedPayouts /><CompareState /><BankCheck />
       <Card title="Income by stream · last 6 months (from the books)" extra={<Fresh r={inc} />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
         : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
         : <table><thead><tr><th>Stream</th><th className="r">Income</th></tr></thead><tbody>{inc.data.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{paise(x.total)}</td></tr>)}

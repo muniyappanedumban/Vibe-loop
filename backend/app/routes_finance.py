@@ -30,7 +30,7 @@ def _orders(db: Session, months: list[str]):
     share = case((M.Order.amount > 0, big - (rf * big + M.Order.amount // 2) // M.Order.amount), else_=big)
     place = case(*[(at >= month_range(m)[0], i) for i, m in reversed(list(enumerate(months)))])
     return select(M.Order.kind, M.Order.provider, M.Order.creator_id, M.Order.amount, M.Order.fee, rf.label("back"), share.label("share"), place.label("month")).outerjoin(
-        back, back.c.order_id == M.Order.id).where(M.Order.status.in_(("paid", "refunded")), M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo")).subquery()
+        back, back.c.order_id == M.Order.id).where(M.Order.status.in_(("paid", "refunded")), M.Order.test_mode.is_(False), M.Order.provider != "credits", M.Order.kind != "part", ~M.Order.note.startswith("demo")).subquery()
 
 @router.get("/admin/finance/overview")
 def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=50), a: M.User = Depends(READ), db: Session = Depends(get_db)):
@@ -57,7 +57,7 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
 
     # ---- refunds ----
     by_state = {st: {"count": n, "amount": int(x)} for st, n, x in db.execute(select(R.Refund.status, func.count(), func.sum(R.Refund.amount)).join(M.Order, M.Order.id == R.Refund.order_id)
-                                                                                      .where(M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo")).group_by(R.Refund.status))}      # live money, as everything on this page
+                                                                                      .where(M.Order.test_mode.is_(False), M.Order.provider != "credits", M.Order.kind != "part", ~M.Order.note.startswith("demo")).group_by(R.Refund.status))}      # live money, as everything on this page
     refund_block = {**{st: by_state.get(st, {"count": 0, "amount": 0}) for st in ("requested", "processing", "processed", "failed")}, "rate": round(refunded / gross, 4) if gross else 0.0}
 
     # ---- settlements (from reconciliation runs) ----

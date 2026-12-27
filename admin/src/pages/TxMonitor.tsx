@@ -1,7 +1,7 @@
 /* ADMIN-3 Transaction monitor: search payment orders and see per-provider health (paid rate, stuck orders, webhooks).
    GET /admin/money/orders, /admin/money/health (finance.read); staging shows sandbox/test orders.
    An order that isn't settled can be checked with the payment provider again, or closed when there is no payment (finance; audited). */
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { exportLater } from './ExportTray';
@@ -14,7 +14,7 @@ import { RiskFlags } from './RiskFlags';
 import { SavedFilterBar } from './SavedFilterBar';
 import { PageActions } from '../PageHead';
 
-type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null };
+type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null; standingName?: string; payUrl?: string };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
 type Line = { key: string | null; name?: string; orders: number; paid: number; paidRate: number; value: number };
 type By = Record<'gateway' | 'way' | 'kind' | 'plan' | 'day', Line[]>;
@@ -36,6 +36,7 @@ function OrderActions({ o, done }: { o: Order; done: () => void }) {
   if (!OPEN.includes(o.status)) return null;
   return <><div className="row"><button className="btn sm ghost" disabled={busy} onClick={() => go('recheck')}>Check again</button>
     {['creating', 'unknown'].includes(o.status) && !closing ? <button className="btn sm ghost" onClick={() => { setNote(''); setClosing('close'); }}>No payment</button> : null}
+    {o.payUrl && !closing ? <button className="btn sm ghost" onClick={() => void navigator.clipboard.writeText(o.payUrl!).then(() => setMsg('Copied. Send it only to the person who has to pay. It is the same payment, so nobody can pay it twice.'), () => setMsg('It could not be copied.'))}>Copy the payment link</button> : null}
     {o.status === 'created' && !closing ? <button className="btn sm ghost" onClick={() => { setNote(''); setClosing('void'); }}>Cancel this payment</button> : null}</div>
     {closing === 'void' ? <div className="row"><input aria-label="Why it is cancelled" placeholder="Why it is cancelled (kept in the history)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
       <button className="btn sm danger" disabled={busy || note.trim().length < 3} onClick={() => go('void', { why: note.trim() })}>Cancel the payment</button><button className="btn sm ghost" onClick={() => setClosing('')}>Keep it</button>
@@ -59,8 +60,9 @@ export function TxMonitor() {
   const { Card, Pill } = KIT;
   const [status, setStatus] = useState(''); const [provider, setProvider] = useState(''); const [q, setQ] = useState(''); const [hours, setHours] = useState(24); const [err, setErr] = useState('');
   const [kind, setKind] = useState(''); const [way, setWay] = useState(''); const [plan, setPlan] = useState(''); const [real, setReal] = useState(''); const [p, setP] = usePeriod({ from: `${todayIST().slice(0, 7)}-01`, to: todayIST() });
-  const qs = new URLSearchParams({ ...(status && { status }), ...(provider && { provider }), ...(kind && { kind }), ...(way && { way }), ...(plan && { plan }), ...(real && { testMode: real }), ...(q.trim() ? { q: q.trim() } : { from: String(Date.parse(`${p.from}T00:00:00+05:30`)), to: String(Date.parse(`${p.to}T00:00:00+05:30`) + 86_400_000) }) }).toString();
-  const list = useApi<{ total: number; orders: Order[] }>(`/admin/money/orders?${qs}`);
+  const names = useRef<Record<string, string> | undefined>(undefined); const qs = new URLSearchParams({ ...(status && (status.startsWith('=') ? { standing: status.slice(1) } : { status })), ...(provider && { provider }), ...(kind && { kind }), ...(way && { way }), ...(plan && { plan }), ...(real && { testMode: real }), ...(q.trim() ? { q: q.trim() } : { from: String(Date.parse(`${p.from}T00:00:00+05:30`)), to: String(Date.parse(`${p.to}T00:00:00+05:30`) + 86_400_000) }) }).toString();
+  const list = useApi<{ total: number; orders: Order[]; standings?: Record<string, string> }>(`/admin/money/orders?${qs}`);
+  if (list.data?.standings) names.current = list.data.standings; const stands = names.current;      // payStatuses: the words of the server, kept while a filter loads
   const by = useApi<By>(`/admin/money/orders-by?${qs}`);
   const health = useApi<Health>(`/admin/money/health?hours=${hours}`);
   const keys = (k: keyof By, now: string): Line[] => { const r = (by.data?.[k] ?? []).filter(x => x.key); return now && !r.some(x => x.key === now) ? [{ key: now, orders: 0, paid: 0, paidRate: 0, value: 0 }, ...r] : r; };      // what is picked stays in its list
@@ -80,7 +82,7 @@ export function TxMonitor() {
         <LiveChecks />
         <div className="row">
           <input placeholder="Order id, provider ref or user id" value={q} onChange={e => setQ(e.target.value)} />
-          <select value={status} onChange={e => setStatus(e.target.value)}>{['', 'creating', 'created', 'unknown', 'paid', 'refunded', 'failed', 'expired', 'cancelled', 'voided', 'chargeback'].map(s => <option key={s} value={s}>{s || 'any status'}</option>)}</select>
+          <select value={status} onChange={e => setStatus(e.target.value)}>{['', 'creating', 'created', 'unknown', 'paid', 'refunded', 'failed', 'expired', 'cancelled', 'voided', 'chargeback'].filter(s => !s || !stands).map(s => <option key={s} value={s}>{s || 'any status'}</option>)}{stands ? Object.entries(stands).map(([k, n]) => <option key={k} value={`=${k}`}>{n}</option>) : null}</select>
           <select value={provider} onChange={e => setProvider(e.target.value)}>{['', 'razorpay', 'cashfree', 'phonepe', 'paytm', 'payu', 'upi_direct'].map(s => <option key={s} value={s}>{s ? WAY_NAME[s] : 'any provider'}</option>)}</select>
           <select aria-label="what was bought" value={kind} onChange={e => { setKind(e.target.value); if (e.target.value !== 'subscription') setPlan(''); }}><option value="">anything bought</option>{keys('kind', kind).map(x => <option key={x.key} value={x.key!}>{x.name ?? x.key}</option>)}</select>
           <select aria-label="way to pay" value={way} onChange={e => setWay(e.target.value)}><option value="">any way to pay</option>{keys('way', way).map(x => <option key={x.key} value={x.key!}>{x.key}</option>)}</select>
@@ -97,7 +99,7 @@ export function TxMonitor() {
             <tbody>{list.data.orders.map(o => <Fragment key={o.id}>
               <tr><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>
                 <td>{WAY_NAME[o.provider] ?? o.provider}{o.sandbox ? <Pill tone="amber">sandbox</Pill> : o.testMode ? <Pill tone="amber">test</Pill> : null}</td>
-                <td><Pill tone={o.status === 'paid' ? 'green' : ['created', 'creating'].includes(o.status) ? 'amber' : 'red'}>{o.status}</Pill>{o.way || o.failReason ? <div className="muted small">{[o.way, o.failReason].filter(Boolean).join(': ')}</div> : null}</td><td className="small">{when(o.at)}</td><td><button className="btn sm ghost" aria-expanded={open === o.id} onClick={() => setOpen(open === o.id ? '' : o.id)}>{open === o.id ? 'Close' : 'What happened'}</button><OrderActions o={o} done={list.reload} /></td></tr>
+                <td><Pill tone={o.status === 'paid' ? 'green' : ['created', 'creating'].includes(o.status) ? 'amber' : 'red'}>{o.standingName ?? o.status}</Pill>{o.way || o.failReason ? <div className="muted small">{[o.way, o.failReason].filter(Boolean).join(': ')}</div> : null}</td><td className="small">{when(o.at)}</td><td><button className="btn sm ghost" aria-expanded={open === o.id} onClick={() => setOpen(open === o.id ? '' : o.id)}>{open === o.id ? 'Close' : 'What happened'}</button><OrderActions o={o} done={list.reload} /></td></tr>
               {open === o.id ? <tr><td colSpan={7}><Story o={o} /></td></tr> : null}</Fragment>)}</tbody></table>)}
       </Card>
     </div>

@@ -119,12 +119,15 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
     if d["status"] == "unmatched": raise HTTPException(409, "Link the dispute to an order first")
     if outcome == "lost" and not d["amount"]: raise HTTPException(409, "The gateway gave no amount: enter what the bank took")
     from .pay_orders import locked
-    o = locked(db, d["orderId"]); r = _locked(db, d["id"])
+    o = locked(db, d["orderId"]); whole = locked(db, o.ref_id) if o and o.kind == "part" else None; r = _locked(db, d["id"])
     if r and r.value["status"] in ("won", "lost"): return dict(r.value)   # another caller closed it while this one waited for the order
     if outcome == "lost" and o and o.status not in SOLD: raise HTTPException(409, f"This order is {o.status} here, so there is nothing to take back. Recheck the payment first")
     if outcome == "lost" and o:
         from . import ledger
         from .pay_orders import alert
+        if whole and whole.status in SOLD:      # a part (pay_parts.py): taken off what is held, then off the order it paid, like any lost dispute
+            ledger.record_refund(db, o, f"cbp_{d['id']}"[:60], min(d["amount"], o.amount)); o.status = "chargeback"; o = whole
+        elif o.kind == "part": alert(db, o, f"dispute {d['id']} was lost on a part of {o.ref_id}, which isn't complete: end that order")
         back = -(db.scalar(select(func.coalesce(func.sum(ledger.LedgerEntry.gross), 0)).where(ledger.LedgerEntry.order_id == o.id, ledger.LedgerEntry.account == "platform", ledger.LedgerEntry.kind == "refund")) or 0)
         if back and back + d["amount"] > o.amount: alert(db, o, f"dispute {d['id']} was lost for {d['amount']} paise after {back} had gone back; together more than the order ({o.amount}). Taken back from the sale: {max(0, o.amount - back)}; the rest is not in the books")
         elif o.status == "refunded": alert(db, o, f"dispute {d['id']} was lost on an order that was already refunded")

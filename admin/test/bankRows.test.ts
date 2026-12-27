@@ -10,3 +10,9 @@ test('a settlement file: what can not be read for sure is named, not dropped', (
   assert.deepEqual(left.map(x => x.line), [3, 9, 10, 11]);      // ord_2 could be 1 rupee and another column
   assert.deepEqual(settlementRows('ord_1, 1,499\n1,2,3').rows, [{ orderId: '1', amount: 200 }]);
 });
+
+test('with money out: a minus, brackets or Dr make a line negative, without it they are left out as before', () => {
+  const raw = '27/12/2026,NEFT UTR12345,-500.00\n27/12/2026,IMPS UTR99,(1200)\n27/12/2026,UPI UTR77,300.00,Dr\n27/12/2026,setl_1,100.00,Cr';
+  assert.deepEqual(bankRows(raw, true).rows.map(r => r.amount), [-50000, -120000, -30000, 10000]);
+  assert.deepEqual(bankRows(raw).rows.map(r => r.amount).filter(n => n < 0), []);
+});

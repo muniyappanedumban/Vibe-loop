@@ -157,11 +157,15 @@ def consume_approval(db: Session, user: M.User, signed: str, action: str, payloa
     return tok
 
 WHY: ContextVar[str] = ContextVar("vl_admin_why", default="")      # why a member of staff makes the change being answered (header X-Reason, set in middleware.py)
+SOURCE: ContextVar[str] = ContextVar("vl_admin_source", default="")      # "PUT /admin/… 3f2a…" of the staff request being answered (middleware.py)
+APPROVAL: ContextVar[str] = ContextVar("vl_admin_approval", default="")      # the approval request being carried out (makerchecker.py)
 def why_of(raw: str) -> str:
     """X-Reason arrives percent-encoded (a header holds no Hindi or Tamil): one plain line of at most 300 characters."""
     return " ".join("".join(c if c.isprintable() else " " for c in unquote(raw)).split())[:300]
-def audit(db: Session, actor: str, action: str, detail: str = ""):
-    """The typed reason stands at the end of the line. A line that is only an id stays exact, because it is looked up by that id: there the reason is a line of its own."""
-    why = WHY.get(); why = "" if why and why in detail else why
-    db.add(M.Audit(actor=actor, action=action, detail=f"{detail} · Why: {why}" if why and " " in detail else detail))
-    if why and " " not in detail: db.add(M.Audit(actor=actor, action="admin.reason", detail=f"{action} {detail}: {why}".replace(" :", ":")))
+def audit(db: Session, actor: str, action: str, detail: str = "", ref: str = "", before=None, after=None):
+    """The typed reason stands at the end of the line. A line that is only an id stays exact, because it is looked up by that id: there the reason is a line of its own.
+    ref, before, after: only where audit_fields.py can't see them by itself."""
+    from . import audit_fields as AF
+    more = AF.of(db, actor, detail, ref, before, after); why = WHY.get(); why = "" if why and why in detail else why
+    db.add(M.Audit(actor=actor, action=action, detail=f"{detail} · Why: {why}" if why and " " in detail else detail, more=more))
+    if why and " " not in detail: db.add(M.Audit(actor=actor, action="admin.reason", detail=f"{action} {detail}: {why}".replace(" :", ":"), more=more))

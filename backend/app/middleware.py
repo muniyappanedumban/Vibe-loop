@@ -4,7 +4,7 @@ from sqlalchemy import select
 from .db import SessionLocal
 from . import models as M
 from .route_path import route_path
-from .security import WHY, why_of
+from .security import SOURCE, WHY, why_of
 
 MAX_BODY = 1_000_000  # 1 MB
 DESIGN_BODY = 8_100_000  # POST /maker/design/pdf: the picture as base64
@@ -228,13 +228,14 @@ class RequestContextMiddleware:
             viewer = await anyio.to_thread.run_sync(touch_presence, authz)
         tp = PATH.set(route_path(scope)); tv, tm, tw, tl = VIEWER.set(viewer), MODULE.set(module_for(route_path(scope))), METHOD.set(scope.get("method") or "GET"), UNLOCK.set(headers.get(b"x-private-unlock", b"").decode("latin-1"))
         ty = WHY.set(why_of(headers.get(b"x-reason", b"").decode("latin-1")) if route_path(scope).startswith("/admin/") and scope.get("method") != "GET" else "")      # UX 45: why staff make this change
+        ts = SOURCE.set(f"{scope['method']} {route_path(scope)[:140]} {rid}" if route_path(scope).startswith("/admin/") and scope.get("method") not in ("GET", "HEAD", "OPTIONS") else "")
         async def send_wrapped(msg):
             if msg["type"] == "http.response.start":
                 status["code"] = msg["status"]; msg["headers"] = list(msg.get("headers", [])) + [(b"x-request-id", rid.encode())]
             await send(msg)
         try: await self.app(scope, receive, send_wrapped)
         finally:
-            VIEWER.reset(tv); MODULE.reset(tm); METHOD.reset(tw); PATH.reset(tp); UNLOCK.reset(tl); WHY.reset(ty); _rc_end(rc)
+            VIEWER.reset(tv); MODULE.reset(tm); METHOD.reset(tw); PATH.reset(tp); UNLOCK.reset(tl); WHY.reset(ty); SOURCE.reset(ts); _rc_end(rc)
             try:  # EM-22-017: per-route usage for Vibe Pulse (route template, never ids or query strings)
                 from .pulse import record_api
                 r = scope.get("route"); record_api(scope.get("method", ""), getattr(r, "path", None) or "(unmatched)", status["code"], (time.perf_counter() - t0) * 1000)

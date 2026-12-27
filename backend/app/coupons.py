@@ -7,6 +7,7 @@
   DELETE /admin/money/coupons/{code}?reason=     ends it at once, one person
 
 A code never changes: end it and make another. The order's note names the code, so each use is in the books. One use per person."""
+import datetime as dt
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -18,10 +19,10 @@ from .db import get_db
 from .perms import perm
 from .security import audit, current_user
 
-BASE["features"].setdefault("coupons", False)
+BASE["features"].setdefault("coupons", False); BASE["features"].setdefault("couponWhy", False)      # couponWhy: a code that is real says why it doesn't work here
 router = APIRouter(tags=["coupons"])
 NS = "coupon"; OVER = ("failed", "expired", "cancelled", "voided"); CODE = re.compile(r"[A-Z0-9]{4,20}"); NO = "This code can't be used here"
-DAY = 86_400_000; JOIN = ("join", "second"); SOLD = ("subscription", "rji", "join_fee", "join_second")      # JOIN: the joining fee, chosen like a plan (join_fee.py)
+DAY = 86_400_000; IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); JOIN = ("join", "second"); SOLD = ("subscription", "rji", "join_fee", "join_second")      # JOIN: the joining fee, chosen like a plan (join_fee.py)
 
 
 def note(code: str) -> str: return f"coupon:{code}"
@@ -36,12 +37,22 @@ def spent(db: Session, v: dict) -> dict:
     still = [i for i in v["open"] if st.get(i) in ("created", "creating", "unknown")]
     return {**v, "open": still, "paid": v["paid"] + sum(1 for i in v["open"] if i in st and i not in still and st[i] not in OVER)}
 
+def _why(db: Session, u: M.User, v: dict, plan_id: str, now: int) -> str:
+    """Why a real code doesn't work here. Never for a code meant for other people: they hear what everybody hears about a code that doesn't exist."""
+    from .realtime import feature
+    if feature(db, u, "couponWhy") is not True or (v.get("people") and u.handle.lower() not in v["people"]): return NO
+    if v.get("pausedAt") or v["endedAt"] or now >= v["endAt"]: return "This code has ended" if not v.get("pausedAt") or v["endedAt"] or now >= v["endAt"] else "This code is paused right now"
+    if now < v["startAt"]: return f"This code works from {dt.datetime.fromtimestamp(v['startAt'] / 1000, IST):%-d %B %Y}"
+    names = [p.name for p in db.scalars(select(M.Plan).where(M.Plan.id.in_(v["plans"]), M.Plan.active.is_(True)).order_by(M.Plan.name).limit(3))]
+    return f"This code is for another plan: {', '.join(names)}" if names else "This code is for another plan"
+
+
 def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bool = False) -> tuple[int, M.KV]:
     """The amount with this code, or 409. hold: the code's row stays locked until the order is saved, so the last place is sold once."""
     code = code.strip().upper(); r = None
     if CODE.fullmatch(code): r = db.get(M.KV, (NS, code), with_for_update=True if hold else None, populate_existing=True)
     now = M.now_ms(); v = r.value if r else None
-    if not v or v["endedAt"] or v.get("pausedAt") or not v["startAt"] <= now < v["endAt"] or (v["plans"] and plan_id not in v["plans"]): raise HTTPException(409, NO)
+    if not v or v["endedAt"] or v.get("pausedAt") or not v["startAt"] <= now < v["endAt"] or (v["plans"] and plan_id not in v["plans"]): raise HTTPException(409, _why(db, u, v, plan_id, now) if v else NO)
     if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(SOLD), M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
     if v.get("people") and u.handle.lower() not in v["people"]: raise HTTPException(409, NO)      # the same words as for a code that doesn't exist
     if amount < v.get("minPrice", 0): raise HTTPException(409, f"This code is for plans from ₹{v['minPrice'] / 100:g}")
@@ -74,7 +85,7 @@ def ask(b: AskIn, req: Request, u: M.User = Depends(current_user), db: Session =
     if not pr: raise HTTPException(404, "Plan not found")
     pr = area_price(db, u, p.id, pr); o = begun(db, u, b.code, p.id)      # left the payment page and came back: their own code still counts
     now = o.amount if o else price(db, u, b.code, p.id, pr["amount"])[0]
-    return {"amount": now, "was": pr["amount"], "currency": pr["currency"], "note": "For the first period. After that the plan costs its own price."}
+    return {"amount": now, "was": pr["amount"], "currency": pr["currency"], "note": "For the first period. After that the plan costs its own price.", **({"about": t} if (t := ((r.value if (r := db.get(M.KV, (NS, b.code.strip().upper()))) else None) or {}).get("text")) else {})}
 
 
 # ---------- staff ----------
@@ -84,6 +95,7 @@ class CouponIn(BaseModel):
     startAt: int = Field(ge=0); endAt: int = Field(ge=0); reason: str = Field(min_length=5, max_length=300)
     maxOff: int = Field(default=0, ge=0, le=10_000_000); minPrice: int = Field(default=0, ge=0, le=10_000_000); firstOnly: bool = False      # paise; 0 = no rule
     people: list[str] = Field(default_factory=list, max_length=200)      # usernames; none = everybody
+    text: str = Field(default="", max_length=120)      # what the code is for, in words; people see it when the code works
     @field_validator("people")
     @classmethod
     def _p(cls, v): return sorted({x.strip().lstrip("@").lower() for x in v if x.strip()})
@@ -138,7 +150,7 @@ _register()
 # POST /admin/money/ad-coupons                      a new code: a second person always approves it (makerchecker coupons.ad_add)
 # DELETE /admin/money/ad-coupons/{code}?reason=     ends it at once
 # The credit is ad spend only: a wallet entry kind "promo" (routes_advertisers.wallet_add, no second ledger) booked as marketing expense
-# (journal adjustments_expense → advertiser_wallet). Nothing pays it out: a refund goes back only against a paid top-up order and never
+# (journal offer_funding → advertiser_wallet). Nothing pays it out: a refund goes back only against a paid top-up order and never
 # above it (routes_advertisers refund rules), so promo credit can't turn into money. Caps: amount per use, uses in total, and the
 # budget (amount × uses) is fixed when the code is approved; an expiry; one use per business (the wallet entry's idem is unique).
 BASE["features"].setdefault("adCoupons", False)
@@ -211,7 +223,7 @@ def redeem(b: PromoIn, req: Request, u: M.User = Depends(current_user), db: Sess
     e = wallet_add(db, adv.id, "promo", v["amount"], idem=f"promo:{code}:{adv.id}", note=f"promo code {code} (ad spend only)")
     if e is None: raise HTTPException(409, NO)
     from . import journal
-    journal.post(db, "ad_promo", [("adjustments_expense", None, v["amount"]), ("advertiser_wallet", adv.id, -v["amount"])], idem=f"adpromo:{code}:{adv.id}", ref=code, memo=f"promo ad credit {code}")
+    journal.post(db, "ad_promo", [("offer_funding", None, v["amount"]), ("advertiser_wallet", adv.id, -v["amount"])], idem=f"adpromo:{code}:{adv.id}", ref=code, memo=f"promo ad credit {code}")
     r.value = {**v, "used": v["used"] + 1, "given": v["given"] + v["amount"]}
     audit(db, u.handle, "coupon.ad_redeem", f"{code} {adv.id} +{v['amount']}"); db.commit()
     return {"credited": v["amount"], "wallet": wallet(db, adv.id), "note": "Promo credit pays for ads only. It can't be refunded or paid out."}

@@ -138,15 +138,17 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer.
     same(order): is an open order really for this, when the kind, thing, amount and note don't say it all (the colour of an item)."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
-    from . import money_pauses; money_pauses.check_order(db, kind, note)
+    from . import pay_parts; of_ = pay_parts.under(db, kind, ref_id)      # a part of a payment follows the switches, stops and ways of what it pays for
+    from . import money_pauses; money_pauses.check_order(db, of_, note)
     money_pauses.check_currency(db, currency)  # India only: every new order is INR, integer paise (owner row 557)
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
-    from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
-    from . import money_next; money_next.check_pause_day(db, u, kind); money_next.check_self(db, u, amount)   # vl5 next phase: pause days, own freeze/limit (all OFF)
+    from . import billing_rules; billing_rules.check(db, of_)        # R30: an item type the admin sent to store billing never goes direct
+    from . import money_next; money_next.check_pause_day(db, u, of_); money_next.check_self(db, u, amount)   # vl5 next phase: pause days, own freeze/limit (all OFF)
+    if pay_parts.wanted.get() and kind != pay_parts.KIND: return pay_parts.start(db, u, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider, description=description, note=note, on_created=on_created)
     from . import pay_direct      # owner 21 Dec: the admin may send this kind to the company's own UPI ID (payDirectUpi, OFF): no gateway then
-    if pay_direct.mode(db, u, kind) == "direct":
+    if pay_direct.mode(db, u, of_) == "direct":
         gate(db, u, "money")      # the main money switch holds for our own UPI ID as for a gateway
-        money_pauses.check_shown(db, u, kind); return pay_direct.start(db, u, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, note=note, on_created=on_created)
+        money_pauses.check_shown(db, u, of_); return pay_direct.start(db, u, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, note=note, on_created=on_created)
     from .providers.adapters import ADAPTERS
     if provider and provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")   # a name no gateway has is refused, never swapped (test_pay_order_safety)
     # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
@@ -164,7 +166,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     # asking a gateway what became of an earlier order, and payouts (their own stops: payouts_stopped, the owner's live switch, NO_PAYMENTS).
     if cfg: gate(db, u, "money")
     if cfg and (w := lacks(u, provider)): raise HTTPException(409, w)
-    methods = pay_methods.check_order(db, amount, kind)  # ADMIN-4
+    methods = pay_methods.check_order(db, amount, of_)  # ADMIN-4
     if not cfg and not sandbox.enabled():
         if any(get_config(db, p) for p in ADAPTERS): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
         raise HTTPException(409, NOT_CONFIGURED)
@@ -178,7 +180,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
             M.Order.status == "created", M.Order.pay_url.is_not(None), M.Order.provider == provider, M.Order.at > M.now_ms() - link_ttl_ms(db, kind) + 120_000).order_by(M.Order.at.desc()).limit(1))) and (same is None or same(o)):
         PO.remember(db, u, o, *what); db.commit()      # a second phone, or the app opened again: the page that is open already, never two that can both be paid
         return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "amount": o.amount, "currency": o.currency, "testMode": o.test_mode, "sandbox": (o.provider_ref or "").startswith("sbx_"), "reused": True, "message": "Continue the payment you already started."}
-    money_pauses.check_shown(db, u, kind)      # Z2: nothing new of a kind that isn't switched on for this person; what is under way was answered above
+    money_pauses.check_shown(db, u, of_)      # Z2: nothing new of a kind that isn't switched on for this person; what is under way was answered above
     from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
                 test_mode=not cfg or __import__("app.pay_live", fromlist=["mode"]).mode(provider, cfg) == "test", note=note[:200], status="creating" if cfg else "created")
@@ -281,7 +283,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
         from .routes_subs import on_renewal_paid, period_ms
         from .plan_now import on_paid as _changed
         if not _changed(db, o) and not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
-            db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id))
+            s_ = M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id); db.add(s_); db.flush()
+            from .plan_terms import keep; keep(db, s_)
     if o.kind == "product" and not __import__("app.product_variants", fromlist=["take_stock"]).take_stock(db, o.user_id, o.id, lambda: alert(db, o, "paid, but this colour was sold out by then: decide about a refund. Nothing is refunded by itself")) and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None:   # R72: a colour with its own stock
         if p.stock <= 0: alert(db, o, "paid, but the item was sold out by then: decide about a refund. Nothing is refunded by itself")
         p.stock = max(0, p.stock - 1)
@@ -291,6 +294,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     if o.kind in ("shop_wallet", "shop_order", "shop_fee", "shop_banner", "lift_fee"):
         from .shop_pay import on_paid as _shop_paid
         if _shop_paid(db, o): o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} {o.kind}"); return o      # held, not earned
+    if o.kind == "part":
+        from .pay_parts import on_paid as _part_paid; o.fee = 0; _part_paid(db, o); audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} part of {o.ref_id}"); return o      # held until the last part is there
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
     sp = ledger.record_paid_order(db, o)
     if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]
@@ -334,7 +339,8 @@ def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business
     from .business_plans import listed
     from .routes_subs import current_sub
     mine = s.plan_id if (s := current_sub(db, u.id)) else None
-    return [x for x in out if (not module or x["module"] in (module, "both")) and listed(db, u, type, x, mine)]
+    from .plan_terms import for_people
+    return [x for x in for_people(db, out) if (not module or x["module"] in (module, "both")) and listed(db, u, type, x, mine)]
 
 @router.get("/money/fee-quote")
 def quote(kind: Literal["tip", "product", "membership", "gift", "coaching"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),
@@ -350,7 +356,8 @@ class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Lite
 def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions")
     p = db.get(M.Plan, b.planId)
-    if not p or not p.active: raise HTTPException(404, "Plan not found")
+    from .plan_terms import may_buy
+    if not p or not p.active or not may_buy(db, p.id): raise HTTPException(404, "Plan not found")
     from .plan_pause import paused
     if paused(db, u.id): raise HTTPException(409, "Your plan is paused. Start it again in My plan first")
     from .ads_plan import covered
@@ -573,7 +580,7 @@ class PlanIn(BaseModel):
     period: str = Field(default="month", pattern=r"^(month|quarter|year|week|once|[1-9]\d{0,3}d)$")
     prices: dict[str, int] = Field(default_factory=dict); active: bool = True; sort: int = 0
     trialDays: int = Field(default=0, ge=0, le=30)   # 0 = no free trial
-    features: list[str] = Field(default_factory=list, max_length=20)   # what this plan unlocks (vlq #336); nothing by default
+    features: list[str] = Field(default_factory=list, max_length=30)   # what this plan unlocks (vlq #336); nothing by default
 def admin_plan_json(p: M.Plan, db: Session) -> dict:
     from .routes_subs import plan_features
     from .plan_extras import meta
@@ -610,9 +617,10 @@ def plan_price_changes(items: list[PlanIn], live: dict) -> list[str]:
 def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Full replace: plans not in the list are deactivated (kept for order history). Whatever changes what people pay needs a second person."""
     from . import makerchecker as MC
-    from .routes_subs import FEATURE_KEYS
+    from .routes_subs import GIVES
     lock_plans(db)
-    seen = plans_seen(db); cs = seen["countries"]; keep = set()
+    from .plan_terms import shape
+    seen = plans_seen(db); cs = seen["countries"]; keep = set(); items = shape(items, seen["plans"])
     if len({it.id for it in items if it.id}) != sum(1 for it in items if it.id): raise HTTPException(400, "A plan is in the list twice")
     for it in items:
         for c, amt in it.prices.items():
@@ -620,7 +628,7 @@ def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: S
             if amt < 0 or amt > 100_000_000: raise HTTPException(400, f"{it.name}: price for {c} is out of range")
         if any(not x.strip() or len(x) > 100 for x in it.perks): raise HTTPException(400, "Perks are 1–100 characters")
         if it.period.endswith("d") and int(it.period[:-1]) > 1095: raise HTTPException(400, f"{it.name}: custom duration is 1–1095 days")
-        bad = [f for f in it.features if f not in FEATURE_KEYS]
+        bad = [f for f in it.features if f not in GIVES]
         if bad: raise HTTPException(400, f"{it.name}: unknown feature {bad[0]}")
         # A paid period is counted from the plan when the payment arrives: changing it would change what someone already paid or is paying for.
         o = seen["plans"].get(it.id)
@@ -670,7 +678,7 @@ def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     import datetime as dt
     day = ((func.coalesce(M.Order.paid_at, M.Order.at) + 19_800_000) // 86_400_000).label("day")      # India's day; added up by the database: there can be millions of orders
     from .ledger import NOT_OURS
-    live = (M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo"))      # v5: labelled demo orders never count, nor test payments, nor what was paid from credits
+    live = (M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo"), M.Order.kind != "part")      # what was paid in parts counts when it is complete; v5: labelled demo orders never count, nor test payments, nor what was paid from credits
     what = case((M.Order.creator_id.is_not(None) | M.Order.kind.in_(("subscription", "ad_topup")), M.Order.kind), (M.Order.kind.in_(NOT_OURS), "held"), else_="own").label("kind")      # own: what LoopVib sells itself besides its plans
     o = select(what, M.Order.amount, M.Order.fee, day).where(M.Order.status == "paid", *live).subquery()
     by_day: dict[int, dict] = {}; sums: dict[str, int] = {}; fees = count = 0

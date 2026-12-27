@@ -10,6 +10,9 @@ import { PayLimits } from './PayMethods';
 import { EveryKind } from './EveryKind';
 import { PlacePrices } from './PlacePrices';
 import { PayReady } from './PayReady';
+import { PlanLengths, PlanMoves } from './PlanTerms';
+import { RuleChanges } from './RuleChanges';
+import { PayInParts } from './PayParts';
 import { PlayPay } from './PlayPay';
 import { PayConfig, PayProblems, SellerWays, UtrChecks } from './PayWays';
 
@@ -44,7 +47,7 @@ export function Payments({ at = 'start' }: { at?: Tab }) {
   return <div className="pays">
     <div className="tabs" role="tablist" aria-label="Payments">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}{k === 'check' && waiting ? ` (${waiting})` : ''}</button>)}</div>
     {!write ? <p className="note">You can look at this page. Only people with finance rights can change it.</p> : null}
-    {tab === 'start' ? <Start {...s} /> : tab === 'upi' ? <UpiIds {...s} /> : tab === 'ways' ? <Ways {...s} /> : tab === 'plans' ? <Plans {...s} /> : tab === 'all' ? <EveryKind write={write} /> : tab === 'places' ? <PlacePrices write={perms.includes('pricing.write')} /> : <div className="grid"><UtrChecks write={write} /><PayProblems write={write} /></div>}
+    {tab === 'start' ? <Start {...s} /> : tab === 'upi' ? <UpiIds {...s} /> : tab === 'ways' ? <><Ways {...s} /><PayInParts write={write} /></> : tab === 'plans' ? <Plans {...s} /> : tab === 'all' ? <EveryKind write={write} /> : tab === 'places' ? <PlacePrices write={perms.includes('pricing.write')} /> : <div className="grid"><UtrChecks write={write} /><PayProblems write={write} /></div>}
   </div>;
 }
 type P = { upis: Res<Upis>; modes: Res<Modes>; slots: Res<Slots>; ways: Res<Methods>; own: { on: boolean; reload: () => void }; live: Live | null; write: boolean; go: (t: Tab) => void };
@@ -156,11 +159,12 @@ function Ways({ upis, modes, ways, own, live, write, go }: P) {
 }
 
 // ---------------------------------------------------------------- the eight plans
-const LONG: Record<string, string> = { '1d': '1 day', week: '7 days', month: '30 days', '60d': '60 days', '180d': '180 days', year: '365 days' };
+const LONG: Record<string, string> = { '1d': '1 day', week: '7 days', month: '30 days', '60d': '60 days', quarter: '3 months', '180d': '180 days', year: '365 days' };
 function Plans({ slots, write }: P) {
   const { Card } = KIT; const d = slots.data!;
   return <div className="grid"><p className="small muted">Type a price, tick what the plan opens, switch it on. People who bought a plan keep it until it ends, whatever you change here.</p>
     <div className="plans">{d.plans.map(p => <PlanCard key={p.slot} p={p} all={d.features} write={write} saved={slots.reload} />)}</div>
+    <PlanLengths key={JSON.stringify(d.plans.map(p => [p.price, p.active, p.name]))} write={write} /><PlanMoves write={write} /><RuleChanges write={write} />
     {d.others.length ? <Card title="Older plans still on sale"><p className="small muted">{d.others.map(x => x.name).join(', ')}. <a href="#/plans?old=1">Open the older plans</a></p></Card> : null}</div>;
 }
 function PlanCard({ p, all, write, saved }: { p: Slot; all: Slots['features']; write: boolean; saved: () => void }) {
@@ -174,7 +178,7 @@ function PlanCard({ p, all, write, saved }: { p: Slot; all: Slots['features']; w
     <p className="small muted">{p.what}</p>
     <div className="planprice"><span>₹</span><input inputMode="decimal" aria-label={`Price of ${p.name} in rupees`} placeholder="Price" value={f.price} disabled={!write} onChange={e => setF({ ...f, price: e.target.value })} /><span>for</span>
       {p.lengths.length ? <select aria-label={`Length of ${p.name}`} value={f.period} disabled={!write} onChange={e => setF({ ...f, period: e.target.value })}>{p.lengths.map(x => <option key={x} value={x}>{LONG[x]}</option>)}</select> : <b>{LONG[p.period] ?? p.period}</b>}</div>
-    {p.all ? <p className="small"><b>All {all.length} features</b>, and new ones by themselves.</p>
+    {p.all ? <p className="small"><b>All {p.features.length} features</b>, and new ones by themselves.</p>
       : <details><summary className="small"><b>{f.features.length} of {all.length} features</b>: {f.features.length ? all.filter(x => f.features.includes(x.key)).map(x => x.name).join(', ') : 'none yet, open to tick'}</summary>
         <div className="planfeat">{all.map(x => <label key={x.key}><input type="checkbox" disabled={!write} checked={f.features.includes(x.key)} onChange={() => setF({ ...f, features: f.features.includes(x.key) ? f.features.filter(k => k !== x.key) : [...f.features, x.key] })} /> {x.name}</label>)}</div></details>}
     <div className="small plantrial"><span>Free trial days (0 = none)</span><input aria-label={`Free trial days of ${p.name}`} type="number" min={0} max={30} value={f.trialDays} disabled={!write} onChange={e => setF({ ...f, trialDays: Math.max(0, Math.min(30, Math.round(+e.target.value) || 0)) })} /></div>

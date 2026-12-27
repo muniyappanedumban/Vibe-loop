@@ -1177,12 +1177,12 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     may = user_perms(db, a); money = "finance.read" in may      # sums of money only for staff who may see finance
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     mine = seen_by(db, a); O = M.Order
-    sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))).one() if money else (0, 0)
+    sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", O.kind != "part", ~O.note.startswith("demo"))).one() if money else (0, 0)
     t = A.today()
     now = M.now_ms()
     def span(days: int, back: int = 0) -> dict:      # today, the last 7 and the last 30 India days, today counted; test payments left out. back: the same length just before, up to the same time of day
         first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000); when = lambda col: (col >= lo, col < hi)      # noqa: E731
-        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits")).one()
+        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", O.kind != "part")).one()
         return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at), *mine), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
     return {"money": MN.now(db) if money else None, "offered": MN.offered(db, may), "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status.in_(("open", "escalated")), *mine), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
@@ -1322,12 +1322,13 @@ def admin_approval(b: ApprovalIn, a: M.User = Depends(perm("finance.write")), db
     signed, tok = issue_approval(db, a, b.action, b.payload); audit(db, a.handle, "token.issue", f"{b.action} · {tok.jti}"); db.commit()
     return {"token": signed, "id": tok.jti, "expiresAt": tok.expires_at}
 @app.get("/admin/audit")
-def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), before: int | None = None, a: M.User = Depends(perm("audit.read")), db: Session = Depends(get_db)):
+def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), before: int | None = None, ref: str = Query("", max_length=80), role: str = Query("", max_length=40), a: M.User = Depends(perm("audit.read")), db: Session = Depends(get_db)):
     """Newest first, ≤100 per page (larger limits are clamped); page back with before=<smallest id seen>."""
     s = select(M.Audit).order_by(M.Audit.id.desc()).limit(page(limit))
     if before is not None: s = s.where(M.Audit.id < before)
-    if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%")))
-    return [{"id": x.id, "at": x.at, "actor": x.actor, "action": x.action, "detail": x.detail} for x in db.scalars(s)]
+    if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%"), M.Audit.more["ref"].as_string() == q))
+    from . import audit_fields as AF
+    return [{"id": x.id, "at": x.at, "actor": x.actor, "action": x.action, "detail": x.detail, **({"more": m} if (m := AF.shown(x)) else {})} for x in db.scalars(s.where(*AF.where(ref, role)))]
 @app.get("/admin/kv/{ns}")
 def kv_get(ns: str, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     if ns == "integrations": raise HTTPException(400, "Use /admin/integrations")  # never hand out (even encrypted) provider secrets
@@ -1458,13 +1459,14 @@ from . import demo_seed; app.include_router(demo_seed.router)  # staging demo da
 from . import pay_pages as _pay_pages; app.include_router(_pay_pages.router)  # PhonePe, Paytm, PayU: page, return and signed events
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
 from .pay_orders import request_key as _pay_request_key, PayError as _PayError, pay_error_response as _pay_error_response
+from . import pay_parts as _parts; app.include_router(_parts.router); from .pay_parts import wanted as _in_parts      # payParts (OFF)
 app.add_exception_handler(_PayError, _pay_error_response)
 from . import boot_bundle as _bb; _bb.install(app)  # bootstrapBundle (OFF): first-paint reads ride along with /bootstrap
 from . import config_version_header as _cvh; _cvh.install(app)  # platform audit: open apps reload the config after an admin change
 class _SandboxBase:
     def __init__(self, app): self.app = app
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http": r = Request(scope); _sandbox.remember_base(r); _pay_request_key.set(r.headers.get("idempotency-key", ""))
+        if scope["type"] == "http": r = Request(scope); _sandbox.remember_base(r); _pay_request_key.set(r.headers.get("idempotency-key", "")); _in_parts.set(r.headers.get("x-pay-parts") == "1")
         await self.app(scope, receive, send)
 app.add_middleware(_SandboxBase)
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
@@ -1732,6 +1734,8 @@ from . import shop_shipping as _shop_ship; app.include_router(_shop_ship.router)
 from . import shop_proof as _shop_proof; app.include_router(_shop_proof.router)  # owner 16 Dec: packing photos and the buyer's answer (orderProof, OFF)
 from . import shop_print as _shop_print; app.include_router(_shop_print.router)  # owner 16 Dec: printing and Xerox at a store (shop + shopPrint, OFF)
 from . import plan_pause as _plan_pause, buyer_gst as _buyer_gst, debit_notes as _debit_notes; app.include_router(_plan_pause.router); app.include_router(_buyer_gst.router); app.include_router(_debit_notes.router)  # OFF
+from . import audit_fields as _audit_fields, pay_standing as _pay_standing; assert _audit_fields and _pay_standing      # auditFields (OFF): the action log with fields of its own
+from . import money_match as _money_match; app.include_router(_money_match.router)  # payMatch (OFF)
 from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # events, files, month close (PAYMENTS_GAPS_16DEC)
 from . import company_account as _company_account; app.include_router(_company_account.router)  # owner 16 Dec: all income goes to the company's own account
 from . import own_bills as _own_bills; app.include_router(_own_bills.router)  # one list of bills: our apps and the shop (ownBills OFF)
@@ -2058,6 +2062,7 @@ from . import pay_config as _pc; app.include_router(_pc.router)  # vl5: business
 from . import biz_money as _biz_money; app.include_router(_biz_money.router)  # vl5: business morning card, GST month, khata reminder, closing (OFF)
 from . import money_next as _money_next; app.include_router(_money_next.router)  # vl5 next phase: 31 money switches, all OFF
 from . import pay_accounts; app.include_router(pay_accounts.router)  # the company's UPI IDs, one the default (payDirectUpi, OFF)
+from . import plan_terms; app.include_router(plan_terms.router); from . import plan_give; app.include_router(plan_give.router); from . import rule_changes; app.include_router(rule_changes.router)  # lengths, agreed prices, days to pay late
 from . import plan_slots; app.include_router(plan_slots.router)  # the eight plans on the Payments page
 from . import pay_direct as _pay_direct; app.include_router(_pay_direct.router)  # pay way per kind; company UPI ID + UTR check (payDirectUpi, OFF)
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)

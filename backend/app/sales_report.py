@@ -21,7 +21,7 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 def base(kind: str, test: bool, start: int, end: int | None = None):
     """(paid with money, sold in any way, the four sums, a query over them): one meaning of "sold" for every sales report (also sales_split.py)."""
     O = M.Order
-    sold = and_(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= start, *((O.paid_at < end,) if end else ()), O.currency == "INR", ~O.note.startswith("demo"), *((O.kind == kind,) if kind else ()), *(() if test else (O.test_mode.is_(False),))); w = and_(sold, O.provider != "credits")      # sold with service credits: a service sold, but no money, that came with the pack
+    sold = and_(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= start, *((O.paid_at < end,) if end else ()), O.currency == "INR", ~O.note.startswith("demo"), *((O.kind == kind,) if kind else ()), *(() if test else (O.test_mode.is_(False),))); w = and_(sold, O.provider != "credits", O.kind != "part")      # sold with service credits: a service sold, but no money, that came with the pack
     back = select(R.Refund.order_id.label("i"), func.sum(R.Refund.amount).label("n")).where(R.Refund.status == "processed", R.Refund.order_id.in_(select(O.id).where(w))).group_by(R.Refund.order_id).subquery()
     kept = select(L.LedgerEntry.order_id.label("i"), func.sum(L.LedgerEntry.net).label("n")).where(L.LedgerEntry.account == "platform", L.LedgerEntry.order_id.in_(select(O.id).where(w))).group_by(L.LedgerEntry.order_id).subquery()
     sums = (func.count(O.id), func.sum(O.amount), func.coalesce(func.sum(back.c.n), 0), func.coalesce(func.sum(kept.c.n), 0))
@@ -78,7 +78,7 @@ def collected(months: int = Query(3, ge=1, le=36), includeTest: bool = False, a:
     from . import gst, money_pauses as MP, price_book as PB, tax_rules as T
     from .journal import JournalEntry as E, JournalLine as JL
     d = sales(months=months, includeTest=includeTest, kind="", format="json", a=a, db=db); got = {x["kind"]: x for x in d["byKind"]}; since = d["from"]; O = M.Order; S = gst.TaxSnapshot
-    real = () if includeTest else (O.test_mode.is_(False),); w = (O.paid_at >= since, O.currency == "INR", O.provider != "credits", ~O.note.startswith("demo"), *real)
+    real = () if includeTest else (O.test_mode.is_(False),); w = (O.paid_at >= since, O.currency == "INR", O.provider != "credits", O.kind != "part", ~O.note.startswith("demo"), *real)
     tax = func.coalesce(func.sum(S.cgst + S.sgst + S.igst), 0)
     taxes = dict(db.execute(select(O.kind, tax).join(S, S.ref == "sale:" + O.id).where(*w).group_by(O.kind)).all())
     for k, n in db.execute(select(O.kind, tax).join(R.Refund, R.Refund.order_id == O.id).join(S, S.ref == "refund:" + R.Refund.id).where(*w).group_by(O.kind)): taxes[k] = taxes.get(k, 0) + n      # credit notes are negative

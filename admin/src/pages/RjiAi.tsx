@@ -35,7 +35,7 @@ import { codeWord } from '../plainWords';
 
 type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; parts?: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
 type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: string; risk: string; lockedFree: boolean }>; values: Record<string, Record<string, string | number>> };
-type Plans = Record<string, { name: string; month: number; year: number; trialDays: number; on: boolean; custom: boolean; blurb: string }>;
+type Plans = Record<string, { name: string; month: number; quarter: number; year: number; trialDays: number; on: boolean; custom: boolean; blurb: string }>;
 type Person = { user: { id: string; handle: string }; tier: string; admin: { tier?: string; until?: number; limits?: Record<string, number>; off?: string[]; suspended?: boolean; note?: string }; usageToday: Record<string, number> };
 type Models = { others?: Other[]; paidOpen?: boolean; servers?: string[]; disabledModels?: string[]; serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelSha256: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
 type VoiceCfg = { wakeModel?: { version: string; files: unknown[] }; wakeFetch?: { quiet: boolean; cellular: boolean; userButton: boolean }; maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
@@ -160,14 +160,15 @@ export function RjiAi() {
     {tab === 'Plans' && !fin && <Card title="Plans and prices"><p className="muted">Needs the finance permission. Ask a finance staff member to change plans, prices or trials.</p></Card>}
     {tab === 'Plans' && plans && <Card title="Plans and prices (minor units are shown as rupees)">
       <p className="muted">Nothing renews by itself (India pricing rule): the person pays each period. Payments stay sandbox-only until the owner approves live spend.</p>
-      <table className="tbl"><thead><tr><th>Tier</th><th>Name</th><th>Monthly</th><th>Yearly</th><th>Trial days</th><th>On</th></tr></thead><tbody>
+      <table className="tbl"><thead><tr><th>Tier</th><th>Name</th><th>Monthly</th><th>3 months</th><th>Yearly</th><th>Trial days</th><th>On</th></tr></thead><tbody>
         {Object.entries(plans).map(([t, p]) => <tr key={t}><td>{t}</td><td><input aria-label={`${t} name`} defaultValue={p.name} disabled={busy} onBlur={e => e.target.value !== p.name && savePlan(t, { name: e.target.value })} /></td>
           <td>{<input className="narrow" aria-label={`${t} monthly price`} defaultValue={p.month / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.month && savePlan(t, { month: Math.round(Number(e.target.value) * 100) })} />}</td>
+          <td>{<input className="narrow" aria-label={`${t} price for 3 months`} placeholder="Not sold" defaultValue={p.quarter ? p.quarter / 100 : ''} disabled={busy} onBlur={e => { const n = Math.round(Number(e.target.value) * 100); if (Number.isFinite(n) && n >= 0 && n !== p.quarter) void savePlan(t, { quarter: n }); }} />}</td>
           <td>{<input className="narrow" aria-label={`${t} yearly price`} defaultValue={p.year / 100} disabled={busy} onBlur={e => Number(e.target.value) * 100 !== p.year && savePlan(t, { year: Math.round(Number(e.target.value) * 100) })} />}</td>
           <td><input className="narrow" aria-label={`${t} trial days`} defaultValue={p.trialDays} disabled={busy || t === 'free'} onBlur={e => Number(e.target.value) !== p.trialDays && savePlan(t, { trialDays: Number(e.target.value) })} /></td>
           <td>{<Toggle on={p.on} label={`${t} on`} disabled={busy} onClick={() => savePlan(t, { on: !p.on })} />}</td></tr>)}
       </tbody></table>
-      <p className="small">Bundle a tier into a LoopVib plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
+      <p className="small">A price for 3 months is sold while Plans by month, 3 months or year is on. A LoopVib plan can have RAJI in it: tick RAJI Plus, Pro or Business among what the plan opens (Payments, Plans). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
     </Card>}
     {tab === 'Plans' && fin && <RjiPrices />}
     {tab === 'Plans' && <RjiLimits />}

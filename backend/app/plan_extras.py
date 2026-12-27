@@ -32,6 +32,7 @@ DAY = 86_400_000
 
 
 def meta(db: Session, plan_id: str) -> dict:
+    if "--" in plan_id: return {**meta(db, plan_id.split("--")[0]), "trialDays": 0}      # a length of a plan (plan_terms): everything is its plan's, the trial only there
     r = db.get(M.KV, ("plans", f"meta:{plan_id}")); return {**DEFAULT, **((r.value if r else None) or {})}
 
 def seats_of(db: Session, sub_id: str) -> list[str]:
@@ -63,6 +64,7 @@ class MetaIn(BaseModel):
     # R54 area plans (features.areaPlans OFF): where the plan is offered — "IN" (all India), a state code, or a zone key. Empty = not offered
     # while area plans are on. An offer is a time-boxed percentage off; codes are in coupons.py.
     areas: list[str] = Field(default_factory=list, max_length=60); offer: OfferIn | None = None
+    graceDays: int | None = Field(default=None, ge=0, le=30)      # days to pay late for this plan (plan_terms planGrace, OFF); empty = the days for all plans
 
 
 BASE_FEATURES_SET = False
@@ -121,6 +123,7 @@ def get_meta(pid: str, a: M.User = Depends(perm("finance")), db: Session = Depen
 
 @router.put("/admin/money/plans/{pid}/meta")
 def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    if "--" in pid: raise HTTPException(409, "Set this on the plan itself: its lengths follow it")
     if not db.get(M.Plan, pid): raise HTTPException(404, "Plan not found")
     from . import makerchecker as MC
     from .routes_money import lock_plans
@@ -134,7 +137,7 @@ def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Sess
     if b.tier and b.type != "business": raise HTTPException(422, "Only a business plan has a tier")
     if b.trialDays != now["trialDays"] or (b.offer or None) != (now.get("offer") and OfferIn(**now["offer"])) or sorted(b.areas) != sorted(now.get("areas") or []):   # money changes (who may pay, at what price): a second person   # a free trial changes what people pay: a second person, always
         if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days, offer {b.offer.percent if b.offer else 0}%", always=a.role != "owner")): return g
-    db.merge(M.KV(ns="plans", key=f"meta:{pid}", value=b.model_dump()))
+    db.merge(M.KV(ns="plans", key=f"meta:{pid}", value={k: v for k, v in b.model_dump().items() if k != "graceDays" or v is not None}))
     audit(db, a.handle, "plan.meta", f"{pid} {b.model_dump()}"); db.commit(); return meta(db, pid)
 
 

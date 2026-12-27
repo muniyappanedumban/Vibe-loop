@@ -470,7 +470,7 @@ def help_one(slug: str, req: Request, db: Session = Depends(get_db)): return _on
 def blog_list(req: Request, db: Session = Depends(get_db)): return not_found(req) if not _pages(db, ("blog", "news")) else _list(req, db, ("blog", "news"), "blog", "Blog")
 
 
-PER = {"1d": "for 1 day", "week": "a week", "month": "a month", "60d": "for 60 days", "180d": "for 180 days", "year": "a year"}
+PER = {"1d": "for 1 day", "week": "a week", "month": "a month", "60d": "for 60 days", "quarter": "for 3 months", "180d": "for 180 days", "year": "a year"}
 
 
 @router.get("/pricing", response_class=HTMLResponse)
@@ -480,7 +480,8 @@ def pricing(req: Request, db: Session = Depends(get_db)):
     from .ledger import money_settings
     from .routes_money import plan_json
     if not (money_settings(db).get("subscriptions") and money_pauses.shown(db, None, "subscription")): return not_found(req)
-    ps = [plan_json(db, p, "IN") for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True)).order_by(M.Plan.sort, M.Plan.at))]; ps = [p for p in ps if p["price"] and p["price"].get("amount")]
+    from .plan_terms import may_buy
+    ps = [plan_json(db, p, "IN") for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True)).order_by(M.Plan.sort, M.Plan.at)) if may_buy(db, p.id)]; ps = [p for p in ps if p["price"] and p["price"].get("amount")]
     if not ps: return not_found(req)
     card = lambda p: (f'<article class="card"><h2>{E(p["name"])}</h2><p><b>₹{p["price"]["amount"] / 100:,.2f}</b> {E(PER.get(p["period"], p["period"]))}</p>'.replace(".00</b>", "</b>")      # noqa: E731
                       + (f'<ul>{"".join(f"<li>{E(x)}</li>" for x in [*p["perks"], *p["included"]])}</ul>' if p["perks"] or p["included"] else "") + "</article>")

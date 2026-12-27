@@ -26,13 +26,13 @@ NS = "rji"
 TIERS = ("free", "plus", "pro", "business", "enterprise")
 RANK = {t: i for i, t in enumerate(TIERS)}
 DAY = 86_400_000
-PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY}
+PERIOD_MS = {"month": 30 * DAY, "quarter": 91 * DAY, "year": 365 * DAY}      # quarter: plan_terms planLengths (OFF)
 DEFAULT_PLANS = {
-    "free":       {"name": "Free",            "month": 0,     "year": 0,      "trialDays": 0,  "on": True,  "custom": False, "blurb": "Chat, voice, basic automation. No card needed."},
-    "plus":       {"name": "RAJI Plus",     "month": 19900, "year": 199900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "More usage and more automation rules."},
-    "pro":        {"name": "RAJI Pro",      "month": 49900, "year": 499900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "Workflows, business replies, advertising analysis."},
-    "business":   {"name": "RAJI Business", "month": 99900, "year": 999900, "trialDays": 14, "on": True,  "custom": False, "blurb": "Team, business inbox, multiple accounts, knowledge base."},
-    "enterprise": {"name": "RAJI Enterprise","month": 0,    "year": 0,      "trialDays": 0,  "on": False, "custom": True,  "blurb": "Custom deployment, policies and integrations."},
+    "free":       {"name": "Free",            "month": 0,     "quarter": 0, "year": 0,      "trialDays": 0,  "on": True,  "custom": False, "blurb": "Chat, voice, basic automation. No card needed."},
+    "plus":       {"name": "RAJI Plus",     "month": 19900, "quarter": 0, "year": 199900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "More usage and more automation rules."},
+    "pro":        {"name": "RAJI Pro",      "month": 49900, "quarter": 0, "year": 499900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "Workflows, business replies, advertising analysis."},
+    "business":   {"name": "RAJI Business", "month": 99900, "quarter": 0, "year": 999900, "trialDays": 14, "on": True,  "custom": False, "blurb": "Team, business inbox, multiple accounts, knowledge base."},
+    "enterprise": {"name": "RAJI Enterprise","month": 0,    "quarter": 0, "year": 0,      "trialDays": 0,  "on": False, "custom": True,  "blurb": "Custom deployment, policies and integrations."},
 }
 
 
@@ -145,7 +145,7 @@ def free_open(db: Session, u: M.User) -> bool:
     from .perms import is_staff
     if is_staff(u): return True
     p = plans(db)["free"]
-    if p["on"] and not p["month"] and not p["year"]: return True
+    if p["on"] and not p["month"] and not p["year"] and not p["quarter"]: return True
     c = current(db, u.id)
     return bool(c and c.tier == "free" and c.source in ("paid", "admin"))
 
@@ -160,12 +160,13 @@ def list_plans(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     _on(db, u)
     from .rji_ai import CATALOGUE, entitlements
     from .rji_limits import left, priced
-    ent = entitlements(db); p = priced(db, u, plans(db))
+    from .plan_terms import periods
+    ent = entitlements(db); p = priced(db, u, plans(db)); long = periods(db)
     return {"mine": sub_json(db, u), "left": left(db, u, tier_of(db, u)), "renewsItself": False, "note": "Nothing renews by itself: you pay each period when you choose to. No card details are stored by LoopVib.",
-            "tiers": [{"tier": t, **p[t], "features": {fid: ent[fid][t] for fid in CATALOGUE}} for t in TIERS if p[t]["on"] or (t != "free" and t == tier_of(db, u))], "needsPlan": not free_open(db, u)}
+            "periods": list(long), "tiers": [{"tier": t, **{k: v for k, v in p[t].items() if k != "quarter" or k in long}, "features": {fid: ent[fid][t] for fid in CATALOGUE}} for t in TIERS if p[t]["on"] or (t != "free" and t == tier_of(db, u))], "needsPlan": not free_open(db, u)}
 
 class SubscribeIn(BaseModel):
-    tier: Literal["free", "plus", "pro", "business"]; period: Literal["month", "year"] = "month"      # "free" can be bought only while the admin has put a price on it
+    tier: Literal["free", "plus", "pro", "business"]; period: Literal["month", "quarter", "year"] = "month"      # "free" can be bought only while the admin has put a price on it
     provider: Literal["razorpay", "cashfree"] | None = None; coupon: str | None = Field(default=None, max_length=40)
 
 @router.post("/rji/subscribe")
@@ -173,7 +174,8 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     _on(db, u)
     from .rji_limits import priced
     p = priced(db, u, plans(db))[b.tier]
-    if not p["on"] or p["custom"]: raise HTTPException(404, "This plan is not offered right now")
+    from .plan_terms import periods
+    if not p["on"] or p["custom"] or b.period not in periods(db): raise HTTPException(404, "This plan is not offered right now")
     amount = int(p[b.period] or 0)
     if amount <= 0: raise HTTPException(409, "This plan has no price yet")
     from .routes_money import create_order, gate
@@ -217,7 +219,7 @@ def cancel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 FIN = perm("finance")
 
 class PlanIn(BaseModel):
-    name: str | None = Field(default=None, max_length=40); month: int | None = Field(default=None, ge=0, le=100_000_000); year: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    name: str | None = Field(default=None, max_length=40); month: int | None = Field(default=None, ge=0, le=100_000_000); quarter: int | None = Field(default=None, ge=0, le=300_000_000); year: int | None = Field(default=None, ge=0, le=1_000_000_000)
     trialDays: int | None = Field(default=None, ge=0, le=90); on: bool | None = None; blurb: str | None = Field(default=None, max_length=200)
 
 @router.get("/admin/rji/plans")
