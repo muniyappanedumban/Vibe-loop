@@ -73,6 +73,7 @@ def build(mid: str, url: str):
             sw, h = size; rungs, audio = ladder_for(h), render.has_audio(src)
             for rh, v, a in rungs: render.run(rendition_cmd(src, out, rh, v, a, audio))
             with open(os.path.join(out, "master.m3u8"), "w") as f: f.write(master(rungs, sw, h))
+            _to_bucket(mid, out)      # several servers: whichever answers can serve it (HLS_IN_BUCKET=1)
             _set(db, mid, status="done", renditions=[f"{r[0]}p" for r in rungs], at=M.now_ms(), error=None)
         except Exception as e:
             db.rollback(); _set(db, mid, status="failed", error=str(e)[-300:])
@@ -125,6 +126,33 @@ def hls_status(mid: str, db: Session = Depends(get_db)):
     if v.get("status") == "done": out["master"] = f"/hls/{mid}/master.m3u8"; out["playlists"] = {r: f"/hls/{mid}/{r[:-1]}.m3u8" for r in out["renditions"]}
     return out
 
+def _in_bucket() -> bool:
+    from . import storage
+    return os.environ.get("HLS_IN_BUCKET", "0").strip() == "1" and storage.is_s3()
+
+def _hls_key(mid: str, name: str) -> str: return (os.environ.get("HLS_S3_PREFIX", "hls/").strip().lstrip("/").rstrip("/") + "/") + f"{mid}/{name}"
+
+def _to_bucket(mid: str, out: str) -> int:
+    """Every file of the ladder into the bucket; the master last, so a half ladder is never found there. Raises when the bucket refuses: the ladder is then "failed", not "done"."""
+    if not _in_bucket(): return 0
+    from . import storage
+    names = sorted(n for n in os.listdir(out) if FILE_RE.match(n) and n != "master.m3u8") + ["master.m3u8"]
+    for n in names:
+        storage.client().upload_file(os.path.join(out, n), storage._bucket(), _hls_key(mid, n), ExtraArgs={"ContentType": "application/vnd.apple.mpegurl" if n.endswith(".m3u8") else "video/mp2t"})
+    return len(names)
+
+def _from_bucket(mid: str, name: str, path: str) -> bool:
+    """Another server made the ladder: this file once from the bucket onto this disk (it is served many times). False: the bucket has none."""
+    if not _in_bucket(): return False
+    from . import storage
+    os.makedirs(os.path.dirname(path), exist_ok=True); tmp = path + ".part"
+    try: storage.client().download_file(storage._bucket(), _hls_key(mid, name), tmp); os.replace(tmp, path); return True
+    except Exception as e:
+        try: os.remove(tmp)
+        except OSError: pass
+        if "404" in str(e) or "Not Found" in str(e) or "NoSuchKey" in str(e): return False
+        raise
+
 @router.get("/hls/{mid}/{name}")
 def hls_file(mid: str, name: str, db: Session = Depends(get_db)):
     if not FILE_RE.match(name): raise HTTPException(404, "Not found")
@@ -132,7 +160,7 @@ def hls_file(mid: str, name: str, db: Session = Depends(get_db)):
     if not servable(m, db) or not row or (row.value or {}).get("status") != "done": raise HTTPException(404, "Not found")
     from .storage import inside
     path = inside(hls_dir(mid), name)
-    if path is None or not os.path.isfile(path): raise HTTPException(404, "Not found")
+    if path is None or (not os.path.isfile(path) and not _from_bucket(mid, name, path)): raise HTTPException(404, "Not found")
     mime = "application/vnd.apple.mpegurl" if name.endswith(".m3u8") else "video/mp2t"
     from .media_costs import count_out
     try: count_out(os.path.getsize(path))      # traffic for the cost model

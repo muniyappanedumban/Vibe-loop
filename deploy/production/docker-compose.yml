@@ -24,6 +24,8 @@ x-api-env: &api-env
   ACCESS_TTL_MIN: ${ACCESS_TTL_MIN:-720}
   AI_HASH_KEY: ${AI_HASH_KEY:?set AI_HASH_KEY}   # >=32 chars, distinct from every other secret; prod refuses to start otherwise
   TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
+  TRUST_IN_BUCKET: ${TRUST_IN_BUCKET:-0}   # 1 with several hosts: the sealed ID files also go to the bucket (prefix trust/), so any host can open them (app/trust_store.py)
+  HLS_IN_BUCKET: ${HLS_IN_BUCKET:-0}       # 1 with several hosts: video ladders go to the bucket (prefix hls/) and any host serves them (app/hls.py)
   PII_INDEX_KEY: ${PII_INDEX_KEY:?set PII_INDEX_KEY}   # R113 email/phone blind index: >=32 chars, distinct, set once, never rotated
   MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:?set MEDIA_LINK_KEY}   # >=32 chars, distinct from every other secret; signs media links
   HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:?set HMAC_ROOT_KEY}   # >=32 chars, distinct; root of per-purpose HMAC subkeys (HKDF)
