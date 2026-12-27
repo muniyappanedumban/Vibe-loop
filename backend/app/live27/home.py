@@ -4,13 +4,13 @@ import json
 from pathlib import Path
 # (key, id on the page, module, kind, needs, name, line)
 ENGINES = [
-    ("lanternSky", "lantern", "glow", "normal", ["festivalLooks", "loopPulse"], "Lantern sky", "On a festival of lamps people let one light go with a short wish. Everybody sees how many there are today, never whose they are."),
+    ("lanternSky", "lantern", "glow", "normal", ["festivalLooks"], "Lantern sky", "On a festival of lamps people let one light go with a short wish. Everybody sees how many there are today, never whose they are."),
     ("colourStorm", "storm9", "glow", "normal", ["festivalLooks", "statuses"], "Colour storm", "On a festival of colours people throw colour at their own photo, or at the profile picture of a friend who allows it."),
-    ("kiteDuel", "kite", "hush", "normal", ["festivalLooks", "realtime", "chatGames"], "Kite duel", "On a kite festival two people of a chat cross their strings, live. No score is kept and nothing can be won."),
+    ("kiteDuel", "kite", "hush", "normal", ["festivalLooks", "realtime"], "Kite duel", "On a kite festival two people of a chat cross their strings, live. No score is kept and nothing can be won."),
     ("candleBlow", "candles", "both", "normal", ["statuses"], "Blow the candles", "A birthday cake in the dark. Blow at the phone, or hold a finger. The sound only becomes a number on the phone, nothing is recorded."),
     ("petStar", "petstar", "glow", "normal", ["lifeReel"], "Pet star", "A person's own pet as the star of four small films, from its page in Pet Corner or from a photo they choose."),
     ("storyLamp", "lamp9", "hush", "normal", ["voiceNotes"], "Story lamp", "While a voice note plays, a lamp throws one of two shadow stories on the wall. It opens at the note, inside its chat only."),
-    ("familyFrame", "frame9", "both", "normal", ["photoLight"], "Family frame", "An old photo in a gold frame gets its colour back under a finger. A person may hang one for their family and take it down any time."),
+    ("familyFrame", "frame9", "both", "normal", [], "Family frame", "An old photo in a gold frame gets its colour back under a finger. A person may hang one for their family and take it down any time."),
 ]
 _P = {"min": 30, "max": 200}
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)
