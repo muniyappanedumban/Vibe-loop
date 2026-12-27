@@ -8,6 +8,7 @@
 //   API_URL=http://127.0.0.1:8793 node scripts/states-audit.mjs [report.json]     (SCREENS=Home,Chats to limit)
 import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
+import { signInWeb } from './web-sign-in.mjs';
 import { distFile } from './dist-file.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
@@ -31,22 +32,15 @@ await pg.route(`${API}/**`, async route => {
 });
 const out = {}; const fails = [];
 try {
-  await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
-  await pg.getByRole('textbox').first().fill('@riya.makes'); await pg.getByRole('button', { name: 'Send login code' }).click();
-  await pg.getByText('Demo mode', { exact: false }).first().waitFor({ timeout: 15000 }); await pg.getByRole('button', { name: 'Use', exact: true }).click();
-  await pg.getByRole('button', { name: 'Skip for now' }).click({ timeout: 8000 }).catch(() => {});
-  if (await pg.getByText('Before you start').isVisible({ timeout: 5000 }).catch(() => false)) {
-    for (const box of await pg.getByRole('checkbox').all()) if ((await box.getAttribute('aria-checked')) !== 'true') await box.click();
-    await pg.getByRole('button', { name: 'Accept and continue' }).click();
-  }
-  await pg.getByText('Hub', { exact: true }).first().waitFor({ timeout: 20000 });
+  await signInWeb(pg, base, API);
   const text = async () => (await pg.evaluate(() => document.body.innerText || '')).trim();
   for (const s of screens) {
     const url = `${base}/?space=${HUSH.test(s.name) ? 'hush' : 'glow'}&s=${s.name}${s.query ? '&' + s.query : ''}`; const r = {};
     for (const m of ['error', 'slow']) {
       mode = m; errs = [];
       await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
-      await pg.waitForTimeout(m === 'slow' ? 1200 : 2500);
+      if (m === 'slow') await pg.waitForFunction(() => (document.body.innerText || '').trim().length > 2, null, { timeout: 3500 }).catch(() => {});      // before the 4 seconds are over
+      await pg.waitForTimeout(m === 'slow' ? 300 : 2500);
       const t = await text();
       const signedOut = /Send login code/.test(t);
       const problem = signedOut ? 'signed out (session lost on error)' : errs.length ? `crash: ${errs[0]}` : t.length < 3 ? 'blank' : (m === 'error' && JUNK.test(t)) ? `junk: ${t.match(JUNK)[0]}` : null;

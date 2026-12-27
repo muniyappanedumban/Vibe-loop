@@ -38,6 +38,7 @@ def test_what_can_not_be_sent(parcels):
 def test_a_photo_at_every_hand_over(parcels):
     x = parcels; x.m.fee = {"amount": 0, "gst": 0}; b = box(x); o = want(x, service="parcel", parcel=b); want(x, x.u, service="parcel", parcel=box(x, photo=b["photo"]), code=409)      # one photo, one parcel
     w = ok(x.c.get("/lift/work", headers=x.d))["asked"][0]; assert w["parcel"] == {"size": "small", "kg": 2, "what": "Books"}
+    assert set(see(x, o)["parts"]) <= {"liftSpot"} and x.c.post(f"/lift/orders/{o['id']}/notes", headers=x.u, json={"bag": "S"}).status_code == 409      # bags, pets and stops are for people
     url = f"/lift/orders/{o['id']}/parcel"; assert x.c.get(url, headers=x.d).status_code == 404 and ok(x.c.get(url, headers=x.u))["photo"].startswith(b["photo"])
     yes(x, o); pick(x, o); s = see(x, o); assert s["state"] == "booked" and s["code"] and s["endCode"] and ok(x.c.get(url, headers=x.d))["to"] == "Meena" and x.c.get(url, headers=x.u2).status_code == 404
     do(x, o, "here"); assert ok(x.c.get(url, headers=x.d))["needs"] == "riding" and ok(x.c.get(url, headers=x.u))["needs"] is None

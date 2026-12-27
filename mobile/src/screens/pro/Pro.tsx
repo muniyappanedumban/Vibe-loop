@@ -87,7 +87,7 @@ export function ProProfile({ navigation }: any) {
     <Field label={$t("app.screens.pro.Pro.about", "About")} value={f.about} onChangeText={set('about')} maxLength={2000} multiline />
     <Field label={$t("app.screens.pro.Pro.skills_comma_separated", "Skills (comma separated)")} value={Array.isArray(f.skills) ? f.skills.join(', ') : f.skills} onChangeText={set('skills')} />
     <Field label={$t("app.screens.pro.Pro.location", "Location")} value={f.location} onChangeText={set('location')} maxLength={80} />
-    <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>{['onsite', 'remote', 'hybrid'].map(m =>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{['onsite', 'remote', 'hybrid'].map(m =>
       <Chip key={m} label={m} active={f.workModes?.includes(m)} onPress={() => set('workModes')(f.workModes?.includes(m) ? f.workModes.filter((x: string) => x !== m) : [...(f.workModes ?? []), m])} />)}</View>
     <ToggleRow label={$t("app.screens.pro.Pro.open_to_work", "Open to work")} value={!!f.openToWork} onChange={set('openToWork')} />
     <ToggleRow label={$t("app.screens.pro.Pro.open_to_job_applications_needed_to_apply", "Open to job applications (needed to apply)")} value={!!f.jobApplicationsOptIn} onChange={set('jobApplicationsOptIn')} />

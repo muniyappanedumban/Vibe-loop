@@ -1,5 +1,5 @@
 // R114 / Question 61: features no server, app or web code reads (a parent of a read key counts as read). Kept true both ways by backend/tests/test_dead_switches.py.
-export const DEAD_FEATURES: string[] = ["draftBridge", "focusSwitch", "swipeWorlds"];
+export const DEAD_FEATURES: string[] = ["draftBridge", "focusSwitch"];
 
 /** Registered switches whose part is not built yet (audit 13 Dec): the admin says so instead of leaving a switch that looks ready. */
 export const NOT_BUILT: Record<string, string> = {};      // none now: the simpler call buttons came into the app (mobile Parity.tsx)

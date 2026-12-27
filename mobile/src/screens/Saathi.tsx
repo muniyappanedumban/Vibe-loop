@@ -37,7 +37,7 @@ export function Saathi({ navigation, route }: any) {
   const forget = () => cid && call('DELETE', `/assistant/conversations/${cid}`).then(() => navigation.goBack()).catch(e => setErr(e?.message ?? 'Not deleted.'));
   return <View style={{ flex: 1 }}><Screen><View testID="saathi">
     <Header title={$t("app.screens.Saathi.saathi", "Saathi")} sub={$t("app.screens.Saathi.automated_helper_answers_from_vibeloop_h", "Automated helper · answers from LoopVib Help. Never share passwords, OTPs or card numbers.")} />
-    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{LANGS.map(([k, l]) => <Chip key={k} label={l} active={lang === k} onPress={() => pickLang(k)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{LANGS.map(([k, l]) => <Chip key={k} label={l} active={lang === k} onPress={() => pickLang(k)} />)}</View>
     {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
     {lines.map((l, i) => <Card key={i} style={{ marginBottom: 8, alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: l.from === 'user' ? C.surface : undefined }}>
       <Ev motionKey="both.answer_reveal" kind="rise" when={l.from === 'saathi' && i > 0}><Text style={{ color: C.ink }}>{l.text}</Text></Ev>

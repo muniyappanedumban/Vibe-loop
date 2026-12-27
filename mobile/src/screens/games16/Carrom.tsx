@@ -105,7 +105,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
         <Chip label={$t("app.screens.games16.Carrom.move_left", "Move left")} onPress={() => setS(moveStriker(s, flip.current > 0 ? -1 : 1))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move right")} onPress={() => setS(moveStriker(s, flip.current > 0 ? 1 : -1))} />
         <Chip label="↺ Aim" onPress={() => setAngle(a => a - 0.08)} /><Chip label={$t("app.screens.games16.Carrom.aim", "Aim ↻")} onPress={() => setAngle(a => a + 0.08)} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: S.sm }}>{[0.3, 0.6, 0.9].map(p => <Chip key={p} label={p < 0.5 ? 'Soft' : p < 0.8 ? 'Medium' : 'Hard'} active={Math.abs(power - p) < 0.15} onPress={() => setPower(p)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.sm }}>{[0.3, 0.6, 0.9].map(p => <Chip key={p} label={p < 0.5 ? 'Soft' : p < 0.8 ? 'Medium' : 'Hard'} active={Math.abs(power - p) < 0.15} onPress={() => setPower(p)} />)}</View>
       <Btn title={$t("app.screens.games16.Carrom.shoot", "Shoot")} onPress={fire} style={{ marginTop: S.sm }} />
     </> : null}
     {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}

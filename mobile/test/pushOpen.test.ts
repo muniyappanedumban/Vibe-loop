@@ -48,6 +48,8 @@ test('a friend request opens the Friends page when the bar has no Friends tab (A
   const { pageFor } = await import('../src/lib/pushOpen');
   assert.equal(pageFor('Friends', ['Chats', 'Vibes', 'ChatMe']), 'HushFriendsPage'); assert.equal(pageFor('Friends', ['Chats', 'Friends']), null); assert.equal(pageFor('Chats', []), null);
   const s = __RFS(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8'); assert.match(s, /pageFor\(scr, navItems/);
+  const app = __RFS(new URL('../App.tsx', import.meta.url), 'utf8');      // by its own name, before the new bar turns Friends into Inbox: a tap, a link into the app and a web address
+  assert.equal(pageFor('Friends', ['Inbox', 'Rooms', 'Work', 'VaultTab', 'HushMe']), 'HushFriendsPage'); assert.equal(app.split('const own = pageOf(route), r = tabAlias(route); if (own)').length, 3); assert.match(app, /const own = rawTarget && pageOf\(rawTarget\);\s+if \(own\) navRef\.navigate/);
 });
 test('the start screen has the look\'s own background; Send stays in sight while a photo is edited', () => {
   assert.match(__RFS(new URL('../src/components/LaunchSplash.tsx', import.meta.url), 'utf8'), /s \? C\.ink : C\.bg/);

@@ -446,7 +446,7 @@
   },
   "rjiWhen": {
     "name": "RAJI: tasks that wait for something",
-    "purpose": "RAJI tells a person when their own stock, post or followers reach a number they chose",
+    "purpose": "RAJI tells a person when their own stock, post or followers reach a number they chose. It also needs RAJI automation rules",
     "category": "future",
     "place": "RAJI",
     "status": "development"
@@ -1563,7 +1563,7 @@
   },
   "leadChat": {
     "name": "Chat with leads",
-    "purpose": "Open a chat with a lead who agreed to be contacted, and a Hush group per lead form",
+    "purpose": "Open a chat with a lead who agreed to be contacted, and a Hush group per lead form. Form leads also need Lead forms",
     "category": "future",
     "place": "Both",
     "status": "development"
@@ -2136,14 +2136,14 @@
   },
   "viewIncome": {
     "name": "Income by views",
-    "purpose": "Creators earn for views that count",
+    "purpose": "Creators earn for views that count. To see it, they also need One income page",
     "category": "future",
     "place": "Money",
     "status": "development"
   },
   "adShare": {
     "name": "Share of ads for creators",
-    "purpose": "A creator gets a part of an ad shown right after their video",
+    "purpose": "A creator gets a part of an ad shown right after their video. To see it, they also need One income page",
     "category": "future",
     "place": "Money",
     "status": "development"
@@ -2157,7 +2157,7 @@
   },
   "memberGifts": {
     "name": "Give a membership",
-    "purpose": "People can give a creator's membership to somebody who follows them and takes presents",
+    "purpose": "People can give a creator's membership to somebody who follows them and takes presents. Giving also needs Earn",
     "category": "future",
     "place": "Money",
     "status": "development"
@@ -3416,7 +3416,7 @@
   },
   "orbit": {
     "name": "Orbit Map",
-    "purpose": "Friends share where they are",
+    "purpose": "Friends share where they are. Sharing also needs Nearby",
     "category": "future",
     "place": "Explore",
     "status": "development"
@@ -5046,7 +5046,7 @@
   },
   "billHush": {
     "name": "Bills and payment news in Hush",
-    "purpose": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off",
+    "purpose": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off. The bill's page also needs Transactions",
     "category": "future",
     "place": "Me, Create",
     "status": "development"

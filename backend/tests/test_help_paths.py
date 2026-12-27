@@ -69,3 +69,26 @@ def test_speak_up_that_is_closed_says_so(client, riya, monkeypatch):
 
 def test_somebody_is_there_to_be_told(client, admin):
     with SessionLocal() as db: assert staff_with(db, "moderation.write", "support.write")
+
+def test_silent_check_opens_and_ends_from_both_sides_after_it_was_turned_off(client, riya, monkeypatch):
+    """Who was asked can open the page (not only send the answer), sees how their call stands, and can say that they are fine; the friends who were told hear it once."""
+    from fastapi import HTTPException
+    from app.addons.routes_addons_b17 import B17SilentCheck
+    o, other = login(client, "u1@demo.vibeloop.app"), login(client, "u6@demo.vibeloop.app"); out = []
+    with SessionLocal() as db:
+        db.query(B17SilentCheck).filter(B17SilentCheck.target_id.in_(["u1", "u6"])).delete(); db.add(B17SilentCheck(id="hp_two", asker_id="usr_riya", target_id="u1", alerted=[])); db.commit()
+    monkeypatch.setattr("app.addons.routes_addons_b17.need", lambda *a: (_ for _ in ()).throw(HTTPException(403, "off")))
+    monkeypatch.setattr("app.push.queue", lambda uid, *a, **k: out.append((uid, a[1])))
+    page = lambda h: client.get("/addons/b17/silent", headers=h)      # noqa: E731
+    assert page(o).json()["incoming"][0]["id"] == "hp_two" and page(other).status_code == 403
+    assert client.post("/addons/b17/silent/hp_two/reply", headers=o, json={"answer": "need_help", "note": "At the gate"}).status_code == 200
+    assert page(o).json()["incoming"][0]["answer"] == "need_help" and [a["id"] for a in page(riya).json()["alerts"]] == ["hp_two"]
+    assert client.post("/addons/b17/silent/hp_two/end", headers=riya).status_code == 404 and out == []      # only the person themselves
+    r = client.post("/addons/b17/silent/hp_two/end", headers=o); assert r.status_code == 200 and (r.json()["answer"], r.json()["note"]) == ("ok", ""), r.text
+    assert client.post("/addons/b17/silent/hp_two/end", headers=o).status_code == 200 and [u for u, t in out if "ended their call" in t] == ["usr_riya"]
+    with SessionLocal() as db: assert db.get(B17SilentCheck, "hp_two").answer == "ok"
+
+def test_an_urgent_report_answers_with_the_help_lines(client, riya):
+    """The app shows them on the page after sending: they have to come with every report marked urgent, whatever it is about."""
+    r = client.post("/speakup", headers=riya, json={"category": "harassment", "targetType": "user", "targetId": "u2", "details": "help me", "urgent": True})
+    assert r.status_code == 200 and "112" in [x["value"] for x in r.json()["sos"]["lines"]], r.text
