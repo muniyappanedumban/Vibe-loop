@@ -117,7 +117,7 @@ def _one(db: Session, u: M.User, tid: str) -> dict:
 def lines(db: Session, u: M.User, x: dict, share: bool) -> dict:
     """The one list of lines: the page, the PDF and the picture say exactly this."""
     from . import invoice_pdf as P
-    from .gst import settings as gst_settings
+    from .gst import seller_now
     from .gst_series import number_for
     from .routes_my_orders import _doc
     from .tax_rules import sac_for
@@ -125,8 +125,8 @@ def lines(db: Session, u: M.User, x: dict, share: bool) -> dict:
     if x["id"].startswith("back:"):
         r = db.get(Refund, x["id"][5:])
         out = P.refund_lines({"id": r.id, "orderId": r.order_id, "amount": r.amount, "reason": r.reason, "providerRef": r.provider_ref, "processedAt": r.processed_at, "number": number_for(db, f"refund:{r.id}"),
-                              "invoiceNo": number_for(db, f"sale:{r.order_id}"), "testMode": x["test"]}, gst_settings(db), who, share)
-    else: d = _doc(db, db.get(M.Order, x["id"]), True); out = P.bill_lines({**d, "sac": sac_for(db, d["kind"])}, gst_settings(db), who, share)
+                              "invoiceNo": number_for(db, f"sale:{r.order_id}"), "testMode": x["test"]}, seller_now(db), who, share)
+    else: d = _doc(db, db.get(M.Order, x["id"]), True); out = P.bill_lines({**d, "sac": sac_for(db, d["kind"])}, seller_now(db), who, share)
     if s["words"]: out["below"] = [*out["below"], s["words"]]
     return {**out, "logo": s["logo"]}
 
