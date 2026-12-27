@@ -115,7 +115,7 @@ def put_type(t: str, b: TypeIn, a: M.User = Depends(STAFF), db: Session = Depend
     return types(db)[t]
 
 @router.get("/admin/badges/requests")
-def requests(status: str = "pending", limit: int = Query(500, ge=1, le=2000), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def requests(status: str = "pending", limit: int = Query(500, ge=1, le=1000), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """The oldest first (a queue), at most `limit`; the handles come in one query, not one per row (grade, 27 Dec)."""
     rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "badgeReq")) if not status or r.value.get("status") == status]
     rows = sorted(rows, key=lambda r: r.value.get("at") or 0)[:limit]
