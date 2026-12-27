@@ -8,6 +8,7 @@ import { AskRajiBtn } from '../components/AskRajiBtn';
 import { T } from '../theme/tokens';
 import { Btn, Chip, Header, LoadState, Screen, useToast } from '../components/UI';
 import { SafeWordPart } from '../components/SafeWordPart';
+import { getSafeWord } from '../lib/safeWord';
 import { useConfig } from '../lib/config';
 
 type P = { id: string; name?: string | null; handle?: string | null };
@@ -18,7 +19,8 @@ export function TrustedContacts({ navigation }: any) {
     call<any>('GET', '/friends').then(r => setFriends(Array.isArray(r) ? r : r?.friends ?? [])).catch(e => setErr(e?.message ?? $t('app.screens.TrustedContacts.err', 'Could not load. Try again.')));
     call<any>('GET', '/me/vouch-asks').then(r => setAsks(r.asks)).catch(() => setAsks([])); };
   useEffect(load, []);
-  const swOn = useConfig(c => (c.cfg.features as any).safeWord === true);
+  const swOn = useConfig(c => (c.cfg.features as any).safeWord === true), [kept, setKept] = useState(false);      // a word saved before the switch was turned off still works, so it can still be seen and taken away here
+  useEffect(() => { getSafeWord().then(w => setKept(!!w)); }, []);
   const save = (ids: string[]) => call<any>('PUT', '/me/trusted-contacts', { ids }).then(r => { setMine(r.contacts.map((c: P) => c.id)); show($t('app.screens.TrustedContacts.saved', 'Saved')); }).catch(e => show(e?.message ?? $t('app.ux6.not_saved', 'Not saved. Try again.'), 'err'));
   const answer = (rid: string, yes: boolean) => call('POST', `/me/vouch-asks/${rid}`, { yes }).then(() => { setAsks(a => a.filter(x => x.rid !== rid)); show($t('app.screens.TrustedContacts.thanks', 'Thank you. Support will decide.')); }).catch(e => show(e?.message ?? $t('app.ux6.not_sent', 'Not sent. Try again.'), 'err'));
   return <Screen><Header title={$t('app.screens.TrustedContacts.title', 'Trusted contacts')} onBack={() => navigation.goBack()} />
@@ -30,7 +32,7 @@ export function TrustedContacts({ navigation }: any) {
       <Text style={T.body}>{$t('app.screens.TrustedContacts.how', 'Pick up to {n} friends. If you ever lose your account, support can ask them to confirm it is you. They never see your messages or your password.').replace('{n}', String(most))}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{mine && friends?.map(f => { const on = mine.includes(f.id); return <Chip key={f.id} label={f.name || f.handle || f.id} active={on}
         onPress={() => save(on ? mine.filter(x => x !== f.id) : mine.length >= most ? mine : [...mine, f.id])} />; })}</View>
-      {swOn ? <SafeWordPart chosen={mine ? mine.length : null} show={show} /> : null}
+      {swOn || kept ? <SafeWordPart chosen={mine ? mine.length : null} show={show} /> : null}
       {friends && !friends.length ? <Text style={T.small}>{$t('app.screens.TrustedContacts.none', 'Trusted contacts must be friends who follow you back.')}</Text> : null}
     </ScrollView>{toast}</Screen>;
 }

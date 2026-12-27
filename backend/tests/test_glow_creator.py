@@ -11,6 +11,7 @@ def on(client, monkeypatch, dated):
     for k in G.SWITCHES: monkeypatch.setitem(G.BASE["features"], k, True)
 
 def test_all_off_by_default(client, riya):
+    assert {"contactNotes", "loopRules", "spokenSearch", "viewerSurvey"} <= set(G.SWITCHES)
     for k in G.SWITCHES: assert G.BASE["features"][k] is False
     assert RK.DEFAULTS["weights"]["satisfaction"] == 0.0
     assert client.get("/me/media-kit", headers=riya).status_code == 404 and client.get("/glow/spoken?q=hello", headers=riya).status_code == 404

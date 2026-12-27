@@ -50,6 +50,7 @@ GIVEN = {
     "billauto": (["{u}"], some("off")),      # Transactions: they turned off the bills in Hush
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
+    "sfown": (["{u}"], some("items")),      # their own looks: words and drawings they kept under a name
     "studiomine": (["{u}"], some("off")),      # which parts of the studio they hid for themselves
     "brand_kit": (["{u}"], some("colours", "font", "logo", "words")),      # Studio extras: their brand kit
     "studiobrand": (["{u}"], some("name", "logo", "colours")),      # Video studio: their own logo, name and colours

@@ -33,6 +33,9 @@ export function swapLook(list: Layer[], before: readonly Layer[], next: Layer[],
   const out = [...mine, ...next.filter(l => !own || l.kind !== 'theme')];
   return out.length > max ? null : out;
 }
+/** What a person may keep as their own look: words, drawings and a theme; no place, picture, own font or hidden piece. */
+export const ownPieces = (list: readonly Layer[]): Layer[] => list.filter(l => !l.hidden && !l.tag && (l.kind === 'text' || l.kind === 'art' || l.kind === 'theme') && l.value.trim()).slice(0, 8)
+  .map(l => ({ kind: l.kind, value: l.value.trim(), x: l.x, y: l.y, scale: l.scale ?? 1, rot: l.rot ?? 0, color: l.color ?? '#FFFFFF', ...(l.anim ? { anim: l.anim } : {}), ...(l.align ? { align: l.align } : {}), ...(l.outline ? { outline: true as const } : {}) }));
 const ANIM: Record<string, Anim | null> = { none: null, fade: 'fade', pop: 'pop', slide: 'rise', typewriter: 'type', pulse: 'wave' };
 /** An admin's smart filter template as a text layer, or null when the phone has nothing to put in one of its blanks. */
 export function templateLayer(t: SfTemplate, lang: string, f: Fill, teenPublic: boolean): Layer | null {

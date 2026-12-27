@@ -38,3 +38,8 @@ test('in the editor, which copies every piece and gives it an id, a look is stil
   let h = put(lNew(), [], a); assert.ok(h.now.every((l: any) => K.placed(l, a))); h = put(h, a, b); assert.deepEqual(bare(h), b); assert.deepEqual(put(h, b, []).now, []);
   const moved = lSet(h, h.now.map((l: any, i: number) => (i ? l : { ...l, x: 0.4 })) as any); assert.equal(put(moved, b, []).now.length, 1);
 });
+test('an own look keeps words, drawings and a theme, never a place, a hidden piece, a picture or an own font', () => {
+  const t = (o: Partial<Layer>): Layer => ({ kind: 'text', value: ' Rain ', x: 0.5, y: 0.5, ...o });
+  const out = K.ownPieces([t({ font: 'own:1', id: 'a' } as Partial<Layer>), t({ tag: 'place', value: 'Salem' }), t({ hidden: true } as Partial<Layer>), t({ kind: 'emoji' }), t({ kind: 'theme', value: 'rain' })]);
+  assert.deepEqual(out.map(l => [l.kind, l.value]), [['text', 'Rain'], ['theme', 'rain']]); assert.ok(!('font' in out[0]) && !('id' in out[0]));
+});
