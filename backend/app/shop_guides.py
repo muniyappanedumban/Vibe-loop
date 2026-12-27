@@ -18,6 +18,7 @@ from . import models as M, shop_admin as SA, shop_languages as L, shop_opening a
 from .db import get_db
 from .kvutil import kv_lock
 from .security import current_user
+from .ratelimit import write_limit
 
 router = APIRouter(tags=["shop"])
 NS, KEY, SEEN = "shop", "guides", "shopguide"
@@ -97,7 +98,7 @@ def my_guides(side: str = Query(pattern="^(store|driver|buyer)$"), kind: str = Q
 
 class SeenIn(BaseModel): answer: int | None = Field(default=None, ge=0, le=9)
 @router.post("/shop/guides/{gid}/seen")
-def saw(gid: str, b: SeenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def saw(gid: str, b: SeenIn, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
     SA.need(db, u, "shopGuides"); g = _box(db)["items"].get(gid)
     if not g or not g.get("on"): raise HTTPException(404, "Not found")
     if g.get("ask") and len(_answers(g)) > 1 and g["side"] != "buyer" and g.get("must") and b.answer != 0: raise HTTPException(409, "Not quite. Watch it once more")

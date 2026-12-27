@@ -53,7 +53,7 @@ def taggable(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 @router.post("/posts/{pid}/products/{prod}/open")
-def opened(pid: str, prod: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def opened(pid: str, prod: str, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
     from .creator_affiliate import note_open
     from .routes_feed import viewable_post
     p = viewable_post(db, pid, u)

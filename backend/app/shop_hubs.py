@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_stock as K
 from .db import get_db
 from .perms import perm
+from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["shop-hubs"])
@@ -20,7 +21,7 @@ def is_hub(s: ST) -> bool: return bool((s.settings or {}).get("hub"))
 class HubIn(BaseModel): on: bool
 
 @router.put("/shop/stores/{sid}/hub")
-def set_hub(sid: str, b: HubIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def set_hub(sid: str, b: HubIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s = B.store_of(db, u, sid, "manager", lock=True); B.need(db, u, "shopHubs", s)
     if b.on and not s.parent_id: raise HTTPException(409, "Only a branch can be a hub. Make it a branch of your main store first")
     s.settings = {**(s.settings or {}), "hub": b.on}; audit(db, u.handle, "shop.hub", f"{sid} {b.on}"); db.commit(); return {"hub": b.on}
@@ -34,7 +35,7 @@ def _item(db: Session, s: ST, sku: str) -> I:
     return x
 
 @router.post("/shop/stores/{sid}/hub-move")
-def move(sid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def move(sid: str, b: MoveIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     a = B.store_of(db, u, sid, "stock"); c = B.store_of(db, u, b.to, "stock"); B.need(db, u, "shopHubs", a)
     if a.id == c.id or a.owner_id != c.owner_id or not (is_hub(a) or is_hub(c)): raise HTTPException(409, "Stock moves between a store and its hubs")
     if (a.parent_id or a.id) != (c.parent_id or c.id): raise HTTPException(409, "Both must belong to the same main store")

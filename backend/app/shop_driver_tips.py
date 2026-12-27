@@ -10,6 +10,7 @@ from . import models as M
 from . import shop_base as B
 from .db import get_db
 from .models_shop_drivers import ShopJob
+from .ratelimit import write_limit
 from .security import current_user
 
 KEY, NS, WEEK = "shopDriverTips", "drivertip", 7 * 86_400_000
@@ -37,7 +38,7 @@ def ask(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 
 @router.post("/shop/jobs/{jid}/tip")
-def tip(jid: str, b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def tip(jid: str, b: TipIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     B.need(db, u, KEY); j = _job(db, u, jid)
     if j.state != "delivered": raise HTTPException(409, "You can say thank-you once the order has come")
     if b.amount % 100 or b.amount // 100 not in choices(db, j): raise HTTPException(422, "Choose one of the amounts shown")

@@ -212,7 +212,7 @@ def read(text: str) -> dict:
 
 class ReadIn(BaseModel): text: str = Field(min_length=3, max_length=600)
 @router.post("/shop/stores/{sid}/products/read")
-def read_it(sid: str, b: ReadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def read_it(sid: str, b: ReadIn, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
     s = B.store_of(db, u, sid, "products"); B.need(db, u, "shopRaji", s); out = read(b.text); words = set(re.findall(r"[a-z]{3,}", b.text.lower()))
     hit = sorted(((len(words & set(re.findall(r"[a-z]{3,}", k.name.lower()))), "." in k.id, k.id) for k in db.scalars(select(S.ShopKind).where(S.ShopKind.active.is_(True)))), reverse=True)
     if hit and hit[0][0] and (len(hit) < 2 or hit[0][:2] != hit[1][:2]): out["kindId"] = hit[0][2]      # only when one kind fits best
