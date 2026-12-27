@@ -103,6 +103,7 @@ PhoneVideos | Videos on this phone | Play a film from your phone
 RjiInbox | RAJI Inbox | Replies RAJI wrote that wait for your yes | rji rjiAutomation
 RjiTasks | RAJI Tasks | Reminders and regular jobs in your own words | rji
 RjiShield | RAJI Shield | Warnings about scams and payment links | rji rjiShield
+RjiIntegrations | Connected apps | Your own accounts, read-only, and a spending limit for one task | rji
 RjiWrite | Writing help | Summary, reply ideas, tone and translation | rji rjiAssist
 RjiLearn | Learn RAJI | Twelve short lessons | rji rjiLearning
 RjiPhone | Phone actions | Alarms, calls and apps, each with your tap | rji rjiPhone

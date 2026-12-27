@@ -343,7 +343,8 @@ startGroupCalls(navRef as any);
 import { bootMark } from './src/lib/bootMarks';
 import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
 // RAJI all day (rjiVoice247 + the person's voice247, both OFF): start or stop the "Hello RAJI" listener once signed in; quiet on failure.
-setTimeout(() => { Promise.all([import('./src/lib/rjiAlways'), import('./src/screens/RjiAi')]).then(([a, r]) => a.syncAlways(r.alwaysText(navRef as any))).catch(() => {}); }, 15_000);
+setTimeout(() => { const f = useConfig.getState().cfg.features as any; if (f?.rji !== true || f?.rjiVoice247 !== true) return;      // off: no question to the server at every start
+  Promise.all([import('./src/lib/rjiAlways'), import('./src/screens/RjiAi')]).then(([a, r]) => a.syncAlways(r.alwaysText(navRef as any))).catch(() => {}); }, 15_000);
 const OVER_PAGE = { presentation: 'transparentModal' as const, animation: 'slide_from_bottom' as const, contentStyle: { backgroundColor: 'transparent' } };
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
