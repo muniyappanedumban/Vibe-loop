@@ -216,8 +216,16 @@ def looks_file() -> dict:
 def new_items() -> list[dict]:
     """The list of 26 Dec: the colour looks, then the photo filters. Fresh dicts, so a caller may change them."""
     d = looks_file()
-    return [{"id": r[0], "source": "look", "kind": "photo" if r[13] in ("blur", "portrait") else "both", "name": r[1], "cat": r[2], "premium": False, "order": i, "amt": 1.0} for i, r in enumerate(d["rows"]) if r[0] != "none" and r[2] not in d["gone"]] \
+    return [{"id": r[0], "source": "look", "kind": "photo" if r[13] in ("blur", "portrait") else "both", "name": r[1], "cat": r[2], "premium": False, "order": i, "amt": 1.0, "css": look_css(r), "wash": r[9] or ""} for i, r in enumerate(d["rows"]) if r[0] != "none" and r[2] not in d["gone"]] \
         + [{"id": a[0], "source": "art", "kind": "photo", "name": a[1], "cat": a[2], "does": a[3], "own": {"label": a[4], "min": a[5], "max": a[6], "step": a[7]}, "premium": False, "order": 1000 + i, "amt": 1.0, "v": a[8]} for i, a in enumerate(d["arts"])]
+
+
+def look_css(r: list) -> str:
+    """The look as one CSS filter line, so the admin page can show a swatch drawn by the same numbers as the phone."""
+    b, c, sat, hue, sep, grey = (float(x) for x in r[3:9])
+    parts = [f"brightness({b:g})" if b != 1 else "", f"contrast({c:g})" if c != 1 else "", f"saturate({sat:g})" if sat != 1 else "",
+             f"hue-rotate({hue:g}deg)" if hue else "", f"sepia({sep:g})" if sep else "", f"grayscale({grey:g})" if grey else ""]
+    return " ".join(p for p in parts if p) or "none"
 
 
 def new_cats() -> list[str]:
