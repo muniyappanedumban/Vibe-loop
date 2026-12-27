@@ -36,7 +36,8 @@ import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { buzz, usePlain } from '../lib/comfort';
 import { isRtl } from '../lib/rtl';
-import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
+import { useWindowDimensions, PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
+import { tabRows } from '../lib/tabRows';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusVeil } from './StatusVeil';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
@@ -105,7 +106,7 @@ export function Header({ title, sub: given, right, back = true, onBack }: { /** 
       {backHere ? <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={$t("app.components.UI.back", "Back")} hitSlop={4}
         style={({ pressed }) => ({ width: 44, height: 44, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><Icon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
       <Fx on={rise} kind="rise" style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }, right && shown.length > 10 ? { fontSize: vfs(19), lineHeight: 28 } : null, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{/* two lines: a long title is never cut (the web ignores adjustsFontSizeToFit) */}
+        <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }, right && shown.length > 10 ? { fontSize: vfs(19), lineHeight: 28 } : null, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{/* two lines: a long title is never cut (the web ignores adjustsFontSizeToFit) */}
         {sub && !right ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyText(sub)).text}</Text> : null}
       </Fx>
       <PageRules />{right}
@@ -168,7 +169,7 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   if (sky) {
     const fill = off ? sky.c.surface2 : kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'lime' ? sky.c.accent2 : kind === 'danger' ? sky.c.danger : undefined;
     return (
-      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
+      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ maxWidth: '100%', borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
         {kind === 'prism' && !off ? <LinearGradient colors={mainOf(sky.c).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.pill }}>{content}</LinearGradient> : content}
       </PressScale>
     );
@@ -370,7 +371,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: loop ? tileOf(icon) : tint + '1F' }}><Icon name={icon} size={19} color={loop ? '#0A0F1E' : tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyTitle).text}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 6}>{skyWords(skyText(sub)).text}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 10}>{skyWords(skyText(sub)).text}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);
@@ -441,12 +442,12 @@ export function LoadState({ loading, err, onRetry, empty, offline, mark, action,
 
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */
 export function Segmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
-  const sky = useSkyline('glow');
+  const sky = useSkyline('glow'); const { width, fontScale } = useWindowDimensions(), rows = tabRows(options.map(o => o.label), width, fontScale);
   // R190 full rebuild: a quiet pill track; the chosen tab is the brand gradient.
   if (sky) return (
-    <View style={[seg.track, { borderRadius: sky.radius.pill, backgroundColor: sky.c.surface2, borderWidth: 0, padding: sky.space.xs }, style]} accessibilityRole="tablist">
+    <View style={[seg.track, { flexWrap: rows ? 'wrap' : 'nowrap', borderRadius: rows ? 24 : sky.radius.pill, backgroundColor: sky.c.surface2, borderWidth: 0, padding: sky.space.xs }, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? pickOf(sky.c, sky.mode).ink : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={titleLines(o.label, 10)} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
-        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ flex: 1, minHeight: 40, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ ...(rows ? { flexGrow: 1, flexBasis: '46%' as const } : { flex: 1 }), minHeight: 44, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
           {on ? <LinearGradient colors={pickOf(sky.c, sky.mode).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</LinearGradient>
             : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</View>}
         </Pressable>); })}

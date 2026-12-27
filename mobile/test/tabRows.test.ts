@@ -1,0 +1,4 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { tabRows } from '../src/lib/tabRows.ts';
+test('short words stay in one row, also on a narrow phone', () => { assert.equal(tabRows(['Glow', 'Hush'], 320), false); assert.equal(tabRows(['Photos', 'Files', 'Links'], 320), false); assert.equal(tabRows(['Coming', 'Past'], 320), false); });
+test('a long word on a narrow phone puts the tabs two in a row, on a wide screen not', () => { const l = ['Links', 'Sessions', 'விற்பனைகள்', 'ஆதரவாளர்கள்']; assert.equal(tabRows(l, 320), true); assert.equal(tabRows(l, 900), false); assert.equal(tabRows(['Only one very long word: ஆதரவாளர்கள்'], 320), false); });
+test('large letters count', () => { assert.equal(tabRows(['Questions', 'Requests', 'Answered'], 360), false); assert.equal(tabRows(['Questions', 'Requests', 'Answered'], 360, 1.4), true); });
