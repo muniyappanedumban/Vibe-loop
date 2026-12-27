@@ -74,7 +74,8 @@ const pays = (await api('GET', '/bootstrap', null, T)).payouts; ok(pays.some(p =
 const said = `E2E moment ${Date.now() % 1e6} from the app #e2e`; let post = null;
 await tap('new post', async () => {
 await pg.goto(`${base}/?s=Me`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await noTour(pg); await press('New post');
-if (await pg.getByRole('button', { name: 'Words', exact: true }).filter({ visible: true }).count()) await press('Words');      // the camera-first composer: the words-only post is behind "Words"
+const words = pg.getByRole('button', { name: 'Words', exact: true }).or(pg.getByRole('tab', { name: 'Words', exact: true })).or(pg.getByText('Words', { exact: true })).filter({ visible: true });      // the camera-first composer: the words-only post is behind "Words" (a button, a tab or plain text)
+if (await words.count()) { await words.first().click({ timeout: 12000 }); await pg.waitForTimeout(1200); }
 const box = pg.getByPlaceholder(/Say something real|^Caption/).filter({ visible: true }); await (await box.count() ? box.first() : pg.getByRole('textbox').filter({ visible: true }).first()).fill(said, { timeout: 12000 }); await press(/^(Publish|Share|Post)$/, true);      // the words box of this copy's composer, whatever it is called
 if (await pg.getByRole('button', { name: 'Keep editing' }).filter({ visible: true }).count()) await press(/^Post$/, true); await pg.waitForTimeout(2500);      // the last look before it goes out
 post = (await api('GET', '/users/me/posts', null, T)); post = (Array.isArray(post) ? post : post.items ?? post.posts ?? []).find(p => p.text === said) ?? null;
