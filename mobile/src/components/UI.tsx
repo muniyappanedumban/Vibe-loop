@@ -509,7 +509,7 @@ const st = liveSheet(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: S.lg },
   lone: { paddingVertical: vsp(6) },   // one row brings its own space above and below
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg + 2, borderWidth: 1, borderColor: C.line, ...(shadow as object) },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(16), maxWidth: '100%', height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: vsp(16), minWidth: 44, maxWidth: '100%', height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(3) },
   notReady: { flexDirection: 'row', gap: 10, padding: vsp(14), borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.amber, marginVertical: S.sm },
   input: { height: tall(52), borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: vsp(16), fontSize: vfs(15), color: C.ink, fontWeight: '600' },
