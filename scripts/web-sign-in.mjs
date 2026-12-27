@@ -45,7 +45,7 @@ export const pastTheEdge = pg => pg.evaluate(() => {
   return [...new Set(seen)].slice(0, 8);
 });
 /** Pages a link must not open (web-target.mjs), reached the way a person does: the page to start on, then what is pressed. A name here is used only when SCREENS asks for it. */
-export const BY_TAPPING = { ChatRoom: ['Chats', /^Aanya Rao/], ShopCart: ['ShopHome', /cart/i], ShopOrders: ['ShopHome', /^My orders/], CityMap: ['Me', /^(VibeMap|Map|City view)/] };
+export const BY_TAPPING = { ChatRoom: ['Chats', /^Aanya Rao/], ShopCart: ['ShopHome', /cart/i], ShopOrders: ['ShopHome', /^My orders/], CityMap: ['Me', /^Shop, travel and work/, /^(VibeMap|Map|City view)/] };
 export const tappedPages = only => Object.keys(BY_TAPPING).filter(n => only?.has(n)).map(name => ({ name, query: '', taps: BY_TAPPING[name] }));
 /** Goes to the page; `ready` is called just before the last press, for scripts that make the server slow or broken from there on. */
 export async function goByTapping(pg, base, [from, ...names], ready) {

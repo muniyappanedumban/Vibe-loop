@@ -64,7 +64,7 @@ export function LookPicker({ uri, hue = 220, kind = 'photo', value, onPick, stre
   const isOn = (x: LookItem) => x.art ? made?.how.id === x.key : x.key === 'none' ? base === 'none' && !made : x.key === base;
   const tap = (x: LookItem) => { if (x.art) return setOpen(made?.how.id === x.key ? made.how : howFor(x)); if (x.key === 'none' && made) art!.onMade(made.from); onPick(x.key, x.amt); };
   return <View style={{ gap: S.xs }}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md, paddingHorizontal: dark ? S.lg : 0 }}>
+    <ScrollView horizontal accessibilityRole="tablist" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md, paddingHorizontal: dark ? S.lg : 0 }}>
       {[null, ...cats].map(c => <Pressable key={c ?? 'all'} onPress={() => { setCat(c); ref.current?.scrollTo({ x: 0, animated: false }); }} accessibilityRole="tab" accessibilityState={{ selected: cat === c }} style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: ink, opacity: cat === c ? 1 : 0.65, fontWeight: cat === c ? '800' : '600', fontSize: vfs(13) }}>{c ? L[c] : $t('app.components.LookPicker.all', 'All')}</Text></Pressable>)}
     </ScrollView>

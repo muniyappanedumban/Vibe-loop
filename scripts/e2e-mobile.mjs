@@ -22,7 +22,7 @@ const tap = async (name, go) => { try { await go(); } catch (e) { ok(false, `${n
 const part = async (name, query, go) => { if (!reachable(name, query)) return missed.push(name); try { await go(); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]} The page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 600)}`); } };
 await tap('fan reaction', async () => {
 const before = (await api('GET', '/loops/l1', null, T)); const n = before.reactions.length;
-await pg.goto(`${base}/?s=Spaces`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^Loops/); await press(new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'))); await press('See the fan view');
+await pg.goto(`${base}/?s=Spaces`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^(Loops|Posts, Releases)/); await press(new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'))); await press('See the fan view');
 await pg.getByLabel('Would share').click({ timeout: 12000 }); await pg.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
 await pg.getByLabel('Send reaction').click(); await pg.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
 ok((await api('GET', '/loops/l1', null, T)).reactions.length === n + 1, 'fan reaction stored on server');
@@ -46,7 +46,8 @@ const pays = (await api('GET', '/bootstrap', null, T)).payouts; ok(pays.some(p =
 const said = `E2E moment ${Date.now() % 1e6} from the app #e2e`; let post = null;
 await tap('new post', async () => {
 await pg.goto(`${base}/?s=Me`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press('New post');
-await pg.getByPlaceholder(/Say something real/).filter({ visible: true }).first().fill(said, { timeout: 12000 }); await press(/^(Publish|Share)$/, true); await pg.waitForTimeout(2500);
+await pg.getByPlaceholder(/Say something real|^Caption/).filter({ visible: true }).first().fill(said, { timeout: 12000 }); await press(/^(Publish|Share)$/, true);
+if (await pg.getByRole('button', { name: 'Keep editing' }).filter({ visible: true }).count()) await press(/^Post$/, true); await pg.waitForTimeout(2500);      // the last look before it goes out
 post = (await api('GET', '/users/me/posts', null, T)); post = (Array.isArray(post) ? post : post.items ?? post.posts ?? []).find(p => p.text === said) ?? null;
 ok(!!post && (post.tags ?? []).includes('#e2e'), 'a post written by tapping is saved on server, with its #tag');
 });
@@ -55,20 +56,21 @@ await part('Home', '', async () => {
 await pg.goto(`${base}/?s=Home`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(800);
 await pg.getByRole('tab', { name: /^(Chat module|Hush)/ }).first().click(); await pg.getByText('Chats').first().waitFor({ timeout: 8000 }); ok(true, 'D-Switch opens the Chat module');
 });
-const chats = async () => { const r = await api('GET', '/conv/cv_u1/messages', null, T); return Array.isArray(r) ? r : r.items ?? r.messages ?? []; };
+const chats = async () => { const r = await api('GET', '/conv/cv_u1/messages', null, T); return Array.isArray(r) ? r : r.items ?? r.messages ?? []; }; const newest = l => l.filter(m => m.from === 'me').reduce((a, m) => (m.at > (a?.at ?? 0) ? m : a), null);
 await tap('chat', async () => {
 await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^Aanya Rao/);
-const words = `E2E chat hello ${Date.now() % 1e6}`; await pg.getByLabel('Message', { exact: true }).fill(words, { timeout: 12000 }); await pg.getByLabel('Send', { exact: true }).click(); await pg.waitForTimeout(1800);
-ok((await chats()).some(m => m.text === words && m.from === 'me'), 'chat message saved via Chat module');
-const n = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length; await press(/attach/i);
-const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^(Photo|Gallery|Photos)/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000);
+const old = newest(await chats()), words = `E2E chat hello ${Date.now() % 1e6}`; await pg.getByLabel('Message', { exact: true }).fill(words, { timeout: 12000 }); await pg.getByLabel('Send', { exact: true }).click(); await pg.waitForTimeout(1800);
+const sent = newest(await chats()); ok(!!sent && sent.id !== old?.id && (sent.text === words || (!!sent.enc && !JSON.stringify(sent).includes(words))), sent?.enc ? 'chat message saved via Chat module, sealed: the server has no words of it' : 'chat message saved via Chat module');
+const n = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length; await press(/^Attach$/); await press(/^Photos & files/);
+if (await pg.getByText(/only text is sealed for now/).filter({ visible: true }).count()) { missed.push('a picture in a chat (this chat is sealed, and the page says that pictures wait)'); return; }
+const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^Gallery/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000);
 if (await pg.getByRole('button', { name: /^Send/ }).filter({ visible: true }).count()) await press(/^Send/, true).catch(() => {}); await pg.waitForTimeout(3000);
 ok((await chats()).filter(m => m.kind === 'image' && m.from === 'me').length === n + 1, 'a picture sent in a chat is saved on server');
 });
 await tap('share to a chat', async () => {
 if (!post) throw new Error('there is no post to share');
 await pg.goto(`${base}/?s=PostDetail&id=${post.id}`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await press(/^(Share|Send)/); 
-if (await pg.getByRole('button', { name: /(chat in Hush|Send in Hush|Post2Chat|to a chat)/i }).filter({ visible: true }).count()) await press(/(chat in Hush|Send in Hush|Post2Chat|to a chat)/i);
+if (await pg.getByRole('button', { name: /^Forward in Hush/ }).filter({ visible: true }).count()) await press(/^Forward in Hush/);
 await press(/^Aanya Rao/); await pg.waitForTimeout(1500);
 ok((await chats()).some(m => m.kind === 'post' && m.ref?.id === post.id), 'Post2Chat shares a Social post into a chat');
 });
