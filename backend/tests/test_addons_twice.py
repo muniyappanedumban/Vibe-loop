@@ -1,5 +1,4 @@
 """Two requests that make the same add-on row at the same moment: neither gets a 500 (Chat Flame, first opening, 3 Dec)."""
-from datetime import datetime, timezone
 import pytest
 from sqlalchemy import event
 from app import models as M
@@ -38,7 +37,7 @@ def test_a_milestone_found_twice_is_told_once(client, monkeypatch, meanwhile):
 def test_an_anniversary_is_told_once(client, monkeypatch, meanwhile):
     told = []; monkeypatch.setattr(B17, "push", lambda *a, **k: told.append(a)); monkeypatch.setattr(B17, "anniv_info", lambda db, c: {"isToday": True, "years": 1, "stats": {"messages": 1}})
     with SessionLocal() as db:
-        c = db.get(M.Conv, "cv_weekend"); done = meanwhile(B17.B17AnnivReminder(conv_id=c.id, year=datetime.now(timezone.utc).year, sent=0))
+        c = db.get(M.Conv, "cv_weekend"); done = meanwhile(B17.B17AnnivReminder(conv_id=c.id, year=B17._today_date().year, sent=0))
         assert B17.remind_one(db, c) == 0 and done and told == []; db.commit()
 
 

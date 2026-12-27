@@ -362,6 +362,7 @@ def _signed(prov, oid):
     return body, {"X-Webhook-Timestamp": ts, "X-Webhook-Signature": base64.b64encode(hmac.new(b"whsec_c", ts.encode() + body, hashlib.sha256).digest()).decode()}
 
 
+HELD, FREE = 3.0, 2.0      # the lock is held this long: a stopped loop pauses for all of it; a busy machine alone pauses it for less than FREE (GitHub, 27 Dec: 0.82 s)
 def _loop_stall(make_call, release):
     """Longest pause of the event loop while the call is being handled."""
     import asyncio, time
@@ -374,7 +375,7 @@ def _loop_stall(make_call, release):
                 t = time.monotonic(); await asyncio.sleep(0.01); worst = max(worst, time.monotonic() - t)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
             tk = asyncio.create_task(tick()); await asyncio.sleep(0.05)
-            threading.Timer(1.5, release).start(); r = await make_call(c); done = True; await tk
+            threading.Timer(HELD, release).start(); r = await make_call(c); done = True; await tk
         return r, worst
     return asyncio.run(run())
 
@@ -399,7 +400,7 @@ def test_a_waiting_webhook_does_not_stop_the_worker(client, admin, monkeypatch, 
     body, h = _signed(prov, oid)
     r, worst = _loop_stall(lambda c: c.post(f"/webhooks/{prov}", content=body, headers=h), lambda: (holder.rollback(), gate.set()))
     holder.close()
-    assert r.status_code == 200 and get(oid).status == "paid" and not locked_during_call and worst < 0.8, worst
+    assert r.status_code == 200 and get(oid).status == "paid" and not locked_during_call and worst < FREE, worst
 
 
 def test_bad_signatures_and_replays_answer_as_before(rzp, client, monkeypatch):

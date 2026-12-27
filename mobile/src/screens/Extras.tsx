@@ -1,3 +1,4 @@
+import { lowEdge } from '../lib/lowEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { FriendRowsGlow } from '../components/engines/FriendRows';
 import { SkyTop } from '../lift/look';
@@ -100,7 +101,7 @@ export function Emoji({ route }: any) {
             <VibeMoji id={item.id} size={46} />
           </Pressable></Mo>)} />
       {m ? (
-        <View style={s.sheet}>
+        <View style={[s.sheet, { bottom: lowEdge(24, ins.bottom) }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <VibeMoji id={m.id} size={84} />
             <View style={{ flex: 1 }}><Text style={T.h2}>{m.name}</Text><Text style={T.small}>#{m.id} · {m.category}</Text></View>

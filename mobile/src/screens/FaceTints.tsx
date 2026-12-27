@@ -1,6 +1,7 @@
 /* Face tints (owner 5 Dec: build with admin ON/OFF; tab vibeloop6): the front camera with drawn tints that follow your face.
    Faces are found on the phone (ML Kit through react-native-vision-camera-face-detector); nothing about a face leaves the phone.
    features.faceLenses + each tint's own switch (faceLens_<id>), strict OFF. Needs a development build: Expo Go has no camera module. */
+import { useLowEdge } from '../lib/lowEdge';
 import React, { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { StyleSheet, Text, View } from 'react-native';
@@ -21,6 +22,7 @@ const NAMES: Record<LensId, string> = { shades: 'Shades', crown: 'Crown', catEar
 export function FaceTints({ navigation }: any) { const list = useLens30(); return list.length ? <LensCamera navigation={navigation} list={list} /> : <DrawnTints />; }
 
 function DrawnTints() {
+  const low = useLowEdge(40);
   const have = useConfig(useShallow(s => offered(s.cfg.features))); const focused = useIsFocused();
   const perm = useCameraPermission(); const device = useCameraDevice('front'); const [lens, setLens] = useState<LensId | null>(null); const [faces, setFaces] = useState<Face[]>([]);
   if (!have.length) return <Screen><Header title={$t("app.screens.FaceTints.title", "Face tints")} /><Text style={T.small}>{$t("app.screens.FaceTints.off", "Face tints aren't available right now.")}</Text></Screen>;
@@ -33,7 +35,7 @@ function DrawnTints() {
     <Camera style={StyleSheet.absoluteFill} device={device} isActive={focused} cameraFacing="front" autoMode runLandmarks performanceMode="fast"
       onFacesDetected={(fs: Detected[]) => setFaces(fs.map(f => fromDetector(f as any)))} onError={() => setFaces([])} />
     <FaceLensLayer lens={cur} faces={faces} />
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 40, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: S.sm, paddingHorizontal: S.md }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: low, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: S.sm, paddingHorizontal: S.md }}>
       {have.map(l => <Chip key={l} label={$t(`app.screens.FaceTints.${l}`, NAMES[l])} active={cur === l} onPress={() => setLens(l)} />)}
     </View>
   </View>;

@@ -1,5 +1,6 @@
 // Round D home switcher (owner 19 Dec): hold the Glow/Hush switch and a sheet rises with every side, each on its own colour
 // with the Sun ring. A side shows only while its switch is on (Shop: shop, Lift: lift); nothing new is opened by this sheet.
+import { useLowEdge } from '../lib/lowEdge';
 import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -23,10 +24,10 @@ export const SIDES: Side[] = [
 export const sidesOpen = (feats: Record<string, unknown>, rules?: RulesCfg, lang = 'en') => SIDES.filter(s => (!s.needs || feats[s.needs] === true) && openNow(rules?.items?.[s.key]?.hours)).map(s => { const n = inLang(rules?.items?.[s.key]?.name, lang); return n ? { ...s, name: n } : s; });      // moduleRules: the admin's name and open hours
 
 export function ModuleSheet({ open, here, onClose, onPick }: { open: boolean; here: string; onClose: () => void; onPick: (s: Side) => void }) {
-  const feats = useConfig(x => (x.cfg.features ?? {}) as Record<string, unknown>); const rules = useConfig(x => (x.cfg as any).moduleRules as RulesCfg | undefined); const lang = useShownLang(); const mo = useMotion('both.glow_hush_switch');
+  const low = useLowEdge(24); const feats = useConfig(x => (x.cfg.features ?? {}) as Record<string, unknown>); const rules = useConfig(x => (x.cfg as any).moduleRules as RulesCfg | undefined); const lang = useShownLang(); const mo = useMotion('both.glow_hush_switch');
   return <MoModal visible={open} transparent animationType={mo ? 'slide' : 'none'} onRequestClose={onClose}>
     <Pressable style={st.dim} onPress={onClose} accessibilityLabel={$t('app.components.ModuleSheet.close', 'Close')} />
-    <View style={st.sheet} accessibilityRole="menu">
+    <View style={[st.sheet, { bottom: low }]} accessibilityRole="menu">
       <Text style={st.title}>{$t('app.components.ModuleSheet.title', 'Switch to')}</Text>
       {sidesOpen(feats, rules, lang).map(s => <Fx key={s.key} on={mo} kind="rise"><Pressable onPress={() => onPick(s)} accessibilityRole="menuitem" accessibilityState={{ selected: s.key === here }} style={st.row}>
         <LinearGradient colors={s.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.tile}><BrandRing size={26} /></LinearGradient>

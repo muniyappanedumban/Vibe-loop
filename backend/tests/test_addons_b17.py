@@ -124,3 +124,13 @@ def test_admin_overview_b17(client, admin, riya):
     r = client.get("/admin/addons/b17", headers=admin).json()
     assert r["module"] == "hush" and len(r["items"]) == 4 and all(i["on"] for i in r["items"]) and {"name", "flag", "on", "week"} <= set(r["items"][0])
     assert client.get("/admin/addons/b17", headers=riya).status_code == 403
+
+def test_a_new_years_group_is_told_once_in_indias_year(client, monkeypatch):
+    """Early on 1 January the UTC year is still the old one: the notice was kept under it and came again at 05:30."""
+    import datetime as dt
+    from app.addons import routes_addons_b17 as B
+    with SessionLocal() as db:
+        c = db.get(M.Conv, "cv_weekend"); c.at = int(dt.datetime(2024, 1, 1, 12, tzinfo=dt.timezone.utc).timestamp() * 1000); db.commit()
+        real = B._today_date; monkeypatch.setattr(B, "_today_date", lambda *a: real(*a) if a else dt.date(2031, 1, 1)); monkeypatch.setattr(B, "push", lambda *a, **k: None)
+        assert B.remind_one(db, c) > 0 and B.remind_one(db, c) == 0; db.commit()
+        assert db.scalars(select(B17AnnivReminder.year).where(B17AnnivReminder.conv_id == "cv_weekend")).all() == [2031]

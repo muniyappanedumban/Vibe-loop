@@ -6,7 +6,7 @@ from app.db import SessionLocal
 from app.providers import razorpayx, cashfree_payouts
 from app.providers.common import ProviderError, ProviderRefused
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
-from tests.test_pay_order_safety import _loop_stall
+from tests.test_pay_order_safety import FREE, _loop_stall
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 
@@ -127,7 +127,7 @@ def test_a_waiting_payout_webhook_does_not_stop_the_worker(client, admin, pid, m
         b = json.dumps({"event": "payout.processed", "payload": {"payout": {"entity": {"status": "processed", "utr": "U", "notes": {"payoutId": pid}}}}}).encode(); h = {"X-Razorpay-Signature": hmac.new(b"rzpx_wh", b, hashlib.sha256).hexdigest()}
     else: b, h = cf_req(pid)
     r, worst = _loop_stall(lambda c: c.post(f"/webhooks/{prov}", content=b, headers=h), holder.rollback); holder.close()
-    assert r.status_code == 200 and st(pid)[0] == "paid" and worst < 0.8, worst
+    assert r.status_code == 200 and st(pid)[0] == "paid" and worst < FREE, worst
 
 @pytest.mark.parametrize("mod,cfg", [(razorpayx, {"keyId": "k", "keySecret": "s", "accountNumber": "1"}), (cashfree_payouts, {"clientId": "a", "clientSecret": "s"})])
 def test_only_the_money_step_can_be_unclear(monkeypatch, mod, cfg):
