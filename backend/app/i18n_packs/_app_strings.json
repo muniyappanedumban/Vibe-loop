@@ -30351,5 +30351,10 @@
   "app.screens.StudioExtras.tone": "Tone, in your words",
   "app.screens.StudioExtras.tone_eg": "Tone, in your words: warm and short",
   "app.screens.StudioExtras.never_word": "A word your brand never uses",
-  "app.screens.Engines.none": "Nothing here yet. LoopVib turns these on one by one."
+  "app.screens.Engines.none": "Nothing here yet. LoopVib turns these on one by one.",
+  "app.screens.CityMap.f_dropped": "Saved filter removed",
+  "app.screens.CityMap.f_save": "Save this filter",
+  "app.screens.CityMap.f_saved": "Filter saved on this phone",
+  "app.screens.CityMap.group_pins": "places here, tap to look closer",
+  "app.screens.CityMap.open_settings": "Open phone settings for location"
 }
