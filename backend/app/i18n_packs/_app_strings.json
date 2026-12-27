@@ -30300,5 +30300,9 @@
   "app.shop.grow.leads": "Answers to your forms",
   "app.shop.store.gr_plan": "What to post",
   "app.shop.store.gr_plan_t": "12 weeks of posts",
-  "app.shop.store.gr_plan_s": "Three ideas a week, with a first text"
+  "app.shop.store.gr_plan_s": "Three ideas a week, with a first text",
+  "app.screens.LensCamera.g_flat": "Drawn",
+  "app.screens.LensCamera.g_deep": "Solid",
+  "app.screens.LensCamera.g_tint": "Colour",
+  "app.screens.LensCamera.g_thirty": "Classic"
 }
