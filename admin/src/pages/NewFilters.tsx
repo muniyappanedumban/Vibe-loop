@@ -40,7 +40,7 @@ export function NewFilters({ looks, cats, busy, save, put }: { looks: Look[]; ca
     <SavedFilterBar table="new-filters" f={{ cat: [cat, setCat, 'all'], q: [q, setQ] }} />
     {rows.length ? <table data-sort="off"><thead><tr><th>Look</th><th>Name</th><th>Group</th><th>For</th><th>On</th><th>Premium</th><th>Starts at (%)</th><th>Own control</th><th>Order</th></tr></thead>
       <tbody>{rows.map((x, i) => <tr key={x.id} style={{ opacity: x.catOn ? 1 : 0.5 }}>
-        <td>{x.source === 'look' ? (() => { const w = swatchStyle(x.css ?? 'none', x.wash ?? ''); return <span role="img" aria-label={`${x.name} sample`} style={w.base}>{w.over ? <span style={w.over} /> : null}</span>; })() : <span aria-label="Photo filter" title={x.does} style={{ opacity: 0.6 }}>✦</span>}</td>
+        <td>{x.source === 'look' ? (() => { const w = swatchStyle(x.css ?? 'none', x.wash ?? ''); return <span role="img" aria-label={`${x.name} sample`} style={w.base}>{w.over ? <span style={w.over} /> : null}</span>; })() : <span className="muted small" title={x.does}>photo</span>}</td>
         <td title={x.does}>{x.name}</td><td>{x.cat}</td><td>{x.kind === 'both' ? 'Photo and video' : 'Photo'}</td>
         <td><Toggle on={x.on} disabled={busy} label={`${x.name} on`} onClick={() => save({ items: { [x.id]: { on: !x.on } } })} /></td>
         <td><Toggle on={x.premium} disabled={busy} label={`${x.name} premium`} onClick={() => save({ items: { [x.id]: { premium: !x.premium } } })} /></td>
