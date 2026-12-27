@@ -32,9 +32,9 @@ const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }); cons
 try {
   await signInWeb(p2, base, API, { who: process.env.MEMBER_AS || '@aanya.fan' });
   const title = new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'));      // a member finds a Loop they are in on Explore (its Loops section) or on Home; the Loop page shows them the fan view
-  let found = false; for (const from of ['Explore', 'Home']) { try { await walk(p2, from, [title]); found = true; break; } catch { /* not on this page */ } }
+  let found = false; for (const from of ['Explore', 'Home', 'Inbox']) { try { await walk(p2, from, [title]); found = true; break; } catch { /* not on this page */ } }      // or the notice that put them in the Loop
   if (!found) { try { await walk(p2, 'Spaces', [/^(Loops|Posts[, ]*Releases)/, title]); found = true; } catch { /* not under Spaces either */ } }      // or under Spaces, where the Loops one joined are listed
-  if (!found) { missed.push(`fan reaction (the member sees no way to the Loop on Explore, Home or Spaces on this copy. Buttons: ${await p2.evaluate(() => [...document.querySelectorAll('[role=button]')].map(e => e.getAttribute('aria-label') || e.innerText).filter(Boolean).map(t => t.replace(/\s+/g, ' ').slice(0, 24)).join(' | ').slice(0, 500))})`); return; }
+  if (!found) { missed.push(`fan reaction (the member sees no way to the Loop on Explore, Home, Inbox or Spaces on this copy. Buttons: ${await p2.evaluate(() => [...document.querySelectorAll('[role=button]')].map(e => e.getAttribute('aria-label') || e.innerText).filter(Boolean).map(t => t.replace(/\s+/g, ' ').slice(0, 24)).join(' | ').slice(0, 500))})`); return; }
   if (await says(p2, /This is what your members see/)) { missed.push('fan reaction (the member sees the creator view: the Loop is not theirs on this copy)'); return; }
   await p2.getByLabel('Would share').click({ timeout: 12000 }); await p2.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
   await p2.getByLabel('Send reaction').click(); await p2.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
@@ -50,8 +50,8 @@ await pg.waitForTimeout(600);
 if (!(await pg.getByRole('button', { name: 'Hold to sign & release' }).filter({ visible: true }).count())) { const why = (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').match(/(Score too low to release|Complete the checklist|NEEDS \d+[^.]*)/)?.[0] ?? 'no hold button'; missed.push(`ReleaseGate (this copy's Loop l1 cannot be released: ${why})`); return; }
 const btn = pg.getByRole('button', { name: 'Hold to sign & release' }); const bb = await btn.boundingBox();
 await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await pg.mouse.down(); await pg.waitForTimeout(1300); await pg.mouse.up();
-await pg.getByText(/server token|Released/).first().waitFor({ timeout: 8000 });
-ok((await api('GET', '/loops/l1', null, T)).status === 'released', 'release gate publishes via one-time server approval token');
+await pg.getByText(/server token|Released|too low|checklist|again|not |can.t|only|wait/i).first().waitFor({ timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(800);
+const st = (await api('GET', '/loops/l1', null, T)).status; ok(st === 'released', `release gate publishes via one-time server approval token (Loop status: ${st}; the page says: ${(await pg.evaluate(() => [...document.querySelectorAll('[role=alert],[aria-live]')].map(e => e.innerText).join(' | ')).catch(() => '')).replace(/\s+/g, ' ').slice(0, 240) || (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(-240)})`);
 });
 await tap('Payout', async () => {
 // Money pages open from the creator's Bag Check (Earnings), never by address. Payments stay hidden unless the admin switched them on: then this is named, not failed.
@@ -75,7 +75,7 @@ const said = `E2E moment ${Date.now() % 1e6} from the app #e2e`; let post = null
 await tap('new post', async () => {
 await pg.goto(`${base}/?s=Me`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); await noTour(pg); await press('New post');
 if (await pg.getByRole('button', { name: 'Words', exact: true }).filter({ visible: true }).count()) await press('Words');      // the camera-first composer: the words-only post is behind "Words"
-await pg.getByPlaceholder(/Say something real|^Caption/).filter({ visible: true }).first().fill(said, { timeout: 12000 }); await press(/^(Publish|Share)$/, true);
+const box = pg.getByPlaceholder(/Say something real|^Caption/).filter({ visible: true }); await (await box.count() ? box.first() : pg.getByRole('textbox').filter({ visible: true }).first()).fill(said, { timeout: 12000 }); await press(/^(Publish|Share|Post)$/, true);      // the words box of this copy's composer, whatever it is called
 if (await pg.getByRole('button', { name: 'Keep editing' }).filter({ visible: true }).count()) await press(/^Post$/, true); await pg.waitForTimeout(2500);      // the last look before it goes out
 post = (await api('GET', '/users/me/posts', null, T)); post = (Array.isArray(post) ? post : post.items ?? post.posts ?? []).find(p => p.text === said) ?? null;
 ok(!!post && (post.tags ?? []).includes('#e2e'), 'a post written by tapping is saved on server, with its #tag');
