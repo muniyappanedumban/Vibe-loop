@@ -80,7 +80,7 @@ function FlickMoreRaw({ post: p, navigation, onHidden, onSound, moved }: P) {
           {view === 'why' ? <View><Text style={T.h3}>{LABEL.why[1]}</Text>{why === null ? <Text style={T.small}>{$t("app.components.FlickMore.loading", "Loading...")}</Text>
             : why.length ? why.map((w, i) => <Text key={i} style={[T.small, { marginTop: 6 }]}>{w}</Text>) : <Text style={T.small}>{$t("app.components.FlickMore.fresh", "It is a fresh Flick from your network.")}</Text>}</View> : null}
           {view === 'info' ? <View style={{ gap: S.xs }}><Text style={T.h3}>{LABEL.info[1]}</Text>
-            <Text style={T.body}>{p.authorName ?? p.by}{p.handle ? ` · @${p.handle}` : ''}</Text>
+            <Text style={T.body}>{p.authorName ?? p.by}{p.handle ? ` · @${p.handle.replace(/^@/, '')}` : ''}</Text>
             {p.createdAt ? <Text style={T.small}>{date(new Date(p.createdAt).getTime())}</Text> : null}
             {p.sound?.title ? <Text style={T.small}>{$t('app.components.FlickMore.sound', 'Sound')}: {p.sound.title}{p.sound.artist ? ` · ${p.sound.artist}` : ''}</Text> : null}
             {p.text ? <Text style={T.small} numberOfLines={6}>{p.text}</Text> : null}</View> : null}

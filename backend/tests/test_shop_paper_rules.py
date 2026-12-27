@@ -44,6 +44,7 @@ def test_one_more_paper_and_a_no_with_a_reason(client, admin, monkeypatch):
     with SessionLocal() as db: assert db.get(TrustDoc, "td_papertest1").status == "accepted"
     assert post(client, admin, ONE, "t_pap", "less", paper="pan").status_code == 200 and asked() == {}
     assert "t_pap" in [r["id"] for r in client.get(f"{ONE}?tab=all", headers=admin).json()["rows"]]
+    assert {"t_pap", "u:usr_riya"} <= {r["id"] for r in client.get(f"{ONE}?tab=all&q=@Riya.makes", headers=admin).json()["rows"]}      # the exact @name of a person finds the person and the store
 
 def test_only_staff_who_may_open_papers(client, admin, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "shop", True); assert client.get(f"{ONE}/t_pap", headers=riya).status_code == 403

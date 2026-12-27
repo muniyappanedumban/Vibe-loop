@@ -125,13 +125,15 @@ function UpiApp({ show }: { show: (m: string, k?: any) => void }) {
 }
 
 function Family({ show }: { show: (m: string, k?: any) => void }) {
-  const on = useSwitch('familySpends'); const [d, e, load] = useGet<{ items: { handle: string; spent30d: number }[] }>(on, '/me/wallet/family'); const [h, setH] = useState('');
+  const on = useSwitch('familySpends'); const [d, e, load] = useGet<{ items: { handle: string; spent30d: number }[]; sharedWith?: string[] }>(on, '/me/wallet/family'); const [h, setH] = useState('');
   if (!on) return null;
   return <Part title={$t('app.wallet.family', 'Family')} err={e} retry={load} loading={!d}>
-    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.family_none', 'Nobody has shared their spending with you.')} /> : d?.items.map(x => <Row key={x.handle} icon="users" title={'@' + x.handle} sub={`${$t('app.wallet.last_30', 'Last 30 days')} ${money(x.spent30d)}`} />)}
+    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.family_none', 'Nobody has shared their spending with you.')} /> : d?.items.map(x => <Row key={x.handle} icon="users" title={x.handle} sub={`${$t('app.wallet.last_30', 'Last 30 days')} ${money(x.spent30d)}`} />)}
+    {d?.sharedWith?.map(x => <Row key={'to' + x} icon="eye" title={x} sub={$t('app.wallet.sees_mine', 'Sees my spending total')}
+      right={<Btn small kind="ghost" title={$t('app.wallet.stop_share', 'Stop')} onPress={() => call('POST', '/me/wallet/family/share', { handle: x, on: false }).then(load).catch(y => show(y.message, 'err'))} />} />)}
     <Field label={$t('app.wallet.share_with', 'Share my spending totals with (@name)')} value={h} onChangeText={setH} autoCapitalize="none" />
     <Btn small kind="ghost" disabled={!h.trim()} title={$t('app.wallet.share', 'Share')} style={{ alignSelf: 'flex-start' }}
-      onPress={() => call('POST', '/me/wallet/family/share', { handle: h.trim(), on: true }).then(() => { show($t('app.wallet.shared', 'Shared. You can stop it any time.')); setH(''); }).catch(x => show(x.message, 'err'))} />
+      onPress={() => call('POST', '/me/wallet/family/share', { handle: h.trim(), on: true }).then(() => { show($t('app.wallet.shared', 'Shared. You can stop it any time.')); setH(''); load(); }).catch(x => show(x.message, 'err'))} />
   </Part>;
 }
 
