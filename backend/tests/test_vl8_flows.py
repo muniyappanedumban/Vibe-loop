@@ -16,7 +16,7 @@ def test_home_parts_on_a_real_visit(client, riya, admin, home, me, monkeypatch):
     u = f"/home/helpers/{A}"; get = lambda h, p: client.get(u + p, headers=h)      # noqa: E731
     assert get(me, "/days?month=2026-12").status_code == 404      # not booked yet: nothing
     bid = ask(client, me, at(9)).json()["id"]; b = f"/home/bookings/{bid}"
-    c = ok(get(me, "/card")); assert c["name"] == "Meena" and c["checked"] is True and c["raji"]
+    c = ok(get(me, "/card")); assert c["name"] == "Meena" and c["checked"] is False and "No papers were asked for" in c["raji"]      # this kind needs no paper, so the card doesn't say papers were checked (test_home_services has both answers)
     ok(client.put(u + "/skills", headers=riya, json={"skills": ["Deep clean", "Elder care"]})); assert client.put(u + "/skills", headers=me, json={"skills": ["x y"]}).status_code == 422
     ok(client.put(f"/admin/home/skills/{A}", headers=admin, json={"seen": ["Deep clean", "Nope"], "reason": "saw the certificate"}))
     assert ok(get(me, "/skills"))["items"] == [{"name": "Deep clean", "seen": True}, {"name": "Elder care", "seen": False}]
