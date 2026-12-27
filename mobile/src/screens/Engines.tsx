@@ -68,15 +68,9 @@ export const enginePages = (): EnginePage[] => [
 ];
 const useOn = (e: EnginePage) => useConfig(c => [e.key, ...(e.needs ?? [])].every(k => (c.cfg.features as any)?.[k] === true));      // with every switch it stands on, as the server asks
 function Page({ e, ...p }: any) { const on = useOn(e); const Body = e.page; return <Screen scroll={!e.own}><Header title={e.title} />{on ? <Body {...p} engine={e.key} /> : <OffNote text={$t(K + 'off', 'It opens here when it is switched on.')} />}</Screen>; }
-<<<<<<< HEAD
-function Line({ e, navigation }: { e: EnginePage; navigation: any }) { return useOn(e) ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
+function Line({ e, navigation }: { e: EnginePage; navigation: any }) { const hid = useMineHidden(e.mine); return useOn(e) && !hid ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
 /** The pages whose every switch is on: the list shows these, and says so plainly when there is none (LV-G15). */
 export const openEngines = (all: EnginePage[], f: Record<string, unknown> | undefined) => all.filter(x => [x.key, ...(x.needs ?? [])].every(k => f?.[k] === true));
-||||||| 694a3239f
-function Line({ e, navigation }: { e: EnginePage; navigation: any }) { return useOn(e) ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
-=======
-function Line({ e, navigation }: { e: EnginePage; navigation: any }) { const hid = useMineHidden(e.mine); return useOn(e) && !hid ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }
->>>>>>> refs/keep/vl15-me3d-3
 export function Engines({ navigation, route }: any) {
   const all = enginePages(); const e = all.find(x => x.key === route?.params?.kind); const f = useConfig(c => c.cfg.features as any); const none = openEngines(all, f).length === 0; if (e) return <Page key={e.key} e={e} navigation={navigation} route={route} />;
   return <Screen><Header title={$t(K + 'title', 'Fun with photos and friends')} /><Text style={[T.small, { color: C.inkSoft, marginBottom: 8 }]}>{$t(K + 'why', 'Small things to make and play. Nothing is posted until you say so.')}</Text><Card>{none ? <EmptyNote text={$t(K + 'none', 'Nothing here yet. LoopVib turns these on one by one.')} /> : all.map(x => <Line key={x.key} e={x} navigation={navigation} />)}</Card></Screen>;
