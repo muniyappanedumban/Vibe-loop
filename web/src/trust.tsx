@@ -52,8 +52,8 @@ export function TrustcheckPage({ showType, account, pay }: { showType: boolean; 
   const advType = typeof account.advertiserKind === 'string' && ADV_TYPES.some(x => x.key === account.advertiserKind) ? account.advertiserKind as AdvType : null;
   return (
     <section data-mscreen="Trustcheck" className="page">
-      {showType && <AdvertiserTypeChooser current={advType} />}
       <h1>Trustcheck your business before your first campaign</h1>
+      {showType && <AdvertiserTypeChooser current={advType} />}
       {account.trustedBusiness === true && <p><TrustedSeal /> Trusted Business</p>}
       {cat.error ? <ErrorBox error={cat.error} retry={cat.reload} /> : cat.loading && !cat.data ? <Loading rows={2} label="Loading Trustcheck" /> : null}
       {cat.data && !cat.data.available && <p className="notice" role="status">Trustcheck is turned off right now, so you can’t start a check.</p>}
@@ -87,7 +87,7 @@ function AdvertiserTypeChooser({ current }: { current: AdvType | null }) {
   const choose = (k: AdvType) => { setT(k); a.run(async () => { const r = await setAdvertiserType(k); setMsg(r.available ? null : 'Your choice couldn’t be saved. It’s shown here only.'); }); };
   return (
     <div data-mscreen="AdvertiserType">
-      <h1>Who is advertising?</h1>
+      <h2>Who is advertising?</h2>
       <div className="cards choice" role="radiogroup" aria-label="Advertiser type">{ADV_TYPES.map(x => (
         <button key={x.key} type="button" role="radio" aria-checked={t === x.key} className="card choice__opt" onClick={() => choose(x.key)}>
           <b>{x.name}</b><span className="muted small">{x.check}</span></button>))}</div>

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { bigFaces, LOOP_CALL, LOOP_ROW, ON_SUN, roomShapes, SUN } from '../src/chat/loopRoom.ts';
+import { bigFaces, GROUP_SHAPES, LOOP_CALL, LOOP_ROW, ON_SUN, roomShapes, SHEET_SHAPES, SUN } from '../src/chat/loopRoom.ts';
 
 const read = (f: string) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const base = { bub: { paddingHorizontal: 14, borderRadius: 20, maxWidth: 5 }, them: { borderBottomLeftRadius: 6, borderWidth: 1 }, sheet: { left: 10 } };
@@ -21,4 +21,11 @@ test('the time in a bubble still opens the actions or tries again, and one live 
   const room = read('chat/screens/Chats.tsx'), live = read('chat/LiveLocation.tsx');
   assert.match(room, /metaGo = again \? \(\) => retrySend\(msg\.id\) : v2 && ownControls && onLong \? onLong : undefined/); assert.ok(room.indexOf('const metaGo') < room.indexOf('const inMeta'));
   assert.match(live, /live-location\/\$\{encodeURIComponent\(id\)\}\/stop/); assert.match(live, /shown\(s\.convId\) \?/);   // a hidden chat is never named there
+});
+test('group call: look off gives the same styles; look on uses the keys, red and corners of a call with one person, and every style stays', () => {
+  const page = read('chat/screens/GroupCall.tsx'), people = read('chat/CallPeople.tsx');
+  assert.match(page, /loopWorn\(\), GROUP_SHAPES\)/); assert.match(people, /loopWorn\(\), SHEET_SHAPES\)/);
+  for (const [src, shapes] of [[page.slice(page.indexOf('const gs =')), GROUP_SHAPES], [people.slice(people.indexOf('const st =')), SHEET_SHAPES]] as const)
+    for (const k of Object.keys(shapes)) assert.match(src, new RegExp(`[\\s{]${k}: \\{`), k);      // a shape without a style of that name would do nothing
+  assert.equal(roomShapes(base, false, GROUP_SHAPES), base); assert.equal(GROUP_SHAPES.btn, LOOP_CALL.key); assert.equal(GROUP_SHAPES.self, LOOP_CALL.own);
 });

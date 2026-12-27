@@ -43,6 +43,7 @@ import { useFiles } from '../components/useFiles';
 import { askedAmount, askedSay } from '../lib/paySay';
 import { RefundRule } from '../components/RefundRule';
 import { PlanBuy } from '../components/PlanBuy';
+import { MorePeople } from '../components/MorePeople';
 import { PartsOffer } from '../components/PayParts';
 
 /** Money parts: the switch, the part's own flag, and (Z2) the kind of payment the admin has to have opened for this person. null = nothing is paid here (ads shown, own income). */
@@ -234,7 +235,7 @@ export function BackstagePass({ navigation, route }: any) {
           {(p.price as any).gstIncluded > 0 ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: vfs(13) }}>{$t('app.screens.Money2.gst_inside', 'GST inside this price:')} ₹{((p.price as any).gstIncluded / 100).toFixed(2)} ({(p.price as any).gstPercent}%)</Text> : null}
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <PlanHas p={p as any} />
-          {me?.subscription?.planId === p.id && me.subscription.renewsAt ? <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{$t('app.screens.Money2.yours_until', 'This is your plan, until {day}.').replace('{day}', date(me.subscription.renewsAt))}</Text> : <><PlanBuy planId={p.id} price={p.price.display} onBuy={b => checkout('/money/subscribe', b, show)} /><PartsOffer kind="subscription" amount={p.price.amount} path="/money/subscribe" body={{ planId: p.id }} show={show} /></>}
+          {me?.subscription?.planId === p.id && me.subscription.renewsAt ? <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{$t('app.screens.Money2.yours_until', 'This is your plan, until {day}.').replace('{day}', date(me.subscription.renewsAt))}</Text> : <MorePeople key={p.id} planId={p.id} more={(p as any).moreSeats} show={show} buy={b => checkout('/money/subscribe', b, show)}><><PlanBuy planId={p.id} price={p.price.display} onBuy={b => checkout('/money/subscribe', b, show)} /><PartsOffer kind="subscription" amount={p.price.amount} path="/money/subscribe" body={{ planId: p.id }} show={show} /></></MorePeople>}
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}

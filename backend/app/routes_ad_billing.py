@@ -163,7 +163,7 @@ def inv_json(i: AdInvoice, db: Session, full: bool = False) -> dict:
          "igst": i.igst, "tax": i.cgst + i.sgst + i.igst, "taxInvoice": i.tax_invoice, "buyerGstin": i.buyer_gstin, "placeOfSupply": i.place_of_supply,
          "dueAt": i.due_at, "at": i.at, "advertiserId": i.advertiser_id}
     if full:
-        s = gst.settings(db); adv = db.get(A.Advertiser, i.advertiser_id)
+        adv = db.get(A.Advertiser, i.advertiser_id)
         d["seller"] = gst.seller_for(db, f"adinv:{i.advertiser_id}:{i.month}")      # R111: as when the invoice was made
         d["buyer"] = {"name": (adv.legal_name or adv.business_name) if adv else "", "address": adv.address if adv else "", "gstin": i.buyer_gstin}
         d["sac"] = "998365"  # SAC: sale of internet advertising space
@@ -327,13 +327,14 @@ class GstIn(BaseModel):
     legalName: str = Field(default="LoopVib", max_length=160)
     gstLegalName: str | None = Field(default=None, min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices; left out = kept
     address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
+    caReference: str = Field(default="", max_length=200)      # taxCare: who said this rate. Kept in the audit line
 
 @router.get("/admin/gst/settings")
 def get_gst(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return _gst_shown(db)
 
 def _gst_shown(db: Session) -> dict:
-    from .tax_rules import no_rate
-    return {**gst.settings(db), "on": gst.on(db), "noRate": no_rate(db)}      # noRate: kinds of payment sold without a GST line, because nobody set their rate
+    from .tax_rules import careful, no_rate
+    return {**gst.settings(db), "on": gst.on(db), "noRate": no_rate(db), "careful": careful(db)}      # noRate: kinds of payment sold without a GST line, because nobody set their rate
 
 @router.put("/admin/gst/settings")
 def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -342,11 +343,13 @@ def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if b.enabled and not gst.valid_gstin(g): raise HTTPException(400, "Turning GST on needs a valid platform GSTIN")
     if g and g[:2] != b.stateCode: raise HTTPException(400, "GSTIN's first two digits must match the state code")
     if "rateBps" not in b.model_fields_set: b.rateBps = gst.settings(db)["rateBps"]
+    from .tax_rules import need_reference
+    need_reference(db, {"rate": gst.settings(db)["rateBps"]}, {"rate": b.rateBps}, b.caReference)
     rate = "no rate" if b.rateBps is None else f"{b.rateBps / 100:g}%"
     if (r := MC.gate(db, a, "tax", "gst.settings", b.model_dump(), 0, f"GST {'on' if b.enabled else 'off'} {g or '-'} {rate}")): return r
     kv = db.get(M.KV, ("money", "gst")); cur = gst.settings(db)
     name = b.gstLegalName.strip() if b.gstLegalName else cur.get("gstLegalName") or gst.DEFAULTS["gstLegalName"]   # gstLegalName left out: the stored one stays
-    val = {**b.model_dump(), "gstin": g, "gstLegalName": name}
+    val = {**b.model_dump(exclude={"caReference"}), "gstin": g, "gstLegalName": name}
     if (name, g, b.stateCode, b.address) != (cur.get("gstLegalName"), cur.get("gstin"), cur.get("stateCode"), cur.get("address")):
         gst.freeze_sellers(db)      # older documents keep the seller they were made with
     if kv: kv.value = val

@@ -22,16 +22,16 @@ export function TownGroups({ tid, show, navigation }: { tid: string; show: (m: s
   useEffect(() => { setD(null); setPick(false); if (on) load(); }, [on, tid]);
   if (!on) return null;
   if (!d) return no ? <CCard style={{ marginBottom: S.md, gap: S.sm }}><Text style={ct.small} accessibilityRole="alert">{no}</Text><CBtn small kind="ghost" title={$t('app.components.UI.try_again', 'Try again')} onPress={load} /></CCard> : null;
-  const items = d.items.filter(g => shown(g.id)), canAdd = d.canAdd.filter(g => shown(g.id));
-  if (!items.length && !canAdd.length) return null;
+  const some = d.items.some(g => shown(g.id)), canAdd = d.canAdd.filter(g => shown(g.id));
+  if (!some && !canAdd.length) return null;
   const run = async (f: () => Promise<string>) => { if (busy) return; setBusy(true); try { show(await f()); await load(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
   const join = (g: G) => run(async () => { const r = await call<{ requested?: boolean }>('POST', `/groups/${g.id}/join`); if (r.requested) return $t('app.chat.TownGroups.asked', 'Sent. An admin of the group will answer.'); await chat.ensure(); return $t('app.chat.TownGroups.joined', 'You are in'); });
   const add = (id: string) => run(async () => { await call('PUT', `/conv/${id}/community`, { townId: tid }); setPick(false); return $t('app.chat.TownGroups.added', 'Added'); });
   const out = async (g: G) => { if (await confirm({ title: $t('app.chat.TownGroups.remove_ask', 'Take this group out of the community?'), message: $t('app.chat.TownGroups.remove_why', 'The group and its messages stay as they are.'), ok: $t('app.chat.TownGroups.remove', 'Take out'), destructive: true })) await run(async () => { await call('PUT', `/conv/${g.id}/community`, { townId: null }); return $t('app.chat.TownGroups.taken_out', 'Taken out'); }); };
   return <CCard style={{ marginBottom: S.md, gap: S.sm }}>
     <Text style={ct.h3}>{$t('app.chat.TownGroups.title', 'Groups here')}</Text>
-    {items.length ? null : <Text style={ct.small}>{$t('app.chat.TownGroups.none', 'No groups yet. Add one you run.')}</Text>}
-    {items.map(g => <React.Fragment key={g.id}><CRow icon="user" title={g.title} sub={[$t('app.chat.TownGroups.people', '{n} people').replace('{n}', String(g.size)), g.purpose].filter(Boolean).join(' · ')} onPress={g.member ? () => navigation.navigate('ChatRoom', { id: g.id }) : undefined}
+    {some ? null : <Text style={ct.small}>{$t('app.chat.TownGroups.none', 'No groups yet. Add one you run.')}</Text>}
+    {d.items.filter(g => shown(g.id)).map(g => <React.Fragment key={g.id}><CRow icon="user" title={g.title} sub={[$t('app.chat.TownGroups.people', '{n} people').replace('{n}', String(g.size)), g.purpose].filter(Boolean).join(' · ')} onPress={g.member ? () => navigation.navigate('ChatRoom', { id: g.id }) : undefined}
       right={g.member ? (g.canRemove ? <CChip label={$t('app.chat.TownGroups.remove', 'Take out')} onPress={() => out(g)} /> : undefined) : <CChip label={g.approval ? $t('app.chat.TownGroups.ask', 'Ask to join') : $t('app.chat.TownGroups.join', 'Join')} onPress={() => join(g)} />} />
       {g.member && g.talk && calls ? <CRow icon="mic" title={$t('app.chat.TownGroups.talk', 'Talk room')} sub={g.talk.n ? $t('app.chat.TownGroups.talk_n', '{n} in the room').replace('{n}', String(g.talk.n)) : $t('app.chat.TownGroups.talk_none', 'Nobody is in the room')}
         right={<CChip label={$t('app.chat.TownGroups.drop_in', 'Drop in')} onPress={() => navigation.navigate('GroupCall', { convId: g.id, callId: g.talk!.callId, media: 'audio', title: g.title })} />} /> : null}</React.Fragment>)}

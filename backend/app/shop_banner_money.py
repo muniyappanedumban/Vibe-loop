@@ -111,8 +111,9 @@ def packages(db: Session, s: S.ShopStore | None) -> list[dict]:
 @router.get("/shop/stores/{sid}/level")
 def level(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .shop_base import store_of
+    from .shop_plan_limits import shown
     s = store_of(db, u, sid, ("products", "accounts")); cur, what = level_of(db, s); now = M.now_ms()
-    return {"level": what.get("level"), "until": cur.until_at if cur else None, "gives": what.get("lines") or [], "bannerDays": what.get("bannerDays") or 0, "bannerDaysLeft": left(db, cur, what, now), "newDaysAt": _round(cur, now)[1] if cur and what.get("bannerDays") else None, "bannerVideo": bool(what.get("bannerVideo")), "packages": packages(db, s),
+    return {"level": what.get("level"), "until": cur.until_at if cur else None, "gives": what.get("lines") or [], "bannerDays": what.get("bannerDays") or 0, "bannerDaysLeft": left(db, cur, what, now), "newDaysAt": _round(cur, now)[1] if cur and what.get("bannerDays") else None, "limits": shown(db, s), "bannerVideo": bool(what.get("bannerVideo")), "packages": packages(db, s),
             "others": [{"id": p.id, "level": p.what["level"], "name": p.name, "price": p.price, "days": p.days, "gives": p.what.get("lines") or [], "bannerDays": p.what.get("bannerDays") or 0} for p in db.scalars(select(PL).where(PL.side == "store", PL.active.is_(True)).order_by(PL.pos, PL.id)) if (p.what or {}).get("level") and (not cur or p.id != cur.plan_id)]}
 
 

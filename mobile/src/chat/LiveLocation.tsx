@@ -2,7 +2,8 @@
 // The phone sends its place only while LoopVib is open, and a bar says so all the time. Only the newest place is kept on the server, and it goes at the end.
 import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Image, Text, View } from 'react-native';
+import { setBarRoom } from '../lib/barRoom';
+import { AppState, Image, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
@@ -137,14 +138,16 @@ export function LiveShareHost() {
     };
     send(); const t = setInterval(send, SEND_MS); const a = AppState.addEventListener('change', s => { if (s === 'active') send(); }); return () => { clearInterval(t); a.remove(); };
   }, [n, of]);
+  useEffect(() => { if (!n) setBarRoom(0); return () => setBarRoom(0); }, [n]);
   if (!n) return null;
   const stop = () => { setErr(false); call('POST', '/me/live-location/stop').then(load).catch(() => setErr(true)); };
   const one = (id: string) => { setErr(false); call('POST', `/live-location/${encodeURIComponent(id)}/stop`).then(load).catch(() => setErr(true)); };
   const left = minutesLeft(Math.max(...list.map(s => s.until)), now), ground = loopWorn() ? mainOf(skyColors('hush', 'light')).fill : '#5A55E0';
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}>
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: ground, borderRadius: 22, paddingLeft: vsp(14), paddingRight: vsp(6), paddingVertical: vsp(4) }}>
+    <View onLayout={e => setBarRoom(e.nativeEvent.layout.height + 6)} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: ground, borderRadius: 22, paddingLeft: vsp(14), paddingRight: vsp(6), paddingVertical: vsp(4) }}>
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13), flexShrink: 1 }}>{err ? $t(K + 'not_stopped', "Couldn't stop it. Try again.") : $t(K + 'bar', 'Sharing your live location, {n} min left').replace('{n}', String(left))}</Text>
-      {n > 1 ? <CBtn small kind="ghost" title={open ? $t(K + 'close', 'Close') : $t(K + 'who_sees', 'Who sees it')} onPress={() => setOpen(!open)} /> : null}
+      {/* white on the bar's own colour: the ghost button writes in the page's dark ink */}
+      {n > 1 ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: vsp(10) }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13), textDecorationLine: 'underline' }}>{open ? $t(K + 'close', 'Close') : $t(K + 'who_sees', 'Who sees it')}</Text></Pressable> : null}
       <CBtn small title={n > 1 ? $t(K + 'stop_all', 'Stop all') : $t(K + 'stop_short', 'Stop')} onPress={stop} /></View>
     {open && n > 1 ? <CCard style={{ width: '94%', maxWidth: 420, marginTop: S.xs, gap: S.sm }}>{list.map(s => { const name = (shown(s.convId) ? convs.find(c => c.id === s.convId)?.title : null) ?? $t(K + 'a_chat', 'A chat'); return (
       <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><View style={{ flex: 1, minWidth: 0 }}><Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text><Text style={ct.small}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(s.until))}</Text></View>

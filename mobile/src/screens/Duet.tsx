@@ -67,7 +67,7 @@ export function Duet({ navigation, route }: any) {
         {layout === 'stitch' && stitchOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 10 }}><Text style={T.small}>{$t("app.screens.Duet.stitch_secs", "Seconds of theirs:")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={secs === n} onPress={() => setSecs(n)} />)}</View> : null}
         {plus && layout !== 'stitch' ? <Row icon="spark" title={$t("app.screens.Duet.fix_time", "Match the beat")} sub={$t("app.screens.Duet.fix_time_sub", "If you started late, your video starts a little earlier.")} right={<Toggle value={fix} onChange={setFix} label={$t("app.screens.Duet.fix_time", "Match the beat")} />} /> : null}
         <Field value={text} onChangeText={setText} placeholder={$t("app.screens.Duet.say_something_optional", "Say something (optional)")} maxLength={300} />
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <Btn title={$t("app.screens.Duet.record", "Record")} icon="camera" disabled={!!busy} onPress={() => make('camera')} /><Btn kind="ghost" title={$t("app.screens.Duet.pick_a_video", "Pick a video")} disabled={!!busy} onPress={() => make('gallery')} />
         </View>
         {busy ? <Text style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}

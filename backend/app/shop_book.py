@@ -147,12 +147,12 @@ def _take(db: Session, s: S.ShopStore, minutes: int, at: int, but: str | None = 
 
 # ---------- a booking ----------
 def view(db: Session, r: S.ShopBooking, u: M.User, store: bool) -> dict:
-    from . import shop_book_more as X
+    from . import shop_arrive as V, shop_book_more as X
     from .leaving import gone_for
     s = db.get(S.ShopStore, r.store_id); c = db.get(M.User, r.user_id) if store and r.user_id else None; now = M.now_ms(); d = r.data or {}; who = "store" if store else "customer"; late = now >= r.from_at
     moves = [k for k, w in MOVES.get(r.state, {}).items() if who in w and not (k == "cancelled" and late and r.state in ("yes", "pay")) and not (k == "missed" and not late) and not (k == "yes" and late)]
     return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c and not gone_for(u, c) else None, "what": r.what, "service": d.get("service"), "minutes": d.get("minutes"), "price": d.get("price"), "at": r.from_at, "until": r.until_at, "people": r.people,
-            "state": r.state, "why": r.why, "note": r.note, "madeAt": r.at, "remind": d.get("remind") is True, "home": bool(d.get("home")), "code": decrypt(r.code) if not store and r.state == "yes" and r.code else None, "moves": moves, "changeUntil": _until(s, r), "missedBefore": _missed(db, r) if store and r.state in LIVE else 0, "canChange": not store and r.state in ("asked", "yes") and now < _until(s, r) and s.state == "open", **({} if d.get("home") else X.view(db, r, u, store))}
+            "state": r.state, "why": r.why, "note": r.note, "madeAt": r.at, "remind": d.get("remind") is True, "home": bool(d.get("home")), "code": decrypt(r.code) if not store and r.state == "yes" and r.code else None, "moves": moves, "changeUntil": _until(s, r), "missedBefore": _missed(db, r) if store and r.state in LIVE else 0, "canChange": not store and r.state in ("asked", "yes") and now < _until(s, r) and s.state == "open", **({} if d.get("home") else {**X.view(db, r, u, store), **V.view(db, r, s, u, store)})}
 
 def _missed(db: Session, r: S.ShopBooking) -> int:
     """How often this person didn't come to this same store. Other stores' notes are never shown."""
@@ -181,6 +181,8 @@ def book(sid: str, b: NewIn, u: M.User = Depends(write_limit("message")), db: Se
     db.get(S.ShopStore, s.id, with_for_update=True, populate_existing=True); x = _service(s, b.service); _take(db, s, x["minutes"], b.at, None, b.people, wish(b.marks), b.table); note = b.note.strip()
     if note: check_words(loose=(note,))
     if db.scalar(select(func.count()).select_from(S.ShopBooking).where(S.ShopBooking.user_id == u.id, S.ShopBooking.store_id == s.id, S.ShopBooking.state.in_(LIVE), S.ShopBooking.from_at > M.now_ms())) >= 5: raise HTTPException(409, "You have 5 open bookings here. Call one off first")
+    from .shop_plan_limits import take as in_plan
+    if not in_plan(db, s, "bookings"): raise HTTPException(409, "This store can't take new bookings now")
     st, more = X.begin(db, u, s, x, b); r = S.ShopBooking(store_id=s.id, user_id=u.id, key=b.key, what=x["name"], from_at=b.at, until_at=b.at + x["minutes"] * B.MIN, people=b.people, note=note, state=st, code=encrypt(f"{secrets.randbelow(10**6):06d}"),
         data={"service": x["id"], "minutes": x["minutes"], "price": x["price"], "remind": b.remind, **more})
     X.note(r, st, "customer"); db.add(r); db.flush(); TB.give(db, s, r)

@@ -34,6 +34,8 @@ def quote(db: Session, u: M.User, s: M.Subscription | None, p: M.Plan | None, no
     now = now or M.now_ms()
     if not s or s.status != "active" or is_trial(s) or not p or not p.active or p.id == s.plan_id or not sub_settings(db)["allowPlanChange"]: return None
     cur, o = db.get(M.Plan, s.plan_id), db.get(M.Order, s.order_id) if s.order_id else None
+    from .plan_seats import of_sub
+    if of_sub(db, s.id): return None      # with extra places: at the next renewal, when their price is counted new
     if not cur or "once" in (cur.period, p.period) or not o or o.status != "paid" or life_read(db, s).cancel_at_period_end or not offered(db, u, p.id): return None
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr or pr["currency"] != o.currency: return None

@@ -318,6 +318,20 @@
     "place": "When choosing a place",
     "status": "development"
   },
+  "arriveSpots": {
+    "name": "Entrance, parking, pickup point",
+    "purpose": "A store shows on the map where to go in, park and collect; people with a booking there see it",
+    "category": "future",
+    "place": "VibeMap",
+    "status": "development"
+  },
+  "bookingWay": {
+    "name": "The way kept with a booking",
+    "purpose": "A person keeps how they get to a visit, and the booking says when to leave; the store does not see it",
+    "category": "future",
+    "place": "VibeMap",
+    "status": "development"
+  },
   "routeStops": {
     "name": "Stops on a way",
     "purpose": "Up to eight places on the way in VibeMap directions, in the order the person chose, with the distance and time of each part",

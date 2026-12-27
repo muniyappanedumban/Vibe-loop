@@ -40,7 +40,7 @@ export function ErrorBox({ error, retry }: { error: ApiError | Error; retry?: ()
   return <div className="state state--err" role="alert"><p><AlertLogo />{text}</p>{retry && <button className="btn" onClick={retry}>Try again</button>}{down && <p><a href="#/status">See how LoopVib is doing</a></p>}</div>;
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="state state--empty"><h3>{title}</h3>{children}</div>;
+  return <div className="state state--empty"><h2>{title}</h2>{children}</div>;
 }
 /** Renders loading / error / content for a useLoad result. */
 export function Gate<T>({ q, children }: { q: { data: T | null; error: ApiError | null; loading: boolean; reload: () => void }; children: (d: T) => ReactNode }) {

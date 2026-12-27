@@ -99,6 +99,7 @@ def slots(db: Session, s: S.ShopStore, days: int | None = None, way: str = "", l
 def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None, if_missing: str | None = None) -> O:
     """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
+    from . import shop_plan_limits as PLIM
     from .code_desk import given
     from .shop_cases import must_buy
     from .shop_order_times import rules_for
@@ -109,6 +110,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     if any(p["json"].get("limit") for p in parts.values()): raise _reply("limit", "This order is outside the limits of the shop. Please look again", js)
     for sid in sorted(parts):
         _room(db, parts[sid], js)
+        if order_way == "loopvib" and not PLIM.take(db, parts[sid]["store"], "orders"): raise _reply("closed", "The store can't take new orders now", js)
         if order_way == "loopvib" and not repeat_id: _CK.check(db, parts[sid], later_at, js)      # an order that comes every week is known to the store
     if mark is not None and mark != q["seen"]: raise _reply("changed", "A price changed. Please look again", js)
     if not no_return_ok and any(p["noReturn"] for p in js["parts"]): raise _reply("no_return", "Confirm that you know which products have no return", js)
@@ -138,6 +140,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         s, qp = pt["store"], quotes[sid]; way = pt["way"]
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
               collect_code=encrypt(_code(6)) if (rl := _CK.rules(rules_for(db, u, s, way), pt, s))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
+        if qp.get("street"): from . import shop_street as _ST; _ST.used(db, u.id, sid, qp["street"]["run"], o.id)
         ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, **({"cancel": cr} if (cr := pt["json"].get("cancelLater" if later_at else "cancel")) else {}), **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
@@ -421,6 +424,8 @@ def sweep(db: Session) -> dict:
     return n
 
 SWEEPS.append(_CK.sweep)
+from .shop_street import sweep as _street_sweep  # noqa: E402
+SWEEPS.append(_street_sweep)
 def loop(stop) -> None:
     from .db import SessionLocal
     from .shop_needs import sweep as papers

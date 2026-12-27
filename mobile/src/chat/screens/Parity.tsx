@@ -27,7 +27,7 @@ import { holdCall } from '../../lib/guard';
 import { mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
 import { hosted, usePart } from '../../lib/callParts';
 import { enders } from '../../lib/callLines';
-import { loopWorn } from '../../theme/skyline'; import { LOOP_CALL } from '../loopRoom';
+import { loopWorn } from '../../theme/skyline'; import { LOOP_CALL, LOOP_ROW } from '../loopRoom'; import { Segmented } from '../../components/UI';
 import { CallLook, CallNew, DragBox, MiniCall, ToHost, NoAnswer, WaitLine, QuickReply } from '../CallParts';
 import { AddToCall } from '../CallPeople';
 import { DUR } from '../../theme/motionTokens';
@@ -447,14 +447,16 @@ export function CallLog({ navigation }: any) {
         : <PartEnd part="friends" none={<><Text style={[ct.small, { marginBottom: 8 }]}>{$t("app.chat.screens.Parity.call_add_first", "Add people first, then you can call them.")}</Text><CBtn small title={$t("app.chat.screens.Parity.find_people", "Find people")} onPress={() => navigation.navigate('HushFriendsPage')} /></>} />}</CCard> : null}
       <CallsTop navigation={navigation} />
       {sumOn ? <CCard style={{ marginBottom: 12 }}><CRow icon="board" title={$t("app.chat.CallSummary.title", "Call summaries")} onPress={() => navigation.navigate('CallSummary')} /></CCard> : null}
-      {more || plans ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{(more ? CALL_KINDS : CALL_KINDS.slice(0, 1)).map(k => <CChip key={k} label={names[k]} active={k === kind && !soonOnly} onPress={() => { setPlanned(false); setKind(k); }} />)}
+      {loopWorn() && more && !plans ? <Segmented options={CALL_KINDS.map(k => ({ key: k, label: names[k] }))} value={kind} onChange={setKind} style={{ width: '100%', marginBottom: 12 }} />
+        : more || plans ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{(more ? CALL_KINDS : CALL_KINDS.slice(0, 1)).map(k => <CChip key={k} label={names[k]} active={k === kind && !soonOnly} onPress={() => { setPlanned(false); setKind(k); }} />)}
         {plans ? <CChip label={$t('app.chat.CallsTop.planned', 'Planned')} active={soonOnly} onPress={() => setPlanned(true)} /> : null}</View> : null}
       {soonOnly ? <PlannedCalls navigation={navigation} /> : null}
       {err ? <CNotReady what={$t('app.chat.screens.Parity.log_failed', 'Your calls could not be loaded')} why={err} /> : null}
       {err ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
       {!soonOnly && rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
         const tint = missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: vsp(6), paddingVertical: vsp(2), overflow: 'hidden', fontWeight: '800', fontSize: vfs(11) }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : null;   // one renderer for the missed tint, with or without the call-back button
-        const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${callWords(r, $t)} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : tint ?? undefined} />;
+        const kindIcon = r.media === 'video' ? 'video' : 'phone', face = loopWorn() && !!r.peer;      // LoopVib look: the person's face leads, as in the chat list
+        const row = <CRow icon={face ? undefined : kindIcon} lead={face ? <View style={{ height: LOOP_ROW.minHeight - 16, justifyContent: 'center' }}><CAvatar name={r.peer.name ?? '?'} h={r.peer.hue ?? 180} size={LOOP_ROW.face} uri={r.peer.avatar} /></View> : undefined} title={r.peer?.name ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${callWords(r, $t)} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : face ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<ChatIcon name={kindIcon} size={20} color={CC.inkSoft} /></View> : tint ?? undefined} />;
         return swipeOn && r.peer ? <SwipeReveal key={r.id} animate={swipeMo} label={$t("app.chat.screens.Parity.call_back", "Call back")} color={CC.teal} onAction={back}>{row}</SwipeReveal> : <React.Fragment key={r.id}>{row}</React.Fragment>; })}</Ev> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <EmptyArt k="both.r132_screen_calls_empty_art" icon="clock" /> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? simple ? $t("app.chat.screens.Parity.calls_none_simple", "No calls yet. Tap + to call someone.") : $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
