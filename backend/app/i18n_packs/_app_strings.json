@@ -30103,5 +30103,13 @@
   "app.components.LookPicker.cinema": "Cinema",
   "app.components.LookPicker.modern": "Modern",
   "app.screens.Social.open_profile": "Open the profile of {name}",
-  "app.components.SnapCamera.photo": "Photo"
+  "app.components.SnapCamera.photo": "Photo",
+  "app.chat.screens.GroupCall.kind_video": "Group Face Call",
+  "app.chat.screens.GroupCall.kind_voice": "Group Voice Call",
+  "app.chat.screens.GroupCall.is_calling": "{name} is calling",
+  "app.chat.screens.GroupCall.n_in_call": "{n} in call",
+  "app.chat.screens.GroupCall.sharing_screen": "sharing screen",
+  "app.components.UI.on": "On",
+  "app.components.UI.off": "Off",
+  "app.chat.screens.GroupCall.host_controls": "Host controls"
 }
