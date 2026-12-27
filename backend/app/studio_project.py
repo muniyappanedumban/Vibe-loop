@@ -245,12 +245,17 @@ def check_files(db: Session, uid: str, p: Project, lib: set[str] = frozenset()) 
     for x in files(p) - set(lib): own(x, "video", "image", "audio")
 
 
+from .studio_finish import EndCardIn
+
+
 class RenderIn(BaseModel):
     version: int = Field(ge=1); quality: Literal["480p", "720p", "1080p", "2k", "4k"] = "1080p"; format: Literal["mp4", "mov", "webm"] = "mp4"; fps: Literal[FPS_OF] = 30; sound: Literal[SOUND_OF] = 192      # type: ignore[valid-type]
     side: Literal["glow", "hush"] = "glow"; watermark: Literal["brand", "none"] | None = None
     test: bool = False      # a quick small look before the real one
     shape: Literal["9:16", "16:9", "1:1", "4:5"] | None = None      # this copy in another shape; the project keeps its own
     forAds: bool = False      # also in the person's own library in the Ads Manager (adworks.studioCreatives)
+    # Finishing parts (studio_finish, each its own switch): a sound on every cut, a closing card, the other shapes too. Ignored without the switch.
+    cutSound: Literal["pop", "whoosh", "ding"] | None = None; endCard: "EndCardIn | None" = None; shapes: list[Literal["9:16", "16:9", "1:1", "4:5"]] = Field(default_factory=list, max_length=3)
 
 
 def formats() -> list[str]:
@@ -298,14 +303,20 @@ def render(did: str, b: RenderIn, u: M.User = Depends(write_limit("upload_init")
     want = {"project": d.id, "version": d.version, "quality": q, "format": b.format, "test": b.test, "wm": mark["mark"], "shape": p.shape, "fps": b.fps, "sound": b.sound}
     for j in mine:
         if j.get("type") == "project" and j.get("status") in ("queued", "running") and all((j.get("params") or {}).get(k) == v for k, v in want.items()): return SJ._out(j)
-    if sum(1 for j in mine if j.get("type") == "project" and j.get("status") != "cancelled") >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
+    from . import studio_finish as SFN
+    more = [s for s in SFN.wanted(db, u, b).get("shapes", []) if s != p.shape]      # the other shapes, one job each (studioAllShapes)
+    if sum(1 for j in mine if j.get("type") == "project" and j.get("status") != "cancelled") + len(more) >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
     if sum(1 for j in mine if j.get("type") == "project" and j.get("status") in ("queued", "running")) >= c["atOnce"]: raise HTTPException(429, "Another video of yours is still being made")
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": "project", "src": None, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0, "forAds": b.forAds and not b.test and feature(db, u, "adworks.studioCreatives") is True, "ai": ai, "watermark": mark,
-           "params": {**want, "title": d.title or None, "sec": sec, **({"label": label} if label else {})}}
+           "params": {**want, "title": d.title or None, "sec": sec, **({"label": label} if label else {}), **{k: v for k, v in SFN.wanted(db, u, b).items() if k != "shapes"}}}
     from .access_uses import for_film
     if g := for_film(db, u, None if b.test else q, mark.get("why") == "your plan includes no watermark"): job["uses"] = g
+    kids = [("sj_" + secrets.token_hex(8), s_) for s_ in more]
+    if kids: job["more"] = [k for k, _ in kids]
     db.add(M.KV(ns=SJ.NS, key=jid, value=job)); db.add(M.KV(ns=DOC, key=jid, value={"owner": u.id, "doc": p.model_dump(mode="json"), "lib": sorted(lib)}))      # apart: the list of jobs stays small
+    for kid, s_ in kids:      # the same film in another shape: its own job and its own copy of the project, so one can be stopped alone
+        db.add(M.KV(ns=SJ.NS, key=kid, value={**job, "id": kid, "more": None, "params": {**job["params"], "shape": s_}})); db.add(M.KV(ns=DOC, key=kid, value={"owner": u.id, "doc": read({**body, "shape": s_}).model_dump(mode="json"), "lib": sorted(lib)}))
     keep(db, d, always=True); audit(db, u.handle, "studio.job", f"{jid} project"); db.commit()
     return SJ._out(job)
 

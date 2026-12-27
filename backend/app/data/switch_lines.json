@@ -6636,5 +6636,8 @@
   "shopChatMenu": {"name": "Store's menu on hello", "line": "When a buyer writes to a store, its greeting and some products come, once a day, if the store turned it on."},
   "shopChatRaji": {"name": "RAJI help in the store's chat", "line": "The buyer asks RAJI about an order, price or delivery in a sheet only they see. Money and safety go to a person."},
   "guideDone": {"name": "Finished guides and certificates", "line": "A person marks a guide as finished; when all of a section are done, a certificate with a checkable number. Nothing is posted."},
-  "lookVersions": {"name": "Website look versions", "line": "A website keeps versions of its look: a draft, go live, or go back to an earlier one, with who and when."}
+  "lookVersions": {"name": "Website look versions", "line": "A website keeps versions of its look: a draft, go live, or go back to an earlier one, with who and when."},
+  "studioCutSounds": {"name": "Sound on every cut", "line": "A short own sound (pop, whoosh or ding) at every cut of a Studio film, made by the engine, no file needed."},
+  "studioEndCard": {"name": "Closing card", "line": "A three-second card at the end of a Studio film: the person's name, one line of their own and the LoopVib mark."},
+  "studioAllShapes": {"name": "All shapes at once", "line": "One Studio film made in the other shapes too (tall, feed, square, wide) in one go, one film for each shape."}
 }
