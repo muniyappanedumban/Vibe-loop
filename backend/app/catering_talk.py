@@ -12,10 +12,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import shop_admin as SA, models as M, models_shop as S, shop_base as B, support_desk as SD
-from .config_resolver import BASE
 from .db import get_db
 from .feature_center import USER_OFF
-from .feature_registry import META
 from .perms import perm
 from .security import audit, current_user
 
