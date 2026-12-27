@@ -17,6 +17,7 @@ from .security import current_user
 
 router = APIRouter(tags=["driver-pages"]); NS = "driver_cash"; WORK = {"stores": ("quick", "standard"), "food": ("quick",), "parcels": ("parcel",), "rides": ("bike", "auto", "car", "way")}
 for k in ("driverTown", "driverCash", "driverKeep"): part(k, [])
+part("chatGo", [])      # a lift, a visit or a parcel begun from a chat (mobile/src/chat/ChatGo.tsx): it opens the pages that are there, so each needs its own part on too
 
 
 # ---------------------------------------------------------------- my town, and how a fare is made

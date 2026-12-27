@@ -20,7 +20,7 @@ def work(x): return {w["service"]: w["why"] if not w["ok"] else True for w in to
 def free(x): return [j["id"] for j in ok(x.c.post("/me/driver/jobs", headers=x.d, json={}))["free"]]
 
 def test_off_is_nothing(client, people):      # noqa: F811
-    h, uid = people[0]; driver(uid); assert not any(BASE["features"][k] for k in ("driverTown", "driverCash", "driverKeep"))
+    h, uid = people[0]; driver(uid); assert not any(BASE["features"][k] for k in ("driverTown", "driverCash", "driverKeep", "chatGo"))
     assert client.get("/me/driver/town", headers=h).status_code == client.get("/me/driver/cash", headers=h).status_code == client.put("/me/driver/cash", headers=h, json={"no": True}).status_code == 404
 def test_somebody_who_does_not_drive(pages): assert pages.c.get("/me/driver/town", headers=pages.u).status_code == 404 and pages.c.put("/me/driver/cash", headers=pages.u, json={"no": True}).status_code == 404
 

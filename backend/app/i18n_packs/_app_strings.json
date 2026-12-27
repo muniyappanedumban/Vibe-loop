@@ -29775,5 +29775,10 @@
   "app.shop.DriverTown.fares": "How a fare is made today",
   "app.shop.DriverTown.keeps": "A ride that was agreed keeps its price.",
   "app.shop.DriverTown.cash": "Offer me jobs with cash",
-  "app.shop.DriverTown.cash_note": "Off: only jobs that are paid already come to you."
+  "app.shop.DriverTown.cash_note": "Off: only jobs that are paid already come to you.",
+  "app.chat.ChatGo.lift": "Find a lift",
+  "app.chat.ChatGo.visit": "Book a table or visit",
+  "app.chat.ChatGo.parcel": "Send a parcel",
+  "app.chat.ChatGo.this_way": "Find a lift for this way",
+  "app.chat.ChatGo.there": "Find a lift there"
 }
