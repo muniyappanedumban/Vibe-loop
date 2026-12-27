@@ -32,7 +32,7 @@ export function VibeId({ route }: any) {
     </Card></Mo> : null}
     {on && d?.show ? PARTS.map(p => <View key={p} style={{ marginTop: S.md }}>
       <Text style={T.tiny}>{p === 'shortId' ? $t("app.screens.VibeId.part_short_id", "Short ID") : p === 'interests' ? $t("app.screens.VibeId.part_interests", "Interests") : $t("app.screens.VibeId.seals", "Seals")}</Text>
-      <View style={{ flexDirection: 'row', gap: 6 }}>{WHO.map(w => <Chip key={w} label={w === 'everyone' ? $t("app.screens.VibeId.everyone", "Everyone") : w === 'friends' ? $t("app.screens.VibeId.friends", "Friends") : $t("app.screens.VibeId.nobody", "Nobody")} active={d.show?.[p] === w} onPress={() => set(p, w)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{WHO.map(w => <Chip key={w} label={w === 'everyone' ? $t("app.screens.VibeId.everyone", "Everyone") : w === 'friends' ? $t("app.screens.VibeId.friends", "Friends") : $t("app.screens.VibeId.nobody", "Nobody")} active={d.show?.[p] === w} onPress={() => set(p, w)} />)}</View>
     </View>) : null}
     {on && d?.show ? <Text style={[T.small, { marginTop: S.lg }]}>{$t("app.screens.VibeId.code_who", "A verify code shows your seals to whoever scans it")}</Text> : null}
     {on && d?.show ? <Btn title={$t("app.screens.VibeId.make_code", "Make a verify code")} onPress={link} style={{ marginTop: S.lg }} /> : null}
