@@ -16,7 +16,8 @@ import { AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleShee
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useConfig, useFeature, useSwitch } from '../../lib/config';
-import { ApiError, call, online } from '../../lib/api';
+import { ApiError, call, online, useSession } from '../../lib/api';
+import { useMoodsOpened } from '../moodsOpened';
 import { whyNot, type Fault } from '../../lib/mediaFault';
 import { Fx, MoModal, useMotion } from '../../lib/motion';
 import { dayOf, endChoices, left, step, together } from '../../lib/moodView';
@@ -89,6 +90,7 @@ function StatusViewInner({ navigation, route }: any) {
   useEffect(() => { const s = AppState.addEventListener('change', x => setAwake(x === 'active')); return () => s.remove(); }, []);
   useEffect(() => { setRan(false); setReady(false); setBad(false); setReacted(null); setR(''); setViews(null); }, [id]);
   const finder = useSwitch('storyFinder'); const known = v?.id; const loadViews = () => call<any>('GET', `/status/${known}/viewers`).then(setViews).catch(() => {});
+  useEffect(() => { if (known && v && !mine) useMoodsOpened.getState().open(useSession.getState().activeId, known, v.expiresAt); }, [known, mine]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!known || !online()) return; if (mine) loadViews(); else call('POST', `/status/${known}/view`).catch(() => {}); }, [known, mine]);
   const plays = !!v && gone !== 'ended' && focused && awake && !held && !sheet && !r && !bad && !pic.isOpen && (kind === 'words' || (kind === 'image' && ready));
   const go = (d: 1 | -1) => { const n = v && step(st.statuses, v, d); if (n) navigation.setParams({ id: n.id }); else if (d === 1 && !mine) navigation.goBack(); else { setRan(d === 1); if (d !== 1) setFromStart(x => x + 1); } };      // my own last one stays open: its buttons are what I came for

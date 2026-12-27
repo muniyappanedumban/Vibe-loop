@@ -8,7 +8,7 @@ test('nobody sits on somebody else, on the microphone or outside the ring', () =
       p.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= size, `${n}: apart`)); }); }
 });
 test('the server says it is a talk room; it is entered with a closed microphone, which the others are told', () => {
-  const g = src('chat/screens/GroupCall.tsx'); assert.match(g, /setTalkRoom\(ev\.room === true\)/); assert.match(g, /ev\.room === true && !mutedRef\.current\) \{[^}]*\n?[^}]*enabled = false[\s\S]{0,120}setMuted\(true\); tell\(\{ muted: true \}\)/); assert.match(g, /ring=\{ringOn && !roomOn\}/);
+  const g = src('chat/screens/GroupCall.tsx'); assert.match(g, /setTalkRoom\(ev\.room === true\)/); assert.match(g, /ev\.room === true && !mutedRef\.current\) \{[^}]*\n?[^}]*enabled = false[\s\S]{0,120}setMuted\(true\); tell\(\{ muted: true \}\)/); assert.match(g, /^(?!.*\/\/.*setFeel).*if \(ev\.feel\) setFeel\(ev\.feel\);/m, 'how the call feels is still taken over'); assert.match(g, /ring=\{ringOn && !roomOn\}/);
 });
 test('less motion, words for a screen reader, the host, and no made-up face', () => {
   const r = src('components/engines/RoomStage.tsx'), f = src('chat/RoomFaces.tsx'); assert.match(r, /setValue\(still \? 0\.4 : l\)/); assert.match(r, /p\.host \? `, \$\{\$t\(K \+ 'host'/); assert.match(r, /!ring && roomTurns === 'Take turns'/);
