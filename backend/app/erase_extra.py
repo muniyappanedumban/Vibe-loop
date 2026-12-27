@@ -322,6 +322,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("plan offers", lambda: __import__("app.plan_give", fromlist=["erase"]).erase(db, uid)))
     steps.append(("message plans", lambda: __import__("app.biz_plan", fromlist=["erase"]).erase(db, uid)))      # their plans, and their id in other businesses' plans
     steps.append(("3D stories", lambda: __import__("app.story3d", fromlist=["erase"]).erase(db, uid)))      # with their invitations and every answer to them
+    steps.append(("loopvib sites", lambda: __import__("app.sites", fromlist=["erase"]).erase(db, uid)))      # 27 Dec: each site with its address, domain, versions, visitors' messages and counts
     steps.append(("user themes", lambda: __import__("app.user_themes", fromlist=["erase"]).erase(db, uid)))      # APPEAR-3: personal colours + published themes
     steps.append(("business followers", lambda: __import__("app.business_page", fromlist=["forget"]).forget(db, uid)))
     from .own_plans import forget_person

@@ -138,7 +138,7 @@ def run(db: Session, now: int | None = None, limit: int = 200) -> int:
     from .routes_chat import is_muted, my_state
     from .v2common import blocked_between, chat_notice
     now = now or M.now_ms(); sent = 0; fresh = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key <= _key(now, "~")).order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all():
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key < f"{now + 1:013d}").order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all():
         at, mid = r.key.split(":", 1); m = db.get(M.ChatMsg, mid); what = (r.value or {}).get("what"); db.delete(r)
         if not m or m.deleted or (m.ref or {}).get("status") != "planned" or (m.expires_at and m.expires_at <= now) or (what != "end" and now - int(at) > OPEN_FOR): continue
         c = db.get(M.Conv, m.conv_id); by = db.get(M.User, m.sender)
@@ -204,7 +204,7 @@ def add_stats(call_id: str, b: StatsIn, u: M.User = Depends(current_user), db: S
 def admin_stats(days: int = 7, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     """Daily totals, newest first. avgJoinMs and droppedPct are worked out from the totals; a day with no calls is not listed."""
     days = max(1, min(90, days)); first = _day(M.now_ms() - (days - 1) * DAY); out = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == SNS, M.KV.key >= f"day:{first}", M.KV.key < "day:~").order_by(M.KV.key.desc())):
+    for r in db.scalars(select(M.KV).where(M.KV.ns == SNS, M.KV.key >= f"day:{first}", M.KV.key.like("day:%")).order_by(M.KV.key.desc())):
         _, day, platform, media = r.key.split(":"); v = r.value or {}; n = v.get("n", 0); frames = v.get("decoded", 0) + v.get("dropped", 0)
         out.append({"day": day, "platform": platform, "media": media, "calls": n, "avgJoinMs": round(v.get("joinSum", 0) / n) if n else None, "join": dict(zip(("under1s", "under2s", "under4s", "under8s", "slower"), v.get("join") or [])),
                     "droppedPct": round(100 * v.get("dropped", 0) / frames, 2) if frames else None, "avgRttMs": round(v["rttSum"] / v["rttN"]) if v.get("rttN") else None})

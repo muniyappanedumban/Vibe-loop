@@ -75,7 +75,7 @@ export function PulsePage() {
   const { Card, Gate, Kpi } = KIT;
   const [days, setDays] = useState(7); const r = useApi<any>(`/admin/pulse/overview?days=${days}`);
   return <Gate rs={[r]}>{() => { const d = r.data; return <div className="grid">
-    <Card title="Vibe Pulse" extra={<div className="row"><Fresh r={r} /><select value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 30, 90].map(x => <option key={x} value={x}>Last {x} day{x > 1 ? 's' : ''}</option>)}</select></div>}>
+    <Card title="Vibe Pulse" extra={<div className="row"><Fresh r={r} /><select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 30, 90].map(x => <option key={x} value={x}>Last {x} day{x > 1 ? 's' : ''}</option>)}</select></div>}>
       <div className="kpis"><Kpi label="Active today" value={String(d.people.activeToday)} sub={`${d.people.activeInWindow} in window`} />
         <Kpi label="Hush messagers" value={String(d.modules.hushMessagers)} /><Kpi label="Glow posters" value={String(d.modules.glowPosters)} />
         <Kpi label="Crash-free" value={pct(d.app.crashFreeShare)} sub={`${d.app.sessions} sessions`} /></div></Card>
@@ -98,10 +98,10 @@ export function CreatorDeskPage() {
   const list = useApi<any[]>(`/admin/creators?sort=${sort}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
   const one = useApi<any>(open ? `/admin/creators/${open}` : null);
   return <div className="grid">
-    <Card title="Creators" extra={<div className="row"><input placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />
-      <select value={sort} onChange={e => setSort(e.target.value)}><option value="followers">Most followers</option><option value="recent">Most active</option><option value="reports">Most reported</option></select></div>}>
+    <Card title="Creators" extra={<div className="row"><input aria-label="Search" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />
+      <select aria-label="Sort by" value={sort} onChange={e => setSort(e.target.value)}><option value="followers">Most followers</option><option value="recent">Most active</option><option value="reports">Most reported</option></select></div>}>
       <Gate rs={[list]}>{() => <table className="tbl"><thead><tr><th>Creator</th><th>Followers</th><th>Posts 30d</th><th>Open reports</th><th>Earn</th></tr></thead><tbody>
-        {list.data!.map(c => <tr key={c.id} onClick={() => setOpen(c.id)} style={{ cursor: 'pointer' }}><td>{c.handle} {c.verified && <Pill tone="blue">verified</Pill>} {c.suspended && <Pill tone="red">suspended</Pill>}</td>
+        {list.data!.map(c => <tr key={c.id} tabIndex={0} aria-label={`Open ${c.handle}`} onKeyDown={e => { if (e.key === 'Enter') setOpen(c.id); }} onClick={() => setOpen(c.id)} style={{ cursor: 'pointer' }}><td>{c.handle} {c.verified && <Pill tone="blue">verified</Pill>} {c.suspended && <Pill tone="red">suspended</Pill>}</td>
           <td>{c.followers}</td><td>{c.posts30d}</td><td>{c.openReports}</td><td>{c.monetization ?? '—'}</td></tr>)}</tbody></table>}</Gate></Card>
     {open && <Gate rs={[one]}>{() => { const d = one.data; return <Card title={d.profile.handle}>
       <p>{d.audience.followers} followers · {d.content.posts} posts ({d.content.posts30d} in 30 days, {d.content.removed} removed) · {d.content.reactions30d} reactions in 30 days</p>
@@ -120,7 +120,7 @@ export function HoodDeskPage() {
   const act = async (path: string, body: object, ok: string) => { try { await api(path, { method: path.endsWith('/rules') ? 'PUT' : 'POST', body }); setMsg(ok); d.reload(); } catch (e) { setMsg((e as Error).message); } };
   const reason = async (what: string) => { const r = await ask(`Reason to ${what} (shown to the people affected)`); return r && r.trim().length >= 5 ? r.trim() : null; };
   return <div className="grid">
-    <Card title="Hood management" extra={<div className="row"><input placeholder="Hood id (from Hush & Hoods)" value={tid} onChange={e => setTid(e.target.value)} /><button className="btn sm prism" disabled={!tid.trim()} onClick={() => setId(tid.trim())}>Open</button></div>}>
+    <Card title="Hood management" extra={<div className="row"><input aria-label="Hood id (from Hush & Hoods)" placeholder="Hood id (from Hush & Hoods)" value={tid} onChange={e => setTid(e.target.value)} /><button className="btn sm prism" disabled={!tid.trim()} onClick={() => setId(tid.trim())}>Open</button></div>}>
       <p className="note">Staff never see Hood messages here — only what reports contain.</p>{msg && <p className="small" role="status">{msg}</p>}</Card>
     <HoodSponsors />
     {id && <Gate rs={[d]}>{() => { const h = d.data; return <Card title={h.name}>
@@ -158,6 +158,27 @@ type Campaign = { id: string; title: string; body: string; deliverable: string; 
 type Limit = { least: number; most: number; name: string };
 type CampaignRules = { review: boolean; maxOpen: number; ratingDays: number; numbers?: Partial<Record<'maxOpen' | 'ratingDays', Limit>> };
 /** Campaigns that brands offer to creators (backend/app/marketplace.py; switches partnerships and brandCampaigns, OFF). A dispute is an ordinary ticket in Support. */
+type Who = { id: string; handle: string | null; name: string };
+type AgencyLink = { creator: Who; agency: Who; status: string; can: string[]; at: number | null; live: boolean };
+/** The Brand Manager's own page (right campaigns.read): the campaigns brands offer to creators, and the agency links between creators (backend/app/creator_team.py). */
+export function CampaignDeskPage() {
+  return <div className="grid"><BrandCampaigns /><AgencyLinks /></div>;
+}
+
+/** Who looks after whose account as an agency: a plain list, a search box, and a way to end one link with a reason that both sides read. */
+function AgencyLinks() {
+  const { Card, Gate, Pill } = KIT; const [q, setQ] = useState(''); const [msg, setMsg] = useState('');
+  const r = useApi<{ items: AgencyLink[]; total: number }>(`/admin/agency-links${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  const end = async (x: AgencyLink) => { const reason = await ask(`End the link between ${x.creator.handle ?? x.creator.name} and ${x.agency.handle ?? x.agency.name}? Why? Both of them read this.`); if (!reason || reason.trim().length < 5) return;
+    try { await api(`/admin/agency-links/${x.creator.id}/${x.agency.id}/end`, { method: 'POST', body: { reason: reason.trim().slice(0, 300) } }); setMsg('The link is ended. Both were told.'); r.reload(); } catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Agency links" extra={<input aria-label="Search agency links" placeholder="Handle or name" value={q} onChange={e => setQ(e.target.value)} />}>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    <Gate rs={[r]}>{() => r.data!.items.length ? <table className="tbl stack"><thead><tr><th>Creator</th><th>Agency</th><th>May</th><th>State</th><th></th></tr></thead><tbody>
+      {r.data!.items.map(x => <tr key={`${x.creator.id}:${x.agency.id}`}><td>{x.creator.handle ?? x.creator.name}</td><td>{x.agency.handle ?? x.agency.name}</td><td className="small">{x.can.length ? x.can.map(codeWord).join(', ') : '—'}</td>
+        <td>{x.status === 'invited' ? <Pill tone="gray">invited</Pill> : x.live ? <Pill tone="blue">working</Pill> : <Pill tone="red">paused</Pill>}</td><td><button className="ghost" onClick={() => end(x)}>End link</button></td></tr>)}</tbody></table>
+      : <p className="mute">No agency looks after a creator{q ? ' with that name' : ''}. Creators add one under Creator team in the app when the agency switch is on.</p>}</Gate></Card>;
+}
+
 function BrandCampaigns() {
   const { Card, Pill } = KIT; const first = useUrgentFirst('briefs'); const [status, setStatus] = useState(''); const [f, setF] = useState<CampaignRules | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const r = useApi<Campaign[]>(`/admin/briefs${status ? `?status=${status}` : ''}`); const rules = useApi<CampaignRules>('/admin/briefs/settings'); const v = f ?? rules.data;

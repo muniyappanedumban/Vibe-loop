@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from app import gst, journal as J, models as M, models_shop as S, pay_direct as PD, statements as ST
 from app.config_resolver import BASE
 from app.db import SessionLocal
+from app.models_recon import Refund
 from app.money_pauses import KINDS
 from tests import test_pay_day_one as D
 from tests.test_pay_day_one import arjun, day, lift, ok, open_day, people, store, two_stores, words      # noqa: F401
@@ -95,6 +96,16 @@ class Walk:
     def cancel(w):
         ok(w.c.post(f"/me/orders/{w.oid}/cancel", headers=w.h, json={})); assert w.look()["status"] == "voided"; w.nothing(); assert w.send(1).status_code == 409
         assert w.oid not in {x["orderId"] for x in ok(w.c.get("/admin/money/utr-checks", headers=w.admin))["items"]}; w.fresh()
+    def late(w):
+        """Nobody paid: it ends by itself and lets go. The money comes after that: the number still finds it, and what was bought opens (a shop order whose goods were let go gives the money back)."""
+        with SessionLocal() as db: db.get(M.Order, w.oid).at -= 73 * 3_600_000; db.commit(); PD.close_old(db)
+        me = lambda: ok(w.c.get(f"/me/orders/{w.oid}", headers=w.h)); d = me()      # noqa: E731
+        assert w.look()["status"] == "expired" and (d["phase"], d["status"]) == ("expired", "expired") and d["direct"]["late"] is True and "intent" not in d["direct"] and "UTR" in d["say"]; w.nothing()
+        ok(w.send(1)); assert me()["phase"] == "utr"
+        with SessionLocal() as db: PD.close_old(db)
+        w.nothing(); ok(w.says()); assert w.look()["status"] == "paid"; w.saw["late"] = w.open()
+        with SessionLocal() as db: back = db.scalar(select(func.sum(Refund.amount)).where(Refund.order_id == w.oid))
+        assert w.open() or (w.kind == "shop_order" and back == w.amount), "the money came late, and what was bought isn't there"      # a shop order goes on when its goods are still there, else all of the money goes back
     def fresh(w):
         """The same tap again gives a new payment, not a dead one."""
         (a, k) = w.again; r = w.c.post(*a, **k); j = r.json(); j = j.get("pay") if isinstance(j, dict) and isinstance(j.get("pay"), dict) else j; w.saw["again"] = [a[0], r.status_code, "new" if isinstance(j, dict) and j.get("orderId") not in (None, w.oid) else r.text[:200]]
@@ -102,7 +113,7 @@ class Walk:
         else:      # the tap carries the key of the order that ended: the cart makes a new one. Its goods are free at once
             with SessionLocal() as db: o = db.get(S.ShopOrder, db.get(M.Order, w.oid).ref_id); assert o.pay_state == "failed" and {p.state for p in db.scalars(select(S.ShopOrderPart).where(S.ShopOrderPart.order_id == o.id))} == {"cancelled"}
 
-@pytest.mark.parametrize("how", ["paid", "less", "more", "cancel"])
+@pytest.mark.parametrize("how", ["paid", "less", "more", "cancel", "late"])
 @pytest.mark.parametrize("kind", KINDS)
 def test_own_way(kind, how, request, day, tax, monkeypatch):
     tax(1800); fn = ROWS[kind]; last = []; post = day.post

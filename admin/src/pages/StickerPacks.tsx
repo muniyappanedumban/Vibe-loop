@@ -36,9 +36,9 @@ export function StickerPacks() {
       </tbody></table>}</Many>
     </Card>
     <Card title="Draft a pack">
-      <div className="row"><input placeholder="Pack id (a-z, 0-9, _)" value={id} onChange={e => setId(e.target.value)} /><input placeholder="Title" maxLength={40} value={title} onChange={e => setTitle(e.target.value)} /></div>
-      <textarea rows={5} placeholder="Image URLs you uploaded, one per line (up to 40)" value={art} onChange={e => setArt(e.target.value)} />
-      <div className="row"><input placeholder="stickers.<item>" value={code} onChange={e => setCode(e.target.value)} /><button className="btn sm" disabled={!id.trim() || !title.trim() || !art.trim()} onClick={save}>Save draft</button></div>
+      <div className="row"><input aria-label="Pack id (a-z, 0-9, _)" placeholder="Pack id (a-z, 0-9, _)" value={id} onChange={e => setId(e.target.value)} /><input aria-label="Title" placeholder="Title" maxLength={40} value={title} onChange={e => setTitle(e.target.value)} /></div>
+      <textarea aria-label="Image URLs you uploaded, one per line (up to 40)" rows={5} placeholder="Image URLs you uploaded, one per line (up to 40)" value={art} onChange={e => setArt(e.target.value)} />
+      <div className="row"><input aria-label="stickers.<item>" placeholder="stickers.<item>" value={code} onChange={e => setCode(e.target.value)} /><button className="btn sm" disabled={!id.trim() || !title.trim() || !art.trim()} onClick={save}>Save draft</button></div>
     </Card>
   </>;
 }

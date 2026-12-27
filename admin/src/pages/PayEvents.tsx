@@ -29,7 +29,7 @@ export function PayEvents() {
       <p><label className="small">Show <select value={res} onChange={x => setRes(x.target.value)}><option value="">all messages</option>{Object.entries(RESULT).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label></p>
       {!e.data.rows.length ? <p className="empty">No messages here yet.</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>When</th><th>Gateway</th><th>Result</th><th>Order</th><th /></tr></thead><tbody>
         {e.data.rows.slice(0, 100).map((r, i) => <tr key={i}><td>{when(r.at)}</td><td>{NAME[r.gateway] ?? r.gateway}</td><td><Pill tone={r.result === 'refused' || r.result === 'failed' ? 'coral' : 'gray'}>{RESULT[r.result] ?? r.result}{r.n > 1 ? ` × ${r.n}` : ''}</Pill><div className="muted small">{r.why}</div></td>
-          <td className="mono">{r.order ?? '—'}</td><td>{r.order ? <button className="btn sm ghost" disabled={busy} onClick={() => void check(r.order!)}>Ask the gateway again</button> : null}</td></tr>)}</tbody></table></div>}</>}</Card>;
+          <td className="mono">{r.order ?? '—'}</td><td>{r.order ? <button className="btn sm ghost" disabled={busy} onClick={() => void check(r.order!)}>Ask the gateway again</button> : null}</td></tr>)}</tbody></table>{e.data.rows.length > 100 ? <p className="small muted">The first 100 of {e.data.rows.length} are shown; the download has all of them.</p> : null}</div>}</>}</Card>;
 }
 
 export function MoneyFiles() {

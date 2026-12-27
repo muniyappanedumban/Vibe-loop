@@ -23,7 +23,7 @@ import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, ensureKeys, lockOwn, openOwn, senderState, Enc } from './e2ee';
 import { packMedia, parseMedia, type SealedFile } from './sealMediaCore';
 import { CHAT_UNKNOWN } from '../lib/sealRule';
-import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, NOT_LOCKED, OLD_PLAIN, outKind, sealBy } from './sealGate';
+import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, NOT_LOCKED, OLD_PLAIN, outKind, sealBy, toMyself } from './sealGate';
 import { lexText } from '../lib/lexicon';
 import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
@@ -293,6 +293,8 @@ export const chat = {
     if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : body.kind === 'voice' ? 'Voice' : 'Photo'}` }); return; }
     await wrap(call('POST', '/status', body)); await shown(chat.loadStatuses());
   },
+  /** The page before the oldest Mood on the phone (the server gives at most 100 at a time). Returns how many came. */
+  async loadOlderStatuses(): Promise<number> { const have = get().statuses; const at = Math.min(...have.map(s => s.at)); if (!online() || !have.length || !isFinite(at)) return 0; const r = await call<any[]>('GET', `/status?before=${at}`); const ids = new Set(have.map(s => s.id)); const more = normS(r).filter(s => !ids.has(s.id)); if (more.length) set(s => ({ statuses: [...s.statuses, ...more] })); return r.length; },
   async loadStatuses() { if (online()) await take(call<any[]>('GET', '/status'), r => set(s => fresh(s, { statuses: normS(r), ...got(s, 'statuses') }))); },
   /** Photo/video Moods still uploading (outbox) — shown first in the Moods grid with progress. */
   pendingStatuses(): Status[] {
@@ -348,7 +350,7 @@ outGate.locked = async it => {
 };
 outGate.no = it => {
   if (it.body?.lock) { if (!get().convsOf) return askList(); const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return s === true ? null : s === false ? NOT_LOCKED : CHAT_UNKNOWN; }
-  if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) return OLD_PLAIN;   // waited offline while Sealed was switched on
+  if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) { if (!get().convsOf) return askList(); return toMyself(get().convs.find(x => it.path === `/conv/${x.id}/messages`)) ? null : OLD_PLAIN; }   // waited offline while Sealed was switched on; "Message yourself" has nobody to encrypt to: its photos and its waiting words go (mayGoPlain let them in)
   if (it.kind !== 'msg' || it.file || it.body?.enc || !['text', 'viewonce'].includes(outKind(it.body ?? {}))) return null;
   if (!get().convsOf) return askList();   // after a restart: the chat list first, then the queue
   const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return !c || s === false ? null : s === true ? OLD_PLAIN : CHAT_UNKNOWN;

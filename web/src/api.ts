@@ -1,7 +1,7 @@
 /** Adworks web — API client. Uses the shared LoopVib identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
-import { refusal } from './plainError';
+import { refusal, withRef } from './plainError';
 import { whyNoFile } from './fileSay';
 import { ask as askOwn } from './ask';
 import { mayOffer, offerSwitch } from './rajiSwitch';
@@ -92,6 +92,7 @@ async function ask1<T = unknown>(path: string, opts: { method?: string; body?: u
     }
     const d = (data as { detail?: unknown } | null)?.detail;
     const msg = refusal(res.status, d);
+    const said = withRef(res.status, msg, res.headers.get('x-request-id'));      // a server fault names the request, for support
     const sw = res.headers.get('x-raji-switch');      // the person's own RAJI switch is off: offered in one press, then this goes on
     if (!opts.offered && mayOffer(opts.method ?? 'GET', path, res.status, sw)
       && await offerSwitch(sw, msg, askOwn, (p, body) => api(p, { method: 'PUT', body })) && (getToken() === tok || refresh.rotated.get(tok ?? '') === getToken())) return api<T>(path, { ...opts, offered: true }, stepUp, retried);
@@ -102,7 +103,7 @@ async function ask1<T = unknown>(path: string, opts: { method?: string; body?: u
       if ('retryWith' in next) return api<T>(path, opts, stepUp, true);
       if ('offline' in next) throw new ApiError('Can’t reach LoopVib. Check your connection and try again.', 0);   // still signed in
     }
-    throw new ApiError(msg, res.status, d);
+    throw new ApiError(said, res.status, d);
   }
   opts.onHeaders?.(res.headers);   // R113: paged lists carry the next cursor in X-Next-Cursor
   return data as T;

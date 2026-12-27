@@ -3,6 +3,8 @@ import e2eSource from '../e2e/run.mjs?raw';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../../src/App';
+import { preloadPages } from '../../src/App';
+beforeAll(() => preloadPages());      // pages are fetched on first use; here once, before any render
 import { _setAnswered } from '../../src/lib/siteLook';
 import routes from '../../src/content/routes.json';
 

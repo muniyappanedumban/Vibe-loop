@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
-from .security import current_user
+from .security import audit, current_user
 from .perms import perm
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
@@ -85,7 +85,7 @@ def ask(uid: str, b: AskIn, db: Session = Depends(get_db), a=Depends(STAFF)):
     for c in ids:
         db.add(M.Notice(user_id=c, kind="account", title="Is this really your friend?", body=f"LoopVib support is helping @{owner.handle} get back into their account. Only answer if you are sure.",
                         route="VouchAsk", params={"rid": rid}))
-    db.commit(); return {"rid": rid, "asked": len(ids)}
+    audit(db, a.handle, "recovery.ask_trusted", f"{uid}: {len(ids)} asked", ref=uid); db.commit(); return {"rid": rid, "asked": len(ids)}
 
 
 @router.get("/me/vouch-asks")

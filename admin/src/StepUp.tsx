@@ -40,7 +40,7 @@ export function StepUpSheet() {
         {p.methods.length > 1 && <div className="row wrap">{p.methods.map(m =>
           <button key={m} className={'btn sm ' + (m === method ? 'prism' : 'ghost')} onClick={() => { setMethod(m); setValue(''); setSent(false); setErr(null); }}>{LABEL[m] ?? m}</button>)}</div>}
         {isCode && !sent ? <button className="btn mt" disabled={busy} onClick={send}>Send code</button> :
-          <input autoFocus className="mt" type={method === 'password' ? 'password' : 'text'} inputMode={method === 'password' ? undefined : 'numeric'}
+          <input autoFocus className="mt" aria-label="Code or password" type={method === 'password' ? 'password' : 'text'} inputMode={method === 'password' ? undefined : 'numeric'}
             autoComplete={method === 'password' ? 'current-password' : 'one-time-code'} placeholder={LABEL[method] ?? method} value={value}
             onChange={e => setValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && value && confirm()} />}
         {err && <div className="errbox" role="alert">{err}</div>}

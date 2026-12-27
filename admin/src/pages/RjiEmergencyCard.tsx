@@ -13,7 +13,7 @@ export default function RjiEmergencyCard({ state, onChange }: { state?: Emergenc
   return <Card title="RAJI emergency stop" extra={<Pill tone={on ? 'coral' : 'mint'}>{on ? 'RAJI is OFF for everyone' : 'running'}</Pill>}>
     {on && state ? <p className="small">Stopped by {state.by}{state.at ? ` at ${new Date(state.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}: {state.reason}</p> : null}
     <div className="row" style={{ gap: 6 }}>
-      <input placeholder="Reason (required)" value={reason} onChange={e => setReason(e.target.value)} style={{ flex: 1 }} />
+      <input aria-label="Reason (required)" placeholder="Reason (required)" value={reason} onChange={e => setReason(e.target.value)} style={{ flex: 1 }} />
       <button className={on ? 'btn' : 'btn danger'} disabled={reason.trim().length < 5} onClick={go}>{on ? 'Turn RAJI back on' : 'Turn RAJI off for everyone now'}</button>
     </div>
     <p className="muted small">Turning it back on needs the owner or a second person.</p>
@@ -29,7 +29,7 @@ export function RjiModelRollbackCard({ onDone }: { onDone: () => void }) {
   return <Card title="Model settings history">
     {items.length ? <table className="tbl"><tbody>{items.map((x, i) => <tr key={i}><td>{new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{x.by}</td><td>{x.serverModel}</td><td className="muted">{x.phoneModelName || '-'}</td></tr>)}</tbody></table> : <p className="muted">No earlier settings saved yet.</p>}
     <div className="row" style={{ gap: 6 }}>
-      <input placeholder="Reason (required)" value={reason} onChange={e => setReason(e.target.value)} style={{ flex: 1 }} />
+      <input aria-label="Reason (required)" placeholder="Reason (required)" value={reason} onChange={e => setReason(e.target.value)} style={{ flex: 1 }} />
       <button className="btn" disabled={!items.length || reason.trim().length < 5} onClick={back}>Roll back to the previous setting</button>
     </div>
     {msg ? <p className="small" role="status">{msg}</p> : null}

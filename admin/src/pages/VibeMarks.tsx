@@ -25,8 +25,8 @@ export function VibeMarks() {
     <Card title={`VibeMarks · ${lib.data.marks.length} marks`}>
       <p>{counts.live} with published art · {counts.draft} drafts waiting for a second person · {counts.text} show a text label (no built-in icon yet). People see published icons only while Vibe Marks is switched on.</p>
       <div className="row">
-        <select value={cat} onChange={e => setCat(e.target.value)}><option value="all">All categories</option>{lib.data.categories.map(c => <option key={c} value={c}>{codeWord(c)}</option>)}</select>
-        <input placeholder="Search id or name" value={q} onChange={e => setQ(e.target.value)} />
+        <select aria-label="Category" value={cat} onChange={e => setCat(e.target.value)}><option value="all">All categories</option>{lib.data.categories.map(c => <option key={c} value={c}>{codeWord(c)}</option>)}</select>
+        <input aria-label="Search id or name" placeholder="Search id or name" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       <SavedFilterBar table="vibe-marks" f={{ cat: [cat, setCat, 'all'], q: [q, setQ] }} />
       {msg ? <p role="status">{msg}</p> : null}

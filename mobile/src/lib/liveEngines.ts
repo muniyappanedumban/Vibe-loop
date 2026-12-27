@@ -8,6 +8,8 @@ export const ownOf = (key: LiveKey): Own[] => LIVE[key].own as unknown as Own[];
 /** Drawn from words alone: no photo is needed. */
 export const WORDS_ONLY: readonly LiveKey[] = ['struckMedal', 'chromeName', ...PARTS.flatMap(p => p.wordsOnly) as LiveKey[]];
 /** Works from words, and takes a photo too if the person wants. */
+/** Engines that need no photo but draw people: the page says they are drawings (a photo engine says so already). */
+export const DRAWN_PEOPLE: readonly LiveKey[] = ['crowdLights', 'thirdUmpire', 'nextBall', 'foleyPads', 'frontRow'];
 export const MAY_PHOTO: readonly LiveKey[] = ['sceneWords', 'weekAura', ...PARTS.flatMap(p => p.mayPhoto) as LiveKey[]];
 /** Takes several photos: the fewest and the most. */
 export const ALBUM: Partial<Record<LiveKey, [number, number]>> = { photoTrailer: [4, 12], photoTable: [2, 12], photoCuts: [2, 8], ...Object.assign({}, ...PARTS.map(p => p.album)) };

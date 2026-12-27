@@ -2695,6 +2695,10 @@
     "name": "Slow motion part",
     "line": "People can make one part of their own video slower or faster, with the rest left as filmed."
   },
+  "placeLooks": {
+    "name": "Looks by place",
+    "line": "Place looks in the one-tap list: hill station, sea, temple town, old city, tea garden, backwaters, desert fort, city night. Own drawings."
+  },
   "snapLooks": {
     "name": "Looks on Quick Looks",
     "line": "A Quick Look carries its lens, words and place label, and the other person sees them when it is opened."

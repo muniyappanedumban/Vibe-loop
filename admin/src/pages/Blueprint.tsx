@@ -65,7 +65,7 @@ export function Blueprint() {
       <Card title="New version">
         {msg ? <p className="small" role="status">{msg}</p> : null}
         <BlueprintEditor spec={spec} onChange={setSpec} platform={platform} />
-        <input placeholder="What changed (optional)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
+        <input aria-label="What changed (optional)" placeholder="What changed (optional)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
         <details><summary className="small">As text, for developers</summary><textarea aria-label="Layout JSON" rows={14} spellCheck={false} style={{ fontFamily: 'monospace' }} value={spec} onChange={e => setSpec(e.target.value)} /></details>
         <PhonePreview spec={spec} platform={platform} />
         <div className="row">
@@ -87,7 +87,7 @@ export function Blueprint() {
       <Card title="Versions">
         <div className="row small">
           <label>Rollout % <input type="number" min={0} max={100} value={pub.pct} onChange={e => setPub({ ...pub, pct: e.target.value })} style={{ width: 70 }} /></label>
-          <input placeholder="Also these user ids (comma-separated)" value={pub.users} onChange={e => setPub({ ...pub, users: e.target.value })} />
+          <input aria-label="Also these user ids (comma-separated)" placeholder="Also these user ids (comma-separated)" value={pub.users} onChange={e => setPub({ ...pub, users: e.target.value })} />
           <label>Publish at (India time) <input type="datetime-local" value={pub.at} onChange={e => setPub({ ...pub, at: e.target.value })} /></label>
         </div>
         <table><thead><tr><th>v</th><th>Status</th><th>Rollout</th><th>Publish at (IST)</th><th>Note</th><th></th></tr></thead><tbody>
@@ -114,7 +114,7 @@ export function Blueprint() {
       <Card title="Emergency rollback">
         <p className="small">Goes back at once to the last-known-good version (or the previous one), for everyone. One person can do this; the reason is kept in the history.</p>
         <div className="row">
-          <input placeholder="Reason (at least 5 characters)" maxLength={200} value={reason} onChange={e => setReason(e.target.value)} />
+          <input aria-label="Reason (at least 5 characters)" placeholder="Reason (at least 5 characters)" maxLength={200} value={reason} onChange={e => setReason(e.target.value)} />
           <button className="btn sm danger" disabled={!okScreen || reason.trim().length < 5} onClick={() => go(async () => {
             if (!await sure(`Roll ${screen} (${platform}) back now for everyone?`)) return 'Cancelled';
             const r = await api<{ archived: number[]; lastKnownGood: number | null; liveForEveryoneNow: number | null }>(`/admin/blueprint/rollback?screen=${screen}&platform=${platform}&reason=${encodeURIComponent(reason.trim())}`, { method: 'POST' });

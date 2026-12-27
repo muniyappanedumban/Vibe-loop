@@ -40,7 +40,7 @@ export function OnboardingArtPage() {
           <td><b>{keyInWords(step)}</b></td>
           <td>{cur && <img src={src(cur.url)} alt={cur.alt} style={{ height: 48, borderRadius: 6, display: 'block', marginBottom: 4 }} />}
             <input type="file" accept="image/*" aria-label={`Image for ${keyInWords(step)}`} onChange={e => set({ file: e.target.files?.[0] ?? null })} />
-            <input placeholder="or https:// URL" value={d.url} maxLength={300} onChange={e => set({ url: e.target.value })} /></td>
+            <input aria-label="or https:// URL" placeholder="or https:// URL" value={d.url} maxLength={300} onChange={e => set({ url: e.target.value })} /></td>
           <td><input placeholder="Describe the image" value={d.alt} maxLength={200} onChange={e => set({ alt: e.target.value })} aria-label={`Description of the image for ${keyInWords(step)}`} /></td>
           <td style={{ whiteSpace: 'nowrap' }}>
             <button className="btn sm ink" disabled={busy === step} onClick={() => save(step)}>{busy === step ? 'Saving…' : 'Save'}</button>{' '}

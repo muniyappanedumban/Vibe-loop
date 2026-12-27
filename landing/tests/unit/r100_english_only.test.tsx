@@ -3,6 +3,8 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../../src/App';
+import { preloadPages } from '../../src/App';
+beforeAll(() => preloadPages());      // pages are fetched on first use; here once, before any render
 import routes from '../../src/content/routes.json';
 import { LIVE_LANGUAGES } from '../../src/content/languages';
 import indexHtml from '../../index.html?raw';

@@ -4,6 +4,7 @@
 // calls/sign-in/payments. Older servers (404) → nothing.
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
+import { askAgain } from '../lib/askOnce';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, AccessibilityInfo } from 'react-native';
@@ -28,6 +29,7 @@ export function InAppHost() {
     (async () => {
       // let launch-time announcements / promos claim the screen first, then show at most one message
       await new Promise(r => setTimeout(r, 2500)); if (useRoute.getState().overlay || useRoute.getState().name !== route) return;
+      if (!askAgain(`inapp:${active}:${module}:${route}`, 60_000)) return;      // the same screen within a minute: asked once
       try {
         const list = await call<Msg[]>('GET', `/inapp/messages?screen=${encodeURIComponent(route)}&module=${module === 'chat' ? 'hush' : 'glow'}&deviceId=${encodeURIComponent(await deviceId())}`);
         const next = (list ?? []).find(x => !shown.current.has(x.id + ':' + x.version) && !(x.commercial && inHush()));

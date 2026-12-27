@@ -117,3 +117,18 @@ def test_ready_made_films_are_a_part_only_while_they_are_on(client, riya, admin)
     keys = lambda: [x["key"] for x in client.get("/studio/mine", headers=riya).json()["items"]]      # noqa: E731
     set_features(client, admin, studioTemplates=False); assert "templates" not in keys() and "words" in keys()
     set_features(client, admin, studioTemplates=True); assert "templates" in keys(); set_features(client, admin, studioTemplates=False)
+
+
+@real
+def test_shorts_and_learning_use_only_what_was_looked_through(client, riya):
+    """GET /studio/shorts says "not ready" until the file was looked through; POST /studio/styles/learn takes only the owner's videos, at least three."""
+    a, b, c = video(6), video(6), video(6)
+    assert client.get("/studio/shorts", params={"url": a}, headers=riya).json() == {"ready": False, "items": []}
+    assert client.get("/studio/shorts", params={"url": video(2, owner="usr_admin")}, headers=riya).status_code == 404
+    assert client.post("/studio/styles/learn", headers=riya, json={"urls": [a, b]}).status_code == 422                                   # fewer than three
+    assert client.post("/studio/styles/learn", headers=riya, json={"urls": [a, b, put("image", "jpg", "image/jpeg", None)]}).status_code == 400      # a photo
+    r = client.post("/studio/styles/learn", headers=riya, json={"urls": [a, b, c]}).json(); assert sorted(r["waiting"]) == sorted([a, b, c]) and r["found"] == []
+    client.post("/studio/look", headers=riya, json={"urls": [a, b, c]})
+    with SessionLocal() as db: assert SJ.run_once(db) >= 1
+    s = client.get("/studio/shorts", params={"url": a}, headers=riya).json(); assert s["ready"] is True and isinstance(s["items"], list)
+    r = client.post("/studio/styles/learn", headers=riya, json={"urls": [a, b, c]}).json(); assert isinstance(r["waiting"], list) and isinstance(r["found"], list) and all(set(x) >= {"key", "value", "sure"} for x in r["found"])

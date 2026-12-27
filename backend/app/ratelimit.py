@@ -12,6 +12,7 @@ import ipaddress, logging, math, threading, time, uuid
 from collections import deque
 from fastapi import Depends, HTTPException, Request
 from .config import REDIS_URL, TRUST_PROXY, TRUST_PROXY_HOPS
+from .server_bridge import SHARED_WINDOW, bridge
 
 log = logging.getLogger("vibeloop.ratelimit")
 
@@ -30,7 +31,23 @@ class MemoryBackend:
             if len(q) >= limit: return max(1, math.ceil(q[0] + window_sec - now))
             q.append(now)
             if len(self._hits) > 200_000: self._gc(now)
-            return None
+        if window_sec >= SHARED_WINDOW: bridge.send("hit", key, [[uuid.uuid4().hex, time.time()]], window_sec)
+        return None
+
+    def note(self, key: str, hits: list, window_sec: int):
+        """Hits that another server counted (server_bridge)."""
+        off = time.monotonic() - time.time()
+        with self._lock:
+            q = sorted(self._hits.get(key, ())); new = sorted(at + off for _, at in hits)
+            from bisect import bisect_left      # the same hit told by two servers differs by a rounding: within 2 ms of one we have, it is that one
+            near = lambda t: any(0 <= i < len(q) and abs(q[i] - t) < 0.002 for i in (bisect_left(q, t) - 1, bisect_left(q, t)))      # noqa: E731
+            self._hits[key] = deque(sorted([*q, *(t for t in new if not near(t))]))
+
+    def copy(self, most: int, each: int):
+        """The slow limits that are not about writing (codes, sign-ins), for a server that has just begun."""
+        off = time.time() - time.monotonic()
+        with self._lock: rows = [(k, list(q)[-each:]) for k, q in self._hits.items() if q and not k.startswith(("w:", "ip:"))][:most]
+        for k, q in rows: yield ("hits", k, [["", t + off] for t in q], 86_400 if ":day:" in k else WINDOW)
 
     def _gc(self, now: float):
         for k in [k for k, q in self._hits.items() if not q or q[-1] < now - 3600]: del self._hits[k]
@@ -60,12 +77,28 @@ class RedisBackend:
         self.fallback = MemoryBackend()  # used only while Redis is unreachable
 
     def hit(self, key: str, limit: int, window_sec: int) -> int | None:
+        now, who = time.time(), uuid.uuid4().hex
         try:
-            retry = int(self._script(keys=[self.prefix + key], args=[time.time(), window_sec, limit, uuid.uuid4().hex]))
+            retry = int(self._script(keys=[self.prefix + key], args=[now, window_sec, limit, who]))
         except Exception as e:  # fail to local counting, not open
             log.error("rate limiter: redis unavailable (%s) — counting in this process", type(e).__name__)
             return self.fallback.hit(key, limit, window_sec)
+        if not retry and window_sec >= SHARED_WINDOW: bridge.send("hit", key, [[who, now]], window_sec)
         return retry or None
+
+    def note(self, key: str, hits: list, window_sec: int):
+        """Hits that another server counted (server_bridge). Each has its own name, so the same one twice counts once."""
+        p = self.r.pipeline(); p.zadd(self.prefix + key, {who: at for who, at in hits}); p.expire(self.prefix + key, int(window_sec) + 1); p.execute()
+
+    def copy(self, most: int, each: int):
+        """The slow limits that are not about writing (codes, sign-ins), for a server that has just begun."""
+        n = 0
+        for k in self.r.scan_iter(self.prefix + "*", count=1000):
+            key = k.decode()[len(self.prefix):]
+            if key.startswith(("w:", "ip:")): continue
+            rows = self.r.zrange(k, -each, -1, withscores=True); n += 1
+            if rows: yield ("hits", key, [[m.decode(), at] for m, at in rows], 86_400 if ":day:" in key else WINDOW)
+            if n >= most: return
 
     def reset(self):
         for k in self.r.scan_iter(self.prefix + "*"): self.r.delete(k)

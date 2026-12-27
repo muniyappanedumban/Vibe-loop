@@ -15,11 +15,11 @@ the order, through routes_money.mark_paid, so the receipt, notices and books are
                                           refused: only payments that can still be completed, so one found later isn't lost
   POST    /admin/money/utr-checks/{oid}   {ok, note, utr?}  finance write; a UTR used on another order is refused. ok also for one that was refused before (the money came later, or was
                                           overlooked); utr: an earlier number of the payer's, when the money came with that one"""
-import re
+import logging, re
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, cast, select
+from sqlalchemy import BigInteger, cast, func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -29,7 +29,8 @@ from .kvutil import kv_put, kv_lock
 from .perms import perm
 from .security import current_user, audit
 
-router = APIRouter(tags=["money"])
+router = APIRouter(tags=["money"]); log = logging.getLogger("vibeloop.money")
+OPEN = ("created", "expired")      # a UTR is taken for both: an expired one was only closed because nobody told us of any money
 PROVIDER, NS = "upi_direct", "utr_check"
 UTRS = 4      # a wrong number can be sent again this often in all; then a person helps
 MODES = ("gateway", "direct", "seller")
@@ -66,7 +67,7 @@ def seller(db: Session) -> str:
 def intent(db: Session, o: M.Order) -> dict:
     from .pay_accounts import active, of
     d = of(db, o.id) or _kv(db, "direct"); name = d.get("payee") or seller(db); q = urlencode({"pa": d["upiId"], "pn": name[:50], "am": f"{o.amount / 100:.2f}", "cu": "INR", "tn": o.id[:35], "tr": o.id[:35]})
-    return {"intent": f"upi://pay?{q}", "qr": f"upi://pay?{q}", "upiId": d["upiId"], "payee": name, "accounts": [{"id": x["id"], "upiId": x["upiId"], "name": x["label"] or x["payee"]} for x in active(db)], "amount": o.amount, "next": "Pay in your UPI app, then type the 12-digit UTR it shows"}
+    return {"intent": f"upi://pay?{q}", "qr": f"upi://pay?{q}", "upiId": d["upiId"], "payee": name, "accounts": [{"id": x["id"], "upiId": x["upiId"], "name": x["label"] or x["payee"]} for x in active(db)], "amount": o.amount, "until": o.at + __import__("app.money_limits", fromlist=["x"]).own_upi_ttl_ms(db), "next": "Pay in your UPI app, then type the 12-digit UTR it shows"}
 
 def start(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, note: str, on_created=None) -> dict | None:
     """Called by routes_money.create_order after its checks (pauses, rupees, amount, shown). None: go on with the gateway."""
@@ -122,7 +123,7 @@ def give_utr(oid: str, b: UtrIn, u: M.User = Depends(current_user), db: Session 
     if not UTR.match(b.utr): raise HTTPException(422, "A UTR is 12 digits")
     o = own(db, u, oid)
     if o.provider != PROVIDER: raise HTTPException(404, "Not found")
-    if o.status != "created": raise HTTPException(409, {"code": "not_open", "message": "This payment can't take a UTR now"})
+    if o.status not in OPEN: raise HTTPException(409, {"code": "not_open", "message": "This payment can't take a UTR now"})
     r = kv_lock(db, NS, oid, {}); was = dict(r.value or {})
     if was.get("utr") and was.get("state") != "refused": raise HTTPException(409, {"code": "sent", "message": "A UTR was sent for this payment already; our team is checking it"})
     before = [*(was.get("before") or []), {"utr": was["utr"], "at": was.get("at"), "note": was.get("note")}] if was.get("utr") else []      # one wrong digit must not close the way: what was sent before stays on the record, for our team
@@ -193,24 +194,29 @@ def read_qr(b: QrIn, a: M.User = Depends(perm("finance"))):
 
 @router.get("/admin/money/upi-qr")
 def draw_qr(upiId: str = Query(max_length=256), payee: str = Query("", max_length=50), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    if not VPA.match(upiId): raise HTTPException(422, "That isn't a UPI ID (name@bank)")
+    return {"picture": picture(f"upi://pay?{urlencode({'pa': upiId, 'pn': payee.strip() or seller(db), 'cu': 'INR'})}")}
+
+def picture(link: str) -> str:
     import base64
     import cv2, numpy as np
-    if not VPA.match(upiId): raise HTTPException(422, "That isn't a UPI ID (name@bank)")
-    code = cv2.QRCodeEncoder.create().encode(f"upi://pay?{urlencode({'pa': upiId, 'pn': payee.strip() or seller(db), 'cu': 'INR'})}")
+    code = cv2.QRCodeEncoder.create().encode(link)
     if code.shape[0] < 21: raise HTTPException(500, "The QR code could not be made")
     big = cv2.resize(cv2.copyMakeBorder(code, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255), None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST)
-    return {"picture": "data:image/png;base64," + base64.b64encode(cv2.imencode(".png", np.asarray(big))[1].tobytes()).decode()}
+    return "data:image/png;base64," + base64.b64encode(cv2.imencode(".png", np.asarray(big))[1].tobytes()).decode()
 
 _AT = cast(M.KV.value["at"].as_string(), BigInteger)      # the database sorts and filters before it cuts a list off
 
 @router.get("/admin/money/utr-checks")
-def checks(state: str = "waiting", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
-    q = select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string() == state)
-    if state == "refused": q = q.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status == "created")      # what was paid or cancelled since is finished
-    out = [{"orderId": r.key, **(r.value or {})} for r in db.scalars(q.order_by(_AT if state in ("waiting", "refused") else _AT.desc()).limit(500))]      # still to do: the oldest first. Done: the newest first
+def checks(state: str = "waiting", limit: int = Query(500, ge=1, le=500), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    """items: at most `limit` of them (the oldest first while still to do, else the newest first). total: how many there are in all, so a count never reads the whole list and a cut list says so."""
+    w = [M.KV.ns == NS, M.KV.value["state"].as_string() == state]; q = select(M.KV).where(*w); c = select(func.count()).select_from(M.KV).where(*w)
+    if state == "refused":      # what was paid or cancelled since is finished
+        q = q.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status.in_(OPEN)); c = c.join(M.Order, M.Order.id == M.KV.key).where(M.Order.status.in_(OPEN))
+    out = [{"orderId": r.key, **(r.value or {})} for r in db.scalars(q.order_by(_AT if state in ("waiting", "refused") else _AT.desc()).limit(limit))]
     from .utr_statement import in_bank
     from .routes_txmon import payers
-    bank, who = in_bank(db, out), payers(db, {x.get("uid") for x in out}); return {"items": [{**x, **who.get(x.get("uid"), {}), "inBank": bank.get(x["orderId"])} for x in out]}      # inBank: the UTR of theirs a bank statement has shown with this amount
+    bank, who = in_bank(db, out), payers(db, {x.get("uid") for x in out}); return {"items": [{**x, **who.get(x.get("uid"), {}), "inBank": bank.get(x["orderId"])} for x in out], "total": db.scalar(c) or 0}      # inBank: the UTR of theirs a bank statement has shown with this amount
 
 class CheckIn(BaseModel):
     came: int | None = Field(None, gt=0, le=100_000_000)      # with ok false: this number is in the bank, but with another amount (paise)
@@ -226,7 +232,7 @@ def _other(db: Session, r: M.KV, v: dict, b: CheckIn, a: M.User, oid: str) -> di
     if db.scalar(select(M.KV.key).where(M.KV.ns == NS, M.KV.key != oid, M.KV.value["utr"].as_string() == v["utr"], M.KV.value["state"].as_string() == "paid").limit(1)): raise HTTPException(409, {"code": "utr_used", "message": "This UTR already paid another order"})
     if US.on(db, "utrStatementOnly") and not US.seen(db, v["utr"], b.came): raise HTTPException(409, {"code": "no_statement", "message": "The bank statement doesn't show this UTR and amount yet. Import the statement first"})
     o = PO.locked(db, oid)
-    if not o or o.status not in ("created", "voided") or not owe_back(db, o, b.came, f"another amount than the price of {o.amount / 100:.2f}: to give back"): raise HTTPException(409, {"code": "not_open", "message": "This payment is finished already"})
+    if not o or o.status not in (*OPEN, "voided") or not owe_back(db, o, b.came, f"another amount than the price of {o.amount / 100:.2f}: to give back"): raise HTTPException(409, {"code": "not_open", "message": "This payment is finished already"})
     o.status = "voided"; _let_go(db, o); v.update(state="paid", by=a.handle, note=f"another amount came: {b.note}"[:300], came=b.came, done=M.now_ms()); r.value = v
     db.add(M.Notice(user_id=v["uid"], kind="payment", title="You sent a different amount", body=f"₹{b.came / 100:,.2f} reached us, but the price is ₹{o.amount / 100:,.2f}. We are sending your money back. Please pay again with the exact amount.", route="PaymentResult", params={"orderId": oid}))
     audit(db, a.handle, "pay.utr_check", f"{oid} another amount {b.came}: {b.note}"[:300]); db.commit(); return {"ok": True, "state": "other_amount"}
@@ -262,6 +268,23 @@ def _let_go(db: Session, o: M.Order) -> None:
     from .models_shop import ShopOrder as SO
     from .shop_orders import failed
     if (x := db.get(SO, o.ref_id)) and x.pay_order_id == o.id: failed(db, x.id)
+
+def close_old(db: Session, limit: int = 200) -> int:
+    """A payment to our own UPI ID that nobody reported ends after the admin's hours (money_limits ownUpiHours), counted from its start, or from the day our team didn't find its UTR.
+    "expired", not "voided": money that comes late is still matched with its UTR and completes the payment. Never one whose UTR waits for our team. A part of a payment ends with its whole (pay_parts)."""
+    from . import pay_orders as PO
+    from .money_limits import own_upi_ttl_ms
+    last = M.now_ms() - own_upi_ttl_ms(db); n = 0
+    ids = db.scalars(select(M.Order.id).where(M.Order.provider == PROVIDER, M.Order.status == "created", M.Order.kind != "part", M.Order.at < last).order_by(M.Order.at).limit(2000)).all()
+    for oid in ids:
+        if n >= limit: break
+        try:
+            r = db.get(M.KV, (NS, oid), with_for_update=True, populate_existing=True); v = (r.value if r else None) or {}      # the same lock as sending and checking a UTR
+            o = PO.locked(db, oid) if v.get("state") != "waiting" and (v.get("done") or 0) < last else None
+            if not o or o.status != "created": db.rollback(); continue
+            o.status = "expired"; _let_go(db, o); PO._over(db, o); audit(db, "job:payorders", "order.expired", oid); db.commit(); n += 1
+        except Exception: log.exception("own UPI payment %s could not be closed", oid); db.rollback()
+    db.rollback(); return n
 
 def void(db: Session, oid: str, who: str, why: str, u: M.User | None = None) -> dict:
     """An open order is asked about once more (the gateway, where it may be asked), then closed as "voided": nothing can pay it from here on.

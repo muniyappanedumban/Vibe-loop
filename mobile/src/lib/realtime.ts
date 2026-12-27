@@ -56,7 +56,9 @@ export function connectRealtime() {
   };
   ws.onerror = () => { try { mine.close(); } catch {} };
 }
-function schedule() { clearTimeout(timer); if (opened && Date.now() - opened > 10_000) tries = 0; opened = 0; tries++; useRealtime.setState({ status: 'retrying' }); timer = setTimeout(connectRealtime, Math.min(30_000, 1000 * 2 ** Math.min(tries, 5))); }
+function schedule() { clearTimeout(timer); if (opened && Date.now() - opened > 10_000) tries = 0; opened = 0; tries++; useRealtime.setState({ status: 'retrying' }); timer = setTimeout(connectRealtime, retryWait(tries)); }
+/** Growing waits, each spread over its own length: after a server restart every phone would come back in the same second, and the next server would fall too. */
+export function retryWait(n: number, draw = Math.random) { const base = Math.min(30_000, 1000 * 2 ** Math.min(n, 5)); return Math.round(base / 2 + draw() * base / 2); }
 export function disconnectRealtime() { clearTimeout(timer); clearTimeout(helloTimer); clearInterval(pinger); tries = 0; const old = ws; ws = null; try { old?.close(); } catch {} useRealtime.setState({ status: 'off', typing: {}, presence: {} }); }
 export const typingIn = (convId: string) => Object.entries(useRealtime.getState().typing[convId] ?? {}).filter(([, t]) => t && Date.now() - t < 6000).map(([u]) => u);
 // At once, not after a while: Android stops an app's timers when it is left. Also when the last call ends there.
