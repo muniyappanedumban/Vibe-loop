@@ -2,7 +2,7 @@
 import json
 from datetime import date, datetime, timedelta, timezone
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, object_session
 from . import models as M, models_shop as S, shop_admin as SA
 from .crypto_store import decrypt, encrypt
