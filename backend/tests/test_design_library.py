@@ -16,12 +16,15 @@ def test_off_by_default(client, riya):
     assert client.get("/admin/maker/templates", headers=riya).status_code == 403
     assert client.put("/admin/maker/templates", headers=riya, json={"ids": ["invite-01"], "on": False}).status_code == 403
 
+PLAIN = [t for t in L.ALL if t["set"] not in L.HERO_SETS]      # the hero posters wait for their own switch
+
+
 def test_pages_kinds_search(client, riya, on):
     assert client.get("/maker", headers=riya).json()["library"] is True
-    p = client.get("/maker/templates", headers=riya).json(); assert len(p["items"]) == 12 and p["total"] == len(L.ALL) >= 200 and len({t["set"] for t in p["items"]}) == min(12, len(L.SETS))
+    p = client.get("/maker/templates", headers=riya).json(); assert len(p["items"]) == 12 and p["total"] == len(PLAIN) >= 200 and len({t["set"] for t in p["items"]}) == min(12, len(L.SETS))
     seen, at = set(), 0
     while at is not None: p = client.get(f"/maker/templates?start={at}", headers=riya).json(); seen |= {t["id"] for t in p["items"]}; at = p["next"]
-    assert seen == L.IDS
+    assert seen == {t["id"] for t in PLAIN}
     p = client.get("/maker/templates?kind=festival&q=Diwali LAMP", headers=riya).json(); assert p["total"] >= 1 and all(t["set"] == "festival" for t in p["items"])
     p = client.get("/maker/templates?q=zzzz", headers=riya).json(); assert p["total"] == 0 and p["next"] is None
     p = client.get("/maker/templates?kind=resume&lang=ta", headers=riya).json(); assert p["total"] >= 21 and all(t["lang"] == "ta" and t["say"]["title"] for t in p["items"]) and len(p["items"]) == 12
@@ -48,13 +51,15 @@ def test_the_designs_really_differ():
         assert s["need"] in {f["key"] for f in s["fields"]} and k in L.K.PAGES_MM and abs(s["mm"][0] / s["mm"][1] - s["w"] / s["h"]) < .02, k
 
 def test_every_step_is_one_the_app_can_draw():
-    colours = {"bg", "ink", "soft", "accent", "onAccent"}; size = {"r": 8, "c": 6, "p": 6, "f": 5, "t": 11, "l": 8}
+    class Colours(set):      # a role the person's colour fills in, or (hero posters, 27 Dec) a fixed hex colour of the scene
+        def __contains__(self, k): return set.__contains__(self, k) or bool(re.fullmatch(r"#[0-9a-fA-F]{6}", str(k)))
+    colours = Colours({"bg", "ink", "soft", "accent", "onAccent"}); size = {"r": 8, "c": 6, "p": 6, "f": 5, "t": 11, "l": 8}
     for t in L.ALL:
         s = L.SETS[t["set"]]; keys = {f["key"] for f in s["fields"]}; used = set()
         for o in t["ops"]:
             assert len(o) == size[o[0]], (t["id"], o[0])
             if o[0] in "tl": assert o[1] in keys and o[2] >= 0 and o[3] >= 0 and o[2] + o[4] <= s["w"] + 1 and o[3] + o[5] <= s["h"] + 1 and o[7] in colours, (t["id"], o); used.add(o[1])
-            if o[0] == "p": assert re.fullmatch(r"[MLQTCZ0-9. \-]+", o[1]) and o[2] in colours | {""} and o[3] in colours | {""}, t["id"]
+            if o[0] == "p": assert re.fullmatch(r"[MLQTCZ0-9. \-]+", o[1]) and (o[2] == "" or o[2] in colours) and (o[3] == "" or o[3] in colours), t["id"]
             if o[0] == "r": assert o[5] in colours
             if o[0] == "c": assert o[4] in colours
         assert used == keys, t["id"]      # every field the person fills in is drawn
@@ -81,3 +86,17 @@ def test_tamil_nadu_festival_collections(client, riya, on):
     r = client.get("/maker/templates", headers=riya).json()
     for w in ("deepavali", "pongal", "puthandu", "karthigai", "navaratri", "vinayagar", "ramzan"):
         assert w in r["ideas"], w; assert client.get(f"/maker/templates?q={w}", headers=riya).json()["total"] >= 8, w
+
+
+def test_hero_posters_need_their_own_switch(client, riya, admin, on, monkeypatch):
+    """Owner 27 Dec: the hero posters (own photo, drawn crew, rough letters) are their own sets, shown only with features.heroPosters."""
+    from app.config_resolver import BASE
+    assert BASE["features"]["heroPosters"] is False and L.HERO_SETS == ("hero", "herostory")
+    assert all(t["set"] not in L.HERO_SETS for t in client.get("/maker/templates?kind=hero", headers=riya).json()["items"])
+    assert "hero" not in client.get("/maker/templates", headers=riya).json()["sets"]
+    monkeypatch.setitem(BASE["features"], "heroPosters", True)
+    r = client.get("/maker/templates?kind=hero", headers=riya).json(); assert r["total"] == 10 and all(t["set"] == "hero" for t in r["items"]) and r["sets"]["hero"]["photo"] is True
+    assert client.get("/maker/templates?kind=herostory", headers=riya).json()["total"] == 10
+    assert client.get("/maker/templates?q=police", headers=riya).json()["total"] >= 2      # one poster and one story for every kind of person
+    kinds = {t["name"].split(",")[0] for t in L.ALL if t["set"] == "hero"}; assert len(kinds) == 10
+    for t in [t for t in L.ALL if t["set"] in L.HERO_SETS]: assert t["ops"][0][0] == "f" and sum(o[0] == "c" for o in t["ops"]) >= 4 and sum(o[1] == "title" for o in t["ops"] if o[0] == "t") == 2

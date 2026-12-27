@@ -2728,6 +2728,8 @@
   "app.chat.vault.the_vault_locks_again_when_you_leave_the": "ആപ്ലിക്കേഷൻ ഉപേക്ഷിക്കുമ്പോൾ Vault വീണ്ടും ലോക്ക് ചെയ്യും.",
   "app.chat.webKeys.title": "ആപ്ലിക്കേഷനിൽ ഈ ചാറ്റ തുറക്കുക",
   "app.chat.MoodPeople.add": "Mood ചേർക്കുക",
+  "app.screens.DesignMaker.to_mood": "Mood ആയി പങ്കിടുക",
+  "app.screens.DesignMaker.to_video": "ചെറിയ വീഡിയോ ഉണ്ടാക്കുക",
   "app.chat.MoodPeople.ends_h": "{n} മണിക്കൂറിൽ തീരും",
   "app.chat.MoodPeople.ends_m": "{n} മിനിറ്റിൽ തീരും",
   "app.chat.MoodPeople.many": "{n} Moods",

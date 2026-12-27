@@ -271,3 +271,14 @@ def test_the_first_things_people_ask(client, riya, raji):
     for q in ("How do I post a video with two people side by side?", "how do I add money", "post a video", "how do I share a photo in a chat"): assert how_to(q) is None, q      # another question: not these
     say = lambda t: client.post("/raji/ask", headers=riya, json={"text": t}).json()
     assert say("open my profile")["open"] == "Profile"; r = say("How do I post a video?"); assert r["kind"] == "part" and r["open"] == "Create" and "Share" in r["say"]
+
+
+def test_a_hero_poster_ask_opens_the_hero_designs(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    for k in ("designMaker", "posterMaker", "designLibrary", "rji", "raji01"): monkeypatch.setitem(BASE["features"], k, True)
+    r = ask(client, riya, "Make a birthday poster for director Hari").json()
+    assert r["open"] == "PosterMaker"      # the hero posters are off: the plain poster maker as before
+    monkeypatch.setitem(BASE["features"], "heroPosters", True)
+    r = ask(client, riya, "Make a birthday poster for director Hari").json()
+    assert r["kind"] == "make" and r["open"] == "DesignMaker" and r["params"]["find"].startswith("hero ") and "director" in r["params"]["find"] and "real" in r["say"]
+    assert ask(client, riya, "Make a poster for Diwali sale at Selvi Stores").json()["open"] == "PosterMaker"      # no kind of person named

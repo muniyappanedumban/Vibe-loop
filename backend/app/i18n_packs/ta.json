@@ -7327,6 +7327,8 @@
   "app.components.LookPicker.studio": "ஸ்டுடியோ",
   "app.screens.Social.open_profile": "{name} பக்கத்தைத் திற",
   "app.chat.MoodPeople.add": "Mood சேர்",
+  "app.screens.DesignMaker.to_mood": "Mood ஆகப் பகிர்",
+  "app.screens.DesignMaker.to_video": "சிறு வீடியோ உருவாக்கு",
   "app.chat.MoodPeople.ends_h": "{n} மணி நேரத்தில் முடியும்",
   "app.chat.MoodPeople.ends_m": "{n} நிமிடத்தில் முடியும்",
   "app.chat.MoodPeople.many": "{n} Moods",
