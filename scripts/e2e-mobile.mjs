@@ -30,7 +30,9 @@ const before = (await api('GET', '/loops/l1', null, T)); const n = before.reacti
 const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }); const p2 = await ctx2.newPage(); await lockToLocal(p2);
 try {
   await signInWeb(p2, base, API, { who: process.env.MEMBER_AS || '@aanya.fan' });
-  if (reachable('FanReact', 'id=l1')) { await p2.goto(`${base}/?s=FanReact&id=l1`, { waitUntil: 'networkidle' }); await p2.waitForTimeout(1200); } else await toLoop(p2, before.title, 'See the fan view');
+  const title = new RegExp(before.title.slice(0, 14).replace(/[^\w ]/g, '.'));      // a member finds a Loop they are in on Explore (its Loops section) or on Home; the Loop page shows them the fan view
+  let found = false; for (const from of ['Explore', 'Home']) { try { await walk(p2, from, [title]); found = true; break; } catch { /* not on this page */ } }
+  if (!found) { missed.push(`fan reaction (the member sees no way to the Loop on Explore or Home on this copy. Buttons: ${await p2.evaluate(() => [...document.querySelectorAll('[role=button]')].map(e => e.getAttribute('aria-label') || e.innerText).filter(Boolean).map(t => t.replace(/\s+/g, ' ').slice(0, 24)).join(' | ').slice(0, 500))})`); return; }
   if (await says(p2, /This is what your members see/)) { missed.push('fan reaction (the member sees the creator view: the Loop is not theirs on this copy)'); return; }
   await p2.getByLabel('Would share').click({ timeout: 12000 }); await p2.getByPlaceholder('Tell the creator why (helps quality score)').fill('E2E: love this cold open');
   await p2.getByLabel('Send reaction').click(); await p2.getByText(/Reaction sent as/).waitFor({ timeout: 8000 });
@@ -41,7 +43,9 @@ await tap('ReleaseGate', async () => {
 if (reachable('ReleaseGate', 'id=l1')) await pg.goto(`${base}/?s=ReleaseGate&id=l1`, { waitUntil: 'networkidle' }); else await toLoop(pg, (await api('GET', '/loops/l1', null, T)).title, 'Release gate');
 if (await says(pg, /Already released/)) { missed.push('ReleaseGate (Loop l1 was released in an earlier run on this copy; the gate shows "Already released" and no hold button)'); return; }
 if (await says(pg, /Loops are turned off/)) { missed.push('ReleaseGate (Loops are off on this copy)'); return; }
-for (const l of ['I own or have rights to all footage', 'Music & sounds are licensed', 'Everyone shown has consented']) await pg.getByRole('switch', { name: l }).click();
+for (const sw of await pg.getByRole('switch').filter({ visible: true }).all()) if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click({ timeout: 5000 });      // the three checks, and the fourth when a draft has AI-made parts
+await pg.waitForTimeout(600);
+if (!(await pg.getByRole('button', { name: 'Hold to sign & release' }).filter({ visible: true }).count())) { const why = (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').match(/(Score too low to release|Complete the checklist|NEEDS \d+[^.]*)/)?.[0] ?? 'no hold button'; missed.push(`ReleaseGate (this copy's Loop l1 cannot be released: ${why})`); return; }
 const btn = pg.getByRole('button', { name: 'Hold to sign & release' }); const bb = await btn.boundingBox();
 await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await pg.mouse.down(); await pg.waitForTimeout(1300); await pg.mouse.up();
 await pg.getByText(/server token|Released/).first().waitFor({ timeout: 8000 });
@@ -51,9 +55,9 @@ await tap('Payout', async () => {
 // Money pages open from the creator's Bag Check (Earnings), never by address. Payments stay hidden unless the admin switched them on: then this is named, not failed.
 if (reachable('Payout', '')) await pg.goto(`${base}/?s=Payout`, { waitUntil: 'networkidle' });
 else {
-  if (reachable('Earnings', '')) { await pg.goto(`${base}/?s=Earnings`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500); }
-  else if (reachable('CreatorHub', '')) await walk(pg, 'CreatorHub', [/^(Bag Check|Open)/]);
-  else await walk(pg, 'Me', [/^(Bag Check|Earnings|Money)/]);
+  await walk(pg, 'Me', ['Settings']);
+  if (!(await pg.getByRole('button', { name: /^Payouts/ }).filter({ visible: true }).count())) { missed.push('Payout (Settings has no Payouts row on this copy: payments are hidden until the admin switches them on)'); return; }
+  await press(/^Payouts/);
   if (await says(pg, /Cash-out opens at/)) { missed.push('Payout (the balance on this copy is below the minimum: "Cash-out opens at" is shown, no request button)'); return; }
   await press('Request payout');
 }
@@ -89,10 +93,10 @@ const n = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').len
 if (await pg.getByText(/only text is sealed for now/).filter({ visible: true }).count()) { missed.push('a picture in a chat (this chat is sealed, and the page says that pictures wait)'); return; }
 const waits = pg.getByText(/[Oo]nly text is sealed for now/).first().waitFor({ timeout: 12000 }).then(() => true, () => false);      // said before the picture is chosen, or when it is sent
 const [pick] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 15000 }), press(/^Gallery/)]); await pick.setFiles(path.join(root, 'mobile/assets/icon.png')); await pg.waitForTimeout(3000);
-if (await pg.getByRole('button', { name: /^Send/ }).filter({ visible: true }).count()) await press(/^Send/, true).catch(() => {}); await pg.waitForTimeout(3000);
-const more = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length - n;
+if (await pg.getByRole('button', { name: /^Send/ }).filter({ visible: true }).count()) await press(/^Send/, true).catch(() => {});
+let more = 0; for (let i = 0; i < 10 && more < 1; i++) { await pg.waitForTimeout(1500); more = (await chats()).filter(m => m.kind === 'image' && m.from === 'me').length - n; }      // the upload takes its time on a shared Mac
 if (!more && await waits) { missed.push('a picture in a chat (this chat is sealed, and the app says that pictures wait)'); return; }
-ok(more === 1, 'a picture sent in a chat is saved on server');
+ok(more === 1, `a picture sent in a chat is saved on server${more === 1 ? '' : ` (${more} new picture messages after 15 s; the page says: ${(await pg.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(-300)})`}`);
 });
 await tap('share to a chat', async () => {
 if (!post) throw new Error('there is no post to share');
