@@ -11,7 +11,7 @@ import { showUrl } from '../lib/showUrl';
 import { speakUp } from '../lib/speakUp';
 import { ago } from '../lib/util';
 import { PhoneField } from '../components/PhoneField';
-import { clockTime, date } from '../lib/locale';
+import { clockTime } from '../lib/locale';
 import { SpeakToSearch } from '../components/SpeakToSearch';
 import { Btn, Card, Chip, Field, LoadState, Row, Segmented, Tag, ToggleRow } from '../components/UI';
 import { C, R, S, T } from '../theme/tokens';
