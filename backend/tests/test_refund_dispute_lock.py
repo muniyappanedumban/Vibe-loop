@@ -6,6 +6,7 @@ from app.db import SessionLocal
 from app.providers import razorpay
 from app.providers.common import ProviderError, ProviderRefused
 from app.routes_money import mark_paid
+from tests.turns import blocked
 
 
 @pytest.fixture()
@@ -220,7 +221,7 @@ def test_two_requests_cannot_refund_more_than_was_paid(client, admin, oid):
 def test_webhook_and_manual_settlement_together_count_once(client, admin, oid):
     rid = new(client, admin, oid).json()["id"]; a, b = SessionLocal(), SessionLocal(); done = []
     rb = b.get(R.Refund, rid); RC.finalize(a, a.get(R.Refund, rid), "processed", "rf", "webhook:razorpay")
-    t = threading.Thread(target=lambda: (RC.finalize(b, rb, "processed", "rf", "sync"), b.commit(), done.append(1))); t.start(); t.join(1); assert not done
+    t = threading.Thread(target=lambda: (RC.finalize(b, rb, "processed", "rf", "sync"), b.commit(), done.append(1))); t.start(); assert blocked(t) and not done
     a.commit(); t.join(10); a.close(); b.close(); assert done and st(oid) == "refunded" and refund_rows(oid) == 1
     with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id="usr_riya", title="Refund processed").count() == 1
 
@@ -233,7 +234,7 @@ def test_the_refunds_order_is_locked_and_read_after_the_lock(client, admin, oid)
     with SessionLocal() as a:
         a.get(M.Order, oid, with_for_update=True).status = "chargeback"; a.flush()
         t = threading.Thread(target=go); t.start()
-        try: assert read.wait(10); t.join(1); waited = t.is_alive()
+        try: assert read.wait(10); waited = blocked(t)
         finally: a.commit()
     t.join(10); assert waited and out == [(rid, oid, "chargeback")]
 
@@ -455,7 +456,7 @@ def test_two_people_closing_one_dispute_differently_the_first_wins(client, admin
     did = client.post("/admin/money/disputes", json={"orderId": oid, "amount": 10000, "providerRef": "dp_1", "reason": "bank says"}, headers=admin).json()["id"]
     a, b = SessionLocal(), SessionLocal(); done = []; ra = D._get(a, did); had = D._get(b, did); db_ = dict(had.value)
     ra.value = D.resolve(a, dict(ra.value), "won", "@a"); a.flush()
-    t = threading.Thread(target=lambda: (D._save(b, D.resolve(b, db_, "lost", "@b")), b.commit(), done.append(1))); t.start(); t.join(1); assert not done
+    t = threading.Thread(target=lambda: (D._save(b, D.resolve(b, db_, "lost", "@b")), b.commit(), done.append(1))); t.start(); assert blocked(t) and not done
     a.commit(); t.join(10); a.close(); b.close()
     with SessionLocal() as db: assert D._get(db, did).value["status"] == "won"
     assert done and st(oid) == "paid" and refund_rows(oid) == 0

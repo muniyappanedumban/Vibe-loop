@@ -1052,6 +1052,15 @@ export const LIVE = {
     "min": 50,
     "max": 200,
     "by": 100
+   },
+   {
+    "s": "partyWeight",
+    "c": "w",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 160,
+    "by": 100
    }
   ]
  },

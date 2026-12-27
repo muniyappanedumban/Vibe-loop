@@ -98,7 +98,7 @@ function TxLines({ id, d, say }: { id: string; d: Detail; say: (m: string, k?: '
     {d.lines.map((l, i) => row(`l${i}`, lineName(l, $t), (l.amount < 0 ? '− ' : '') + inr(Math.abs(l.amount))))}
     {g.length ? <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: vsp(4), paddingTop: vsp(4) }}>{d.gst!.taxable ? row('tx', $t('app.pay.before_gst', 'Before GST'), inr(d.gst!.taxable)) : null}{g.map(([k, v]) => row(k, k, inr(v)))}</View> : null}
     <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: vsp(4), paddingTop: vsp(4) }}>
-      {d.way ? row('w', $t('app.pay.how_paid', 'How'), wayWord(d.way)) : null}
+      {d.way ? row('w', $t('app.pay.how_paid', 'How'), d.to && d.way === 'online' ? $t('app.pay.way_upi', 'Paid by UPI') : wayWord(d.way)) : null}
       {d.number ? row('n', $t('app.pay.order_no', 'Order'), d.number) : null}
       {d.ref ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={T.body}>{$t('app.pay.reference', 'Reference')}</Text><Text selectable style={[T.body, { flexShrink: 1, textAlign: 'right' }]}>{d.ref}</Text></View> : null}
       {row('t', $t('app.pay.time', 'Time'), when(d.at))}
@@ -107,7 +107,7 @@ function TxLines({ id, d, say }: { id: string; d: Detail; say: (m: string, k?: '
     {d.utr ? copy($t('app.pay.utr', 'Bank number (UTR)'), d.utr) : null}{id.startsWith('ord_') ? copy($t('app.pay.payment_no', 'Payment number'), id) : null}</Card>
     {steps.length ? <Card style={gap}><Text style={bold()}>{$t('app.pay.what_happened', 'What happened')}</Text>
       {steps.map((s, i) => <View key={i} style={{ flexDirection: 'row', gap: S.md, paddingVertical: vsp(5) }}><Icon name={s.good ? 'check' : 'clock'} size={18} color={s.good ? C.money : C.inkSoft} />
-        <View style={{ flex: 1 }}><Text style={T.body}>{s.say}</Text>{s.at ? <Text style={T.small}>{when(s.at)}</Text> : null}</View></View>)}</Card> : null}</>;
+        <View style={{ flex: 1 }}><Text style={T.body}>{s.say}{s.amount ? `: ${inr(s.amount)}` : ''}</Text>{s.at ? <Text style={T.small}>{when(s.at)}</Text> : null}</View></View>)}</Card> : null}</>;
 }
 
 /** First what the other person will see, then the chat. Nothing leaves before the last tap. */

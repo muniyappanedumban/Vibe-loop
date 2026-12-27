@@ -6,6 +6,7 @@ from app import models as M, trust as T
 from app.db import SessionLocal
 from app.trust_models import TrustDoc, TrustConsent, TrustCheck, TrustSeal
 from tests.conftest import login
+from tests.counted import count_on, count_off
 
 pytestmark = pytest.mark.usefixtures("dated", "blob_dir")
 
@@ -138,17 +139,16 @@ def test_require_is_the_only_rules_reader():
         assert '["rules"]' not in p.read_text() or "trust" not in p.read_text().split('["rules"]')[0][-40:], p
 
 def test_seals_for_query_count_is_fixed(client, admin):
-    from sqlalchemy import event
     on(client, admin)
     with SessionLocal() as db:
         n = []
         ev = lambda *a: n.append(1)  # noqa: E731
-        event.listen(db.get_bind(), "before_cursor_execute", ev)
+        count_on(db.get_bind(), ev)
         try:
             T.seals_for(db, ["usr_riya"], "glow"); n.clear()   # warm the switch cache
             T.seals_for(db, ["usr_riya"], "glow"); one = len(n); n.clear()
             T.seals_for(db, [f"x{i}" for i in range(50)] + ["usr_riya"], "glow"); fifty = len(n)
-        finally: event.remove(db.get_bind(), "before_cursor_execute", ev)
+        finally: count_off(db.get_bind(), ev)
     assert one == fifty
 
 def test_withdraw_and_erasure_pseudonymise_consent(client, admin, riya):

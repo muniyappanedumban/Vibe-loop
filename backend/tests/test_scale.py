@@ -2,6 +2,7 @@
 import asyncio, time
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.counted import count_on, count_off
 
 def test_health_live_and_ready(client):
     assert client.get("/health/live").json()["ok"] is True
@@ -35,11 +36,10 @@ def test_resolve_is_served_from_cache(client):
     db = SessionLocal()
     try:
         a = R.resolve(db, None); n = {"q": 0}
-        from sqlalchemy import event
         def count(*_a, **_k): n["q"] += 1
-        event.listen(db.get_bind(), "before_cursor_execute", count)
+        count_on(db.get_bind(), count)
         try: b = R.resolve(db, None)
-        finally: event.remove(db.get_bind(), "before_cursor_execute", count)
+        finally: count_off(db.get_bind(), count)
         assert a == b and n["q"] == 0
     finally: db.close()
 

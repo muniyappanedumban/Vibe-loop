@@ -4,6 +4,7 @@ from sqlalchemy import select
 from app import chat_due as D, models as M, push, realtime
 from app.db import SessionLocal
 from tests.conftest import login
+from tests.turns import blocked
 
 HOUR = 3_600_000
 
@@ -184,11 +185,11 @@ def test_rows_that_keep_failing_dont_starve_the_others(client, riya, u1, monkeyp
 
 @pytest.mark.parametrize("first", ["block", "deliver"])
 def test_a_block_and_a_delivery_have_one_order(client, riya, u1, monkeypatch, first):
-    import threading, time
+    import threading
     m = plan(client, riya); due(m["id"])
     if first == "block":   # the block is written but not yet committed when the delivery comes to its lock
         with SessionLocal() as db:
-            db.add(M.Edge(user_id="u1", kind="block", target="usr_riya")); db.flush(); out = []; t = threading.Thread(target=lambda: out.append(run())); t.start(); time.sleep(0.7); assert t.is_alive(), "the delivery didn't wait"; db.commit()
+            db.add(M.Edge(user_id="u1", kind="block", target="usr_riya")); db.flush(); out = []; t = threading.Thread(target=lambda: out.append(run())); t.start(); assert blocked(t), "the delivery didn't wait"; db.commit()
         t.join(10); assert out[0]["not_sent"] == 1 and "later words" not in texts(client, u1)
     else:                  # the delivery holds the lock: the block waits, and the message was sent before it
         from app import routes_chat; real = routes_chat.announce; held, go = threading.Event(), threading.Event()
@@ -197,14 +198,14 @@ def test_a_block_and_a_delivery_have_one_order(client, riya, u1, monkeypatch, fi
         def block():
             with SessionLocal() as db: db.add(M.Edge(user_id="u1", kind="block", target="usr_riya")); db.commit()
             done.set()
-        b = threading.Thread(target=block); b.start(); assert not done.wait(0.7); go.set(); t.join(10); b.join(10); assert out[0]["sent"] == 1 and done.is_set()
+        b = threading.Thread(target=block); b.start(); assert blocked(b) and not done.is_set(); go.set(); t.join(10); b.join(10); assert out[0]["sent"] == 1 and done.is_set()
 
 @pytest.mark.parametrize("what", ["delete", "edit"])
 def test_the_writer_changes_it_while_it_is_delivered(client, riya, u1, monkeypatch, what):
     import threading
     m = plan(client, riya); due(m["id"]); real = D.allowed
     def meanwhile(db, c, u, x):
-        r = []; t = threading.Thread(target=lambda: r.append(client.delete(f"/messages/{m['id']}", headers=riya) if what == "delete" else client.patch(f"/messages/{m['id']}", headers=riya, json={"text": "new words"}))); t.start(); t.join(0.5); meanwhile.t = t
+        r = []; t = threading.Thread(target=lambda: r.append(client.delete(f"/messages/{m['id']}", headers=riya) if what == "delete" else client.patch(f"/messages/{m['id']}", headers=riya, json={"text": "new words"}))); t.start(); blocked(t); meanwhile.t = t
         return real(db, c, u, x)
     monkeypatch.setattr(D, "allowed", meanwhile); run(); meanwhile.t.join(10); x = row(m["id"])
     assert (x.deleted and x.text == "") if what == "delete" else x.text == "new words"
@@ -240,10 +241,10 @@ def test_the_second_look_has_the_same_rule(client, riya, monkeypatch, code, end)
 
 def test_people_before_the_message(client, riya, monkeypatch):
     """Someone who holds a person of this chat and then wants the message gets it: no circle."""
-    import threading, time
+    import threading
     m = plan(client, riya); due(m["id"])
     with SessionLocal() as db:
-        db.scalar(select(M.User).where(M.User.id == "u1").with_for_update()); out = []; t = threading.Thread(target=lambda: out.append(run())); t.start(); time.sleep(0.7)
+        db.scalar(select(M.User).where(M.User.id == "u1").with_for_update()); out = []; t = threading.Thread(target=lambda: out.append(run())); t.start(); assert blocked(t)
         from sqlalchemy import text
         db.execute(text("set local lock_timeout = '2s'")); assert db.scalar(select(M.ChatMsg).where(M.ChatMsg.id == m["id"]).with_for_update()) is not None; db.commit()
     t.join(10); assert out[0]["sent"] == 1

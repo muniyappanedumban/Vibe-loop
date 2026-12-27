@@ -2,6 +2,7 @@
 from app.db import SessionLocal
 from app import models as M
 from tests.test_v6 import u
+from tests.counted import count_on, count_off
 
 def _role(uid, role):
     db = SessionLocal(); x = db.get(M.User, uid); old = x.role; x.role = role; db.commit(); db.close(); return old
@@ -76,7 +77,6 @@ def test_signed_out_and_public_site_get_nothing_new(client, riya):
     r = client.get(f"/_site/p/{pid}"); assert r.status_code == 200 and '"authors"' not in r.text   # 200, so this can't pass on an error page
 
 def test_a_50_post_page_adds_exactly_one_query(client, riya):
-    from sqlalchemy import event
     from app import serial
     db = SessionLocal(); me = db.get(M.User, "usr_riya")
     posts = [M.Post(id=f"qp_{i}", author_id=f"u{1 + i % 6}", kind="thought", text="q") for i in range(50)]
@@ -84,7 +84,7 @@ def test_a_50_post_page_adds_exactly_one_query(client, riya):
     try:
         for x in posts: db.refresh(x)
         n = []; hook = lambda *a: n.append(a[2]); eng = db.get_bind()
-        def count(f): n.clear(); event.listen(eng, "before_cursor_execute", hook); f(); event.remove(eng, "before_cursor_execute", hook); return len(n)
+        def count(f): n.clear(); count_on(eng, hook); f(); count_off(eng, hook); return len(n)
         serial.posts_json(db, posts, me)   # warm the per-request config cache first: a fixed cost, not a per-page one
         with_labels = count(lambda: serial.posts_json(db, posts, me)); keep = serial.authors_for
         serial.authors_for = lambda *a: {}

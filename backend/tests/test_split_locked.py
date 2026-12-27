@@ -4,6 +4,7 @@ import pytest
 from app import models as M, routes_creator_money as C
 from app.db import SessionLocal
 from tests.conftest import login
+from tests.turns import blocked
 
 PID = "prd_split"
 @pytest.fixture()
@@ -20,7 +21,7 @@ def meanwhile(f, g):
     """f runs in a transaction that isn't committed yet; g (a request) must wait for it, and then go on with what it left."""
     out = []
     with SessionLocal() as db:
-        f(db); db.flush(); t = threading.Thread(target=lambda: out.append(g())); t.start(); t.join(1); waited = t.is_alive(); db.commit()
+        f(db); db.flush(); t = threading.Thread(target=lambda: out.append(g())); t.start(); waited = blocked(t); db.commit()
     t.join(20); assert waited and len(out) == 1; return out[0]
 
 def test_an_accept_beside_a_save_is_kept(client, riya, shop):

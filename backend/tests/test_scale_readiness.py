@@ -6,13 +6,13 @@
 (3) EXPLAIN index checks live in tests/test_scale_explain.py (vibeloop6)."""
 import inspect
 import pytest
-from sqlalchemy import event
 from fastapi.routing import APIRoute
 from app import models as M
 from app.db import SessionLocal, engine
 from app.security import make_access
 
 import os
+from tests.counted import count_on, count_off
 SERIAL = pytest.mark.skipif(int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1") or 1) > 1,
                             reason="query counts compare two measurements of a shared database: other xdist workers write between them; run this file with -n 0")
 N = 12          # rows added: an N+1 would add >= N queries
@@ -22,9 +22,9 @@ SLACK = 2       # allowed wobble (a cache filled on one side, a lazy config read
 def count(fn) -> int:
     n = [0]
     def hook(*a): n[0] += 1
-    event.listen(engine, "before_cursor_execute", hook)
+    count_on(engine, hook)
     try: fn()
-    finally: event.remove(engine, "before_cursor_execute", hook)
+    finally: count_off(engine, hook)
     return n[0]
 
 

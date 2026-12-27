@@ -33,6 +33,7 @@ def test_the_invite_notice_says_accept_or_decline(client, admin, riya):
 # ---- port of 96a646a1b: every writer of the one workspace value waits for the others; seats are for known adults, also on accept
 import threading
 from app import routes_org as O
+from tests.turns import blocked
 
 @pytest.mark.parametrize("write", ["departments", "seats", "answer"])
 def test_every_writer_of_a_workspace_waits_for_the_other(client, admin, riya, write):
@@ -41,7 +42,7 @@ def test_every_writer_of_a_workspace_waits_for_the_other(client, admin, riya, wr
           "seats": lambda: client.put(f"/admin/orgs/{oid}/seats", headers=admin, json={"seats": 9, "reason": "more people"}),
           "answer": lambda: client.post(f"/org/invites/{oid}/accept", headers=u1)}[write]
     with SessionLocal() as db:
-        O.lock(db, oid); t = threading.Thread(target=lambda: out.append(go())); t.start(); t.join(1); assert t.is_alive()
+        O.lock(db, oid); t = threading.Thread(target=lambda: out.append(go())); t.start(); assert blocked(t)
         org = O._org(db, oid); org["members"]["u9"] = {"role": "member", "addedAt": 1, "invitedBy": "x"}; O._save(db, oid, org); db.commit()
     t.join(20); assert out[0].status_code == 200, out[0].text
     with SessionLocal() as db:

@@ -6,6 +6,7 @@ from app import models as M, models_shop as S, shop_orders as OR
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_v6 import u, upload_png as photo
+from tests.counted import count_on, count_off
 
 PARTS = ("shop", "shopQuick", "shopNormal", "shopSelfPickup", "shopCash", "shopCombos", "shopBulk", "shopLater", "shopRepeat", "shopLinks", "shopOffers", "shopWishes", "shopBranches", "shopBack", "shopOnLoopvib", "shopToStore")
 ALWAYS = {d: [["00:00", "24:00"]] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
@@ -259,14 +260,13 @@ def test_food_in_a_grocery_and_a_kind_that_is_closed(shop):
     with SessionLocal() as db: r = N.rule(db, "medicine"); assert r["closed"] is False and r["papers"]["regulator_licence"] == "needed" and r["by"] == "person"
 
 def test_questions_to_the_database_do_not_grow_with_products(shop):
-    from sqlalchemy import event
     from app.db import engine
     x = shop; n = []
     def count(*a): n.append(a[2])
     def cost(f):
-        n.clear(); event.listen(engine, "before_cursor_execute", count)
+        n.clear(); count_on(engine, count)
         try: f()
-        finally: event.remove(engine, "before_cursor_execute", count)
+        finally: count_off(engine, count)
         return len(n)
     home = lambda: ok(x.c.get("/shop/home", headers=x.buyer)); find = lambda: ok(x.c.get("/shop/search", headers=x.buyer)); home(); least = lambda f: min(cost(f), cost(f)); a = least(home), least(find)  # noqa: E731
     for i in range(12): x_add(x, f"Thing {i}", 1000 + i, stock=3)

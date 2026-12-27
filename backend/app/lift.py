@@ -408,7 +408,7 @@ def search(b: SearchIn, u: M.User = Depends(LOOK), db: Session = Depends(get_db)
     return {"services": out, "people": people, "offer": on(db, u, "liftOffer") and open_at(db, "liftOffer", *place), **({"closed": [{"service": s, "why": w} for s, w in shut.items()]} if shut else {})}
 
 class OrderIn(SearchIn):
-    key: str = Field(min_length=8, max_length=80); service: Literal[L.SERVICES]; tripId: str | None = Field(None, max_length=40); offer: int | None = Field(None, ge=100, le=10_000_000); parcel: dict | None = None  # type: ignore[valid-type]
+    key: str = Field(min_length=8, max_length=80); service: Literal[L.SERVICES]; tripId: str | None = Field(None, max_length=40); offer: int | None = Field(None, ge=100, le=10_000_000); parcel: dict | None = None; cancelOk: bool = False  # type: ignore[valid-type]
 PARCEL: list = []      # vibeloop7: f(db, u, parcel dict) -> the checked dict, or 422 (sizes, weight, forbidden things confirmed, photo)
 def _number(db: Session) -> str:
     while True:
@@ -449,7 +449,7 @@ def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     if not who and not (b.tripId is None and any(f(db, begin, bool(later)) for f in KEEP_ON)): raise HTTPException(409, {"code": "nobody", "message": "Nobody is free right now. Try a little later, or plan it ahead"})
     for f in BEFORE_ASK: f(db, u, place, begin, bool(later))
     o = O(number=_number(db), person_id=u.id, key=b.key, service=b.service, trip_id=b.tripId, seats=b.seats, from_name=b.from_.name, from_lat=b.from_.lat, from_lng=b.from_.lng, to_name=b.to.name, to_lat=b.to.lat, to_lng=b.to.lng, exact_enc=C.encrypt(json.dumps({"from": b.from_.text, "to": b.to.text})), km=km, far=far, later_at=later, begin_at=begin, end_at=begin + (after + mins) * MIN,
-          offer=b.offer, women=b.women, parcel=b.parcel or {}, until_at=min(begin, now + rule(db, "liftPlanAskH", place=p) * HOUR) if later else now + rule(db, "liftAskMin", place=p) * MIN, state_code=place[0], district=place[1], steps=[{"to": "asking", "at": now, "who": "P", "by": u.id, "keep": {**LT.keep(db, u, b.service, place, mins, after), **({"lim": lim} if lim.get("plus") else {}), **({"kind": kd} if kd else {})}}]); db.add(o)
+          offer=b.offer, women=b.women, parcel=b.parcel or {}, until_at=min(begin, now + rule(db, "liftPlanAskH", place=p) * HOUR) if later else now + rule(db, "liftAskMin", place=p) * MIN, state_code=place[0], district=place[1], steps=[{"to": "asking", "at": now, "who": "P", "by": u.id, "keep": {**LT.keep(db, u, b.service, place, mins, after), **({"lim": lim} if lim.get("plus") else {}), **({"kind": kd} if kd else {}), **({"cancelOk": True} if b.cancelOk else {})}}]); db.add(o)
     try: db.flush()
     except IntegrityError: db.rollback(); return order_json(db, db.scalar(select(O).where(O.person_id == u.id, O.key == b.key)), u)      # the same tap twice
     area = " to ".join(area_names(db, [o])[o.id])      # who is only asked reads the area, never the building

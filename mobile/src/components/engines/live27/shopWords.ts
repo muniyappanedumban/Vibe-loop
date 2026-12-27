@@ -6,7 +6,7 @@ export const shopWords = (): LiveWords => ({
   /** the name of each admin value as a person sees it, by setting */
   label: {
     doorClockCount: $t(K + 'l_doorClockCount', 'What the big number counts'), partyNight: $t(K + 'l_partyNight', 'Night'), partyPeople: $t(K + 'l_partyPeople', 'People'),
-    partyDrinks: $t(K + 'l_partyDrinks', 'Drinks for ten people'), partySnacks: $t(K + 'l_partySnacks', 'Snacks (%)'), aisleDrift: $t(K + 'l_aisleDrift', 'Walking by itself'),
+    partyDrinks: $t(K + 'l_partyDrinks', 'Drinks for ten people'), partySnacks: $t(K + 'l_partySnacks', 'Snacks (%)'), partyWeight: $t(K + 'l_partyWeight', 'Weight of things (%)'), aisleDrift: $t(K + 'l_aisleDrift', 'Walking by itself'),
     aisleNeon: $t(K + 'l_aisleNeon', 'Neon'), streetSpeed: $t(K + 'l_streetSpeed', 'How fast the windows light'), fridgeSpeed: $t(K + 'l_fridgeSpeed', 'Speed of the light'),
     fridgeMissing: $t(K + 'l_fridgeMissing', 'Most things missing'), cartBeatSpeed: $t(K + 'l_cartBeatSpeed', 'Beats a minute'), duelSpeed: $t(K + 'l_duelSpeed', 'Speed'),
     unboxInside: $t(K + 'l_unboxInside', 'Inside, without a photo'), apartGap: $t(K + 'l_apartGap', 'Gap between the parts'), apartTurn: $t(K + 'l_apartTurn', 'Slow turn'),

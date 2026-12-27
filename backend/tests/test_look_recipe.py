@@ -8,6 +8,7 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 from app.post_edit import edit_json
 from tests.conftest import login
+from tests.counted import count_on, count_off
 
 R = {"look": "warm", "strength": 0.4}
 
@@ -99,8 +100,8 @@ def test_blink_refused(client, riya, on, kw): assert client.post("/sparks", head
 def test_a_blink_list_costs_one_query(client, riya, on):
     with SessionLocal() as db:
         s = [M.Spark(id=f"lr{i}", author_id="usr_riya", hue=1, text="x", lens="warm", at=M.now_ms()) for i in range(5)]; db.add_all(s); db.add_all([M.KV(ns=LR.NS, key=x.id, value=R) for x in s]); db.commit()
-        from sqlalchemy import event; u = db.get(M.User, "usr_riya"); LR.on(db, u); [x.lens for x in s]; n = []
-        f = lambda *a: n.append(a[2]); event.listen(db.get_bind(), "before_cursor_execute", f)
+        u = db.get(M.User, "usr_riya"); LR.on(db, u); [x.lens for x in s]; n = []
+        f = lambda *a: n.append(a[2]); count_on(db.get_bind(), f)
         try: out = LR.blinks(db, u, s)
-        finally: event.remove(db.get_bind(), "before_cursor_execute", f)
+        finally: count_off(db.get_bind(), f)
         assert len(out) == 5 and len(n) == 1

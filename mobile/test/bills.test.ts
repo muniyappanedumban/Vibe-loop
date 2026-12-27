@@ -32,5 +32,6 @@ test('what happened: our words, unknown steps left out, being checked never read
   const { stepRows } = await import('../src/lib/bills.ts'); const t = (_k: string, en: string) => en;
   const r = stepRows({ steps: [{ key: 'started', at: 1 }, { key: 'sent', at: 2 }, { key: 'checking', at: null }, { key: 'new_word', at: 3 }] }, t);
   assert.deepEqual(r.map(x => x.key), ['started', 'sent', 'checking']); assert.equal(r[2].good, false); assert.match(r[2].say, /isn’t confirmed/); assert.doesNotMatch(r.map(x => x.say).join(' '), /paid/i);
+  assert.equal(stepRows({ steps: [{ key: 'refunded', at: 4, amount: 5000 }] }, t)[0].amount, 5000);
   assert.deepEqual(stepRows({}, t), []);
 });

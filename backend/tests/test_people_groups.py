@@ -1,10 +1,11 @@
 """Is this person in the group: one place, asked of the owner's own table, a no for what isn't there, out at once, and no query while nobody uses it (17 Dec, module 52)."""
 import pytest
-from sqlalchemy import delete, event
+from sqlalchemy import delete
 from app import access as AC, feature_center as FC, models as M, people_groups as PG
 from app.config_resolver import BASE
 from app.db import SessionLocal, engine
 from app.kvutil import kv_put
+from tests.counted import count_on, count_off
 
 IN: dict[str, list[str]] = {}; ASKED: list[str] = []
 
@@ -72,9 +73,9 @@ def test_nobody_gives_to_a_group_they_are_in_or_that_is_not_there(client, admin)
 def test_no_question_while_no_rule_names_a_group(client, admin, riya):
     n = []; hit = lambda *a: n.append(a[2])      # noqa: E731
     with SessionLocal() as db:
-        u = db.get(M.User, "usr_riya"); u.id; event.listen(engine, "before_cursor_execute", hit)
+        u = db.get(M.User, "usr_riya"); u.id; count_on(engine, hit)
         try: AC.ruling(db, u, "moodTimeline")
-        finally: event.remove(engine, "before_cursor_execute", hit)
+        finally: count_off(engine, hit)
     assert not ASKED and not [q for q in n if "subscriptions" in q]; client.get("/app-config", headers=riya); assert not ASKED
 
 def test_the_pickers_are_for_staff(client, admin, riya):
