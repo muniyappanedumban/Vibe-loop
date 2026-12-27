@@ -2,7 +2,7 @@
 # The APK comes out signed with the throwaway debug key; the owner re-signs it on their own laptop with the
 # Play upload keystore (apksigner), so the real key never leaves the owner's machine.
 #   Actions → Build production APK → Run workflow (branch: main, release/* or develop) → version code
-# Output 2: VibeLoop-Play-<versionCode>-resign-me (app-release.aab), the file Google Play takes. 32 and 64 bit phones. Signed again on the owner's
+# Output 2 (only when play_file is ticked): VibeLoop-Play-<versionCode>-resign-me (app-release.aab), the file Google Play takes. 32 and 64 bit phones. Signed again on the owner's
 # laptop: zip -d app-release.aab 'META-INF/*' && jarsigner -keystore <upload keystore> app-release.aab <alias>  (the password is typed, never saved).
 # Output artifact: VibeLoop-Production-<versionCode>-resign-me (app-release.apk). Not for installing as-is.
 name: Build production APK
@@ -13,6 +13,10 @@ on:
       version_code:
         description: 'Android versionCode (must be higher than every build already given to testers or Play)'
         required: true
+      play_file:
+        description: 'Also make the Google Play file (AAB)? Off: only the APK (owner, 27 Dec)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,12 +71,14 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
       - name: Build the Google Play file (AAB, debug-signed)
+        if: ${{ inputs.play_file }}
         working-directory: mobile/android
         env: { EXPO_PUBLIC_STORE: play }      # this file says at sign-up that it came from Google Play; the own APK above doesn't
         run: |
           rm -rf app/build/generated/assets app/build/generated/sourcemaps app/build/intermediates/sourcemaps      # the app's code is written again with that name in it
           ./gradlew bundleRelease --no-daemon --no-build-cache -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
       - uses: actions/upload-artifact@v7
+        if: ${{ inputs.play_file }}
         with:
           name: VibeLoop-Play-${{ inputs.version_code }}-resign-me
           path: mobile/android/app/build/outputs/bundle/release/app-release.aab
