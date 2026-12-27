@@ -68,7 +68,7 @@ def rows(db: Session) -> list[dict]:
                         place="phone" if wake else "server", present=bool(l["present"]), size=f"{l['mb']} MB" if l.get("mb") else "", waits=("; ".join(l["waits"]) + ".") if l["waits"] else None))
     for pk, (pname, uses, files) in engine_packs.PACKS.items():
         here = engine_packs.here(pk); lic = engine_packs.LICENCES.get(pk) or ("", "Apache-2.0, said in the model card of each file", "")
-        out.append(_row(id="pack-" + pk, name=lic[0] or pname, job=pname + " (" + ", ".join(uses) + ")", licence=lic[1], source=", ".join(sorted({f[0].split("/")[2] for f in files.values()})), group="camera", switch=uses[0], switches=list(uses),
+        out.append(_row(id="pack-" + pk, name=lic[0] or pname, job=pname, licence=lic[1], source=", ".join(sorted({f[0].split("/")[2] for f in files.values()})), group="camera", switch=uses[0], switches=list(uses),
                         place="server" if pk in engine_packs.SERVER else "phone", present=here, size=f"{round(engine_packs.bytes_of(pk) / 1e6)} MB",
                         waits=None if here else "The server fetches the files once from their fixed addresses when a staff member turns the pack on (page Files for the camera)."))
     places = own_places._rows(db)
