@@ -30365,5 +30365,9 @@
   "app.screens.Engines.me3d": "My 3D person",
   "app.screens.Engines.me3d_sub": "One of our 36 people: a move, a mood, your words, their clothes",
   "app.chat.OldChats.none": "No messages in this old chat.",
-  "app.components.RajiScreen.send_fresh": "Ask about the screenshot you just took"
+  "app.components.RajiScreen.send_fresh": "Ask about the screenshot you just took",
+  "app.components.ElevenFeed.follow": "Follow",
+  "app.screens.DesignMaker.to_avatar": "Use as my profile picture",
+  "app.screens.DesignMaker.to_cover": "Use as my cover",
+  "app.screens.EditProfile.cover_ready": "Cover ready. Tap Save."
 }
