@@ -50,11 +50,11 @@ function Queue({ go }: { go: Go }) {
   const q = useApi<Row[]>(`/admin/support/queue?${dept ? `department=${dept}&` : ''}${status ? `status=${status}` : ''}`);
   return <>
     <Card title="Queue" extra={<div className="row">
-      <select value={dept} onChange={e => setDept(e.target.value)}><option value="">All departments</option>{depts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-      <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select></div>}>
+      <select aria-label="Department" value={dept} onChange={e => setDept(e.target.value)}><option value="">All departments</option>{depts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      <select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select></div>}>
       <SavedFilterBar table="support" f={{ dept: [dept, setDept], status: [status, setStatus] }} />
       <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Due</th><th>Assignee</th></tr></thead><tbody>
-        {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
+        {q.data!.map(t => <tr key={t.id} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setOpen(t.id); }} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
           <td>{t.ticket}<div className="muted small">{codeWord(t.module)} · {codeWord(t.category)}</div></td>
           <td>{t.personFirst ? <div><Pill tone="red">Person first</Pill></div> : null}{t.subject}{t.tags?.length ? <div className="muted small">{t.tags.join(' · ')}</div> : null}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
           <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{WORDS[t.status] ?? t.status}</Pill></td><td>{(d => d.text ? <Pill tone={d.late ? 'red' : 'gray'}>{d.text}</Pill> : null)(due(t.sla, Date.now()))}</td><td>{t.assignee ?? 'Nobody'}</td></tr>)}
@@ -102,13 +102,13 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
       <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.from === 'raji' ? 'RAJI (automatic, from the help pages)' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
     <div className="row wrap mt">
       <select value={cid} onChange={e => setCid(e.target.value)}><option value="">Write a reply…</option>{canned.data?.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
-      {cid && <select value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>}
+      {cid && <select aria-label="Language" value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>}
       {!cid && <textarea value={text} onChange={e => setText(e.target.value)} rows={3} style={{ minWidth: 320 }} />}
       <label className="row"><input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} />Internal note</label>
       <label className="row"><input type="checkbox" checked={wait} disabled={internal} onChange={e => setWait(e.target.checked)} />Wait for member</label>
       <button className="btn prism" disabled={sending || (!cid && !text.trim())} onClick={reply}>{internal ? 'Add note' : 'Send'}</button>
     </div>
-    <div className="row wrap mt"><input placeholder="Other ticket id" value={into} onChange={e => setInto(e.target.value)} />
+    <div className="row wrap mt"><input aria-label="Other ticket id" placeholder="Other ticket id" value={into} onChange={e => setInto(e.target.value)} />
       <button className="btn sm ghost" disabled={!into} onClick={() => go(() => api(`/admin/support/tickets/${id}/merge`, { method: 'POST', body: { into } }), 'Merged', after)}>Merge into it</button>
       <button className="btn sm ghost" disabled={!into} onClick={() => go(() => api(`/admin/support/tickets/${id}/link`, { method: 'POST', body: { other: into } }), 'Linked', after)}>Link as related</button>
       {x.related.length > 0 && <span className="muted small">Related: {x.related.join(', ')}</span>}</div>

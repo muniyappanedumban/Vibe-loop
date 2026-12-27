@@ -39,7 +39,7 @@ function LogoField({ label, value, onChange }: { label: string; value?: string; 
       <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Upload ${label}`} onChange={e => pick(e.target.files?.[0])} disabled={busy} />
       {value ? <button className="btn sm ghost" onClick={() => onChange('')}>Remove</button> : null}
     </div>
-    <input placeholder="…or paste an https image link" value={value?.startsWith('/media/') ? '' : value ?? ''} onChange={e => onChange(e.target.value.trim())} />
+    <input aria-label="…or paste an https image link" placeholder="…or paste an https image link" value={value?.startsWith('/media/') ? '' : value ?? ''} onChange={e => onChange(e.target.value.trim())} />
     {busy ? <span className="small">Uploading…</span> : err ? <span className="small" style={{ color: '#c0392b' }}>{err}</span> : <span className="small muted">Optional · PNG/JPG/WebP, square works best</span>}
   </label>;
 }
@@ -69,11 +69,11 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
     <table className="mt"><thead><tr><th>Platform</th><th>Link (app store page or any https link)</th>{!a.selfApp ? <th>Open the installed app (optional)</th> : null}<th>On</th>{a.selfApp ? <><th>Latest version</th><th>Minimum version</th></> : null}<th>Detected</th></tr></thead><tbody>
       {(['android', 'ios', 'web'] as const).map(p => <tr key={p}>
         <td><b>{p === 'android' ? 'Android' : p === 'ios' ? 'iPhone' : 'Web'}</b></td>
-        <td><input style={{ width: '100%' }} value={a[p].url} onChange={e => link(p, 'url', e.target.value.trim())} placeholder="https://…" /></td>
+        <td><input aria-label="https://…" style={{ width: '100%' }} value={a[p].url} onChange={e => link(p, 'url', e.target.value.trim())} placeholder="https://…" /></td>
         {!a.selfApp ? <td>{p === 'web' ? <span className="small muted">—</span> : <input style={{ width: '100%' }} value={a[p].appUrl ?? ''} onChange={e => link(p, 'appUrl', e.target.value.trim())} placeholder={p === 'android' ? 'nxaride://home or intent://…' : 'nxaride://home'} />}</td> : null}
         <td><input type="checkbox" aria-label={`${p} link on`} checked={a[p].enabled} onChange={e => link(p, 'enabled', e.target.checked)} /></td>
-        {a.selfApp ? <><td><input style={{ width: 90 }} value={a[p].latestVersion ?? ''} onChange={e => link(p, 'latestVersion', e.target.value)} placeholder="2.4.0" /></td>
-          <td><input style={{ width: 90 }} value={a[p].minVersion ?? ''} onChange={e => link(p, 'minVersion', e.target.value)} placeholder="2.0.0" /></td></> : null}
+        {a.selfApp ? <><td><input aria-label="2.4.0" style={{ width: 90 }} value={a[p].latestVersion ?? ''} onChange={e => link(p, 'latestVersion', e.target.value)} placeholder="2.4.0" /></td>
+          <td><input aria-label="2.0.0" style={{ width: 90 }} value={a[p].minVersion ?? ''} onChange={e => link(p, 'minVersion', e.target.value)} placeholder="2.0.0" /></td></> : null}
         <td className="small">{KIND[/^https:\/\/play\.google\.com\//.test(a[p].url) ? 'play_store' : /^https:\/\/(apps|itunes)\.apple\.com\//.test(a[p].url) ? 'app_store' : a[p].url ? 'link' : 'none']}</td>
       </tr>)}</tbody></table>
     {!a.selfApp ? <label className="mt">Who gets it <select value={a.people ?? 'everyone'} onChange={e => setA({ ...a, people: e.target.value as App['people'] })}>

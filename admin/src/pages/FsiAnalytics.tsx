@@ -22,8 +22,8 @@ export function FsiAnalytics({ module }: { module: 'glow' | 'hush' }) {
   const r = useApi<Rep>(`/admin/fsi/analytics?${q}`);
   return <>
     <Card title="Filters" extra={<PageActions><button className="btn sm ghost" onClick={() => downloadCsv(`/admin/fsi/analytics.csv?${q}`, `feed-analytics-${module}-${days}d.csv`).catch(e => setErr(e.message))}>Download CSV</button></PageActions>}>
-      <div className="row"><select value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 15, 30, 90].map(d => <option key={d} value={d}>Last {d} day{d > 1 ? 's' : ''}</option>)}</select>
-        <input placeholder="State (TN) — empty = all" value={state} maxLength={4} onChange={e => setState(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} /></div>
+      <div className="row"><select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 15, 30, 90].map(d => <option key={d} value={d}>Last {d} day{d > 1 ? 's' : ''}</option>)}</select>
+        <input aria-label="State (TN) — empty = all" placeholder="State (TN) — empty = all" value={state} maxLength={4} onChange={e => setState(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} /></div>
       {err && <p className="small">{err}</p>}
     </Card>
     <Gate rs={[r]}>{() => { const d = r.data!; const f = d.feed; return <>

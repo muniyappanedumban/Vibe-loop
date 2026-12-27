@@ -28,7 +28,7 @@ export function UploadRights() {
               <tr key={d.id}><td><b>{d.soundTitle ?? d.soundId}</b><div className="small muted">{d.userId} · {d.strikes} strikes</div>{['PENDING_REVIEW', 'APPEALED'].includes(d.status) ? <WorkLine q="uploadrights" id={d.id} at={d.at} label={d.soundTitle ?? d.soundId} /> : null}</td>
                 <td className="small">{codeWord(d.kind)}{d.licenseName ? ` · ${d.licenseName}` : ''}{d.evidenceRef ? ` · ${d.evidenceRef}` : ''}<div>{d.statement}</div>{d.appeal ? <div><b>Appeal:</b> {d.appeal}</div> : null}</td>
                 <td><Pill tone={d.status === 'APPROVED' ? 'green' : d.status === 'PENDING_REVIEW' || d.status === 'APPEALED' ? 'amber' : 'red'}>{d.status}</Pill>{d.reason ? <div className="small muted">{d.reason}</div> : null}</td>
-                <td><input placeholder="Reason" value={reason[d.id] ?? ''} onChange={e => setReason({ ...reason, [d.id]: e.target.value })} />
+                <td><input aria-label="Reason" placeholder="Reason" value={reason[d.id] ?? ''} onChange={e => setReason({ ...reason, [d.id]: e.target.value })} />
                   <div className="row">{['PENDING_REVIEW', 'APPEALED'].includes(d.status) ? <><button className="btn sm prism" onClick={act(d, 'approve')}>Approve</button><button className="btn sm ghost" onClick={act(d, 'reject')}>Reject</button></> : null}
                     {d.status === 'APPROVED' ? <button className="btn sm ghost" onClick={act(d, 'takedown')}>Take down</button> : null}</div></td></tr>))}</tbody></table>)}
       </Card>
