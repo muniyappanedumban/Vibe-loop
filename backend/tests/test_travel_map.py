@@ -352,3 +352,15 @@ def test_3d_look_is_its_own_switch(client, riya, admin, on):
     assert client.get("/travel/map", headers=riya).json()["tilt"] is True
     _sw(client, admin, "travelMap3d", False)
     assert client.get("/travel/map", headers=riya).json()["tilt"] is False
+
+
+def test_the_drawn_ground_is_its_own_switch(client, riya, admin, on, monkeypatch):
+    """Owner 27 Dec (via vibeloop1): an empty map box is never shown; with no background the phone draws a ground once mapGround is on."""
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "mapGround", False)      # the default; the `on` fixture opens every switch
+    assert client.get("/travel/map", headers=riya).json()["ground"] is None
+    monkeypatch.setitem(BASE["features"], "mapGround", True); cache.clear()
+    assert client.get("/travel/map", headers=riya).json()["ground"] == "drawn"
+    assert client.put("/admin/kv/settings/mapTiles", headers=admin, json={"on": True, "url": "https://tiles.example.in/{z}/{x}/{y}.png", "credit": "Test"}).status_code in (200, 201)
+    cache.clear()
+    m = client.get("/travel/map", headers=riya).json(); assert m["ground"] == "tiles" and m["tiles"]["url"].startswith("https://tiles.example.in/")

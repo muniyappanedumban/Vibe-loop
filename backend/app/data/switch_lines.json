@@ -2699,6 +2699,10 @@
     "name": "Hero posters",
     "line": "Film-poster scenes on the person's own photo with a drawn crew: ten kinds of person, as a poster and a story. Needs the Design library."
   },
+  "mapGround": {
+    "name": "VibeMap ground in the app",
+    "line": "With no map background set, the phone draws its own ground (land and a zoom grid) under the places, never an empty box."
+  },
   "placeLooks": {
     "name": "Looks by place",
     "line": "Place looks in the one-tap list: hill station, sea, temple town, old city, tea garden, backwaters, desert fort, city night. Own drawings."

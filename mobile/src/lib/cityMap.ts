@@ -4,7 +4,7 @@ import type { TravelItem } from './travel';
 
 /** The page of ours that names the makers of the free map data (their licence asks for it): one tap from the map's credit. */
 export const MAP_LICENCE = 'https://loopvib.com/licences';
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; stops?: boolean; lines?: boolean; cost?: boolean; go?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
+export type MapInfo = { tiles: { url: string; credit: string } | null; /** 27 Dec: "tiles" = the admin's background, "drawn" = the phone draws its own ground (features.mapGround), null = nothing */ ground?: 'tiles' | 'drawn' | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; stops?: boolean; lines?: boolean; cost?: boolean; go?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -28,6 +28,11 @@ export function tilesFor(mid: At, z: number, w: number, h: number, max = 48): Ti
   for (let y = Math.floor((c.y - h / 2) / TILE); y <= Math.floor((c.y + h / 2) / TILE); y++) for (let x = Math.floor((c.x - w / 2) / TILE); x <= Math.floor((c.x + w / 2) / TILE); x++) {
     if (y < 0 || y >= n) continue; out.push({ z, x: ((x % n) + n) % n, y, left: w / 2 + x * TILE - c.x, top: h / 2 + y * TILE - c.y }); }
   return out.length > max ? [] : out;
+}
+/** The drawn ground (features.mapGround, 27 Dec): the grid lines of the view, one at every tile edge, so they follow the zoom and move with the map; none for an absurd view. */
+export function groundLines(mid: At, z: number, w: number, h: number): { xs: number[]; ys: number[] } {
+  const t = tilesFor(mid, z, w, h, 400); const r1 = (n: number) => Math.round(n * 10) / 10;
+  return { xs: [...new Set(t.map(x => r1(x.left)))].filter(x => x > 0 && x < w).sort((a, b) => a - b), ys: [...new Set(t.map(x => r1(x.top)))].filter(y => y > 0 && y < h).sort((a, b) => a - b) };
 }
 export const tileUrl = (tpl: string, t: Tile) => tpl.trim().replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)).replace('{s}', 'a');
 /** Pins inside the view, nearest the middle first, at most `n`: a crowded map stays readable and light. */
