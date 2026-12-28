@@ -3,6 +3,7 @@ One page, assets/me3d/index.html with app.js, shown by the app in the same locke
 a person chooses one of our invented 3D people, a move, a mood, types words the mouth follows, changes the colours of the clothes or dresses them for a
 festival. Nothing leaves the phone: the page asks this server only for its own files. The bodies are ours (CREDITS.md beside them); no photo of anybody.
 Files are read from disk when asked, never all at once (37 MB), and only by a name in the list made at start-up: no path from outside reaches the disk."""
+import importlib
 import hashlib
 import os
 from fastapi import APIRouter, Depends, HTTPException
@@ -53,7 +54,7 @@ def photoreal(db: Session) -> bool:
 def style_text(db: Session) -> str | None:
     """The standing style text (admin-editable, default = the owner's words) from picture_style, the one place for all lanes; None while off or not there."""
     if not photoreal(db): return None
-    try: from . import picture_style
+    try: picture_style = importlib.import_module(f"{__package__}.picture_style")      # by name, so the module that is live now answers (tests swap it)
     except ImportError: return None
     t = picture_style.text(db); return str(t).strip()[:600] or None if t else None
 
