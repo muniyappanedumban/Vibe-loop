@@ -3,9 +3,29 @@
 // is on; OLD says which new look a post saved with an old one is drawn with ("+frame" keeps its frame).
 // [id, name, category, brightness, contrast, saturation, hue degrees, sepia, grey, washes "#colour@strength@blend" joined by +, dark edges, film grain, frame, effect]
 export type LookRow = [string, string, string, number, number, number, number, number, number, string, number, number, string, string];
-export const LOOK_CATS = ["Everyday", "Warm", "Cool", "Film", "Mono", "Night", "Festival", "Food", "Travel", "Frames", "Effects"] as const;
+export const LOOK_CATS = ["Studio", "Cinema", "Poster", "Everyday", "Warm", "Cool", "Film", "Mono", "Night", "Festival", "Food", "Travel", "Effects", "Frames"] as const;
+/** Groups no picker shows any more (owner 27 Dec: the frames looked childish). Their looks stay here so an old post or draft is still drawn. */
+export const GONE = ["Frames"];
+/** Groups that start switched off; the admin can open them. */
+export const OFF = ["Bent worlds"];
 export const ROWS: LookRow[] = [
   ["none", "Original", "Everyday", 1, 1, 1, 0, 0, 0, "", 0, 0, "", ""],
+  ["lkclean", "Clean", "Studio", 1.04, 1.05, 1, 0, 0, 0, "", 0, 0, "", ""],
+  ["lksoftskin", "Soft Skin", "Studio", 1.05, 0.94, 0.96, 0, 0.04, 0, "#fff1e8@1@multiply", 0.05, 0, "", ""],
+  ["lkheadshot", "Headshot", "Studio", 1.03, 1.1, 0.94, 0, 0, 0, "", 0.18, 0, "", ""],
+  ["lktruewhite", "True White", "Studio", 1.07, 1.05, 0.88, 0, 0, 0, "", 0, 0, "", ""],
+  ["lkwarmskin", "Warm Skin", "Studio", 1.03, 1.04, 1.06, -3, 0.08, 0, "#fff0dc@1@multiply", 0.08, 0, "", ""],
+  ["lkcleardetail", "Clear Detail", "Studio", 1.02, 1.2, 1.1, 0, 0, 0, "", 0.05, 0, "", ""],
+  ["lkeditorial", "Editorial", "Studio", 1, 1.12, 0.82, 0, 0, 0, "#f6efe6@1@multiply+#0a0c10@1@screen", 0.12, 0, "", ""],
+  ["lkmatte", "Matte", "Studio", 1.02, 0.92, 0.86, 0, 0, 0, "#f4ece4@1@multiply", 0.05, 0, "", ""],
+  ["lktealamber", "Teal and Amber", "Cinema", 0.98, 1.16, 1.1, -4, 0, 0, "#ffe2c0@1@multiply+#00202a@1@screen", 0.22, 0, "", ""],
+  ["lkcolourfilm", "Colour Film", "Cinema", 1.03, 1.04, 1.1, 0, 0.06, 0, "#fff2dc@1@multiply+#0e0c12@1@screen", 0.12, 0.1, "", ""],
+  ["lkportraitfilm", "Portrait Film", "Cinema", 1.04, 0.94, 0.95, 0, 0.03, 0, "#ffeede@1@multiply+#100c14@1@screen", 0.1, 0.08, "", ""],
+  ["lkdeepshadow", "Deep Shadow", "Cinema", 0.92, 1.24, 0.92, 0, 0, 0, "", 0.4, 0.04, "", ""],
+  ["lksilverwash", "Silver Wash", "Cinema", 0.98, 1.28, 0.52, 0, 0, 0, "#f2f5f8@1@multiply", 0.24, 0.08, "", ""],
+  ["lkcitynight", "City Night", "Cinema", 0.96, 1.18, 1.08, 0, 0, 0, "#c8dcff@1@multiply+#04101e@1@screen", 0.32, 0.04, "", ""],
+  ["lkdustgold", "Dust Gold", "Cinema", 1, 1.12, 0.9, -6, 0.16, 0, "#ffe0b4@0.9@multiply+#120a02@1@screen", 0.25, 0.05, "", ""],
+  ["lkrichmono", "Rich Mono", "Cinema", 1, 1.22, 1, 0, 0, 1, "", 0.22, 0.05, "", ""],
   ["lksunday", "Sunday", "Everyday", 1.08, 1, 1, 0, 0, 0, "#fff1c6@1@multiply+#120a10@1@screen", 0.2, 0, "", ""],
   ["lkpeach", "Peach", "Everyday", 1.05, 1, 1, 0, 0, 0, "#ffdbd1@1@multiply+#1a1622@1@screen", 0.08, 0, "", ""],
   ["lkpop", "Pop", "Everyday", 1, 1.04, 1.75, 0, 0, 0, "", 0, 0, "", ""],
@@ -25,7 +45,7 @@ export const ROWS: LookRow[] = [
   ["lklilac", "Lilac", "Cool", 1.06, 0.95, 1.02, 0, 0, 0, "#e8d6ff@1@multiply+#160a26@1@screen", 0.12, 0, "", ""],
   ["lkoldfilm", "Old Film", "Film", 1.04, 0.92, 0.8, 0, 0.3, 0, "#ffeccc@1@multiply+#16120a@1@screen", 0.35, 0.35, "", ""],
   ["lkcinema", "Cinema", "Film", 0.98, 1.2, 1.02, 0, 0, 0, "#ffe7cf@1@multiply+#001a24@1@screen", 0.3, 0.06, "", ""],
-  ["lkreel", "Reel", "Film", 1.02, 0.95, 0.85, -4, 0.2, 0, "#ffd29a@0.9@multiply+#1c0a14@1@screen", 0.35, 0.25, "", ""],
+  ["lkreel", "Flick", "Film", 1.02, 0.95, 0.85, -4, 0.2, 0, "#ffd29a@0.9@multiply+#1c0a14@1@screen", 0.35, 0.25, "", ""],
   ["lkcassette", "Cassette", "Film", 1.03, 0.93, 1.22, 10, 0, 0, "#ffdcee@1@multiply+#1a0822@1@screen", 0.2, 0.22, "", ""],
   ["lkbazaar", "Old Bazaar", "Film", 0.93, 1.1, 0.5, 0, 0.42, 0, "", 0.4, 0.25, "", ""],
   ["lkblockbuster", "Blockbuster", "Film", 0.92, 1.3, 0.9, 0, 0, 0, "#ffe9d2@1@multiply+#04181e@1@screen", 0.42, 0.08, "", ""],
@@ -53,6 +73,9 @@ export const ROWS: LookRow[] = [
   ["lkhill", "Hill Station", "Travel", 1.08, 1, 0.9, 0, 0, 0, "#e2f0f8@1@multiply+#0e181e@1@screen", 0.08, 0, "", ""],
   ["lkdesert", "Desert Sun", "Travel", 1.09, 1.08, 1.02, -6, 0.16, 0, "#ffe2b4@1@multiply", 0.18, 0, "", ""],
   ["lkcoast", "Konkan Coast", "Travel", 1.06, 1.05, 1.26, 10, 0, 0, "#d8f6f0@1@multiply+#001012@1@screen", 0.08, 0, "", ""],
+  ["lksoftfocus", "Soft Focus", "Effects", 1.07, 0.95, 1.02, 0, 0, 0, "", 0, 0, "", "blur"],
+  ["lkportrait", "Portrait", "Effects", 1.04, 1.02, 1.02, 0, 0, 0, "", 0.05, 0, "", "portrait"],
+  ["lkslowzoom", "Slow Zoom", "Effects", 1.02, 1.04, 1.04, 0, 0, 0, "", 0.05, 0, "", "zoom"],
   ["lksnapshot", "Snapshot", "Frames", 1.05, 0.95, 0.92, 0, 0.12, 0, "", 0.1, 0.06, "polaroid", ""],
   ["lkstrip", "Film Strip", "Frames", 1, 1.06, 0.9, 0, 0.15, 0, "", 0.15, 0.15, "film", ""],
   ["lkbars", "Cinema Bars", "Frames", 1, 1.12, 1, 0, 0, 0, "", 0.12, 0, "cinema", ""],
@@ -63,10 +86,14 @@ export const ROWS: LookRow[] = [
   ["lkgrid", "Grid", "Frames", 1, 1.04, 1, 0, 0, 0, "", 0, 0, "grid", ""],
   ["lkheart", "Soft Heart", "Frames", 1.06, 0.98, 1.06, 0, 0, 0, "#ffe4ec@1@multiply", 0.05, 0, "heart", ""],
   ["lkmood", "Mood", "Frames", 1.02, 1.02, 1.06, 0, 0, 0, "", 0, 0, "mood", ""],
-  ["lkglitch", "Glitch", "Frames", 1, 1.16, 1.25, 0, 0, 0, "", 0.12, 0.06, "glitch", ""],
-  ["lksoftfocus", "Soft Focus", "Effects", 1.07, 0.95, 1.02, 0, 0, 0, "", 0, 0, "", "blur"],
-  ["lkportrait", "Portrait", "Effects", 1.04, 1.02, 1.02, 0, 0, 0, "", 0.05, 0, "", "portrait"],
-  ["lkslowzoom", "Slow Zoom", "Effects", 1.02, 1.04, 1.04, 0, 0, 0, "", 0.05, 0, "", "zoom"],
+  ["lkglitch", "Glitch", "Frames", 1, 1.16, 1.25, 0, 0, 0, "", 0.12, 0.06, "glitch", ""],  ["lkmass", "Mass", "Poster", 0.98, 1.2, 1.12, -4, 0.08, 0, "#ff8a3d@0.3@multiply+#1b3a4b@0.2@screen", 0.3, 0.08, "", ""],
+  ["lkdustroad", "Dust road", "Poster", 1.02, 1.14, 0.9, -6, 0.22, 0, "#d9a066@0.35@multiply", 0.28, 0.1, "", ""],
+  ["lktealorange", "Teal and orange", "Poster", 1, 1.18, 1.15, 0, 0, 0, "#ff9a4a@0.28@screen+#0f5f6b@0.3@multiply", 0.24, 0.04, "", ""],
+  ["lkherowalk", "Hero walk", "Poster", 0.96, 1.24, 1.05, -3, 0.05, 0, "#f5b041@0.22@screen", 0.36, 0.1, "", ""],
+  ["lkdarkhero", "Dark hero", "Poster", 0.96, 1.2, 0.95, 0, 0, 0.1, "#2a3150@0.22@multiply", 0.42, 0.08, "", ""],
+  ["lktemplesun", "Temple sunset", "Poster", 1.0, 1.12, 1.2, -8, 0.12, 0, "#ff7a2e@0.16@screen", 0.26, 0.05, "", ""],
+  ["lkmonsoonhero", "Monsoon hero", "Poster", 0.95, 1.22, 0.9, 8, 0.03, 0.05, "#2b4a6f@0.3@multiply", 0.34, 0.07, "", ""],
+  ["lkstagelight", "Stage light", "Poster", 1.04, 1.16, 1.1, -2, 0, 0, "#b23cff@0.18@screen+#ff6b9d@0.14@screen", 0.3, 0.04, "", ""],
 ];
 export const OLD: Record<string, string> = {
   "warm": "lkgolden", "cool": "lkmonsoon", "noir": "lknoir", "neon": "lkedge", "vintage": "lkoldfilm", "festival": "lkgarland", "city": "lkcity", "mood": "lkmood",

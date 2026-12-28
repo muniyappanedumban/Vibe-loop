@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { plainError, refusal } from '../src/lib/plainError';
+import { plainError, refusal, withRef } from '../src/lib/plainError';
 test('framework words become a plain sentence; real messages pass through', () => {
   assert.equal(plainError('Not Found'), "This isn't available right now.");
   assert.equal(plainError('Method Not Allowed'), "This can't be done here right now.");
@@ -18,4 +18,8 @@ test('a box the server could not take is named in plain words, never "Request fa
 });
 test('the website says the same: its copy is the same file', () => {
   const r = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8'); assert.equal(r('../../web/src/plainError.ts'), r('../src/lib/plainError.ts')); assert.match(r('../../web/src/api.ts'), /const msg = refusal\(res\.status, d\);/);
+});
+test('a server fault carries the request number, a refusal does not', () => {
+  assert.equal(withRef(500, 'Something went wrong on our side.', 'ab12cd34ef56'), 'Something went wrong on our side. Reference ab12cd34ef56.');
+  assert.equal(withRef(400, 'Check what you entered.', 'ab12cd34ef56'), 'Check what you entered.'); assert.equal(withRef(503, 'Busy.', null), 'Busy.'); assert.equal(withRef(500, 'x', '<b>'), 'x');
 });

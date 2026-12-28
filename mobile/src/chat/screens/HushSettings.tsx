@@ -20,7 +20,7 @@ import { sizeText } from '../../lib/moreParts';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo, Rise } from '../../lib/motionKit';
-import { Fx, useMotion } from '../../lib/motion';
+import { Fx, ListSkeleton, useMotion } from '../../lib/motion';
 import { MySnapScore } from '../SnapScore';
 import { offeredTones, toneName, type Tone } from '../../lib/tonePreview';
 import { Ev, Leaving, useLeave } from '../../lib/motionEvent';
@@ -54,6 +54,7 @@ import { signOutEverywhere } from '../../lib/sync';
 import { feature, useFeature, useConfig, useSwitch } from '../../lib/config';
 import { CALL_PARTS, wants, type CallPart } from '../../lib/callParts';
 import { useChatPrefs } from '../smart';
+import { useMoodMine, useSendFxOn } from '../../lib/moodGates';
 import { SCRIPTS, SCRIPT_NAMES } from '../../lib/indicTyping';
 import { visibleSections } from '../../lib/creatorGrowth';
 import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
@@ -258,7 +259,7 @@ export function HushBlocked() {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={$t("app.chat.screens.HushSettings.they_can_t_message_call_or_find_you", "They can't message, call or find you")} />
-      {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><EmptyArt k="both.r132_screen_blocked_seen_empty_art" icon="shield" /><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nobody_blocked_peaceful", "Nobody blocked. Peaceful.")}</Text></CCard> : (
+      {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <ListSkeleton hush rows={3} label={$t("app.chat.screens.HushSettings.loading", "Loading…")} /> : list.length === 0 ? <CCard><EmptyArt k="both.r132_screen_blocked_seen_empty_art" icon="shield" /><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nobody_blocked_peaceful", "Nobody blocked. Peaceful.")}</Text></CCard> : (
         <CCard>{list.map(x => <Leaving key={x.id} going={going.has(x.id)}><CRow title={x.name} sub={x.handle} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unblock", "Unblock")} onPress={() => { if (!going.has(x.id)) leave(x.id, () => unblock(x)); }} />} /></Leaving>)}</CCard>
       )}
     </CScreen>{toast}</View>
@@ -336,7 +337,7 @@ export function HushChats({ navigation }: any) {
   const scriptAdmin = useConfig(x => (x.cfg.features as any).indicTyping === true); const script = useChatPrefs(x => x.typingScript);   // R162 (OFF): typing help for more scripts
   const featsHere = useConfig(x => x.cfg.features as any); const marksOk = allowedMarks(featsHere);   // owner 15 Dec: round status marks (msgMarks, OFF)
   const tapAdmin = useConfig(x => (x.cfg.features as any).chatDoubleTap === true); const pullAdmin = useConfig(x => (x.cfg.features as any).chatPullReply === true);   // owner, 15 Dec
-  const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest);   // curated 089
+  const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest); const fxAdmin = useSendFxOn('hush'); const fxUser = useChatPrefs(x => x.fxPlay); const moodAdmin = useConfig(x => (x.cfg.features as any).chatMoodSet === true); const moodMine = useMoodMine(x => x.show);   // curated 089
   // how much this phone keeps for offline reading, before you clear it
   const [cacheKB, setCacheKB] = useState<number | null>(null);
   useEffect(() => { AsyncStorage.getItem(`vibeloop-chat-cache-${useSession.getState().activeId}`).then(v => setCacheKB(v ? Math.max(1, Math.round(v.length / 1024)) : 0)).catch(() => setCacheKB(null)); }, []);
@@ -371,6 +372,8 @@ export function HushChats({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CChip label={$t("app.chat.screens.HushSettings.typing_help_off", "Off")} active={!script} onPress={() => useChatPrefs.getState().setTypingScript(null)} />
             {SCRIPTS.map(k => <CChip key={k} label={SCRIPT_NAMES[k]} active={script === k} onPress={() => useChatPrefs.getState().setTypingScript(k)} />)}</View></View> : null}
         {suggestAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} sub={$t("app.chat.screens.HushSettings.suggested_replies_sub", "Made on this phone. A tap fills the message box; you send it.")} right={<CToggle value={suggestUser !== false} onChange={v => useChatPrefs.getState().setSuggest(v)} label={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} />} /> : null}
+        {fxAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.fx_play", "Play effects sent to me")} sub={$t("app.chat.screens.HushSettings.fx_play_sub", "Off: a message with an effect arrives as plain text on this phone. You can still send effects.")} right={<CToggle value={fxUser !== false} onChange={v => useChatPrefs.getState().setFxPlay(v)} label={$t("app.chat.screens.HushSettings.fx_play", "Play effects sent to me")} />} /> : null}
+        {moodAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.mood_set", "Mood emoji")} sub={$t("app.chat.screens.HushSettings.mood_set_sub", "The mood tabs in the emoji picker, big mood emoji and mood reactions. Off: what people send still shows as plain emoji.")} right={<CToggle value={moodMine} onChange={v => useMoodMine.getState().setShow(v)} label={$t("app.chat.screens.HushSettings.mood_set", "Mood emoji")} />} /> : null}
         {marksOk.length ? <View style={{ paddingVertical: vsp(10) }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{$t("app.chat.screens.HushSettings.marks", "Message status marks")}</Text>
           <Text style={[ct.small, { marginTop: 2, marginBottom: 8 }]}>{$t("app.chat.screens.HushSettings.marks_sub", "How you see sent, delivered and seen on your messages.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(['ticks', ...marksOk] as const).map(k => <CChip key={k} label={MARK_NAME[k]} active={markStyle(featsHere, s.marks) === k} onPress={() => patch({ marks: k } as any)} />)}</View></View> : null}
@@ -404,7 +407,7 @@ export function HushArchive({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={$t("app.chat.screens.HushSettings.out_of_sight_not_deleted", "Out of sight, not deleted")} />
-      {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nothing_archived_yet", "Nothing archived yet.")}</Text></CCard> : (
+      {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <ListSkeleton hush rows={3} label={$t("app.chat.screens.HushSettings.loading", "Loading…")} /> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nothing_archived_yet", "Nothing archived yet.")}</Text></CCard> : (
         <CCard>{list.filter(c => shown(c.id)).map(c => <Leaving key={c.id} going={going.has(c.id)}><CRow icon="chats" title={c.title} sub={shortWords(c.last?.text) || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unarchive", "Unarchive")} onPress={() => { if (!going.has(c.id)) leave(c.id, () => unarchive(c)); }} />} /></Leaving>)}</CCard>
       )}
     </CScreen>{toast}</View>

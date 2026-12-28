@@ -9,6 +9,10 @@ test('wrapped by a gate, under another name, or as an object of pages', () => {
   assert.match(make("import { MyPlan } from './src/screens/MyPlan';\nconst S = { Subscription: needs('x', MyPlan) };"), /import\(/);
   assert.match(make("import { adsScreens } from './src/ads/adsScreens';\nconst S = { AdsMore: adsScreens.AdsMore };"), /['"]adsScreens\.AdsMore['"]/);
   assert.match(make("import SignIn from './src/screens/SignIn';\nconst x = <Stack.Screen name=\"SignIn\" component={SignIn} />;"), /['"]default['"]/); });
+test('an engine drawn by App comes when its page opens (27 Dec: 780 KB of engines stood in the first file)', () => {
+  assert.match(make("import { HandWrite } from './src/engines/Write';\nconst S = { HandWrite: needs('handWrite', HandWrite) };"), /import\(['"]\.\/src\/engines\/Write['"]\)/);
+  assert.match(make("import { WalkHost } from './src/components/engines/live27/cityWalk';\nexport default function App() { return <WalkHost />; }"), /import\(.*cityWalk.*true\)/);
+  assert.doesNotMatch(make("import { shakeNow } from './src/engines/Touch';\nshakeNow();"), /lazyPage/); });      // a function that is called stays as written
 test('anything else keeps the import as written: a function that is called, a value, a ref', () => {
   for (const c of ["import { Trips, tripsOf } from './src/screens/Trips';\nconst S = { Trips }; tripsOf();", "import { Trips } from './src/screens/Trips';\nconst t = [Trips];", "import { Trips } from './src/screens/Trips';\nconst x = <Trips ref={r} />;"]) assert.doesNotMatch(make(c), /lazyPage/);
   assert.doesNotMatch(make("import { useConfig } from './src/lib/config';\nconst S = { useConfig };"), /lazyPage/); });
@@ -60,3 +64,6 @@ test('code that comes between the drawing and the effect is still drawn; a page 
   second(); assert.equal(redrawn, 2);      // its effect runs only now: it must draw again
   effects = []; assert.equal(Piece({}).type, Real); effects[0](); assert.equal(redrawn, 2); });
 test('the frame around the content of every page never comes apart', () => { assert.doesNotMatch(make("import { Sections } from './OwnSections';\nexport const A = () => <Sections />;", 'src/components/UI.tsx'), /lazyPage/); });
+test('one page that cannot come says so once: guard, bars and tour never put a second message beside it', () => {
+  assert.doesNotMatch(make("import { PageGuard } from './PageGuard';\nexport const g = () => <PageGuard />;", 'src/components/Gate.tsx'), /lazyPage/);
+  for (const [n, f] of [['RouteTour', 'components/Tour'], ['HushTabBar', 'chat/HushTabBar'], ['ChatTabBar', 'chat/ChatTabBar'], ['PromoSlot', 'components/PromoSlot']]) assert.match(make(`import { ${n} } from './src/${f}';\nconst Beside = () => <${n} />;`), /true\)/, n); });

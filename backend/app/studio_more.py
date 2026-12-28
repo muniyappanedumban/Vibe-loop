@@ -27,6 +27,7 @@ _BASE["features"].setdefault("farBlur", False); _META["farBlur"] = ("glow", "Loo
 __all__ = ["router", "SWITCH", "NS", "colour_vf", "look_file", "change_photo", "photos_pdf"]
 for _k in ("studioExtras", "oldPhotoFix", "photoBlur", "colourCollage", "brandKit", "postTemplate"):
     _BASE["features"].setdefault(_k, False); _META[_k] = ("glow", "vibeloop3", "normal", [])
+_BASE["features"].setdefault("brandVoice", False); _META["brandVoice"] = ("glow", "vibeloop4b", "normal", ["brandKit"])      # 27 Dec: the brand's tone and never-words, read by the writing helper; OFF
 
 
 def _on(db, u, k):
@@ -129,14 +130,17 @@ def colour_collage(b: UrlsIn, db: Session = Depends(get_db), u=Depends(current_u
     return _out(db, u, collage([i for _, i in got]), got[0][0])
 
 
+EMPTY_KIT = {"colours": [], "font": "", "logo": "", "words": [], "tone": "", "avoid": []}
 class KitIn(BaseModel):
     colours: list[str] = Field(default_factory=list, max_length=6); font: str = Field(default="", max_length=40); logo: str = Field(default="", max_length=300)
     words: list[str] = Field(default_factory=list, max_length=8)      # the brand's name and words that belong on what it posts
+    tone: str = Field(default="", max_length=60)                        # brandVoice (27 Dec, vibeloop4b): how the brand speaks, in the person's words ("warm and short")
+    avoid: list[str] = Field(default_factory=list, max_length=12)      # brandVoice: words the brand never uses; the writing helper is told, and says when one slipped in
 
 
 @router.get("/me/brand-kit")
 def get_kit(db: Session = Depends(get_db), u=Depends(current_user)):
-    _on(db, u, "brandKit"); r = db.get(M.KV, ("brand_kit", u.id)); return r.value if r else {"colours": [], "font": "", "logo": "", "words": []}
+    _on(db, u, "brandKit"); r = db.get(M.KV, ("brand_kit", u.id)); return {**EMPTY_KIT, **r.value} if r else dict(EMPTY_KIT)
 
 
 @router.put("/me/brand-kit")
@@ -145,9 +149,12 @@ def put_kit(b: KitIn, db: Session = Depends(get_db), u=Depends(current_user)):
     if any(not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in b.colours): raise HTTPException(400, "Colours look like #RRGGBB")
     if b.logo:
         from . import magic_edit as ME; ME._own(db, u, b.logo)
-    old_app = "words" not in b.model_fields_set; b.words = list(dict.fromkeys(w for x in b.words if (w := " ".join(x.split())[:30])))
+    sent = set(b.model_fields_set); old_app = "words" not in sent; b.words = list(dict.fromkeys(w for x in b.words if (w := " ".join(x.split())[:30])))
+    b.tone = " ".join(b.tone.split()); b.avoid = list(dict.fromkeys(w for x in b.avoid if (w := " ".join(x.split())[:30])))
     r = db.get(M.KV, ("brand_kit", u.id)); v = b.model_dump()
     if r and old_app: v["words"] = r.value.get("words") or []      # an app from before the words doesn't take them away
+    for k in ("tone", "avoid"):
+        if r and k not in sent: v[k] = r.value.get(k) or EMPTY_KIT[k]      # the same for the voice (brandVoice)
     if r: r.value = v
     else: db.add(M.KV(ns="brand_kit", key=u.id, value=v))
     db.commit(); return v

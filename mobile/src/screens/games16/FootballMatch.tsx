@@ -42,7 +42,7 @@ function Figure({ s, i, w, name }: { s: FM; i: number; w: number; name?: string 
       <SText x={0} y={k * 0.25} fill="#FFFFFF" fontSize={k * 1.05} fontWeight="800" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{(i % 5) + 1}</SText>
       <Circle cx={0} cy={-k * 1.55} r={k * 0.62} fill={SKIN[(i * 3) % 5]} /><Path d={`M${-k * 0.63},${-k * 1.6} a${k * 0.63},${k * 0.63} 0 0 1 ${k * 1.26},0 q${-k * 0.63},${-k * 0.35} ${-k * 1.26},0`} fill={HAIR[i % 3]} />
     </G>
-    {name ? <SText x={0} y={-k * 2.6} fill="#FFFFFF" fontSize={9} fontWeight="700" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{name}</SText> : null}
+    {name ? <SText x={0} y={-k * 2.6} fill="#FFFFFF" fontSize={11} fontWeight="700" fontFamily={svgFace() ?? 'sans-serif'} textAnchor="middle">{name}</SText> : null}
   </G>;
 }
 
@@ -110,7 +110,7 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
   const [passed, setPassed] = useState(0);   // glow.game_football_pass
   const moGoal = useMotion('glow.game_football_goal'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
   const title = <Header title={$t("app.screens.games16.FootballMatch.title", "Football match")} />;
-  if (!on) return <Screen>{title}<OffNote text={$t("app.screens.games16.FootballMatch.off", "This game is turned off by LoopVib.")} /></Screen>;
+  if (!on) return <Screen>{title}<OffNote text={$t("app.screens.games16.FootballMatch.off", "This game is turned off by LoopVib.")} of={['chatGames', 'game_footballmatch']} /></Screen>;
   const notice = live.notice(other);
   if (notice) return <Screen>{title}<Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
   const friend = $t("app.screens.games16.FootballMatch.friend", "Friend"); const pair = matchId ? [myName, other] : s.mode === 'pass' ? [myName, friend] : [myName, $t("app.screens.games16.FootballMatch.computer", "Computer")]; const names = s.swapped ? [pair[1], pair[0]] : pair;

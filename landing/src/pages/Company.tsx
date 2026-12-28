@@ -194,7 +194,7 @@ export function Help() {
               ['/features/travel', 'pin', 'Travel guide', 'Area guides, real places, official links and day plans.'],
               ['/advertisers', 'megaphone', 'Ads Manager', 'Campaigns, audiences, ad rules and billing for advertisers.'],
               ['/business', 'store', 'Business accounts', 'Set up a business profile and manage your team.'],
-              ['/help#get-the-app', 'download', 'Get the app', 'Where to download LoopVib for Android and iPhone.'],
+              ['/help#get-the-app', 'download', 'Get the app', 'Where to download LoopVib.'],
               ['/products', 'store', 'Our other apps', 'Help with NXA Ride and NXA Ride Partner.'],
             ].map(([to, icon, h, p]) => (
               <SiteLink drop key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></SiteLink>

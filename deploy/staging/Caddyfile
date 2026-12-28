@@ -27,6 +27,31 @@
 
 # Each site answers on its old address and, once *_HOST_NEW is set in .env, on its new LoopVib address too. Set those only after the DNS
 # records answer: Caddy asks for a certificate for every address listed here. Empty = the old address only.
+# The signed-in web app (Expo web build) at /app/: on the admin host as before and, since 28 Dec, on the public website host too, so the
+# download page can point people at the public address (release setting LINK_APP_HOST, default the website host). One copy of the rules.
+(web_app) {
+	redir /app /app/
+	handle_path /app/* {
+		import csp_app
+		# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
+		forward_auth api:8000 {
+			uri /web-properties/gate?prop=webapp
+			header_up -Authorization
+		}
+		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
+		header X-Robots-Tag "noindex, nofollow"
+		@shell path / /index.html
+		header @shell Cache-Control "no-store"
+		@hashed path /_expo/static/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"   # file names change on every build
+		root * /srv/app
+		try_files {path} /index.html
+		file_server {
+			precompressed br      # made by mobile/scripts/web-squeeze.mjs; without those files nothing changes
+		}
+	}
+}
+
 {$API_HOST} {$API_HOST_NEW} {$GLOW_HOST} {
 	# Glow on its own address (owner 21 Dec; GLOW_HOST, e.g. glow.loopvib.com; empty = off): the public Glow pages of the website, "/" is the videos home.
 	# What a page shows is decided by the server (features.glowWeb OFF = "not found"); signing in, likes, comments and posting stay in the web app.
@@ -88,26 +113,7 @@
 		try_files {path} /index.html
 		file_server
 	}
-	redir /app /app/
-	handle_path /app/* {
-		import csp_app
-		# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
-		forward_auth api:8000 {
-			uri /web-properties/gate?prop=webapp
-			header_up -Authorization
-		}
-		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
-		header X-Robots-Tag "noindex, nofollow"
-		@shell path / /index.html
-		header @shell Cache-Control "no-store"
-		@hashed path /_expo/static/*
-		header @hashed Cache-Control "public, max-age=31536000, immutable"   # file names change on every build
-		root * /srv/app
-		try_files {path} /index.html
-		file_server {
-			precompressed br      # made by mobile/scripts/web-squeeze.mjs; without those files nothing changes
-		}
-	}
+	import web_app
 	handle {
 		import csp_admin
 		root * /srv/admin
@@ -138,6 +144,7 @@
 		uri /web-properties/gate?prop=landing
 		header_up -Authorization   # the staging password stays here at the front door
 	}
+	import web_app
 	reverse_proxy web:8080 {
 		header_up -Authorization
 	}

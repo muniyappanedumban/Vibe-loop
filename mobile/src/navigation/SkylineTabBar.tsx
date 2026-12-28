@@ -88,7 +88,7 @@ const st = liveSheet(() => StyleSheet.create({
   lbl: { fontSize: vfs(10), fontWeight: '600' }, lblOn: { fontWeight: '800' },
   pill: { paddingHorizontal: vsp(14), paddingVertical: vsp(4), borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
   centreWrap: { marginTop: -18, minWidth: 50, alignItems: 'center' },
-  badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, minHeight: 16, borderRadius: 8, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center' },
   badgeT: { fontSize: vfs(10), fontWeight: '800' },
   centre: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
 }));

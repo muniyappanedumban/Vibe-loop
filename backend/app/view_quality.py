@@ -6,6 +6,8 @@ The one signal is the one that is there: POST /me/views (a batch about every 10 
   3. close_day(): after midnight in India each video's day becomes one row of numbers (view_days). What looks odd waits there for staff.
   4. qualified(): what the income engine asks (INCOME_API.md); totals(): the creator's page.
 Who watched is in no list: view_marks holds a keyed mark that is different for every video. Clearing one's history changes no count.
+Posts (pictures, words, sound) count like videos by their time on screen; a Blink (story) counts when it is opened (POST /sparks/{id}/view), under the same checks. Each kind
+waits for its own rules: a post needs minSec typed (it has no length for a share). Admin's rate for "post" and "story" earns on these (vibeloop10's check, 27 Dec).
 Not recorded at all, so without a number: the creator's own views, people under 18, people without an account, posts the person may not see (blocked pairs too).
 Every limit is typed in admin. While one that is needed is missing, nothing counts."""
 import datetime as dt
@@ -13,7 +15,7 @@ import hashlib, hmac
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, StringConstraints
-from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy import delete, exists, func, select, true, update
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -49,7 +51,7 @@ def rules(db: Session) -> dict:
 
 def missing(r: dict, kind: str) -> list[str]:
     """The rules still to be typed before anything of this kind counts."""
-    first = [] if kind == "live" or r["minSec"] or r["share"] else ["minSec"]
+    first = [] if kind == "live" or r["minSec"] or (r["share"] and kind == "video") else ["minSec"]      # a post or a Blink has no length: only seconds can be asked
     if kind == "live" and not r["liveMinSec"]: first = ["liveMinSec"]
     return first + [k for k in CHECKS if r[k] is None]
 
@@ -62,6 +64,7 @@ def viewer_key(item_id: str, uid: str) -> str: return mark("who", item_id, uid)
 def need_ms(r: dict, kind: str, length_ms: int | None) -> int | None:
     """How long this one has to be watched. None: the length isn't known and a share of it is asked."""
     if kind == "live": return r["liveMinSec"] * 1000
+    if kind in ("post", "story"): return (r["minSec"] or 0) * 1000
     if r["share"] and not length_ms: return None
     a = max((r["minSec"] or 0) * 1000, (r["share"] or 0) * (length_ms or 0) // 100)
     return min(a, length_ms) if length_ms else a
@@ -83,10 +86,10 @@ def decide(db: Session, kind: str, item_id: str, author_id: str, viewer: M.User 
     if viewer.id in guests: return "out", "guest"
     if is_minor(viewer): return "out", "under18"
     need = need_ms(r, kind, length_ms)
-    if need is None or ms < need: return "short", "short"
+    if kind != "story" and (need is None or ms < need): return "short", "short"      # a Blink is open for its few seconds or not at all: opening it is the view
     if is_staff(viewer): return "out", "staff"
     if kind == "video" and r["minLen"] and length_ms and length_ms < r["minLen"] * 1000: return "out", "too_short_video"
-    if kind == "video" and promoted(db, item_id, viewer.id, day): return "out", "promoted"
+    if kind != "live" and promoted(db, item_id, viewer.id, day): return "out", "promoted"
     since = (dt.date.fromisoformat(day) - dt.timedelta(days=r["againDays"])).isoformat()      # 1 = once a day
     if db.scalar(select(K.id).where(K.item_id == item_id, K.viewer == viewer_key(item_id, viewer.id), K.day > since, K.day != day, K.state == "ok").limit(1)): return "out", "repeat"
     return "ok", ""
@@ -105,6 +108,8 @@ def _from(db: Session, u: M.User, day: str, ip: str, r: dict) -> dict:
     return {"net": mark("net", day, ip, n=16) if ip else "", "dev": mark("dev", day, dev, n=16) if dev else "",
             "fresh": int(bool(r["newDays"]) and M.now_ms() - (u.created_at or 0) < r["newDays"] * 86_400_000)}
 
+def kind_of(p: M.Post) -> str: return "video" if p.media_kind == "video" else "post"
+
 def length_of(db: Session, p: M.Post) -> int | None:
     import re
     m = re.match(r"^/media/([\w-]{3,40})\.", p.media_url or ""); f = db.get(M.MediaFile, m.group(1)) if m else None
@@ -116,27 +121,35 @@ class Watch:
     def __init__(self, db: Session, u: M.User, ip: str = ""):
         self.live = on(db); self.db, self.u, self.ip = db, u, ip
         if not self.live: return
-        self.r = rules(db); self.live = not missing(self.r, "video")
+        self.r = rules(db); self.kinds = {k for k in ("video", "post") if not missing(self.r, k)}; self.live = bool(self.kinds)
         if not self.live: return
         db.execute(select(func.pg_advisory_xact_lock(func.hashtext("views:" + u.id))))      # two phones at the same moment share one clock
         last = db.scalar(select(func.max(V.last_at)).where(V.viewer_id == u.id)); self.now = M.now_ms()
         self.left = credit(None if last is None else self.now - last, 1 << 40)
 
     def take(self, p: M.Post, reported: int) -> int:
-        if not self.live or p.media_kind != "video": return 0
+        if not self.live or kind_of(p) not in self.kinds: return 0
         n = min(max(0, reported), self.left); self.left -= n; return n
 
     def after(self, p: M.Post, day: str, source: str) -> None:
         """The ping is written. Long enough now? Then it is decided, once."""
-        if not self.live or p.media_kind != "video": return
+        if not self.live or (kind := kind_of(p)) not in self.kinds: return
         db, u = self.db, self.u
         row = db.execute(select(V.id, V.ok_ms, V.qual).where(V.post_id == p.id, V.viewer_id == u.id, V.day == day)).one()
         if row.qual: return
-        length = length_of(db, p); state, why = decide(db, "video", p.id, p.author_id, u, row.ok_ms, day, length, self.r)
+        length = length_of(db, p) if kind == "video" else None; state, why = decide(db, kind, p.id, p.author_id, u, row.ok_ms, day, length, self.r)
         if state == "short": return
-        new = insert_once(db, K, kind="video", author_id=p.author_id, item_id=p.id, viewer=viewer_key(p.id, u.id), day=day, state=state, reason=why, ms=0, link=int(source == "share"), last_at=self.now, **_from(db, u, day, self.ip, self.r))
+        new = insert_once(db, K, kind=kind, author_id=p.author_id, item_id=p.id, viewer=viewer_key(p.id, u.id), day=day, state=state, reason=why, ms=0, link=int(source == "share"), last_at=self.now, **_from(db, u, day, self.ip, self.r))
         db.execute(update(V).where(V.id == row.id).values(qual=state if new else "had"))      # had: counted earlier today, the history was cleared since
 
+
+def story_seen(db: Session, s: M.Spark, u: M.User, ip: str = "") -> None:
+    """A Blink was opened (routes_v6.view_spark). Decided at once, once a person a day; writes a mark only. Nothing while the switch or a rule of "story" is missing."""
+    if not on(db): return
+    r = rules(db)
+    if missing(r, "story"): return
+    day = _day(); state, why = decide(db, "story", s.id, s.author_id, u, 0, day, None, r)
+    insert_once(db, K, kind="story", author_id=s.author_id, item_id=s.id, viewer=viewer_key(s.id, u.id), day=day, state=state, reason=why, ms=0, link=0, last_at=M.now_ms(), **_from(db, u, day, ip, r))
 
 def keep(db: Session, uid: str) -> None:
     """Before a person's history is cleared: the time of days not closed yet stays with the video, without the person."""
@@ -198,18 +211,19 @@ def odd(db: Session, kind: str, item_id: str, author_id: str, day: str, ok: int,
 
 
 def close_one(db: Session, kind: str, item_id: str, day: str, r: dict, seen_: dict | None = None) -> bool:
-    """One video or live, one day, one time: a second call changes nothing."""
-    it = db.get(M.Post if kind == "video" else M.LiveEvent, item_id)
+    """One video, post, Blink or live, one day, one time: a second call changes nothing."""
+    it = db.get(M.Post if kind in ("video", "post") else M.Spark if kind == "story" else M.LiveEvent, item_id)
     if not it or db.get(D, (item_id, day)): return False
     w = (K.item_id == item_id, K.day == day, K.kind == kind)
     by = {(s, x): (n, int(ms)) for s, x, n, ms in db.execute(select(K.state, K.reason, func.count(), func.coalesce(func.sum(K.ms), 0)).where(*w).group_by(K.state, K.reason))}
     ok, ms = by.pop(("ok", ""), (0, 0)); out = {x: n for (_, x), (n, _) in by.items()}; marks = ok + sum(out.values())
-    if kind == "video":
-        length = length_of(db, it); one = func.least(V.ok_ms, length) if length else V.ok_ms      # watched twice in one day is once its length
+    if kind in ("video", "post"):
+        length = length_of(db, it) if kind == "video" else None; one = func.least(V.ok_ms, length) if length else V.ok_ms      # watched twice in one day is once its length
         n, more = db.execute(select(func.count(), func.coalesce(func.sum(one).filter(V.qual == "ok"), 0)).where(V.post_id == item_id, V.day == day)).one()
         seen = max(n, marks); ms += int(more)
         if seen > marks: out["short"] = out.get("short", 0) + seen - marks
         if it.hidden and ok: out["removed"], ok, ms = ok, 0, 0      # taken away by staff, by a rights holder's notice or by its creator
+    elif kind == "story": seen, length = marks, None
     else: seen, length = marks, (it.ended_at or 0) - (it.started_at or it.ended_at or 0)
     why = odd(db, kind, item_id, it.author_id, day, ok, r, seen_)
     return insert_once(db, D, item_id=item_id, day=day, kind=kind, author_id=it.author_id, seen=seen, ok=0 if why else ok, ok_ms=0 if why else ms, held=ok if why else 0, held_ms=ms if why else 0, out=out,
@@ -217,20 +231,26 @@ def close_one(db: Session, kind: str, item_id: str, day: str, r: dict, seen_: di
 
 
 def close_day(db: Session) -> int:
-    """One round of the hourly job: a page of videos, a page of lives. It goes on where it stopped; one server at a time."""
+    """One round of the hourly job: a page of videos and posts, a page of Blinks, a page of lives. It goes on where it stopped; one server at a time."""
     if not on(db): return 0
     r = rules(db); n = 0; known: dict = {}; today = _day(M.now_ms() - LATE)
-    if missing(r, "video") and missing(r, "live"): return 0
+    kinds = [k for k in ("video", "post", "story", "live") if not missing(r, k)]
+    if not kinds: return 0
+    posts = [k for k in kinds if k in ("video", "post")]; which = (M.Post.media_kind == "video") if posts == ["video"] else (M.Post.media_kind.is_distinct_from("video")) if posts == ["post"] else true()
     for _ in range(50):      # at most 50 pages an hour and server; each page is saved
         row = kv_lock(db, NS, "mark", {}); v = dict(row.value or {}); day = v.get("day")
         if not day: row.value = {"day": today, "id": ""}; db.commit(); break      # days before the switch was on are never counted
         if day >= today: db.commit(); break
-        ids = [] if missing(r, "video") else list(db.scalars(select(V.post_id).join(M.Post, M.Post.id == V.post_id).where(V.day == day, V.post_id > v.get("id", ""), M.Post.media_kind == "video").group_by(V.post_id).order_by(V.post_id).limit(PAGE)))
+        ids = [] if not posts else list(db.execute(select(V.post_id, M.Post.media_kind).join(M.Post, M.Post.id == V.post_id).where(V.day == day, V.post_id > v.get("id", ""), which).group_by(V.post_id, M.Post.media_kind).order_by(V.post_id).limit(PAGE)).all())
         # a history cleared since leaves only the mark
-        lost = [] if ids or missing(r, "video") else list(db.scalars(select(K.item_id).where(K.day == day, K.kind == "video", ~exists().where(D.item_id == K.item_id, D.day == day), exists().where(M.Post.id == K.item_id)).distinct().limit(PAGE)))
-        for pid in ids or lost: n += close_one(db, "video", pid, day, r, known)
-        if ids: row.value = {"day": day, "id": ids[-1]}
+        lost = [] if ids or not posts else list(db.execute(select(K.item_id, M.Post.media_kind).join(M.Post, M.Post.id == K.item_id).where(K.day == day, K.kind.in_(posts), ~exists().where(D.item_id == K.item_id, D.day == day)).distinct().limit(PAGE)).all())
+        for pid, mk in ids or lost: n += close_one(db, "video" if mk == "video" else "post", pid, day, r, known)
+        if ids: row.value = {"day": day, "id": ids[-1][0]}
         elif not lost: row.value = {"day": (dt.date.fromisoformat(day) + dt.timedelta(days=1)).isoformat(), "id": ""}
+        db.commit()
+    if "story" in kinds:
+        for sid, day in db.execute(select(K.item_id, K.day).where(K.kind == "story", K.day < today, ~exists().where(D.item_id == K.item_id, D.day == K.day), exists().where(M.Spark.id == K.item_id)).distinct().limit(PAGE)).all():
+            n += close_one(db, "story", sid, day, r, known)
         db.commit()
     if not missing(r, "live"):
         for lid, day in db.execute(select(K.item_id, K.day).join(M.LiveEvent, M.LiveEvent.id == K.item_id).where(K.kind == "live", K.day < today, M.LiveEvent.status != "live", ~exists().where(D.item_id == K.item_id, D.day == K.day)).distinct().limit(PAGE)).all():
@@ -261,7 +281,7 @@ def qualified(db: Session, creators: list[str] | None, day: str) -> tuple[list[d
     if creators is not None: q = q.where(D.author_id.in_(creators or [""]))
     rows, left = [], []; at = int(dt.datetime.fromisoformat(day + "T12:00:00+05:30").timestamp() * 1000)
     for d in db.scalars(q.order_by(D.item_id)):
-        kind = "live" if d.kind == "live" else "video" if not r["longFrom"] or d.length_sec is None else "long" if d.length_sec >= r["longFrom"] else "short"
+        kind = d.kind if d.kind in ("live", "post", "story") else "video" if not r["longFrom"] or d.length_sec is None else "long" if d.length_sec >= r["longFrom"] else "short"
         row = {"creator": d.author_id, "ref": d.item_id, "at": at, "rev": d.rev}
         if d.ok: rows.append({**row, "event": f"viewday:{d.item_id}:{day}", "kind": kind, "units": d.ok})
         if d.ok_ms >= 60_000: rows.append({**row, "event": f"watchday:{d.item_id}:{day}", "kind": "watch", "units": d.ok_ms // 60_000})
@@ -294,7 +314,7 @@ def totals(db: Session, author_id: str, since: str, until: str) -> dict:
 def mine(days: int = Query(28, ge=1, le=366), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
     r = rules(db); until = _day(); since = (dt.date.fromisoformat(until) - dt.timedelta(days=days - 1)).isoformat()
-    return {"since": since, "until": until, "counting": {k: not missing(r, k) for k in ("video", "live")}, "rule": {k: r[k] for k in ("minSec", "share", "minLen", "againDays", "liveMinSec")}, **totals(db, u.id, since, until)}
+    return {"since": since, "until": until, "counting": {k: not missing(r, k) for k in ("video", "post", "story", "live")}, "rule": {k: r[k] for k in ("minSec", "share", "minLen", "againDays", "liveMinSec")}, **totals(db, u.id, since, until)}
 
 
 class RulesIn(BaseModel):
@@ -303,7 +323,7 @@ class RulesIn(BaseModel):
 @router.get("/admin/counted-views/rules")
 def rules_get(a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, "rules")); v = (r.value if r else None) or {}; now = rules(db)
-    return {"on": on(db), "rules": now, "between": RULES, "missing": {k: missing(now, k) for k in ("video", "live")}, "before": list(reversed(v.get("before") or []))[:20]}
+    return {"on": on(db), "rules": now, "between": RULES, "missing": {k: missing(now, k) for k in ("video", "post", "story", "live")}, "before": list(reversed(v.get("before") or []))[:20]}
 
 @router.put("/admin/counted-views/rules")
 def rules_put(b: RulesIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):

@@ -78,6 +78,9 @@ HOW = [(re.compile(_Q + rx + r"(?: (?:on|in|to|from|of) (?:loop ?vib|glow|the ap
     (r"(?:change|reset|set|forgot|update)(?: my| the| a)* password", "You sign in to LoopVib with a code by SMS or email, so most accounts have no password. If yours has one, you change it in Settings, Security centre.", "Settings"),
     (r"(?:sign|log) ?out", "Open Settings and go to the end of the page. Sign out is the last button.", "SettingsHub"),
     (r"(?:delete|close|remove)(?: my| the)* account", "Open Settings and tap Delete account. The page says what is deleted and when, before you decide.", "SettingsHub"),
+    # The person's own switches of the mood set (vibeloop8, 28 Dec): shown in the app only while the admin's switch is on; the answer says where they are.
+    (r"(?:turn off|stop|switch off|hide|disable|mute)(?: the| these| those| all)* (?:message |chat |send )?effects?(?: (?:people|others|friends) send(?: me)?| on messages| in chats?)?", "Open Hush settings, Chats, and turn off Play effects sent to me. A message with an effect then arrives as plain text on your phone. You can still send effects.", "HushChats"),
+    (r"(?:turn off|stop|switch off|hide|disable)(?: the| these| those| all)* mood (?:emoji|emojis|set|tabs?)(?: in (?:chats?|the picker|messages))?", "Open Hush settings, Chats, and turn off Mood emoji. The mood tabs, big mood emoji and mood reactions go on your phone. What people send still shows as plain emoji.", "HushChats"),
 )]
 
 

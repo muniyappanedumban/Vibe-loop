@@ -27,6 +27,7 @@ import { t as $t, useSwitch } from '../../lib/config';
 import { nextStep } from '../../lib/nextStep';
 import { canBuy, isVideo, kmText, notNow, pickCompare, starsText } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
+import { useCameFrom } from '../../shop/StoreFrom';
 import type { Product, Review, Reviews } from '../../shop/types';
 import { ShownBy } from '../ShopCorner';
 import { call } from '../../lib/api';
@@ -38,6 +39,7 @@ export function ShopProduct({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { d, load, state } = useLoad(() => shop.product(id), [id]); const { toast, show } = useToast(); const wide = usePageWindow().width >= 900;
   const [pic, setPic] = useState(0); const [picks, setPicks] = useState<string[]>([]); const cakeOn = useSwitch('shopCake'), cakeDays = useSwitch('shopCakeDays'); const [cake, setCake] = useState({ write: '', eggless: false, day: '' }); const [pickedV, setV] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [more, setMore] = useState(false); const [tell, setTell] = useState(false); const [why, setWhy] = useState<string | null>(null); const [text, setText] = useState('');
   const rated = useSwitch('shopReviews'), wishes = usePart('wishes'), cmp = usePart('compare'), back = usePart('back'); const [tellMe, setTellMe] = useState(false); const picked = useShop(s => s.compare); const [wished, setWished] = useState(false); const [kept, setKept] = useState(false); const [went, setWent] = useState(false); const [see, setSee] = useState<ViewerSource | null>(null);
+  useCameFrom(d?.store.id, route?.params?.door);
   useEffect(() => { setWished(d?.wished === true); setTellMe(d?.tell === true); }, [d]);
   const group = useShop(s => s.group), grouping = useSwitch('shopGroupCart') && !!group && group.store === d?.store.id;      // the list of a chat is being filled (shopGroupCart, OFF)
   if (!d) return <ShopPage onRefresh={load}><Header title={$t("app.screens.shop.Product.product", "Product")} right={<CartButton navigation={navigation} />} />{state}</ShopPage>;
@@ -65,7 +67,7 @@ export function ShopProduct({ route, navigation }: any) {
     <RoomCard pid={d.id} onTurn={load} navigation={navigation} />
     <ProductShows d={d} navigation={navigation} />
     <RunsSmall d={d} navigation={navigation} /><BestBeforeLine pid={d.id} />
-    {cakeOn ? <View style={gap}><Text style={bold()}>{$t('app.shop.cake', 'Your cake')}</Text><Field label={$t('app.shop.cake_write', 'Written on the cake')} value={cake.write} onChangeText={w => setCake(c => ({ ...c, write: w }))} maxLength={40} /><ToggleRow label={$t('app.shop.cake_eggless', 'Eggless')} value={cake.eggless} onChange={(e: boolean) => setCake(c => ({ ...c, eggless: e }))} />{cakeDays ? <Field label={$t('app.shop.cake_day', 'For which day (DD-MM-YYYY)')} value={cake.day} onChangeText={day => setCake(c => ({ ...c, day }))} maxLength={10} /> : null}</View> : null}
+    {cakeOn && d.cakeWishes ? <View style={gap}><Text style={bold()}>{$t('app.shop.cake', 'Your cake')}</Text><Field label={$t('app.shop.cake_write', 'Written on the cake')} value={cake.write} onChangeText={w => setCake(c => ({ ...c, write: w }))} maxLength={40} /><ToggleRow label={$t('app.shop.cake_eggless', 'Eggless')} value={cake.eggless} onChange={(e: boolean) => setCake(c => ({ ...c, eggless: e }))} />{cakeDays ? <Field label={$t('app.shop.cake_day', 'For which day (DD-MM-YYYY)')} value={cake.day} onChangeText={day => setCake(c => ({ ...c, day }))} maxLength={10} /> : null}</View> : null}
     {picksOf.length ? <View style={gap}><Text style={bold()}>{$t('app.shop.choices', 'How would you like it?')}</Text><View style={[wrap, gap]}>{picksOf.map(c => <Chip key={c.id} label={c.price ? `${c.name} +${rupees(c.price)}` : c.name} active={picks.includes(c.id)} onPress={() => setPicks(x => (x.includes(c.id) ? x.filter(y => y !== c.id) : [...x, c.id]))} />)}</View><SpiceDial d={d} picks={picks} onPick={setPicks} /></View> : null}
     {d.pieces || d.hours || d.makeMin ? <View style={[wrap, gap]}>{d.makeMin ? <Tag label={$t('app.shop.make_min', 'About {n} minutes to make').replace('{n}', num(d.makeMin))} /> : null}{d.pieces ? <Tag label={$t('app.shop.pieces', 'Special edition: {n} made').replace('{n}', num(d.pieces))} /> : null}{d.hours ? <Tag label={$t('app.shop.made', 'Made from {h}').replace('{h}', d.hours)} /> : null}</View> : null}
     {kept ? null : buttons}

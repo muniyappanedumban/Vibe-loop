@@ -13,3 +13,6 @@ test('a chat and a person in Hush lead to report and block, also with the safety
   assert.match(r('chat/screens/HushPerson.tsx'), /d\.me \|\| d\.request \? null[^\n]*navigate\('SpeakUp', \{ target: \{ type: 'user', id: u\.id/);
 });
 test('Silent Check: a call for help can be ended, and a friend can write where calls are off', () => { const s = r('screens/extras/B17.tsx'); assert.match(s, /silent\/\$\{c\.id\}\/end/); assert.match(s, /\{calls \? <Btn small icon="mic"/); assert.match(s, /write\(a\.target!\.id\)/); });
+test('"Block or report" in a chat\'s menu opens the report page with its Block row, not the top of the chat settings', () => {
+  const s = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(s, /'Block or report'\), danger: true, onPress: \(\) => navigation\.navigate\('SpeakUp', \{ target: \{ type: 'user', id: c\.members\[0\]\.id \} \}\)/);
+});

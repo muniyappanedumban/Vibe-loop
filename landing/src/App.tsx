@@ -4,19 +4,37 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { pathHidden, useSiteLook } from './lib/siteLook';
 import { Layout } from './components/Layout';
 import Home from './pages/Home';
-import { FeatureDetail, FeaturesIndex } from './pages/Features';
-import { Advertisers, Business, Creators } from './pages/Audience';
-import { About, Help, Safety } from './pages/Company';
-import Contact from './pages/Contact';
-import { Enterprise } from './pages/Enterprise';
-import { StatePage, StatesIndex } from './pages/States';
-import { Find } from './pages/Find';
+import { later, preloadLater } from './lib/later';
+// Legal stays in the first file: the page frame (Layout) imports it for the not-found page, and that page must render the same way on the server
+// (at /__not-found__) and in the browser (at the typed address, where the frame draws NotFound itself): no Suspense part around it.
 import { Cookies, Delivery, Grievance, HouseRules, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
-import { Login, SpaceLogin, Signup } from './pages/Auth';
-import { ChildSafety, DeleteAccount, Licences } from './pages/PlayPages';
-import { Download } from './pages/Download';
-import { ProductDetail, ProductsIndex } from './pages/Products';
-import { Accessibility, Compare, Partners, Press, Status, Stories } from './pages/More';
+import { Suspense } from 'react';
+
+// Every page but the home page is fetched when it is first opened (one small file each), so the first load carries only what the
+// opened page needs. The prerendered HTML already holds the page's words, so a visitor sees them while the file is on its way.
+// The 404 page (NotFound) stays with Legal: it is shown for a hidden or unknown address.
+const Features = () => import('./pages/Features'), Audience = () => import('./pages/Audience'), Company = () => import('./pages/Company');
+const AuthM = () => import('./pages/Auth'), PlayM = () => import('./pages/PlayPages'), StatesM = () => import('./pages/States');
+const ProductsM = () => import('./pages/Products'), MoreM = () => import('./pages/More');
+const FeatureDetail = later(Features, m => m.FeatureDetail), FeaturesIndex = later(Features, m => m.FeaturesIndex);
+const Advertisers = later(Audience, m => m.Advertisers), Business = later(Audience, m => m.Business), Creators = later(Audience, m => m.Creators);
+const About = later(Company, m => m.About), Help = later(Company, m => m.Help), Safety = later(Company, m => m.Safety);
+const Contact = later(() => import('./pages/Contact'), m => m.default);
+const Enterprise = later(() => import('./pages/Enterprise'), m => m.Enterprise);
+const StatePage = later(StatesM, m => m.StatePage), StatesIndex = later(StatesM, m => m.StatesIndex);
+const Find = later(() => import('./pages/Find'), m => m.Find);
+const Login = later(AuthM, m => m.Login), SpaceLogin = later(AuthM, m => m.SpaceLogin), Signup = later(AuthM, m => m.Signup);
+const ChildSafety = later(PlayM, m => m.ChildSafety), DeleteAccount = later(PlayM, m => m.DeleteAccount), Licences = later(PlayM, m => m.Licences);
+const Download = later(() => import('./pages/Download'), m => m.Download);
+const ProductDetail = later(ProductsM, m => m.ProductDetail), ProductsIndex = later(ProductsM, m => m.ProductsIndex);
+const Accessibility = later(MoreM, m => m.Accessibility), Compare = later(MoreM, m => m.Compare), Partners = later(MoreM, m => m.Partners), Press = later(MoreM, m => m.Press), Status = later(MoreM, m => m.Status), Stories = later(MoreM, m => m.Stories);
+
+/** Tests and the prerender call this once so that every page renders at once, as in the browser after its file arrived. */
+export const preloadPages = preloadLater;
+
+/** While a page's file is on its way: a calm, empty page of the usual height (the prerendered words stay on screen when the address was typed). */
+const Wait = () => <main className="page-wait" aria-busy="true" aria-label="Loading" />;
+const S = ({ children }: { children: React.ReactElement }) => <Suspense fallback={<Wait />}>{children}</Suspense>;
 
 /** R160: a page staff hid in admin Websites answers as not found; while the answer is on its way it shows as built. */
 function Hideable({ children }: { page: string; children: React.ReactElement }) { return pathHidden(useSiteLook(), useLocation().pathname) ? <NotFound /> : children; }
@@ -30,42 +48,42 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="features" element={<Hideable page="features"><><FeaturesIndex /><WebPromo page="features" /></></Hideable>} />
-        <Route path="features/:slug" element={<Hideable page="features"><FeatureDetail /></Hideable>} />
-        <Route path="products" element={<Hideable page="products"><><ProductsIndex /><WebPromo page="products" /></></Hideable>} />
-        <Route path="products/:slug" element={<Hideable page="products"><ProductDetail /></Hideable>} />
-        <Route path="creators" element={<Hideable page="creators"><><Creators /><WebPromo page="creators" /></></Hideable>} />
-        <Route path="business" element={<Hideable page="business"><><Business /><WebPromo page="business" /></></Hideable>} />
-        <Route path="enterprise" element={<EnterpriseGate />} />
-        <Route path="advertisers" element={<Hideable page="advertisers"><><Advertisers /><WebPromo page="advertisers" /></></Hideable>} />
-        <Route path="safety" element={<Safety />} />
-        <Route path="delete-account" element={<DeleteAccount />} />
-        <Route path="child-safety" element={<ChildSafety />} />
-        <Route path="licences" element={<Licences />} />
-        <Route path="download" element={<Download />} />
-        <Route path="about" element={<Hideable page="about"><><About /><WebPromo page="about" /></></Hideable>} />
-        <Route path="help" element={<Help />} />
-        <Route path="find" element={<Find />} />
-        <Route path="contact" element={<Hideable page="contact"><Contact /></Hideable>} />
-        <Route path="compare" element={<Compare />} />
-        <Route path="press" element={<Press />} />
-        <Route path="status" element={<Status />} />
-        <Route path="accessibility" element={<Accessibility />} />
-        <Route path="partners" element={<Partners />} />
-        <Route path="stories" element={<Stories />} />
-        <Route path="privacy" element={<Privacy />} />
-        <Route path="terms" element={<Terms />} />
-        <Route path="house-rules" element={<HouseRules />} />
-        <Route path="grievance" element={<Grievance />} />
-        <Route path="cookies" element={<Cookies />} />
-        <Route path="refund" element={<Refunds />} />
-        <Route path="shipping" element={<Delivery />} />
-        <Route path="login" element={<Hideable page="login"><Login /></Hideable>} />
-        <Route path="login/hush" element={<Hideable page="login"><SpaceLogin space="hush" /></Hideable>} />
-        <Route path="login/glow" element={<Hideable page="login"><SpaceLogin space="glow" /></Hideable>} />
-        <Route path="signup" element={<Hideable page="signup"><Signup /></Hideable>} />
-        <Route path="in" element={<Hideable page="in"><StatesIndex /></Hideable>} />
-        <Route path="in/:slug" element={<Hideable page="in"><StatePage /></Hideable>} />
+        <Route path="features" element={<S><Hideable page="features"><><FeaturesIndex /><WebPromo page="features" /></></Hideable></S>} />
+        <Route path="features/:slug" element={<S><Hideable page="features"><FeatureDetail /></Hideable></S>} />
+        <Route path="products" element={<S><Hideable page="products"><><ProductsIndex /><WebPromo page="products" /></></Hideable></S>} />
+        <Route path="products/:slug" element={<S><Hideable page="products"><ProductDetail /></Hideable></S>} />
+        <Route path="creators" element={<S><Hideable page="creators"><><Creators /><WebPromo page="creators" /></></Hideable></S>} />
+        <Route path="business" element={<S><Hideable page="business"><><Business /><WebPromo page="business" /></></Hideable></S>} />
+        <Route path="enterprise" element={<S><EnterpriseGate /></S>} />
+        <Route path="advertisers" element={<S><Hideable page="advertisers"><><Advertisers /><WebPromo page="advertisers" /></></Hideable></S>} />
+        <Route path="safety" element={<S><Safety /></S>} />
+        <Route path="delete-account" element={<S><DeleteAccount /></S>} />
+        <Route path="child-safety" element={<S><ChildSafety /></S>} />
+        <Route path="licences" element={<S><Licences /></S>} />
+        <Route path="download" element={<S><Download /></S>} />
+        <Route path="about" element={<S><Hideable page="about"><><About /><WebPromo page="about" /></></Hideable></S>} />
+        <Route path="help" element={<S><Help /></S>} />
+        <Route path="find" element={<S><Find /></S>} />
+        <Route path="contact" element={<S><Hideable page="contact"><Contact /></Hideable></S>} />
+        <Route path="compare" element={<S><Compare /></S>} />
+        <Route path="press" element={<S><Press /></S>} />
+        <Route path="status" element={<S><Status /></S>} />
+        <Route path="accessibility" element={<S><Accessibility /></S>} />
+        <Route path="partners" element={<S><Partners /></S>} />
+        <Route path="stories" element={<S><Stories /></S>} />
+        <Route path="privacy" element={<S><Privacy /></S>} />
+        <Route path="terms" element={<S><Terms /></S>} />
+        <Route path="house-rules" element={<S><HouseRules /></S>} />
+        <Route path="grievance" element={<S><Grievance /></S>} />
+        <Route path="cookies" element={<S><Cookies /></S>} />
+        <Route path="refund" element={<S><Refunds /></S>} />
+        <Route path="shipping" element={<S><Delivery /></S>} />
+        <Route path="login" element={<S><Hideable page="login"><Login /></Hideable></S>} />
+        <Route path="login/hush" element={<S><Hideable page="login"><SpaceLogin space="hush" /></Hideable></S>} />
+        <Route path="login/glow" element={<S><Hideable page="login"><SpaceLogin space="glow" /></Hideable></S>} />
+        <Route path="signup" element={<S><Hideable page="signup"><Signup /></Hideable></S>} />
+        <Route path="in" element={<S><Hideable page="in"><StatesIndex /></Hideable></S>} />
+        <Route path="in/:slug" element={<S><Hideable page="in"><StatePage /></Hideable></S>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

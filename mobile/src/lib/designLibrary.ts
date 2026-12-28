@@ -9,7 +9,7 @@ export type Step = (string | number)[];
 export type Template = { id: string; set: string; name: string; look: string; ops: Step[]; lang?: string; say?: Record<string, string>; saved?: boolean };
 type V = Record<string, string | undefined>;
 
-const role = (k: unknown, L: Look): string => ({ bg: L.bg, ink: L.ink, soft: L.soft, accent: L.accent, onAccent: L.onAccent } as Record<string, string>)[String(k)] ?? L.ink;
+const role = (k: unknown, L: Look): string => /^#[0-9a-fA-F]{6}$/.test(String(k)) ? String(k) : ({ bg: L.bg, ink: L.ink, soft: L.soft, accent: L.accent, onAccent: L.onAccent } as Record<string, string>)[String(k)] ?? L.ink;      // a fixed colour (hero posters' scene) or a role of the palette
 const WIDE = 0.56, LINE = 1.24;      // a letter is about this part of its size wide (bold is wider); lines stand this far apart
 
 /** The biggest size, down to 36%, at which the words fit the box; if even that is too big the last line ends with …. */

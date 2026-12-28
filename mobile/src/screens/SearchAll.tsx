@@ -10,6 +10,7 @@ import { Text, TextInput, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Chip, Row, useToast, KeptReset, IconBtn } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { useKept } from '../lib/recovery';
 import { C, S, T } from '../theme/tokens';
 import { resultRoute } from '../lib/searchRoute';
@@ -117,7 +118,7 @@ export function SearchAll({ navigation, route }: any) {
   const rows = [...[...glowRows, ...hushRows].flatMap(x => x.rows), ...ENTRIES.filter(x => !x.needsConv && extraShown(x, addons, feats as Record<string, boolean>)).map(x => ({ route: x.route, label: x.title, sub: x.sub, icon: x.icon }))], rowsKey = rows.map(r => r.route).join();
   const parts = useMemo(() => (partsOn && tab === 'all' && !author && !picked.length ? findParts(rows, q, lexName) : []), [partsOn, tab, author, q, rowsKey, picked.length]);
   const sk = searchLook(useSkyline('glow'));   // R190 Skyline (choice 1); null while skyline is OFF = today's look
-  if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><OffNote text={$t(K + 'off', 'Not available yet.')} of={['unifiedSearch']} /></Screen>;
   const cats = d ? Object.keys(d.results).filter(c => d.results[c]?.length) : [];
   /** A category opens the part it belongs to; posts and businesses are shown right here. */
   const openCat = (c: Cat) => { const to = goes(c, q); if (!to) return; if ('name' in to) { remember(q); navigation.navigate(to.name, to.params); } else { setTab(tabs.some(x => x.key === to.tab) ? to.tab : 'all'); setQ(to.q); } };

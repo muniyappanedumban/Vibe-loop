@@ -35,6 +35,11 @@ test('llms.txt loses the lines naming a hidden page, keeps the rest', () => {
   assert.equal(llmsWithout(txt, ['features']), ['# LoopVib', '- [Help](https://x.in/help)', 'Our features are many.'].join('\n'));
 });
 
+test('llms-full.txt loses the whole part of a hidden page, heading and steps too', () => {
+  const txt = ['## LoopVib features', '', '### Hush — quiet', 'URL: https://x.in/features/hush', 'Chats.', '', '### RAJI — helper', 'URL: https://x.in/features/raji', 'RAJI is the assistant.', '1. Open RAJI', '', '### My Day — calm', 'URL: https://x.in/features/my-day', 'Notes.', '', '## Our other apps', 'More.'].join('\n');
+  assert.equal(llmsWithout(txt, ['features/raji', 'features/my-day']), ['## LoopVib features', '', '### Hush — quiet', 'URL: https://x.in/features/hush', 'Chats.', '', '## Our other apps', 'More.'].join('\n'));
+});
+
 test('parts switched off on the Switch Desk: contact, login and signup are hidden pages, their posts are refused; unknown names are ignored', async () => {
   _resetHidden(); const real = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify([{ key: 'landing', off: ['contact', 'faq', 'signup', 'privacy'] }]), { status: 200 });

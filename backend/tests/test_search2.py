@@ -53,6 +53,7 @@ def test_history_save_suggest_clear(client, riya):
     assert [x["q"] for x in h] == ["chai", "indie"]  # normalised + de-duplicated, newest first
     s = client.get("/search/suggest?q=ch", headers=riya).json()
     assert s[0] == {"kind": "history", "text": "chai"} and len(s) <= 8
+    assert client.get("/search/suggest?q=%20%20", headers=riya).json() == []      # only spaces: nothing, not everyone
     other = login(client, "u4@demo.vibeloop.app")
     assert client.get("/me/search-history", headers=other).json() == []  # private to you
     assert client.delete("/me/search-history?q=indie", headers=riya).json() == {"deleted": 1}

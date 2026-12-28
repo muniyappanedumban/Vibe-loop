@@ -18,12 +18,12 @@ export function pickChoices(items: { a: string }[], i: number): string[] {
   const others = items.map(x => x.a).filter(a => a !== items[i].a); const two = [others[(i * 7 + 3) % others.length], others[(i * 11 + 5) % others.length]].filter((v, k, a) => v && a.indexOf(v) === k);
   const all = [items[i].a, ...two]; const k = i % all.length; return [...all.slice(k), ...all.slice(0, k)];
 }
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5b.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} /></Screen>;
+const Off = ({ title, id }: { title: string; id: string }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.Games5b.this_game_is_turned_off_by_vibeloop", "This game is turned off by LoopVib.")} of={['chatGames', `game_${id}`]} /></Screen>;
 const pit = { width: 40, height: 40, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 1, borderColor: C.line };
 
 export function GamePallanguzhi() {
   const on = useAllowed('pallanguzhi'); const [s, setS] = useState(pzNew);
-  if (!on) return <Off title={$t("app.screens.Games5b.pallanguzhi", "Pallanguzhi")} />;
+  if (!on) return <Off title={$t("app.screens.Games5b.pallanguzhi", "Pallanguzhi")} id="pallanguzhi" />;
   const row = (idx: number[]) => <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center' }}>{idx.map(i => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Pit ${i + 1}, ${s.pits[i]} seeds`} disabled={!pzMine(s, i) || !s.pits[i]} onPress={() => setS(pzMove(s, i))}
     style={[pit, { backgroundColor: pzMine(s, i) && s.pits[i] ? skyTint('#FFF4D6') : C.surface }]}><Text style={{ fontWeight: '800', color: C.ink }}>{s.pits[i]}</Text></Pressable>)}</View>;
   return <Screen><View testID="game-pallanguzhi"><Header title={$t("app.screens.Games5b.pallanguzhi", "Pallanguzhi")} sub={s.over ? `Done · ${s.store[0]} – ${s.store[1]}` : `Player ${s.turn + 1} · stores ${s.store[0]} – ${s.store[1]}`} />
@@ -36,7 +36,7 @@ export function GamePallanguzhi() {
 
 export function GameThisOrThat() {
   const on = useAllowed('thisorthat'); const [i, setI] = useState(0); const [picks, setPicks] = useState<number[]>([]);
-  if (!on) return <Off title={$t("app.screens.Games5b.this_or_that", "This or That")} />;
+  if (!on) return <Off title={$t("app.screens.Games5b.this_or_that", "This or That")} id="thisorthat" />;
   const q = THIS_OR_THAT[i];
   return <Screen><View testID="game-thisorthat"><Header title={$t("app.screens.Games5b.this_or_that", "This or That")} sub={q ? `${i + 1} of ${THIS_OR_THAT.length} · no right or wrong` : 'Your picks'} />
     <View testID="game-thisorthat-board" style={{ gap: S.md, marginVertical: S.lg }}>
@@ -47,7 +47,7 @@ export function GameThisOrThat() {
 
 function Guessing({ id, title, items }: { id: string; title: string; items: { q: string; a: string; alt?: string[] }[] }) {
   const on = useAllowed(id); const [i, setI] = useState(0); const [g, setG] = useState(''); const [score, setScore] = useState(0); const [last, setLast] = useState<string | null>(null);
-  if (!on) return <Off title={title} />;
+  if (!on) return <Off title={title} id={id} />;
   const it = items[i]; const choices = it ? pickChoices(items, i) : [];
   const answer = (v: string) => { const ok = isRight(v, it.a, it.alt); setLast(ok ? 'Right!' : `It was: ${it.a}`); if (ok) setScore(x => x + 1); setG(''); setI(i + 1); };
   const check = () => { const ok = isRight(g, it.a, it.alt); setLast(ok ? 'Right!' : `It was: ${it.a}`); if (ok) setScore(x => x + 1); setG(''); setI(i + 1); };
@@ -64,7 +64,7 @@ export const GameRiddles = () => <Guessing id="riddles" title={$t("app.screens.G
 export function GameDuel() {
   const on = useAllowed('quizduel'); const [i, setI] = useState(0); const [pl, setPl] = useState(0); const [sc, setSc] = useState([0, 0]); const t0 = useRef(Date.now());
   useEffect(() => { t0.current = Date.now(); }, [i, pl]);
-  if (!on) return <Off title={$t("app.screens.Games5b.quick_quiz_duel", "Quick Quiz Duel")} />;
+  if (!on) return <Off title={$t("app.screens.Games5b.quick_quiz_duel", "Quick Quiz Duel")} id="quizduel" />;
   const q = DUEL[i];
   const pick = (k: number) => { const pts = duelPoints(k === q.ok, Date.now() - t0.current); setSc(s => s.map((v, j) => (j === pl ? v + pts : v))); if (pl === 0) setPl(1); else { setPl(0); setI(i + 1); } };
   return <Screen><View testID="game-quizduel"><Header title={$t("app.screens.Games5b.quick_quiz_duel", "Quick Quiz Duel")} sub={q ? `Q${i + 1} · Player ${pl + 1} · ${sc[0]} – ${sc[1]}` : sc[0] === sc[1] ? 'A tie!' : `Player ${sc[0] > sc[1] ? 1 : 2} wins · ${sc[0]} – ${sc[1]}`} />

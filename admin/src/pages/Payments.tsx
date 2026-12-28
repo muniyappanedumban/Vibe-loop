@@ -15,6 +15,7 @@ import { RuleChanges } from './RuleChanges';
 import { PayInParts } from './PayParts';
 import { PlayPay } from './PlayPay';
 import { PayConfig, PayProblems, SellerWays, UtrChecks } from './PayWays';
+import { OwnTest } from './PayOwnTest';
 
 type Upi = { id: string; upiId: string; payee: string; label: string; on: boolean; default: boolean };
 type Upis = { /** the seller name of the GST settings: the name a new UPI ID starts with */ seller?: string; items: Upi[]; guarded: boolean; most: number };
@@ -40,7 +41,7 @@ export function Payments({ at = 'start' }: { at?: Tab }) {
   const [tab, setTab] = useState<Tab>(() => asked() ?? at);
   const upis = useApi<Upis>('/admin/money/upis'), ways = useApi<Methods>('/admin/money/methods'), modes = useApi<Modes>('/admin/money/pay-modes'), own = useApi<{ on: boolean }>(`/admin/turn-on/${SWITCH}`), live = useApi<Live>('/admin/money/live'), slots = useApi<Slots>('/admin/money/plan-slots');
   const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? [], write = perms.includes('finance.write');
-  const waiting = useApi<{ items: unknown[] }>('/admin/money/utr-checks').data?.items.length ?? 0;
+  const waiting = useApi<{ total: number }>('/admin/money/utr-checks?limit=1').data?.total ?? 0;      // the count alone, never the whole list
   if (upis.error) return <KIT.Card title="Payments"><Off r={upis} /></KIT.Card>;
   if (!upis.data || !modes.data || !slots.data || !ways.data) { const bad = [modes, slots, ways].find(r => r.error); return bad ? <KIT.Card title="Payments"><Off r={bad} /></KIT.Card> : <p className="loading">Loading…</p>; }
   const s = { upis: upis as Res<Upis>, modes: modes as Res<Modes>, slots: slots as Res<Slots>, ways: ways as Res<Methods>, own: { on: own.data?.on ?? false, reload: own.reload }, live: live.data, write, go: setTab };
@@ -123,6 +124,7 @@ function UpiIds({ upis, own, write, go }: P) {
         <Toggle label={`Use ${x.upiId}`} on={x.on} disabled={!may || a.busy} onClick={() => void act(() => api<Upis>(`${U}/${x.id}`, { method: 'PUT', body: { on: !x.on } }), x.on ? `${x.upiId} is off.` : `${x.upiId} is on.`)} /></>}</li>)}</ul>
       {l.length && !own.on ? <p className="note">Saved, but people can't pay to it yet. <button className="btn sm" onClick={() => go('ways')}>Switch it on in Ways to pay</button></p> : null}
     </Card>
+    {l.length ? <OwnTest upis={l} write={write} go={go} /> : null}
     {guarded ? <PayConfig write={write} /> : null}
   </div>;
 }

@@ -118,3 +118,20 @@ def test_expired_moods_take_their_file(client, riya):
         db.get(M.Status, s["id"]).at = M.now_ms() - 73 * 3600_000; db.commit()
         assert purge_moods(db) >= 1 and db.get(M.Status, s["id"]) is None
     assert client.get(s["media"]["url"]).status_code == 404
+
+
+def test_the_older_page_of_moods(client, riya):
+    ids = [client.post("/status", headers=riya, json={"kind": "text", "text": f"page {i}"}).json()["id"] for i in range(3)]
+    first = client.get("/status?limit=2", headers=riya).json(); assert [x["id"] for x in first] == [ids[2], ids[1]]
+    older = [x["id"] for x in client.get(f"/status?limit=2&before={first[-1]['at']}", headers=riya).json()]
+    assert older[0] == ids[0] and ids[1] not in older and ids[2] not in older  # seeded moods may follow
+    assert client.get("/status?before=0", headers=riya).status_code == 422
+
+
+def test_list_status_keeps_its_positional_order():
+    """test_erasure_waits calls list_status(limit, user, db) straight; `before` must stay keyword-only after them."""
+    import inspect
+    from app.routes_chat import list_status
+    ps = inspect.signature(list_status).parameters
+    assert [k for k, p in ps.items() if p.kind is not inspect.Parameter.KEYWORD_ONLY][:3] == ["limit", "u", "db"]
+    assert ps["before"].kind is inspect.Parameter.KEYWORD_ONLY

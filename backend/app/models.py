@@ -673,6 +673,7 @@ from sqlalchemy import cast
 from sqlalchemy.dialects.postgresql import JSONB
 Index("ix_convs_members_gin", cast(Conv.members, JSONB), postgresql_using="gin")
 Index("ix_chats_members_gin", cast(Chat.members, JSONB), postgresql_using="gin")
+Index("ix_loops_members_gin", cast(Loop.members, JSONB), postgresql_using="gin")      # /bootstrap: the Loops a person joined
 
 # R104 scale (vibeloop2; migration d5e7a9c1b3f4): trigram indexes for search. Expression indexes, so they are written as DDL here too
 # (create_all builds test databases); Alembic's compare skips expression indexes. Skipped quietly where pg_trgm is missing.

@@ -141,7 +141,7 @@ def _out(j: dict) -> dict:
 def jobs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate
     gate(db, u, "avatarVideo", count=False, switches=False)
-    return {"items": sorted((_out(j) for j in _mine(db, u) if j.get("kind") != "picture"), key=lambda x: -x["at"])[:50]}
+    return {"items": sorted((_out(j) for j in _mine(db, u) if j.get("kind") not in ("picture", "series")), key=lambda x: -x["at"])[:50]}
 
 @router.delete("/rji/studio/jobs/{jid}")
 def delete_job(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -266,6 +266,8 @@ def _try(db: Session, r: M.KV) -> None:
     j["status"] = "running"; j["startedAt"] = M.now_ms(); j["tries"] = int(j.get("tries") or 0) + 1; r.value = dict(j); db.commit()
     if j.get("kind") == "picture":
         from .rji_pictures import work; return work(db, r, j)
+    if j.get("kind") == "series":
+        from .rji_series import work; return work(db, r, j)
     try:
         if j.get("kind") == "textVideo":
             mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.mp4")
@@ -329,7 +331,7 @@ def run_studio(db: Session, limit: int = 3) -> int:
     if feature(db, None, "rjiStudio") is not True or stopped(db): return 0   # emergency STOP ALL halts the render batch
     from . import rji_pictures as P
     P.look_again(db); drawn = P.ready(P.config(db))
-    here = () if drawn else (func.coalesce(M.KV.value["kind"].as_string(), "") != "picture",)      # pictures wait while their server is away, and hold up nobody else
+    here = () if drawn else (func.coalesce(M.KV.value["kind"].as_string(), "").not_in(("picture", "series")),)      # pictures wait while their server is away, and hold up nobody else
     rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), *here, M.KV.value["status"].as_string().in_(("queued", "running"))).limit(limit * 20)).all()
     rows = [r for r in rows if _due(r.value)][:limit]
     for r in rows: _work(db, r)

@@ -14,6 +14,7 @@ Counters: Redis when configured (shared by all API processes), else this process
 import threading, time
 from sqlalchemy.orm import Session
 from . import models as M
+from .server_bridge import bridge
 
 WINDOW = 3600
 ACCOUNT_FAILS, ACCOUNT_IPS = 10, 3
@@ -31,15 +32,41 @@ def _redis():
 
 def _add(key: str, member: str) -> int:
     """Add member to a set with a 1-hour window; returns the distinct count."""
+    now = time.time(); bridge.send("ato.add", key, [[member, now]]); return _add_here(key, {member: now})
+
+def take(kind: str, key: str, x=None):
+    """What another server counted (server_bridge): the same account or network is one, wherever it was tried."""
+    if kind == "ato.add": _add_here(key, {m: t for m, t in x})
+    elif kind == "ato.lock": _lock_here(key, int(x))
+    elif kind == "ato.clear": _clear_here(key)
+
+def copy(most: int, each: int):
+    """The counts and pauses as they are now, for a server that has just begun."""
+    r = _redis(); now = time.time()
+    if r:
+        for i, k in enumerate(r.scan_iter("vl:ato:*", count=1000)):
+            if i >= most: return
+            key = k.decode()[len("vl:ato:"):]
+            if key.startswith("lock:"):
+                if (left := r.ttl(k)) > 0: yield ("ato.lock", key[5:], left)
+            elif rows := r.zrange(k, -each, -1, withscores=True): yield ("ato.add", key, [[m.decode(), t] for m, t in rows])
+        return
+    with _lock: rows = [(k, dict(v)) for k, v in _mem.items()][:most]
+    for k, v in rows:
+        if k.startswith("lock:"):
+            if v["until"] > now: yield ("ato.lock", k[5:], v["until"] - now)
+        elif v: yield ("ato.add", k, list(v.items())[-each:])
+
+def _add_here(key: str, members: dict[str, float]) -> int:
     now = time.time(); r = _redis()
     if r:
         try:
             k = "vl:ato:" + key; p = r.pipeline()
-            p.zadd(k, {member: now}); p.zremrangebyscore(k, 0, now - WINDOW); p.zcard(k); p.expire(k, WINDOW)
+            p.zadd(k, members); p.zremrangebyscore(k, 0, now - WINDOW); p.zcard(k); p.expire(k, WINDOW)
             return int(p.execute()[2])
         except Exception: pass
     with _lock:
-        s = _mem.setdefault(key, {}); s[member] = now
+        s = _mem.setdefault(key, {}); s.update(members)
         for m in [m for m, t in s.items() if t < now - WINDOW]: s.pop(m, None)
         return len(s)
 
@@ -50,12 +77,14 @@ def _count(key: str) -> int:
         except Exception: pass
     with _lock: return sum(1 for t in _mem.get(key, {}).values() if t >= now - WINDOW)
 
-def _lock_set(key: str):
+def _lock_set(key: str): bridge.send("ato.lock", key, LOCK_MIN * 60); _lock_here(key, LOCK_MIN * 60)
+
+def _lock_here(key: str, sec: int):
     r = _redis()
     if r:
-        try: r.set("vl:ato:lock:" + key, "1", ex=LOCK_MIN * 60); return
+        try: r.set("vl:ato:lock:" + key, "1", ex=max(1, sec)); return
         except Exception: pass
-    with _lock: _mem["lock:" + key] = {"until": time.time() + LOCK_MIN * 60}
+    with _lock: _mem["lock:" + key] = {"until": time.time() + sec}
 
 def _locked(key: str) -> bool:
     r = _redis()
@@ -137,7 +166,9 @@ def succeeded(db: Session, u: M.User, ident: str, req) -> None:
 # A locked account opens by itself after LOCK_MIN minutes. This lets a security admin end the pause sooner for a person who asked support,
 # after re-confirming their own identity (step-up), with a reason, audited, and with a notice to the account's owner. It clears only the
 # account's pause and its wrong-password counters; it never clears a network (IP) pause, sets no password and signs nobody in.
-def _clear(key: str):
+def _clear(key: str): bridge.send("ato.clear", key); _clear_here(key)
+
+def _clear_here(key: str):
     r = _redis()
     if r:
         try: r.delete("vl:ato:" + key, "vl:ato:lock:" + key)

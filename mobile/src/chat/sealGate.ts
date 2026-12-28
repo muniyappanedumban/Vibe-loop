@@ -58,10 +58,13 @@ export function outKind(b: { kind?: string; viewOnce?: boolean; poll?: unknown; 
 }
 /** Replaced in tests. */
 export const asker = { ask: (words: string, title = 'Not encrypted', yes = 'Send'): Promise<boolean> => confirm({ title, message: words, ok: yes }) };
+/** "Message yourself" has nobody to encrypt to, so with Sealed on nothing could ever be written there. Both the mark and an empty member list are asked, so a wrong mark alone never opens another chat. */
+export const toMyself = (c: C): boolean => c?.self === true && c.members?.length === 0;
+/** Sealed on: what isn't sealed is refused, never asked (the released app's rule). It is known BEFORE anything is picked, so the room asks here first: no camera opened, no photo edited and no voice note recorded for nothing. */
+export const shutBefore = (c: C, kind: Out): string | null => (toMyself(c) ? null : unsealedSendBlock((useConfig.getState().cfg.features as any).sealed === true, kind));
 /** Returns when it may go as it is; otherwise throws words for the person, and nothing was sent. `told`: they already said yes to this very message. */
 export async function mayGoPlain(c: C, kind: Out, told = false): Promise<void> {
-  // "Message yourself" has nobody to encrypt to, so with Sealed on nothing could ever be written there. Both the mark and an empty member list are asked, so a wrong mark alone never opens another chat. The line above the box says it isn't encrypted.
-  const no = c?.self === true && c.members?.length === 0 ? null : unsealedSendBlock((useConfig.getState().cfg.features as any).sealed === true, kind); if (no) throw new Error(no);   // Sealed on: refused, never asked (the released app's rule)
+  const no = shutBefore(c, kind); if (no) throw new Error(no);   // Sealed on: refused, never asked. In "Message yourself" the line above the box says it isn't encrypted.
   const mine = scope(), me = useSession.getState().activeId, chat = chatOf(c), open = chat.sealed === false;
   if (c?.id && open) chat.was = await before(me, c.id);
   const w = wayOut(kind, chat, 'ready', told); if (w.how === 'plain') return;

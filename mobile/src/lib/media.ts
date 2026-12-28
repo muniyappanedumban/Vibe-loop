@@ -13,6 +13,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { smaller, type Shrinker } from './smallPhoto';
 import { smallerVideos, type VideoShrinker } from './smallVideo';
 import { opening } from './ownWindow';
+import { askShot, ownShot, useShot } from './snapShot'; import { snapOn } from './snapFirst';
 import { offInSettings } from './permission';
 import { askEachOn, askQuality, originalQuality, pickerQuality } from './uploadQuality';
 import { filmAt } from './movingPhoto';
@@ -56,8 +57,14 @@ function toPicked(a: ImagePicker.ImagePickerAsset, maxVid: number, maxBytes: num
 export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): Promise<PickedMedia[]> {
   const allow = o.allow ?? 'all'; const max = source === 'camera' ? 1 : Math.max(1, o.max ?? 1);
   const mediaTypes: ImagePicker.MediaType[] = allow === 'all' ? ['images', 'videos'] : [allow];
-  if (source === 'camera') { let p = await ImagePicker.getCameraPermissionsAsync(); if (!p.granted) { opening(); p = await ImagePicker.requestCameraPermissionsAsync(); } if (!p.granted) { if (!p.canAskAgain) await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
+  // One camera in every place (features.snapFirst, OFF): ours, over the whole screen. It asks for the camera itself and is closed like the phone's: nothing comes back.
+  if (source === 'camera' && ownShot({ on: snapOn(useConfig.getState().cfg.features), host: useShot.getState().host, crop: !!o.aspect })) {
+    const s = await askShot({ allow, front: o.front, maxSec: maxVid }); if (!s) return [];
+    let size = 0; try { if (Platform.OS !== 'web') size = new File(s.uri).size ?? 0; } catch { /* the size stays unknown; the server still checks it */ }
+    return [toPicked({ uri: s.uri, type: s.kind, mimeType: s.kind === 'video' ? 'video/mp4' : /^data:image\/png/.test(s.uri) ? 'image/png' : 'image/jpeg', fileName: s.kind === 'video' ? 'video.mp4' : 'photo.jpg', fileSize: size, width: s.width ?? 0, height: s.height ?? 0, duration: s.durationSec ? (Platform.OS === 'web' ? s.durationSec : s.durationSec * 1000) : undefined } as ImagePicker.ImagePickerAsset, maxVid, maxBytes)];
+  }
+  if (source === 'camera') { let p = await ImagePicker.getCameraPermissionsAsync(); if (!p.granted) { opening(); p = await ImagePicker.requestCameraPermissionsAsync(); } if (!p.granted) { if (!p.canAskAgain) await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
   if (source === 'gallery') { const given = takeHeld().filter(f => allow === 'all' || allow === `${f.kind}s`).slice(0, max); if (given.length) return given.map(f => ({ ...toPicked({ uri: f.uri, fileName: f.name, mimeType: f.mime, fileSize: f.size, type: f.kind, width: f.w ?? 0, height: f.h ?? 0 }, maxVid, maxBytes), ...(f.clear ? { clear: true } : {}) })); }      // dropped or pasted on a computer: the same limits as picked ones
   const crop = !!o.aspect && max === 1 && allow === 'images';
   const one = !o.original && askEachOn(useConfig.getState().cfg.features) ? await askQuality() : undefined; if (one === null) return [];   // chosen for this upload only

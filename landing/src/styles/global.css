@@ -599,8 +599,8 @@ a.card .card__more { color: var(--accent); }
 /* A product the admin switched off: hidden from the first paint (the server writes data-off on <html>), before the script takes it out. */
 html[data-off~="glow"] :is(a[href="/features/glow"], a[href="/features/blinks"], a[href="/features/loops"], a[href="/features/vibe-studio"], a[href="/features/festcraft"], a[href="/features/feed-dial"], a[href="/creators"], [aria-labelledby="spot-glow"], [aria-labelledby="spot-loops"]),
 html[data-off~="hush"] :is(a[href="/features/hush"], a[href="/features/vault"], a[href="/features/moods"], a[href="/features/hoods"], [aria-labelledby="spot-hush"], [aria-labelledby="spot-hoods"]),
-html[data-off~="raji"] :is(a[href="/features/raji"], [aria-labelledby="spot-raji"]),
-html[data-off~="myDay"] :is(a[href="/features/my-day"], [aria-labelledby="spot-my-day"]),
+html[data-off~="raji"] :is(a[href="/features/raji"]:not(.inline-link), [aria-labelledby="spot-raji"]),      /* a name inside a sentence stays: without it the sentence breaks (live walk, 27 Dec) */
+html[data-off~="myDay"] :is(a[href="/features/my-day"]:not(.inline-link), [aria-labelledby="spot-my-day"]),
 html[data-off~="ads"] a[href="/advertisers"],
 html[data-off~="adsApp"] [aria-labelledby="adworks-title"],
 html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }
@@ -648,3 +648,6 @@ html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }
 .find-list span { color: var(--ink-soft); font-size: 0.95rem; }
 /* New look (landingRing): the server says it is on, so the present first screen isn't shown for a moment before the new one stands there. */
 @media (scripting: enabled) { :root[data-ring] .hero[aria-labelledby='hero-title'] > * { visibility: hidden; } }
+
+/* a page whose file is still on its way (App.tsx S): the usual height, nothing that moves */
+.page-wait { min-height: 60vh; }

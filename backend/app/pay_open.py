@@ -38,7 +38,7 @@ def priced(db: Session) -> dict[str, bool]:
             "rji": any((v or {}).get("on") is not False and ((v or {}).get("month") or (v or {}).get("quarter") or (v or {}).get("year")) for v in raji.values()),
             "myday": bool(day["plan"]["on"] and (day["plan"]["month"] or day["plan"].get("quarter") or day["plan"]["year"])) or any(x["access"] == "paid" and x["price"] for x in day["parts"].values()),
             "early": bool(EA.settings(at)["pricePaise"]) or "early:drop" in own, "apply_fee": bool(bill["applyFeeOn"] and bill["applyFeePaise"]),
-            "shop_fee": "#plan" in book, "shop_banner": fees.get("banner", False), "lift_fee": any(fees.get(k) for k in ("lift_person", "lift_driver", "lift_open")),
+            "shop_fee": "#plan" in book or any(c.startswith("join.catering_") for c in book),      # catering_money.py: registration fees are shop fees too "shop_banner": fees.get("banner", False), "lift_fee": any(fees.get(k) for k in ("lift_person", "lift_driver", "lift_open")),
             **{k: any(J.CODE[x] in book or J.CODE[x] in own for x in v) for k, v in JOIN.items()}}
 
 def hidden(db: Session) -> set[str]:

@@ -1,7 +1,7 @@
 // Each live engine by itself, run as the page runs it (liveRun.ts): it draws, a finger changes something, every limit the admin can set still draws, and an engine that shows facts takes no made-up ones.
 // Whether its switch closes it: liveEngineDoors.test.ts and backend/tests/test_live_engines_alone.py. How it looks to a person: nothing here can say that.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import vm from 'node:vm';
-import { part, parts, read } from './liveRun'; import { LIVE } from '../src/lib/liveEngines.data'; import type { LiveKey } from '../src/lib/liveEngines';
+import { readdirSync } from 'node:fs'; import { dir, part, parts, read } from './liveRun'; import { LIVE } from '../src/lib/liveEngines.data'; import type { LiveKey } from '../src/lib/liveEngines';
 const KEYS: LiveKey[] = [
   'balconyView', 'bassRoom', 'beatRain', 'blindPick', 'brightWay', 'bubbleStuff', 'callStage', 'cameraRail', 'captionClash', 'cartBeat', 'chatCinema', 'chromeName', 'cinemagraph', 'circleAsk', 'clothTouch', 'colourStorm',
   'colourWheels', 'contextLens', 'craveMap', 'crowdCharge', 'crowdLights', 'danceTrail', 'dayInSixty', 'dishApart', 'dishTable', 'dollyZoom', 'doorClock', 'doorEye', 'dreamPlace', 'dronePreview', 'dropCurtain', 'endlessDive',
@@ -35,3 +35,5 @@ for (const k of KEYS) test(`${k}: draws, answers a finger, and holds at every li
   for (const o of LIVE[k].own as readonly any[]) for (const v of o.t === 'int' ? [o.min / (o.by || 1), o.max / (o.by || 1)] : o.t === 'bool' ? [true, false] : o.options) { const r = go({ [o.c]: v }); assert.ok(r.px.some(q => q > 0), `${o.s} ${v}: nothing is drawn`); assert.ok(r.px.every(Number.isFinite), `${o.s} ${v}`); }
 });
 test('a short colour is the same colour as its long form', () => { const c = part(parts[0]!); assert.equal(vm.runInContext("rgba('#fff',.28)", c), 'rgba(255,255,255,0.28)'); assert.equal(vm.runInContext("rgba('#1a2b3c')", c), 'rgba(26,43,60,1)'); });
+test('a drawn face blinks or speaks only where that picture is there', () => { const c = part(parts[0]!), has = vm.runInContext('HASV', c) as Record<string, string[]>, pics = new Set(readdirSync(new URL('a/', dir))); for (const v of ['blink', 'talk']) for (const n of has[v]!) assert.ok(pics.has(`p_${n}-${v}.webp`), `${n} ${v}`); });
+test('one vote is said as one vote', () => { const c = part('g_crowd.js'); assert.equal(vm.runInContext('cwVotes(1)', c), '1 vote'); assert.equal(vm.runInContext('cwVotes(3)', c), '3 votes'); });

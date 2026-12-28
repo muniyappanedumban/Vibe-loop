@@ -1,7 +1,7 @@
 // My Day (server: my_day.py). Switches per part, who gets each part, prices and the plan, and the recipes.
 // Health data stays on people's phones: nothing on this page shows a person's steps, food, sleep or mood.
 import { Many, Pick, PickAll } from './BulkBar';
-import { noted } from '../noted';
+import { careful, noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
@@ -12,7 +12,8 @@ import { ACCESS_WORDS, PART_NAMES, RECIPE_WORDS, ingredientsOf, ingredientsText,
   type Access, type MyDayCfg, type Part, type Recipe } from '../myDay';
 
 type Center = { items: { id: string; switchOn: boolean }[] };
-const why = (what: string) => ask(`${what}\nWhy? (kept in the history)`);
+const typedWhy = (what: string) => ask(`${what}\nWhy? (kept in the history)`);
+const why = (what: string) => careful(what) ? typedWhy(what) : noted(what);   // owner, 27 Dec: an everyday on/off asks nothing, the note is written for the history; prices, plans and money still ask for words
 const okReason = (r: string | null): r is string => r !== null && r.trim().length >= 5;
 
 function Parts({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: string) => void }) {
@@ -58,7 +59,7 @@ function Prices({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: 
   const [trial, setTrial] = useState(String(pl.trialDays)); const [disc, setDisc] = useState(String(pl.discountPct)); const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState<Record<string, string>>({});
   const send = async (body: object, words: string) => {
-    const r = await why(words); if (!okReason(r)) { say('Nothing changed: a reason of 5 letters or more is needed.'); return; }
+    const r = await typedWhy(words); if (!okReason(r)) { say('Nothing changed: a reason of 5 letters or more is needed.'); return; }
     setBusy(true);
     try { await api('/admin/myday/prices', { method: 'PUT', body: { ...body, reason: r.trim() } }); say('Saved successfully.'); reload(); }
     catch (e) { say(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); }

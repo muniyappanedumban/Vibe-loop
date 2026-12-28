@@ -58,7 +58,19 @@ def others(db: Session) -> list[dict]:
             {"id": "multilingual-e5-small", "name": "Small meaning finder", "job": "Search by meaning", "licence": "MIT", "source": "huggingface.co/intfloat/multilingual-e5-small", "ready": MS.ready(m),
              "waits": None if MS.ready(m) else "The folder of the files and the Python that reads them, entered under Search. Until then the words decide the order."},
             {"id": "bge-reranker-v2-m3", "name": "Small answer sorter", "job": "Puts search answers in order", "licence": "Apache-2.0", "source": "huggingface.co/BAAI/bge-reranker-v2-m3", "ready": MS.sorter_ready(m),
-             "waits": MS.sorter_waits(m) and MS.sorter_waits(m) + " It needs about 1 to 3 GB of memory (an estimate). Until then our own order stays."}]
+             "waits": MS.sorter_waits(m) and MS.sorter_waits(m) + " It needs about 1 to 3 GB of memory (an estimate). Until then our own order stays."},
+            *GPU_ONLY]
+
+# Free picture, film and cut-out models of the engines package (docs/models.md) that need a graphics-card server LoopVib does not have (owner, 12 Dec:
+# the paid tier comes later). Listed so the admin sees them with their licence; none is installed, downloaded or chosen until that server is there.
+_GPU = "A server with a graphics card of at least {gb} GB, which LoopVib does not have yet (owner: the paid tier comes later), and a yes from the owner before the files are fetched."
+GPU_ONLY = [{"id": "isnet-cutout", "name": "IS-Net cut-out", "job": "Finer cut-outs of people and things (1.3 GB; the small U2-Net is in the engine packs)", "licence": "Apache-2.0", "source": "github.com/xuebinqin/DIS", "ready": False, "waits": _GPU.format(gb=4)},
+            {"id": "real-esrgan", "name": "Real-ESRGAN enlarger", "job": "Makes a small picture larger without blur", "licence": "BSD-3-Clause", "source": "github.com/xinntao/Real-ESRGAN", "ready": False, "waits": _GPU.format(gb=2)},
+            {"id": "flux2-klein-4b", "name": "FLUX.2 klein 4B", "job": "Pictures from words", "licence": "Apache-2.0", "source": "huggingface.co/black-forest-labs", "ready": False, "waits": _GPU.format(gb=13)},
+            {"id": "z-image-turbo", "name": "Z-Image Turbo", "job": "Pictures from words, fast", "licence": "Apache-2.0", "source": "huggingface.co/Tongyi-MAI/Z-Image-Turbo", "ready": False, "waits": _GPU.format(gb=16)},
+            {"id": "wan2.2-ti2v-5b", "name": "Wan 2.2 TI2V 5B", "job": "Short films from words or a picture", "licence": "Apache-2.0", "source": "huggingface.co/Wan-AI", "ready": False, "waits": _GPU.format(gb=24)},
+            {"id": "ltx-2", "name": "LTX-2", "job": "Short films from words", "licence": "LTX Community License (income limit: ask first)", "source": "huggingface.co/Lightricks", "ready": False,
+             "waits": _GPU.format(gb=32) + " Its licence has an income limit, so a lawyer's look comes first."}]
 
 def canon(model: str) -> str:
     """One name per model: Ollama's short name (qwen2.5:3b) is the -instruct model of the list (qwen2.5:3b-instruct), and "x" is "x:latest"."""
@@ -305,7 +317,8 @@ def _cloud_internal(url: str) -> bool:
 @router.get("/admin/rji/models")
 def get_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .paid_ai import servers
-    return {**config(db), "servers": servers(), "catalogue": MODELS, "others": others(db), "devices": list(DEVICES),
+    from .models_local import local
+    return {**config(db), "servers": servers(), "catalogue": MODELS, "others": others(db), "local": local(db), "devices": list(DEVICES),
             "note": "Free on-device models (open-weight, no cost). Paid and outside AI is closed. The Hugging Face account that downloads models is the owner's; its token lives on the server, never in the app or repo."}
 
 @router.put("/admin/rji/models")

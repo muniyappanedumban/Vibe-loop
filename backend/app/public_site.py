@@ -251,12 +251,12 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 CSS = f"""*{{box-sizing:border-box}}body{{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#0E1838;background:{BG}}}
 a{{color:{NAVY}}}main{{max-width:1040px;margin:0 auto;padding:16px}}.top{{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
 padding:12px 16px;background:#fff;position:sticky;top:0;z-index:2;box-shadow:0 2px 12px rgba(14,24,56,.06)}}.brand{{font-weight:800;font-size:22px;text-decoration:none;color:{NAVY}}}
-.brand b{{color:{GLOW}}}nav{{display:flex;gap:14px;flex-wrap:wrap}}nav a{{text-decoration:none;font-weight:600}}form input{{padding:10px 14px;border-radius:999px;border:1px solid #E2E6F0;min-width:220px;font:inherit}}
+.brand b{{color:{GLOW}}}nav{{display:flex;gap:14px;flex-wrap:wrap}}nav a{{text-decoration:none;font-weight:600;display:inline-block;padding:10px 2px}}form input{{padding:10px 14px;border-radius:999px;border:1px solid #E2E6F0;min-width:220px;font:inherit}}
 .hero{{background:linear-gradient(135deg,{NAVY},#0F1D57);color:#fff;border-radius:24px;padding:40px 24px;margin:12px 0 20px}}.hero h1{{font-size:clamp(30px,6vw,52px);line-height:1.1;margin:0 0 12px}}
 .hero p{{font-size:clamp(16px,2.4vw,20px);max-width:680px;opacity:.9}}.cta{{display:inline-block;margin-top:14px;background:#fff;color:{NAVY};padding:12px 22px;border-radius:999px;font-weight:700;text-decoration:none}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}}.card{{background:#fff;border-radius:20px;padding:18px;box-shadow:0 6px 20px rgba(14,24,56,.06)}}
-.card h2,.card h3{{margin:.2em 0}}.pill{{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}}.glow{{background:{GLOW}}}.hush{{background:{TEAL}}}
-.muted{{color:#69718C}}footer{{text-align:center;padding:28px 16px;color:#69718C;font-size:14px}}.credit{{margin-top:6px}}details{{background:#fff;border-radius:14px;padding:12px 16px;margin:8px 0}}
+.card h2,.card h3{{margin:.2em 0}}.pill{{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}}.pill.hush{{background:#0b7c7c}}.glow{{background:{GLOW}}}.hush{{background:{TEAL}}}
+.muted{{color:#606880}}footer{{text-align:center;padding:28px 16px;color:#606880;font-size:14px}}.credit{{margin-top:6px}}details{{background:#fff;border-radius:14px;padding:12px 16px;margin:8px 0}}
 summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;font-weight:800;object-fit:cover}}
 .post img{{width:100%;height:auto;border-radius:14px}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
 @media (prefers-reduced-motion:no-preference){{.card{{transition:transform .2s}}.card:hover{{transform:translateY(-2px)}}}}"""

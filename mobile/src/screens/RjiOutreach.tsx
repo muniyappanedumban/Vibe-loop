@@ -3,6 +3,7 @@ import { t as $t } from '../lib/config';
 import { plainState } from '../lib/plainState';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Screen, Header, Btn, Field, LoadState, Row, Section, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
@@ -23,7 +24,7 @@ export function RjiOutreach({ navigation }: any) {
   useEffect(() => { if (on) load(); }, [on, load]);
   const title = $t('app.screens.RjiOutreach.title', 'Outreach');
   if (on && !d && (no || !read)) return <Screen><Header title={title} /><LoadState loading={!no} err={no} onRetry={() => { void load(); }} /></Screen>;
-  if (!on || !d) return <Screen><Header title={title} /><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiOutreach.off', 'Outreach is not available right now.')}</Text></Screen>;
+  if (!on || !d) return <Screen><Header title={title} /><OffNote text={$t('app.screens.RjiOutreach.off', 'Outreach is not available right now.')} of={['rjiOutreach']} /></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.RjiOutreach.not_done', 'Not done'));
   const run = (p: Promise<any>) => { setBusy(true); return p.then(load).catch(fail).finally(() => setBusy(false)); };
   const saveMe = (v: Partial<Mine['me']>) => run(call('PUT', '/rji/outreach', { ...d.me, offer, ...v }));

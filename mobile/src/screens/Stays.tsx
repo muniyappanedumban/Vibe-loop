@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SmallPic } from '../components/SmallPic';
 import { ScrollView, View } from 'react-native';
 import { Btn, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, R, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -30,7 +31,7 @@ export function StayFind({ navigation, route }: any) {
   const [q, setQ] = useState(''); const [towns, setTowns] = useState<{ name: string; address: string; lat: number; lng: number }[] | null>(null); const [again, setAgain] = useState(0);
   useEffect(() => { if (!on || !at) return; let live = true; setErr(null); setD(null);
     call<{ items: Near[]; note: string }>('GET', `/travel/listings?lat=${at.lat.toFixed(3)}&lng=${at.lng.toFixed(3)}&km=50${kind ? `&kind=${kind}` : ''}${offers ? '&offers=true' : ''}`).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(failed(e)); }); return () => { live = false; }; }, [on, at, kind, offers, again]);
-  if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t(K + 'off', "This isn't available right now.")} of={['travelListings']} /></Screen>;
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const near = () => run(async () => { const x = await here(show); if (x) setAt(x); });
   const find = () => run(async () => setTowns((await call<{ items: { name: string; address: string; lat: number; lng: number }[] }>('GET', `/places/search?q=${encodeURIComponent(q.trim())}`)).items.filter(x => Number.isFinite(x.lat))));

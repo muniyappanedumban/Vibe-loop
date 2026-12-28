@@ -73,3 +73,19 @@ def test_pay_in_own_language_only_when_switched_on():
     assert "am=200.00" in a["android"] and "tn=RAJI" in a["android"] and "AI" not in a["android"]
     b = parse("ravi@ybl ki 50 pampu", cfg, langs=True); assert b["rupees"] == 50 and "పంప" in b["say"]
     assert parse("ravi@ybl 99999 pathao", cfg, langs=True)["refused"]           # admin's upper limit still holds
+
+
+def test_call_voice_server_is_typed_in_admin_and_read_by_the_status(client, riya, admin, on, monkeypatch):
+    """Owner 28 Dec: the call voice server is an admin setting; until it is set RAJI in calls says waiting, whatever the switches say."""
+    from app import rji_phone
+    monkeypatch.delenv("RJI_CALL_BRIDGE_URL", raising=False); monkeypatch.setitem(BASE["features"], "rjiCallVoice", True); monkeypatch.setitem(BASE["features"], "calls", True)
+    g = client.get("/admin/rji/phone", headers=admin).json(); assert g["callBridge"]["set"] is False and "waits" in g["callBridge"] and g["callBridge"]["waits"]
+    assert client.put("/admin/rji/phone", headers=admin, json={"callBridgeUrl": "http://bridge.example.org/"}).status_code == 422
+    assert client.put("/admin/rji/phone", headers=admin, json={"callBridgeUrl": "https://169.254.169.254/latest"}).status_code == 422
+    assert client.put("/admin/rji/phone", headers=riya, json={"callBridgeUrl": "https://bridge.example.org/"}).status_code in (401, 403)
+    r = client.put("/admin/rji/phone", headers=admin, json={"callBridgeUrl": "https://bridge.example.org/"}); assert r.status_code == 200 and r.json()["callBridge"] == {"set": True, "from": "admin", "waits": None}
+    from app.db import SessionLocal
+    with SessionLocal() as db: assert rji_phone.bridge_url(db) == "https://bridge.example.org/"
+    c = client.get("/rji/phone/capabilities", headers=riya)
+    if c.status_code == 200 and "callVoice" in c.json(): assert c.json()["callVoice"]["bridge"] is True and c.json()["callVoice"]["ready"] is False      # the person has not said yes
+    r = client.put("/admin/rji/phone", headers=admin, json={"callBridgeUrl": ""}); assert r.json()["callBridge"]["set"] is False

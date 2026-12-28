@@ -19,9 +19,12 @@ import { useEngineValues } from '../lib/socialEngines';
 
 type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter' | 'boomerang' | 'frame' | 'preset';
 const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video from a voice note or song'], ['motion', 'Image to motion', 'Slow zoom, pan or parallax on a photo'],
-  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly'], ['frame', 'Frame magic', 'Polaroid, film strip, border or side-by-side photo frames'], ['preset', 'Movements', '220 ready movements for a photo or a video']];
+  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly'], ['frame', 'Frame magic', 'White frame, film strip, border or side-by-side photo frames'], ['preset', 'Movements', '220 ready movements for a photo or a video']];
 
 /** Another account starts with a fresh page. */
+/** What a person reads on the frame chips; the values sent to the server stay as they are (owner 28 Dec: plain labels, no other company's name). */
+export const FRAME_WORDS = { polaroid: 'White frame', film: 'Film strip', border: 'Border', split2: 'Side by side' } as const;
+export const MOVE_WORDS = { zoom: 'Zoom', pan: 'Slide', parallax: 'Depth' } as const;
 export function StudioFx(p: any) { const me = useSession(s => s.activeId); return <Effects key={me ?? ''} {...p} />; }
 
 function Effects({ navigation, route }: any) {
@@ -64,20 +67,20 @@ function Effects({ navigation, route }: any) {
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []); const [jobId, setJobId] = useState<string | null>(null); const [waits, setWaits] = useState('');
   const follow = async (id: string) => {
     setJobId(id); setWaits('');
-    const r = await waitJob(() => call<any>('GET', `/studio/fx/${id}`), { tries: 200, sleep: () => new Promise(z => setTimeout(z, 1500)), here: () => here.current, failed: 'Rendering failed' });
+    const r = await waitJob(() => call<any>('GET', `/studio/fx/${id}`), { tries: 200, sleep: () => new Promise(z => setTimeout(z, 1500)), here: () => here.current, failed: $t('app.screens.StudioFx.rendering_failed', 'Rendering failed') });
     if (r.state === 'left') return; if (r.state === 'waiting') return setWaits(WAITING(r.queued));
     setJobId(null); if (r.state === 'failed') return show(r.say, 'err'); setOut(r.job.mediaUrl);
   };
   const again = async () => { if (!jobId || busy) return; setBusy('Rendering on the server…'); try { await follow(jobId); } finally { setBusy(''); } };
   const make = async () => {
-    if (!online()) return show('Needs a connection', 'err');
+    if (!online()) return show($t('app.screens.StudioFx.needs_a_connection', 'Needs a connection'), 'err');
     setBusy('Rendering on the server…'); setOut(null);
     try {
       const j = await call<any>('POST', '/studio/fx', body());
       await follow(String(j.id));
     } catch (e: any) { show(e?.status === 403 ? 'Video editing is switched off right now' : e.message, 'err'); } finally { setBusy(''); }
   };
-  const post = () => postOnce({ kind: 'photo', text: caption.trim() || 'New video', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
+  const post = () => postOnce({ kind: 'photo', text: caption.trim() || 'New video', mediaUrl: out }).then(() => { show($t('app.screens.StudioFx.posted', 'Posted')); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.StudioFx.studio_effects", "Studio effects")} />
     <Card style={{ marginBottom: 10 }}>
@@ -88,12 +91,12 @@ function Effects({ navigation, route }: any) {
       <Btn small kind="ghost" title={src ? `Change ${kind === 'audio' ? 'audio' : kind === 'images' ? 'photo' : 'video'}` : `Pick ${kind === 'audio' ? 'an audio or video' : kind === 'images' ? 'a photo' : 'a video'}`} onPress={pick} />
       {src ? <Text style={[T.small, { marginTop: 4 }]}>{src.name}</Text> : null}
       {op === 'audiogram' ? <Btn small kind="ghost" title={img ? 'Change cover photo' : 'Add a cover photo (optional)'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}
-      {op === 'motion' ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
+      {op === 'motion' ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={MOVE_WORDS[e]} active={effect === e} onPress={() => setEffect(e)} />)}</View>
         <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /></> : null}
       {op === 'preset' ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Chip label={$t("app.screens.StudioFx.on_a_video", "On a video")} active={!photo} onPress={() => { setPhoto(false); setSrc(null); }} /><Chip label={$t("app.screens.StudioFx.on_a_photo", "On a photo")} active={photo} onPress={() => { setPhoto(true); setSrc(null); }} /></View>
         {photo ? <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /> : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.StudioFx.up_to_60", "Videos up to 60 seconds")}</Text>}
         <MotionLibrary value={preset} onPick={setPreset} /></> : null}
-      {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
+      {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={FRAME_WORDS[k]} active={style === k} onPress={() => setStyle(k)} />)}</View>
         {style === 'split2' ? <Btn small kind="ghost" title={img ? 'Change second photo' : 'Pick the second photo'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}</> : null}
       {op === 'boomerang' && bounce ? <><Field value={at} onChangeText={setAt} placeholder={$t("app.screens.StudioFx.start_at_second", "Start at second")} keyboardType="decimal-pad" maxLength={5} />
         <SlideBar label={$t('app.screens.StudioFx.length', 'Length')} min={0.4} max={3} step={0.1} unit=" s" value={ms / 1000} onChange={v => setMs(Math.round(v * 1000))} /><SlideBar label={$t('app.screens.StudioFx.trail', 'Trail')} min={0} max={8} step={1} unit="" value={ghost} onChange={setGhost} />

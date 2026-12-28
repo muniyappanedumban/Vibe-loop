@@ -10,7 +10,7 @@ export type Door = { key: string; icon: IconName; title: string; sub?: string; o
 export function HubTiles({ doors, children }: { doors: Door[]; children: React.ReactElement }) {
   const { width, fontScale } = useWindowDimensions(); const on = useSwitch('loopLook'); if (!on) return children;
   const wide = fontScale > 1.3 || (width < 360 && doors.some(d => d.title.split(/\s+/).some(w => w.length > 11)));      // large letters, or a long word on a narrow phone (Tamil, Malayalam): one in a row, so no word is broken
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md }}>{doors.map((d, i) => <Pressable key={d.key} onPress={d.open} accessibilityRole="button" accessibilityLabel={d.sub ? `${d.title}. ${d.sub}` : d.title}
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md }}>{doors.map((d, i) => <Pressable key={d.key} onPress={d.open} accessibilityRole="button" /* its title and note are its name: a label with a full stop between them failed the WCAG name check (vibeloop5, 27 Dec) */
     style={({ pressed }) => ({ flexGrow: 1, flexBasis: wide ? '100%' : '46%', minHeight: vsp(136), borderRadius: 28, padding: 14, justifyContent: 'space-between', gap: S.sm, backgroundColor: GROUNDS[i % GROUNDS.length], opacity: pressed ? 0.85 : 1 })}>
     <View style={{ alignSelf: 'flex-end' }}><Icon name={d.icon} size={30} color={INK} /></View>
     <View><Text style={[T.h3, { color: INK, fontWeight: '800' }]}>{d.title}</Text>{d.sub ? <Text style={[T.small, { color: INK }]}>{d.sub}</Text> : null}</View></Pressable>)}</View>;

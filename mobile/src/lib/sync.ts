@@ -5,6 +5,7 @@ import { botFields } from './botcheck';
 import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount, useGate } from './api';
+import { t as $t } from './config';
 import { onLeave, same, scope } from './accountScope';
 import { markPrefsLoaded } from './prefsLoaded';
 import { useStore } from '../store/useStore';
@@ -54,7 +55,7 @@ export function refresh() { if (!online()) return Promise.resolve(); if (refresh
 export function bg<T = any>(method: string, path: string, body?: any, apply?: (r: T) => void, send: (m: string, p: string, b?: any) => Promise<T> = call) {
   if (!online()) return;
   const mine = scope();
-  send(method, path, body).then(r => { if (same(mine)) apply?.(r); }).catch(e => { if (!same(mine)) return; useSession.setState({ error: e.message }); refresh(); });
+  send(method, path, body).then(r => { if (same(mine)) apply?.(r); }).catch(e => { if (!same(mine)) return; useSession.setState({ error: e.message }); try { require('./flash').flash($t('app.sync.not_saved', 'Not saved. It is back as it was.'), 'err'); } catch { /* no toast host yet */ } refresh(); });      // the row showed the change at once; the person is told it did not hold, and the refresh puts it back
 }
 /** Awaited server write for flows that must not be optimistic (publish, payout, reactions). */
 export async function must<T = any>(method: string, path: string, body?: any): Promise<T> { return call<T>(method, path, body); }
@@ -70,7 +71,7 @@ const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.ha
 async function finishLogin(r: any) {
   forgetTicket();   // signed in: the sign-up ticket has done its job
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await require('./appPin').signedInAgain(r.user.id); await bootstrap(); void renewPhoneKey(); return r.user;
+  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await require('./appPin').signedInAgain(r.user.id); await require('./signSkip').signedInAgain(require('./keptPlain').kept, r.user.id); await bootstrap(); void renewPhoneKey(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });

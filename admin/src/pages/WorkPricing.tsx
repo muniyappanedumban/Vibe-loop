@@ -104,7 +104,7 @@ export function WorkPricing() {
       </Card>
       <Card title="Publish">
         <p className="note">Publishing applies every draft in the whole price book as a new version (always needs a second person, the owner included: this sends the request, and drafts stay until it is approved). Quotes made on an older version are refused at checkout.</p>
-        <div className="row"><input placeholder="Note (what changed and why)" value={note} maxLength={300} onChange={e => setNote(e.target.value)} />
+        <div className="row"><input aria-label="Note (what changed and why)" placeholder="Note (what changed and why)" value={note} maxLength={300} onChange={e => setNote(e.target.value)} />
           <button className="btn sm prism" disabled={busy || !book.drafts} onClick={() => run(() => api('/admin/prices/publish', { method: 'POST', body: { note } }), 'Sent for a second person to approve. Nothing is live yet')}>Ask to publish {book.drafts} draft{book.drafts === 1 ? '' : 's'}</button></div>
         <PendingPublish key={pub} version={book.version} onChanged={load} />
         {vers.length ? <table className="mt"><thead><tr><th>Version</th><th>Note</th><th>By</th><th>When (IST)</th><th /></tr></thead><tbody>

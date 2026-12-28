@@ -31,7 +31,8 @@ def on_move(db: Session, o: S.ShopOrder, p: S.ShopOrderPart, frm: str, to: str) 
     s = db.get(S.ShopStore, p.store_id); c = chat(db, p.id, True)
     if not c:
         buyer, owner = db.get(M.User, o.buyer_id), db.get(M.User, s.owner_id)
-        if to != "accepted" or not buyer or not owner or o.way == "outside" or not (B.on(db, buyer, PART) and B.on(db, owner, PART, s)): return
+        from .shop_hush import told
+        if to != "accepted" or told(db, p) or not buyer or not owner or o.way == "outside" or not (B.on(db, buyer, PART) and B.on(db, owner, PART, s)): return
         by = next((x.get("by") for x in reversed(p.steps or []) if x["to"] == "accepted" and x.get("who") == "S"), None)
         ids = list(dict.fromkeys(i for i in (buyer.id, owner.id, by if by in B.people_of(db, s, "orders") else None) if i))
         if len(ids) < 2: return

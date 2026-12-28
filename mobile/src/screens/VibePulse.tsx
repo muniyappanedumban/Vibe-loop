@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { Card, Header, LoadState, Screen } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { C, R, S, T } from '../theme/tokens';
 
 type Making = { drops: number; blinks: number; reactions: number; comments: number };
@@ -41,7 +42,7 @@ export function VibePulse() {
   const on = useConfig(c => (c.cfg.features as any)?.vibePulse === true);
   const p = useLoad<Pulse>(on ? '/me/vibepulse' : null);
   const title = $t("app.screens.VibePulse.title", "VibePulse");
-  if (!on) return <Screen><Header title={title} /><Card><Text style={T.small}>{$t("app.screens.VibePulse.off", "VibePulse isn't available right now.")}</Text></Card></Screen>;
+  if (!on) return <Screen><Header title={title} /><OffNote text={$t("app.screens.VibePulse.off", "VibePulse isn't available right now.")} of={['vibePulse']} /></Screen>;
   if (p.err || !p.data) return <Screen><Header title={title} /><LoadState loading={!p.err} err={p.err} onRetry={p.reload} /></Screen>;
   const d = p.data; const m = d.making, b = d.makingBefore;
   const max = Math.max(1, ...(d.time?.days ?? []).map(x => x.minutes));

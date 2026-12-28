@@ -18,6 +18,7 @@ router = APIRouter(tags=["maker"])
 WRITE = perm("config")      # named here so the static guard check sees it (test_staff_access)
 DATA = json.loads((pathlib.Path(__file__).parent / "data" / "design_templates.json").read_text(encoding="utf-8"))
 SETS: dict = DATA["sets"]; ALL: list[dict] = DATA["templates"]; IDS = {t["id"] for t in ALL}
+HERO_SETS = ("hero", "herostory")      # owner 27 Dec: film-poster scenes on the person's own photo; features.heroPosters, OFF, per person
 K.PAGES_MM.update({k: tuple(s["mm"]) for k, s in SETS.items() if k not in K.PAGES_MM})      # the PDF page of each kind; "photo" is the same square as before
 PAGE = 12
 IDEAS = ("wedding", "birthday", "diwali", "deepavali", "pongal", "puthandu", "karthigai", "navaratri", "vinayagar", "ramzan", "onam", "eid", "christmas", "temple", "food", "shopping", "travel", "school", "sport", "music", "flower")
@@ -55,7 +56,7 @@ def mixed(rows: list[dict]) -> list[dict]:
 def templates(kind: str = Query("", max_length=24), q: str = Query("", max_length=60), start: int = Query(0, ge=0, le=100_000), lang: str = Query("", max_length=4), look: str = Query("", max_length=12), only: str = Query("", pattern="^(|saved|recent)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not (K.tool_on(db, u, "design") and feature(db, u, "designLibrary")): raise HTTPException(403, "This isn't available right now")
-    off = hidden(db); so = sets_off(db); shown = [t for t in ALL if t["id"] not in off and t["set"] not in so]; me = mine(db, u.id)
+    off = hidden(db); so = sets_off(db) | (set() if feature(db, u, "heroPosters") else set(HERO_SETS)); shown = [t for t in ALL if t["id"] not in off and t["set"] not in so]; me = mine(db, u.id)
     if only: by = {t["id"]: t for t in shown}; shown = [by[x] for x in me[only] if x in by]      # in the person's own order: newest first
     rows = find(shown, kind, q, lang, look); rows = rows if kind or only else mixed(rows)
     page = rows[start:start + PAGE]; have = {t["set"] for t in shown}

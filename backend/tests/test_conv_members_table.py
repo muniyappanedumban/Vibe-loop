@@ -91,7 +91,8 @@ def test_until_the_copy_is_finished_reads_stay_on_the_json_list(client, riya, ad
     finally: set_features(client, admin, membersTable=False)
 
 
-def test_the_chat_list_is_the_same_both_ways_and_big_groups_come_in_pages(client, riya, admin):
+def test_the_chat_list_is_the_same_both_ways_and_big_groups_come_in_pages(client, riya, admin, monkeypatch):
+    monkeypatch.setattr("app.middleware.PRESENCE_EVERY_MS", 10**15)      # the reader's own last seen moves once a minute: not between two answers that are compared
     with SessionLocal() as db:
         ids = [f"mg{i:03d}" for i in range(60)]
         for i in ids: db.add(M.User(id=i, email=f"{i}@t.example", handle=f"@{i}", name=i, role="user", password_hash="!x"))

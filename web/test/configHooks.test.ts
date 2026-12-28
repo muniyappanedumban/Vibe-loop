@@ -6,7 +6,7 @@ test('Ads Manager is off only when the server says false', () => {
   assert.equal(adsManagerOff(undefined), false); assert.equal(adsManagerOff({}), false); assert.equal(adsManagerOff({ adsManager: true }), false); assert.equal(adsManagerOff({ adsManager: false }), true);
 });
 test('the off page wins over every screen, and a 403 from the account also shows it', () => {
-  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/workspace.tsx', import.meta.url), 'utf8');      // the shell and the workspace (27 Dec: two files)
   assert.match(app, /else if \(offByVibeLoop\) body = /); assert.ok(app.indexOf('if (offByVibeLoop') < app.indexOf('isNoAccount(acc.error)'));
   assert.match(app, /offByVibeLoop && seg\[0\] === 'invoices'/);   // billing records stay reachable
   assert.match(app, /offAnswer\(acc\.error\)/); assert.match(app, /offByVibeLoop && seg\[0\] === 'support'/);

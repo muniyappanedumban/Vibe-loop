@@ -56,11 +56,12 @@ def disabled(db: Session) -> set[str]:
 # The new list (filter_catalog, 26 Dec) has these as a colour look or as a photo filter, so while it is on they are not offered a second time.
 AS_LOOK = {"noir", "sepia", "vivid", "vintage", "warm", "cool", "pop", "fade", "golden", "neon", "duotone", "film"}
 AS_ART = {"sketch", "comic", "oil"}
+PLAY = {"pixel", "ghost", "mirror"}      # jokes, not photo work (owner 27 Dec): not beside the new list
 
 def retired(db: Session, u: M.User) -> set[str]:
     from .realtime import feature
     if not feature(db, u, "trueFilters"): return set()
-    return AS_LOOK | (AS_ART if feature(db, u, "artFilters") else set())
+    return AS_LOOK | PLAY | (AS_ART if feature(db, u, "artFilters") else set())
 
 @router.get("/media/magic/filters")
 def list_filters(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -36,11 +36,12 @@ from .config_resolver import BASE
 from .feature_registry import META
 
 log = logging.getLogger("vibeloop.shop"); router = APIRouter(tags=["shop-money"])
-DAY = 86_400_000; SIDES = ("store", "driver"); Side = Literal["store", "driver"]
+DAY = 86_400_000; SIDES = ("store", "driver", "catering"); Side = Literal["store", "driver", "catering"]      # catering: plans of a caterer or event planner (catering_money.py, 28 Dec), paid like a store's
 W, U, PL, SE, P, O = S.ShopWalletLine, S.ShopPlanUse, S.ShopPlan, S.ShopSettlement, S.ShopOrderPart, S.ShopOrder
 HELD, OWED_TO, CARRY = "shop_held", "shop_payable", "shop_delivery_cost"      # buyers' money until delivery; what a store is to get; what delivery people earn
 # The admin's numbers (desk "plans"). None = not set: nothing is asked and nothing is taken.
 SET = {"needPlanStore": (False, "Stores need a plan"), "needPlanDriver": (False, "Delivery people need a plan"), "needWalletStore": (False, "Stores need money in the wallet"), "needWalletDriver": (False, "Delivery people need money in the wallet"),
+       "needPlanCatering": (False, "Caterers and event planners need a plan"), "needWalletCatering": (False, "Caterers and event planners need money in the wallet"), "smallestCatering": (None, "Smallest amount in a caterer's wallet"),
        "smallestStore": (None, "Smallest amount in a store's wallet"), "smallestDriver": (None, "Smallest amount in a delivery person's wallet"), "graceDays": (0, "Days a plan still works after its end"), "tellDays": (3, "Days before the end to tell the person"),
        "lostChargeback": ("hand", "Who bears a lost chargeback on a shop order: hand (finance books it), store (taken off the store's share) or loopvib (LoopVib's loss)"),
        "settleFor": ("", "Other days for some: kind:food=1, plan:ID=1, store:ID=3 (the store counts first, then its plan, then its kind)"),
@@ -368,6 +369,8 @@ def on_paid(db: Session, o: M.Order) -> bool:
     if o.kind == "shop_banner":
         from .shop_banner_money import on_paid as _banner; _banner(db, o); return False
     if o.kind == "shop_fee":
+        if (o.note or "").startswith("cater:"):      # a caterer's registration fee or a booking's LoopVib fees (catering_money.py), not a plan
+            from .catering_money import on_paid as _cater; _cater(db, o); return False
         use = db.get(U, o.ref_id, with_for_update=True, populate_existing=True); pl = db.get(PL, use.plan_id) if use else None
         if use and pl and use.state == "waiting": use.pay_order_id = o.id; _start(db, use, pl)
         else: start_refund(db, o.id, o.amount, "This plan was already paid")
@@ -414,6 +417,8 @@ def fee_returned(db: Session, o: M.Order) -> None:
     """All of a plan's payment went back: the plan ends now."""
     if o.kind == "lift_fee":
         from .lift_money import returned as _lift; return _lift(db, o)
+    if o.kind == "shop_fee" and (o.note or "").startswith("cater:"):
+        from .catering_money import money_gone; return money_gone(db, o)
     use = db.get(U, o.ref_id) if o.kind == "shop_fee" else None
     if use and use.pay_order_id == o.id and use.state in NOW: use.state = "stopped"
 
@@ -905,7 +910,9 @@ def offer_json(x: S.ShopOffer) -> dict: return {"id": x.id, "storeId": x.store_i
 
 def new_offer(db: Session, b: OfferIn, store_id: str | None, state: str) -> S.ShopOffer:
     from sqlalchemy.exc import IntegrityError
-    rule = MO.check_offer(b.rule, own=store_id is not None); now = M.now_ms(); a = b.fromAt or now
+    rule = MO.check_offer(b.rule, own=store_id is not None)
+    if (rule.get("tiers") or rule.get("buy")) and not SA.live(db, "shopOfferMore"): raise HTTPException(409, "Offers in steps and free pieces are switched off")
+    now = M.now_ms(); a = b.fromAt or now
     if b.untilAt is not None and b.untilAt <= max(a, now): raise HTTPException(422, "It ends before it starts")
     from .code_desk import free_or_409
     free_or_409(db, b.code)

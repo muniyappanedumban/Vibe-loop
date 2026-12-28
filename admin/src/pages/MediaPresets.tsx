@@ -29,7 +29,7 @@ export function MediaPresets() {
       <Card title="Edit (code form)">
         <p className="muted small">Fields: id, kind (filter|effect), lens, name, i18n {'{lang: name}'}, params {'{light: -0.5..0.5}'}, zones, teen, sort, enabled. Max 60.</p>
         {msg ? <p className="small">{msg}</p> : null}
-        <textarea rows={16} style={{ width: '100%', fontFamily: 'monospace' }} value={text} onChange={e => setText(e.target.value)} />
+        <textarea rows={16} style={{ width: '100%', fontFamily: 'monospace' }} aria-label="Presets text" value={text} onChange={e => setText(e.target.value)} />
         <div className="row mt"><button className="btn sm prism" onClick={save}>Save presets</button></div>
       </Card>
     </div>

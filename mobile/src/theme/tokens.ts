@@ -38,7 +38,9 @@ export const NIGHT = ['#1638B8', '#0B1022'] as const;
 /** Round D density (owner 19 Dec: "text, padding and spacing too big"): ONE scale for the whole app. fs(n) for a font size, sp(n) for
  *  padding/margin/gap. Change the two numbers here and every screen moves with them (vibeloop6's script moves fixed sizes onto fs/sp). */
 export const SCALE = { text: 0.9, space: 0.8 };
-export const fs = (n: number) => Math.round(n * SCALE.text * 2) / 2;
+/** The smallest letters anywhere (27 Dec): a person must be able to read them, so neither scale goes under it. */
+export const TEXT_MIN = 11;
+export const fs = (n: number) => Math.max(TEXT_MIN, Math.round(n * SCALE.text * 2) / 2);
 export const sp = (n: number) => Math.round(n * SCALE.space);
 export const R = { sm: 10, md: 14, lg: 18, pill: 999 };
 export const S = { xs: sp(5), sm: sp(10), md: sp(15), lg: sp(20), xl: sp(30), xxl: sp(40) };   // 4, 8, 12, 16, 24, 32
@@ -59,7 +61,7 @@ export const INK_ON_LIGHT = '#0E1838';
 /** Redesign 19 Dec: one size dial for text and spacing that screens set by hand. vibeloop2 owns the number;
  *  1 means no change. scripts/sizeSweep.py points hard-coded fontSize/padding at vfs()/vsp(). */
 export const SIZE_SCALE = { text: 0.9, space: 0.85 };
-export const vfs = (n: number) => Math.round(n * SIZE_SCALE.text * 2) / 2;
+export const vfs = (n: number) => Math.max(TEXT_MIN, Math.round(n * SIZE_SCALE.text * 2) / 2);
 export const vsp = (n: number) => Math.round(n * SIZE_SCALE.space);
 
 /** Owner 19 Dec night, the compact look (.coord/REDESIGN_19DEC.md last section): one place for card padding, row gaps, list rows,

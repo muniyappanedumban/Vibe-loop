@@ -23,9 +23,11 @@ import { twoLines } from '../lib/tall';
 import { C, R, S, T } from '../theme/tokens';
 import { ShopBanners } from './Banners';
 import { StoreGallery, StoreStars } from './StorePlace';
+import { useCameFrom } from './StoreFrom';
 import { keep } from './storeApi';
 import { DAYWORD } from './StoreOpen';
 import { Off, Pic, Wait, failed, useLoad, wrap, goTo } from './storeKit';
+import { StoreLicences } from '../catering/kit';      // licence badges + admin footer (owner 28 Dec), only while `catering` is on
 import { hostOf, hourLines } from './storeRules';
 import { vegs } from './FoodFind';
 import type { Veg } from './rules';
@@ -35,10 +37,10 @@ const K = 'app.shop.store.';
 
 type Seen = { id: string; name: string; open: boolean; until: string | null; km: number | null; lat: number | null; lng: number | null; kind: string | null; logo: string | null; banner: string | null; about: string; address: string; town: string; hours: Hours; /** shopDays (OFF): the next two weeks */ special?: { date: string; name: string; closed: boolean; hours: string[][]; notice: string }[]; products: number; /** shopFoodFind (OFF) */ cuisines?: string[]; /** shopStoreStars, shopGallery (OFF) */ stars?: { stars: number; count: number }; gallery?: string[]; chat: string; ways: { id: string; name: string; note: string | null; open: boolean }[]; siteUrl?: string | null; appUrl?: string | null };
 type Card1 = { id: string; name: string; price: number; was: number | null; picture: string | null; unit?: string; section?: string | null; veg?: 'veg' | 'egg' | 'nonveg' | null };
-export const storeLink = (id: string) => `loopvib://open/ShopStorePage?id=${encodeURIComponent(id)}`;
+export const storeLink = (id: string, door?: 'qr' | 'web') => `loopvib://open/ShopStorePage?id=${encodeURIComponent(id)}${door ? `&door=${door}` : ''}`;
 
 function ShopStorePagePage({ navigation, route }: any) {
-  const together = useSwitch('shopGroupCart');
+  const together = useSwitch('shopGroupCart'), from = useSwitch('leadDoors'); useCameFrom(route?.params?.id, route?.params?.door);
   const id = String(route?.params?.id ?? ''), on = useSwitch('shop'), cook = useSwitch('shopCookFor'), book = useSwitch('shopBookings'), dine = useSwitch('dineIn'); const s = useLoad<Seen>(id && on ? () => keep.seen(id) : null, [id, on]); const [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<Card1[]>([]), [next, setNext] = useState<string | null>(null), [busy, setBusy] = useState(false), [code, setCode] = useState(false); const { toast, show } = useToast(); const finding = useSwitch('shopFoodFind'), [veg, setVeg] = useState<Veg | null>(null);
   useEffect(() => { const t = setTimeout(() => setAsk(q.trim()), 350); return () => clearTimeout(t); }, [q]); const find = (cursor?: string | null) => call<{ items: Card1[]; total: number; next: string | null }>('GET', `/shop/search?store=${encodeURIComponent(id)}${ask ? `&q=${encodeURIComponent(ask)}` : ''}${finding && veg ? `&veg=${veg}` : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
   const compact = useFeature('lookCompact');      // the shop's own bar with cart and orders, only in the compact look (OFF = today)
@@ -53,6 +55,7 @@ function ShopStorePagePage({ navigation, route }: any) {
     <StoreStars stars={v.stars} />
     {v.about ? <Text style={[T.body, { marginTop: S.md }]}>{v.about}</Text> : null}
     <StoreGallery items={v.gallery} name={v.name} />
+    <StoreLicences id={id} />
     {together && v.open !== undefined ? <Card style={{ marginTop: S.md }}><Row icon="users" title={$t('app.own.p.together', 'Order together')} sub={$t('app.own.p.together_sub', 'Everyone adds their own, one person orders')} onPress={() => navigation.navigate('OwnTogether', { storeId: id, storeName: v.name })} /></Card> : null}
     {book && v.open !== undefined ? <Card style={{ marginTop: S.md }}><Row icon="calendar" title={dine && /food|restaurant|cafe|bakery|kitchen/i.test(v.kind ?? '') ? $t(K + 'p_table', 'Book a table') : $t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook', { storeId: id })} /></Card> : null}
     {v.cuisines?.length ? <Text style={[T.small, { marginTop: S.sm }]}>{v.cuisines.join(', ')}</Text> : null}
@@ -70,7 +73,7 @@ function ShopStorePagePage({ navigation, route }: any) {
     {cook && /grocery|supermarket|kirana|food/i.test(v.kind ?? '') ? <Card style={{ marginTop: S.md }}><Row icon="book" title={$t('app.shop.Cook.title', 'What will you cook?')} sub={$t('app.shop.Cook.sub', 'A dish for so many people, into the cart')} onPress={() => navigation.navigate('ShopCook', { storeId: id })} /></Card> : null}
     <StoreMore id={id} show={show} products={items.map(x => ({ id: x.id, name: x.name }))} />
     <ShopBanners page="store" />
-    <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}{compact ? <View style={{ height: 84 }} /> : null}</Screen>{compact ? <ShopBar tour={moduleOfStore(v?.kind)} /> : null}{toast}</View>;
+    <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id, from ? 'qr' : undefined)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id, from ? 'web' : undefined)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}<StoreLicences id={id} footer />{compact ? <View style={{ height: 84 }} /> : null}</Screen>{compact ? <ShopBar tour={moduleOfStore(v?.kind)} /> : null}{toast}</View>;
 }
 /** Opened without its item (an old link): a plain sentence instead of an empty page. */
 export const ShopStorePage = withParams(ShopStorePagePage, ['id'], 'Store');

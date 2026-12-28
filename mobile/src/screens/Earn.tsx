@@ -65,7 +65,7 @@ function Dashboard({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Earn.earn", "Earn")} sub={$t("app.screens.Earn.real_money_only_every_fee_shown", "Real money only — every fee shown")} />
-        {ads.show ? <Card style={{ marginBottom: S.md }}><Row icon="chart" title={$t("app.screens.Earn.ads_manager", "Ads Manager")} sub={$t("app.screens.Earn.promote_your_business", "Promote your business")} onPress={() => navigation.navigate(ads.route)} /></Card> : null}
+        {ads.show ? <Card style={{ marginBottom: S.md }}><Row icon="chart" title={$t("app.screens.Earn.ads_manager", "Ads Manager")} sub={$t("app.screens.Earn.promote_your_business", "Promote your business")} onPress={() => ads.open(navigation)} /></Card> : null}
         {sky ? <SkylinePills sky={sky} options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={k => setTab(k as typeof tab)} />
           : <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />}
         {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: sky ? sky.c.danger : C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}

@@ -7,8 +7,8 @@ const path = require('path'), fs = require('fs');
 const REGISTER = /\/(App\.tsx|src\/screens\/extras\/index\.ts)$/;      // the lists of pages
 const WRAP = /^(needs|gate|bySide|withElder)$/;
 // Never apart: what stands around every page (bars, gates, locks, dialogs, the frame of its sections)
-const CORE = /^src\/(components\/(Gate|UI|OwnSections|Icon|Dialog|SystemStates|LaunchSplash|SideGate|HushLock|VaultGate|ConsentGate|Fx|Mark|Avatar|ModuleSwitch|FlashHost)\.tsx|navigation\/|theme\/|lib\/|chat\/FarRow\.tsx$)/;      // and what stands around every message (FarRow)
-const APART = /^src\/(screens|shop|learn|ads|lift|own|chat\/screens)\/|^src\/(components|chat)\/[A-Z]\w+\.tsx$/;
+const CORE = /^src\/(components\/(Gate|UI|OwnSections|PageGuard|Icon|Dialog|SystemStates|LaunchSplash|SideGate|HushLock|VaultGate|ConsentGate|Fx|Mark|Avatar|ModuleSwitch|FlashHost)\.tsx|navigation\/|theme\/|lib\/|chat\/FarRow\.tsx$)/;      // and what stands around every message (FarRow)
+const APART = /^src\/(screens|shop|learn|ads|lift|own|chat\/screens|engines|components\/engines)\/|^src\/(components|chat)\/[A-Z]\w+\.tsx$/;      // engines (27 Dec): 780 KB of them stood in the first file of the web app, drawn by App.tsx; apart they come when their page opens
 const NO_NOTIFY = /\/src\/(chat\/importantDigest|lib\/(myDayReminders|styleWeekly|appPin|push))\.ts$/;      // never notify in a browser: src/lib/notifyNone.ts
 const EXT = ['.web.tsx', '.web.ts', '.tsx', '.ts'];
 
@@ -35,6 +35,8 @@ module.exports = function lazyPages({ types: t }, opts = {}) {
   });
   // Drawn by App() itself, beside the pages (the player, notices, the call): a piece, never a page. As a page each of them took a share of the window while it came, and a slow line showed a pile of wheels.
   const inApp = p => { const f = p.findParent(q => q.isFunctionDeclaration()); return !!f && f.node.id?.name === 'App'; };
+  // The bars, the tour and the place for a notice stand beside a page too, drawn by a small function of App: without them the page is still whole, with their "didn't load" it shared the window.
+  const PIECE = /\/(ChatTabBar|HushTabBar|Tour|PromoSlot)$/;
   const beside = b => b.referencePaths.every(p => p.isJSXIdentifier() && inApp(p));
   return { name: 'vibeloop-lazy-pages', visitor: { Program: { enter(prog, state) {      // enter: before JSX and imports are rewritten by the preset
     const file = (state.filename || '').split(path.sep).join('/'); if (!file.startsWith(root.split(path.sep).join('/') + '/') || /\/node_modules\//.test(file) || /\/src\/lib\/lazyPage\.tsx$/.test(file)) return;
@@ -53,7 +55,7 @@ module.exports = function lazyPages({ types: t }, opts = {}) {
       const load = () => t.arrowFunctionExpression([], t.callExpression(t.import(), [t.stringLiteral(d.node.source.value)]));
       const one = (name, inline) => t.callExpression(t.cloneNode(use), [load(), t.stringLiteral(name), t.booleanLiteral(inline)]);
       for (const x of live) {
-        if (!x.ns) { made.push(t.variableDeclaration('const', [t.variableDeclarator(t.identifier(x.name), one(x.s.isImportDefaultSpecifier() ? 'default' : x.s.node.imported.name, part || beside(x.b)))])); continue; }
+        if (!x.ns) { made.push(t.variableDeclaration('const', [t.variableDeclarator(t.identifier(x.name), one(x.s.isImportDefaultSpecifier() ? 'default' : x.s.node.imported.name, part || PIECE.test(d.node.source.value) || beside(x.b)))])); continue; }
         const names = [...new Set(x.b.referencePaths.map(p => p.parent.property.name))];
         made.push(t.variableDeclaration('const', [t.variableDeclarator(t.identifier(x.name), t.objectExpression(names.map(n => t.objectProperty(t.identifier(n), one(x.pre + n, part)))))]));
       }

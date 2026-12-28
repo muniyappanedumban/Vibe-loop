@@ -39,6 +39,7 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 from .config import REDIS_URL, JWT_LEEWAY_SEC
+from .server_bridge import bridge
 from .db import SessionLocal, get_db
 from . import models as M
 from .security import decode_access, require
@@ -76,6 +77,7 @@ class Conn:
 # first gets what it missed, in order, then live frames; if the gap is older than the buffer it gets {"type": "resync"}
 # and the app reloads. Moment-only frames (typing, presence, calls, watch parties) get no seq and are never replayed.
 REPLAY_MAX, REPLAY_MS = 500, 10 * 60_000
+SKEW_MS = 250      # how far the clocks of two servers may stand apart: a replay by moment reaches back this much more
 # KEYS: each person's counter and buffer, in pairs. ARGV[1]: the frame without its first "{"; it is stored as written (cjson would turn [] into {}).
 _STAMP_LUA = """local out = {}
 for i = 1, #KEYS, 2 do
@@ -94,7 +96,7 @@ def epoch() -> str:
     With Redis the numbers are shared; the epoch is stored once there and changes only if Redis loses it."""
     if REDIS_URL:
         try:
-            r = hub._redis(); r.set("vl:rt:epoch", uuid.uuid4().hex[:8], nx=True); return (r.get("vl:rt:epoch") or b"").decode() or NODE
+            r = hub._redis(); r.set("vl:rt:epoch", uuid.uuid4().hex[:8], nx=True); return (r.get("vl:rt:epoch") or b"").decode() + bridge.host or NODE      # bridge.host: servers with a Redis of their own number on their own
         except Exception: return "x" + NODE   # Redis down: replay would be unreliable, so this never matches a stored epoch
     return NODE
 
@@ -102,14 +104,25 @@ def parse_since(raw: str, ep: str) -> int | None:
     """`<epoch>:<seq>` (the app's form), or a plain number only with Redis (shared numbering). -1: present but unusable → resync.
     None: no since → the old behaviour."""
     if raw == "": return None
+    if raw.count(":") == 2: raw = raw.rsplit(":", 1)[0]      # `<epoch>:<seq>:<moment>`: the moment is for parse_moment
     e, _, n = raw.rpartition(":")
     try: v = int(n)
     except ValueError: return -1
     if v < 0: return -1
     if e: return v if e == ep else -1
-    return v if REDIS_URL else -1
+    return v if REDIS_URL and not bridge.active() else -1
+
+def parse_moment(raw: str, ep: str) -> int | None:
+    """`<epoch>:<seq>:<moment>` from a phone that was at ANOTHER server (several servers, 27 Dec): the moment (ms) of the last lasting
+    frame it got there. Only while the bridge joins the servers; None otherwise, or when the epoch is our own (the seq serves then)."""
+    if raw.count(":") != 2 or not bridge.active(): return None
+    e, _, m = raw.split(":")
+    if not e or e == ep: return None
+    try: v = int(m)
+    except ValueError: return None
+    return v if v > 0 else None
 def ephemeral(evt: dict) -> bool:
-    t = str(evt.get("type", "")); return t in ("typing", "touch", "kite", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party.", "board."))
+    t = str(evt.get("type", "")); return t in ("typing", "touch", "kite", "presence", "hello", "pong", "error", "resync", "hours", "hidden") or t.startswith(("call.", "party.", "board."))
 
 class Hub:
     def __init__(self):
@@ -123,12 +136,13 @@ class Hub:
         # online/offline: todo = people to look at; said = who was said to be online (and whether as a ghost); added = who connected since the last "offline"
         self.state_lock = threading.Lock(); self.todo: dict[str, None] = {}; self.wake = threading.Event(); self.stater: threading.Thread | None = None
         self.said: dict[str, bool] = {}; self.added: dict[str, bool] = {}
+        self.afar: dict[str, dict[str, float]] = {}      # without REDIS_URL: who is online at another server (server_bridge), person -> process -> when it was said
 
     def stamp(self, uids, evt: dict) -> dict[str, int]:
         """Give each person the next seq for a lasting frame and keep the frame for replay. With REDIS_URL the numbers and the
         buffer live in Redis, so every process agrees; without it, in this process."""
         if ephemeral(evt): return {}
-        now = M.now_ms(); out = {}
+        now = M.now_ms(); out = {}; evt["seqAt"] = now      # the moment, for a phone that connects again at another server (missed_at)
         if REDIS_URL:
             if time.monotonic() < self.rest: return {}
             try:
@@ -144,16 +158,29 @@ class Hub:
                 b = self.bufs.setdefault(u, deque(maxlen=REPLAY_MAX)); b.append((n, now, evt))
         return out
 
-    def missed(self, uid: str, since: int) -> tuple[list[dict] | None, int]:
-        """(frames after `since` in order, current seq). None when the gap can't be filled: the app must resync."""
-        cut = M.now_ms() - REPLAY_MS
+    def _kept(self, uid: str) -> tuple[list | None, int]:
+        """(the replay buffer as (seq, at, evt) rows, current seq); (None, 0) when it can't be read."""
         if REDIS_URL:
             try:
                 r = self._redis(); cur = int(r.get("vl:seq:" + uid) or 0)
-                rows = [json.loads(x) for x in r.lrange("vl:buf:" + uid, 0, -1)]; rows = [(x["seq"], x["at"], x["evt"]) for x in rows]
+                rows = [json.loads(x) for x in r.lrange("vl:buf:" + uid, 0, -1)]; return [(x["seq"], x["at"], x["evt"]) for x in rows], cur
             except Exception as e: log.warning("realtime replay read failed (%s)", type(e).__name__); return None, 0
-        else:
-            with self.lock: cur = self.seqs.get(uid, 0); rows = list(self.bufs.get(uid, ()))
+        with self.lock: return list(self.bufs.get(uid, ())), self.seqs.get(uid, 0)
+
+    def missed_at(self, uid: str, at_ms: int) -> tuple[list[dict] | None, int]:
+        """A phone that was at another server (several servers, 27 Dec) brings the moment of its last frame, not a seq we gave.
+        Everything this server kept for them from that moment on (less the clock skew; the app drops what it has by id).
+        None when the buffer doesn't reach back that far, or a number went up without a frame: the app must resync."""
+        cut = M.now_ms() - REPLAY_MS; rows, cur = self._kept(uid)
+        if rows is None: return None, 0
+        if at_ms < cut or cur != (rows[-1][0] if rows else 0): return None, cur
+        if rows and cur > len(rows) and rows[0][1] > at_ms - SKEW_MS: return None, cur      # trimmed: older frames may be gone
+        return [{**e, "seq": n} for n, at, e in rows if at >= at_ms - SKEW_MS], cur
+
+    def missed(self, uid: str, since: int) -> tuple[list[dict] | None, int]:
+        """(frames after `since` in order, current seq). None when the gap can't be filled: the app must resync."""
+        cut = M.now_ms() - REPLAY_MS; rows, cur = self._kept(uid)
+        if rows is None: return None, 0
         if since > cur: return None, cur                       # a number from another server life: start over
         if since == cur: return [], cur
         keep = [(n, e) for n, at, e in rows if n > since and at >= cut]
@@ -185,7 +212,7 @@ class Hub:
     def online(self, uid: str) -> bool:
         """Connected to this process, or (REDIS_URL) to any process whose heartbeat is fresh. Redis down → local answer."""
         if self.online_local(uid): return True
-        if not REDIS_URL: return False
+        if not REDIS_URL: return self._afar(uid)
         try:
             cut = time.time() - PRESENCE_TTL
             return any(float(v) > cut for k, v in self._redis().hgetall(PRESENCE_KEY + uid).items() if (k.decode() if isinstance(k, bytes) else k) != NODE)      # this process was asked above; its own mark may be a dead socket's
@@ -201,10 +228,33 @@ class Hub:
                 for u in ask: p.hgetall(PRESENCE_KEY + u)
                 out |= {u for u, h in zip(ask, p.execute()) if any(float(v) > cut for k, v in h.items() if (k.decode() if isinstance(k, bytes) else k) != NODE)}
             except Exception as e: self._failed(); log.warning("realtime presence lookup failed (%s)", type(e).__name__)
+        elif not REDIS_URL: out |= {u for u in ask if self._afar(u)}
         return [u for u in uids if u in out]
+
+    def _afar(self, uid: str) -> bool:
+        if not self.afar: return False
+        cut = time.time() - PRESENCE_TTL
+        with self.lock: return any(t > cut for t in self.afar.get(uid, {}).values())
+
+    def mark_afar(self, node: str, uids: list[str], on: bool):
+        """Another server's process says who is connected to it."""
+        now = time.time()
+        if REDIS_URL:
+            p = self._redis().pipeline(transaction=False)
+            for u in uids:
+                if on: p.hset(PRESENCE_KEY + u, node, now).expire(PRESENCE_KEY + u, PRESENCE_TTL)
+                else: p.hdel(PRESENCE_KEY + u, node)
+            p.execute(); return
+        with self.lock:
+            for u in uids:
+                if on: self.afar.setdefault(u, {})[node] = now
+                elif u in self.afar: self.afar[u].pop(node, None)
+            if on:
+                for u in [u for u, h in self.afar.items() if not any(t > now - PRESENCE_TTL for t in h.values())]: self.afar.pop(u)
 
     def mark(self, uid: str, on: bool):
         """Record this node's presence for uid in Redis (blocking: call from a worker thread). No-op without REDIS_URL."""
+        bridge.send("on" if on else "off", NODE, [uid])
         if not REDIS_URL: return
         try:
             r, k = self._redis(), PRESENCE_KEY + uid
@@ -233,6 +283,9 @@ class Hub:
         db = SessionLocal()
         try: h = frozenset(hidden_convs(db, uid, sid))
         finally: db.close()
+        self._hide(uid, sid, h); self.publish([uid], {"type": "hidden", "sid": sid, "convs": sorted(h)})      # and the sockets it has at another process
+
+    def _hide(self, uid: str, sid: str, h: frozenset):
         with self.lock:
             for c in self.conns.get(uid, ()):
                 if c.sid == sid: c.hide = h
@@ -244,6 +297,9 @@ class Hub:
         """Asks no database, waits for nothing slow and never raises: it runs inside commits and in the Redis subscriber."""
         if evt.get("type") == "hours":      # between the server's processes only: no socket gets it
             for x in uids: self.turn(x, evt.get("hidden") is True)
+            return
+        if evt.get("type") == "hidden":      # the same
+            for x in uids: self._hide(x, str(evt.get("sid")), frozenset(evt.get("convs") or ()))
             return
         to = []
         try:
@@ -378,7 +434,36 @@ class Hub:
     def publish(self, uids, evt: dict):
         uids = [u for u in set(uids or []) if u]
         if not uids: return
+        self._publish(uids, evt, True)
+
+    def from_afar(self, uids: list[str], evt: dict):
+        """An event of another server, for the phones of this one. It gets this server's own numbers."""
+        if evt.get("type") != "resync": self._publish(uids, evt, False); return
+        for c in self._reload(uids): _close(c, TRY_LATER)
+        if REDIS_URL: self._gap(uids)      # our other processes
+
+    def _reload(self, uids: list[str]) -> list[Conn]:
+        """Their sockets here. Without Redis the number goes up without a frame, so that ?since= is told to reload."""
+        if not REDIS_URL:
+            with self.lock:
+                for u in uids: self.seqs[u] = self.seqs.get(u, 0) + 1
+        return self._to(uids)
+
+    def again(self):
+        """This process may have missed something from other servers: its phones connect again and reload."""
+        with self.lock: uids = list(self.conns)
+        if not uids: return
+        if REDIS_URL:
+            try:
+                p = self._redis().pipeline(transaction=False)
+                for u in uids: p.incr("vl:seq:" + u)
+                p.execute()
+            except Exception as e: log.warning("realtime: numbers not raised (%s)", type(e).__name__)
+        for c in self._reload(uids): _close(c, TRY_LATER)
+
+    def _publish(self, uids: list[str], evt: dict, on: bool):
         with _pub_lock:
+            if on: bridge.send("e", uids, evt)      # to servers with a Redis of their own; only put in a list
             seqs = self.stamp(uids, evt)
             if REDIS_URL and time.monotonic() >= self.rest:
                 try:
@@ -456,7 +541,7 @@ class Hub:
         with self.waiting.mutex: n, oldest = len(self.waiting.queue), self.waiting.queue[0][2] if self.waiting.queue else None
         return {"connections": conns, "users": users, "waiting": n, "waitingChars": self.chars, "waitingOldestSec": round(time.monotonic() - oldest, 1) if oldest else 0, "eventsLastMinute": per.get(0, 0),
                 "eventsPerMinute": [{"minute": -i, "count": per.get(i, 0)} for i in range(59, -1, -1)],
-                "byType": dict(Counter(k for _, k in recent)), "redis": bool(REDIS_URL), "node": NODE,
+                "byType": dict(Counter(k for _, k in recent)), "servers": bridge.view(), "redis": bool(REDIS_URL), "node": NODE,
                 "note": "Counts are for this API process only" + (" (events fan out via Redis; presence is shared)." if REDIS_URL else "; with several processes set REDIS_URL.")}
 
 hub = Hub()
@@ -708,10 +793,16 @@ def _came_online(uid: str, ghost: bool):
     hub.mark(uid, True)
     if not ghost: _presence(uid, True)
 
+AFAR_WAIT_SEC = 2      # another server's "online" comes through the database a moment later than a socket here closes
+
 def _went_offline(uid: str, ghost: bool):
     hub.mark(uid, False)
     # Only announce "offline" when no other process still holds a socket for this user (shared presence via Redis).
-    if not ghost and not hub.online(uid): _presence(uid, False)
+    if ghost or hub.online(uid): return
+    if bridge.active():      # they may have just connected at another server: its word is on its way. Once more after a moment, in this state thread only
+        time.sleep(AFAR_WAIT_SEC)
+        if hub.online_local(uid) or hub.online(uid): return
+    _presence(uid, False)
 
 def _hidden_for(uid: str, sid: str) -> frozenset:
     from .duress import hidden_convs
@@ -719,10 +810,12 @@ def _hidden_for(uid: str, sid: str) -> frozenset:
     try: return frozenset(hidden_convs(db, uid, sid))
     finally: db.close()
 
-def _first_frames(c: Conn, uid: str, ep: str, since: int | None) -> tuple[list[tuple[str, int | None]], int]:
-    """(hello, and with ?since= the replay or a resync, as (text, seq)), the highest seq they cover. In a worker thread."""
+def _first_frames(c: Conn, uid: str, ep: str, since: int | None, moment: int | None = None) -> tuple[list[tuple[str, int | None]], int]:
+    """(hello, and with ?since= the replay or a resync, as (text, seq)), the highest seq they cover. In a worker thread.
+    moment: the phone comes from another server; what it missed is found by time (missed_at)."""
     if since is None: return [(_text({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep}), None)], 0
-    frames, cur = (None, hub.missed(uid, 0)[1]) if since < 0 else hub.missed(uid, since)
+    if since < 0 and moment: frames, cur = hub.missed_at(uid, moment)
+    else: frames, cur = (None, hub.missed(uid, 0)[1]) if since < 0 else hub.missed(uid, since)
     out = [(_text({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep, "seq": cur, "replay": frames is not None}), None)]
     if frames is None: out.append((_text({"type": "resync", "seq": cur}), None))
     else:
@@ -741,14 +834,14 @@ async def ws_endpoint(ws: WebSocket):
     c = Conn(ws, asyncio.get_running_loop(), uid, claims); c.ghost = ghost; c.busy = True      # busy: events wait in its queue until hello (and the replay) is out
     if c.sid: c.hide = await run_in_threadpool(_hidden_for, uid, c.sid)   # set before the socket joins the hub: no frame about a hidden chat can slip in first
     ep = await run_in_threadpool(epoch)
-    since = parse_since(ws.query_params.get("since", ""), ep)
+    since = parse_since(ws.query_params.get("since", ""), ep); moment = parse_moment(ws.query_params.get("since", ""), ep)
     window, n, strikes = int(time.time()), 0, 0
     hub.add(c)
     try:
         asked = time.monotonic(); code = await run_in_threadpool(over, c)      # it may have ended between the first check and add()
         if code or c.dead:
             c.code = code or c.code; c.dead = True; await ws.close(code=c.code); return
-        first, last = await run_in_threadpool(_first_frames, c, uid, ep, since)
+        first, last = await run_in_threadpool(_first_frames, c, uid, ep, since, moment)
         with c.lock:      # what came in meanwhile stays behind them, less what the replay already gave
             if since is not None: c.floor = last; live = [x for x in c.out if x[2] is None or x[2] > last]
             else: live = list(c.out)

@@ -114,3 +114,14 @@ def test_staff_look_first(deal):
     b = brief(x.c, x.b)["id"]; assert ok(x.c.post(f"/briefs/{b}/open", headers=x.b))["status"] == "review"; ok(x.c.post(f"/briefs/{b}/apply", headers=x.u, json=PITCH), 409); ok(x.c.get(f"/briefs/{b}", headers=x.u), 404); ok(x.c.post(f"/admin/briefs/{b}/allow", headers=x.b), 403)
     assert ok(x.c.post(f"/admin/briefs/{b}/refuse", headers=x.a, json={"reason": "Say what is paid"}))["status"] == "draft"; ok(x.c.post(f"/briefs/{b}/open", headers=x.b)); assert ok(x.c.post(f"/admin/briefs/{b}/allow", headers=x.a))["status"] == "open"; ok(x.c.post(f"/admin/briefs/{b}/allow", headers=x.a), 409)
     c = brief(x.c, x.b)["id"]; ok(x.c.post(f"/briefs/{c}/open", headers=x.b), 409)
+
+def test_the_campaign_desk_is_the_brand_managers_own(deal):
+    """27 Dec: the desk asked for the moderation right, which a Brand Manager hasn't. Now it has a right of its own; moderators keep theirs; the rules stay with config."""
+    from tests.test_staff_security import staff
+    x = deal; bm, _ = staff(x.c, "u2@demo.vibeloop.app", "brand_manager"); mod, _ = staff(x.c, "u3@demo.vibeloop.app", "moderator"); sup, _ = staff(x.c, "u6@demo.vibeloop.app", "support")
+    ok(x.c.put("/admin/briefs/settings", headers=x.a, json={"review": True, "reason": "look first"})); b = brief(x.c, x.b)["id"]; ok(x.c.post(f"/briefs/{b}/open", headers=x.b))
+    assert [c["id"] for c in ok(x.c.get("/admin/briefs?status=review", headers=bm))] == [b] and ok(x.c.get("/admin/briefs/settings", headers=bm))["review"] is True
+    ok(x.c.put("/admin/briefs/settings", headers=bm, json={"review": False, "reason": "not mine to set"}), 403)
+    ok(x.c.post(f"/admin/briefs/{b}/allow", headers=sup, json={"reason": "support reads only"}), 403); assert ok(x.c.get("/admin/briefs", headers=sup))
+    assert ok(x.c.post(f"/admin/briefs/{b}/allow", headers=bm, json={"reason": "says what is paid"}))["status"] == "open"
+    assert ok(x.c.post(f"/admin/briefs/{b}/remove", headers=mod, json={"reason": "moderators keep the desk"}))["status"] == "removed"

@@ -8,7 +8,7 @@ import { ListSkeleton, Fx, useMotion } from '../../lib/motion';
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
-import { View, Text, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { MoodRow } from '../SendFx';
@@ -78,7 +78,7 @@ export function Channels({ navigation }: any) {
         </CCard>
       ) : null}
       {err ? <View style={{ marginBottom: 8, gap: 6, alignItems: 'flex-start' }}><Text style={{ color: '#C2334A' }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></View> : null}
-      {!mine && !err ? <ListSkeleton rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
+      {!mine && !err ? <ListSkeleton hush rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
       {mine?.owned.length ? <><Text style={[ct.tiny, { marginBottom: 8 }]}>{$t("app.chat.screens.Channels.your_channels", "YOUR CHANNELS")}</Text>{mine.owned.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
       {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.subscribed", "SUBSCRIBED")}</Text><Fx on={moCh} kind="rise" changesOnly trigger={mine.subscribed.length}>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</Fx></> : null}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "Discover")}</Text>
@@ -119,7 +119,7 @@ function ChannelPage({ navigation, route }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={c?.name ?? $t('app.chat.screens.Channels.channel', 'Channel')} sub={c ? `${c.owner?.handle ?? ''} · ${count(c.subscribers, $t("app.chat.screens.Channels.subscriber", "subscriber"), $t("app.chat.screens.Channels.subscriber_other", "subscribers"))}${c.public ? '' : ' · private'}` : undefined} />
       {err ? <View style={{ gap: 6, alignItems: 'flex-start' }}><Text style={{ color: '#C2334A' }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></View> : null}
-      {!c && !err ? <ActivityIndicator color={CC.teal} /> : null}
+      {!c && !err ? <ListSkeleton hush rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
       {c ? <>
         {c.about ? <Text style={[ct.small, { marginBottom: 10 }]}>{c.about}</Text> : null}
         {c.suspended ? <Text style={{ color: '#C2334A', marginBottom: 10 }}>{$t("app.chat.screens.Channels.this_channel_is_suspended_by_the_vibeloo", "This channel is suspended by the LoopVib team.")}</Text> : null}

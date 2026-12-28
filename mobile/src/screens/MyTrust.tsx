@@ -8,6 +8,7 @@ import { Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Toggle, useToast } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Seal } from '../components/Seal';
 import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
@@ -18,7 +19,7 @@ import { uploadTrustFile, TRUST_MIME } from '../lib/trustUpload';
 import { BUSINESS, CHECKS, DOCS, SLABS, againDocs, checkBody, checkLine, decided, docBody, docLine, docProblem, usable, type Catalogue, type Check, type Doc, type Draft, type MySeal } from '../lib/trust';
 
 const on = (k: string) => (x: any) => x.cfg.features.trust === true && x.cfg.features[k] === true;
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.MyTrust.this_isn_t_available_yet", "This isn’t available yet.")}</Text></Screen>;
+const Off = ({ title, of }: { title: string; of?: string[] }) => <Screen><Header title={title} /><OffNote text={$t("app.screens.MyTrust.this_isn_t_available_yet", "This isn’t available yet.")} of={of} /></Screen>;
 
 export function MyTrust({ navigation }: any) {
   const vault = useConfig(on('trustVault')), seals = useConfig(on('realmark')), prof = useConfig(on('professionPlans')); const hist = useSwitch('trustHistory'); const account = useSession(s => s.activeId); const { toast, show } = useToast();
@@ -28,7 +29,7 @@ export function MyTrust({ navigation }: any) {
       .then(([docs, checks, mine]) => { if (n === asked.current) setD({ docs, checks, seals: mine }); }).catch(e => { if (n === asked.current) setErr(e.message); }); };
   usePulled(load);
   useEffect(() => { setD(null); load(); const off = navigation?.addListener?.('focus', load); return () => { asked.current++; off?.(); }; }, [vault, seals, account]);
-  if (!vault && !seals) return <Off title={$t("app.screens.MyTrust.trust_seals", "Trust & seals")} />;
+  if (!vault && !seals) return <Off title={$t("app.screens.MyTrust.trust_seals", "Trust & seals")} of={['trustVault', 'realmark']} />;
   const act = async (f: () => Promise<any>, ok: string) => { if (busy) return; setBusy(true); try { await f(); show(ok); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); setSure(null); } };
   const twice = (k: string, f: () => void) => (sure === k ? f() : setSure(k));
   const side = (s: MySeal, k: 'showGlow' | 'showHush', v: boolean) => act(() => call('PUT', `/me/trust/seals/${encodeURIComponent(s.type)}`, { [k]: v }), 'Saved');
@@ -67,7 +68,7 @@ export function MyTrustDoc({ navigation, route }: any) {
   const only: string[] | undefined = route?.params?.kinds;      // sign-up: only the papers that can open the account
   const pick = (key: string) => setD({ ...empty, kind: key, ...(DOCS[key].ends && (ends || DOCS[key].ends === 'must') ? { ends: '' } : {}) });
   useEffect(() => { if (vault && only?.length === 1 && DOCS[only[0]]) pick(only[0]); }, [vault, only?.[0], account]);
-  if (!vault) return <Off title={$t("app.screens.MyTrust.add_a_document", "Add a document")} />;
+  if (!vault) return <Off title={$t("app.screens.MyTrust.add_a_document", "Add a document")} of={['trustVault']} />;
   const k = DOCS[d.kind], most = k?.pics?.length ?? 2;
   const add = async (from: 'camera' | 'gallery' | 'pdf') => { if (busy || d.files.length >= most) return; setBusy('Uploading…'); const who = account;
     try { let f: any; if (from === 'pdf') { const r = await DocumentPicker.getDocumentAsync({ type: TRUST_MIME, copyToCacheDirectory: true }); const a = r.assets?.[0]; f = a && { uri: a.uri, name: a.name, mime: a.mimeType ?? '', size: a.size }; } else f = await pickMedia(from, 'images');
@@ -96,7 +97,7 @@ export function MyTrustAsk({ navigation, route }: any) {
   useEffect(() => { setC(null); setPick([]); setKind(route?.params?.kind ?? ''); setSlab(''); load(); const off = navigation?.addListener?.('focus', load); return () => { asked.current++; off?.(); }; }, [ready, account]);      // back from adding a document: it is in the list
   const purpose = CHECKS.find(x => x.kind === kind)?.purpose;
   useEffect(() => { setNeeds([]); if (!ready || !purpose) return; let live = true; call<any>('GET', `/trust/needs?purpose=${purpose}&side=${scope === 'hush' ? 'hush' : 'glow'}`).then(r => { if (live) setNeeds((r.items ?? []).filter((i: any) => i.level !== 'off')); }).catch(() => {}); return () => { live = false; }; }, [purpose, scope, ready]);
-  if (!ready) return <Off title={$t("app.screens.MyTrust.ask_for_a_seal", "Ask for a seal")} />;
+  if (!ready) return <Off title={$t("app.screens.MyTrust.ask_for_a_seal", "Ask for a seal")} of={['trustVault', 'realmark']} />;
   const offered = CHECKS.filter(x => x.kind === 'teacher' ? teach : c?.seals.some(s => s.type === x.kind) && (x.kind !== BUSINESS || business));
   const send = async () => { if (busy || !c?.noticeText) return; if (!kind || !pick.length) return show('Choose a seal and at least one document.', 'err'); if (kind === BUSINESS && !slab) return show('Choose where your business works.', 'err'); if (!ok) return show('Please read the notice and agree first.', 'err'); setBusy(true); const who = account;
     try { await call('POST', '/me/trust/checks', checkBody({ kind, slab, scope, docs: pick, notice: c.notice })); if (useSession.getState().activeId === who) navigation.goBack(); }

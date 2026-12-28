@@ -27,12 +27,12 @@ import { markEdited, clearEdited } from '../lib/unsaved';
 import { usePageMotion } from '../lib/pageMotion';
 import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
 import { design, partOf } from '../theme/designs';
-import { isDark } from '../theme/appearance';
+import { isDark, pageSide } from '../theme/appearance';
 import { t as $t, useSwitch as useSwitchUI } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from './ScrollHost';
 import React from 'react';
 import { useBtnSize } from '../lib/topFit';
-import { HOLDS } from '../lib/holds';
+import { HOLDS, tapsInside } from '../lib/holds';
 import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { buzz, usePlain } from '../lib/comfort';
@@ -82,7 +82,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   } : undefined;
   const sh = useScrollHost(extra, keep);
   const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: Math.max(bottom, 58 + Math.max(ins.bottom, 14) + 28) }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, PAGE_COL, style]}><Sections>{children}</Sections></View>;   /* PAGE_COL: a readable width on tablets, in every design */
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? pageSide(S.lg + 4) : 0, paddingBottom: Math.max(bottom, 58 + Math.max(ins.bottom, 14) + 28) }, inTabs && room.right > 0 && { paddingRight: (pad ? pageSide(S.lg + 4) : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? pageSide(S.lg + 4) : 0) + room.left }, PAGE_COL, style]}><Sections>{children}</Sections></View>;   /* PAGE_COL: a readable width on tablets, in every design */
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
@@ -148,12 +148,12 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
   const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1, ...(Platform.OS === 'web' ? ({ backdropFilter: `blur(${sky.glass.blur}px)`, WebkitBackdropFilter: `blur(${sky.glass.blur}px)` } as any) : null) } : null;   // R190 glass: a frosted card
   const shape = sky ? { ...(dark ? null : { backgroundColor: sky.c.surface, borderColor: sky.c.line }), borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild: the preview's card (solid modes; glass frosts over it)
   const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, shape, frost, style];   // R108: the design's card shape
-  return onPress ? <PressScale {...(holds ? HOLDS : null)} onPress={oneTap(onPress)} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
+  return onPress ? <PressScale {...(holds || tapsInside(children) ? HOLDS : { accessibilityRole: 'button' as const })} onPress={oneTap(onPress)} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
-export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
+export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly, hint }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; /** what the press does, for a screen reader, when the title alone doesn't say */ hint?: string; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   // owner 22 Dec (simple): one tap = one action. While the press is still working (a promise) or within 250 ms (a bounce), more taps do nothing; steppers still count every deliberate tap.
   const busy = React.useRef(0);
   const bk = useScreenKey(); const once = onPress ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; if (kind !== 'ghost') clearEdited(bk); let r: any; try { r = (onPress as any)(); } catch (e) { busy.current = 0; throw e; }
@@ -174,13 +174,13 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   if (sky) {
     const fill = off ? sky.c.surface2 : kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'lime' ? sky.c.accent2 : kind === 'danger' ? sky.c.danger : undefined;
     return (
-      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ maxWidth: '100%', borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
+      <PressScale accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint} disabled={disabled} onPress={tap} style={[{ maxWidth: '100%', borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
         {kind === 'prism' && !off ? <LinearGradient colors={mainOf(sky.c).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.pill }}>{content}</LinearGradient> : content}
       </PressScale>
     );
   }
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
+    <PressScale accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint} disabled={disabled} onPress={tap} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
     </PressScale>
   );
@@ -189,17 +189,17 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
 /** R187 §27: a chip is 40 tall, so 2 more above and below makes a 44pt touch target; a long (Indic) label stays on one line inside it. */
 const PRESSED = { opacity: 0.7 };
 const CHIP_SLOP = { top: 2, bottom: 2 };
-export function Chip({ label, active, onPress, color = C.violet, icon, says }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName; /** read out instead of the label */ says?: string }) {
+export function Chip({ label, active, onPress, onLongPress, color = C.violet, icon, says }: { label: string; active?: boolean; onPress?: () => void; /** a long press, for a second action such as remove (28 Dec) */ onLongPress?: () => void; color?: string; icon?: IconName; /** read out instead of the label */ says?: string }) {
   const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink); const sky = useSkyline('glow');
   // R190 full rebuild: quiet filled pills; the chosen one takes the accent.
   if (sky) return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, { height: tall(44, 1.4), borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? mainOf(sky.c).fill : sky.c.surface2 }, pressed && PRESSED]}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, { height: tall(44, 1.4), borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? mainOf(sky.c).fill : sky.c.surface2 }, pressed && PRESSED]}>
       {(icon ?? skyWords(label).icon) ? <Icon name={(icon ?? skyWords(label).icon)!} size={14} color={active ? mainOf(sky.c).ink : sky.c.inkSoft} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? mainOf(sky.c).ink : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={skyWords(label).text} /></Text>
     </Pressable>
   );
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink }), pressed && PRESSED]}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={says} accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink }), pressed && PRESSED]}>
       {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: vfs(14), fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
     </Pressable>
@@ -256,7 +256,7 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
         {target ? <Circle cx={size / 2 + r * Math.cos(2 * Math.PI * target / 100)} cy={size / 2 + r * Math.sin(2 * Math.PI * target / 100)} r={stroke / 2.6} fill={dark && skylineOn() ? C.violet : C.lime} /> : null}
       </Svg>
       <Text style={{ fontSize: size * 0.27, fontWeight: '700', color: dark ? '#fff' : C.ink, letterSpacing: -1 }}>{score === null ? '—' : score}</Text>
-      <Text style={{ fontSize: Math.max(9, size * 0.08), fontWeight: '700', color: dark ? '#fff' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
+      <Text style={{ fontSize: Math.max(11, size * 0.08), fontWeight: '700', color: dark ? '#fff' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
     </View>
   );
 }
@@ -380,8 +380,9 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);
+    // The line's own words are its name for a screen reader (no accessibilityLabel): a label repeating them with a comma between failed the WCAG name check on 33 rows (vibeloop5, 27 Dec).
     const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: sky.space.md, minHeight: 56, paddingVertical: sky.space.sm };
-    return onPress ? <Pressable onPress={oneTap(onPress)} accessibilityRole="button" accessibilityLabel={sub ? `${skyTitle}, ${lexText(sub)}` : skyTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
+    return onPress ? <Pressable {...(tapsInside(right) ? HOLDS : null)} onPress={oneTap(onPress)} accessibilityRole="button" style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
   }
   const inner = (<>
       {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
@@ -392,7 +393,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {right ?? (onPress ? <Icon name="chevron" size={18} color={C.inkSoft} /> : null)}
   </>);
   // Rows without an action are plain Views, so controls inside them (toggles, chips) stay interactive on every platform.
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>{inner}</Pressable> : <View style={st.row}>{inner}</View>;
+  return onPress ? <Pressable {...(tapsInside(right) ? HOLDS : null)} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>{inner}</Pressable> : <View style={st.row}>{inner}</View>;
 }
 
 export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 'err' }) {
@@ -510,7 +511,7 @@ const st = liveSheet(() => StyleSheet.create({
   lone: { paddingVertical: vsp(6) },   // one row brings its own space above and below
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg + 2, borderWidth: 1, borderColor: C.line, ...(shadow as object) },
   chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: vsp(16), minWidth: 44, maxWidth: '100%', height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(3) },
+  badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, minHeight: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(3) },
   notReady: { flexDirection: 'row', gap: 10, padding: vsp(14), borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.amber, marginVertical: S.sm },
   input: { height: tall(52), borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: vsp(16), fontSize: vfs(15), color: C.ink, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12), minHeight: 44 },
@@ -526,12 +527,12 @@ export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode
   // While the keyboard is up the home-indicator inset isn't needed: keep the button flush above the keyboard
   React.useEffect(() => { const a = Keyboard.addListener('keyboardWillShow', () => setKb(true)); const b = Keyboard.addListener('keyboardWillHide', () => setKb(false));
     const c = Keyboard.addListener('keyboardDidShow', () => setKb(true)); const d = Keyboard.addListener('keyboardDidHide', () => setKb(false)); return () => { a.remove(); b.remove(); c.remove(); d.remove(); }; }, []);
-  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: vsp(10), paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, { ...PAGE_COL, maxWidth: PAGE_MAX - 2 * (S.lg + 4) }]/* in line with the page above it on wide screens */}>{children}</View></View>;
+  return <View style={{ paddingHorizontal: pageSide(S.lg + 4), paddingTop: vsp(10), paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, { ...PAGE_COL, maxWidth: PAGE_MAX - 2 * (S.lg + 4) }]/* in line with the page above it on wide screens */}>{children}</View></View>;
 }
 /** Wraps a screen that has a FixedFooter: the keyboard pushes the footer up instead of covering it (vibeloop3 L1); the inner Screen then skips its own KAV.
  *  Use in place of the screen's outer <View style={{ flex: 1 }}>. */
-export function FooterHost({ children }: { children: React.ReactNode }) {
-  return <FooterHostCtx.Provider value={true}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{children}</KeyboardAvoidingView></FooterHostCtx.Provider>;
+export function FooterHost({ children, lifted }: { children: React.ReactNode; lifted?: boolean /* a sheet that rises with the keyboard itself */ }) {
+  return <FooterHostCtx.Provider value={true}><KeyboardAvoidingView enabled={!lifted} behavior="padding" style={{ flex: 1 }}>{children}</KeyboardAvoidingView></FooterHostCtx.Provider>;
 }
 const FooterHostCtx = React.createContext(false);
 

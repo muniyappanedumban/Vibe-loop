@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LoadState, Screen, Header, Row, Section, ToggleRow } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -19,7 +20,7 @@ export function BusinessHub() {
   const [h, setH] = useState<Home | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); call<Home>('GET', '/business/home').then(r => { setH(r); setErr(null); }).catch(e => setErr(e?.message ?? $t('app.common.not_available', 'Not available'))); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
-  if (!on) return <Screen><Header title={$t(K + 'title', 'Business')} /><Text style={T.small}>{$t(K + 'off', "Business isn't available right now.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t(K + 'title', 'Business')} /><OffNote text={$t(K + 'off', "Business isn't available right now.")} of={['loopvibBusiness']} /></Screen>;
   const rows = h ? shown(h) : [];
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'Business')} sub={$t(K + 'sub', 'Everything for your shop or service, in one place.')} />

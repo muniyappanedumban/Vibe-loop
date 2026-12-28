@@ -30,7 +30,7 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "jioTrueConnect": (["mode", "entityId", "senderId", "templateId", "apiUrl", "enabled"], ["apiKey"], ["apiKey", "entityId", "senderId"]),
         "smtp": (["host", "port", "username", "fromEmail", "fromName", "tls", "enabled"], ["password"], ["host", "fromEmail"]),
         "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"]),
-        "livekit": (["url", "apiKey"], ["apiSecret"], ["url", "apiKey", "apiSecret"]),  # #97 Glow Live media server (self-hosted SFU)
+        "livekit": (["url", "apiKey", "urls"], ["apiSecret"], ["url", "apiKey", "apiSecret"]),  # #97 Glow Live media server (self-hosted SFU); urls: several of them, comma-separated, each room on one (routes_live.media_url)
         "travelBooking": (["provider", "url", "keyHeader", "keyPrefix", "enabled"], ["apiKey"], ["apiKey", "url"]),   # owner 20 Dec: booking key comes later; OFF until the owner switches it on
         "googleSignIn": (["clientIds", "enabled"], [], ["clientIds"])}  # #357 Sign in with Google: OAuth client id(s), comma-separated (public, not secret)  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
 # Owner 5 Dec: the AI features and the assistant use Claude Haiku 5.5 (the lower-cost model). Typed names like "haiku 5.5" become the API id.
@@ -47,7 +47,7 @@ DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "tes
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
             "payu": {"mode": "test", "merchantKey": ""}, "phonepe": {"mode": "test", "clientId": "", "clientVersion": "1"}, "paytm": {"mode": "test", "mid": "", "website": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "LoopVib", "tls": True, "enabled": False},
-            "ai": {"provider": "anthropic", "model": AI_DEFAULT_MODEL, "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False},
+            "ai": {"provider": "anthropic", "model": AI_DEFAULT_MODEL, "enabled": False}, "livekit": {"url": "", "apiKey": "", "urls": ""}, "googleSignIn": {"clientIds": "", "enabled": False},
             "travelBooking": {"provider": "", "url": "", "keyHeader": "Authorization", "keyPrefix": "", "enabled": False}}
 
 # R154: one key per kind of travel partner. Stored and switched here; nothing calls them until the owner signs with a partner and that part ships.

@@ -111,6 +111,6 @@ function Reports() {
 
 export function IncomeDesk({ may }: { may: (p: string) => boolean }) {
   const rules = useApi<Rules>(may('income_rules.read') ? '/admin/income/rules' : null), budgets = useApi<{ items: Budget[] }>(may('income_rules.read') ? '/admin/income/budgets' : null), rates = useApi<Rates_>(may('income_rates.read') ? '/admin/income/rates' : null);
-  const sources = rules.data?.sources ?? [{ key: 'views', name: 'Video views', switch: 'viewIncome' }, { key: 'ads', name: 'Share of ads', switch: 'adShare' }];
+  const sources = rules.data?.sources ?? [{ key: 'views', name: 'Views', switch: 'viewIncome' }, { key: 'ads', name: 'Share of ads', switch: 'adShare' }];
   return <>{may('income_rules.read') ? <><Limits rules={rules} rates={rates.data?.items ?? null} budgets={budgets.data?.items ?? []} /><Budgets q={budgets} sources={sources} /></> : null}{may('income_rates.read') ? <Rates q={rates} sources={sources} /> : null}{may('income_fraud.read') ? <Looks /> : null}{may('income_review.read') ? <One adjust={may('income_adjust.write')} /> : null}{may('income_approve.read') ? <MonthCard /> : null}{may('income_reports.read') ? <Reports /> : null}</>;
 }

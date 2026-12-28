@@ -167,7 +167,9 @@ def _doors(root):
 
 # The shop and our own apps (16 Dec), read by vibeloop9: a store isn't a business account. Every route with a store asks shop_base.store_of (its owner or the role the owner gave, the same 404
 # for everybody else), or shop_print.store_for / shop_base.store_open for a customer; a buyer's or a driver's own order, booking, parcel or job is found by their own id. Media files are opened by media_scope's rules.
-SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home/requests/{bid}/{word}", 
+SHOP_DOORS = [      # where a customer came from (vibeloop5, 27 Dec): growth and on_order ask shop_base.store_of first, with their roles; ask and said are the buyer's own order (_mine: anybody else gets 404); came and a comment only keep the person's own first door, and role_in there leaves the store's own people out
+    "main.py:comment /posts/{pid}/comments", "shop_doors.py:ask /shop/orders/{oid}/door", "shop_doors.py:came /shop/stores/{sid}/door", "shop_doors.py:chat_came /conv/{cid}/door", "catering_money.py:join_fees /catering/join", "shop_chat_order.py:get_menu /shop/stores/{sid}/chat-menu", "shop_chat_order.py:put_menu /shop/stores/{sid}/chat-menu", "catering_money.py:join_pay /catering/join/{kind}/pay", "catering_routes.py:bookings /catering/bookings", "catering_routes.py:desk /catering/stores/{sid}/desk", "catering_routes.py:move /catering/bookings/{bid}/{step}", "catering_routes.py:my_setup /catering/stores/{sid}", "catering_routes.py:one /catering/bookings/{bid}", "catering_routes.py:paper_pdf /catering/bookings/{bid}/papers/{kind}.pdf", "catering_routes.py:papers /catering/bookings/{bid}/papers", "catering_routes.py:put_setup /catering/stores/{sid}", "shop_doors.py:growth /shop/stores/{sid}/growth", "shop_doors.py:on_order /shop/stores/{sid}/orders/{pid}/door", "shop_doors.py:said /shop/orders/{oid}/parts/{pid}/door",
+    "home_more.py:requests /home/requests", "home_more.py:answer /home/requests/{bid}/{word}", 
     # money sent to a store (vl15, 27 Dec): shop_base.store_of with the "accounts" role first; one store's own payments and questions
     "money_sending.py:store_sent /shop/stores/{sid}/money/sent", "money_sending.py:store_statement /shop/stores/{sid}/money/statement", "money_sending.py:store_ask /shop/stores/{sid}/money/ask",
     # tables, the waiting list and booking days (vl15, 27 Dec): shop_base.store_of first, "orders" for the floor, "manager" for the drawing; pay is the customer's own booking (shop_book._mine), a store gets 404
@@ -271,7 +273,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
         "shop_supply.py:cancel /shop/stores/{sid}/supply-orders/{poid}/cancel", "shop_supply.py:order /shop/stores/{sid}/supply-orders", "shop_supply.py:pickup /shop/stores/{sid}/orders/{pid}/problem/{rid}/pickup", "shop_supply.py:receive /shop/stores/{sid}/supply-orders/{poid}/receive", "shop_supply.py:received /shop/stores/{sid}/orders/{pid}/problem/{rid}/received", "shop_supply.py:set_suppliers /shop/stores/{sid}/suppliers", "shop_supply.py:supply /shop/stores/{sid}/supply", "spark_boost.py:buy /boosts",
-        "spark_boost.py:mine /boosts",
+        "spark_boost.py:buy_many /boosts/many", "spark_boost.py:mine /boosts",
         # public video website (vl9, 21 Dec): each page shows one ad from the ad engine (next_ads.web_serve / house ads), never business data, and asks no role
         "public_discover.py:communities /communities", "public_discover.py:flicks /flicks", "public_discover.py:trending /trending", "public_discover.py:watch /watch",
         "site_extras.py:calm /calm", "site_extras.py:festival /festival/{name}", "site_extras.py:playlist /l/{cid}",      # vl9 website ideas: the same public shelves (public_discover._show), public posts only; no business is reached

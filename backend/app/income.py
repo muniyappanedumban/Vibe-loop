@@ -22,7 +22,7 @@ from .kvutil import kv_lock
 
 log = logging.getLogger("vibeloop.income"); DAY = 86_400_000; MILLI = 1000; CAP = "incomecap"
 # what is counted here: key -> (name, switch). vibeloop7 and vibeloop3 add theirs. Orders (tips, memberships, sales ...) stay in the ledger and never go through count.
-SOURCES: dict[str, tuple[str, str]] = {"views": ("Video views", "viewIncome"), "ads": ("Share of ads", "adShare"), "referral": ("Invitations", "referralIncome"),
+SOURCES: dict[str, tuple[str, str]] = {"views": ("Views", "viewIncome"), "ads": ("Share of ads", "adShare"), "referral": ("Invitations", "referralIncome"),
                                        "level": ("Level rewards", "creatorLevels"), "milestone": ("Milestones", "creatorMilestones"), "campaign": ("Campaigns", "creatorSeasons")}
 OWN_YES = {"views", "ads"}      # the creator says yes first; it counts from that moment
 for _k, _n in (("viewIncome", ["money", "qualifiedViews"]), ("adShare", ["money", "ads"])): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("money", "vibeloop5", "money", _n))

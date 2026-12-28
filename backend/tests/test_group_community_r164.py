@@ -135,6 +135,63 @@ def test_a_voice_room_rings_nobody_and_stays_open_when_empty(client, riya, admin
         c = db.get(GroupCall, cid); assert GC._end_if_empty(db, c) is True; db.commit()
 
 
+def test_the_talk_room_says_who_is_in_and_never_names_somebody_blocked(client, riya, admin, g):
+    import time
+    from app import group_calls as GC
+    from app.models_group_calls import GroupCall
+    set_features(client, admin, voiceRooms=True); client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": True}); now = int(time.time() * 1000)
+    with SessionLocal() as db:
+        c = GroupCall(conv_id=g, started_by="usr_riya", media="audio", participants=[{"id": x, "joinedAt": now, "leftAt": None} for x in ("usr_riya", "u1")]); db.add(c); db.commit(); cid = c.id
+    u2 = login(client, "u2@demo.vibeloop.app"); room = lambda: client.get(f"/conv/{g}/voice-room", headers=u2).json()   # noqa: E731
+    r = room(); assert r["inRoom"] == ["usr_riya", "u1"] and [(p["id"], p["host"]) for p in r["people"]] == [("usr_riya", True), ("u1", False)] and set(r["people"][0]) == {"id", "name", "hue", "avatar", "host"}
+    with SessionLocal() as db:
+        st = GC._state(db, db.get(GroupCall, cid), "u2"); assert st["room"] is True and [p["host"] for p in st["participants"]] == [True, False]
+        db.add(M.Edge(user_id="u1", target="u2", kind="block")); db.commit()
+    try: r = room(); assert r["inRoom"] == ["usr_riya"] and [p["id"] for p in r["people"]] == ["usr_riya"]
+    finally:
+        with SessionLocal() as db:
+            for e in db.query(M.Edge).filter_by(user_id="u1", target="u2", kind="block"): db.delete(e)
+            db.get(GroupCall, cid).ended_at = now; db.commit()
+    client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": False})
+    with SessionLocal() as db: assert "room" not in GC._state(db, db.get(GroupCall, cid), "u2")
+
+
+def test_the_club_page_names_the_talk_room_only_as_its_people_wish(client, riya, admin, g):
+    """Members of the group only; whoever waits for erasure or is suspended is not named or counted; a private account is named; a hidden Hush photo stays hidden, its Glow one too."""
+    import time
+    from app.models_group_calls import GroupCall
+    set_features(client, admin, voiceRooms=True, communityGroups=True, publicGroups=True); client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": True}); now = int(time.time() * 1000)
+    t = client.post("/towns", headers=riya, json={"name": "Talk club"}).json()["id"]; assert client.put(f"/conv/{g}/community", headers=riya, json={"townId": t}).status_code == 200
+    client.put(f"/conv/{g}/visibility", headers=riya, json={"visibility": "public", "category": "friends"}); u2, u5 = (login(client, f"{x}@demo.vibeloop.app") for x in ("u2", "u5"))
+    row = lambda h: next(x for x in client.get(f"/towns/{t}/groups", headers=h).json()["items"] if x["id"] == g)   # noqa: E731
+    with SessionLocal() as db:
+        c = GroupCall(conv_id=g, started_by="usr_riya", media="audio", participants=[{"id": x, "joinedAt": now, "leftAt": None} for x in ("usr_riya", "u1")]); db.add(c); db.commit(); cid = c.id
+        p = db.get(M.User, "u1"); was = {k: getattr(p, k) for k in ("settings", "profile", "suspended", "avatar_chat", "avatar_social")}
+
+    shown = lambda rule: {**(was["settings"] or {}), "hush": {**((was["settings"] or {}).get("hush") or {}), "photoVisibility": rule}}   # noqa: E731
+
+    def u1(**kw):
+        with SessionLocal() as db:
+            p = db.get(M.User, "u1")
+            for k, v in {**was, **kw}.items(): setattr(p, k, v)
+            db.commit()
+    names = lambda h: [x["id"] for x in row(h)["talk"]["people"]]   # noqa: E731
+    try:
+        assert names(u2) == ["usr_riya", "u1"] and "talk" not in row(u5)      # somebody outside the group sees the group, not who is in its room
+        for kw in ({"settings": {**(was["settings"] or {}), "deleteAt": 2**45}}, {"settings": {**(was["settings"] or {}), "deletedAt": 1}}, {"suspended": True}):
+            u1(**kw); assert names(u2) == ["usr_riya"] and row(u2)["talk"]["n"] == 1, kw
+            assert client.get(f"/conv/{g}/voice-room", headers=u2).json()["inRoom"] == ["usr_riya"], kw
+        u1(profile={**(was["profile"] or {}), "social_private": True}); assert names(u2) == ["usr_riya", "u1"]
+        pics = {"avatar_chat": "/media/hush.jpg", "avatar_social": "/media/glow.jpg"}; pic = lambda: row(u2)["talk"]["people"][1]["avatar"]   # noqa: E731
+        u1(**pics, settings=shown("everyone")); assert "hush.jpg" in pic()
+        u1(**pics, settings=shown("nobody")); assert pic() is None
+    finally:
+        u1()
+        with SessionLocal() as db: db.get(GroupCall, cid).ended_at = now; db.commit()
+        client.put(f"/conv/{g}/community", headers=riya, json={"townId": None}); client.put(f"/conv/{g}/visibility", headers=riya, json={"visibility": "private"})
+        client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": False}); set_features(client, admin, communityGroups=False, publicGroups=False)
+
+
 def test_on_a_stage_only_speakers_may_send(client, riya, admin, g):
     from app import group_call_rooms as R
     from app.models_group_calls import GroupCall

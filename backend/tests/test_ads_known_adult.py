@@ -143,7 +143,7 @@ def selling_and_leads_need_a_known_adult(S):
     try:
         for p in [ADULT] + MINORS:
             ok = p is ADULT; u = who(p)
-            assert B.quote(1000, u, None)["canBuy"] is ok and (_code(lambda: B.buy(N(budget=1), u, None)) == (400 if ok else 403)) and _code(lambda: C.submit_lead("c", N(consent=False), u, lead)) == (400 if ok else 403), p
+            assert B.quote(1000, u, None)["canBuy"] is ok and (_code(lambda: B.buy(N(budget=1, days=1), u, None)) == (400 if ok else 403)) and _code(lambda: C.submit_lead("c", N(consent=False), u, lead)) == (400 if ok else 403), p
     finally: B.settings, B.price = keep, pr
     try: A.adults_only(who({}), "Boosts are for adults")
     except HTTPException as e: assert e.detail == "Boosts are for adults. Add your date of birth first (Edit profile). It can be set once."

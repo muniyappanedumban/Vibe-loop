@@ -8,7 +8,7 @@ test('the confirmed LoopVib set: 10 groups, every mapped icon exists, Icon draws
   const src = readFileSync('src/components/Icon.tsx', 'utf8');
   assert.match(src, /useFeature\('lookCompact'\)/); assert.match(src, /clean && !worn && LOOP_FOR\[name\]/);
 });
-test('icons-4: with lookCompact on, every icon name comes from the set (only the flag and the two Dharmapuri marks keep their art)', async () => {
+test('icons-4: with lookCompact on, every icon name comes from the set (only the flag, the two Dharmapuri marks and the autoplay arrow keep their art)', async () => {
   const { LOOP_OWN } = await import('../src/components/loopIconSet');
   const src = readFileSync(new URL('../src/components/Icon.tsx', import.meta.url), 'utf8');
   const names = [...src.slice(src.indexOf('type OwnIcon'), src.indexOf(';', src.indexOf('type OwnIcon'))).matchAll(/'(\w+)'/g)].map(m => m[1]);

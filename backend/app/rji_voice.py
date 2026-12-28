@@ -143,7 +143,7 @@ def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     from . import captions, local_ai
     cfg = config(db)
     return {**cfg, "listen": captions.capable(), "serverVoices": [c for c in LANGS if local_ai.can_speak(c)], "all": [{"code": c, "name": LANGS[c][0], "native": LANGS[c][1]} for c in LANGS],
-            "disclosure": {c: disclosure(c, "the account owner") for c in ("en", "hi", "hi-Latn", "ta")}, "note": "Speech is self-hosted (whisper.cpp, Piper) or the phone's own voice. No paid speech service is called."}
+            "disclosure": {c: disclosure(c, "the account owner") for c in ("en", "hi", "hi-Latn", "ta")}, "note": "Speech runs on our own server or with the phone's own voice. No paid speech service is called."}
 
 @router.put("/admin/rji/voice")
 def admin_put(b: VoiceCfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):

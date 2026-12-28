@@ -25,7 +25,7 @@ test('no language picker, no locale switching, no other-language text', () => {
 });
 
 test('the one picker stays away until its switch is on and a native speaker has checked a language', () => {
-  const app = files.find(([f]) => f === 'App.tsx')![1], look = files.find(([f]) => f === PICKER)![1];
+  const app = files.find(([f]) => f === 'workspace.tsx')![1], look = files.find(([f]) => f === PICKER)![1];
   assert.equal(app.match(/<SiteLangPick\b/g)?.length, 1);
   assert.match(app, /f\?\.webLanguages === true \? <SiteLangPick\b/);
   assert.match(app, /const lang = f\?\.webLanguages === true \? pickedLang\(/);

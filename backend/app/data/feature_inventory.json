@@ -269,6 +269,125 @@
     "place": "The shop",
     "status": "development"
   },
+  "leadDoors": {
+    "name": "Where buyers come from",
+    "purpose": "One word on an order says where the buyer found the store: the shop, a chat, a post, a QR code, a friend. The buyer may answer one question after an order. The store sees only the word",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "driverRules": {
+    "name": "A delivery person's own rules",
+    "purpose": "A delivery person sets a rest line, quiet hours in which no job is offered, and the languages they speak; the buyer sees the languages while the order moves.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "catering": {
+    "name": "Food, Catering & Events",
+    "purpose": "Caterers and event planners take bookings for weddings, functions, parties and offices: menus, packages, guest-count prices, staff, travel, quotes and papers. The customer pays the provider directly; LoopVib's own fees are rules here.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringQuotes": {
+    "name": "Catering quotes",
+    "purpose": "A customer asks for a quote, the provider sends it, either side may ask for changes; every version is kept and quotes of several providers are compared side by side.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringStaff": {
+    "name": "Catering staff",
+    "purpose": "Servers, chefs, supervisors and set-up people with the provider's own hourly rates; LoopVib suggests how many from the guests and the style, the provider confirms.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringTravel": {
+    "name": "Catering travel",
+    "purpose": "Distance, per-km and vehicle charges, outstation days and the team's stay, inside the admin's frame (free distance, smallest and biggest). An estimated distance is marked so.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringFees": {
+    "name": "Catering fees to LoopVib",
+    "purpose": "Booking fee, platform fee on each side and commission (fixed, percent, guest or value slabs) go to the company account; registration fees too. Nothing is taken until a rule has an amount.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringPlans": {
+    "name": "Catering plans",
+    "purpose": "Monthly, six-month and yearly plans for providers, with what each plan allows; no plan renews by itself.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "cateringPdfs": {
+    "name": "Catering papers",
+    "purpose": "Quotation, confirmation, pro forma, tax invoice, receipts, settlement, credit note and refund papers, numbered and never changed once made.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "driverWomenOnly": {
+    "name": "Only women may book me",
+    "purpose": "A delivery person takes only orders of buyers who said in their profile that they are a woman. The word is optional, never asked at sign-up, cleared at will.",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "growthView": {
+    "name": "Growth of a store",
+    "purpose": "On Grow my store: buyers by where they came from, and what changed since the days before. Small numbers are hidden so nobody can be picked out",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "contentPlan": {
+    "name": "12 weeks of posts",
+    "purpose": "Three post ideas a week for a business: teach, prove, invite. RAJI writes a first text from the business's own facts. The person changes it and posts it; nothing is posted by itself. Reminders also need RAJI scheduling (rjiScheduling)",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopInHush": {
+    "name": "Order in the store's chat",
+    "purpose": "In the Hush chat that a buyer opened from a store, the store sends its products, and the buyer orders with the shop's own cart and pay page and follows the order there. Nothing in groups, sealed or secret chats",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopChatCart": {
+    "name": "Order inside the chat",
+    "purpose": "A product in a store's chat opens over the chat with size, how many and add to cart. A bar shows what is in the cart from this store",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopChatCard": {
+    "name": "Live order card in the chat",
+    "purpose": "An order in a store's chat is one card whose steps move. While off, it is a plain line that leads to the order",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopChatMenu": {
+    "name": "Store's menu on hello",
+    "purpose": "When a buyer writes to a store, the store's greeting and some products come, once a day for each buyer, only if the store turned it on",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopChatRaji": {
+    "name": "RAJI help in the store's chat",
+    "purpose": "The buyer asks RAJI about an order, price, stock or delivery in a sheet only they see. Money, safety and complaints go to a person",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
   "shopOrderChat": {
     "name": "Chat for each order",
     "purpose": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order. The delivery person isn't in it",
@@ -426,6 +545,13 @@
   "creatorPeers": {
     "name": "Creators like you",
     "purpose": "Compare with a group of similar creators",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "boostMany": {
+    "name": "Boost several posts at once",
+    "purpose": "One budget split over several of your own posts with one receipt",
     "category": "future",
     "place": "Glow",
     "status": "development"
@@ -4632,8 +4758,8 @@
     "screen": "QrPairApprove"
   },
   "reelSuggest": {
-    "name": "Reel suggestions",
-    "purpose": "Hashtag and caption ideas while making a reel, worked out on our server from recent public posts; no paid AI, no face recognition",
+    "name": "Short-video suggestions",
+    "purpose": "Hashtag and caption ideas while making a short video, worked out on our server from recent public posts; no paid AI, no face recognition",
     "category": "utility",
     "place": "Glow",
     "screen": "Studio"
@@ -5811,5 +5937,11 @@
     "category": "future",
     "place": "Help",
     "status": "development"
+  },
+  "guideDone": {
+    "name": "Finished guides",
+    "purpose": "Finished marks on creator guides and a certificate per section",
+    "category": "utility",
+    "place": "Extensions"
   }
 }

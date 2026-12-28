@@ -14,7 +14,6 @@ from sqlalchemy.orm.attributes import flag_modified
 from . import models as M, models_shop as S, shop_base as B
 from .db import get_db
 from .ratelimit import write_limit
-from .security import current_user
 
 router = APIRouter(tags=["shop"]); WRITE = write_limit("shop"); P, O, LN = S.ShopOrderPart, S.ShopOrder, S.ShopOrderLine
 
@@ -31,7 +30,7 @@ def _ticket(db: Session, p: P, o: O, ln: LN, why: str) -> None:
 class MissIn(BaseModel): swapId: str | None = Field(None, max_length=40)
 
 @router.post("/shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", dependencies=[Depends(WRITE)])
-def missing(sid: str, pid: str, lid: str, b: MissIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def missing(sid: str, pid: str, lid: str, b: MissIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     s = B.store_of(db, u, sid, "orders"); B.need(db, u, "quickStore", s); p = db.get(P, pid, with_for_update=True, populate_existing=True); o = db.get(O, p.order_id) if p else None
     ln = db.get(LN, lid)
     if not p or not o or p.store_id != s.id or not ln or ln.part_id != p.id: raise HTTPException(404, "Not found")
@@ -51,7 +50,7 @@ def missing(sid: str, pid: str, lid: str, b: MissIn, u: M.User = Depends(current
     db.commit(); return {"missing": marks(p)}
 
 @router.post("/shop/parts/{pid}/lines/{lid}/swap/{answer}", dependencies=[Depends(WRITE)])
-def swap(pid: str, lid: str, answer: Literal["yes", "no"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def swap(pid: str, lid: str, answer: Literal["yes", "no"], u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     p = db.get(P, pid, with_for_update=True, populate_existing=True); o = db.get(O, p.order_id) if p else None; ln = db.get(LN, lid)
     if not p or not o or o.buyer_id != u.id or not ln or ln.part_id != p.id: raise HTTPException(404, "Not found")
     v = marks(p).get(lid) or {}

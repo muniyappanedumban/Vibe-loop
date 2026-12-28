@@ -66,7 +66,7 @@ export function FeedSearch() {
                 <span className="small muted"> {cfg.data!.limits[k]?.join('–')}</span></td></tr>)}
           </tbody></table>}
           {c && module === 'glow' && Object.keys(w).length ? <TryFirst w={w} was={c.weights} /> : null}
-          <div className="row mt"><input placeholder="What changed and why" value={note} onChange={e => setNote(e.target.value)} />
+          <div className="row mt"><input aria-label="What changed and why" placeholder="What changed and why" value={note} onChange={e => setNote(e.target.value)} />
             <button className="btn sm prism" disabled={!Object.keys(edit).length && !Object.keys(w).length} onClick={() => go(() => api('/admin/ranking/config', { method: 'PUT', body: { module, note, changes: { ...edit, ...(Object.keys(w).length ? { weights: w } : {}) } } }),
               'Saved as a new version', () => { setEdit({}); setW({}); setNote(''); cfg.reload(); hist.reload(); })}>Save</button></div>
         </Card>
@@ -80,7 +80,7 @@ export function FeedSearch() {
       </> : <>
         <Card title="Test a search">
           {module === 'glow' ? <><p className="muted small">With this on, posts that are really about the searched words come first, not only the newest ones.</p><SwitchHere k={'keywordSignal'} /></> : null}
-          <div className="row"><input placeholder="e.g. kovai, கோவை, @handle" value={q} onChange={e => setQ(e.target.value)} />
+          <div className="row"><input aria-label="e.g. kovai, கோவை, @handle" placeholder="e.g. kovai, கோவை, @handle" value={q} onChange={e => setQ(e.target.value)} />
             <button className="btn sm prism" disabled={!q.trim()} onClick={() => go(async () => setTest(await api<Test>(`/admin/search/test?module=${module}&q=${encodeURIComponent(q.trim())}`)), 'Results below')}>Run</button></div>
           {test ? <>
             <p className="small muted mt">Normalised: <code>{test.normalized}</code>{test.expandedWith.length ? <> · also searched: {test.expandedWith.join(', ')}</> : null}{test.restricted ? <> · <Pill tone="red">restricted word</Pill></> : null}</p>
@@ -93,12 +93,12 @@ export function FeedSearch() {
         {module === 'glow' ? <SearchCategories /> : null}
         <Card title="Synonyms and spellings">
           <p className="muted small">One group per line, words separated by commas. Searching any word also searches the others (labelled “synonym”, ranked after exact matches).</p>
-          <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={synText} onChange={e => setSynText(e.target.value)} />
+          <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} aria-label="Synonyms" value={synText} onChange={e => setSynText(e.target.value)} />
           <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/synonyms?module=${module}`, { method: 'PUT', body: { groups: synText.split('\n').map(l => l.split(',').map(x => x.trim()).filter(Boolean)).filter(g => g.length) } }), 'Saved successfully.', syn.reload)}>Save synonyms</button></div>
         </Card>
         <Card title="Restricted words">
           <p className="muted small">One per line. A search containing one returns nothing.</p>
-          <textarea rows={6} style={{ width: '100%', fontFamily: 'monospace' }} value={resText} onChange={e => setResText(e.target.value)} />
+          <textarea rows={6} style={{ width: '100%', fontFamily: 'monospace' }} aria-label="Blocked words" value={resText} onChange={e => setResText(e.target.value)} />
           <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/restricted?module=${module}`, { method: 'PUT', body: { words: resText.split('\n').map(x => x.trim()).filter(Boolean) } }), 'Saved successfully.', res.reload)}>Save</button></div>
         </Card>
       </>}

@@ -6,7 +6,7 @@ Nothing here can remove what is built in: the menu, the legal links and the cred
 import re, time
 from fastapi import APIRouter, Depends, HTTPException
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 from . import models as M
 from .cache import cache
@@ -38,12 +38,14 @@ COPY_KEYS = ("home.heroTitle", "home.heroLead", "home.ecoTitle", "home.tourTitle
              "home.loopsTitle", "home.loopsLead", "home.hoodsTitle", "home.hoodsLead", "home.rajiTitle", "home.rajiLead", "home.myDayTitle", "home.myDayLead", "home.whoTitle", "home.safetyTitle", "home.howTitle", "home.valuesTitle",
              "home.langTitle", "home.langLead", "features.title", "features.lead", "company.privacyTitle", "company.aboutTitle", "company.helpTitle",
              "home.partsTitle", "home.travelTitle", "home.travelLead", "home.adsTitle", "home.adsLead", "home.faqTitle", "home.getTitle", "home.getLead", "home.joinTitle", "home.joinLead",
-             "home.ringTitle", "home.ringLead", "home.printTitle", "home.printLead", "home.feelTitle", "home.feelLead")
+             "home.ringTitle", "home.ringLead", "home.printTitle", "home.printLead", "home.feelTitle", "home.feelLead",
+             "features.studioPictureTitle", "features.studioPictureLead", "features.studioVideoTitle", "features.studioVideoLead", "features.studioVoiceTitle", "features.studioVoiceLead", "features.studioPersonTitle", "features.studioPersonLead")
 BRAND_KEYS = ("brand.maker", "brand.tagline")      # owner 17 Dec: the line beside the logo and the tagline; also on the Ads Manager website. "-" = not shown
 # landingLanguages / webLanguages (OFF): languages a native speaker checked ("languages.reviewed" = "ta,hi") and their words "<code>:<key>". No machine translation.
 LANGS = ("hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa", "or")
 WEB_KEYS = tuple(f"web.nav.{k}" for k in ("overview", "campaigns", "create", "library", "audiences", "leads", "analytics", "billing", "team", "settings")) + ("web.signOut",)
 LANG_LIST = "languages.reviewed"
+NAV_KEYS = tuple(f"nav.{k}" for k in ('home','features','creators','business','safety','our_other_apps','about','advertisers','help','contact','privacy','search','product','download_the_app','all_features','glow','hush','videos','local_groups','stories','raji','my_day','for_you','safety_and_privacy','wellbeing','enterprise','nxa_ride','nxa_ride_partner','all_our_apps','company','about_loopvib','legal','terms','house_rules','grievance_officer','refunds_and_cancellation','shipping_and_delivery','cookies','delete_your_account','child_safety_standards','why_loopvib','creator_stories','partner_with_us','press_kit','accessibility','is_loopvib_working','get_loopvib_for_android','get_loopvib_for_iphone'))      # landing menu and footer words (landing/src/lib/siteLook.ts NAV_WORDS): only in a reviewed language, English stays as built
 STORIES, MOST_STORIES, STORY = "stories", 30, 700      # landingStories (OFF): what real people said, typed in by staff, one on a line: "Name | story"
 def _base(k: str) -> str: return k.split(":", 1)[1] if ":" in k and k.split(":", 1)[0] in LANGS else k
 def _lang_off(db: Session, site: str) -> bool:
@@ -111,7 +113,7 @@ class Look(BaseModel):
     hideFromSearch: bool = False
     stores: Stores = Stores()      # landing only
     hidePages: list[Literal["features", "products", "creators", "business", "advertisers", "about"]] = Field(default_factory=list, max_length=6)   # R160: landing only; legal, safety, help, contact and sign-in pages always stay
-    texts: dict[str, str] = Field(default_factory=dict, max_length=(len(COPY_KEYS) + len(BRAND_KEYS) + len(WEB_KEYS)) * (len(LANGS) + 1) + 2)      # B30: landing only; key → plain text (empty key = as built)
+    texts: dict[str, str] = Field(default_factory=dict, max_length=(len(COPY_KEYS) + len(BRAND_KEYS) + len(WEB_KEYS) + len(NAV_KEYS)) * (len(LANGS) + 1) + 2)      # B30: landing only; key → plain text (empty key = as built)
     features: dict[str, FeatureText] = Field(default_factory=dict, max_length=80)      # B30: landing only; feature slug → tagline/summary
     hideFeatures: list[str] = Field(default_factory=list, max_length=80)      # B30: landing only; slugs left out of the features lists
     stepFeatures: list[str] = Field(default_factory=list, max_length=80)      # landing only: said as "being switched on step by step" also while its switch is on
@@ -121,13 +123,15 @@ class Look(BaseModel):
     hideFaq: list[str] = Field(default_factory=list, max_length=60)      # landing only: ids of built-in questions that are not shown
     questions: list[Question] = Field(default_factory=list, max_length=30)      # landing only: staff's own questions, in this order after the built-in ones
     pages: dict[str, PageWords] = Field(default_factory=dict, max_length=120)      # landing only: the page's address → its words in search results; the home page has title and description above
+    themes: list[Literal["light", "dark", "glass"]] = Field(default_factory=lambda: ["light", "dark"], min_length=1, max_length=3)      # landing only: the looks a visitor may pick (as built: light and dark)
+    theme: Literal["system", "light", "dark", "glass"] = "system"      # landing only: the look before a visitor picks one; system = the visitor's own phone or computer setting
     @field_validator("texts")
     @classmethod
     def check_texts(cls, v):
-        bad = [k for k in v if k not in (LANG_LIST, STORIES) and _base(k) not in COPY_KEYS + BRAND_KEYS + WEB_KEYS or (_base(k) in WEB_KEYS and ":" not in k)]
+        bad = [k for k in v if k not in (LANG_LIST, STORIES) and _base(k) not in COPY_KEYS + BRAND_KEYS + WEB_KEYS + NAV_KEYS or (_base(k) in WEB_KEYS + NAV_KEYS and ":" not in k)]
         if bad: raise ValueError(f"Unknown text: {bad[0]}")
         if (c := [x.strip() for x in str(v.get(LANG_LIST) or "").split(",") if x.strip()]) and any(x not in LANGS for x in c): raise ValueError("Languages are written as short codes, for example ta,hi")
-        return {k: _stories(t) if k == STORIES else _plain(t, 80 if _base(k) in BRAND_KEYS + WEB_KEYS else 600) for k, t in v.items() if str(t).strip()}
+        return {k: _stories(t) if k == STORIES else _plain(t, 80 if _base(k) in BRAND_KEYS + WEB_KEYS + NAV_KEYS else 600) for k, t in v.items() if str(t).strip()}
     @field_validator("features")
     @classmethod
     def check_features(cls, v):
@@ -158,6 +162,14 @@ class Look(BaseModel):
     def check_hide_features(cls, v):
         if any(not SLUG.match(k) for k in v): raise ValueError("A feature or a question is named by its short name (a-z, 0-9, -)")
         return sorted(set(v))
+    @field_validator("themes")
+    @classmethod
+    def check_themes(cls, v):
+        return [t for t in ("light", "dark", "glass") if t in v]      # each once, always in this order
+    @model_validator(mode="after")
+    def check_theme(self):
+        if self.theme != "system" and self.theme not in self.themes: raise ValueError("The first look must be one of the looks visitors may pick")
+        return self
 EMPTY = Look().model_dump()
 
 def looks(db: Session) -> dict[str, dict]:
@@ -170,7 +182,32 @@ def shown(db: Session, site: str) -> dict | None:
     if (u := v["banner"]["until"]) and u <= time.time() * 1000: v = {**v, "banner": EMPTY["banner"]}
     if any(k == LANG_LIST or ":" in k for k in v["texts"]) and _lang_off(db, site): v = {**v, "texts": {k: t for k, t in v["texts"].items() if k != LANG_LIST and ":" not in k}}      # other languages only while its switch is on
     if STORIES in v["texts"] and not _on_site(db, "landingStories"): v = {**v, "texts": {k: t for k, t in v["texts"].items() if k != STORIES}}      # typed in, but not shown to anybody yet
+    if v["texts"].get(LANG_LIST): v = {**v, "texts": {**v["texts"], LANG_LIST: ",".join(complete_langs(site, v["texts"]))}}      # 27 Dec: a language is offered only when every word of it is there
     return v if v != EMPTY else None
+
+
+def needed_keys(site: str, texts: dict) -> tuple[str, ...]:
+    """The words a language must have before the website offers it: every built text of that site, and a brand line only when staff show one."""
+    own = COPY_KEYS if site == "landing" else WEB_KEYS if site == "adsPortal" else ()
+    return own + tuple(k for k in BRAND_KEYS if (texts.get(k) or "").strip() not in ("", "-"))
+
+
+def missing_words(site: str, texts: dict, code: str) -> list[str]:
+    return [k for k in needed_keys(site, texts) if not (texts.get(f"{code}:{k}") or "").strip()]
+
+
+def complete_langs(site: str, texts: dict) -> list[str]:
+    """The reviewed languages whose every word is there. One with a gap would show English in its place: nothing falls through to English."""
+    return [c for c in (x.strip() for x in (texts.get(LANG_LIST) or "").split(",")) if c in LANGS and not missing_words(site, texts, c)]
+
+def check_site(site: str, b: "Look") -> None:
+    """The parts only one website has (422 for the others); shared with look_versions."""
+    if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
+    if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
+    if ((b.texts and not (site == "adsPortal" and all(k == LANG_LIST or _base(k) in BRAND_KEYS + WEB_KEYS for k in b.texts))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
+    if site != "landing" and (b.homeHide or b.homeOrder or b.faqWords or b.hideFaq or b.questions or b.pages): raise HTTPException(422, "Only the landing website has these parts, questions and pages")
+    if site != "landing" and (b.themes != EMPTY["themes"] or b.theme != EMPTY["theme"]): raise HTTPException(422, "Only the landing website has looks for visitors here; the Ads Manager follows the app's Appearance")
+    if site == "landing" and any(_base(k) in WEB_KEYS for k in b.texts): raise HTTPException(422, "Those words belong to the Ads Manager website")
 
 class LookIn(Look): was: Look; reason: str = Field(min_length=5, max_length=300)
 
@@ -181,11 +218,7 @@ def get_looks(a: M.User = Depends(perm("config.read")), db: Session = Depends(ge
 def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
     if site not in SITES: raise HTTPException(404, "Unknown website")
-    if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
-    if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
-    if ((b.texts and not (site == "adsPortal" and all(k == LANG_LIST or _base(k) in BRAND_KEYS + WEB_KEYS for k in b.texts))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
-    if site != "landing" and (b.homeHide or b.homeOrder or b.faqWords or b.hideFaq or b.questions or b.pages): raise HTTPException(422, "Only the landing website has these parts, questions and pages")
-    if site == "landing" and any(_base(k) in WEB_KEYS for k in b.texts): raise HTTPException(422, "Those words belong to the Ads Manager website")
+    check_site(site, b)
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")
     r.value = new; changed = [k for k in new if new[k] != b.was.model_dump()[k]]

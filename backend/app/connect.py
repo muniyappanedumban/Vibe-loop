@@ -77,6 +77,35 @@ def _redis():
     except Exception: return None
 
 def record(plug: str, ok: bool, ms: float, cost_paise: int = 0) -> None:
+    from .server_bridge import bridge
+    bridge.send("plug.use", plug, bool(ok), int(ms), int(cost_paise)); _record_here(plug, ok, ms, cost_paise)
+
+def take(kind: str, plug: str, *x):
+    """What another server used (server_bridge): the caps for calls and money are for all servers together."""
+    if kind == "plug.use": _record_here(plug, *x)
+    elif kind == "plug.sum": _at_least(plug, *x)
+
+def copy(most: int, each: int):
+    """Today's and this month's sums, for a server that has just begun."""
+    from .db import SessionLocal
+    with SessionLocal() as db: plugs = all_plugs(db)
+    for p in plugs[:most]:
+        u = usage(p)
+        if u["calls"] or u["monthSpendPaise"]: yield ("plug.sum", p, _day(), _month(), u["calls"], u["failures"], u["spendPaise"], u["monthSpendPaise"])
+
+def _at_least(plug: str, d: str, mo: str, calls: int, fail: int, spend: int, month: int) -> None:
+    now = {"calls": calls, "fail": fail, "spend": spend}; r = _redis()
+    if r:
+        k, m = f"vl:connect:{plug}:{d}", f"vl:connect:{plug}:m:{mo}"; have = {f.decode(): int(v) for f, v in r.hgetall(k).items()}; p = r.pipeline()
+        for f, v in now.items():
+            if v > have.get(f, 0): p.hincrby(k, f, v - have.get(f, 0))
+        if month > (was := int(r.get(m) or 0)): p.incrby(m, month - was)
+        p.expire(k, 40 * 86400); p.expire(m, 70 * 86400); p.execute(); return
+    with _lock:
+        s = _local.setdefault(f"{plug}:{d}", {"calls": 0, "fail": 0, "spend": 0, "ms": []}); s.update({f: max(v, s[f]) for f, v in now.items()})
+        t = _local.setdefault(f"{plug}:m:{mo}", {"spend": 0}); t["spend"] = max(t["spend"], month)
+
+def _record_here(plug: str, ok: bool, ms: float, cost_paise: int = 0) -> None:
     d, mo = _day(), _month()
     r = _redis()
     if r:

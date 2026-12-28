@@ -60,6 +60,10 @@ def test_who_leaves_gets_it_back_and_the_table_is_free(client, fee):
     assert tickets(o) == 1
 
 def test_as_last_time(client, fee, monkeypatch):
-    flags(monkeypatch, "bookAgain"); flags(monkeypatch, "bookFee", on=False); u2 = u(client, 2); at = times(client, u2, fee)["items"][2]["at"]; url = f"/shop/stores/{ID}/booking/again"
+    flags(monkeypatch, "bookAgain"); flags(monkeypatch, "bookFee", on=False); u2 = u(client, 2); url = f"/shop/stores/{ID}/booking/again"
+    # "As last time" offers the closest free time within 90 minutes on the first day that has one. In the evening that day is today, and when the hour of last time has
+    # just gone, today's next time is rightly offered (seen at 19:20 with the 19:00 time). The store takes nothing more today, so the first day is tomorrow at every hour.
+    at = times(client, u2, fee)["items"][2]["at"]; day0 = (M.now_ms() + 19_800_000) // 86_400_000 * 86_400_000 - 19_800_000
+    with SessionLocal() as db: db.get(S.ShopStore, ID).paused_until = day0 + 86_400_000; db.commit()
     assert client.get(url, headers=u2).json()["quote"] is None; book(client, u2, fee, at, people=2); v = client.get(url, headers=u2).json(); assert v["last"]["people"] == 2 and v["quote"]["left"] and v["quote"]["seen"] and (v["quote"]["at"] - at) % 86_400_000 == 0
     assert [x["id"] for x in client.get("/shop/booking/again", headers=u2).json()["items"]] == [ID]

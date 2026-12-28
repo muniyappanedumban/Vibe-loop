@@ -66,11 +66,12 @@ def slug(s: str) -> str: return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
 def ensure_seed(db: Session):
     if db.scalar(select(func.count()).select_from(GeoState)): return
-    db.add_all([GeoState(code=c, name=n, kind=k, gst_code=g) for c, n, k, g in STATES])
-    for pin, st, dist, office in DEMO_PINS:
-        did = f"{st}:{slug(dist)}"
-        if not db.get(GeoDistrict, did): db.add(GeoDistrict(id=did, state_code=st, name=dist, demo=True)); db.flush()
-        db.add(GeoPin(pin=pin, state_code=st, district_id=did, office=office, demo=True))
+    # written only where there is nothing: two people opening an address form first at the same moment, or a PIN code that came before the states, was an error
+    from sqlalchemy.dialects.postgresql import insert
+    put = lambda t, rows: db.execute(insert(t).values(rows).on_conflict_do_nothing())  # noqa: E731
+    put(GeoState, [{"code": c, "name": n, "kind": k, "gst_code": g} for c, n, k, g in STATES])
+    put(GeoDistrict, [{"id": f"{st}:{slug(dist)}", "state_code": st, "name": dist, "demo": True} for _, st, dist, _ in DEMO_PINS])
+    put(GeoPin, [{"pin": pin, "state_code": st, "district_id": f"{st}:{slug(dist)}", "office": office, "demo": True} for pin, st, dist, office in DEMO_PINS])
     db.commit()
 
 def sj(s: GeoState) -> dict: return {"code": s.code, "name": s.name, "kind": s.kind, "gstCode": s.gst_code}

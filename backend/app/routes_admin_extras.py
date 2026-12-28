@@ -63,6 +63,6 @@ def warn_user(uid: str, b: WarnIn, a: M.User = Depends(perm("moderation")), db: 
 @router.get("/admin/cache/stats")
 def cache_stats(a: M.User = Depends(perm("ops.read"))):
     from .cache import cache
-    total = cache.hits + cache.misses
-    return {"hits": cache.hits, "misses": cache.misses, "errors": cache.errors, "hitRate": round(cache.hits / total, 4) if total else None,
-            "note": "Counts since this server process started."}
+    st = cache.stats(); total = st["hits"] + st["misses"]
+    return {**st, "hitRate": round(st["hits"] / total, 4) if total else None,
+            "note": "All servers together, each reporting after every 50 answers." if st["scope"] == "all servers" else "This server process only, since it started; other servers count their own."}

@@ -25,7 +25,7 @@ export function GroupInvites() {
     <CScreen>
       <CHeader title={$t("app.chat.screens.GroupInvites.invitations", "Invitations")} sub={$t("app.chat.screens.GroupInvites.groups_you_were_invited_to_after_answeri", "Groups you were invited to after answering a form. Nothing changes until you choose.")} />
       {err ? <CCard><Text style={ct.small}>{err}</Text><CBtn small title={$t("app.chat.screens.GroupInvites.retry", "Retry")} onPress={load} /></CCard> : null}
-      {!items && !err ? <ListSkeleton rows={3} label={$t("app.chat.screens.GroupInvites.loading_invitations", "Loading invitations")} /> : null}
+      {!items && !err ? <ListSkeleton hush rows={3} label={$t("app.chat.screens.GroupInvites.loading_invitations", "Loading invitations")} /> : null}
       {items && !items.length ? <CCard><Text style={ct.h3}>{$t("app.chat.screens.GroupInvites.no_invitations", "No invitations")}</Text><Text style={ct.small}>{$t("app.chat.screens.GroupInvites.when_a_business_invites_you_to_its_group", "When a business invites you to its group or Town, it shows up here.")}</Text></CCard> : null}
       {(items ?? []).map(i => (
         <CCard key={i.formId}>

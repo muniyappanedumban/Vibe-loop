@@ -53,7 +53,7 @@ export function Translations() {
             <table><thead><tr><th>Key</th><th>English</th><th>Translation</th></tr></thead>
               <tbody>{rows.data.rows.filter(r => !onlyMissing || r.missing).map(r => (
                 <tr key={r.key}><td className="small"><code>{r.key}</code>{r.unknownKey ? <Pill tone="amber">not in catalogue</Pill> : null}{r.status === 'machine' ? <Pill tone="amber">machine</Pill> : null}{r.renamed ? <Pill tone="green">renamed</Pill> : null}</td><td className="small">{r.english ?? '—'}{r.draft ? <><br /><span className="muted">Machine draft: {r.draft}</span></> : null}</td>
-                  <td><input style={{ width: '100%' }} value={edit[r.key] ?? r.text ?? ''} onChange={e => setEdit({ ...edit, [r.key]: e.target.value })} /></td></tr>))}</tbody></table>)}
+                  <td><input style={{ width: '100%' }} aria-label="Translation" value={edit[r.key] ?? r.text ?? ''} onChange={e => setEdit({ ...edit, [r.key]: e.target.value })} /></td></tr>))}</tbody></table>)}
           <div className="row mt">
             <button className="btn sm prism" disabled={!Object.keys(edit).length} onClick={() => go(async () => {
               const strings = Object.fromEntries(Object.entries(edit).map(([k, v]) => [k, v.trim() ? v : null]));

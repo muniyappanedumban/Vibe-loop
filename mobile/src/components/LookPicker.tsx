@@ -5,7 +5,7 @@ import { Animated, Image, PanResponder, Pressable, ScrollView, StyleSheet, Text,
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { useEngineValues } from '../lib/socialEngines';
-import { LOOKS, LOOK_CATS, forKind, letGo, newLook, swiped } from '../lib/newLooks';
+import { GONE, LOOK_CATS, OFFERED, startsOff, forKind, letGo, newLook, swiped } from '../lib/newLooks';
 import { reduceMotion } from '../lib/motion';
 import { DUR } from '../theme/motionTokens';
 import { useEngineRun } from '../lib/engineRun';
@@ -17,16 +17,17 @@ import { useTrueLooks } from './TrueLook';
 import { ArtItem, ArtSheet, howFor } from './ArtSheet';
 import { How, Pic, artTiles, madeOf } from '../lib/artStage';
 import { ARTS, ART_GROUPS, artOf } from '../lib/photoArt';
+import { LOOK_SAMPLE } from '../lib/looksSample';
 
 export type LookItem = { key: string; name: string; cat: string; locked: boolean; /** one of the 30 photo filters: it makes a new photo */ art?: boolean; /** where it starts, set by the admin */ amt?: number; v?: number };
-const OWN: LookItem[] = [...LOOKS.map(l => ({ key: l.id, name: l.name, cat: l.cat, locked: false })), ...ARTS.map(a => ({ key: a.id, name: a.name, cat: a.group as string, locked: false, art: true }))];
+const OWN: LookItem[] = [...OFFERED.map(l => ({ key: l.id, name: l.name, cat: l.cat, locked: false })), ...ARTS.filter(a => !startsOff(a.group)).map(a => ({ key: a.id, name: a.name, cat: a.group as string, locked: false, art: true }))];
 let kept: { at: number; by: Record<string, LookItem[]> } = { at: 0, by: {} };
 useConfig.subscribe((a, b) => { if (a.cfg !== b.cfg) kept = { at: 0, by: {} }; });      // the admin changed something, or another person signed in
 /** Everything on the one list this person may use, in the admin's order, Original first. */
 function useAll(kind: 'photo' | 'video'): LookItem[] {
   const on = useTrueLooks(); const [list, setList] = useState<LookItem[]>(kept.by[kind] ?? OWN);
   useEffect(() => { if (!on || !online()) return; if (kept.by[kind] && Date.now() - kept.at < 120000) { setList(kept.by[kind]); return; } let live = true;
-    call<any>('GET', `/filters?kind=${kind}&set=new`).then(r => { const hid = new Set<string>(r?.hidden ?? []); const l = (r?.items ?? []).filter((x: any) => (newLook(x.id, false) || artOf(x.id)) && !hid.has(x.id)).map((x: any) => ({ key: x.id, name: x.name, cat: x.cat, locked: !!x.locked, art: !!artOf(x.id), amt: x.amt, v: x.v }));
+    call<any>('GET', `/filters?kind=${kind}&set=new`).then(r => { const hid = new Set<string>(r?.hidden ?? []); const l = (r?.items ?? []).filter((x: any) => (newLook(x.id, false) || artOf(x.id)) && !hid.has(x.id) && !GONE.includes(x.cat)).map((x: any) => ({ key: x.id, name: x.name, cat: x.cat, locked: !!x.locked, art: !!artOf(x.id), amt: x.amt, v: x.v }));
       const all = [OWN[0], ...l]; kept = { at: Date.now(), by: { ...kept.by, [kind]: all } }; if (live) setList(all); }).catch(() => {}); return () => { live = false; }; }, [on, kind]);
   return list;
 }
@@ -46,10 +47,10 @@ function useTiles(pic: Pic | null, ids: string[]) {
 }
 const LABELS = (): Record<string, string> => ({ Everyday: $t('app.components.LookPicker.everyday', 'Everyday'), Warm: $t('app.components.LookPicker.warm', 'Warm'), Cool: $t('app.components.LookPicker.cool', 'Cool'), Film: $t('app.components.LookPicker.film', 'Film'),
   Mono: $t('app.components.LookPicker.mono', 'Black and white'), Night: $t('app.components.LookPicker.night', 'Night'), Festival: $t('app.components.LookPicker.festival', 'Festival'), Food: $t('app.components.LookPicker.food', 'Food'),
-  Travel: $t('app.components.LookPicker.travel', 'Travel'), Frames: $t('app.components.LookPicker.frames', 'Frames'), Effects: $t('app.components.LookPicker.effects', 'Effects'),
-  Light: $t('app.components.LookPicker.light', 'Light'), 'Film and print': $t('app.components.LookPicker.print', 'Film and print'), 'Drawn by hand': $t('app.components.LookPicker.drawn', 'Drawn by hand'), 'Bent worlds': $t('app.components.LookPicker.bent', 'Bent worlds') });
+  Travel: $t('app.components.LookPicker.travel', 'Travel'), Studio: $t('app.components.LookPicker.studio', 'Studio'), Cinema: $t('app.components.LookPicker.cinema', 'Cinema'), Effects: $t('app.components.LookPicker.effects', 'Effects'),
+  Modern: $t('app.components.LookPicker.modern', 'Modern'), Light: $t('app.components.LookPicker.light', 'Light'), 'Film and print': $t('app.components.LookPicker.print', 'Film and print'), 'Drawn by hand': $t('app.components.LookPicker.drawn', 'Drawn by hand'), 'Bent worlds': $t('app.components.LookPicker.bent', 'Bent worlds') });
 
-export function LookPicker({ uri, hue = 220, kind = 'photo', value, onPick, strength, onStrength, dark, only, art }: { /** your photo; without it a colour cover shows the look */ uri?: string | null; hue?: number; kind?: 'photo' | 'video'; value: string; onPick: (key: string, amt?: number) => void;
+export function LookPicker({ uri, hue = 220, kind = 'photo', value, onPick, strength, onStrength, dark, only, art }: { /** your photo; without it one small sample picture shows the look */ uri?: string | null; hue?: number; kind?: 'photo' | 'video'; value: string; onPick: (key: string, amt?: number) => void;
   /** 0.2 to 1 */ strength?: number; onStrength?: (n: number) => void; dark?: boolean; only?: (key: string) => boolean;
   /** A photo on this phone: shows the 30 photo filters too. onMade gets the new photo, or your own one back. */ art?: { uri: string; w?: number; h?: number; onMade: (p: Pic) => void } | null }) {
   const looks = useLookList(kind); const arts = useArtList(); const L = LABELS(); const base = value.split('@')[0] || 'none'; const ink = dark ? '#fff' : C.ink;
@@ -58,23 +59,25 @@ export function LookPicker({ uri, hue = 220, kind = 'photo', value, onPick, stre
   useEffect(() => { if (here && !made && !(art!.w && art!.h)) Image.getSize(art!.uri, (w, h) => setSize({ uri: art!.uri, w, h }), () => {}); }, [here, art?.uri]);   // eslint-disable-line react-hooks/exhaustive-deps
   const from: Pic | null = !here ? null : made ? made.from : art!.w && art!.h ? { uri: art!.uri, w: art!.w, h: art!.h } : size?.uri === art!.uri ? size : null;
   const list = [...(only ? looks.filter(x => only(x.key)) : looks), ...(from ? arts : [])]; const cats = [...(from ? ART_GROUPS : []), ...LOOK_CATS].filter(c => list.some(x => x.cat === c)); const [cat, setCat] = useState<string | null>(null); const [open, setOpen] = useState<How | null>(null);
+  const [said, setSaid] = useState(false); const sayT = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (sayT.current) clearTimeout(sayT.current); }, []);   // a locked look says why, instead of a tap that does nothing
   const shown = cat ? list.filter(x => x.cat === cat || x.key === 'none') : [...list.filter(x => x.key === 'none'), ...list.filter(x => x.art), ...list.filter(x => !x.art && x.key !== 'none')];
   const tiles = useTiles(from, shown.filter(x => x.art).map(x => x.key)); const ref = useRef<any>(null);
   useEffect(() => { const i = shown.findIndex(x => x.key === base); if (i > 2) ref.current?.scrollTo({ x: (i - 2) * 74, animated: !reduceMotion() }); }, [base]);      // a swipe on the photo moves the row along
   const isOn = (x: LookItem) => x.art ? made?.how.id === x.key : x.key === 'none' ? base === 'none' && !made : x.key === base;
-  const tap = (x: LookItem) => { if (x.art) return setOpen(made?.how.id === x.key ? made.how : howFor(x)); if (x.key === 'none' && made) art!.onMade(made.from); onPick(x.key, x.amt); };
+  const tap = (x: LookItem) => { if (x.locked) { setSaid(true); if (sayT.current) clearTimeout(sayT.current); sayT.current = setTimeout(() => setSaid(false), 3500); return; } if (x.art) return setOpen(made?.how.id === x.key ? made.how : howFor(x)); if (x.key === 'none' && made) art!.onMade(made.from); onPick(x.key, x.amt); };
   return <View style={{ gap: S.xs }}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md, paddingHorizontal: dark ? S.lg : 0 }}>
+    <ScrollView horizontal accessibilityRole="tablist" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md, paddingHorizontal: dark ? S.lg : 0 }}>
       {[null, ...cats].map(c => <Pressable key={c ?? 'all'} onPress={() => { setCat(c); ref.current?.scrollTo({ x: 0, animated: false }); }} accessibilityRole="tab" accessibilityState={{ selected: cat === c }} style={{ minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: ink, opacity: cat === c ? 1 : 0.65, fontWeight: cat === c ? '800' : '600', fontSize: vfs(13) }}>{c ? L[c] : $t('app.components.LookPicker.all', 'All')}</Text></Pressable>)}
+        <Text style={{ color: ink, ...(dark ? shade : null), opacity: cat === c ? 1 : dark ? 0.85 : 0.65, fontWeight: cat === c ? '800' : '600', fontSize: vfs(13) }}>{c ? L[c] : $t('app.components.LookPicker.all', 'All')}</Text></Pressable>)}
     </ScrollView>
     <ScrollView ref={ref} horizontal style={{ direction: 'ltr' }} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingHorizontal: dark ? S.lg : 0 }}>
-      {shown.map(x => { const on = isOn(x); const n = x.art ? tiles?.at[x.key] : undefined; return <Pressable key={x.key} disabled={x.locked} onPress={() => tap(x)} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: x.locked }} accessibilityLabel={x.locked ? `${x.name}, ${$t('app.components.LookPicker.locked', 'locked')}` : x.name} accessibilityHint={x.art ? artOf(x.key)?.does : undefined} style={{ width: 66, alignItems: 'center', opacity: x.locked ? 0.55 : 1 }}>
+      {shown.map(x => { const on = isOn(x); const n = x.art ? tiles?.at[x.key] : undefined; return <Pressable key={x.key} onPress={() => tap(x)} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: x.locked }} accessibilityLabel={x.locked ? `${x.name}, ${$t('app.components.LookPicker.locked', 'locked')}` : x.name} accessibilityHint={x.art ? artOf(x.key)?.does : undefined} style={{ width: 66, alignItems: 'center', opacity: x.locked ? 0.55 : 1 }}>
         <View style={{ width: 64, height: 80, borderRadius: 14, overflow: 'hidden', borderWidth: 2, borderColor: on ? (dark ? '#fff' : C.violet) : 'transparent' }}>
-          {n !== undefined && tiles ? <Image source={{ uri: tiles.uri }} accessible={false} style={{ position: 'absolute', width: 60 * tiles.cols, height: 76 * tiles.rows, left: -60 * (n % tiles.cols), top: -76 * Math.floor(n / tiles.cols) }} resizeMode="stretch" /> : <Media uri={x.art ? from?.uri : uri} hue={hue} lens={x.art ? 'none' : x.key} h={76} radius={12} city="CITY" />}
+          {n !== undefined && tiles ? <Image source={{ uri: tiles.uri }} accessible={false} style={{ position: 'absolute', width: 60 * tiles.cols, height: 76 * tiles.rows, left: -60 * (n % tiles.cols), top: -76 * Math.floor(n / tiles.cols) }} resizeMode="stretch" /> : <Media uri={x.art ? from?.uri : uri || LOOK_SAMPLE} hue={hue} lens={x.art ? 'none' : x.key} h={76} radius={12} city="CITY" />}
           {x.locked ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Icon name="lock" size={16} color="#fff" /></View> : null}</View>
-        <Text style={{ color: ink, opacity: on ? 1 : 0.75, fontSize: vfs(11), fontWeight: on ? '800' : '500', marginTop: S.xs }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.name}</Text></Pressable>; })}
+        <Text style={{ color: ink, ...(dark ? shade : null), opacity: on ? 1 : dark ? 0.9 : 0.75, fontSize: vfs(11), fontWeight: on ? '800' : '500', marginTop: S.xs }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.name}</Text></Pressable>; })}
     </ScrollView>
+    {said ? <Text accessibilityLiveRegion="polite" style={{ color: ink, opacity: 0.85, fontSize: vfs(12), paddingHorizontal: dark ? S.lg : 0 }}>{$t('app.components.LookPicker.locked_why', 'This look isn’t open for you yet.')}</Text> : null}
     {onStrength && base !== 'none' ? <View style={{ paddingHorizontal: dark ? S.lg : 0 }}><SlideBar dark={dark} label={$t('app.components.LookPicker.strength', 'Strength')} min={20} max={100} step={5} value={Math.round((strength ?? 1) * 100)} onChange={v => onStrength(v / 100)} /></View> : null}
     {open && from ? <ArtSheet pic={from} list={arts as ArtItem[]} start={open} onClose={() => setOpen(null)} onUse={p => { setOpen(null); art!.onMade(p); }} /> : null}
   </View>;
@@ -109,4 +112,5 @@ export function SwipeLooks({ kind = 'photo', value, onPick, peek, children, off 
     {said ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', opacity: name }]}><Text accessibilityLiveRegion="polite" style={big}>{said}</Text></Animated.View> : null}
   </View>;
 }
+const shade = { textShadowColor: 'rgba(0,0,0,.7)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } };
 const big = { color: '#fff', fontSize: 30, fontWeight: '800' as const, textShadowColor: 'rgba(0,0,0,.45)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } };

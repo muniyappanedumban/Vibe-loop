@@ -1,0 +1,288 @@
+{
+ "cards": [
+  {
+   "id": "prd_afd818ad1a6914879cedddbf",
+   "kind": null,
+   "km": 1.6,
+   "name": "Dal",
+   "picture": "/media/92b3516114e525e0440d02f5.png",
+   "price": 8000,
+   "reviews": 0,
+   "stars": null,
+   "stock": null,
+   "store": {
+    "checked": true,
+    "id": "sst_97c42fe147d5",
+    "name": "Selvi Foods",
+    "ours": false,
+    "stars": null
+   },
+   "storeOpen": true,
+   "veg": null
+  },
+  {
+   "id": "prd_e7f50e08ec90190accd489db",
+   "kind": null,
+   "km": 1.6,
+   "name": "Rice",
+   "picture": "/media/92b3516114e525e0440d02f5.png",
+   "price": 5000,
+   "reviews": 0,
+   "stars": null,
+   "stock": 5,
+   "store": {
+    "checked": true,
+    "id": "sst_97c42fe147d5",
+    "name": "Selvi Foods",
+    "ours": false,
+    "stars": null
+   },
+   "storeOpen": true,
+   "veg": null
+  }
+ ],
+ "cart": [
+  {
+   "name": "Rice",
+   "picture": "/media/1083259e25ddc4bbdfeed141.png",
+   "productId": "prd_407cb43ab9749df4b851bff5",
+   "qty": 2
+  },
+  {
+   "name": "Dal",
+   "picture": "/media/1083259e25ddc4bbdfeed141.png",
+   "productId": "prd_3f0be3390caf5e103ed1046c",
+   "qty": 1
+  }
+ ],
+ "cloth": {
+  "details": [
+   {
+    "name": "Cloth",
+    "value": "Pure silk"
+   }
+  ],
+  "id": "prd_564a860e8cc758b5ddb7a973",
+  "kind": "fashion.saris",
+  "name": "Dal",
+  "pictures": [
+   "/media/000c996342d3cf180e926c8f.png"
+  ],
+  "price": 8000
+ },
+ "curtainLive": {
+  "at": 1798382727356,
+  "id": "lv_2372fd29c74c",
+  "now": 1798379127401,
+  "reminders": 1,
+  "startedAt": null,
+  "state": "planned",
+  "title": "Morning ragas"
+ },
+ "curtainSale": {
+  "from": 1798380928008,
+  "left": 5,
+  "now": 1798379128255,
+  "open": true,
+  "price": 5000,
+  "state": "wait",
+  "turnUntil": null,
+  "until": 1798382728008,
+  "waiting": 1
+ },
+ "groupBuys": [
+  {
+   "have": 2,
+   "id": "grp_c69eabe236b975c4b2db",
+   "mine": 1,
+   "need": 3,
+   "people": 2,
+   "productId": "prd_8bb2cea22f00445f47e82507",
+   "state": "open",
+   "until": 1798465532520
+  }
+ ],
+ "homeKinds": [
+  {
+   "id": "cleaning",
+   "name": "House cleaning"
+  },
+  {
+   "id": "garden",
+   "name": "Garden and plants"
+  }
+ ],
+ "jewel": {
+  "details": [
+   {
+    "name": "Stone",
+    "value": "Ruby"
+   },
+   {
+    "name": "Stone size",
+    "value": "4 mm"
+   },
+   {
+    "name": "Metal",
+    "value": "Gold"
+   }
+  ],
+  "id": "prd_1755a74608d6a2daab9089b8",
+  "kind": "jewellery",
+  "name": "Rice",
+  "pictures": [
+   "/media/000c996342d3cf180e926c8f.png"
+  ],
+  "price": 5000
+ },
+ "live": [
+  {
+   "host": {
+    "handle": "@riya.makes",
+    "name": "Riya Kapoor"
+   },
+   "id": "lv_2f6ead0cdcca",
+   "mode": "video",
+   "peakViewers": 3,
+   "title": "Evening songs"
+  },
+  {
+   "host": {
+    "handle": "@usr_l27_voice",
+    "name": "usr_l27_voice"
+   },
+   "id": "lv_f704c7048e15",
+   "mode": "audio",
+   "peakViewers": 12,
+   "title": "Tea and talk"
+  }
+ ],
+ "near": [
+  {
+   "id": "sst_57db672d583f",
+   "kind": "kitchen",
+   "km": 1.6,
+   "lat": 12.97,
+   "lng": 77.59,
+   "name": "Selvi Foods",
+   "open": true
+  }
+ ],
+ "orderPart": {
+  "collect": null,
+  "id": "sop_f386d7bf695e",
+  "service": "quick",
+  "state": "packed",
+  "steps": [
+   {
+    "at": 1798379129973,
+    "state": "placed"
+   },
+   {
+    "at": 1798379130044,
+    "state": "accepted"
+   },
+   {
+    "at": 1798379130119,
+    "state": "packed"
+   }
+  ],
+  "times": null
+ },
+ "questions": [
+  {
+   "answered": false,
+   "id": "lq_3fa72bd0ff8b",
+   "mine": false,
+   "text": "Will you sing one more?",
+   "upvoted": false,
+   "votes": 1
+  },
+  {
+   "answered": false,
+   "id": "lq_156173e3f86a",
+   "mine": false,
+   "text": "Which raga was that?",
+   "upvoted": false,
+   "votes": 0
+  }
+ ],
+ "reactions": {
+  "totals": {
+   "clap": 1,
+   "fire": 0,
+   "heart": 2,
+   "laugh": 0,
+   "wow": 0
+  }
+ },
+ "store": {
+  "id": "sst_97c42fe147d5",
+  "name": "Selvi Foods",
+  "open": true
+ },
+ "street": [
+  {
+   "hood": "Mylapore",
+   "host": "Riya Kapoor",
+   "id": "lv_f99f62502503",
+   "lights": 1,
+   "mine": false,
+   "title": "Evening songs"
+  }
+ ],
+ "tags": [
+  {
+   "id": "prd_58d928877d3b902364d8389b",
+   "picture": "/media/db2c43ca2ad88f22e062a504.png",
+   "price": {
+    "amount": 5000,
+    "currency": "INR",
+    "display": "₹50"
+   },
+   "shop": true,
+   "stock": 5,
+   "store": {
+    "checked": true,
+    "id": "sst_2635daed27f3",
+    "name": "Selvi Foods",
+    "ours": false,
+    "stars": null
+   },
+   "title": "Rice"
+  },
+  {
+   "id": "prd_b19206ed6cbf9d64362ec937",
+   "picture": "/media/db2c43ca2ad88f22e062a504.png",
+   "price": {
+    "amount": 8000,
+    "currency": "INR",
+    "display": "₹80"
+   },
+   "shop": true,
+   "stock": null,
+   "store": {
+    "checked": true,
+    "id": "sst_2635daed27f3",
+    "name": "Selvi Foods",
+    "ours": false,
+    "stars": null
+   },
+   "title": "Dal"
+  }
+ ],
+ "visit": {
+  "about": null,
+  "delay": null,
+  "state": "yes",
+  "step": "way",
+  "store": {
+   "address": "",
+   "id": "sst_homea",
+   "name": "Meena"
+  },
+  "times": {
+   "way": 1798379133073
+  }
+ }
+}

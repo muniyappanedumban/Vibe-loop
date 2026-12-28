@@ -10,7 +10,7 @@ describe('auth when connected', () => {
     vi.stubEnv('VITE_API_BASE_URL', 'https://api.test');
     const calls: [string, RequestInit][] = [];
     vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => { if (!url.endsWith('/web-properties') && !url.endsWith('/public/help/ask/status') && !url.endsWith('/app-config') && !url.endsWith('/public/site/visit') && !url.endsWith('/_site/apps.json')) calls.push([url, init]);   /* every page reads the site's banner (C/79) and whether the help box is on */ return Promise.resolve(new Response(JSON.stringify(url.endsWith('/auth/logout') ? { ok: true } : body), { status: url.endsWith('/auth/logout') ? 200 : status })); }));
-    const { AppRoutes } = await import('../../src/App');
+    const { AppRoutes, preloadPages } = await import('../../src/App'); await preloadPages();      // pages are fetched on first use
     render(<MemoryRouter initialEntries={['/signup']}><AppRoutes /></MemoryRouter>);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Your name'), 'Asha');

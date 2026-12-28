@@ -5,7 +5,7 @@
 import { Appearance, Platform, DevSettings } from 'react-native';
 import { cleanFont, fontStyle, type FontId } from './fonts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { C, R, T, S, SCALE as SPACE_SCALE, SIZE_SCALE, sp } from './tokens';
+import { TEXT_MIN, C, R, T, S, SCALE as SPACE_SCALE, SIZE_SCALE, sp } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair, densityFactor, type Density } from './appearanceRules';
 import { CC } from '../chat/theme';
 import { isDeep, tones } from './ownTones';
@@ -25,6 +25,7 @@ type Pal = { bg: string; surface: string; ink: string; primary: string; accent: 
 let mine: { glow?: Pal; hush?: Pal } = {};
 let sched = { from: '19:00', to: '07:00' };
 import { sunTimes } from './sunTimes';
+import { DOT } from '../lib/rajiSide';
 export { sunTimes };
 /** "Dark at dusk" (Handy answers, OFF): the person's own town. While it is there the light look turns dark from sunset to sunrise in this town. */
 const DUSK_KEY = 'vl.appearance.dusk'; let dusk: { name: string; lat: number; lon: number } | null = null;
@@ -174,22 +175,29 @@ const SCALE: Record<TextSize, number> = { s: 0.9, m: 1, l: 1.15, xl: 1.3 };
 export async function loadA11y(): Promise<A11y> {
   try { const v = JSON.parse((await AsyncStorage.getItem(A11Y_KEY)) || 'null'); if (v && SCALE[v.text as TextSize]) a11y = { text: v.text, contrast: !!v.contrast, icons: v.icons, corners: v.corners, colours: v.colours, reading: v.reading === true, ...(v.density === 'compact' ? { density: 'compact' as const } : {}) }; } catch {}
   try { densityAllowed = densitySaved = (await AsyncStorage.getItem(DENSITY_KEY)) === '1'; } catch {}
+  try { slim = slimSaved = (await AsyncStorage.getItem(SLIM_KEY)) === '1'; } catch {}
   return a11y;
 }
 export const a11yPrefs = () => a11y;
 // UX lane 1 density: spacing is drawn when the screens load, so the admin's switch (as last seen) and the choice count from the next start.
 const DENSITY_KEY = 'vl.density.allowed'; let densityAllowed = false, densitySaved: boolean | null = null; const SPACE0 = { s: SPACE_SCALE.space, v: SIZE_SCALE.space };
+/** Slim pages (features.slimPages, OFF; owner 27 Dec: "padding is too high, make it a little smaller"): less room round and between things and slightly smaller words, on every page,
+ *  for whoever has not chosen bigger text. Like the spacing choice it is put on when the app starts. */
+const SLIM_KEY = 'vl.slim'; let slim = false, slimSaved: boolean | null = null; export const SLIM = { space: 0.8, text: 0.95, side: 12 };
+export const slimNow = () => slim;
+export const pageSide = (was: number) => (slim ? Math.min(was, Math.max(SLIM.side, DOT.w + 4)) : was);   // RAJI's tab rests in this strip: a slim page never makes it narrower than the tab and 4 clear, so the tab covers no control
+export function allowSlim(on: boolean) { if (slimSaved === on) return; slimSaved = on; AsyncStorage.setItem(SLIM_KEY, on ? '1' : '0').catch(() => {}); }
 export function allowDensity(on: boolean) { if (densitySaved === on) return; densitySaved = on; AsyncStorage.setItem(DENSITY_KEY, on ? '1' : '0').catch(() => {}); }
 function wearDensity(d: Density | undefined) {
-  const f = densityFactor(d, densityAllowed); SPACE_SCALE.space = SPACE0.s * f; SIZE_SCALE.space = SPACE0.v * f;   // from the saved base: applying twice never shrinks twice
+  const f = Math.min(densityFactor(d, densityAllowed), slim ? SLIM.space : 1); SPACE_SCALE.space = SPACE0.s * f; SIZE_SCALE.space = SPACE0.v * f;   // from the saved base: applying twice never shrinks twice
   Object.assign(S, { xs: sp(5), sm: sp(10), md: sp(15), lg: sp(20), xl: sp(30), xxl: sp(40) });
 }
 export const appTextScale = () => SCALE[a11y.text] ?? 1;
 
 export function applyA11y(a: A11y = a11y) {
-  const f = SCALE[a.text] ?? 1; wearDensity(a.density);
-  (globalThis as any).__fz = f === 1 ? undefined : (n: number, limit: number) => (n <= limit ? Math.round(n * f) : n);   // sizes written inline (scripts/babel-text-size.js)
-  if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; t.fontSize = Math.round(t.fontSize * f); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
+  const small = slim && a.text === 'm'; const f = small ? SLIM.text : SCALE[a.text] ?? 1; wearDensity(a.density);
+  (globalThis as any).__fz = f === 1 ? undefined : (n: number, limit: number) => (small ? (n < 13 || n > limit ? n : Math.round(n * f * 2) / 2) : n <= limit ? Math.max(Math.min(n, TEXT_MIN), Math.round(n * f)) : n);   // never under the smallest readable size; sizes written inline (scripts/babel-text-size.js)
+  if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; if (small && t.fontSize < 13) continue; t.fontSize = Math.max(TEXT_MIN, Math.round(t.fontSize * f)); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
   (globalThis as any).__iconStroke = a.icons === 'thin' ? 1.4 : a.icons === 'bold' ? 2.6 : undefined;
   if (a.corners === 'square') Object.assign(R, { sm: 4, md: 6, lg: 8 });
   if (a.reading) { const b = T.body as any; b.lineHeight = Math.round((b.lineHeight || b.fontSize * 1.4) * 1.25); b.letterSpacing = 0.2; }   // reading look: roomier lines for long text

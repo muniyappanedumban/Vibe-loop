@@ -25,6 +25,7 @@ export function StickerPacks() {
       <p>A draft goes live only when a second staff member publishes it. People see the store only while it is switched on, and a pack can be bought only when it has a price (page All prices, under “stickers”).</p>
       {msg ? <p role="status">{msg}</p> : null}
       <Many ids={lib.data.items.map(r => r.id)} name={id => { const r = lib.data!.items.find(x => x.id === id); return (r?.live ?? r?.draft)?.title ?? id; }} done={lib.reload} acts={[{ key: 'off', name: 'Take off sale', plain: true, note: 'To sell one again, save it as a draft; a second person publishes it.', no: id => { const r = lib.data!.items.find(x => x.id === id); return !r?.live ? 'Not on sale' : r.live.off ? 'Already so' : null; }, each: id => api(`/admin/sticker-packs/${id}/off`, { method: 'POST' }) }]}>{pk => <table><thead><tr><PickAll p={pk} /><th>Id</th><th>Title</th><th>Live</th><th>Draft</th><th>Price item</th><th /></tr></thead><tbody>
+        {!lib.data!.items.length ? <tr><td colSpan={99} className="muted">No sticker packs yet.</td></tr> : null}
         {lib.data!.items.map(r => <tr key={r.id}><Pick p={pk} id={r.id} name={r.id} />
           <td><code>{r.id}</code></td><td>{(r.live ?? r.draft)?.title}</td>
           <td>{r.live ? `v${r.live.version}${r.live.off ? ' (off sale)' : ''}` : '—'}</td><td>{r.draft ? 'waiting for a second person' : '—'}</td>
@@ -36,9 +37,9 @@ export function StickerPacks() {
       </tbody></table>}</Many>
     </Card>
     <Card title="Draft a pack">
-      <div className="row"><input placeholder="Pack id (a-z, 0-9, _)" value={id} onChange={e => setId(e.target.value)} /><input placeholder="Title" maxLength={40} value={title} onChange={e => setTitle(e.target.value)} /></div>
-      <textarea rows={5} placeholder="Image URLs you uploaded, one per line (up to 40)" value={art} onChange={e => setArt(e.target.value)} />
-      <div className="row"><input placeholder="stickers.<item>" value={code} onChange={e => setCode(e.target.value)} /><button className="btn sm" disabled={!id.trim() || !title.trim() || !art.trim()} onClick={save}>Save draft</button></div>
+      <div className="row"><input aria-label="Pack id (a-z, 0-9, _)" placeholder="Pack id (a-z, 0-9, _)" value={id} onChange={e => setId(e.target.value)} /><input aria-label="Title" placeholder="Title" maxLength={40} value={title} onChange={e => setTitle(e.target.value)} /></div>
+      <textarea aria-label="Image URLs you uploaded, one per line (up to 40)" rows={5} placeholder="Image URLs you uploaded, one per line (up to 40)" value={art} onChange={e => setArt(e.target.value)} />
+      <div className="row"><input aria-label="stickers.<item>" placeholder="stickers.<item>" value={code} onChange={e => setCode(e.target.value)} /><button className="btn sm" disabled={!id.trim() || !title.trim() || !art.trim()} onClick={save}>Save draft</button></div>
     </Card>
   </>;
 }

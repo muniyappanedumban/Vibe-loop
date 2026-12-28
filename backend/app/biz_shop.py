@@ -103,9 +103,14 @@ def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     pay = BT._on(db, u, "bizPay")
     if (lab or rep or pay) and BT.is_business(db, u.id):
         t = BT.tools(db, u.id); out["mine"] = {"labels": t["labels"] if lab else [], "picked": ((c.state or {}).get(u.id) or {}).get("bizLabels") or [], "replies": t["replies"] if rep else [], "pay": pay}
-    if o.suspended or gone_for(u, o) or blocked_between(db, u.id, o.id) or not BT.is_business(db, o.id): return out
+    from . import shop_hush as SH      # shopInHush: a store's own Shop in its chat; it wins over the simple catalogue, so a chat never shows two shops
+    gone = o.suspended or gone_for(u, o) or blocked_between(db, u.id, o.id); st, own = (None, None) if gone else SH.in_chat(db, c, u)
+    if own: out["mine"] = {**(out["mine"] or {"labels": [], "picked": [], "replies": [], "pay": False}), "storeCards": own}
+    if st and not BT.is_business(db, o.id): out["shop"] = {"id": o.id, "catalogue": False, "booking": False, "bookingText": "", "broadcasts": False, "optedIn": False, "store": st}
+    if gone or not BT.is_business(db, o.id): return out
     # only what this business has opened itself: a person who merely has an ads account is not shown as a shop
     items = BT._on(db, u, "bizCatalog") and bool(db.scalar(select(func.count()).select_from(M.Product).where(M.Product.creator_id == o.id, M.Product.kind == "physical", M.Product.active.is_(True))))
     casts = BT._on(db, u, "bizBroadcast") and bool(((db.get(M.KV, ("bizlists", o.id)) or M.KV(value=[])).value)); yes = u.id in BT.opted(db, o.id); books = takes_bookings(db, u, o.id)
     if items or casts or yes or books: out["shop"] = {"id": o.id, "catalogue": items, "booking": books, "bookingText": BT.tools(db, o.id)["booking"]["text"] if books else "", "broadcasts": casts or yes, "optedIn": yes}
+    if st: out["shop"] = {**(out["shop"] or {"id": o.id, "booking": False, "bookingText": "", "broadcasts": False, "optedIn": False}), "catalogue": False, "store": st}
     return out

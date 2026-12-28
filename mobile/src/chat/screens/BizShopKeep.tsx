@@ -16,7 +16,11 @@ import { uploadMedia } from '../../lib/uploads';
 import { paiseOf } from '../../lib/chatToolRules';
 import { orderWord, repliesFor, rupeesOf } from '../../lib/bizShopRules';
 import { SendItem } from '../ChatParts';
+import { ShareProducts } from '../ShopCards';
+import { CartBar, RajiSheet, StoreMenuSheet, useChatStore, type StoreInChat } from '../ChatOrder';
 import { dateTime } from '../../lib/locale';
+import { doorOf } from '../../shop/growRules';
+import { doorWord } from '../../shop/StoreFrom';
 
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any)[k] === true);
 const failed = (e: any) => e?.message ?? $t('app.chat.BizShopKeep.failed', 'That didn’t work. Try again.');
@@ -97,7 +101,7 @@ export function BizBook({ route, navigation }: any) {
   </CScreen>{toast}</View>;
 }
 
-type InChat = { mine: { labels: { id: string; name: string; color: string }[]; picked: string[]; replies: { short: string; text: string }[]; pay?: boolean } | null; shop: { id: string; catalogue: boolean; booking: boolean; bookingText: string; broadcasts: boolean; optedIn: boolean } | null };
+type InChat = { mine: { labels: { id: string; name: string; color: string }[]; picked: string[]; replies: { short: string; text: string }[]; pay?: boolean; /** shopInHush: the owner's own store, for Send products */ storeCards?: string } | null; shop: { id: string; catalogue: boolean; booking: boolean; bookingText: string; broadcasts: boolean; optedIn: boolean; /** shopInHush: the store's own Shop wins over the simple catalogue */ store?: StoreInChat } | null };
 /** A business asks its customer for the amount of an order (bizPay, OFF). The customer pays through LoopVib's payment page; nothing is taken here. */
 function BizAskPay({ cid, onClose }: { cid: string; onClose: () => void }) {
   const [amount, setAmount] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const paise = paiseOf(amount);
@@ -133,18 +137,24 @@ function BizQuote({ cid, onClose }: { cid: string; onClose: () => void }) {
 }
 /** Above the typing box of a 1:1 chat. A customer: the shop, a booking, messages to its customers. A business: its labels, and saved replies after "/". */
 export function BizBar({ convId, group, draft, setDraft, navigation }: { convId: string; group?: boolean; draft: string; setDraft: (t: string) => void; navigation: any }) {
-  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay'), useOn('bizQuotes')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan'); const quotes = useOn('bizQuotes'); const [quote, setQuote] = useState(false); const items = useOn('bizCatalog'); const [item, setItem] = useState(false);
-  const payNow = usePayShown('shop'); const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState('');
-  const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(setD).catch(() => setD(null)), [convId]);
+  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay'), useOn('bizQuotes'), useOn('shopInHush')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan'); const quotes = useOn('bizQuotes'); const [quote, setQuote] = useState(false); const items = useOn('bizCatalog'); const [item, setItem] = useState(false);
+  const payNow = usePayShown('shop'); const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState(''); const [cards, setCards] = useState(false);
+  const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(x => { setD(x); useChatStore.setState({ [convId]: x.shop?.store ?? undefined }); }).catch(() => setD(null)), [convId]);
+  const [raji, setRaji] = useState(false); const [menu, setMenu] = useState(false); const menuOn = useOn('shopChatMenu');
   useEffect(() => { if (on) load(); else setD(null); return navigation?.addListener?.('focus', () => { if (on) load(); }); }, [on, load, navigation]);
+  const doors = useOn('leadDoors'); const [door, setDoor] = useState<string | null>(null); const owns = !!d?.mine?.storeCards;      // the store's owner: how this buyer first came to the store (server: shop_doors.py; leadDoors OFF)
+  useEffect(() => { if (doors && owns) call<{ door: unknown }>('GET', `/conv/${convId}/door`).then(x => { const w = doorOf(x.door); setDoor(w ? doorWord(w) : null); }).catch(() => setDoor(null)); else setDoor(null); }, [doors, owns, convId]);
   if (!on || !d || (!d.shop && !d.mine)) return null;
   const put = async (path: string, body: object) => { setErr(''); try { await call('PUT', path, body); } catch (e) { setErr(failed(e)); } load(); };
   const { mine, shop } = d; const found = mine ? repliesFor(draft, mine.replies) : []; const tags = mine?.labels.filter(l => mine.picked.includes(l.id)) ?? [];
   if (found.length) return <CCard style={{ marginBottom: S.sm, paddingVertical: S.xs }}>{found.map(r => <CRow key={r.short} title={`/${r.short}`} sub={r.text} onPress={() => setDraft(r.text)} />)}</CCard>;
   if (draft) return null;      // while typing, the box keeps its room
+  const order = shop?.store?.chips.find(c => c.id === 'order');
   return <View style={{ marginBottom: S.sm }}>
+    {shop?.store?.cart ? <CartBar convId={convId} /> : null}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: S.sm }}>
       {shop?.catalogue ? <CChip label={$t('app.chat.BizBar.shop', 'Shop')} onPress={() => navigation.navigate('BizShop', { id: shop.id })} /> : null}
+      {shop?.store?.chips.map(c => <CChip key={c.id} active={c.id === 'order'} label={$t(`app.chat.BizBar.store_${c.id}`, c.label)} onPress={() => { const st = shop.store!; if (c.id === 'shop') navigation.navigate('ShopStorePage', { id: st.id, door: 'chat' }); else if (c.id === 'order' && c.orderId) navigation.navigate('ShopOrder', { id: c.orderId }); else (st.raji ? setRaji(true) : navigation.navigate('ShopHelp')); }} />)}
       {shop?.booking ? <CChip label={$t('app.chat.BizBook.title', 'Book a time')} onPress={() => navigation.navigate('BizBook', { id: shop.id, text: shop.bookingText })} /> : null}
       {shop?.broadcasts ? <CChip active={shop.optedIn} label={shop.optedIn ? $t('app.chat.BizBar.news_on', 'Their news: on') : $t('app.chat.BizBar.news_off', 'Get their news')} onPress={() => put(`/businesses/${shop.id}/broadcasts`, { on: !shop.optedIn })} /> : null}
       {plans && shop?.broadcasts && shop.optedIn ? <CChip label={$t('app.chat.BizBar.quiet', 'Quiet for a month')} onPress={() => navigation.navigate('BusinessMessages')} /> : null}
@@ -153,10 +163,16 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
       {mine?.pay && payNow ? <CChip label={$t('app.chat.BizBar.ask_pay', 'Ask for payment')} active={ask} onPress={() => setAsk(v => !v)} /> : null}
       {mine && quotes ? <CChip label={$t('app.chat.BizBar.quote', 'Send a quotation')} active={quote} onPress={() => setQuote(v => !v)} /> : null}
       {mine && items ? <CChip label={$t('app.chat.ChatParts.send_item', 'Send an item')} active={item} onPress={() => setItem(v => !v)} /> : null}
+      {mine?.storeCards ? <CChip label={$t('app.chat.BizBar.send_products', 'Send products')} active={cards} onPress={() => setCards(v => !v)} /> : null}
+      {mine?.storeCards && menuOn ? <CChip label={$t('app.chat.BizBar.store_menu', 'Menu on hello')} active={menu} onPress={() => setMenu(true)} /> : null}
+      {door ? <CChip label={`${$t('app.chat.BizBar.came_from', 'Came from:')} ${door}`} /> : null}
     </ScrollView>
     {quote && mine && quotes ? <BizQuote cid={convId} onClose={() => setQuote(false)} /> : null}
     {item && mine && items ? <SendItem cid={convId} onClose={() => setItem(false)} show={m => setErr(m)} /> : null}
+    {cards && mine?.storeCards ? <ShareProducts cid={convId} onClose={() => setCards(false)} show={m => setErr(m)} /> : null}
     {ask && mine?.pay && payNow ? <BizAskPay cid={convId} onClose={() => setAsk(false)} /> : null}
     {pick && mine ? <CCard style={{ marginTop: S.sm }}>{mine.labels.map(l => <CToggleRow key={l.id} label={l.name} value={mine.picked.includes(l.id)} onChange={v => put(`/conv/${convId}/biz-labels`, { labels: v ? [...mine.picked, l.id] : mine.picked.filter(x => x !== l.id) })} />)}</CCard> : null}
+    {shop?.store?.raji ? <RajiSheet open={raji} onClose={() => setRaji(false)} store={shop.store} partId={order?.partId ?? null} show={m => setErr(m)} toStore={setDraft} /> : null}
+    {mine?.storeCards && menuOn ? <StoreMenuSheet sid={mine.storeCards} open={menu} onClose={() => setMenu(false)} show={m => setErr(m)} /> : null}
     {err ? <Text style={ct.small}>{err}</Text> : null}</View>;
 }

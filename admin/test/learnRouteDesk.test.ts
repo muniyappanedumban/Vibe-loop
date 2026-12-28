@@ -3,8 +3,8 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 
 const src = readFileSync(new URL('../src/pages/LearnRouteDesk.tsx', import.meta.url), 'utf8');
 
-test('the starter categories ask for a reason and send it', () => {
-  assert.match(src, /why\('add the 20 starter categories'\)/);
+test('the starter categories send a written note, nothing is typed', () => {
+  assert.match(src, /noted\('add the 20 starter categories'\)/);
   assert.match(src, /'\/admin\/learn-route\/categories\/starter', \{ method: 'POST', body: \{ reason \} \}/);
 });
 

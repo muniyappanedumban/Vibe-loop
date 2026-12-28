@@ -7,6 +7,7 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { Header, LoadState, Row, Screen } from '../components/UI';
+import { OffNote } from '../components/OffNote';
 import { S, T } from '../theme/tokens';
 import { ago } from '../lib/util';
 import { vibeArchiveOn } from '../lib/vibeModules';
@@ -20,7 +21,7 @@ export function VibeArchive({ navigation }: any) {
   useEffect(() => { if (on) load(); }, [on]);
   return <Screen onRefresh={on && online() ? async () => load() : undefined}>
     <Header title={$t("app.screens.VibeArchive.title", "Archive")} sub={$t("app.screens.VibeArchive.sub", "Everything you keep, together")} />
-    {!on ? <Text style={T.small}>{$t("app.screens.VibeArchive.off", "Archive isn't available right now.")}</Text> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
+    {!on ? <OffNote text={$t("app.screens.VibeArchive.off", "Archive isn't available right now.")} of={['vibeArchive']} /> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
     {on && d ? <Mo motionKey="glow.interest_chips" trigger={d.collections.length}>
       <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.VibeArchive.collections", "Collections")}</Text>
       {d.collections.map(c => <Row key={c.id} icon="library" title={c.name} sub={String(c.count)} onPress={stackOn ? () => navigation.navigate('Saved') : undefined} />)}

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { asSeen, HOME_PARTS, inOrder, linkProblem, linksReady, moved, siteProblem, type OwnQuestion } from '../src/siteParts.ts';
+import { asSeen, HOME_PARTS, inOrder, NEW_LOOK_ORDER, linkProblem, linksReady, moved, siteProblem, type OwnQuestion } from '../src/siteParts.ts';
 import { siteBuilt } from '../scripts/site-built.mjs';
 
 const read = (p: string) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8'); const KEYS = HOME_PARTS.map(p => p[0]);
@@ -44,4 +44,20 @@ test('the Websites page saves with one press: no "Why?" for an ordinary setting 
 test('an extra link nobody filled in is not saved; a half one is said before saving', () => {
   const ok = { text: 'Help', link: '/help' }, none = { text: ' ', link: '' }; assert.deepEqual(linksReady([ok, none]), [ok]); assert.equal(linkProblem([ok, none]), null);
   assert.match(linkProblem([{ text: 'Help', link: '' }])!, /needs both/); assert.match(linkProblem([{ text: 'Bad', link: 'http://x.in' }])!, /starts with \//);
+});
+
+test('the order of the new look holds every part once and comes only from its button', () => {
+  assert.deepEqual([...NEW_LOOK_ORDER].sort(), [...KEYS].sort()); assert.deepEqual(inOrder(NEW_LOOK_ORDER), NEW_LOOK_ORDER); assert.deepEqual(inOrder(undefined), KEYS);
+  assert.match(read('admin/src/pages/SiteParts.tsx'), /onClick=\{\(\) => up\(\{ homeOrder: \[\.\.\.NEW_LOOK_ORDER\] \}\)\}/);
+});
+
+test('drafts in other languages stay in the admin: known texts only, short enough, and nothing of the website or the server reads them', () => {
+  const d = JSON.parse(read('admin/src/siteDrafts.json')) as Record<string, Record<string, string>>, texts = Object.keys(JSON.parse(read('admin/src/siteBuilt.json')).texts); assert.deepEqual(Object.keys(d), ['hi', 'ta', 'te']);
+  const look = read('admin/src/pages/SiteLook.tsx'); const nav = [...look.matchAll(/\['(nav\.\w+)', '/g)].map(m => m[1]);      // 27 Dec: the menu and footer words (NAV_WORDS) have drafts too, 80 characters like the Ads Manager's
+  assert.equal(nav.length, 48);
+  for (const [c, words] of Object.entries(d)) for (const [k, v] of Object.entries(words)) { assert.ok(texts.includes(k) || k.startsWith('web.') || nav.includes(k), `${c}:${k}`); assert.ok(v.trim() && v.length <= (k.startsWith('web.') || k.startsWith('nav.') ? 80 : 600) && !/[<>|]/.test(v), `${c}:${k}`); }
+  assert.deepEqual(texts.filter(k => !d.ta[k]), ['home.langLead', 'home.langTitle']);      // they say that the app is in English
+  assert.deepEqual(nav.filter(k => !d.ta[k] || !d.hi[k] || !d.te[k]), []);      // every menu word has its three drafts
+  assert.match(look, /Drafts, not read yet/); assert.equal(look.split("'../siteDrafts.json'").length, 2);
+  for (const f of ['landing/src/lib/siteLook.ts', 'landing/server/index.mjs', 'backend/app/site_look.py']) assert.ok(!read(f).includes('siteDrafts'), f);
 });

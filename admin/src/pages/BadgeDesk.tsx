@@ -34,7 +34,7 @@ export function BadgeDesk() {
             {first(reqs.data ?? [], r => r.status === 'pending' && `${r.user}:${r.type}`).map(r => { const id = `${r.type}:${r.user}`; return <tr key={id}>
               <td>{r.handle ?? r.user}{r.status === 'pending' ? <WorkLine q="badges" id={`${r.user}:${r.type}`} at={r.at} label={`the ${r.type} badge of ${r.handle ?? r.user}`} /> : null}</td><td>{codeWord(r.type)}</td><td style={{ maxWidth: 260 }}>{r.note}</td><td>{r.orderId ? 'yes' : '—'}</td>
               <td>{r.status === 'pending' ? <div className="row">
-                <input placeholder="Reason (shown to the user)" value={reason[id] ?? ''} onChange={e => setReason(x => ({ ...x, [id]: e.target.value }))} />
+                <input aria-label="Reason (shown to the user)" placeholder="Reason (shown to the user)" value={reason[id] ?? ''} onChange={e => setReason(x => ({ ...x, [id]: e.target.value }))} />
                 {(['approve', 'reject', 'unable'] as const).map(d => <button key={d} className={`btn sm ${d === 'approve' ? 'prism' : 'ghost'}`} disabled={(reason[id] ?? '').trim().length < 3}
                   onClick={() => act(`/admin/badges/requests/${r.type}/${r.user}`, { decision: d, reason: reason[id] }, `${d} recorded`)}>{d === 'unable' ? 'Unable to review (refund)' : d}</button>)}
               </div> : r.status}</td></tr>; })}

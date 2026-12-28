@@ -70,7 +70,7 @@ export function TripBar({ part }: { part: number }) {
   const way = useArtId('trip'); const still = useReduceMotion(); const x = useRef(new Animated.Value(part)).current;
   useEffect(() => { if (still) x.setValue(part); else Animated.timing(x, { toValue: part, duration: DUR.emphasis, useNativeDriver: false }).start(); }, [part, still]);
   const w = x.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
-  return <View style={{ height: 10, borderRadius: 5, backgroundColor: C.track, marginVertical: S.lg }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(part * 100) }}>
+  return <View style={{ height: 10, borderRadius: 5, backgroundColor: C.track, marginVertical: S.lg }} accessibilityLabel={$t('app.lift.look.trip_progress', 'How far the ride has come')} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(part * 100) }}>
     <Animated.View style={{ width: w, height: 10, borderRadius: 5, overflow: 'hidden' }}><Svg width="100%" height={10}><Defs><LinearGradient id={way} x1="0" x2="1"><Stop offset="0" stopColor={SKY.coral} /><Stop offset="1" stopColor={SKY.violet} /></LinearGradient></Defs><Rect width="100%" height={10} fill={`url(#${way})`} /></Svg></Animated.View></View>;
 }
 

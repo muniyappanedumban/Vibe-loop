@@ -31,6 +31,7 @@ export function CampusCollegesPage() {
   return <><Card title="Campus colleges"> <SwitchHere k={'campusBuzz'} />
     <Gate rs={[r]}>{() => <>
       <table><thead><tr><th>College</th><th>City</th><th>State</th><th>E-mail domains</th><th>Town</th><th /></tr></thead><tbody>
+        {!items.length ? <tr><td colSpan={99} className="muted">No colleges yet. Add one with the button below.</td></tr> : null}
         {items.map((c, i) => <tr key={c.id ?? `new${i}`}>
           <td><input aria-label="College name" value={c.name} maxLength={80} onChange={e => set(i, 'name', e.target.value)} /></td>
           <td><input aria-label="City" value={c.city} maxLength={60} onChange={e => set(i, 'city', e.target.value)} /></td>

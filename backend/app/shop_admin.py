@@ -132,6 +132,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopWallet": ("Wallets", "Stores and delivery people keep money for LoopVib's plans and fees only.", "Money"),
     "shopCodeWhy": ("Why a shop code fails", "A real code that takes nothing off says why: too small an order, another place or store, ended. A guessed code hears only no.", "Money"),
     "shopTwoOffers": ("Two offers on one order", "One of the store and one of LoopVib count together when staff marked both. The bill names each and who gives it.", "Money"),
+    "shopOfferMore": ("Offers in steps, free pieces", "A store's offer can give more from a higher order value, or a piece free: buy 2, get 1.", "Money"),
     "shopPlanLimits": ("Limits of a plan", "How many orders, bookings and people in the store a plan carries. Empty in the plan: no limit.", "Money"),
     "shopCash": ("Cash on delivery", "The buyer pays at the door.", "Money"),
     "shopUpi": ("UPI", "Needs a payment company.", "Money"),

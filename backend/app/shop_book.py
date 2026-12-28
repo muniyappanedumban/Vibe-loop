@@ -59,7 +59,7 @@ def offered(sid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 
 @router.put("/shop/stores/{sid}/booking")
-def put_offer(sid: str, b: BookingIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def put_offer(sid: str, b: BookingIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     from . import shop_book_more as X
     from .routes_meetings import check_words
     s = B.store_of(db, u, sid[:40], "manager", lock=True)
@@ -240,7 +240,7 @@ class MoveIn(BaseModel): why: str = Field(default="", max_length=300); code: str
 SAID = {"yes": "{s} said yes to your booking", "no": "{s} can't take your booking", "cancelled": "{s} called off your booking", "came": "Thank you for visiting {s}", "missed": "{s} noted that you didn't come"}
 
 @router.post("/shop/bookings/{bid}/{step}")
-def move(bid: str, step: Literal["yes", "no", "came", "missed", "cancel", "change"], b: MoveIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def move(bid: str, step: Literal["yes", "no", "came", "missed", "cancel", "change"], b: MoveIn | None = None, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     from . import shop_book_more as X, shop_tables as TB
     from .routes_meetings import check_words
     from .shop_wait import serve

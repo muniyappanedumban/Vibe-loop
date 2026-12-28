@@ -3,7 +3,7 @@ import { OffNote } from '../components/OffNote';
 // Paid from your LoopVib Business ad wallet; adults only; capped by the admin settings. My Boosts shows paid reach and
 // organic reach separately so nobody confuses the two.
 import { statusText } from '../ads/adExtras';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -28,6 +28,8 @@ const MULTS = [1.1, 1.25, 1.5, 2, 2.5, 3];
 
 export function BoostCreate({ navigation, route }: any) {
   const targetKind: 'post' | 'blink' = route?.params?.targetKind ?? 'post'; const targetId: string = route?.params?.targetId; const preview: string = route?.params?.title ?? '';
+  // Several posts at once (boostMany, OFF): the sheet gets targetIds, the budget is split evenly and one receipt comes back.
+  const manyOn = useSwitch('boostMany'); const ids: string[] = Array.from(new Set<string>(route?.params?.targetIds ?? [])); const many = manyOn && ids.length >= 2;
   const { toast, show } = useToast(); const [budget, setBudget] = useState('200'); const [days, setDays] = useState(3); const [mult, setMult] = useState(1.25);
   const [q, setQ] = useState<any>(null); const [err, setErr] = useState<{ status?: number; msg: string } | null>(null); const [busy, setBusy] = useState(false);
   const paise = Math.round(Number(budget || 0) * 100); const ask = useNewest();      // the price of the amount typed last, never of the one before it
@@ -39,13 +41,16 @@ export function BoostCreate({ navigation, route }: any) {
   }, [paise]);
   const buy = async () => {
     setBusy(true); setErr(null);
-    try { const b = await call<any>('POST', '/boosts', { targetKind, targetId, budget: paise, days, multiplier: mult }); show('Boosted — it’s marked “Boosted” everywhere'); setTimeout(() => navigation.replace('BoostDetail', { id: b.id }), 700); }
+    try {
+      if (many) { await call<any>('POST', '/boosts/many', { targetKind, targetIds: ids, budget: paise, days, multiplier: mult }); show($t("app.screens.Boost.boosted_together", "Boosted — every post is marked “Boosted”")); setTimeout(() => navigation.replace('Boosts'), 700); return; }
+      const b = await call<any>('POST', '/boosts', { targetKind, targetId, budget: paise, days, multiplier: mult }); show('Boosted — it’s marked “Boosted” everywhere'); setTimeout(() => navigation.replace('BoostDetail', { id: b.id }), 700); }
     catch (e: any) { setErr({ status: e.status, msg: e.message }); } finally { setBusy(false); }
   };
   const mults = MULTS.filter(m => !q || m <= q.maxMultiplier);
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.Boost.boost_this", "Boost this")} sub={targetKind === 'blink' ? 'Your story' : 'Your post'} />
+      <Header title={many ? $t("app.screens.Boost.boost_these", "Boost these") : $t("app.screens.Boost.boost_this", "Boost this")} sub={many ? count(ids.length, $t("app.screens.Boost.post_one", "post"), $t("app.screens.Boost.post_other", "posts")) : targetKind === 'blink' ? 'Your story' : 'Your post'} />
+      {many ? <Card><Text style={T.small}>{$t("app.screens.Boost.split_evenly", "The budget is split evenly, one receipt. Each post needs the minimum.")} {q ? `${inr(Math.floor(paise / ids.length))} each.` : ''}</Text></Card> : null}
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       {preview ? <Card><Text style={T.small}>“{preview.slice(0, 140)}”</Text></Card> : null}
       {q && !q.enabled ? <OffNote text={$t("app.screens.Boost.spark_boost_is_switched_off_right_now", "Spark Boost is switched off right now.")} />
@@ -63,7 +68,7 @@ export function BoostCreate({ navigation, route }: any) {
           {err.status === 404 || /business account/i.test(err.msg) ? <Btn small kind="ghost" title={$t("app.screens.Boost.open_ads_manager", "Open Ads Manager")} icon="shop" style={{ marginTop: 8 }} onPress={() => navigation.navigate('Business')} /> : null}
           {err.status === 409 ? <Btn small kind="ghost" title={$t("app.screens.Boost.see_my_boosts", "See my boosts")} icon="chart" style={{ marginTop: 8 }} onPress={() => navigation.navigate('Boosts')} /> : null}
         </Card> : null}
-        <Btn title={busy ? 'Boosting…' : `Boost for ${inr(paise)}`} icon="bolt" disabled={busy || !q || paise < (q?.minBudget ?? 0)} style={{ marginTop: S.lg }} onPress={buy} />
+        <Btn title={busy ? 'Boosting…' : `Boost for ${inr(paise)}`} icon="bolt" disabled={busy || !q || (many ? Math.floor(paise / ids.length) : paise) < (q?.minBudget ?? 0)} style={{ marginTop: S.lg }} onPress={buy} />
       </>)}
     </Screen>{toast}</View>
   );

@@ -23,8 +23,8 @@ export function StatusNoticesPage() {
     <Card title="Notices" extra={<span className="muted small">Shown to everyone, signed in or not. Don't include internal details.</span>}>
       <Gate rs={[r]}>{() => <>
         {list.map((n, i) => <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-          <input placeholder="Title" value={n.title} maxLength={120} onChange={e => set(i, 'title', e.target.value)} />
-          <input placeholder="Details (optional)" value={n.body} maxLength={600} onChange={e => set(i, 'body', e.target.value)} style={{ minWidth: 280 }} />
+          <input aria-label="Title" placeholder="Title" value={n.title} maxLength={120} onChange={e => set(i, 'title', e.target.value)} />
+          <input aria-label="Details (optional)" placeholder="Details (optional)" value={n.body} maxLength={600} onChange={e => set(i, 'body', e.target.value)} style={{ minWidth: 280 }} />
           <select value={n.level} onChange={e => set(i, 'level', e.target.value)} aria-label="Level"><option value="info">Info</option><option value="degraded">Degraded</option><option value="outage">Outage</option></select>
           <select value={n.part ?? ''} onChange={e => set(i, 'part', e.target.value || null)} aria-label="Part">{PARTS.map(p => <option key={p} value={p}>{p ? codeWord(p) : 'Whole service'}</option>)}</select>
           <label className="small muted">Starts <input type="datetime-local" aria-label="Planned work starts (India time)" title="Planned work: the app shows a note before it starts (switch maintenanceHeadsUp)" onChange={e => set(i, 'startsAt', istToMs(e.target.value))} /></label>

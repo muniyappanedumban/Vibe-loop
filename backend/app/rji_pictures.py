@@ -39,7 +39,7 @@ for _k, _n in (("rajiPictures", ["rji", "rjiStudio"]), ("rajiPictureClips", ["rj
 PLANS = ("free", "plus", "pro", "business", "enterprise"); NAME = "rji-picture.jpg"
 DEFAULTS = {"server": "", "perDay": 3, "perMonth": {"free": 5, "plus": 30, "pro": 100, "business": 300, "enterprise": 1000}, "perDayAll": 200, "waiting": 50, "people": False, "timeoutSec": 180, "refuse": [], "test": None}
 SIZES = {"square": (1024, 1024), "wide": (1152, 768), "tall": (768, 1152)}; FRESH = 15 * 60_000; LOOK = 5 * 60_000; BIG = 20 * 1024 * 1024
-WAITS = "Waits for the server"
+WAITS = "Waits for the server"; KINDS = ("picture", "series")      # rji_series: the cards of a series wait in the same lists
 
 def config(db: Session) -> dict:
     v = (r.value if (r := db.get(M.KV, (NS, KEY))) else None) or {}; return {**DEFAULTS, **v, "perMonth": {**DEFAULTS["perMonth"], **(v.get("perMonth") or {})}}
@@ -169,10 +169,10 @@ def _bytes(out: str) -> bytes:
 
 def _drop(db: Session, j: dict) -> None:
     from .render import path_of
-    if not j.get("out"): return
-    p = path_of(j["out"])
-    if p and os.path.exists(p): os.remove(p)
-    if m := db.get(M.MediaFile, j["out"].split("/")[-1].split(".")[0]): db.delete(m)
+    for out in dict.fromkeys([*(j.get("outs") or []), *([j["out"]] if j.get("out") else [])]):      # a series (rji_series) has one file a card
+        p = path_of(out)
+        if p and os.path.exists(p): os.remove(p)
+        if m := db.get(M.MediaFile, out.split("/")[-1].split(".")[0]): db.delete(m)
 
 SAYS = {"queued": "In the queue", "running": "RAJI is drawing it", "checking": "We are looking at it first", "done": "Ready", "failed": "Not made", "hidden": "Not shown"}
 def _out(j: dict) -> dict: return {"id": j["id"], "words": j["script"], "shape": j["shape"], "at": j["at"], "status": j["status"], "say": SAYS.get(j["status"], ""), "why": j.get("error") if j["status"] in ("failed", "hidden") else None, "url": j.get("out") if j["status"] == "done" else None}
@@ -282,15 +282,15 @@ def admin_test(a: M.User = Depends(perm("config")), db: Session = Depends(get_db
     t = test(db); audit(db, a.handle, "rji.pictures.test", "ok" if t["ok"] else "failed"); db.commit(); return t
 
 def _any(db: Session, pid: str) -> M.KV:
-    r = db.scalar(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), M.KV.value["id"].as_string() == pid, M.KV.value["kind"].as_string() == "picture"))
+    r = db.scalar(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), M.KV.value["id"].as_string() == pid, M.KV.value["kind"].as_string().in_(KINDS)))
     if not r: raise HTTPException(404, "No such picture")
     return r
 
 @router.get("/admin/raji/pictures/list")
 def admin_list(state: Literal["checking", "done", "hidden"] = "checking", a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), M.KV.value["kind"].as_string() == "picture", M.KV.value["status"].as_string() == state).limit(500)).all(); js = sorted((r.value for r in rows), key=lambda j: j["at"], reverse=state != "checking")[:100]
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), M.KV.value["kind"].as_string().in_(KINDS), M.KV.value["status"].as_string() == state).limit(500)).all(); js = sorted((r.value for r in rows), key=lambda j: j["at"], reverse=state != "checking")[:100]
     who = {p.id: p.handle for p in db.scalars(select(M.User).where(M.User.id.in_([j["owner"] for j in js])))}
-    return {"items": [{"id": j["id"], "words": j["script"], "at": j["at"], "state": j["status"], "by": who.get(j["owner"], ""), "why": j.get("error")} for j in js]}
+    return {"items": [{"id": j["id"], "words": j["script"], "at": j["at"], "state": j["status"], "by": who.get(j["owner"], ""), "why": j.get("error"), "kind": j.get("kind", "picture"), "cards": len(j.get("outs") or [])} for j in js]}
 
 @router.get("/admin/raji/pictures/{pid}/image")
 def admin_image(pid: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
@@ -307,8 +307,9 @@ def admin_say(pid: str, b: SayIn, a: M.User = Depends(perm("moderation.write")),
     if b.do != "show" and len(b.why.strip()) < 3: raise HTTPException(422, "Say why, in a few words")
     audit(db, a.handle, f"rji.pictures.{b.do}", f"{pid} {b.why.strip()}"[:300])
     if b.do == "delete": _drop(db, j); db.delete(r); db.commit(); return {"ok": True}
-    m = db.get(M.MediaFile, j["out"].split("/")[-1].split(".")[0]); j.update(status="done" if b.do == "show" else "hidden", error=None if b.do == "show" else "Our team decided not to show this picture.", by=a.id)
-    if m: m.scan_status = "clean" if b.do == "show" else "pending"      # hidden: it also stops opening wherever it was used
+    j.update(status="done" if b.do == "show" else "hidden", error=None if b.do == "show" else "Our team decided not to show this picture.", by=a.id)
+    for out in dict.fromkeys([*(j.get("outs") or []), j["out"]]):      # every card of a series, or the one picture
+        if m := db.get(M.MediaFile, out.split("/")[-1].split(".")[0]): m.scan_status = "clean" if b.do == "show" else "pending"      # hidden: it also stops opening wherever it was used
     r.value = j
     if j["status"] != was: chat_notice(db, j["owner"], "rji", "Your RAJI picture is ready" if b.do == "show" else "Your RAJI picture is not shown", "Open RAJI pictures to see it." if b.do == "show" else j["error"], "RajiPictures", {"id": pid})
     db.commit(); return {"ok": True, "state": j["status"]}

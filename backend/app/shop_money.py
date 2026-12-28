@@ -178,15 +178,19 @@ def next_step(rules: list[dict], kind: str, where: dict, at: int, base: int, met
     return next(({"more": m - base, "fee": f} for m in marks if (f := fee(r, m, metres, grams)) < now), None)
 
 # ---- offers ----
-def offer_off(o: dict, goods: int, where: dict, at: int) -> int:
-    """What an offer takes off the goods. left: uses that remain (None: no limit). Free delivery is worked out in quote()."""
+def free_pieces(o: dict, items) -> list[int]:
+    """buy {n, get, products?} (switch shopOfferMore): for each line, the price of the free pieces. Of the same product and size; without a list, of every product."""
+    b = o["buy"]; only = b.get("products"); return [i["qty"] // (b["n"] + b["get"]) * b["get"] * i["price"] if not only or i.get("pid") in only else 0 for i in items or ()]
+
+def offer_off(o: dict, goods: int, where: dict, at: int, items=None) -> int:
+    """What an offer takes off the goods. left: uses that remain (None: no limit). Free delivery is worked out in quote(). items: the lines, for "buy 2, get 1 free"; without them such an offer gives nothing."""
     if o.get("on") is not True or not _live(o, at) or not fits(o.get("scope"), where) or not now_is(o, where, at) or goods < (o.get("leastOrder") or 0) or (o.get("left") is not None and o["left"] <= 0): return 0
-    n = (o.get("amount") or 0) + half_up(goods * (o.get("bps") or 0), 10_000)
+    n = (o.get("amount") or 0) + half_up(goods * (o.get("bps") or 0), 10_000) + max((off for least, off in o.get("tiers") or () if goods >= least), default=0) + (sum(free_pieces(o, items)) if o.get("buy") else 0)
     return min(n, goods, o["most"] if o.get("most") is not None else n)
 
 def check_offer(r: dict, own: bool) -> dict:
     """What an offer gives, or 422. own: a store's own offer, so it is about its own products only."""
-    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope", "perPerson", "budget", "groups", "firstOnly", "for", "arrive", "arriveM", "hours", "days", "storeBps", "tag"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
+    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope", "perPerson", "budget", "groups", "firstOnly", "for", "arrive", "arriveM", "hours", "days", "storeBps", "tag", "tiers", "buy"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
     for k, most in (("amount", MOST), ("bps", 10_000), ("most", MOST), ("leastOrder", MOST)):
         if r.get(k) is not None: whole(r[k], k, 1, most)
     if r.get("perPerson") is not None: whole(r["perPerson"], "Uses for one person", 1, 1000)
@@ -199,7 +203,16 @@ def check_offer(r: dict, own: bool) -> dict:
     if r.get("groups") is not None:
         from . import people_groups as G
         if not isinstance(r["groups"], list) or not 0 < len(r["groups"]) <= 20 or not all(isinstance(k, str) and G.narrow(k) for k in r["groups"]): raise HTTPException(422, "Choose the groups from the list, like plan:plus or list:friends")
-    if not (r.get("amount") or r.get("bps") or r.get("freeDelivery") is True): raise HTTPException(422, "Say what the offer gives")
+    if (t := r.get("tiers")) is not None:
+        if not (isinstance(t, list) and 2 <= len(t) <= 6 and all(isinstance(x, (list, tuple)) and len(x) == 2 for x in t)): raise HTTPException(422, "Give 2 to 6 steps, each with an order value and what is taken off")
+        for least, off in t: whole(least, "From this order value", 1, MOST); whole(off, "Taken off", 1, least)
+        if any(b[0] <= a[0] or b[1] <= a[1] for a, b in zip(t, t[1:])): raise HTTPException(422, "Each step starts higher and gives more than the one before")
+    if (b := r.get("buy")) is not None:
+        if not own or not isinstance(b, dict) or set(b) - {"n", "get", "products"}: raise HTTPException(422, "Only a store's own offer can give pieces free")
+        whole(b.get("n"), "Pieces to buy", 1, 20); whole(b.get("get"), "Pieces free", 1, 20)
+        if b.get("products") is not None and not (isinstance(b["products"], list) and 0 < len(b["products"]) <= 50 and all(isinstance(x, str) and 0 < len(x) <= 40 for x in b["products"])): raise HTTPException(422, "Choose 1 to 50 products")
+    if (t or b) and ((r.get("for") or "shop") != "shop" or r.get("storeBps") is not None or sum(1 for k in ("amount", "bps", "tiers", "buy") if r.get(k)) > 1): raise HTTPException(422, "Steps, or pieces free, stand alone and are for products")
+    if not (r.get("amount") or r.get("bps") or t or b or r.get("freeDelivery") is True): raise HTTPException(422, "Say what the offer gives")
     check_when(r)
     if r.get("tag") is not None and not (isinstance(r["tag"], str) and 2 <= len(r["tag"]) <= 40): raise HTTPException(422, "The partner or campaign has 2 to 40 letters")
     sc = r.get("scope") or {}; may = {"pin", "city", "state", "category", "service", "zone"} | (set() if own else {"store", "person", "brand", "plan"})
@@ -210,13 +223,13 @@ def check_offer(r: dict, own: bool) -> dict:
         if own or (r.get("for") or "shop") != "shop" or r.get("freeDelivery") is True or not (isinstance(st, list) and 0 < len(st) <= 200): raise HTTPException(422, "A shared offer is LoopVib's, takes money off products, and names the stores that are asked")
     return {k: v for k, v in {**r, "freeDelivery": r.get("freeDelivery") is True, "firstOnly": True if r.get("firstOnly") is True else None, "scope": sc}.items() if v is not None}
 
-def _offer(offers: list[dict], goods: int, delivery: int, where: dict, at: int, code: str | None) -> tuple[dict | None, int, int]:
+def _offer(offers: list[dict], goods: int, delivery: int, where: dict, at: int, code: str | None, items=None) -> tuple[dict | None, int, int]:
     """One offer for each store's part: the one that saves most. An offer with a code counts only when the buyer typed it."""
     best: tuple = (None, 0, 0)
     for o in offers:
         if o.get("code") and o["code"] != code: continue
         usable = o.get("on") is True and _live(o, at) and fits(o.get("scope"), where) and now_is(o, where, at) and goods >= (o.get("leastOrder") or 0) and (o.get("left") is None or o["left"] > 0)
-        free = delivery if usable and o.get("freeDelivery") else 0; n = offer_off(o, goods, where, at)
+        free = delivery if usable and o.get("freeDelivery") else 0; n = offer_off(o, goods, where, at, items)
         if o.get("room") is not None and n + free > o["room"]: continue      # more than its budget still has: never a part of it without saying so
         if n + free > best[1] + best[2]: best = (o, n, free)
     return best
@@ -297,13 +310,13 @@ def _quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: l
             if w["service"] == "quick" and (c := line(rules, "quick_cost", w, at, **on)):
                 if c.get("notSet"): missing.add("quick_cost")
                 elif (n := c["gross"] - carried) > 0: ours_pays = [{**c, "gross": n, "tax": half_up(c["tax"] * n, c["gross"])}, *ours_pays]
-        o, off, free = _offer(list(offers), goods, carried, w, at, code)
+        o, off, free = _offer(list(offers), goods, carried, w, at, code, p["items"])
         two = _pair(list(offers), goods, w, at, code)
         if two and two[1] + two[3] > off + free: o, off, free = two[0], two[1] + two[3], 0
         else: two = None
         gave = {"off": off, "offer": _kept(o) if o else None}
         if two: gave = {"off": off, "offer": {**_kept(two[0]), "off": two[1], "name": two[0].get("name") or "Offer"}, "offer2": {**_kept(two[2]), "off": two[3], "name": two[2].get("name") or "Offer"}}
-        for i, cut, src in zip(items, share(off, [i["gross"] for i in items]), p["items"]):
+        for i, cut, src in zip(items, share(off, free_pieces(o, p["items"]) if o and not two and o.get("buy") and off else [i["gross"] for i in items]), p["items"]):      # free pieces come off their own line
             i["off"] = cut; i["pay"] = i["gross"] - cut
             if gst and food is None and src.get("step"): i["bps"] = piece_bps(src["step"], i["pay"], i["qty"])
             i["tax"] = tax_in(i["pay"], i["bps"])

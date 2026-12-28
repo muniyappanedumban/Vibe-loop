@@ -126,6 +126,8 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
         from .routes_learn_route_more import ref_now; return ref_now(db, r, me)      # R186: a place taken off, or not for this reader
     if isinstance(r, dict) and r.get("type") == "thing":
         from .chat_things import ref_now as thing; return thing(db, r, m.sender, me)      # made anew for each reader: how it stands now, or nothing
+    if isinstance(r, dict) and r.get("type") == "shop":
+        from .shop_hush import ref_now as shop; return shop(db, r, m, me)      # shopInHush: products and an order in a store's chat, as they stand now
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -883,6 +885,7 @@ def after_send(db: Session, c: M.Conv, m: M.ChatMsg, u: M.User):
     if not c.group:
         from . import biz_tools; biz_tools.after_message(db, c, m, u)      # R163: away or greeting message of a business (switches OFF)
         from . import rji_auto, rji_shield; rji_auto.after_message(db, c, m, u); rji_shield.after_message(db, c, m, u)   # R192: the receiver's RAJI rule and RAJI Shield scam check (switches OFF)
+        from . import shop_chat_order; shop_chat_order.after_message(db, c, m, u)      # 27 Dec: a store's greeting and products on hello (shopChatMenu, OFF)
     return out
 
 ALBUM_EXT = {"jpg", "jpeg", "png", "webp", "heic", "gif", "mp4", "mov", "m4v", "webm"}
@@ -1451,6 +1454,7 @@ class StatusIn(BaseModel):
     bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected", "ghost"] = "friends"
     audienceIds: list[str] = Field(default_factory=list, max_length=256); hideFrom: list[str] = Field(default_factory=list, max_length=256)  # Mood Circle
     hours: int | None = Field(default=None, ge=1, le=72)   # Moments spec: end sooner than the admin maximum (#335)
+    lens: str | None = Field(default=None, max_length=40)   # features.snapFirst (OFF): the look a photo or video Mood is shown with
 @router.post("/status")
 def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Session = Depends(get_db)):
     if b.id and (ex := db.get(M.Status, b.id)):
@@ -1476,6 +1480,11 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
         if mf.public: raise HTTPException(400, "That file is already public — upload it fresh for a Mood")
         vault_media(db, mf, u)  # private: served only via signed links handed to allowed viewers
         media = {"url": b.attachment.url, "kind": mf.kind, "mime": mf.mime, "size": mf.size, "durationSec": mf.duration_sec}
+        if b.lens and b.kind != "voice" and b.lens.split("@")[0] != "none":
+            from .filter_catalog import allowed, is_look, known, usable
+            from .realtime import feature as _on
+            look = b.lens.split("@")[0]      # not known, or taken away by the admin: the Mood goes out as it is, without a look
+            if _on(db, u, "snapFirst") and known(look) and (usable(db, u, look) if is_look(look) else allowed(db, u, look)): media["lens"] = b.lens
     elif b.attachment: raise HTTPException(400, "Only photo, video and voice Moods carry an attachment")
     aud_ids, hide_ids = None, None
     if b.audience == "selected" or b.hideFrom:
@@ -1497,8 +1506,8 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     return status_json(db, s, u)
 
 @router.get("/status")
-def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user), db: Session = Depends(get_db), place: Literal["hush", "glow"] = "hush"):
-    """Last 24 h, newest first, ≤100. Visibility is resolved with two batched lookups (friend rows + blocks), not per status."""
+def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user), db: Session = Depends(get_db), place: Literal["hush", "glow"] = "hush", *, before: int | None = Query(None, ge=1)):
+    """Last 24 h, newest first, ≤100; `before` (a Mood's `at`) gives the older page (27 Dec: more than 100 Moods among friends). Visibility is resolved with two batched lookups (friend rows + blocks), not per status."""
     limit = min(limit, 100)
     fr = {f.user_id: f.close for f in db.scalars(select(M.Friend).where(M.Friend.friend_id == u.id))}  # author → am I close
     blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | \
@@ -1519,6 +1528,7 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
         if s.audience == "selected": return u.id in (s.audience_ids or [])
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id]) or ghost_mood.seen_now(db, s, u)))
     q = select(M.Status).where(M.Status.at > M.now_ms() - mood_ttl(db, u), or_(M.Status.audience == "public", M.Status.user_id.in_(set(fr) | {u.id})))
+    if isinstance(before, int): q = q.where(M.Status.at < before)      # a direct call leaves the Query default in place
     if place == "glow":      # only Moods for everyone, by people who chose to show theirs there
         from .glow_visible import Viewer
         from .moods import chose_glow, in_glow
@@ -1531,7 +1541,8 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     _people = db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     rows = [s for s in rows if ok(s)][:limit]
     rows.sort(key=lambda s: s.user_id != u.id)
-    return [status_json(db, s, u, mood_life_ms(db, s.id, ttl_all, ends)) for s in rows]
+    opened = set(db.scalars(select(M.StatusView.status_id).where(M.StatusView.viewer_id == u.id, M.StatusView.status_id.in_([s.id for s in rows])))) if rows else set()      # which of them I have opened: my own list only, the other person is told nothing here
+    return [{**status_json(db, s, u, mood_life_ms(db, s.id, ttl_all, ends)), "seen": s.id in opened} for s in rows]
 
 @router.get("/status/{sid}/mood")
 def one_status(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

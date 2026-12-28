@@ -93,6 +93,11 @@ def p95(rows: list[dict]) -> int | None:
 def capture(source: str, message: str, stack: str = "", **meta):
     item = {"id": os.urandom(5).hex(), "at": M.now_ms(), "source": source, "message": scrub(message, 300), "stack": scrub(stack, 4000),
             **{k: scrub(str(v), 120) for k, v in meta.items() if v is not None}}
+    from .server_bridge import bridge
+    bridge.send("err", item)      # staff see the faults of every server, whichever one answers them
+    return keep(item)
+
+def keep(item: dict):
     r = _redis()
     if r is not None:
         try: r.pipeline(transaction=False).lpush("vl:err", json.dumps(item)).ltrim("vl:err", 0, RING_MAX - 1).execute(); return item
@@ -230,7 +235,9 @@ def crash_free(days: int = 30, staff: M.User = Depends(perm("ops.read"))):
 @router.post("/client-errors")
 def client_error(b: ClientErr, req: Request):
     from .ratelimit import limiter, client_ip
-    if limiter.hit(f"cerr:ip:{client_ip(req)}", 30, 600): raise HTTPException(429, "Too many error reports")
+    dev = (req.headers.get("x-device-id") or "").strip()[:64]      # many phones share one address on mobile networks: each phone has its own small count, the address a wide one
+    if dev and limiter.hit(f"cerr:d:{dev}", 30, 600): raise HTTPException(429, "Too many error reports")
+    if limiter.hit(f"cerr:ip{'s' if dev else ''}:{client_ip(req)}", 3000 if dev else 30, 600): raise HTTPException(429, "Too many error reports")      # ips: phones with an id, together
     item = capture("web" if b.source == "mobile" and (b.platform or "").startswith("web") else b.source, b.message, b.stack or "", route=b.route, version=b.appVersion, platform=b.platform, fatal=b.fatal)
     if b.fatal and b.sessionId and not limiter.hit(f"ccrash:id:{b.sessionId}", 1, 86400): _bump("crashed")   # one crash per session
     if SENTRY:

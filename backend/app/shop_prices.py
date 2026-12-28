@@ -43,7 +43,7 @@ def price_alert(pid: str, u: M.User = Depends(current_user), db: Session = Depen
 class WatchIn(BaseModel): below: int = Field(ge=1, le=100_000_000)
 
 @router.put("/shop/products/{pid}/alert", dependencies=[Depends(WRITE)])
-def alert(pid: str, b: WatchIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def alert(pid: str, b: WatchIn, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
     p = _product(db, u, pid)
     if b.below >= p.price: raise HTTPException(422, "Choose a price below today's")
     if db.scalar(select(S.ShopPriceWatch.id).where(S.ShopPriceWatch.user_id == u.id).limit(1).offset(99)): raise HTTPException(409, "You have 100 price alerts already")
@@ -53,5 +53,5 @@ def alert(pid: str, b: WatchIn, u: M.User = Depends(current_user), db: Session =
     db.commit(); return {"ok": True, "alert": b.below}
 
 @router.delete("/shop/products/{pid}/alert", dependencies=[Depends(WRITE)])
-def alert_no(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def alert_no(pid: str, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
     db.execute(delete(S.ShopPriceWatch).where(S.ShopPriceWatch.user_id == u.id, S.ShopPriceWatch.product_id == pid)); db.commit(); return {"ok": True}

@@ -34,6 +34,9 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "shopdoor": (["{u}:*"], some("w", "at")), "orderdoor": (["{u}:*"], some("w", "how", "at")),      # where they came from to a store, and what stands on their order
+    "contentPlan": (["{u}"], some("start", "weeks")),      # their 12 weeks of posts
+    "shopChatMenu": (["=owner"], some("on", "greeting", "products")), "shopChatMenuSent": (["*:{u}"], some("at")),      # the menu of their store in its chats; when a store's menu came to them
     "shoppayout": (["hold:driver:{u}", "fix:driver:{u}:*", "sent:driver:{u}:*"], some("on", "ref", "n", "why", "at", "state", "backAt")),      # their delivery money: what was sent, corrected or held
     "join": (["{u}"], some("state", "why", "kind", "place", "amount", "at", "openAt")),      # the joining fee: what was asked and how the account was opened
     "resume": (["{u}"], lambda v: {"stoppedAt": {k: x[0] for k, x in v.items()}}),      # where they stopped in long videos (seconds, by Drop)
@@ -151,7 +154,8 @@ GIVEN = {
     "groupNick": (["=uid"], some("n", "at")), "groupBoostOf": (["=uid"], some("cid")), "groupBot": (["=owner"], some("name", "at")),      # R164: own nickname per group, the group one boosts, own bots (never the token's HMAC)
     "acct_mode": (["{u}"], some("mode", "platform", "context", "notifications", "changedAt")), "ent": (["{u}"], lambda v: {k: some("until")(x) for k, x in v.items() if isinstance(x, dict)}),
     "hoodrules": (["*:{u}"], some("at")), "hoodmay": (["*:{u}"], some("post", "invite")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
-    "intcert": (["=uid"], some("pid", "at")), "special": (["{u}:*"], some("no", "levelName", "kind", "state", "start", "end", "paidUntil", "brands", "goal", "terms", "yesAt", "words", "note")), "specialme": (["{u}"], some("hide")), "learncert": (["{u}:*"], some("course", "status", "at", "no", "givenAt", "note")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
+    "intcert": (["=uid"], some("pid", "at")), "learndone": (["{u}"], some("slugs", "certs")),      # guides they finished and the certificates (learn_done.py)
+    "special": (["{u}:*"], some("no", "levelName", "kind", "state", "start", "end", "paidUntil", "brands", "goal", "terms", "yesAt", "words", "note")), "specialme": (["{u}"], some("hide")), "learncert": (["{u}:*"], some("course", "status", "at", "no", "givenAt", "note")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
     "ownplanme": (["=by"], some("food", "paid")),      # the food they voted for and "I paid" on a chat's event plan
     "townboardc": (["=by"], some("town", "text", "at")),
     "chanthreadc": (["=by"], some("channel", "text", "at")),   # part 14: their comments under channel posts   # L1025: their comments on Hood boards

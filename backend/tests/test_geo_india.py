@@ -36,3 +36,21 @@ def test_rbac(client, riya):
         assert client.get("/admin/geo/summary", headers=hd).status_code == 403
         assert client.post("/admin/geo/import", json={"kind": "districts", "csv": "TN,Salem"}, headers=hd).status_code == 403
         assert client.post("/admin/geo/demo/clear", headers=hd).status_code == 403
+
+
+def test_the_list_can_be_made_twice(client):
+    """Two people open an address form first at the same moment, or a PIN code is there before the states: nobody gets an error."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from app import geo_india as G
+    def empty(*pins):
+        with SessionLocal() as db:
+            for t in (G.GeoPin, G.GeoDistrict, G.GeoState): db.query(t).delete()
+            db.add_all([G.GeoPin(pin=p, state_code="TN", district_id="TN:dharmapuri", office="Mine") for p in pins]); db.commit()
+    empty("636701"); assert len(client.get("/geo/states").json()) == 36
+    with SessionLocal() as db: p = db.get(G.GeoPin, "636701"); assert (p.office, p.demo) == ("Mine", False)      # what was there stays as it was
+    for _ in range(3):
+        empty(); gate = Barrier(4)
+        def one(_):
+            with SessionLocal() as db: gate.wait(20); G.ensure_seed(db); return db.query(G.GeoState).count(), db.query(G.GeoPin).count()
+        with ThreadPoolExecutor(4) as many: assert list(many.map(one, range(4))) == [(36, 6)] * 4

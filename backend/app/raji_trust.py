@@ -29,7 +29,8 @@ from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
 
-PARTS = {"rajiMemoryFrom": ["rji"], "rajiSources": ["rji", "rjiChat"], "rajiScreen": ["rji", "rjiChat"]}
+PARTS = {"rajiMemoryFrom": ["rji"], "rajiSources": ["rji", "rjiChat"], "rajiScreen": ["rji", "rjiChat"],
+         "rajiScreenShot": ["rji", "rjiChat", "rajiScreen"]}      # 28 Dec (owner GO): on a phone, the screenshot the person just took is offered as the picture; nothing is read until they press Ask
 for _k, _needs in PARTS.items(): BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop10", "normal", _needs); USER_OFF.add(_k)
 router = APIRouter(tags=["raji"]); STAFF = perm("config"); log = logging.getLogger("vibeloop.raji_trust")
 NS, DAY = "rji", 86_400_000

@@ -14,6 +14,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .security import current_user
+from .ratelimit import write_limit
 from .perms import perm
 from . import models as M, models_shop as S, shop_base as B, shop_orders as OR
 
@@ -86,7 +87,7 @@ def opt_state(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     r = rules(db); return {"loyalty": opted(B.store_of(db, u, sid, "manager")), "per100": r["per100"], "days": r["days"]}
 
 @router.put("/shop/stores/{sid}/loyalty")
-def opt_in(sid: str, b: OptIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def opt_in(sid: str, b: OptIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(404, "Not available")
     s = B.store_of(db, u, sid, "manager", lock=True); s.settings = {**(s.settings or {}), "loyalty": b.on}; db.commit(); return {"loyalty": opted(s)}
 
@@ -95,7 +96,7 @@ class SpendIn(BaseModel): storeId: str = Field(max_length=40); points: int = Fie
 
 
 @router.post("/shop/points/spend")
-def spend(b: SpendIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def spend(b: SpendIn, u: M.User = Depends(write_limit("shop")), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(404, "Not available")
     s = db.get(S.ShopStore, b.storeId)
     if not opted(s) or s.state != "open": raise HTTPException(404, "This store doesn't take points")

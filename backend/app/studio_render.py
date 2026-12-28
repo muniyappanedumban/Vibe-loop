@@ -469,6 +469,10 @@ def run(job: dict) -> dict:
         people = {i.id: U.pictures(db, job["owner"], la["who"], la.get("wear") or "") for i in items(p, "overlay") if isinstance(la := (i.model_extra or {}).get("layer"), dict) and la.get("kind") == "person"}
         said, by_ai = U.labels(db, job["owner"], p)
         kinds = {m.id: m.kind for m in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_({x[7:].split(".")[0] for x in files(p)})))}
+        from . import studio_finish as SFN
+        card = SFN.card_for(job["params"], owner)      # studioEndCard: the closing card is one more photo clip, drawn below once the size is known
+        if card: p.clips.append(SFN.card_clip())
+        voice = SFN.voice_ok(db, owner) if job["params"].get("lang") else (False, 0.0)      # studioAllLangs: may the copy be read aloud for this person
     voiced = heard_by(p, total := seconds(p)); from . import studio_person as SP
     prm = job["params"]; held: dict[str, str] = {}; over = meets(p)
     def path(url: str) -> str:
@@ -493,13 +497,17 @@ def run(job: dict) -> dict:
             if shutil.disk_usage(tmp).free < DISK_LEFT: raise RuntimeError("not enough room on the disk")
             best = 0
             for c in p.clips:
+                if c.url == SFN.CARD_URL: continue
                 if c.kind == "photo":
                     with Image.open(path(c.url)) as i: best = max(best, min(i.size))
                 else: best = max(best, min(seen(c.url)[0]))
             short = min(SF.HEIGHT[prm["quality"]], max(480, best)) if not prm.get("test") else 360      # never blown up beyond what was filmed and called more
             W, H = canvas(p.shape, short); groups: list[list[int]] = [[0]]
+            if card: held[SFN.CARD_URL] = SFN.draw_card(card, W, H, os.path.join(tmp, "card.png"))
             for i in range(1, len(p.clips)): groups[-1].append(i) if over[i - 1] else groups.append([i])
             go = Run(job["id"], b, len(p.clips) + sum(len(g) > 1 for g in groups) + sum(c.follow is not None for c in p.clips) + sum(map(len, voiced.values())) + 3); parts = []
+            spoke = None
+            if lg := prm.get("lang"): p, spoke = SFN.in_language(p, lg, voice, tmp, held, go.ask)      # studioAllLangs: the copy in another language, captions translated and read aloud when a voice is here
             for i, c in enumerate(p.clips):
                 out = os.path.join(tmp, f"c{i}.mkv"); src = picture(c.url, os.path.join(tmp, f"p{i}.pam")) if c.kind == "photo" else path(c.url)
                 go.go(clip_args(c, src, out, W, H, p.fit, c.kind == "video" and seen(c.url)[1], follow(go, c, src, seen(c.url)[0], W, H, p.fit == "fill", tmp) if c.follow else None)); parts.append(out)
@@ -553,6 +561,8 @@ def run(job: dict) -> dict:
                     if x.get("hidden") or until <= i.at or not seen_sound(b, path(x["src"])): continue
                     sounds.append({"path": path(x["src"]), "at": i.at, "until": until, "from": _num(x, "from", 0, 7200, 0), "gain": _num(x, "gain", -40, 6, {"music": -12, "sfx": -6}.get(t.kind, 0)), "duck": t.kind == "music" and x.get("duck", True) is not False,
                                    "again": t.kind == "music" and x.get("again") is True, "in": _num(x, "fadeIn", 0, 10, 0), "out": _num(x, "fadeOut", 0, 10, 0)})
+            if (cs := prm.get("cutSound")) in SFN.SOUNDS:      # studioCutSounds: one own sound at every cut
+                cut = os.path.join(tmp, "cut.wav"); go.go(SFN.cut_sound_args(cs, cut)); sounds.extend(SFN.cut_sounds(p, cut))
             words, lost = caption_track(p, W, H, total, tmp, png=png); fmt = prm.get("format") or "mp4"; mid = secrets.token_hex(12); made = os.path.join(tmp, f"{mid}.{fmt}")
             pam = SF._mark(b, pieces[0], job, tmp); small = None
             if said: im, x, y = SP.label_tile(said, W, H); small = {"path": os.path.join(tmp, "said.pam"), "x": x, "y": y}; _pam(im, small["path"])
@@ -561,6 +571,7 @@ def run(job: dict) -> dict:
             text = go.go([*SF.ONLY, "-i", made, "-vf", "blackdetect=d=0.5:pix_th=0.08", "-af", "volumedetect", "-f", "null", "-"])      # reads every picture and every sound: a broken file fails here
             checks = look_over(text, probe_duration(made) if FFPROBE else None, total, SF._size(b, made), (W, H), lost, says_sound=any(c.kind == "video" and c.sound > 0 and seen(c.url)[1] for c in p.clips) or bool(sounds), person=bool(people))
             if not checks[0]["ok"] and FFPROBE: raise RuntimeError(f"the length is wrong: {checks[0]['says']}")
+            if spoke: checks.append({"key": "language", "ok": True, "says": spoke})
             face = None
             if p.cover and not prm.get("test"):
                 face = os.path.join(tmp, "cover.jpg")

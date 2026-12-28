@@ -5,13 +5,17 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { storyRows, storyText } from '../storyRows';
 import { noted, SAVED } from '../noted';
+import drafts from '../siteDrafts.json';
 import { linkProblem, linksReady, siteProblem, type SiteFields } from '../siteParts';
 import { builtText, HomeParts, PagesInSearch, SiteQuestions } from './SiteParts';
 
 type L = { text: string; link: string };
 /** R160: landing pages staff may hide (backend/app/site_look.py Look.hidePages). */
 const LANDING_PAGES: [string, string][] = [['features', 'Features'], ['products', 'Our other apps'], ['creators', 'Creators'], ['business', 'Business'], ['advertisers', 'Advertisers'], ['about', 'About']];
-type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[]; stepFeatures?: string[] } & SiteFields;
+type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[]; stepFeatures?: string[]; themes?: Theme[]; theme?: 'system' | Theme } & SiteFields;
+type Theme = 'light' | 'dark' | 'glass';
+/** The landing website's looks (backend site_look.Look.themes / theme): as built, light and dark, chosen by the visitor's own device. */
+const THEMES: [Theme, string][] = [['light', 'Light'], ['dark', 'Dark'], ['glass', 'Glass']];
 const PATH = '/admin/site-look';
 /** B30: the landing website's own words (backend site_look.COPY_KEYS). Empty = the text the website was built with. */
 const BRAND: [string, string, string][] = [['brand.maker', 'Beside the logo', 'A product of DENDO'], ['brand.tagline', 'Tagline (footer)', 'Post loud. Talk quiet. Stay in the loop.']];
@@ -23,7 +27,8 @@ export const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title']
   ['company.aboutTitle', 'About page: title'], ['company.helpTitle', 'Help page: title'],
   ['home.partsTitle', 'Home: main parts title'], ['home.travelTitle', 'Home: Travel guide title'], ['home.travelLead', 'Home: Travel guide text'], ['home.adsTitle', 'Home: Ads Manager title'], ['home.adsLead', 'Home: Ads Manager text'],
   ['home.faqTitle', 'Home: questions title'], ['home.getTitle', 'Home: get the app title'], ['home.getLead', 'Home: get the app text'], ['home.joinTitle', 'Home: last line title'], ['home.joinLead', 'Home: last line text'],
-  ['home.ringTitle', 'New look: day ring title'], ['home.ringLead', 'New look: day ring text'], ['home.printTitle', 'New look: name pattern title'], ['home.printLead', 'New look: name pattern text'], ['home.feelTitle', 'New look: feelings title'], ['home.feelLead', 'New look: feelings text']];
+  ['home.ringTitle', 'New look: day ring title'], ['home.ringLead', 'New look: day ring text'], ['home.printTitle', 'New look: name pattern title'], ['home.printLead', 'New look: name pattern text'], ['home.feelTitle', 'New look: feelings title'], ['home.feelLead', 'New look: feelings text'],
+  ['features.studioPictureTitle', 'Studio page: picture title'], ['features.studioPictureLead', 'Studio page: picture text'], ['features.studioVideoTitle', 'Studio page: video title'], ['features.studioVideoLead', 'Studio page: video text'], ['features.studioVoiceTitle', 'Studio page: voice title'], ['features.studioVoiceLead', 'Studio page: voice text'], ['features.studioPersonTitle', 'Studio page: 3D person title'], ['features.studioPersonLead', 'Studio page: 3D person text']];
 /** The parts the landing website tells about: landing/src/content/features.ts, the same list (a test compares them). true: it follows a switch of the app. */
 export const PARTS: [string, string, boolean][] = [['glow', 'Glow', false], ['hush', 'Hush', false], ['blinks', 'Stories', false], ['loops', 'Videos', false], ['raji', 'RAJI', true], ['my-day', 'My Day', true], ['travel', 'Travel guide', true], ['hoods', 'Local groups', false], ['moods', 'Moods', false], ['vibe-studio', 'Create', false], ['festcraft', 'Festcraft', false], ['vault', 'Hideaway', false], ['echo', 'Voice replies', false], ['feed-dial', 'Feed settings', false], ['personas', 'Facets', false], ['wellbeing', 'Wellbeing', false], ['shop', 'Shop', true], ['home-services', 'Home services', true], ['lift', 'Lift', true], ['vibe-map', 'VibeMap', true], ['watch-together', 'Watch together', true], ['games', 'Games', true], ['shared-board', 'Shared board', true], ['colleges', 'Colleges', true], ['pets', 'Pet Corner', true], ['circuit-mode', 'Circuit Mode', true], ['scam-shield', 'Family Scam Shield', true], ['elder-mode', 'Elder Mode', true], ['passport', 'LoopVib Passport', true], ['bills', 'Transactions and bills', true], ['creator-campaigns', 'Creator campaigns', true], ['business-api', 'Business Messaging API', true], ['hangout', 'Hangout', true], ['jobs', 'Jobs', true], ['deliver', 'Deliver with us', true], ['post-planner', 'Post planner', true]];
 const NAMES: Record<string, string> = { pages: 'Public profile, post and help pages', landing: 'Public website', webapp: 'User web app', adsPortal: 'Ads Manager website' };
@@ -66,6 +71,9 @@ export function SiteLook() {
       <label className="small"><input type="checkbox" checked={v.hideFromSearch} onChange={e => up({ hideFromSearch: e.target.checked })} /> Ask search engines not to list this website</label>
       {site === 'landing' ? <div><b>Pages shown</b> <span className="muted small">Legal, safety, help, contact and sign-in pages always stay.</span><span className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
         {LANDING_PAGES.map(([k, name]) => <label key={k} className="small"><input type="checkbox" checked={!(v.hidePages ?? []).includes(k)} onChange={e => up({ hidePages: e.target.checked ? (v.hidePages ?? []).filter(x => x !== k) : [...(v.hidePages ?? []), k] })} /> {name}</label>)}</span></div> : null}
+      {site === 'landing' ? <div><b>Looks for visitors</b> <span className="muted small">The looks a visitor may pick with the button in the website's top bar, and the look before they pick one. System follows the visitor's own phone or computer.</span><span className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+        {THEMES.map(([k, name]) => { const on = v.themes ?? ['light', 'dark']; return <label key={k} className="small"><input type="checkbox" checked={on.includes(k)} disabled={on.length === 1 && on.includes(k)} onChange={e => { const next = THEMES.map(([x]) => x).filter(x => (x === k ? e.target.checked : on.includes(x))); up({ themes: next, theme: v.theme && v.theme !== 'system' && !next.includes(v.theme) ? 'system' : v.theme }); }} /> {name}</label>; })}
+        <label className="small">First look <select value={v.theme ?? 'system'} onChange={e => up({ theme: e.target.value as Look['theme'] })}><option value="system">System</option>{THEMES.filter(([k]) => (v.themes ?? ['light', 'dark']).includes(k)).map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select></label></span></div> : null}
       {site === 'landing' ? <div><b>App store links</b> <span className="muted small">Leave empty while the app is not in that store; the website then says it is not there yet.</span>
         <label className="small">Android app <input type="url" placeholder="https://play.google.com/store/apps/details?id=" value={v.stores?.play ?? ''} maxLength={300} style={{ width: 320 }} onChange={e => up({ stores: { play: e.target.value.trim(), appStore: v.stores?.appStore ?? '' } })} /></label>
         <label className="small">iPhone app <input type="url" placeholder="https://apps.apple.com/in/app/" value={v.stores?.appStore ?? ''} maxLength={300} style={{ width: 320 }} onChange={e => up({ stores: { play: v.stores?.play ?? '', appStore: e.target.value.trim() } })} /></label></div> : null}
@@ -78,7 +86,7 @@ export function SiteLook() {
       <button className="btn sm ghost" disabled={busy} onClick={() => { setMsg(null); load(); }}>Load again</button>
     </div>
     {problem && changed ? <p className="small" role="status">{problem}</p> : msg ? <p className="small" role="status">{msg}</p> : null}
-  </Card><EnquiryBands /><CreatorDeals /></>;
+  </Card><EnquiryBands /><CreatorDeals /><LookVersions site={site} name={NAMES[site] ?? site} current={ready} onLive={load} /></>;
 }
 
 /** Creator stories on the website (landingStories, OFF): texts.stories, one on a line, "Name | story" (site_look.py). */
@@ -97,15 +105,24 @@ function Stories({ v, up }: { v: Look; up: (x: Partial<Look>) => void }) {
 const LANGS: [string, string][] = [['hi', 'Hindi'], ['ta', 'Tamil'], ['te', 'Telugu'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['bn', 'Bengali'], ['mr', 'Marathi'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['or', 'Odia']];
 const WEB_WORDS: [string, string][] = [['web.nav.overview', 'Overview'], ['web.nav.campaigns', 'Campaigns'], ['web.nav.create', 'Create'], ['web.nav.library', 'Creatives'], ['web.nav.audiences', 'Audiences'], ['web.nav.leads', 'Leads'],
   ['web.nav.analytics', 'Reports'], ['web.nav.billing', 'Billing'], ['web.nav.team', 'Team'], ['web.nav.settings', 'Settings'], ['web.signOut', 'Sign out']];
+/** 27 Dec (landingLanguages, OFF): the landing website's menu and footer words (landing/src/lib/siteLook.ts NAV_WORDS). Only in a reviewed language; English stays as built. */
+const NAV_WORDS: [string, string][] = [['nav.home', 'Home'], ['nav.features', 'Features'], ['nav.creators', 'Creators'], ['nav.business', 'Business'], ['nav.safety', 'Safety'], ['nav.our_other_apps', 'Our other apps'], ['nav.about', 'About'], ['nav.advertisers', 'Advertisers'], ['nav.help', 'Help'], ['nav.contact', 'Contact'], ['nav.privacy', 'Privacy'], ['nav.search', 'Search'],
+  ['nav.product', 'Product'], ['nav.download_the_app', 'Download the app'], ['nav.all_features', 'All features'], ['nav.glow', 'Glow'], ['nav.hush', 'Hush'], ['nav.videos', 'Videos'], ['nav.local_groups', 'Local groups'], ['nav.stories', 'Stories'], ['nav.raji', 'RAJI'], ['nav.my_day', 'My Day'], ['nav.for_you', 'For you'], ['nav.safety_and_privacy', 'Safety & privacy'],
+  ['nav.wellbeing', 'Wellbeing'], ['nav.enterprise', 'Enterprise'], ['nav.nxa_ride', 'NXA Ride'], ['nav.nxa_ride_partner', 'NXA Ride Partner'], ['nav.all_our_apps', 'All our apps'], ['nav.company', 'Company'], ['nav.about_loopvib', 'About LoopVib'], ['nav.legal', 'Legal'], ['nav.terms', 'Terms'], ['nav.house_rules', 'House rules'], ['nav.grievance_officer', 'Grievance Officer'],
+  ['nav.refunds_and_cancellation', 'Refunds & cancellation'], ['nav.shipping_and_delivery', 'Shipping & delivery'], ['nav.cookies', 'Cookies'], ['nav.delete_your_account', 'Delete your account'], ['nav.child_safety_standards', 'Child safety standards'], ['nav.why_loopvib', 'Why LoopVib'], ['nav.creator_stories', 'Creator stories'], ['nav.partner_with_us', 'Partner with us'],
+  ['nav.press_kit', 'Press kit'], ['nav.accessibility', 'Accessibility'], ['nav.is_loopvib_working', 'Is LoopVib working?'], ['nav.get_loopvib_for_android', 'Get LoopVib for Android'], ['nav.get_loopvib_for_iphone', 'Get LoopVib for iPhone']];
+/** 27 Dec: machine-made drafts for the websites' words, unread by a native speaker. They are only shown here in grey; "Take" copies one into its box. */
+const DRAFTS: Record<string, Record<string, string> | undefined> = drafts;
 function LangWords({ site, v, up }: { site: string; v: Look; up: (x: Partial<Look>) => void }) {
   const t = v.texts ?? {}; const list = (t['languages.reviewed'] ?? '').split(',').map(x => x.trim()).filter(Boolean);
   const set = (k: string, val: string) => up({ texts: { ...t, [k]: val } });
-  const keys: [string, string][] = [...BRAND.map(([k, name]) => [k, name] as [string, string]), ...(site === 'landing' ? TEXTS : WEB_WORDS)];
+  const keys: [string, string][] = [...BRAND.map(([k, name]) => [k, name] as [string, string]), ...(site === 'landing' ? [...TEXTS, ...NAV_WORDS] : WEB_WORDS)];
   return <details><summary><b>Other languages</b> <span className="muted small">Only words a native speaker checked. Shown while the {site === 'landing' ? 'website' : 'Ads Manager'} language switch is on.</span></summary>
     <span className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 8 }} role="group" aria-label="Checked languages">
       {LANGS.map(([c, name]) => <label key={c} className="small"><input type="checkbox" checked={list.includes(c)} onChange={e => set('languages.reviewed', (e.target.checked ? [...list, c] : list.filter(x => x !== c)).join(','))} /> {name}</label>)}</span>
-    {list.filter(c => LANGS.some(l => l[0] === c)).map(c => <details key={c} style={{ marginTop: 8 }}><summary>{LANGS.find(l => l[0] === c)?.[1]} words</summary>
-      <div className="grid" style={{ gap: 6, marginTop: 6 }}>{keys.map(([k, name]) => <label key={k} className="small">{name} <input lang={c} value={t[`${c}:${k}`] ?? ''} maxLength={k.startsWith('brand.') || k.startsWith('web.') ? 80 : 600} style={{ width: '100%' }} onChange={e => set(`${c}:${k}`, e.target.value)} /></label>)}</div></details>)}
+    {list.filter(c => LANGS.some(l => l[0] === c)).map(c => { const missing = keys.filter(([k]) => !(t[`${c}:${k}`] ?? '').trim() && (!k.startsWith('brand.') || ((t[k] ?? '').trim() !== '' && (t[k] ?? '').trim() !== '-'))).length; return <details key={c} style={{ marginTop: 8 }}><summary>{LANGS.find(l => l[0] === c)?.[1]} words {missing ? <span className="muted small">· {missing} of {keys.length} missing: the website offers this language only when every word is there</span> : <span className="muted small">· complete, offered on the website</span>}</summary>
+      {DRAFTS[c] ? <p className="small"><b>Drafts, not read yet.</b> Grey words are drafts nobody who speaks {LANGS.find(l => l[0] === c)?.[1]} has read. The website never shows them. “Take” puts one into its box, to correct there; it counts only after you save.</p> : null}
+      <div className="grid" style={{ gap: 6, marginTop: 6 }}>{keys.map(([k, name]) => <div key={k} className="small"><label>{name} <input lang={c} placeholder={DRAFTS[c]?.[k] ?? ''} value={t[`${c}:${k}`] ?? ''} maxLength={k.startsWith('brand.') || k.startsWith('web.') || k.startsWith('nav.') ? 80 : 600} style={{ width: '100%' }} onChange={e => set(`${c}:${k}`, e.target.value)} /></label>{DRAFTS[c]?.[k] && !t[`${c}:${k}`] ? <button className="btn sm ghost" aria-label={`Take the draft of ${name}`} onClick={() => set(`${c}:${k}`, DRAFTS[c]?.[k] ?? '')}>Take</button> : null}</div>)}</div></details>; })}
   </details>;
 }
 
@@ -171,5 +188,31 @@ function CreatorDeals() {
     <label className="lbl">Show "Creators like you" only for groups of at least this many (never under {d.lowest}) <input className="narrow" type="number" min={d.lowest} value={d.min} onChange={e => setD({ ...d, min: e.target.value })} /></label>
     <div style={{ marginTop: 8 }}><button className="btn sm" disabled={!ok} onClick={() => void save()}>Save</button></div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
+  </Card>;
+}
+
+/* 27 Dec (features.lookVersions, OFF): versions of a website's look. GET/POST /admin/site-look/{site}/versions, …/ask (RAJI drafts), …/{n}/live (go live or go back).
+   The live save stays the one store of the look; the list keeps drafts and earlier looks with who, when and why. */
+type Ver = { n: number; by: string; at: number; note: string; state: 'live' | 'draft' | 'old'; from: 'staff' | 'raji'; wish?: string; drafted?: boolean };
+function LookVersions({ site, name, current, onLive }: { site: string; name: string; current: Look; onLive: () => Promise<void> }) {
+  const { Card } = KIT;
+  const [v, setV] = useState<{ live: number; versions: Ver[] } | null | 'off'>(null); const [wish, setWish] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => { try { setV(await api<{ live: number; versions: Ver[] }>(`${PATH}/${site}/versions`)); } catch (e) { setV((e as Error).message.includes('turned off') ? 'off' : null); setMsg((e as Error).message); } }, [site]);
+  useEffect(() => { load(); }, [load]);
+  if (v === 'off') return null;
+  const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(null); try { await f(); await load(); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const when = (t: number) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : 'before versions were kept');
+  return <Card title={`Versions of the look · ${name}`}>
+    <p className="muted small">What visitors see is the live version. A draft changes nothing until somebody says "Go live"; any earlier version can go live again.</p>
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <button className="btn sm" disabled={busy} onClick={() => void run(() => api(`${PATH}/${site}/versions`, { method: 'POST', body: { look: current, note: 'Saved from the editor as a draft' } }), 'Draft kept.')}>Keep what I typed as a draft</button>
+      <input aria-label="Ask RAJI for a change" placeholder="Ask RAJI, e.g. warmer words for the first screen" value={wish} maxLength={500} onChange={e => setWish(e.target.value)} style={{ minWidth: 280 }} />
+      <button className="btn sm ghost" disabled={busy || wish.trim().length < 5} onClick={() => void run(async () => { const r = await api<Ver>(`${PATH}/${site}/versions/ask`, { method: 'POST', body: { wish: wish.trim() } }); setWish(''); if (!r.drafted) throw new Error('RAJI could not draft this now (no model answered). The draft holds the live look: edit it by hand.'); }, 'RAJI made a draft.')}>Ask RAJI</button>
+    </div>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {v && v.versions.length ? <table className="tbl"><thead><tr><th>Version</th><th>State</th><th>Who</th><th>When</th><th>Note</th><th></th></tr></thead><tbody>
+      {v.versions.map(x => <tr key={x.n}><td>v{x.n}</td><td>{x.state === 'live' ? <b>live</b> : x.state}{x.from === 'raji' ? ' · RAJI' : ''}</td><td>{x.by || '—'}</td><td>{when(x.at)}</td><td>{x.note}{x.wish ? <><br /><span className="muted small">Wish: {x.wish}</span></> : null}</td>
+        <td>{x.state !== 'live' ? <button className="btn sm" disabled={busy} onClick={() => void run(async () => { const why = await noted(`${name}: version ${x.n} goes live`); await api(`${PATH}/${site}/versions/${x.n}/live`, { method: 'POST', body: { reason: why } }); await onLive(); }, `Version ${x.n} is live. Visitors see it within a minute.`)}>{x.state === 'old' ? 'Go back to this' : 'Go live'}</button> : null}</td></tr>)}
+    </tbody></table> : v ? <p className="muted small">No versions yet.</p> : null}
   </Card>;
 }

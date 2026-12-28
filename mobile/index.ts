@@ -41,8 +41,8 @@ function Boot() {
     dress(); rebuildSheets(); setDresser(() => { dress(); applyA11y(); });
     applyA11y(a); open();
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
-    const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance, allowFont, allowDensity } = require('./src/theme/appearance');
-    const check = (st: any) => { const f = st.loadedAt ? st.cfg?.features : null; if (f) { allowFont(f.fontChoice === true); allowDensity(f.lookDensity === true); } const so = blackFallback(appearanceMode('social'), f), ch = blackFallback(appearanceMode('chat'), f); if (so || ch) setAppearance({ ...(so ? { social: so } : {}), ...(ch ? { chat: ch } : {}) }); };   // per module (APPEAR-2)
+    const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance, allowFont, allowDensity, allowSlim } = require('./src/theme/appearance');
+    const check = (st: any) => { const f = st.loadedAt ? st.cfg?.features : null; if (f) { allowFont(f.fontChoice === true); allowDensity(f.lookDensity === true); allowSlim(f.slimPages === true); try { require('./src/lib/offlineShell').offlineShell(f.webOfflineShell === true); } catch {} } const so = blackFallback(appearanceMode('social'), f), ch = blackFallback(appearanceMode('chat'), f); if (so || ch) setAppearance({ ...(so ? { social: so } : {}), ...(ch ? { chat: ch } : {}) }); };   // per module (APPEAR-2)
     check(useConfig.getState()); useConfig.subscribe(check); }).catch(e => { try { require('./src/lib/crash').report(e, false, 'start'); } catch {} if (!opened) open(); }); }, []);      // a saved look that can't be put on: the app opens with the usual one, never an empty screen
   return React.createElement(App ?? StartGround);      // never an empty window: the start picture the phone already shows
 }

@@ -44,6 +44,16 @@ test('R2: since carries the server life (epoch); a new epoch forgets old seqs', 
   const other = seqFrame(st, A, { type: 'hello', epoch: 'e2', replay: false }).st;
   assert.equal(other.epoch, 'e2'); assert.equal(other.last, null); assert.equal(seqFrame(other, A, { type: 'message.new', seq: 7 }).drop, false);
 });
+test('R3: the moment of the last lasting frame travels with since, so another server can replay by time', () => {
+  let st: SeqState = { account: A, last: null };
+  st = seqFrame(st, A, { type: 'hello', epoch: 'e1' }).st; st = seqFrame(st, A, { type: 'message.new', seq: 7, seqAt: 1700000000500 }).st;
+  st = seqFrame(st, A, { type: 'message.new', seq: 6, seqAt: 1700000000400 }).st;      // out of order: the latest moment stays
+  assert.equal(sinceParam(st, A), '&since=e1:7:1700000000500');
+  st = seqFrame(st, A, { type: 'typing', seqAt: 1 }).st; assert.equal(st.at, 1700000000500, 'moment frames change nothing');
+  const kept = seqFrame(st, A, { type: 'hello', epoch: 'e2', replay: true }).st; assert.equal(kept.at, 1700000000500, 'a replay from another server keeps it');
+  const gone = seqFrame(st, A, { type: 'hello', epoch: 'e2', replay: false }).st; assert.equal(gone.at, null);
+  assert.equal(sinceParam({ account: A, last: 3, at: 5 }, A), '&since=3', 'without an epoch the moment means nothing');
+});
 test('R3: one full reload per connect (hello replay=false, then the resync frame does not reload again)', () => {
   const rt = readFileSync('src/lib/realtime.ts', 'utf8');
   assert.match(rt, /if \(ev\.type === 'resync' && reloaded\) \{ reloaded = false; return; \}/);

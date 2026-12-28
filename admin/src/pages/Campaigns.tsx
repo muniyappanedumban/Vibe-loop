@@ -25,12 +25,12 @@ export function Campaigns() {
       <Card title="New campaign">
         {msg ? <p className="small">{msg}</p> : null}
         <div className="grid">
-          <input placeholder="Title" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
-          <textarea placeholder="Message" rows={3} value={f.body} onChange={e => setF({ ...f, body: e.target.value })} />
+          <input aria-label="Title" placeholder="Title" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
+          <textarea aria-label="Message" placeholder="Message" rows={3} value={f.body} onChange={e => setF({ ...f, body: e.target.value })} />
           <div className="row">
-            <input placeholder="Countries (IN, AE)" value={f.countries} onChange={e => setF({ ...f, countries: e.target.value })} />
-            <input placeholder="States (TN, KA)" value={f.states} onChange={e => setF({ ...f, states: e.target.value })} />
-            <input placeholder="Open screen (optional)" value={f.route} onChange={e => setF({ ...f, route: e.target.value })} />
+            <input aria-label="Countries (IN, AE)" placeholder="Countries (IN, AE)" value={f.countries} onChange={e => setF({ ...f, countries: e.target.value })} />
+            <input aria-label="States (TN, KA)" placeholder="States (TN, KA)" value={f.states} onChange={e => setF({ ...f, states: e.target.value })} />
+            <input aria-label="Open screen (optional)" placeholder="Open screen (optional)" value={f.route} onChange={e => setF({ ...f, route: e.target.value })} />
             <input type="datetime-local" aria-label="Send at (India time)" title="Send at (India time). Empty: as soon as it is approved" value={f.sendAt} onChange={e => setF({ ...f, sendAt: e.target.value })} />
           </div>
           <div className="row small">
