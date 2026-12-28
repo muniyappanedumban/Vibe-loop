@@ -16,7 +16,7 @@ PROFILE=${1:-staging}
 KEYS=${VIBELOOP_KEYS:-$HOME/Desktop/VibeLoop-Keys}
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT/mobile"
 [ -r "$KEYS/expo/expo-access-token.txt" ] || { echo "missing $KEYS/expo/expo-access-token.txt"; exit 1; }
-ASC_KEY=$(ls "$KEYS"/apple/AuthKey_*.p8 2>/dev/null | grep -v B27MVSCSB5 | head -1)   # the App Store Connect key, not the APNs key
+ASC_KEY=$(ls "$KEYS"/apple/AuthKey_*.p8 2>/dev/null | grep -v B27MVSCSB5 | sort | head -1)   # the App Store Connect team key with the Admin role (first by name), never the APNs key
 [ -n "$ASC_KEY" ] || { echo "missing App Store Connect API key (.p8) in $KEYS/apple"; exit 1; }
 grep -q SET_AFTER_APP_STORE_CONNECT eas.json && { echo "set submit.$PROFILE.ios.ascAppId in mobile/eas.json first"; exit 1; }
 if [ -z "${EXPO_ASC_ISSUER_ID:-}" ] && [ -r "$KEYS/apple/issuer-id.txt" ]; then EXPO_ASC_ISSUER_ID="$(tr -d '[:space:]' < "$KEYS/apple/issuer-id.txt")"; fi
