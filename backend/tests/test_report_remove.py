@@ -67,4 +67,4 @@ def test_a_sticker_goes_alone(client, riya, admin):
     from app.routes_blink_stickers import BlinkSticker
     put(M.Spark(id="sp_rs", author_id="u2", hue=1, text="x")); put(BlinkSticker(id="stk_rr", spark_id="sp_rs", kind="poll"))
     r = report(client, riya, admin, "sticker:stk_rr"); assert r.status_code == 200 and not r.json()["note"], r.text
-    with SessionLocal() as db: assert db.get(BlinkSticker, "stk_rr") is None and (db.get(M.Spark, "sp_rs").expires_at or NOW() + 1) > NOW()
+    with SessionLocal() as db: exp = db.get(M.Spark, "sp_rs").expires_at; assert db.get(BlinkSticker, "stk_rr") is None and (exp is None or exp > NOW())   # the spark lives on: no end, or an end still ahead
