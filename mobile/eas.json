@@ -25,7 +25,9 @@
       "autoIncrement": true,
       "env": {
         "APP_VARIANT": "production",
-        "EXPO_PUBLIC_API_URL": "https://api.loopvib.com"
+        "EXPO_PUBLIC_API_URL": "https://api.loopvib.com",
+        "EXPO_PUBLIC_SITE_HOST": "loopvib.com,vibeloop.dendoadd.in",
+        "EXPO_PUBLIC_STORE": "appstore"
       }
     }
   },
