@@ -9,6 +9,7 @@ import { Dimensions, View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { noGreen } from '../theme/skylineTheme';
 import { coverLook } from '../lib/coverLook';
+import { GlassBlur } from '../theme/GlassBlur';
 import { appearanceMode, isDark } from '../theme/appearance';
 import { skyMode } from '../theme/skylineMode';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -109,14 +110,14 @@ function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: stri
 export function Media({ uri: full, hue, lens, city, h = 340, radius = 0, children, alt }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode; alt?: string }) {
   const fx = lensFx(lens); const [sizedBad, setSizedBad] = React.useState<string | null>(null);   // a smaller copy that fails falls back to the full picture (21 Dec)
   const sized = full ? picture(full, Math.min(h, Dimensions.get('window').width)) : full; const uri = sized && sizedBad === sized ? full : sized;
-  const cover = uri ? null : coverLook(hue, skyMode(appearanceMode('social'), isDark('social')));   // no picture: a soft theme-based wash, never the old hard gradient (owner 29 Dec)
+  const cover = uri ? null : coverLook(skyMode(appearanceMode('social'), isDark('social')));   // no picture: the STORY_GROUND of the person's theme (vibeloop7's tokens), never the old hard hue gradient (owner 29 Dec)
   return (
     <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: cover ? cover.colors[0] : '#0E1838', borderWidth: cover?.line ? StyleSheet.hairlineWidth : 0, borderColor: cover?.line ?? 'transparent' }} accessible={!!alt} accessibilityRole={alt ? 'image' : undefined} accessibilityLabel={alt || undefined}>
       {uri ? <SlowZoom on={!!fx.zoom}><LookPic lens={lens} source={{ uri }} resizeMethod="resize" style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={fx.blur} accessibilityIgnoresInvertColors onError={() => { if (uri !== full) setSizedBad(sized ?? null); }} />
         {fx.portrait ? <View pointerEvents="none" style={{ position: 'absolute', left: `${PW.left * 100}%`, top: `${PW.top * 100}%`, width: `${PW.width * 100}%`, height: `${PW.height * 100}%`, borderRadius: 999, overflow: 'hidden' }}>
           <LookPic lens={lens} source={{ uri }} resizeMode="cover" style={{ position: 'absolute', left: `${(-PW.left / PW.width) * 100}%`, top: `${(-PW.top / PW.height) * 100}%`, width: `${100 / PW.width}%`, height: `${100 / PW.height}%` }} accessibilityIgnoresInvertColors />
         </View> : null}</SlowZoom> : (
-        <LinearGradient colors={cover!.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />)}
+        <>{cover!.blur ? <GlassBlur blur={cover!.blur} /> : null}<LinearGradient colors={[...cover!.colors]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /></>)}
       <LensOverlay lens={lens} city={city} live={false} />
       <MovingOver uri={full} h={h} />
       {children}
