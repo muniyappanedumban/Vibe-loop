@@ -28,7 +28,7 @@ API = "https://api.appstoreconnect.apple.com/v1"
 KEYS = Path(os.environ.get("VIBELOOP_KEYS", os.path.expanduser("~/Desktop/VibeLoop-Keys")))
 SUPPORT_URL = "https://loopvib.com/help"
 MARKETING_URL = "https://loopvib.com"
-SHOT_TYPE = "APP_IPHONE_67"
+SHOT_TYPES = {"shots": "APP_IPHONE_67", "ipad_shots": "APP_IPAD_PRO_3GEN_129"}   # 1290x2796 and 2048x2732
 
 
 class Asc:
@@ -118,22 +118,27 @@ def write_texts(asc: Asc, vid: str, folder: Path, locale: str) -> str:
     for k, lim in limits.items():
         if k in attrs and len(attrs[k]) > lim:
             sys.exit(f"{k}: {len(attrs[k])} characters, Apple allows {lim}")
-    asc.call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}",
-             json={"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": attrs}})
+    body = lambda at: {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": at}}
+    r = asc.s.request("PATCH", f"{API}/appStoreVersionLocalizations/{loc['id']}", json=body(attrs), timeout=120)
+    if r.status_code == 409 and "whatsNew" in r.text and "whatsNew" in attrs:
+        attrs.pop("whatsNew")          # a first version has no "What's New" field on Apple's side
+        r = asc.s.request("PATCH", f"{API}/appStoreVersionLocalizations/{loc['id']}", json=body(attrs), timeout=120)
+    if r.status_code >= 400:
+        sys.exit(f"texts for {locale}: {r.status_code} {r.text[:600]}")
     print(f"texts written for {locale}: {', '.join(attrs)}")
     return loc["id"]
 
 
-def replace_shots(asc: Asc, lid: str, folder: Path) -> None:
+def replace_shots(asc: Asc, lid: str, folder: Path, shot_type: str) -> None:
     files = sorted(p for p in folder.glob("*.png"))
     if not files:
         print("no screenshots to upload"); return
     if len(files) > 10:
         sys.exit("Apple allows at most 10 screenshots per size")
     sets = asc.all(f"/appStoreVersionLocalizations/{lid}/appScreenshotSets")
-    st = next((s for s in sets if s["attributes"]["screenshotDisplayType"] == SHOT_TYPE), None)
+    st = next((s for s in sets if s["attributes"]["screenshotDisplayType"] == shot_type), None)
     if not st:
-        st = asc.call("POST", "/appScreenshotSets", json={"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": SHOT_TYPE},
+        st = asc.call("POST", "/appScreenshotSets", json={"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": shot_type},
                       "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": lid}}}}})["data"]
     sid = st["id"]
     old = asc.all(f"/appScreenshotSets/{sid}/appScreenshots")
@@ -156,7 +161,7 @@ def replace_shots(asc: Asc, lid: str, folder: Path) -> None:
                  "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
         ids.append(made["id"]); print(f"uploaded {f.name}")
     asc.call("PATCH", f"/appScreenshotSets/{sid}/relationships/appScreenshots", json={"data": [{"type": "appScreenshots", "id": i} for i in ids]})
-    print(f"{len(ids)} screenshots in place ({SHOT_TYPE})")
+    print(f"{len(ids)} screenshots in place ({shot_type})")
 
 
 def set_auto_release(asc: Asc, vid: str) -> None:
@@ -165,14 +170,21 @@ def set_auto_release(asc: Asc, vid: str) -> None:
 
 
 def submit(asc: Asc, app: str, vid: str) -> None:
-    for sub in asc.all(f"/apps/{app}/reviewSubmissions", **{"filter[platform]": "IOS", "limit": 20}):
-        if sub["attributes"].get("state") in ("WAITING_FOR_REVIEW", "IN_REVIEW"):
-            print(f"already submitted: review submission {sub['id']} is {sub['attributes']['state']}"); return
-    sub = asc.call("POST", "/reviewSubmissions", json={"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
-                   "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]
-    asc.call("POST", "/reviewSubmissionItems", json={"data": {"type": "reviewSubmissionItems", "relationships": {
-             "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
-             "appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
+    sub = None
+    for s_ in asc.all(f"/apps/{app}/reviewSubmissions", **{"filter[platform]": "IOS", "limit": 20}):
+        state = s_["attributes"].get("state")
+        if state in ("WAITING_FOR_REVIEW", "IN_REVIEW"):
+            print(f"already submitted: review submission {s_['id']} is {state}"); return
+        if state == "READY_FOR_REVIEW":
+            sub = s_                                  # an open, unsent submission: reuse it
+    if not sub:
+        sub = asc.call("POST", "/reviewSubmissions", json={"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+                       "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]
+    items = asc.all(f"/reviewSubmissions/{sub['id']}/items")
+    if not any(i.get("relationships", {}).get("appStoreVersion", {}).get("data", {}).get("id") == vid for i in items):
+        asc.call("POST", "/reviewSubmissionItems", json={"data": {"type": "reviewSubmissionItems", "relationships": {
+                 "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
+                 "appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
     asc.call("PATCH", f"/reviewSubmissions/{sub['id']}", json={"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}})
     print(f"submitted for review: review submission {sub['id']}")
 
@@ -180,7 +192,7 @@ def submit(asc: Asc, app: str, vid: str) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--app", required=True); ap.add_argument("--version", required=True); ap.add_argument("--build", required=True)
-    ap.add_argument("--texts", type=Path); ap.add_argument("--shots", type=Path); ap.add_argument("--locale", default="en-US")
+    ap.add_argument("--texts", type=Path); ap.add_argument("--shots", type=Path); ap.add_argument("--ipad-shots", type=Path, help="2048x2732 pictures; Apple wants them when the app runs on iPad"); ap.add_argument("--locale", default="en-US")
     ap.add_argument("--cancel-review", action="store_true", help="take a version that is waiting for review out of the queue first")
     ap.add_argument("--no-submit", action="store_true"); ap.add_argument("--wait-minutes", type=int, default=40)
     a = ap.parse_args()
@@ -192,8 +204,10 @@ def main() -> int:
     attach(asc, vid, bid)
     if a.texts:
         lid = write_texts(asc, vid, a.texts, a.locale)
-        if a.shots:
-            replace_shots(asc, lid, a.shots)
+        for arg, shot_type in SHOT_TYPES.items():
+            folder = getattr(a, arg)
+            if folder:
+                replace_shots(asc, lid, folder, shot_type)
     set_auto_release(asc, vid)
     if not a.no_submit:
         submit(asc, a.app, vid)

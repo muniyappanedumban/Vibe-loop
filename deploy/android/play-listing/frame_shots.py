@@ -3,7 +3,7 @@ glass phone frame, feature chips and a tagline pill.
 
   python frame_shots.py                 reads raw/*.png with the lines in shots.json, writes
                                         en-IN/images/phone/NN-name.png (1080x1920, Google Play) and
-                                        ../../ios/screenshots/6.7/NN-name.png (1290x2796, App Store)
+                                        ../../ios/screenshots/6.7/NN-name.png (1290x2796, App Store) and ../../ios/screenshots/ipad-13/ (2048x2732)
   python frame_shots.py --only 04       one picture
 
 shots.json: [{"file": "04-hush-chat.png", "title": "…", "line": "…", "pill": "…", "chips": ["Voice notes", "Video calls"]}, …]
@@ -24,8 +24,9 @@ HERE = Path(__file__).resolve().parent
 RAW = HERE / "raw"
 PLAY_OUT = HERE / "en-IN" / "images" / "phone"
 IOS_OUT = HERE.parent.parent / "ios" / "screenshots" / "6.7"
+IPAD_OUT = HERE.parent.parent / "ios" / "screenshots" / "ipad-13"
 LOGO = HERE.parents[2] / "mobile" / "assets" / "icon.png"
-SIZES = {"play": (1080, 1920), "ios": (1290, 2796)}
+SIZES = {"play": (1080, 1920), "ios": (1290, 2796), "ipad": (2048, 2732)}   # Play phone, iPhone 6.7", iPad 13"
 FONT_BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
 FONT_REG = "/System/Library/Fonts/Supplemental/Arial.ttf"
 TOP, BOTTOM = 0.035, 0.048          # share of the raw picture cropped away (status bar, navigation bar)
@@ -187,7 +188,7 @@ def main() -> int:
         if not raw.exists() or (a.only and not s["file"].startswith(a.only)):
             continue
         for kind, size in SIZES.items():
-            out_dir = PLAY_OUT if kind == "play" else IOS_OUT
+            out_dir = {"play": PLAY_OUT, "ios": IOS_OUT, "ipad": IPAD_OUT}[kind]
             out_dir.mkdir(parents=True, exist_ok=True)
             out = out_dir / s["file"]
             frame(raw, s, size, n).save(out, "PNG", optimize=True)
