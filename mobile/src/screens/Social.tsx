@@ -165,7 +165,7 @@ import { mediaUri } from '../lib/mediaUri';
 import { silenceFeed } from '../components/VideoClip';
 import { useMediaViewer } from '../chat/media';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
-import { keyOf, postItems } from '../lib/viewerSet';
+import { keyOf, postItems, videoPost } from '../lib/viewerSet';
 import { WatchFeed } from '../components/WatchFeed';
 import { nearScreen } from '../lib/nearScreen';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
@@ -346,7 +346,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const twoButtons = ['side', 'stack'].includes(dualLayout((p as any).canvas, p.media) ?? '') || (HOLDS.accessible === false && (p as any).mediaKind === 'video' && !!p.mediaUrl);   // each photo is its own button there; a video has its speaker in it, which VoiceOver could not reach
   const tapPicture = () => { const n = Date.now();
     if (isDoubleTap(n, lastTap.current)) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (canLike(p)) { if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = 0; return; }
-    lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); const full = { ...p, edit: ownEdit((p as any).edit) } as Post; if (nvOn && onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(full, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (full as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); };
+    lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); const full = { ...p, edit: ownEdit((p as any).edit) } as Post; if (onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(full, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (full as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); };
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: S.lg, ...(lc ? { marginBottom: LOOK.rowGap, borderRadius: LOOK.cardRadius, borderWidth: LOOK.border, borderColor: C.line, shadowOpacity: LOOK.shadowOpacity } : {}) }}>{/* 19 Dec compact look: white card, radius 18, thin border, 8 px gap (lookCompact OFF = today) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: lc ? LOOK.rowGap : 10, padding: lc ? LOOK.cardPad : S.md }}>
@@ -626,11 +626,11 @@ export function Home({ navigation }: any) {
   const rows = showMosaic && mosaic.big.length ? list.filter(p => !mosaic.big.some(b => b.id === p.id)) : list;
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(rows, since) : -1;
   // Continuous watch (features.mediaViewer): tap a video, then keep going up and down through this feed's videos.
-  const nvOn = useViewerOn(); const [watch, setWatch] = useState<{ id: string; index: number } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
+  const nvOn = useViewerOn(); const [watch, setWatch] = useState<{ id: string; index: number; video?: boolean } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
   const hideCard = React.useCallback((p: Post, reason: string | null) => setHidden(h => hide(h, p, reason)), []);   // stable, so the rows (memo) are not redrawn
   // a page that failed to load must not swap the list under the viewer, so it keeps to what this tab has already loaded
   const stream = watch ? watchList(online() && srv.key === key && srv.items.length ? feedList(srv.items, st.posts, removedMap, st.blocked) : list, hidden, x => mediaUri(x)!) : [];
-  const openWatch = React.useCallback((p: Post, index: number) => { for (const id of seen.current) viewEnd(id); setWatch({ id: p.id, index }); }, []);   // the cards behind are not being watched
+  const openWatch = React.useCallback((p: Post, index: number) => { for (const id of seen.current) viewEnd(id); setWatch({ id: p.id, index, video: videoPost(p) }); }, []);   // the cards behind are not being watched; a video opens here whatever the viewer switch says (owner 29 Dec)
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const countVault = useVaultForCounts(); const unread = useStore(x => unreadNotices(x.notices as any, countVault));   // the same count the Notifications page shows
@@ -714,7 +714,7 @@ export function Home({ navigation }: any) {
       {live && asked && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older posts'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
-    </Screen>{watch && nvOn ? <WatchFeed list="feed" posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
+    </Screen>{watch && (nvOn || watch.video) ? <WatchFeed list="feed" posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
       who={p => ({ name: creator(p.by, p.authors).name, tag: (p as any).boosted ? (p as any).boostLabel ?? 'Boosted' : undefined })} onClose={closeWatch} onOpen={id => { closeWatch(); navigation.navigate('PostDetail', { id }); }} /> : null}</View>
   );
 }
