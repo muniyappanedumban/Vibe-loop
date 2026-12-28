@@ -123,7 +123,7 @@ function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: stri
 }
 /** Photo (if uploaded) or generated cover art, with the lens applied. */
 /** `fit`: the box follows the picture's own shape (lib/mediaFit: not taller than needed, 4:5 at most, 16:9 at least, never above `h`). Without it `h` exactly, as before. */
-export function Media({ uri: full, hue, lens, city, h: most = 340, radius = 0, children, alt, fit }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode; alt?: string; fit?: boolean }) {
+export function Media({ uri: full, hue: _hue, lens, city, h: most = 340, radius = 0, children, alt, fit }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode; alt?: string; fit?: boolean }) {
   const fx = lensFx(lens); const [sizedBad, setSizedBad] = React.useState<string | null>(null);   // a smaller copy that fails falls back to the full picture (21 Dec)
   const [boxW, setBoxW] = React.useState(Dimensions.get('window').width); const ar = useNaturalAr(fit ? full : null); const h = fit ? mediaBox(boxW, ar, 1, most).height : most;
   const sized = full ? picture(full, Math.min(h, Dimensions.get('window').width)) : full; const uri = sized && sizedBad === sized ? full : sized;
