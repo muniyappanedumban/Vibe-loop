@@ -88,6 +88,11 @@ def main() -> int:
     except ImportError:
         sys.exit("google-api-python-client and google-auth are missing (publish-play.sh installs them)")
 
+    # Big files go up in 8 MB pieces: the client's socket timeout is 60 s and one 100 MB piece
+    # on a home uplink overran it (28 Dec 2026, "The write operation timed out").
+    import socket
+    socket.setdefaulttimeout(300)
+    CHUNK = 8 * 1024 * 1024
     creds = service_account.Credentials.from_service_account_file(str(a.service_account), scopes=[SCOPE])
     svc = build("androidpublisher", "v3", credentials=creds, cache_discovery=False)
     edits = svc.edits()
@@ -112,7 +117,7 @@ def main() -> int:
     print(f"uploading {a.aab.name} ({a.aab.stat().st_size:,} bytes) to {PACKAGE}, track {a.track}")
     bundle = edits.bundles().upload(
         packageName=PACKAGE, editId=edit_id,
-        media_body=MediaFileUpload(str(a.aab), mimetype="application/octet-stream", resumable=True),
+        media_body=MediaFileUpload(str(a.aab), mimetype="application/octet-stream", resumable=True, chunksize=CHUNK),
     ).execute()
     version_code = int(bundle["versionCode"])
     print(f"bundle accepted, versionCode {version_code}")
@@ -120,7 +125,7 @@ def main() -> int:
     if a.mapping and a.mapping.is_file():
         edits.deobfuscationfiles().upload(
             packageName=PACKAGE, editId=edit_id, apkVersionCode=version_code, deobfuscationFileType="proguard",
-            media_body=MediaFileUpload(str(a.mapping), mimetype="application/octet-stream", resumable=True),
+            media_body=MediaFileUpload(str(a.mapping), mimetype="application/octet-stream", resumable=True, chunksize=CHUNK),
         ).execute()
         print("mapping file uploaded")
 
