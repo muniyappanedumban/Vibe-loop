@@ -1,5 +1,10 @@
 GOOGLE PLAY: the owner's one-time steps (about one hour, once). Everything after this is one double-click.
 
+Already done (seen 28 Dec 2026): the developer account exists, the app "LoopVib" (app.vibeloop.mobile) is
+published on Google Play (production release 2026122201 of 22 Dec). So steps 1 and 2 are finished; what is
+still missing is step 3 (the API key), the "Declare your trader status" banner in the Console (Policy →
+App content), and the merchant account if Play billing is ever switched on.
+
 1. Developer account
    play.google.com/console → create a developer account → choose ORGANISATION (Dendo), not personal.
    (A personal account must run a 14-day closed test with 20 testers before it may publish.)

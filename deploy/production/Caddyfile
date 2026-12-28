@@ -121,7 +121,11 @@
 # Public website (landing/), indexable in production.
 {$WEB_HOST} {$WEB_HOST_NEW} {$WEB_HOST_WWW} {
 	# LoopVib domains (21 Dec): the www name of the new website (WEB_HOST_WWW, e.g. www.loopvib.com) goes to WEB_HOST_NEW (301).
-	@wwwname expression `"{$WEB_HOST_WWW}" != "" && "{$WEB_HOST_NEW}" != "" && {http.request.host} == "{$WEB_HOST_WWW}"`
+	# Not /.well-known/ files: Google checks assetlinks.json on the www name itself (a 301 there fails the deep-link check, Play Console 28 Dec).
+	@wwwname {
+		not path /.well-known/*
+		expression `"{$WEB_HOST_WWW}" != "" && "{$WEB_HOST_NEW}" != "" && {http.request.host} == "{$WEB_HOST_WWW}"`
+	}
 	redir @wwwname https://{$WEB_HOST_NEW}{uri} 301
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	# LoopVib rename: OLD_PAGES_REDIRECT=on sends page views on the old address to the new one (302, so it can be undone). Off until the
