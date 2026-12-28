@@ -7338,6 +7338,7 @@
   "app.screens.DesignMaker.to_avatar": "என் சுயவிவரப் படமாக வை",
   "app.screens.DesignMaker.to_cover": "என் கவர் படமாக வை",
   "app.screens.EditProfile.cover_ready": "கவர் தயார். சேமி என்பதைத் தட்டவும்.",
+  "app.screens.CityMap.no_kinds": "இடங்களின் எந்த வகையும் இன்னும் இயக்கப்படவில்லை.",
   "app.chat.MoodPeople.ends_h": "{n} மணி நேரத்தில் முடியும்",
   "app.chat.MoodPeople.ends_m": "{n} நிமிடத்தில் முடியும்",
   "app.chat.MoodPeople.many": "{n} Moods",

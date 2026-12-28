@@ -33,7 +33,7 @@ import { linkKey } from '../lib/linkKey';
 import { MistLayer, useMist } from '../engines/Mist';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
 import { TravelOff } from '../components/TravelOff';
-import { MAP_LICENCE, activeFirst, startLayer } from '../lib/cityMap';
+import { MAP_LICENCE, activeFirst, emptyKey, startLayer } from '../lib/cityMap';
 import { CLUSTER_FROM, CREDIT_MS, FUEL_NAMES, KM_STEPS, MORE_ICON, MapFilter, PLUG_NAMES, SavedFilter, clusterPins, filterFor, filterOn, filterParts, filterQuery, mapName, moreLines, sameFilter, savedFor, screenAt, wheelName } from '../lib/cityMap';
 import { dropFilter, saveFilter, savedFilters } from '../lib/mapSavedFilters';
 import { DrawnGround } from '../components/DrawnGround';
@@ -91,7 +91,7 @@ export function CityMap({ route, navigation }: any) {
   const [kept2, setKept2] = useState<SavedFilter[]>([]); useEffect(() => { if (savedOn) savedFilters().then(setKept2).catch(() => {}); }, [savedOn]);
   const [seen, setSeen] = useState<Seen[]>([]); const histOn = info?.history === true;      // on this phone only; never sent
   useEffect(() => { if (histOn) loadSeen().then(setSeen); else setSeen([]); }, [histOn]);
-  const [flt, setFlt] = useState<MapFilter>({}); const [notKnown, setNotKnown] = useState(0); const [creditOpen, setCreditOpen] = useState(true);      // owner 14 Dec: one filter; the credit waits behind the small i
+  const [flt, setFlt] = useState<MapFilter>({}); const [notKnown, setNotKnown] = useState(0); const [noKinds, setNoKinds] = useState(false); const [creditOpen, setCreditOpen] = useState(true);      // owner 14 Dec: one filter; the credit waits behind the small i
   useEffect(() => { if (!info) return; setCreditOpen(true); const id = setTimeout(() => setCreditOpen(false), CREDIT_MS); return () => clearTimeout(id); }, [!!info]);
   useEffect(() => { const l = info ? startLayer(route?.params?.layer, info) : null; if (l) { setLayer(l); setFlt(f => filterFor(f, l)); setSel(null); } }, [!!info, route?.params?.layer]);      // Travel home opens the map on a group
   const pickLayer = (l: string) => { setLayer(l); setFlt(f => filterFor(f, l)); setSel(null); if (z < 11) setZ(NEAR_ZOOM); };
@@ -127,8 +127,8 @@ export function CityMap({ route, navigation }: any) {
   useEffect(() => {
     if (!info || z < 11) { setItems([]); return; }
     if (off) { setItems(savedPlacesNear(kept, mid)); return; }
-    let live = true; const id = setTimeout(() => call<{ places: TravelItem[]; notKnown?: number }>('GET', `/travel/map/places?side=${side}&layer=${layer}&lat=${mid.lat.toFixed(4)}&lng=${mid.lng.toFixed(4)}${fq}`)
-      .then(r => { if (live) { setItems(r.places); setNotKnown(r.notKnown ?? 0); } }).catch(() => { if (live) { setItems([]); setNotKnown(0); } }), 350);
+    let live = true; const id = setTimeout(() => call<{ places: TravelItem[]; notKnown?: number; noKinds?: boolean }>('GET', `/travel/map/places?side=${side}&layer=${layer}&lat=${mid.lat.toFixed(4)}&lng=${mid.lng.toFixed(4)}${fq}`)
+      .then(r => { if (live) { setItems(r.places); setNotKnown(r.notKnown ?? 0); setNoKinds(r.noKinds === true); } }).catch(() => { if (live) { setItems([]); setNotKnown(0); setNoKinds(false); } }), 350);
     return () => { live = false; clearTimeout(id); };
   }, [info, at, layer, z >= 11, off, fq]);
   useEffect(() => {
@@ -270,7 +270,7 @@ export function CityMap({ route, navigation }: any) {
         onLine={ps => { setWay(ps.map(p => ({ lat: p.lat, lng: p.lng }))); const f = ps.length ? fitWay(ps, w, H) : null; if (f) { setMid(f.mid); setZ(Math.max(11, f.z)); } }} onStop={p => { setMid({ lat: p.lat, lng: p.lng }); if (z < 14) setZ(14); }} /> : null}
       {!info.tiles && !off && !show3 && info.ground !== 'drawn' ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
       {z < 11 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.zoom_in", "Zoom in, or pick a city, to see places.")}</Text>
-        : !pins.length && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}
+        : !pins.length && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{emptyKey(noKinds) === 'no_kinds' ? $t("app.screens.CityMap.no_kinds", "No kinds of place are switched on yet.") : $t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}
       {sel ? <Card style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={2}>{sel.name}</Text>
           <Text style={T.small}>{[word(sel.kind), sel.hours, far(sel.km)].filter(Boolean).join(' · ')}</Text>
