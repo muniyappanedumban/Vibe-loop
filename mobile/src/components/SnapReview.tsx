@@ -19,7 +19,7 @@ type Props = { pic?: { w?: number; h?: number }; stage: (w: number, h: number) =
   busy: boolean; progress: number | null; share: string; onShare: () => void; onDrop: () => void; panel?: React.ReactNode; note?: React.ReactNode; more?: string | null; onMore: () => void };
 export function SnapReview(p: Props) {
   const { width: W, height: H } = useWindowDimensions(), low = useLowEdge(14), up = useKeyboardLift(); const [sure, setSure] = useState(false); const box = p.pic ? fitIn(W, H, p.pic.w, p.pic.h) : { w: W, h: H - up };
-  useCover(); useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (!p.busy) setSure(true); return true; }); return () => b.remove(); }, [p.busy]);
+  useCover(); useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { if (sure) setSure(false); else if (!p.busy) setSure(true); return true; }); return () => b.remove(); }, [p.busy, sure]);   // back asks; back again keeps the picture (the question closes), as every sheet does
   return <View style={{ flex: 1, backgroundColor: '#0E0B14' }}><LightStatusBar />
     <View style={{ position: 'absolute', left: (W - box.w) / 2, top: p.pic ? (H - box.h) / 2 : 0, width: box.w, height: box.h }}>{p.stage(box.w, box.h)}</View>
     <View pointerEvents="box-none" style={{ position: 'absolute', top: topEdge(14), left: S.md, right: S.md, flexDirection: 'row', justifyContent: 'space-between' }}>

@@ -23,6 +23,7 @@ NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages", "o
                   "adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius",
                   "landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps",
                   "adworks.newCampaigns", "adworks.walletTopup", "skyline", "adminNav20", "accountTypes",
+                  "snapFirst", "commentSheet", "slimPages",      # ON by the owner, 29 Dec, in vibeloop6's chat ("yes do" to the open decision LV-6012), and the phone fault of the same day: comments inside the feed, not on a page of their own. Each is still an admin switch a person can turn off (USER_OFF)
                   "hideOffButtons"}   # hideOffButtons: ON by the owner, 16 Dec, said many times: a button of an OFF part is not shown (it shows nothing new)
                     # adminNav20: numbered admin sidebar, ON by the owner 12 Dec (redesign preview)     # 12 Dec: two released Ads Manager actions got their own switch; Skyline ON by the owner   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
 RELEASED_MOTIONS = set("""
