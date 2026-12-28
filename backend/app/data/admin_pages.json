@@ -231,6 +231,8 @@
  "access.signupOpen": ["New people may sign up",""],
  "access.updateMessage": ["What people read when an update is offered",""],
  "addons.glow.remixRelayMaxLinks": ["Twist Relay: most lines one story can have",""],
+ "auth.reviewCode": ["","The six digits the store reviewer types. Works only with the number above."],
+ "auth.reviewPhone": ["","Only the app-store reviewers use this number. It gets no SMS; the code is the one below. Clear both after the review."],
  "defaults.glow.screenshotProtection": ["","On: each person may turn it on for themselves. Android phones block the screenshot; an iPhone only tells the author."],
  "defaults.glow.videoTypes": ["","Untick a kind of video to take it away. Each kind may have its own longest length."],
  "defaults.hush.moods.viewers": ["Moods: people see who viewed theirs",""],

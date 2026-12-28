@@ -9,6 +9,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.vibeloop.mobile",
+      "config": { "usesNonExemptEncryption": false },
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
         "LSApplicationQueriesSchemes": ["nxaride"],
