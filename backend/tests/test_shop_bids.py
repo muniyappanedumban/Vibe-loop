@@ -67,7 +67,7 @@ def test_the_clock_nobody_and_staff(x):
     with SessionLocal() as db: assert L.sweep(db) == 1 and L.sweep(db) == 0
     assert value(x)["state"] == "unsold" and product(x)["stock"] == 5; assert lot(x)["state"] == "open"; assert store(x)["lot"]["state"] == "stopped"
     lot(x); bid(x, 30000); d = ok(x.c.get("/admin/shop/desks/live-bids", headers=x.admin)); assert [r["id"] for r in d["rows"]] == [x.rice]
-    one = ok(x.c.get(f"/admin/shop/desks/live-bids/{x.rice}", headers=x.admin)); assert "300" not in str(one["facts"]) and one["actions"]
+    one = ok(x.c.get(f"/admin/shop/desks/live-bids/{x.rice}", headers=x.admin)); assert "₹300" not in str(one["facts"]) and one["actions"]   # the buyer's most (₹300) stays private; a bare "300" also sits inside the end time
     ok(x.c.post(f"/admin/shop/desks/live-bids/{x.rice}", headers=x.admin, json={"action": "stop", "reason": "a test", "values": {}})); assert look(x)["state"] == "stopped" and product(x)["price"] == 5000
 
 def test_what_can_be_bid_on(x):
