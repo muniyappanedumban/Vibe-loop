@@ -209,3 +209,14 @@ export function plane(w: number, h: number, tilted: boolean) {
 
 /** 29 Dec: what the empty map says. The server sends noKinds when every kind of place is switched off for this person: then "no places here" would be untrue. */
 export const emptyKey = (noKinds: boolean): 'no_kinds' | 'none_here' => (noKinds ? 'no_kinds' : 'none_here');
+
+/** Owner 29 Dec, the photoreal style on the 3D look (features.photorealStyle): a sky that darkens upward, a glow at the horizon, haze over the far ground and a soft shadow under each pin, all flat bands the phone draws in a moment. top/height as a share of the tilted plane's height. */
+export type SkyBand = { top: number; height: number; colour: string; alpha: number };
+export function skyLayers(dark: boolean): SkyBand[] {
+  const sky = dark ? '#0B1630' : '#2E6FB5', glow = dark ? '#F2B35C' : '#FFE9B8', haze = dark ? '#1C2B4A' : '#DCE9F6'; const out: SkyBand[] = [];
+  for (let j = 0; j < 6; j++) out.push({ top: j * 0.05, height: 0.051, colour: sky, alpha: Math.round((0.5 - j * 0.08) * 100) / 100 });      // the sky: strongest at the top, gone by a third down
+  out.push({ top: 0.27, height: 0.06, colour: glow, alpha: 0.14 }, { top: 0.25, height: 0.1, colour: glow, alpha: 0.08 }, { top: 0.22, height: 0.16, colour: glow, alpha: 0.04 });      // the horizon bloom
+  for (let j = 0; j < 4; j++) out.push({ top: 0.33 + j * 0.06, height: 0.061, colour: haze, alpha: Math.round((0.16 - j * 0.04) * 100) / 100 });      // haze over the far ground
+  return out;
+}
+export const pinShadow = (size: number) => ({ width: Math.round(size * 1.4), height: Math.round(size * 0.42), radius: Math.round(size * 0.21), alpha: 0.28 });
