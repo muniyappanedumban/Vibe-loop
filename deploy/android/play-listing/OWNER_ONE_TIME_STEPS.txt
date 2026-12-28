@@ -6,7 +6,7 @@ still missing is step 3 (the API key), the "Declare your trader status" banner i
 App content), and the merchant account if Play billing is ever switched on.
 
 1. Developer account
-   play.google.com/console → create a developer account → choose ORGANISATION (Dendo), not personal.
+   play.google.com/console → create a developer account → choose ORGANISATION (the company), not personal.
    (A personal account must run a 14-day closed test with 20 testers before it may publish.)
    Pay the one-time US$25 fee and finish Google's identity check. Accept the developer agreement.
 
