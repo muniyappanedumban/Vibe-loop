@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { groundLines, pan, pinAt, pinsIn, tilesFor, tileUrl, unworld, world, zoomBy, Z_MAX, Z_MIN } from '../src/lib/cityMap.ts';
+import { emptyKey, groundLines, pan, pinAt, pinsIn, tilesFor, tileUrl, unworld, world, zoomBy, Z_MAX, Z_MIN } from '../src/lib/cityMap.ts';
 
 const chennai = { lat: 13.0827, lng: 80.2707 };
 test('world and back give the same place', () => { const w = world(chennai, 12), b = unworld(w.x, w.y, 12); assert.ok(Math.abs(b.lat - chennai.lat) < 1e-6 && Math.abs(b.lng - chennai.lng) < 1e-6); });
@@ -145,3 +145,7 @@ test('the VibeMap shows the groups, the saved chips and the settings button only
   for (const x of ["useSwitch('mapClusters')", "useSwitch('mapSavedFilters')", 'clustersOn && pins.length >= CLUSTER_FROM', 'savedOn ? savedFor(kept2, layer)', 'permGone ? <Btn', 'Linking.openSettings()']) assert.ok(m.includes(x), x);
 });
 
+
+test('an empty map says that the kinds are off when the server says so', () => {
+  assert.equal(emptyKey(true), 'no_kinds'); assert.equal(emptyKey(false), 'none_here');
+});

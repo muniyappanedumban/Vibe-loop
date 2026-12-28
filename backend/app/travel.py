@@ -459,7 +459,8 @@ def map_places(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le
     elif layer.startswith("near:") and layer[5:] in NEAR:          # the point is used for this answer only: never saved, never shown to anyone
         _need(db, u, "travelNearMe", side); return {"places": near(db, lat, lng, NEAR[layer[5:]], NEAR_KM, n=30)}
     else: raise HTTPException(422, "Unknown layer")
-    return {"places": near(db, lat, lng, kinds, 10.0, n=60) if kinds else []}
+    if layer == "places" and not kinds: return {"places": [], "noKinds": True}      # 29 Dec: every kind of place is off for this person; the app says that, not "no places here"
+    return {"places": near(db, lat, lng, kinds, 10.0, n=60)}
 
 def _save_json(s: TravelSave) -> dict: return {"id": s.id, "place": s.place, "area": s.area, "note": s.note, "budget": s.budget, "month": s.month, "visited": s.visited}
 

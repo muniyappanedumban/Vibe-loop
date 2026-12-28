@@ -30755,5 +30755,6 @@
   "app.catering.gst_on_top": "GST is added on top of my prices",
   "app.catering.overtime_after": "Overtime after (hours)",
   "app.catering.meals_charge": "Meals",
-  "app.catering.caption": "Caption"
+  "app.catering.caption": "Caption",
+  "app.screens.CityMap.no_kinds": "No kinds of place are switched on yet."
 }

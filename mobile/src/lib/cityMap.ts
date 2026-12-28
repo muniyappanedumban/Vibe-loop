@@ -206,3 +206,6 @@ export function plane(w: number, h: number, tilted: boolean) {
   const pw = Math.round(w * TILT.grow), ph = Math.round(h * TILT.grow);
   return { w: pw, h: ph, left: Math.round((w - pw) / 2), top: Math.round((h - ph) / 2 - h * TILT.lift) };
 }
+
+/** 29 Dec: what the empty map says. The server sends noKinds when every kind of place is switched off for this person: then "no places here" would be untrue. */
+export const emptyKey = (noKinds: boolean): 'no_kinds' | 'none_here' => (noKinds ? 'no_kinds' : 'none_here');

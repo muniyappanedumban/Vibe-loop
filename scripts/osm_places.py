@@ -17,6 +17,15 @@ from collections import defaultdict
 
 CREDIT = "© OpenStreetMap contributors (ODbL 1.0)"
 PER_FILE = 5000
+
+
+def one_of_each(ps):
+    """The same place twice (a node and a way, or two extracts): one name, one kind, one spot to 11 m = one pin. The first stays."""
+    seen: set = set(); out = []
+    for p in ps:
+        k = (p["name"].strip().lower(), p["kind"], round(p["lat"], 4), round(p["lng"], 4))
+        if k not in seen: seen.add(k); out.append(p)
+    return out
 INDIA = (6.0, 38.0, 68.0, 98.0)
 TOWN_KM = {"city": 30.0, "town": 15.0, "village": 6.0}      # how far a place may be from the town it is filed under
 
@@ -253,13 +262,14 @@ def make(src: str, out: str, date: str) -> dict:
     for key, ps in sorted(areas.items()):
         area = label[key]
         ps = {p["id"]: p for p in [x for x in ps.values() if x["kind"] != "street"] + one_street([x for x in ps.values() if x["kind"] == "street"])}
-        every = sorted(ps.values(), key=lambda p: (p["kind"] == "street", rank.get(p["kind"], len(RANK)), p["name"]))
+        every = sorted(one_of_each(ps.values()), key=lambda p: (p["kind"] == "street", rank.get(p["kind"], len(RANK)), p["name"]))
         st = state_of.get(key) or "State not in the data"; dn = dist_of.get(key) or "District not in the data"; d = os.path.join(out, slug(st), slug(dn)); os.makedirs(d, exist_ok=True)
         if key in dist_of and dist_of[key]: report[st]["districts"].add(dn)
         report[st]["towns"] += 1
-        # A big city has more places than one file may hold: it goes into several files, each an area of its own ("Bengaluru", "Bengaluru (2)"), so nothing is cut.
+        # A big city has more places than one file may hold: it goes into several files of the SAME area, which the host loader loads together, so nothing is cut
+        # (29 Dec: files named "Bengaluru (2)" had made four cities of one on the map; scripts/merge_area_chunks.py mends an old load).
         for part in range(0, len(every), PER_FILE):
-            items = every[part:part + PER_FILE]; name = area[:60] if part == 0 else "%s (%d)" % (area[:54], part // PER_FILE + 1); split += part > 0
+            items = every[part:part + PER_FILE]; name = area[:60]; split += part > 0
             body = json.dumps({"area": name, "places": items}, ensure_ascii=False, separators=(",", ":"))
             fn = slug(name); n = 1
             while (d, fn) in used: n += 1; fn = "%s-%d" % (slug(name), n)      # two names can shorten to the same file name: neither is written over
