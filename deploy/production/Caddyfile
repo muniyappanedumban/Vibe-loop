@@ -1,3 +1,12 @@
+# Since 27 Dec the live host stands behind the AWS load balancer, which holds the public certificates (ACM) and talks to Caddy on 443.
+# Caddy signs its own certificates for every name here (local_certs): asking Let's Encrypt from behind the load balancer fails, and a
+# reload without this block drops every certificate (all sites 502 for two minutes, 28 Dec 16:56). The load balancer's health check
+# comes without a server name: default_sni gives it the API certificate. Keep this block first; the host file must equal this file.
+{
+	local_certs
+	default_sni api.loopvib.com
+}
+
 # Content-Security-Policy for the admin host's three apps (bg vibeloop2, 5 Dec). The header NAME comes from CSP_HEADER: staging starts with
 # Content-Security-Policy-Report-Only (the browser only reports), and enforcing is CSP_HEADER=Content-Security-Policy in .env, no code change.
 # Only the API host may be called; images and media may come from any https address (media links are S3 or the API); styles allow inline
