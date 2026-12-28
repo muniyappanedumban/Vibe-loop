@@ -1975,7 +1975,7 @@ from . import meaning_search as _msr; app.include_router(_msr.router)  # meaning
 from . import raji_bills as _rbl; app.include_router(_rbl.router)  # RAJI bill due dates from the person's own paid list (rajiBillDue, OFF)
 from . import rji_connectors as _rcon; app.include_router(_rcon.router)  # RAJI outside connectors, OAuth (features.rajiConnectors, OFF)
 from . import models_local as _mloc; app.include_router(_mloc.router)
-from . import rji_series as _rser; app.include_router(_rser.router)  # RAJI series posts: cards + caption from the person's words, drawn on our picture server (features.rajiSeries, OFF; owner 28 Dec)  # the model files in the models folder: present, switch, what waits (owner 27 Dec)
+from . import rji_series as _rser, picture_style as _pstyle; app.include_router(_rser.router); app.include_router(_pstyle.router)  # one standing photoreal picture style for every drawing path (features.photorealStyle, OFF; owner 29 Dec)  # RAJI series posts: cards + caption from the person's words, drawn on our picture server (features.rajiSeries, OFF; owner 28 Dec)  # the model files in the models folder: present, switch, what waits (owner 27 Dec)
 from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); app.include_router(_shop_pay.money_sending.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)

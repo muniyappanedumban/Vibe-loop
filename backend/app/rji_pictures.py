@@ -145,8 +145,9 @@ def work(db: Session, r: M.KV, j: dict) -> None:
     from .render import media_dir
     key = r.key; cfg = config(db); why = refused(j["script"], cfg)
     if why: j.update(status="failed", error=why); r.value = dict(j); db.commit(); return
-    w, h = SIZES[j["shape"]]; db.commit()      # no database connection is held while it is drawn
-    try: png = _ask(cfg, j["script"], w, h, float(cfg["timeoutSec"]))
+    from . import picture_style
+    w, h = SIZES[j["shape"]]; words = picture_style.styled(db, j["script"], db.get(M.User, j["owner"])); db.commit()      # the standing style after the person's words (owner 29 Dec); no database connection is held while it is drawn
+    try: png = _ask(cfg, words, w, h, float(cfg["timeoutSec"]))
     except Exception as e:
         log.info("picture %s: %s", j["id"], type(e).__name__); _said(db, cfg, False, "The server stopped answering while it made a picture.")
         j.update(status="queued", tries=max(0, int(j["tries"]) - 1), error=None)      # the server's fault, not the job's: it waits for the server

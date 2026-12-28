@@ -131,7 +131,8 @@ def work(db: Session, r: M.KV, j: dict) -> None:
     while len(outs) < total:
         i = len(outs); hero = None
         if i < len(plan["cards"]):
-            try: hero = P._ask(cfg, f"{pack['hero']}: {plan['cards'][i]['hero']}", HERO, HERO, float(cfg["timeoutSec"]))
+            from . import picture_style
+            try: hero = P._ask(cfg, picture_style.styled(db, f"{pack['hero']}: {plan['cards'][i]['hero']}", owner), HERO, HERO, float(cfg["timeoutSec"]))
             except Exception as e:
                 log.info("series %s card %s: %s", j["id"], i, type(e).__name__); P._said(db, cfg, False, "The server stopped answering while it made a series.")
                 j.update(status="queued", tries=max(0, int(j["tries"]) - 1), error=None, outs=outs)
