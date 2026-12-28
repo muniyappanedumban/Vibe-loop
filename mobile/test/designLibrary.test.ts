@@ -38,3 +38,16 @@ test('800 and more designs in every kind, with Hindi and Tamil sample words, fil
   for (const t of D.templates.filter((x: any) => x.say)) for (const o of drawTemplate(t, D.sets[t.set], t.say, LOOKS[0]) as any[]) if (o.t === 'text') assert.ok(!o.text.endsWith('…'), `${t.id}: ${o.text}`);
   assert.equal(pagePath('resume', '', 0, 'ta'), '/maker/templates?start=0&kind=resume&lang=ta');
 });
+
+test('a hero poster has a photoreal page: no drawn figures, lighting layers, the same words', () => {
+  const heroes = D.templates.filter((t: any) => t.set === 'hero' || t.set === 'herostory'); assert.equal(heroes.length, 20);
+  for (const t of heroes) {
+    assert.ok(Array.isArray(t.real) && t.real.length > t.ops.length, t.id);
+    assert.ok(!t.real.some((o: any) => o[0] === 'c'), 'no drawn heads: the photo is the only person');
+    assert.deepEqual(t.real.filter((o: any) => o[0] === 't').map((o: any) => o[1]).filter((k: string, i: number, a: string[]) => a.indexOf(k) === i), t.ops.filter((o: any) => o[0] === 't').map((o: any) => o[1]).filter((k: string, i: number, a: string[]) => a.indexOf(k) === i));
+    const set = D.sets[t.set]; const v = { title: 'Mass', top: 'A film', line: 'Now', from: 'Us' };
+    const plain = drawTemplate(t, set, v, lookOf('saffron')), real = drawTemplate(t, set, v, lookOf('saffron'), false, true);
+    assert.ok(real.length > plain.length && real.filter(o => o.t === 'photo').length === 1 && real.filter(o => o.t === 'text').length > plain.filter(o => o.t === 'text').length);
+    assert.deepEqual(drawTemplate(t, set, v, lookOf('saffron'), false, false), plain);
+  }
+});

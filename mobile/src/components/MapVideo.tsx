@@ -10,7 +10,7 @@ import { Btn, Card, Chip, Field, ToggleRow } from './UI';
 import { CityPicture, Waiting, lightName, useCity3d, useFlatWhy } from './City3dView';
 import { DesignSheet, SheetRef } from './DesignSheet';
 import { call } from '../lib/api';
-import { t as $t, useShownLang } from '../lib/config';
+import { t as $t, useShownLang, useSwitch } from '../lib/config';
 import { micHold } from '../lib/micHold';
 import { audio } from '../lib/sound';
 import { uploadMedia } from '../lib/uploads';
@@ -26,6 +26,7 @@ const FL: Record<Flight, () => string> = { circle: () => $t('app.components.MapV
 const rowStyle = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm, marginBottom: S.md };
 
 export function MapVideo({ navigation, start, show, sounds, myId }: { navigation: any; start?: { lat: number; lng: number; name?: string } | null; show: (m: string, k?: 'ok' | 'err') => void; sounds: { id: string; title: string }[]; myId?: string | null }) {
+  const realOn = useSwitch('photorealStyle');      // owner 29 Dec: the photoreal look of the 3D engine
   const lang = useShownLang(); const [rules, setRules] = useState<Rules | null>(null); const [info, setInfo] = useState<City3dInfo | null | undefined>(undefined); const [look, setLook] = useState<LookPrefs | null>(null); const why = useFlatWhy(look ? { ...look, flatLow: false } : null);
   const [at, setAt] = useState<At | null>(start ? { lat: start.lat, lng: start.lng } : null); const [place, setPlace] = useState(start?.name ?? ''); const [flight, setFlight] = useState<Flight>('down'); const [sec, setSec] = useState(20); const [light, setLight] = useState<Light>('morning');
   const [points, setPoints] = useState<MapPoint[]>([{ name: start?.name ?? '', text: '', ...(start ? { lat: start.lat, lng: start.lng } : {}) }]); const [words, setWords] = useState(true); const [withId, setWithId] = useState(true); const [sound, setSound] = useState<string | null>(null); const [voice, setVoice] = useState<{ uri: string; sec: number } | null>(null);
@@ -46,7 +47,7 @@ export function MapVideo({ navigation, start, show, sounds, myId }: { navigation
   // The film: pictures drawn one by one, sent in small parts, then joined on the server with the words, the sound and the person's own voice.
   const make = async () => { if (busy !== null || !rules || !town.city) return; stop.current = false; setPlay(false); setBusy(0); const id = flightId(); let film: Awaited<ReturnType<typeof openFilm>> | null = null;
     try { const ov = words ? await Promise.all(shown.map((_, i) => sheets.current[i]!.png(720, 1280))) : []; const spoken = voice ? (await uploadMedia(voice.uri, 'audio/mp4', `map-voice-${Date.now()}.m4a`)).url : undefined;
-      film = await openFilm(town.city, moving && look?.moving === true, FILM.w, FILM.h); const count = sec * rules.fps; let part: string[] = [], from = 0;
+      film = await openFilm(town.city, moving && look?.moving === true, FILM.w, FILM.h, undefined, realOn); const count = sec * rules.fps; let part: string[] = [], from = 0;
       for (let i = 0; i < count; i++) { if (stop.current) return; part.push(await film.shot(flightCam(flight, i / (count - 1), stops), light, i / rules.fps)); if (part.length === rules.partMax || i === count - 1) { await call('POST', '/maker/story/flight/part', { id, at: from, frames: part }, 60000); from = i + 1; part = []; setBusy(from / count * 0.9); } }
       const r = await call<{ mp4: string; left: number }>('POST', '/maker/story/flight/finish', { id, count, words: ov.map((png, i) => ({ png: png.replace(/\s/g, ''), ...times[i] })), ...(sound ? { sound } : {}), ...(spoken ? { voice: spoken } : {}) }, 240000); if (stop.current) return; setMade(r.mp4); setRules(x => (x ? { ...x, left: r.left } : x)); }
     catch (e: any) { if (!stop.current) show(e?.message ?? 'The video was not made. Please try again.', 'err'); } finally { film?.close(); if (!stop.current) setBusy(null); } };
@@ -60,7 +61,7 @@ export function MapVideo({ navigation, start, show, sounds, myId }: { navigation
   if (why === 'old' || dead) return <Text style={T.small}>{$t('app.components.MapVideo.old', 'This phone can’t draw the 3D map, so it can’t make a map video. Your other stories work as before.')}</Text>;
   const cam = play ? pointNow(Math.max(1, shown.length), now) : 0; const on = shown[cam]; const working = busy !== null;
   return <View>
-      {!town.city ? <Waiting part={town.part} height={420} err={town.err} /> : <CityPicture city={town.city} still={still} play={play} eye={play ? s => ({ cam: flightCam(flight, s / sec, stops), light }) : undefined} moving={moving && look?.moving === true} height={420} onFail={() => setDead(true)} handlers={play || working ? undefined : hands.panHandlers}>
+      {!town.city ? <Waiting part={town.part} height={420} err={town.err} /> : <CityPicture real={realOn} city={town.city} still={still} play={play} eye={play ? s => ({ cam: flightCam(flight, s / sec, stops), light }) : undefined} moving={moving && look?.moving === true} height={420} onFail={() => setDead(true)} handlers={play || working ? undefined : hands.panHandlers}>
         <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, bottom: 14, alignItems: 'center' }}>{words && on ? <View style={{ backgroundColor: 'rgba(10,14,30,0.62)', borderRadius: 12, paddingHorizontal: vsp(12), paddingVertical: vsp(8) }}><Text style={{ color: '#FFD24A', fontWeight: '800', fontSize: vfs(18), textAlign: 'center' }}>{on.name}</Text>{on.text ? <Text style={{ color: '#fff', fontWeight: '600', fontSize: vfs(14), textAlign: 'center' }}>{on.text}</Text> : null}</View> : null}</View>
         <Text style={{ position: 'absolute', left: 10, top: 10, color: '#fff', fontSize: vfs(11), backgroundColor: 'rgba(10,14,30,0.6)', borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(3), overflow: 'hidden' }}>{$t('app.components.MapVideo.made_by', 'Computer-made')}</Text></CityPicture>}
       <View style={[rowStyle, { marginTop: S.sm }]}><Btn small icon={play ? 'pause' : 'play'} disabled={!town.city || working} title={play ? $t('app.components.MapVideo.stop', 'Stop') : $t('app.components.MapVideo.play', 'Play the flight')} onPress={() => { setNow(0); setAim(null); setPlay(!play); }} />
