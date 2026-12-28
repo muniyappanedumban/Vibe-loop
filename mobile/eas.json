@@ -34,13 +34,13 @@
   "submit": {
     "staging": {
       "ios": {
-        "ascAppId": "SET_AFTER_APP_STORE_CONNECT",
+        "ascAppId": "6839949963",
         "appleTeamId": "67AL8C3XV4"
       }
     },
     "production": {
       "ios": {
-        "ascAppId": "SET_AFTER_APP_STORE_CONNECT",
+        "ascAppId": "6839949963",
         "appleTeamId": "67AL8C3XV4"
       }
     }

@@ -173,6 +173,13 @@ def sms_total(db: Session) -> None:
     if n * 5 >= most * 4 and not cache.peek(day + ":told"):
         cache.put(day + ":told", 1, 86_400); logging.getLogger("vibeloop.otp").error("sign-in SMS today: about %s of %s (80%%). Raise limits.smsPerDayTotal in the admin panel or expect SMS codes to stop", n, most)
 
+def review_login(db: Session, phone: str | None) -> str | None:
+    """Store reviewers (28 Dec): the admin's auth.reviewPhone gets auth.reviewCode as its code and no SMS; empty = off. Nobody else changes."""
+    from .user_app import setting
+    try: want, code = normalize_phone(str(setting(db, "auth.reviewPhone") or "")), str(setting(db, "auth.reviewCode") or "").strip()
+    except Exception: return None
+    return code if want and phone and normalize_phone(phone) == want and len(code) == 6 and code.isdigit() else None
+
 def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: str, identifier: str, ip: str) -> dict:
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""
     from .routes_identity import otp_hash, OTP_TTL_MS
@@ -180,7 +187,8 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     who = identifier.lower()[:200]; to = dict.fromkeys((who, target.lower()[:200]))      # the account, and the number or mail address it goes to
     enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", *to, ip=ip)
     if channel == "sms": sms_total(db)
-    code = f"{secrets.randbelow(10**6):06d}"
+    fixed = review_login(db, target) if channel == "sms" else None
+    code = fixed or f"{secrets.randbelow(10**6):06d}"
     r: M.OtpRequest | None = None      # set only for an account; CodeQL: never read before it is set
     if u:
         # 20 Dec (SMS audit cause 2): a late SMS must still work after a resend, so the newest earlier code stays live until its own end; only older ones close
@@ -195,7 +203,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     db.commit()
     from .config import DEMO_OTP as _demo
     OTP_ID.set(r.id if r else None)
-    sent = deliver(db, channel, target, u.name, code) if u else None
+    sent = (True if fixed else deliver(db, channel, target, u.name, code)) if u else None
     # A failed SMS is said, not hidden (14 Dec: the person read "sent" and waited). The same for a number without an account while SMS is failing.
     if channel == "sms" and not _demo and (sent is False or (u is None and sms_failing())): raise HTTPException(503, SMS_FAIL, headers={"Retry-After": "60"})
     out = {"sent": True, "channel": channel, **({"notArrived": NOT_ARRIVED} if channel == "sms" else {}), "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
@@ -479,10 +487,11 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     sms_total(db)
     for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == None, M.OtpRequest.identifier == phone, M.OtpRequest.purpose == PRE, M.OtpRequest.used_at == None)):  # noqa: E711
         old.used_at = M.now_ms()
-    code = f"{secrets.randbelow(10**6):06d}"
+    fixed = review_login(db, phone)
+    code = fixed or f"{secrets.randbelow(10**6):06d}"
     r = M.OtpRequest(user_id=None, identifier=phone, ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel="sms", purpose=PRE, target=phone)
     db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); db.commit()
-    sent = deliver(db, "sms", phone, "", code)
+    sent = True if fixed else deliver(db, "sms", phone, "", code)
     if sent is False and not DEMO_OTP: raise HTTPException(503, SMS_FAIL, headers={"Retry-After": "60"})      # 26 Dec: said here too, as in issue(); it was "sent" even when the SMS was refused
     out = {"sent": True, "channel": "sms", "to": mask_phone(phone), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
     if DEMO_OTP:
