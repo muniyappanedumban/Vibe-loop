@@ -40,8 +40,8 @@ test("a video is drawn with the Drop's lens and place, like its card", () => { c
 // Read from the source (these screens can't be rendered in node).
 const home = read('../src/screens/Social.tsx'), feed = read('../src/components/WatchFeed.tsx'), view = read('../src/components/MediaViewer.tsx');
 test('OFF is today: a tap on a card opens the Drop, and nothing is drawn', () => {
-  assert.match(home, /if \(nvOn && onWatch && [^;]*return onWatch\([^;]*\); if \(!inDetail\) return navigation\.navigate\('PostDetail', \{ id: p\.id \}\);/);
-  assert.match(home, /\{watch && nvOn \? <WatchFeed /); assert.match(home, /const stream = watch \? /);
+  assert.match(home, /if \(onWatch && [^;]*return onWatch\([^;]*\); if \(!inDetail\) return navigation\.navigate\('PostDetail', \{ id: p\.id \}\);/);      // owner 29 Dec: a video opens the player at once, whatever the viewer switch says
+  assert.match(home, /\{watch && \(nvOn \|\| watch\.video\) \? <WatchFeed /); assert.match(home, /const stream = watch \? /);
 });
 test('one clip at a time: cards behind stop, the open Drop is the only one drawn, another Drop starts afresh', () => {
   assert.match(home, /active=\{!watch\}/); assert.equal((feed.match(/<MediaViewer /g) ?? []).length, 1); assert.doesNotMatch(feed, /VideoClip|FlatList|\.map\(/); assert.match(view, /<Shell key=\{source\.set \?\? ''\}/); assert.match(feed, /set: id,/);
@@ -63,7 +63,7 @@ test('hiding a card tells the stream, Undo too', () => assert.match(home, /if \(
 
 const hook = read('../src/screens/useWatch.tsx');
 test('Nearby and the Drop page: off gives the card nothing, and nothing is drawn', () => {
-  assert.match(hook, /onWatch: on \? /); assert.match(hook, /view: at && on \? <WatchFeed /); assert.match(hook, /const stream = at \? /);
+  assert.match(hook, /onWatch: \(p: Post, index: number\) => \{ if \(on \|\| videoPost\(p\)\) setAt\(/); assert.match(hook, /view: at && \(on \|\| at\.video\) \? <WatchFeed /); assert.match(hook, /const stream = at \? /);
   for (const f of ['Nearby', 'PostMedia']) { const s = read(`../src/screens/${f}.tsx`); assert.match(s, /\{w\.view\}/); assert.match(s, /!w\.open\} onWatch=\{w\.onWatch\} onHide=\{w\.onHide\}/); }
 });
 test('both use the same list rules as Home: deletes, blocks, hidden cards, label, blur', () => {

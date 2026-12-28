@@ -66,7 +66,7 @@ import { useConfig, useFeature } from '../lib/config';
 import { VoiceAsk } from './Saathi';
 import { readNext } from '../lib/learnNext';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
-import { gridSet, postOf } from '../lib/viewerSet';
+import { gridSet, postOf, videoPost } from '../lib/viewerSet';
 import { pictureLabel } from '../lib/pictureLabel';
 import { creator, useSocial, followLabel } from '../store/useSocial';
 import { isVideoUrl, pictureOf, posterOf } from '../lib/uploads';
@@ -277,7 +277,7 @@ function CreatorProfileShown({ navigation, route }: any) {
   const ready = useSession(s => s.mode === 'online' && !!s.token);      // opened from a link: the sign-in can come after the page
   useEffect(loadSrv, [id, ready, so.following, so.requested]);      // the lists, not their length: read again when the server has answered, else the number of followers stays the old one
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
-  const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(posts, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
+  const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn || videoPost(p) ? gridSet(posts, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
   const c = (srv?.user ?? c0) as typeof c0;
   // Highlights row (saved Blinks), admin switch features.highlights
   const [hl, setHl] = useState<any[]>([]);

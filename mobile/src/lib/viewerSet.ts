@@ -47,6 +47,9 @@ export function postItems(p: any, abs: (u: string) => string): ViewerItem[] {
   const list: any[] = p.media?.length > 1 ? p.media : p.mediaUrl || p.media?.[0] ? [{ url: p.media?.[0]?.url ?? p.mediaUrl, kind: p.media?.[0]?.kind ?? (p.mediaKind === 'video' ? 'video' : 'image') }] : [];
   return list.filter(m => m?.url).map((m, i) => ({ key: keyOf(p.id, i), kind: m.kind === 'video' ? 'video' as const : 'image' as const, uri: abs(m.url), caption: p.text || undefined, edit: i === 0 ? p.edit ?? null : null, photoEdit: p.canvas?.photos?.[i] ?? undefined, ...layers(p, m.kind === 'video', i) }));
 }
+/** Owner 29 Dec (phone fault 4, "no need 3 pages to open a video"): a post with a video opens the full-screen player at once, from any card
+ *  or grid, whatever the photo viewer switch (features.mediaViewer) says. Photos keep following that switch, so nothing else changes. */
+export const videoPost = (p: any): boolean => !!p && (p.kind === 'motion' || p.mediaKind === 'video' || (Array.isArray(p.media) && p.media.some((m: any) => m?.kind === 'video')));
 /** A profile grid as one set: every photo and video of the Drops already loaded, in grid order. Opens at the Drop tapped; null = it has none, so open the Drop. */
 export function gridSet(posts: readonly any[], id: string, abs: (u: string) => string): { items: ViewerItem[]; currentKey: string } | null {
   const items = posts.flatMap(p => postItems(p, abs)); return indexOf(items, keyOf(id, 0)) < 0 ? null : { items, currentKey: keyOf(id, 0) };
