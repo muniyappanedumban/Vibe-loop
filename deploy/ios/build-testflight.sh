@@ -23,7 +23,7 @@ if [ -z "${EXPO_ASC_ISSUER_ID:-}" ] && [ -r "$KEYS/apple/issuer-id.txt" ]; then 
 export EXPO_ASC_ISSUER_ID="${EXPO_ASC_ISSUER_ID:?put the Issuer ID in $KEYS/apple/issuer-id.txt (App Store Connect > Users and Access > Integrations)}"
 export EXPO_TOKEN="$(tr -d '[:space:]' < "$KEYS/expo/expo-access-token.txt")"
 export EXPO_ASC_API_KEY_PATH="$ASC_KEY" EXPO_ASC_KEY_ID="$(basename "$ASC_KEY" .p8 | sed 's/AuthKey_//')"
-export EXPO_APPLE_TEAM_ID=67AL8C3XV4
+export EXPO_APPLE_TEAM_ID=67AL8C3XV4 EXPO_APPLE_TEAM_TYPE=INDIVIDUAL   # the team is an individual membership: EAS must not guess Enterprise
 [ -d node_modules ] || npm ci --no-audit --no-fund
 EAS="npx --yes eas-cli@latest"
 echo "== build ($PROFILE)"
