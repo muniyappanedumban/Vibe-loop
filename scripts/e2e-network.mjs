@@ -33,8 +33,9 @@ const stillOpen = (ms = 0) => [...open].filter(([, t]) => Date.now() - t >= ms).
 const visit = async (url, ready) => { seen = []; open.clear(); await pg.goto(url, { waitUntil: 'domcontentloaded' }); await ready(); };
 const signInForm = () => pg.getByRole('textbox').first().waitFor({ timeout: 30000 });
 try {
-  await visit(`${base}/?s=SignIn`, signInForm);
-  await pg.evaluate(a => { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state.apiUrl = a; localStorage.setItem(k, JSON.stringify(s)); }, API);
+  // The API address is written before any page script runs (an init script), never with page.evaluate right after a load: the sign-in page still
+  // loads its parts (SignInPromo, StatusVeil, VibeMoji) at that moment and a navigation then destroyed the evaluate's context twice in CI (28 Dec).
+  await ctx.addInitScript(a => { try { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state = s.state || {}; if (s.state.apiUrl !== a) { s.state.apiUrl = a; localStorage.setItem(k, JSON.stringify(s)); } } catch {} }, API);
   await visit(`${base}/?s=SignIn`, signInForm);
   const other = pg.getByRole('button', { name: /^Use email, @ID/ }).first(); if (await other.isVisible().catch(() => false)) { await other.click(); await signInForm(); }   // phone-first sign-in: switch to @ID
   const demo = pg.getByText('Demo mode', { exact: false }).first();
@@ -97,7 +98,7 @@ try {
   await visit(`${base}/?s=Motion`, () => pg.waitForResponse(q => q.url().startsWith(API) && q.request().method() === 'GET' && q.status() === 200, { timeout: 15000 }).catch(() => {}));
   await pg.waitForTimeout(3000);
   await ctx.setOffline(true);
-  await pg.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await pg.waitForLoadState('load').catch(() => {}); await pg.evaluate(() => window.dispatchEvent(new Event('offline'))).catch(() => pg.evaluate(() => window.dispatchEvent(new Event('offline'))));   // a navigation mid-evaluate destroys its context: once more on the new page
   const pill = await pg.getByLabel(/You're offline/).first().isVisible({ timeout: 10000 }).catch(() => false);
   ok(pill, 'Flicks shows the offline pill instead of an error');
   await ctx.setOffline(false);
