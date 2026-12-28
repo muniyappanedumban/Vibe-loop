@@ -42,16 +42,16 @@ def here(db: Session, part: str, s: S.ShopStore) -> bool:
     return parts[part, s.id]
 WAY_HOURS: dict = {}      # service -> f(db, store, date) -> hours that make it shorter, or None (shop_pickup)
 def forget(db: Session) -> None: db.info.pop("shop_days", None)
-def load(db: Session, stores) -> None:
-    """The days of many stores in one go, for a list."""
-    k = _kept(db); new = [s for s in {s.id: s for s in stores}.values() if s.id not in k["on"]] if k["live"] else []
+def load(db: Session, stores, k: dict | None = None) -> None:
+    """The days of many stores in one go, for a list. k: the caller's own _kept(), so a 5-second tick that turns between its call and this one never fills a newer dict than the one it reads."""
+    k = k or _kept(db); new = [s for s in {s.id: s for s in stores}.values() if s.id not in k["on"]] if k["live"] else []
     if not new: return
     have = SA._rules(db, [x for x in {"IN", *(y for s in new for y in (s.state_code, s.district, f"store:{s.id}"))} if x])
     for s in new: k["on"][s.id] = SA.open_at(db, PART, s.state_code or None, s.district or None, s.id, have); k["store"][s.id] = []
     ids = [s.id for s in new if k["on"][s.id]]
     for r in db.scalars(select(D).where(D.store_id.in_(ids), D.state == "on", D.to_day >= today() - timedelta(days=2))) if ids else (): k["store"][r.store_id].append(_row(r))
-def _staff(db: Session) -> list[dict]:
-    k = _kept(db)
+def _staff(db: Session, k: dict | None = None) -> list[dict]:
+    k = k or _kept(db)
     if k["staff"] is None: k["staff"] = [_row(r) for r in db.scalars(select(D).where(D.store_id.is_(None), D.state == "on", D.to_day >= today() - timedelta(days=2)).limit(3000))]
     return k["staff"]
 def _best(rows: list[dict], service: str, d: date, places: tuple = ("IN",)) -> dict | None:
@@ -72,13 +72,13 @@ def day_rule(db: Session, store: S.ShopStore | None, service: str, day: date, pl
     k = _kept(db); service = ALSO.get(service, service)
     if not k["live"]: return None
     if store is not None:
-        load(db, [store])
+        load(db, [store], k)
         if not k["on"].get(store.id): return None
         state, city, own = store.state_code, store.district, _best(k["store"].get(store.id, []), service, day)
     else:
         state, city, own = (place or {}).get("state"), (place or {}).get("district"), None
         if not SA.open_at(db, PART, state, city): return None
-    all_ = _best(_staff(db), service, day, ("IN", state or "IN", city or "IN"))
+    all_ = _best(_staff(db, k), service, day, ("IN", state or "IN", city or "IN"))
     if not own and not all_: return None
     two = [r for r in (own, all_) if r]; closed = any(r["closed"] for r in two); hours = own["hours"] if own else []
     if all_ and all_["hours"] and not closed:

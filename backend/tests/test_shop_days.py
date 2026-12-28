@@ -3,7 +3,7 @@ import threading
 from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import select
-from app import models_shop as S, shop_base as B, shop_days as SD, shop_slots as SL
+from app import models as M, models_shop as S, shop_base as B, shop_days as SD, shop_slots as SL
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_shop_orders import ALWAYS, buy, do, k, ok, put, shop, x_add  # noqa: F401
@@ -39,6 +39,14 @@ def test_the_closest_day_counts(plan):
     assert r["hours"] == [["11:00" if state else "10:00", "15:00"]] and r["most"] == 3 and r["cutoffMin"] == 90 and r["notice"] == "Come early"      # the staff's hours only make it shorter
     mine(x, name="No pickup", **{"from": str(t), "to": str(t), "closed": True, "services": ["collect"]}); assert rule(x, t)["closed"] and not rule(x, t, "quick")["closed"]
     assert mine(x, name="No pickup", **{"from": str(t), "to": str(t), "closed": True, "services": ["collect"]}) and len(ok(x.c.get(f"/shop/stores/{x.sid}/days", headers=x.seller))["items"]) == 2      # the same again is the same row
+
+def test_a_tick_that_turns_inside_one_question_changes_nothing(plan, monkeypatch):
+    """CI 27 Dec 23:19 UTC: rule() was None once. _kept() keeps one dict per 5-second tick; day_rule read one and load() filled a newer one when the tick
+    turned between the two calls (the switch look-up inside _kept takes a while on a slow machine). Here every look at the clock is a new tick."""
+    x = plan; t = d(3); staff(x, name="All India", **{"from": str(t), "where": "IN", "hours": "10:00-20:00"})
+    real = M.now_ms; n = [0]
+    def jumpy(): n[0] += 1; return real() + n[0] * 5000
+    monkeypatch.setattr(M, "now_ms", jumpy); assert rule(x, t)["hours"] == [["10:00", "20:00"]] and rule(x, d(4)) is None
 
 def test_what_a_day_may_say(plan):
     x = plan; t = str(d(2))
