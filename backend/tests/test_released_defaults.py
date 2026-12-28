@@ -41,10 +41,12 @@ R184_RELEASED = {"chatLists", "downloadOwnOriginal", "downloadOthers", "postsDow
 from app import money_pauses as MP  # noqa: E402
 # LOOK_ON: owner 27 Dec, the new look for everybody (app, web, website), the admin can switch each part off
 # hushNight: owner 19 Dec, the approved Hush look everywhere ("the real app still looks old"); admin can turn it off
+SIMPLE_APP = {"simpleMode"}   # the simple app is the default since the owner's phone round of 29 Dec (vl15-phone-1); admin OFF gives the full app back
+
 def test_released_features_stay_on_and_nothing_else_starts_on():
     on = {k for k, v in CR.BASE["features"].items() if v is True}
     assert set(CR.MONEY_OFF) == {"payouts", "paidLoops", "earn"}      # released ON, but closed for everybody by the server's payment lock; since 27 Dec OFF, so taking the lock off opens nothing
-    want = (RELEASED_ON - set(CR.MONEY_OFF)) | set(CR.LOOK_ON) | NO_SWITCH_THEN | R112 | R184_RELEASED | {"hushNight"} | (
+    want = (RELEASED_ON - set(CR.MONEY_OFF)) | set(CR.LOOK_ON) | NO_SWITCH_THEN | R112 | R184_RELEASED | {"hushNight"} | SIMPLE_APP | (
            {f"pay_{k}" for k in MP.KINDS})      # owner 17 Dec: each kind is ON under the main switch `payments`, and that is OFF
     assert CR.BASE["features"][MP.MAIN] is False
     assert sorted(want - on) == [], "people have this in the released app (or it is on the R112 list), so it stays ON"
