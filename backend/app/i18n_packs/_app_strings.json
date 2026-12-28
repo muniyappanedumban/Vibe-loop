@@ -30760,5 +30760,6 @@
   "app.screens.Studio.cover_tile_hint": "Tap the tile for another colour. It follows your light, dark or glass look.",
   "app.screens.Studio.snap_words_plain": "Write something.",
   "app.screens.Studio.story_cover": "Story cover",
-  "app.screens.Studio.cover_tile_hint2": "Follows your light, dark or glass look."
+  "app.screens.Studio.cover_tile_hint2": "Follows your light, dark or glass look.",
+  "app.screens.CityMap.no_kinds": "No kinds of place are switched on yet."
 }
