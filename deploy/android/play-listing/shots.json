@@ -1,0 +1,10 @@
+[
+  {"file": "01-glow-feed.png", "title": "Find your people. Explore your world.", "line": "Discover people, posts, topics and local communities.", "pill": "DISCOVER MORE WITH LOOPVIB", "chips": ["People", "Posts", "Local groups"]},
+  {"file": "02-video-fullscreen.png", "title": "Videos, full screen, no clutter.", "line": "Clean full-screen videos with the buttons out of the way.", "pill": "WATCH • SWIPE • ENJOY", "chips": ["Full screen", "Double tap to pause"]},
+  {"file": "03-story.png", "title": "Moments that go away by themselves.", "line": "Stories for your circle, gone after a day.", "pill": "SHARE TODAY. GONE TOMORROW.", "chips": ["24-hour stories", "Your circle only"]},
+  {"file": "04-hush-chat.png", "title": "Conversations that keep you close.", "line": "Send messages, share moments and stay in touch.", "pill": "CHAT FREELY. STAY CLOSE.", "chips": ["Voice notes", "Photos", "Groups"]},
+  {"file": "05-call.png", "title": "Stay connected, wherever you are.", "line": "Make voice and video calls and keep up with your conversations.", "pill": "VOICE • VIDEO • CONNECTION", "chips": ["Voice calls", "Video calls"]},
+  {"file": "06-vibemap-near-me.png", "title": "Places near you, on your own map.", "line": "VibeMap shows what is around you across India.", "pill": "VIBEMAP • YOUR INDIA", "chips": ["Near me", "Saved places"]},
+  {"file": "07-trip.png", "title": "Plan the trip. Keep the memories.", "line": "Trips on VibeMap with the places you saved.", "pill": "PLAN • GO • REMEMBER", "chips": ["Trips", "Timeline"]},
+  {"file": "08-profile.png", "title": "Your space, your way.", "line": "A profile that shows what you choose to share.", "pill": "YOUR PEOPLE. YOUR MOMENTS. YOUR LOOPVIB.", "chips": ["Private profile", "Comment controls"]}
+]

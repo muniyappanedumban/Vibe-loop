@@ -1,0 +1,52 @@
+GOOGLE PLAY: the owner's one-time steps (about one hour, once). Everything after this is one double-click.
+
+Already done (seen 28 Dec 2026): the developer account exists, the app "LoopVib" (app.vibeloop.mobile) is
+published on Google Play (production release 2026122201 of 22 Dec). So steps 1 and 2 are finished; what is
+still missing is step 3 (the API key), the "Declare your trader status" banner in the Console (Policy →
+App content), and the merchant account if Play billing is ever switched on.
+
+1. Developer account
+   play.google.com/console → create a developer account → choose ORGANISATION (the company), not personal.
+   (A personal account must run a 14-day closed test with 20 testers before it may publish.)
+   Pay the one-time US$25 fee and finish Google's identity check. Accept the developer agreement.
+
+2. The app
+   Console → Create app → name "LoopVib", app, free, default language English (India).
+   The package id app.vibeloop.mobile is fixed by the first upload. Keep "Play App Signing" ON (default);
+   your upload key is the one already in VibeLoop-Keys/android (vibeloop-upload.jks).
+
+3. API key for the publisher command (this is what removes you from every later release)
+   Console → Setup → API access → link (or create) a Google Cloud project → Create new service account →
+   in Google Cloud: IAM → Service accounts → that account → Keys → Add key → JSON → download.
+   Save the downloaded file as:  ~/Desktop/VibeLoop-Keys/play/service-account.json
+   Back in Play Console → API access → that service account → Manage Play Console permissions →
+   app permissions: LoopVib → tick "Release to production, exclude devices, and use Play App Signing",
+   "Release apps to testing tracks", "Manage store presence". Save.
+   Check: in Terminal run  deploy/android/publish-play.sh --check  → it must print OK.
+
+4. App content forms (Console → Policy → App content). Google has no API for these; copy from here.
+   Privacy policy: https://loopvib.com/privacy
+   App access: "All functionality is available without special access" is NOT true (phone sign-in).
+     Choose "All or some functionality is restricted" and give the reviewer the test sign-in that
+     vibeloop1 prepares (a number that signs in without a real SMS). Ask for it before you fill this.
+   Ads: No ads (the ads switch is off for the public; change this answer the day it is switched on).
+   Content rating: start questionnaire → category "Social, communication" → users can interact,
+     share user-generated content, share location (optional), no gambling, no real-money prizes.
+   Target audience: 18 and over (choosing under-18 groups adds the Families rules).
+   News app: No.  COVID-19 contact tracing: No.  Government app: No.
+   Data safety: collected and required: phone number, name/username, photos and videos the person uploads,
+     messages, device or other IDs; optional: approximate location (VibeMap "near me" only when allowed),
+     contacts (only when the person opens the contact picker). Shared with third parties: none.
+     Data is encrypted in transit: Yes. People can ask for deletion: Yes (Settings → account → delete, and
+     by e-mail on the privacy page). Payment info: only if the payments switch is on for the public; then it
+     is handled by the payment provider, add "Financial info, payment info, collected, not shared".
+   Financial features: declare only if payments are on for the public.
+
+5. Store pictures (vibeloop10 and vibeloop2 put them in deploy/android/play-listing/en-IN/images/):
+   icon/ 512x512 png, feature/ 1024x500, phone/ 2 to 8 screenshots 1080x1920. The publisher uploads them.
+
+6. Publish
+   Double-click PUBLISH-LOOPVIB-PLAY.command on the Desktop. First to the INTERNAL test track:
+   Console → Testing → Internal testing → Testers → add your own Gmail addresses → copy the opt-in link →
+   install from Play on your phone and test. When it is right, run the command again and choose production.
+   The first production review takes up to 7 days; later ones usually hours.
