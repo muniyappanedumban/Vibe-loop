@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'; import { test } from 'node:test';
+import assert from 'node:assert/strict'; import { test } from 'node:test'; import { readFileSync } from 'node:fs';
 import { BROWSER, CAM0, Corners, KIND, STRIDE, build, cityAt, degrees, dragCam, drawMovers, ears, areaOf, finish, flightCam, lookFrom, LOOK0, metres, movers, nearer, nearestRun, onScreen, pointNow, unpack, viewOf, wordTimes, type V2 } from '../src/lib/city3d.ts';
 import { filmMb, flightId, onLine, ready, wordOps } from '../src/lib/mapVideo.ts';
 const C = { lat: 13, lng: 80.2 }; const sq = [80200000, 13000000, 200, 0, 0, 200, -200, 0, 0, -200];
@@ -14,3 +14,14 @@ test('the middle of the picture is what the camera looks at, and a drag keeps th
 test('the flight visits the points in order and every point has its time', () => { const P: V2[] = [[0, 0], [100, 0], [100, 100]]; assert.deepEqual([flightCam('along', 0, P).x, flightCam('along', 0.5, P).x, flightCam('along', 1, P).y], [0, 100, 100]); assert.equal(flightCam('down', 1, []).far, 400); const w = wordTimes(3, 30); assert.ok(w[0].end < w[1].start && w[2].end <= 30); assert.deepEqual([pointNow(3, 0), pointNow(3, 0.5), pointNow(3, 1)], [0, 1, 2]); });
 test('own choices, open cities and words', () => { assert.deepEqual(lookFrom('x'), LOOK0); assert.equal(lookFrom('{"trees":false}').trees, false); assert.equal(LOOK0.moving, false); const i = { moving: false, video: true, cities: [{ name: 'T', box: [12.9, 80.1, 13.1, 80.3] as [number, number, number, number] }] }; assert.equal(cityAt(i, C)?.name, 'T'); assert.equal(cityAt(i, { lat: 20, lng: 75 }), null); assert.equal(cityAt(null, C), null);
   assert.equal(onLine([{ name: ' ', text: '' }, { name: 'A', text: ' b  c ' }])[0].text, 'b c'); assert.equal(ready([{ name: '', text: ' ' }]), false); assert.match(flightId(), /^[a-f0-9]{24}$/); assert.ok(filmMb(30, 12) > 20); const o = wordOps({ name: 'Metro lines', text: 'Two lines cross here' }, '@riya'); assert.ok(o.some(x => x.t === 'text' && x.text === '@riya') && !o.some(x => x.t === 'rect' && x.w > 330)); });
+
+test('the photoreal look is one switch inside both 3D shaders, off by default', () => {
+  for (const f of ['city3dGl.ts', 'scene3dGl.ts']) {
+    const src = readFileSync(new URL('../src/lib/' + f, import.meta.url), 'utf8');
+    assert.match(src, /uniform float [A-Z,]*RL;uniform vec2 VP;/, f + ' declares the look and the picture size');
+    assert.ok(src.includes('2.51*c+.03') && src.includes('int rr=RL>.5?2:1'), f + ': film tone curve and 25-tap shadows');
+    assert.ok(src.includes('gl_FragCoord.xy/max(VP,vec2(1.))'), f + ': the vignette never divides by zero');
+  }
+  const gl = readFileSync(new URL('../src/lib/city3dGl.ts', import.meta.url), 'utf8');
+  assert.ok(gl.includes('into: any = null, real = false)') && gl.includes("gl.uniform1f(u('RL'), real ? 1 : 0)") && gl.includes('art?: (gl: any) => Promise<Art>, real = false)'), 'draw and openFilm take the look, off unless asked');
+});

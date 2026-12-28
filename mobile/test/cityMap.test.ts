@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { groundLines, pan, pinAt, pinsIn, tilesFor, tileUrl, unworld, world, zoomBy, Z_MAX, Z_MIN } from '../src/lib/cityMap.ts';
+import { emptyKey, groundLines, pan, pinShadow, skyLayers, pinAt, pinsIn, tilesFor, tileUrl, unworld, world, zoomBy, Z_MAX, Z_MIN } from '../src/lib/cityMap.ts';
 
 const chennai = { lat: 13.0827, lng: 80.2707 };
 test('world and back give the same place', () => { const w = world(chennai, 12), b = unworld(w.x, w.y, 12); assert.ok(Math.abs(b.lat - chennai.lat) < 1e-6 && Math.abs(b.lng - chennai.lng) < 1e-6); });
@@ -140,8 +140,21 @@ test('saved filters: named by their own words, no repeat for the same group, old
   assert.ok(all.length <= MAX_SAVED_FILTERS); assert.equal(withoutSaved(all, 'near:charge', { km: 5 }).some(s => s.layer === 'near:charge'), false);
   assert.deepEqual(savedFrom('nonsense'), []); assert.deepEqual(savedFrom(JSON.stringify([{ name: 'x' }, 7, { name: 'ok', layer: 'near:food', flt: { km: 2 }, at: 1 }])).map(s => s.name), ['ok']);
 });
-test('the City view shows the groups, the saved chips and the settings button only behind their switches', () => {
+test('the VibeMap shows the groups, the saved chips and the settings button only behind their switches', () => {
   const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
   for (const x of ["useSwitch('mapClusters')", "useSwitch('mapSavedFilters')", 'clustersOn && pins.length >= CLUSTER_FROM', 'savedOn ? savedFor(kept2, layer)', 'permGone ? <Btn', 'Linking.openSettings()']) assert.ok(m.includes(x), x);
 });
 
+
+test('an empty map says that the kinds are off when the server says so', () => {
+  assert.equal(emptyKey(true), 'no_kinds'); assert.equal(emptyKey(false), 'none_here');
+});
+
+test('the photoreal sky is bands inside the plane, fading downward, with a glow and haze', () => {
+  for (const dark of [true, false]) {
+    const b = skyLayers(dark); assert.equal(b.length, 13);
+    for (const x of b) { assert.ok(x.top >= 0 && x.top + x.height <= 0.6, 'inside the upper part'); assert.ok(x.alpha > 0 && x.alpha <= 0.5); assert.match(x.colour, /^#[0-9A-F]{6}$/i); }
+    for (let j = 1; j < 6; j++) assert.ok(b[j].alpha < b[j - 1].alpha, 'the sky fades downward');
+  }
+  const s = pinShadow(20); assert.deepEqual(s, { width: 28, height: 8, radius: 4, alpha: 0.28 });
+});

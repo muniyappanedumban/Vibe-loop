@@ -248,7 +248,7 @@ def make(j: dict, cfg: dict, rules: dict, stop=None) -> dict:
     e = _place(cfg); p = j["params"]; d = folder(j["id"]); test = p["do"] == "test"; at = time.monotonic(); most = rules["people3dMaxMin"] * 60; room = rules["people3dMostMb"] * 1024 ** 2
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d, mode=0o700)
     cmd = [e["bin"], "--data", e["model"], "--person", p["person"], "--as", ",".join(p["as"]), "--poses", ",".join(p["poses"]), "--move", p["move"], "--side", str(256 if test else rules["people3dSide"]), "--samples", str(16 if test else rules["people3dSamples"]),
-           "--device", rules["people3dDevice"], "--threads", str(max(1, (os.cpu_count() or 2) - 1)), "--out", d]
+           "--device", rules["people3dDevice"], "--threads", str(max(1, (os.cpu_count() or 2) - 1)), "--out", d] + (["--style", str(cfg["style"])] if cfg.get("style") else [])      # the program the owner puts on the server reads --style (photoreal, owner 29 Dec)
     note = os.path.join(d, "log.txt")
     with open(note, "wb") as out:      # none of the server's own settings and keys go to the program
         try: run = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=out, cwd=d, start_new_session=True, env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": d, "TMPDIR": d, "LANG": "C.UTF-8"})
@@ -306,7 +306,7 @@ def turn(db: Session, stop=None) -> str | None:
     if not start: db.rollback(); return None
     r = db.get(M.KV, (SJ.NS, start), with_for_update=True, populate_existing=True)
     if not r or r.value.get("status") != "queued": db.rollback(); return None
-    r.value = {**r.value, "status": "running", "startedAt": M.now_ms(), "seen": M.now_ms(), "error": None}; j = dict(r.value); cfg, rules = _cfg(db), SD.rules(db); db.commit(); began = time.monotonic()
+    r.value = {**r.value, "status": "running", "startedAt": M.now_ms(), "seen": M.now_ms(), "error": None}; j = dict(r.value); cfg, rules = _cfg(db), SD.rules(db); cfg["style"] = __import__("app.me3d_page", fromlist=["style_text"]).style_text(db); db.commit(); began = time.monotonic()      # owner 29 Dec: the standing photoreal style text, when its switch is on
     try: upd = {"status": "done", "look": "checking", **make(j, cfg, rules, stop)}
     except (SJ.EngineWaiting, SwitchedOff): upd = {"status": "queued", "startedAt": None}
     except SJ.Cancelled: upd = {"status": "cancelled"}

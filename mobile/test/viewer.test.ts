@@ -134,7 +134,7 @@ test('a profile grid is one set in grid order; a Drop with nothing to view opens
 test('profile grids: off opens the Drop as today, on opens the viewer, and the Drop is one button away', () => {
   for (const f of ['Hub', 'Money']) {
     const s = read(`../src/screens/${f}.tsx`);
-    assert.match(s, /const nvOn = useViewerOn\(\)/); assert.match(s, /const set = nvOn \? gridSet\(/);
+    assert.match(s, /const nvOn = useViewerOn\(\)/); assert.match(s, /const set = nvOn \|\| videoPost\(p\) \? gridSet\(/);      // owner 29 Dec: a video opens the viewer at once, a photo follows the switch
     assert.match(s, /if \(!set\) return navigation\.navigate\('PostDetail', \{ id: p\.id \}\)/); assert.match(s, /actions: it => \{ nv\.close\(\); navigation\.navigate\('PostDetail', \{ id: postOf\(it\.key\) \}\)/);
   }
 });

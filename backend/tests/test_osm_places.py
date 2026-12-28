@@ -81,8 +81,15 @@ def test_a_big_city_is_split_into_files_and_nothing_is_cut(tmp_path):
     out = tmp_path / "out"; m = o.make(str(src), str(out), "test"); got = {}
     for root, _, files in os.walk(out):
         for n in files:
-            if n != "manifest.json": f = json.load(open(os.path.join(root, n))); got[f["area"]] = len(f["places"])
-    assert got == {"Kochi": 3, "Kochi (2)": 3, "Kochi (3)": 1} and m["extraFiles"] == 2 and sum(r["places"] for r in m["states"].values()) == 7
+            if n != "manifest.json": f = json.load(open(os.path.join(root, n))); got.setdefault(f["area"], []).append(len(f["places"]))
+    assert {a: sorted(n) for a, n in got.items()} == {"Kochi": [1, 3, 3]} and m["extraFiles"] == 2 and sum(r["places"] for r in m["states"].values()) == 7      # 29 Dec: every file keeps the one name; the loader puts them together
+
+
+def test_the_same_place_twice_is_one_pin():
+    import os, importlib.util
+    spec = importlib.util.spec_from_file_location("osm_places", os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "osm_places.py")); o = importlib.util.module_from_spec(spec); spec.loader.exec_module(o)
+    a = {"id": "n1", "name": "Taj Cafe", "kind": "cafe", "lat": 27.17510, "lng": 78.04210}; b = {**a, "id": "w2", "name": " taj cafe", "lat": 27.17512}; c = {**a, "id": "n3", "kind": "restaurant"}
+    assert [p["id"] for p in o.one_of_each([a, b, c])] == ["n1", "n3"]
 
 def test_every_lawful_business_and_nothing_else():
     k = O.kind_of

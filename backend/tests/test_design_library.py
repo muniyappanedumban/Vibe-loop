@@ -100,3 +100,13 @@ def test_hero_posters_need_their_own_switch(client, riya, admin, on, monkeypatch
     assert client.get("/maker/templates?q=police", headers=riya).json()["total"] >= 2      # one poster and one story for every kind of person
     kinds = {t["name"].split(",")[0] for t in L.ALL if t["set"] == "hero"}; assert len(kinds) == 10
     for t in [t for t in L.ALL if t["set"] in L.HERO_SETS]: assert t["ops"][0][0] == "f" and sum(o[0] == "c" for o in t["ops"]) >= 4 and sum(o[1] == "title" for o in t["ops"] if o[0] == "t") == 2
+
+
+def test_hero_posters_carry_a_photoreal_page():
+    """Owner 29 Dec: photoreal, cinematic, not cartoons. Every hero poster has a second page ("real") for the photoreal style switch: lighting and a grade, no drawn crew, the same words."""
+    heroes = [t for t in L.ALL if t["set"] in L.HERO_SETS]; assert len(heroes) == 20
+    for t in heroes:
+        assert len(t["real"]) > len(t["ops"]) and not any(o[0] == "c" for o in t["real"]) and any(o[0] == "p" for o in t["real"])      # rays, no heads
+        words = lambda ops: [o[1] for o in ops if o[0] == "t"]      # noqa: E731
+        assert set(words(t["real"])) == set(words(t["ops"])) and words(t["real"]).count("title") == 4      # three shadow steps and the title
+        assert all(0 < float(o[7]) <= 1 for o in t["real"] if o[0] == "r")

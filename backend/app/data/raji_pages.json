@@ -38,7 +38,7 @@
 "ChangeHandle": {"t":"New @ID","needs":[]},
 "ChangePassword": {"t":"Password","needs":["passwordChange"]},
 "ChatSecurity": {"t":"Lockdown","needs":[]},
-"CityMap": {"t":"City view","needs":["travelMap"]},
+"CityMap": {"t":"VibeMap","needs":["travelMap"]},
 "CollabCanvas": {"t":"Collab Canvas","needs":[],"addon":"glow.collabCanvas"},
 "CollabRequests": {"t":"Together requests","needs":["collabRequests"],"side":"social"},
 "Companies": {"t":"Companies","needs":["businessPages"]},

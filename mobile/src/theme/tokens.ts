@@ -66,7 +66,20 @@ export const vsp = (n: number) => Math.round(n * SIZE_SCALE.space);
 
 /** Owner 19 Dec night, the compact look (.coord/REDESIGN_19DEC.md last section): one place for card padding, row gaps, list rows,
  *  the post/video action row, line icons and the counts beside them. Used only where features.lookCompact is on (one switch, OFF). */
-export const LOOK = { page: '#F6F4FF', shadowOpacity: 0.05, cardPad: 12, rowGap: 8, listRow: 56, actionRow: 38, icon: 24, count: 12, cardRadius: 18, border: 1 } as const;
+export const LOOK = { page: '#F6F4FF', shadowOpacity: 0.05, cardPad: 10, rowGap: 6, listRow: 56, actionRow: 36, icon: 24, count: 12, cardRadius: 18, border: 1 } as const;      // owner 29 Dec (phone faults 3 and 7, with vibeloop8): cardPad 12->10, rowGap 8->6, actionRow 38->36
+
+/** Owner 29 Dec (phone fault 3, "height and width too high, crop it"): ONE cap for a post's media box, 4:5 at most and never shorter than 16:9.
+ *  It lives in src/lib/mediaFit.ts (MEDIA, mediaBox; vibeloop8, refs/keep/vl8-phone-1) beside the hook that measures the picture; not here twice. */
+/** Owner 29 Dec (phone fault 6, "this gradient is too hard"): the story cover and every other place that wore the hard purple gradient now
+ *  follow the theme. Three looks from the tokens, soft on purpose; `ink` is the text on it; `glass` sits on a blur of `blur`. The cover itself
+ *  is a small tile (STORY_PREVIEW), not a full-height block. */
+export const STORY_GROUND = {
+  light: { colors: ['#E6ECFF', '#F3F6FF'] as const, ink: C.ink, blur: 0 },
+  dark: { colors: ['#1638B8', '#0B1022'] as const, ink: '#FFFFFF', blur: 0 },
+  glass: { colors: ['rgba(255,255,255,0.62)', 'rgba(230,236,255,0.38)'] as const, ink: C.ink, blur: 18 },
+} as const;
+export type StoryGround = keyof typeof STORY_GROUND;
+export const STORY_PREVIEW = { height: 120, radius: R.lg, pad: S.md } as const;
 
 /** A tap target of at least 44 by 44 (owner 20 Dec: small taps on the phone). */
 export const TAP44 = { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' } as const;

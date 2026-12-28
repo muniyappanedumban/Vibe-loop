@@ -432,7 +432,22 @@ def figure(x, base, s, prop, ink):
     elif prop == "mic": out += [["p", f"M{n1(x + s * .18)} {n1(y)} L{n1(x + s * .24)} {n1(y - s * .16)}", "", ink, n1(max(1, s * .025)), .92], ["c", n1(x + s * .25), n1(y - s * .18), n1(s * .035), "#C9C9C9", .95]]
     elif prop == "case": out.append(["r", n1(x + s * .16), n1(y + s * .02), n1(s * .16), n1(s * .12), ink, 1, .92])
     return out
-def hero_ops(i, kind, w, h):
+def real_light(w, h, top, glow, ground):
+    """Owner 29 Dec, "photorealistic, cinematic, not cartoons": what a drawn page can do of it with flat shapes. A teal-and-amber grade, a bloom of
+    stacked glows at the horizon, haze above the ground, three light rays from the top corner, a vignette in bands and two soft shadow pools on the
+    ground where the drawn crew stood. No figures: the person's own photo is the only person on the page."""
+    ops = [["r", 0, 0, w, n1(h * .5), "#0E4A5A", 0, .10], ["r", 0, n1(h * .5), w, n1(h * .5), "#C77A2A", 0, .10]]      # the grade: cool above, warm below
+    hz = h * .6 * .82
+    for j, (hh, a) in enumerate(((.06, .14), (.12, .09), (.2, .06), (.3, .035))): ops.append(["r", 0, n1(hz - h * hh / 2), w, n1(h * hh), glow, 0, a])      # the bloom
+    for j in range(3): ops.append(["r", 0, n1(h * (.62 + j * .04)), w, n1(h * .05), hex_mix(glow, "#FFFFFF", .5), 0, round(.08 - j * .02, 2)])      # haze above the ground
+    for j, (x2, a) in enumerate(((.55, .07), (.75, .05), (.95, .035))): ops.append(["p", f"M0 0 L{n1(w * .12 * (j + 1))} 0 L{n1(w * x2)} {n1(h * .62)} L{n1(w * (x2 - .18))} {n1(h * .62)} Z", "#FFF4D6", "", 0, a])      # light rays
+    for j in range(5):      # the vignette: five bands at each edge, darker outward
+        a = round(.05 + j * .04, 2); d = n1(min(w, h) * .03 * (5 - j))
+        ops += [["r", 0, 0, w, d, "#000000", 0, a], ["r", 0, n1(h - d), w, d, "#000000", 0, a], ["r", 0, 0, d, h, "#000000", 0, a], ["r", n1(w - d), 0, d, h, "#000000", 0, a]]
+    for x in (.18, .82): ops += [["r", n1(w * x - w * .16), n1(h * .9), n1(w * .32), n1(h * .05), hex_mix(ground, "#000000", .6), n1(h * .025), .32], ["r", n1(w * x - w * .1), n1(h * .912), n1(w * .2), n1(h * .028), "#000000", n1(h * .014), .28]]      # shadow pools
+    return ops
+
+def hero_ops(i, kind, w, h, real=False):
     key, nm, tags, top, mid, glow, ground, fill, shadow, prop = kind; ops = [["f", 0, 0, w, h]]      # the person's photo fills the page
     sky = h * .6
     for j in range(8):      # the sky in bands over the photo: strongest at the top, gone by the middle
@@ -441,9 +456,12 @@ def hero_ops(i, kind, w, h):
     for j in range(5):      # the ground: dark warm bands rising from the bottom
         t = j / 4; ops.append(["r", 0, n1(h - h * .28 * (1 - t)), w, n1(h * .07 + 1), ground, 0, n1(.3 + .14 * j)])
     base = h * .93; ink = hex_mix(ground, "#000000", .55)
-    for x, s in ((w * .11, h * .22), (w * .26, h * .19), (w * .74, h * .19), (w * .89, h * .22)): ops += figure(x, base - (h * .22 - s) * .35, s, prop, ink)
+    if real: ops += real_light(w, h, top, glow, ground)
+    else:
+        for x, s in ((w * .11, h * .22), (w * .26, h * .19), (w * .74, h * .19), (w * .89, h * .22)): ops += figure(x, base - (h * .22 - s) * .35, s, prop, ink)
     tx = n1(w * .05 + (i % 3) * 4); tw = n1(w * .9 - (i % 3) * 8); ty = n1(h * .14 + (i % 5) * 2); th = n1(h * .17)
     ops += [["t", "top", n1(w * .1), n1(h * .07), n1(w * .8), n1(h * .05), n1(w * .045), "#FFF4D6", 700, "m", "m"],
+            *([["t", "title", n1(tx + 6), n1(ty + 9), tw, th, n1(w * .19), hex_mix(shadow, "#000000", .5), 800, "m", "m"], ["t", "title", n1(tx + 4), n1(ty + 6), tw, th, n1(w * .19), hex_mix(shadow, "#000000", .25), 800, "m", "m"]] if real else []),      # a soft shadow: three steps, darker further away
             ["t", "title", n1(tx + 2), n1(ty + 3), tw, th, n1(w * .19), shadow, 800, "m", "m"], ["t", "title", tx, ty, tw, th, n1(w * .19), fill, 800, "m", "m"],
             ["t", "line", n1(w * .08), n1(h * .9), n1(w * .84), n1(h * .055), n1(w * .04), "#FFF4D6", 700, "m", "m"],
             ["t", "from", n1(w * .08), n1(h * .958), n1(w * .84), n1(h * .032), n1(w * .028), "#F2E6CF", 400, "m", "m"]]
@@ -453,7 +471,7 @@ def build_hero():
     rows = []
     for sk, st in HERO_SETS.items():
         for i, kind in enumerate(HERO_KINDS):
-            rows.append({"id": f"{sk}-{i + 1:02d}", "set": sk, "name": f"{kind[1]}, {st['name'].lower()}", "tags": f"{st['name']} hero poster mass film {kind[2]}".lower(), "look": "saffron", "ops": hero_ops(i, kind, st["w"], st["h"])})
+            rows.append({"id": f"{sk}-{i + 1:02d}", "set": sk, "name": f"{kind[1]}, {st['name'].lower()}", "tags": f"{st['name']} hero poster mass film {kind[2]}".lower(), "look": "saffron", "ops": hero_ops(i, kind, st["w"], st["h"]), "real": hero_ops(i, kind, st["w"], st["h"], real=True)})      # real: the page under the photoreal style switch
     return {"sets": sets, "templates": rows}
 
 if __name__ == "__main__":

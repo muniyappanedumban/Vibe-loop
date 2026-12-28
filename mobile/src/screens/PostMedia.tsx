@@ -86,17 +86,25 @@ import { dateTime } from '../lib/locale';     // R187 §19 (bg vibeloop4)
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string; /** the cover of a video */ poster?: string };
 
+/** How long the row of a carousel stands still before the clip on the page in sight starts. */
+export const CAROUSEL_REST_MS = 140;
 /** Swipeable carousel with page dots. Order = the order the author picked. */
 export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos, sound = false, active = true, onIndex }: { sound?: boolean; active?: boolean; onIndex?: (i: number) => void; items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
   const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = usePageWindow();
   const width = w || win.width - 40;
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(rowAt(e.nativeEvent) / width); if (i !== idx) { setIdx(i); onIndex?.(i); } };
+  // Owner 29 Dec (two videos in one post: the swipe did not work, the second never played). The dots follow the finger at once; the clip that plays changes
+  // only when the row has come to rest, so starting a player never falls into the middle of the slide. The timer is the one way it always happens.
+  const [play, setPlay] = useState(0); const rest = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (rest.current) clearTimeout(rest.current); }, []);
+  const pageOf = (e: NativeSyntheticEvent<NativeScrollEvent>) => Math.max(0, Math.min(items.length - 1, Math.round(rowAt(e.nativeEvent) / width)));
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = pageOf(e); if (i !== idx) { setIdx(i); onIndex?.(i); } if (rest.current) clearTimeout(rest.current); rest.current = setTimeout(() => setPlay(i), CAROUSEL_REST_MS); };
+  const onRest = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = pageOf(e); if (rest.current) clearTimeout(rest.current); setPlay(i); if (i !== idx) { setIdx(i); onIndex?.(i); } };
+  const many = items.length > 1, word = items[idx]?.kind === 'video' ? 'Video' : 'Photo';
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} accessibilityLabel={`Photo ${idx + 1} of ${items.length}`}>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} onMomentumScrollEnd={onRest} scrollEventThrottle={32} accessibilityLabel={`${word} ${idx + 1} of ${items.length}`}>
         {items.map((m, i) => (
           <View key={m.url + i} style={{ width, height: h }} accessible={!!m.alt} accessibilityRole={m.alt ? 'image' : undefined} accessibilityLabel={m.alt || undefined}>
-            {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} poster={posterOf({ media: items, edit }, i)} keepPlace edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} active={active && i === idx} sound={sound} localSound={!sound} low />
+            {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} poster={posterOf({ media: items, edit }, i)} keepPlace edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} active={active && i === play} paged={many} sound={sound} localSound={!sound} low />
               : photos?.[i] ? <EditedMedia uri={mediaUri(m.url)!} edit={photos[i]} width={width} height={h} />  // Darkroom: per-photo size/crop/filter
               : <Media uri={mediaUri(m.url)} hue={hue} lens={lens} city={place?.split(',').pop()?.trim()} h={h} />}
             {m.kind === 'video' || !untouched(photos?.[i], lens) ? null : <Look360 uri={mediaUri(m.url)} />}

@@ -116,3 +116,10 @@ def test_a_server_that_stops_turns_the_part_to_waiting_and_comes_back(client, ri
 def test_only_a_private_listed_address_is_called(monkeypatch):
     monkeypatch.setenv("RJI_PICTURE_SERVERS", AT + ",https://8.8.8.8"); assert P._address({"server": AT}) == AT
     assert P._address({"server": "https://8.8.8.8"}) is None and P._address({"server": "http://127.0.0.1:1"}) is None and P._address({"server": ""}) is None
+
+
+def test_the_standing_style_is_sent_with_the_persons_words_only_when_on(client, kabir, up, monkeypatch):
+    from app import picture_style as S
+    assert _make(client, kabir, "a blue boat").status_code == 200; _round(); assert up[-1] == "a blue boat"
+    monkeypatch.setitem(BASE["features"], "photorealStyle", True)
+    assert _make(client, kabir, "a red kite").status_code == 200; _round(); assert up[-1] == "a red kite, " + S.DEFAULT

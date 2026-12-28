@@ -49,3 +49,16 @@ def test_admin_decides_who_is_offered_and_who_stands_first(client, on, monkeypat
 def test_raji_words_open_it_only_by_its_switch():
     from app.rji_chat import NAV
     assert NAV["my 3d person"] == ("Engines", "My 3D person", "me3d", {"kind": "me3d"})
+
+
+def test_photoreal_look_follows_the_one_switch_and_the_one_style_text(client, on, monkeypatch):
+    """Owner 29 Dec: photoreal cinematic 3D everywhere (features.photorealStyle, OFF). Off: the viewer as before, no style text. On: soft shadows, filmic
+    exposure, a finer shadow map; the text comes from picture_style (vibeloop10's one place), never a second setting here."""
+    import sys, types
+    with SessionLocal() as db: assert P.photoreal(db) is False and P.style_text(db) is None
+    js = client.get(f"/me3d/{P.MARK}/app.js").text; assert P.PHOTO_FROM in js and "shadowMap.type=2" not in js
+    monkeypatch.setitem(BASE["features"], "photorealStyle", True); CA.cache.clear()
+    with SessionLocal() as db: assert P.photoreal(db) is True
+    js = client.get(f"/me3d/{P.MARK}/app.js").text; assert P.PHOTO_TO in js and "mapSize.set(2048,2048)" in js
+    monkeypatch.setitem(sys.modules, "app.picture_style", types.SimpleNamespace(text=lambda db: " photoreal cinematic, PBR, soft shadows "))
+    with SessionLocal() as db: assert P.style_text(db) == "photoreal cinematic, PBR, soft shadows"
