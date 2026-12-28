@@ -250,8 +250,10 @@ BASE["features"].setdefault("moodArchive", False); META.setdefault("moodArchive"
 BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsights", ("hush", "vibeloop7", "normal", ["statuses"]))
 # R187 / owner order (7 Dec): the modern Hush chat list (appLayoutV2 section 1). OFF: the classic list stays.
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
-# Simple LoopVib (owner 13 Dec): an easy app for everyone. OFF = today's app, unchanged. A person can turn "More tools" on for themselves (settings.moreTools).
-BASE["features"].setdefault("simpleMode", False); META.setdefault("simpleMode", ("both", "vibeloop2", "normal", []))
+# Simple LoopVib (owner 13 Dec): an easy app for everyone. A person can turn "More tools" on for themselves (settings.moreTools).
+# ON by default since 29 Dec: the owner saw the full app on the phone (APK 2026122801) and said the entire app is too complicated; the 13 Dec plan
+# held the production default until then. Admin OFF = the full app, unchanged. Nothing is removed either way (LoopVib15, phone fault 7).
+BASE["features"].setdefault("simpleMode", True); META.setdefault("simpleMode", ("both", "vibeloop2", "normal", []))
 for _mk in ("designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink"): BASE["features"].setdefault(_mk, False); META.setdefault(_mk, ("glow", "vibeloop2", "normal", []))   # owner 13 Dec: Design maker + Story maker, OFF
 BASE["features"].setdefault("designLibrary", False); META.setdefault("designLibrary", ("glow", "vibeloop5", "normal", ["designMaker"]))   # owner 14 Dec: ready-made designs inside the Design maker, OFF
 BASE["features"].setdefault("designToProfile", False); META.setdefault("designToProfile", ("both", "vibeloop2", "normal", ["designLibrary"]))   # owner 28 Dec: a design as my profile picture or cover

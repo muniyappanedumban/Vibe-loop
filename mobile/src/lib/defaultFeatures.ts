@@ -186,6 +186,7 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'shareProfileCard',
   'shoppingTags',
   'silentMessages',
+  'simpleMode',
   'skyline',
   'slashCommands',
   'smartChips',
