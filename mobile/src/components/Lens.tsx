@@ -5,7 +5,22 @@ import { MovingOver } from './MovingPhoto';
 import { picture } from '../lib/picture';
 import { liveSheet } from '../theme/liveSheet';
 import React from 'react';
-import { Dimensions, View, Text, StyleSheet } from 'react-native';
+import { Dimensions, Image, View, Text, StyleSheet } from 'react-native';
+import { mediaBox } from '../lib/mediaFit';
+
+const ARS = new Map<string, number>();   // address → width / height, once per session
+/** width / height of the picture at `uri`, once known (null before, and when it cannot be read). */
+function useNaturalAr(uri?: string | null): number | null {
+  const [ar, setAr] = React.useState<number | null>(uri ? ARS.get(uri) ?? null : null);
+  React.useEffect(() => {
+    if (!uri) { setAr(null); return; }
+    const known = ARS.get(uri); if (known) { setAr(known); return; }
+    let live = true;
+    Image.getSize(uri, (w, h) => { if (w > 0 && h > 0) { ARS.set(uri, w / h); if (live) setAr(w / h); } }, () => {});
+    return () => { live = false; };
+  }, [uri]);
+  return ar;
+}
 import { LinearGradient } from 'expo-linear-gradient';
 import { noGreen } from '../theme/skylineTheme';
 import { coverLook } from '../lib/coverLook';
@@ -106,12 +121,14 @@ function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: stri
   }
 }
 /** Photo (if uploaded) or generated cover art, with the lens applied. */
-export function Media({ uri: full, hue, lens, city, h = 340, radius = 0, children, alt }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode; alt?: string }) {
+/** `fit`: the box follows the picture's own shape (lib/mediaFit: not taller than needed, 4:5 at most, 16:9 at least, never above `h`). Without it `h` exactly, as before. */
+export function Media({ uri: full, hue, lens, city, h: most = 340, radius = 0, children, alt, fit }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode; alt?: string; fit?: boolean }) {
   const fx = lensFx(lens); const [sizedBad, setSizedBad] = React.useState<string | null>(null);   // a smaller copy that fails falls back to the full picture (21 Dec)
+  const [boxW, setBoxW] = React.useState(Dimensions.get('window').width); const ar = useNaturalAr(fit ? full : null); const h = fit ? mediaBox(boxW, ar, 1, most).height : most;
   const sized = full ? picture(full, Math.min(h, Dimensions.get('window').width)) : full; const uri = sized && sizedBad === sized ? full : sized;
   const cover = uri ? null : coverLook(hue, skyMode(appearanceMode('social'), isDark('social')));   // no picture: a soft theme-based wash, never the old hard gradient (owner 29 Dec)
   return (
-    <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: cover ? cover.colors[0] : '#0E1838', borderWidth: cover?.line ? StyleSheet.hairlineWidth : 0, borderColor: cover?.line ?? 'transparent' }} accessible={!!alt} accessibilityRole={alt ? 'image' : undefined} accessibilityLabel={alt || undefined}>
+    <View onLayout={fit ? e => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0 && w !== boxW) setBoxW(w); } : undefined} style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: cover ? cover.colors[0] : '#0E1838', borderWidth: cover?.line ? StyleSheet.hairlineWidth : 0, borderColor: cover?.line ?? 'transparent' }} accessible={!!alt} accessibilityRole={alt ? 'image' : undefined} accessibilityLabel={alt || undefined}>
       {uri ? <SlowZoom on={!!fx.zoom}><LookPic lens={lens} source={{ uri }} resizeMethod="resize" style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={fx.blur} accessibilityIgnoresInvertColors onError={() => { if (uri !== full) setSizedBad(sized ?? null); }} />
         {fx.portrait ? <View pointerEvents="none" style={{ position: 'absolute', left: `${PW.left * 100}%`, top: `${PW.top * 100}%`, width: `${PW.width * 100}%`, height: `${PW.height * 100}%`, borderRadius: 999, overflow: 'hidden' }}>
           <LookPic lens={lens} source={{ uri }} resizeMode="cover" style={{ position: 'absolute', left: `${(-PW.left / PW.width) * 100}%`, top: `${(-PW.top / PW.height) * 100}%`, width: `${100 / PW.width}%`, height: `${100 / PW.height}%` }} accessibilityIgnoresInvertColors />
