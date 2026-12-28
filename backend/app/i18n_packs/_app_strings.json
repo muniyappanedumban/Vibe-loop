@@ -30755,5 +30755,7 @@
   "app.catering.gst_on_top": "GST is added on top of my prices",
   "app.catering.overtime_after": "Overtime after (hours)",
   "app.catering.meals_charge": "Meals",
-  "app.catering.caption": "Caption"
+  "app.catering.caption": "Caption",
+  "app.screens.Studio.colour_cover": "Colour cover",
+  "app.screens.Studio.cover_tile_hint": "Tap the tile for another colour. It follows your light, dark or glass look."
 }

@@ -52,6 +52,9 @@ import { nextMode, MODES } from '../lib/makeSwipe';
 import { useLexLabel } from '../lib/lexicon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSkyline } from '../theme/skylineHooks';
+import { coverLook, COVER_TILE } from '../lib/coverLook';
+import { appearanceMode, isDark } from '../theme/appearance';
+import { skyMode } from '../theme/skylineMode';
 import { Icon } from '../components/Icon';
 import { offeredFor } from '../lib/lensFx';
 import { readPreset, startSpeed, type Taken } from '../lib/editorPreset';
@@ -148,6 +151,7 @@ export function NewPost({ navigation, route }: any) {
   const [lens, putLens] = useState<string>('none'); const trueOn = useTrueLooks(); const setLens = React.useCallback((k: string) => putLens(trueLooksOn() ? nowKey(k) : k), []);   // trueFilters: a draft, a template or a ready look that names a retired filter opens with its new one
   const [power, setPower] = useState(1); const [lh, setLh] = useState<LHist>(() => lNew([])); const layers = lh.now as unknown as Layer[];   // R187: the text/sticker list in a layerDoc history (undo/redo: setLh(lUndo) / setLh(lRedo))
   const setLayers = React.useCallback((v: Layer[] | ((a: Layer[]) => Layer[])) => setLh(h => lSet(h, (typeof v === 'function' ? v(h.now as unknown as Layer[]) : v) as unknown as EdLayer[])), []); const magic = React.useRef<Layer[]>([]); const looks = useLooksOn(); const drawn = lensWith(lens, { look: lens, strength: power }, looks); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
+  const coverInk = coverLook(hue, skyMode(appearanceMode('social'), isDark('social')));   // words on the colour cover follow the theme (owner 29 Dec)
   const longOn = useSwitch('longThoughts'); const capMax = captionMax(mode, longOn);   // L1146 long thoughts (OFF)
   const mf = useMojiField(text, v => { if (v.length <= capMax) setText(v); });   // emoji keyboard (features.emojiKeyboard, OFF)
   const presetRef = React.useRef<Taken>({});   // R171: read by the clip reset below, set where the preset is read
@@ -490,7 +494,7 @@ export function NewPost({ navigation, route }: any) {
     const stage = (w: number, h: number) => vid ? <View style={{ width: w, height: h, overflow: 'hidden' }}><VideoClip uri={local!.uri} edit={vEdit} lens={drawn} city={cityNow} muted={!hear || busy} h={h} />{said}{over}</View>
       : local && edited ? <EditedMedia uri={local.uri} edit={toApiEdit(first!.edit, first!.file.width, first!.file.height)}>{over}</EditedMedia>
       : local ? <SwipeLooks value={lens} onPick={(k, a) => { setLens(k); setPower(a ?? 1); }} peek={k => base(w, h, k)}><Media uri={local.uri} hue={hue} lens={drawn} city={cityNow} h={h}>{said}{over}</Media></SwipeLooks>
-      : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Studio.change_cover_colour", "Change cover colour")} onPress={() => setHue((hue + 47) % 360)}><Media hue={hue} lens="none" h={h}><Text style={s.storyText}>{text || $t("app.screens.Studio.snap_words", "Write something. Tap for another colour.")}</Text></Media></Pressable>;
+      : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Studio.change_cover_colour", "Change cover colour")} onPress={() => setHue((hue + 47) % 360)}><Media hue={hue} lens="none" h={h}><Text style={[s.storyText, { color: coverInk.ink, textShadowColor: 'transparent' }]}>{text || $t("app.screens.Studio.snap_words", "Write something. Tap for another colour.")}</Text></Media></Pressable>;
     const tools: SnapTool[] = ([['looks', 'palette', $t("app.screens.Studio.quick_filters", "Filters"), () => { setSnapSug(false); setSnapLooks(x => !x); }, !!local && !edited, snapLooks], ['sug', 'spark', $t('app.screens.Studio.reel_suggest', 'Suggest hashtags and captions'), () => { setSnapLooks(false); if (!snapSug) askSug(); setSnapSug(x => !x); }, sugOn && isOnline, snapSug], ['layers', 'text', $t("app.screens.Studio.tool_layers", "Text and stickers"), all('layers'), !!local && textOk], ['draw', 'wand', $t("app.screens.Studio.tool_draw", "Draw"), all('draw'), !!local && drawOk],
       ['hear', 'wave', $t("app.screens.Studio.hear_it", "Play the sound here"), () => setHear(x => !x), vid, hear], ['video', 'scissors', $t("app.screens.Studio.quick_trim", "Trim and speed"), all('video', 'edit'), vid], ['add', 'plus', $t("app.screens.Studio.snap_add", "Add another photo or video"), () => { void fromGallery('all'); }, !!local && tray.items.length < (mode === 'story' ? 10 : maxPhotos)], ['all', 'gear', $t("app.screens.Studio.snap_all", "All settings"), all(null), true]] as [string, any, string, () => void, boolean, boolean?][]).filter(x => x[4]).map(([key, icon, label, go, , on]) => ({ key, icon, label, go, on }));
     const drop = () => { for (const x of [...tray.current()]) tray.remove(x.id); setSnapWords(false); setSnapLooks(false); setText(''); setLayers([]); setDrawing([]); clearLocal(COMPOSE); };
@@ -540,10 +544,15 @@ export function NewPost({ navigation, route }: any) {
               {drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}{touchOn}</View><BinSpot over={bin} w={tf.w} h={tf.h} /></View> :
             local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} muted={!hear || busy} h={mode === 'story' ? 420 : 380} />{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</View> :
             local && first && !isNoEdit(first.edit) ? <EditedMedia uri={local.uri} edit={toApiEdit(first.edit, first.file.width, first.file.height)} radius={26}>{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</EditedMedia> :
-            <SwipeLooks off={!local} value={lens} onPick={(k, a) => { setLens(k); setPower(a ?? 1); }} peek={k => <Media uri={local?.uri} hue={hue} lens={k} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26} />}>
+            !local ? <View style={s.coverRow}>
+              <Pressable accessibilityRole="button" onPress={() => setHue((hue + 47) % 360)} style={{ width: COVER_TILE.w }} accessibilityLabel={$t("app.screens.Studio.change_cover_colour", "Change cover colour")}>
+                <Media hue={hue} lens="none" h={COVER_TILE.h} radius={COVER_TILE.radius}>{mode === 'story' && text ? <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', padding: S.sm }]}><Text style={[s.coverTileText, { color: coverInk.ink }]} numberOfLines={3}>{text}</Text></View> : null}</Media>
+              </Pressable>
+              <View style={{ flex: 1, gap: S.xs }}><Text style={[T.body, { color: C.ink, fontWeight: '700' }]}>{$t("app.screens.Studio.colour_cover", "Colour cover")}</Text><Text style={[T.small, { color: C.inkSoft }]}>{$t("app.screens.Studio.cover_tile_hint", "Tap the tile for another colour. It follows your light, dark or glass look.")}</Text></View>
+            </View> :
+            <SwipeLooks value={lens} onPick={(k, a) => { setLens(k); setPower(a ?? 1); }} peek={k => <Media uri={local?.uri} hue={hue} lens={k} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26} />}>
             <Media uri={local?.uri} hue={hue} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26}>
               {mode === 'story' && text ? <Text style={s.storyText}>{text}</Text> : null}{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}
-              {!local ? <Pressable accessibilityRole="button" onPress={() => setHue((hue + 47) % 360)} style={s.coverBtn} accessibilityLabel={$t("app.screens.Studio.change_cover_colour", "Change cover colour")}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Studio.generated_cover_tap_to_change", "Colour cover · tap to change")}</Text></Pressable> : null}
             </Media>
             </SwipeLooks>
           )}
@@ -774,7 +783,8 @@ export function NewPost({ navigation, route }: any) {
 const s = liveSheet(() => StyleSheet.create({
   thought: { minHeight: 260, padding: S.xl, justifyContent: 'center', borderRadius: 26 }, thoughtT: { color: '#fff', fontSize: vfs(22), fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
   storyText: { position: 'absolute', top: '40%', left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: vfs(26), textAlign: 'center', textShadowColor: 'rgba(0,0,0,.4)', textShadowRadius: 8 },
-  coverBtn: { position: 'absolute', bottom: 12, alignSelf: 'center', backgroundColor: 'rgba(18,15,36,.5)', paddingHorizontal: S.md, paddingVertical: S.xs, borderRadius: 999, minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  coverRow: { flexDirection: 'row', alignItems: 'center', gap: S.md },   // owner 29 Dec: the colour cover is a small preview tile, not a full-height block
+  coverTileText: { fontWeight: '700', fontSize: vfs(COVER_TILE.text), textAlign: 'center' },
   lensThumb: { width: 66, height: 80, borderRadius: 16, borderWidth: 2.5, borderColor: 'transparent', overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
 }));
