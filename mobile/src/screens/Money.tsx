@@ -46,7 +46,7 @@ import { useMoney } from './Money2';
 import { openLink } from '../lib/guard';
 import { useConfig, useFeature, useStrings } from '../lib/config';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
-import { gridSet, postOf } from '../lib/viewerSet';
+import { gridSet, postOf, videoPost } from '../lib/viewerSet';
 import { Media } from '../components/Lens';
 import { mediaUri } from '../lib/mediaUri';
 import { useChat } from '../chat/useChat';
@@ -93,7 +93,7 @@ export function Profile({ navigation }: any) {
   const [tab, setTab] = useState<'all' | 'motion' | 'photo' | 'saved' | 'liked'>('all'); /* the grid is drawn 12 at a time, as Home draws 8 (40 pictures in one go stuttered on a phone) */ const [shown, setShown] = useState(12); useEffect(() => setShown(12), [tab]); const gt = useGlowTabs(tab, setTab, true);   // this screen is always my own profile   // R171 (OFF)
   const shareCardOn = useConfig(c => (c.cfg.features as any).shareProfileCard === true); const [showShare, setShowShare] = useState(false); const [linkTap, setLinkTap] = useState(''); const [hlSwipes, setHlSwipes] = useState(0);   // R95 share-profile card (OFF)
   const grid = gt.items ? gt.items : tab === 'all' ? mine : mine.filter((p: any) => (tab === 'motion' ? p.kind === 'motion' || p.mediaKind === 'video' : p.kind === 'photo' || p.kind === 'carousel')); const dropCount = srv?.user?.posts ?? mine.length;
-  const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(grid, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
+  const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn || videoPost(p) ? gridSet(grid, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
   const acct = useSess(x => x.accounts.find(a => a.id === x.activeId));
   const [hl, setHl] = useState<any[]>([]);  // real highlights (saved Blinks); the old hard-coded "Forever Sparks" row is gone
   const [hlErr, setHlErr] = useState<string | null>(null);

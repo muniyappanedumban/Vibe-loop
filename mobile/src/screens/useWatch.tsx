@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { creator, useSocial, type Post } from '../store/useSocial';
 import { useViewerOn } from '../components/MediaViewer';
+import { videoPost } from '../lib/viewerSet';
 import { WatchFeed } from '../components/WatchFeed';
 import { forgetBoosts, rememberBoosts } from '../lib/boostSeen';
 import { call, online } from '../lib/api';
@@ -13,12 +14,12 @@ import { hide, watchList, type Hidden } from '../lib/watchFeed';
 
 export function useWatch(navigation: any, o: { list: Post[]; more: boolean; loading: boolean; failed: boolean; loadMore: () => void; keep?: string; name?: string }) {
   const on = useViewerOn(); const blocked = useSocial(s => s.blocked); const posts = useSocial(s => s.posts); const removed = useRemoved(x => x.map);
-  const [at, setAt] = useState<{ id: string; index: number } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
+  const [at, setAt] = useState<{ id: string; index: number; video?: boolean } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
   useEffect(() => navigation?.addListener?.('blur', () => setAt(null)), [navigation]);   // never above another screen
   const stream = at ? watchList(feedList(o.list, posts, removed, blocked), hidden, x => mediaUri(x)!) : [];
   return {
-    open: !!at, onWatch: on ? (p: Post, index: number) => setAt({ id: p.id, index }) : undefined, onHide: (p: Post, r: string | null) => setHidden(h => hide(h, p, r)),
-    view: at && on ? <WatchFeed list={o.name ?? 'other'} posts={stream} start={at} more={o.more} loading={o.loading} failed={o.failed} loadMore={o.loadMore} abs={x => mediaUri(x)!}
+    open: !!at, onWatch: (p: Post, index: number) => { if (on || videoPost(p)) setAt({ id: p.id, index, video: videoPost(p) }); else navigation.navigate('PostDetail', { id: p.id }); }, /* a video opens the player at once (owner 29 Dec); a photo follows the viewer switch as before */ onHide: (p: Post, r: string | null) => setHidden(h => hide(h, p, r)),
+    view: at && (on || at.video) ? <WatchFeed list={o.name ?? 'other'} posts={stream} start={at} more={o.more} loading={o.loading} failed={o.failed} loadMore={o.loadMore} abs={x => mediaUri(x)!}
       who={p => ({ name: creator(p.by, p.authors).name, tag: (p as any).boosted ? (p as any).boostLabel ?? 'Boosted' : undefined })} onClose={() => setAt(null)} onOpen={id => { setAt(null); if (id !== o.keep) navigation.navigate('PostDetail', { id }); }} /> : null,
   };
 }

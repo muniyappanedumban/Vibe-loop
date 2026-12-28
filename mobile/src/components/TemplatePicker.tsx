@@ -1,6 +1,6 @@
 // The ready-made designs of the Design maker (server switch designLibrary, OFF): kinds, search, twelve at a time. A design is drawn here from
 // its data with example words; tapping one opens it in the maker with the person's own words.
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
@@ -14,7 +14,7 @@ import { LANG_NAMES, LSet, Page, Template, drawTemplate, pagePath } from '../lib
 const K = 'app.screens.DesignMaker.lib_';
 const Tile = React.memo(({ item, set, w, onPick }: { item: Template; set: LSet; w: number; onPick: (t: Template, s: LSet) => void }) =>
   <Pressable accessibilityRole="button" accessibilityLabel={`${set.name}: ${item.name}`} onPress={() => { call('POST', `/maker/templates/${encodeURIComponent(item.id)}/used`).catch(() => {}); onPick(item, set); }} style={({ pressed }) => ({ width: w, marginBottom: S.md, opacity: pressed ? 0.8 : 1 })}>
-    <View style={{ borderRadius: R.md, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }} pointerEvents="none"><DesignSheet ops={drawTemplate(item, set, item.say ?? {}, lookOf(item.look), true)} w={set.w} h={set.h} shown={w - 2} /></View>
+    <View style={{ borderRadius: R.md, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }} pointerEvents="none"><DesignSheet ops={drawTemplate(item, set, item.say ?? {}, lookOf(item.look), true, (useConfig.getState().cfg.features as any)?.photorealStyle === true)} w={set.w} h={set.h} shown={w - 2} /></View>
     <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text numberOfLines={2} style={[T.small, { marginTop: 4, flex: 1 }]}>{item.name}</Text><Heart id={item.id} on={!!item.saved} /></View></Pressable>);
 /** Keep a design for later (Saved); one tap, the server keeps the list */
 function Heart({ id, on }: { id: string; on: boolean }) {

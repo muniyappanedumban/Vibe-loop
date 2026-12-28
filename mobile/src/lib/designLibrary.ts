@@ -6,7 +6,7 @@ import type { Look, Op } from './designKinds';
 export type LField = { key: string; label: string; max: number; lines?: number; hint?: string };
 export type LSet = { name: string; w: number; h: number; need: string; photo: boolean; fields: LField[] };
 export type Step = (string | number)[];
-export type Template = { id: string; set: string; name: string; look: string; ops: Step[]; lang?: string; say?: Record<string, string>; saved?: boolean };
+export type Template = { id: string; set: string; name: string; look: string; ops: Step[]; /** owner 29 Dec: the same page under the photoreal style (features.photorealStyle): lighting, grade, no drawn figures */ real?: Step[]; lang?: string; say?: Record<string, string>; saved?: boolean };
 type V = Record<string, string | undefined>;
 
 const role = (k: unknown, L: Look): string => /^#[0-9a-fA-F]{6}$/.test(String(k)) ? String(k) : ({ bg: L.bg, ink: L.ink, soft: L.soft, accent: L.accent, onAccent: L.onAccent } as Record<string, string>)[String(k)] ?? L.ink;      // a fixed colour (hero posters' scene) or a role of the palette
@@ -27,9 +27,9 @@ export function fit(text: string, w: number, h: number, size: number, bold: bool
 /** Example words, so an empty template shows what goes where. Never saved: saving needs the person's own first line. */
 export const sample = (f: LField) => f.hint && !/one on each line/i.test(f.hint) ? f.hint : f.lines === 8 ? 'Tea - 15\nCoffee - 20\nVada - 12\nMeals - 90' : f.label;
 
-export function drawTemplate(t: Template, set: LSet, v: V, L: Look, samples = false): Op[] {
+export function drawTemplate(t: Template, set: LSet, v: V, L: Look, samples = false, real = false): Op[] {
   const out: Op[] = []; const val = (k: string) => { const x = (v[k] ?? '').trim(); if (x || !samples) return x; const f = set.fields.find(q => q.key === k); return f ? sample(f) : ''; };
-  for (const o of t.ops) {
+  for (const o of (real && t.real ? t.real : t.ops)) {
     const n = (i: number) => Number(o[i]) || 0;
     if (o[0] === 'r') out.push({ t: 'rect', x: n(1), y: n(2), w: n(3), h: n(4), fill: role(o[5], L), r: n(6), opacity: n(7) });
     else if (o[0] === 'c') out.push({ t: 'rect', x: n(1) - n(3), y: n(2) - n(3), w: n(3) * 2, h: n(3) * 2, r: n(3), fill: role(o[4], L), opacity: n(5) });

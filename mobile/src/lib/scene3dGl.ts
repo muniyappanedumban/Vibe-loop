@@ -13,11 +13,11 @@ export const LIGHT3: Record<Hour, Light3> = {
   evening: { sun: unit([-18, -10, 9]), warm: [2.7, 1.55, 0.9], low: [0.34, 0.2, 0.2], high: [0.56, 0.46, 0.7], top: lin(0x4b3a86), edge: lin(0xff9d6e), stars: 0.15 },
   night: { sun: unit([-10, -12, 20]), warm: [0.36, 0.44, 0.8], low: [0.1, 0.07, 0.1], high: [0.15, 0.18, 0.36], top: lin(0x050a24), edge: lin(0x1c2c63), stars: 1 } };
 const LAMPS = 6;
-const F = `in vec3 N,C,X;in vec2 U;in float Z;in vec4 Q;uniform vec3 E,D,A,B,L,TOP,EDGE;uniform float Y,W,STAR;uniform vec4 J[${LAMPS}];uniform vec3 K[${LAMPS}];uniform vec3 SZ;uniform highp sampler2DShadow T;uniform sampler2D H,P0,P1,P2;out vec4 o;
+const F = `in vec3 N,C,X;in vec2 U;in float Z;in vec4 Q;uniform vec3 E,D,A,B,L,TOP,EDGE;uniform float Y,W,STAR,RL;uniform vec2 VP;uniform vec4 J[${LAMPS}];uniform vec3 K[${LAMPS}];uniform vec3 SZ;uniform highp sampler2DShadow T;uniform sampler2D H,P0,P1,P2;out vec4 o;
 float hs(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){return ns(p)*.5+ns(p*2.1)*.27+ns(p*4.3)*.15+ns(p*8.7)*.08;}
-vec3 tone(vec3 c){c*=.78;c=c/(c+.9)*1.66;c=pow(c,vec3(1./2.2));float g=dot(c,vec3(.3,.59,.11));return mix(vec3(g),c,1.14);}
+vec3 tone(vec3 c){c*=.78;c=mix(c/(c+.9)*1.66,(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14)*1.14,RL);c=pow(max(c,0.),vec3(1./2.2));float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.14);c*=1.-RL*.2*pow(length(gl_FragCoord.xy/max(VP,vec2(1.))-.5)*1.35,2.);return c+(hs(gl_FragCoord.xy)-.5)*.016*RL;}
 vec3 air(vec3 d){float h=max(d.z,0.);vec3 c=mix(EDGE,TOP,smoothstep(0.,.55,h));vec2 q=d.xy/(h+.22);float m=smoothstep(.48,.78,fb(q*1.25+W*.012))*smoothstep(.02,.22,h);c=mix(c,mix(EDGE,vec3(1.),.65),m*(STAR>.9?.12:.75));
 if(STAR>0.){vec2 g=vec2(atan(d.y,d.x)*60.,asin(clamp(d.z,-1.,1.))*60.);float s=hs(floor(g));float r=length(fract(g)-.5);c+=vec3(.9,.95,1.)*step(.985,s)*smoothstep(.3,.05,r)*STAR*(.6+.4*sin(W*2.+s*900.))*(1.-m);}
 if(STAR>.9){float k=dot(d,normalize(vec3(.28,.84,.46)));c+=vec3(1.,.95,.8)*smoothstep(.9988,.9991,k)*1.6+vec3(.5,.55,.8)*pow(max(k,0.),260.)*.5;}return c;}
@@ -34,8 +34,8 @@ if(k==14)gloss=.8;
 if(k==17){n=normalize(n+vec3(sin(U.x*18.+W*1.4)*.45,0.,0.));}
 if(k==18){float s=step(.5,fract(U.x*3.+abs(U.y)*1.2));c*=.86+.2*s;glow=c*.06;}
 if(k==0||k==11)c*=.95+.1*ns(X.xy*.5+X.z*.4);
-vec3 q=Q.xyz/Q.w*.5+.5;float s=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(T,vec3(q.xy+vec2(i,j)*Y*1.3,q.z-.0009));s/=9.;if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)s=1.;
-float l=max(dot(n,D),0.)*s;vec3 h=mix(B,L,n.z*.5+.5);vec3 sum=h+l*A;
+vec3 q=Q.xyz/Q.w*.5+.5;float s=0.;int rr=RL>.5?2:1;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){if(abs(i)<=rr&&abs(j)<=rr)s+=texture(T,vec3(q.xy+vec2(i,j)*Y*1.3,q.z-.0009));}s/=float((2*rr+1)*(2*rr+1));if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)s=1.;
+float l=max(dot(n,D),0.)*s;vec3 h=mix(B,L,n.z*.5+.5)*(1.-RL*.3*exp(-max(X.z,0.)/6.));vec3 sum=h+l*A;
 for(int i=0;i<${LAMPS};i++){if(J[i].w<=0.)continue;vec3 d=J[i].xyz-X;float r=length(d),f=max(0.,1.-r/J[i].w);sum+=K[i]*f*f*(.35+.65*max(dot(n,d/r),0.))*2.2;}
 vec3 R=reflect(-V,n);float fr=pow(1.-max(dot(n,V),0.),4.);vec3 spec=vec3(0.);if(gloss>0.){spec=air(vec3(R.xy,abs(R.z)))*gloss*(.1+.6*fr)+A*pow(max(dot(R,D),0.),60.)*s*gloss*.7;}
 c=c*sum+glow+spec;float f=length(X-E);c=mix(c,EDGE,(1.-exp(-pow(f/2300.,2.6)))*(k==13?.6:1.));o=vec4(tone(c),1.);}`;

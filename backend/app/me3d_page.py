@@ -3,6 +3,7 @@ One page, assets/me3d/index.html with app.js, shown by the app in the same locke
 a person chooses one of our invented 3D people, a move, a mood, types words the mouth follows, changes the colours of the clothes or dresses them for a
 festival. Nothing leaves the phone: the page asks this server only for its own files. The bodies are ours (CREDITS.md beside them); no photo of anybody.
 Files are read from disk when asked, never all at once (37 MB), and only by a name in the list made at start-up: no path from outside reaches the disk."""
+import importlib
 import hashlib
 import os
 from fastapi import APIRouter, Depends, HTTPException
@@ -43,6 +44,24 @@ def on(db: Session) -> bool:
     return feature(db, None, "me3d") is True
 
 
+def photoreal(db: Session) -> bool:
+    """Owner 29 Dec: the photoreal cinematic look for every 3D picture (features.photorealStyle, vibeloop10's switch, OFF). Soft shadows, filmic
+    exposure and a finer shadow map in the viewer; the people already carry PBR materials with roughness and normal maps."""
+    from .realtime import feature
+    return feature(db, None, "photorealStyle") is True
+
+
+def style_text(db: Session) -> str | None:
+    """The standing style text (admin-editable, default = the owner's words) from picture_style, the one place for all lanes; None while off or not there."""
+    if not photoreal(db): return None
+    try: picture_style = importlib.import_module(f"{__package__}.picture_style")      # by name, so the module that is live now answers (tests swap it)
+    except ImportError: return None
+    t = picture_style.text(db); return str(t).strip()[:600] or None if t else None
+
+
+PHOTO_FROM = "qi.toneMapping=Mr,qi.shadowMap.enabled=!0"; PHOTO_TO = PHOTO_FROM + ",qi.shadowMap.type=2,qi.toneMappingExposure=1.12"      # PCFSoftShadowMap, a filmic exposure
+
+
 def offered(db: Session) -> tuple[list[str], str]:
     """(the people the admin offers, in the page's order with the first one first), from defaults.social.me3dPeople and me3dFirst. None ticked = all."""
     from .user_app import setting
@@ -56,7 +75,8 @@ def people_js(db: Session) -> str:
     with open(os.path.join(_A, "app.js"), encoding="utf-8") as f: js = f.read()
     i = js.find("Yb=[["); j = js.find("]]", i) + 2; rows = {m.group(1): m.group(0) for m in re.finditer(r'\["([a-z]+)","[^"]*",\d+\]', js[i:j])}
     order, first = offered(db)
-    return js[:i] + "Yb=[" + ",".join(rows[p] for p in order if p in rows) + "]" + js[j:].replace('Br="meera"', f'Br="{first}"', 1)
+    out = js[:i] + "Yb=[" + ",".join(rows[p] for p in order if p in rows) + "]" + js[j:].replace('Br="meera"', f'Br="{first}"', 1)
+    return out.replace(PHOTO_FROM, PHOTO_TO, 1).replace("r.shadow.mapSize.set(1024,1024)", "r.shadow.mapSize.set(2048,2048)", 1) if photoreal(db) else out
 
 
 def _url(name: str = "") -> str: return f"me3d/{MARK}/{name}"      # beside the page itself, so it also works where the API stands under /api

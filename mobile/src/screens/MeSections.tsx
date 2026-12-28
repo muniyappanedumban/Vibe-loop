@@ -70,7 +70,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'MyLinks', label: 'My links', sub: 'Read later, short links, is a link safe', icon: 'link', needs: 'readLater|shortLinks|linkCardStyle|deadLinks|rjiLinkCheck' },
     { route: 'TravelHome', label: 'Travel', sub: 'Map, petrol, hospitals, rental and more', icon: 'compass', needs: 'travelHome' },
     { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
-    { route: 'CityMap', label: 'City view', sub: 'Public places on a map', icon: 'layers', needs: 'travelMap' },
+    { route: 'CityMap', label: 'VibeMap', sub: 'Public places on a map', icon: 'layers', needs: 'travelMap' },
     { route: 'MistMap', label: 'My map in the mist', sub: 'It clears where you have walked', icon: 'compass', needs: 'exploreFog' },
     { route: 'Trips', label: 'Trips', sub: 'Days, stops and friends', icon: 'compass', needs: 'travelTrips' },
     { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },

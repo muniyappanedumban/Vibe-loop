@@ -35,7 +35,8 @@ export function DesignMaker({ route, navigation }: any) {
   const sheet = useRef<SheetRef>(null); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<'png' | 'pdf'>('png');
   const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(route?.params?.template?.t?.ops && route.params.template.set ? route.params.template : null); const [browse, setBrowse] = useState(!!route?.params?.find);      // a ready-made design (designLibrary); null = the four plain kinds
   const k = tpl ? tpl.set : KINDS[kind]; const part = tpl ? tpl.t.set : kind; const mine = st?.design;
-  const ops = useMemo(() => (tpl ? drawTemplate(tpl.t, tpl.set, v, lookOf(look), !Object.values(v).some(x => x?.trim())) : layout(kind, v, lookOf(look))), [tpl, kind, v, look]);
+  const realOn = useSwitch('photorealStyle');      // owner 29 Dec: the photoreal style; a template that has a page for it is drawn with that page
+  const ops = useMemo(() => (tpl ? drawTemplate(tpl.t, tpl.set, v, lookOf(look), !Object.values(v).some(x => x?.trim()), realOn) : layout(kind, v, lookOf(look))), [tpl, kind, v, look, realOn]);
   const another = () => { counted.current = false; idem.current = newIdem(); setAsk(null); };
   const pickTpl = (t: Template, set: LSet) => { if (t.id !== tpl?.t.id) another(); setTpl({ t, set }); setLook(t.look); setBrowse(false); };
   const pickKind = (n: DesignKind) => { if (n === kind && !tpl) return; setTpl(null); setKind(n); another(); };      // another kind is another design

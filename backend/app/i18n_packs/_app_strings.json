@@ -9166,7 +9166,7 @@
   "app.screens.CityMap.my_posts": "My posts",
   "app.screens.CityMap.trip_story": "Trip story",
   "app.screens.CityMap.rain_roads": "Rain and roads",
-  "app.screens.CityMap.title": "City view",
+  "app.screens.CityMap.title": "VibeMap",
   "app.screens.CityMap.kept": "Saved on this phone. It opens without internet.",
   "app.screens.CityMap.offline": "Offline",
   "app.screens.CityMap.kept_note": "Saved on this phone. The map and its places open without internet.",
@@ -30755,5 +30755,11 @@
   "app.catering.gst_on_top": "GST is added on top of my prices",
   "app.catering.overtime_after": "Overtime after (hours)",
   "app.catering.meals_charge": "Meals",
-  "app.catering.caption": "Caption"
+  "app.catering.caption": "Caption",
+  "app.screens.Studio.colour_cover": "Colour cover",
+  "app.screens.Studio.cover_tile_hint": "Tap the tile for another colour. It follows your light, dark or glass look.",
+  "app.screens.Studio.snap_words_plain": "Write something.",
+  "app.screens.Studio.story_cover": "Story cover",
+  "app.screens.Studio.cover_tile_hint2": "Follows your light, dark or glass look.",
+  "app.screens.CityMap.no_kinds": "No kinds of place are switched on yet."
 }

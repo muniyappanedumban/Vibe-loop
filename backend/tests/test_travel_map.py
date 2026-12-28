@@ -364,3 +364,10 @@ def test_the_drawn_ground_is_its_own_switch(client, riya, admin, on, monkeypatch
     assert client.put("/admin/kv/settings/mapTiles", headers=admin, json={"on": True, "url": "https://tiles.example.in/{z}/{x}/{y}.png", "credit": "Test"}).status_code in (200, 201)
     cache.clear()
     m = client.get("/travel/map", headers=riya).json(); assert m["ground"] == "tiles" and m["tiles"]["url"].startswith("https://tiles.example.in/")
+
+
+def test_an_empty_map_says_when_every_kind_is_off(client, riya, on, monkeypatch):
+    """29 Dec phone round: with every kind of place switched off, Agra showed "No places here yet", which was untrue; the answer now says so."""
+    for k in T.KINDS: monkeypatch.setitem(BASE["features"], k, False)
+    cache.clear(); r = client.get("/travel/map/places?lat=9.967&lng=76.24", headers=riya).json(); assert r == {"places": [], "noKinds": True}
+    monkeypatch.setitem(BASE["features"], "travelStays", True); cache.clear(); r = client.get("/travel/map/places?lat=9.967&lng=76.24", headers=riya).json(); assert "noKinds" not in r and r["places"]

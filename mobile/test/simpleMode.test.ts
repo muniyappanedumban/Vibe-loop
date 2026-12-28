@@ -48,7 +48,7 @@ test('owner rule: Simple deletes nothing. Every screen stays registered and reac
   assert.match(src('src/chat/screens/HushSettings.tsx'), /<SettingsFinder navigation=\{navigation\} side="hush" \/><MoreTools \/>/);
   assert.match(src('src/components/MoreTools.tsx'), /setMoreTools/);
   // 4. Simple adds one feature switch and takes none away
-  const fc = src('../backend/app/feature_center.py'); assert.match(fc, /setdefault\("simpleMode", False\)/); assert.match(fc, /setdefault\("appLayoutV2", False\)/);
+  const fc = src('../backend/app/feature_center.py'); assert.match(fc, /setdefault\("simpleMode", True\)/);   // owner 29 Dec, phone fault 7: the easy app is the default; admin OFF = the full app assert.match(fc, /setdefault\("appLayoutV2", False\)/);
 });
 test('Glow has its own door to messages, with the unread count, beside the bell', () => {
   assert.match(src('src/screens/Social.tsx'), /simpleShell && msgsOn \? <IconBtn name="chat"[^\n]*badge=\{glowMsgs \? msgUnread : both\['chat'\]\}[^\n]*navigate\('GlowMessages'\) : switchModule\(navigation, 'chat'\)/);

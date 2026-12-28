@@ -165,7 +165,7 @@ import { mediaUri } from '../lib/mediaUri';
 import { silenceFeed } from '../components/VideoClip';
 import { useMediaViewer } from '../chat/media';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
-import { keyOf, postItems } from '../lib/viewerSet';
+import { keyOf, postItems, videoPost } from '../lib/viewerSet';
 import { WatchFeed } from '../components/WatchFeed';
 import { nearScreen } from '../lib/nearScreen';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
@@ -277,6 +277,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const moPoll = useMotion('glow.poll_vote'); const moHide = useMotion('glow.hide_post'); const moNi = useMotion('glow.not_interested'); const moMenu = useMotion('glow.post_menu'); const moUnlike = useMotion('glow.unlike'); const moTap = useMotion('glow.double_tap_photo');
   const [sharedTap, setSharedTap] = useState(0);   // glow.share_sent: only MY share slides the icon, not other people's live shares
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
+  const placeRow = useTravelOn('travel', 'glow') && !!p.place;   // the place line, on the tags row (owner 29 Dec)
   // vl1 20 Dec (first-scroll jank): a row listens only to its own post's react, save and follow, not the whole store, so one like no longer redraws every row
   const myR = useSocial(x => x.myReacts[p.id]); const isSaved = useSocial(x => x.saved.includes(p.id)); const fl = useSocial(x => followLabel(x, p.by));
   const st = React.useMemo(() => ({ ...useSocial.getState(), myReacts: { [p.id]: myR } as Record<string, any>, saved: isSaved ? [p.id] : [], following: fl === 'Following' ? [p.by] : [], requested: fl === 'Requested' ? [p.by] : [] }), [p.id, p.by, myR, isSaved, fl]);
@@ -346,11 +347,11 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const twoButtons = ['side', 'stack'].includes(dualLayout((p as any).canvas, p.media) ?? '') || (HOLDS.accessible === false && (p as any).mediaKind === 'video' && !!p.mediaUrl);   // each photo is its own button there; a video has its speaker in it, which VoiceOver could not reach
   const tapPicture = () => { const n = Date.now();
     if (isDoubleTap(n, lastTap.current)) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (canLike(p)) { if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = 0; return; }
-    lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); const full = { ...p, edit: ownEdit((p as any).edit) } as Post; if (nvOn && onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(full, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (full as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); };
+    lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); const full = { ...p, edit: ownEdit((p as any).edit) } as Post; if (onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(full, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (full as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); };
   return (
-    <Card style={{ padding: 0, overflow: 'hidden', marginBottom: S.lg, ...(lc ? { marginBottom: LOOK.rowGap, borderRadius: LOOK.cardRadius, borderWidth: LOOK.border, borderColor: C.line, shadowOpacity: LOOK.shadowOpacity } : {}) }}>{/* 19 Dec compact look: white card, radius 18, thin border, 8 px gap (lookCompact OFF = today) */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: lc ? LOOK.rowGap : 10, padding: lc ? LOOK.cardPad : S.md }}>
-        <Pressable onPress={openAuthor} accessibilityRole="button" accessibilityLabel={`Open ${c.name}'s profile`}><MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} /></Pressable>
+    <Card style={{ padding: 0, overflow: 'hidden', marginBottom: S.sm, ...(lc ? { marginBottom: LOOK.rowGap, borderRadius: LOOK.cardRadius, borderWidth: LOOK.border, borderColor: C.line, shadowOpacity: LOOK.shadowOpacity } : {}) }}>{/* 19 Dec compact look: white card, radius 18, thin border, 8 px gap (lookCompact OFF = today) */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: lc ? LOOK.rowGap : 10, paddingHorizontal: lc ? LOOK.cardPad : S.md, paddingVertical: S.sm }}>{/* owner 29 Dec: less empty space above the picture */}
+        <Pressable onPress={openAuthor} accessibilityRole="button" accessibilityLabel={`Open ${c.name}'s profile`}><MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={36} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text><Seals of={c} /></View>
           <Text style={T.small} numberOfLines={2}>{(p as any).sponsored ? `${(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')} · ` : ''}{p.audience === 'chosen' ? `${$t("app.screens.Studio.chosen", "Chosen people")} · ` : ''}{p.place ? `${p.place} · ` : ''}{ago(p.at)}{mediaUpdatedLabel((p as any).canvas) ? ` · ${$t("app.r187.media_updated", "Media updated")}` : ''}{p.mood ? ` · ${moodLabel(moods, p.mood)}` : ''}{p.aiMade ? ` · ${$t("app.screens.Social.ai_made", "Made with AI")}` : ''}</Text>
@@ -419,7 +420,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <View><VideoClip key={p.mediaUrl} onEnd={inDetail ? () => setEnded(true) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} poster={posterOf(p)} keepPlace edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} low active={playHere && (!inDetail || preDone)} />{inDetail && playHere && !preDone ? <PreRollAd near={p.id} h={440} onDone={() => setPreDone(true)} /> : null}{inDetail && ended && !postDone ? <PreRollAd place="video_post" near={p.id} h={440} onDone={() => setPostDone(true)} /> : null}</View> :
           p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />{burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</EditedMedia> :
-          <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={stageFeed ? (p.kind === 'motion' ? 500 : 440) : p.kind === 'motion' ? 420 : 340} alt={(p.media as any)?.[0]?.alt} radius={glassFeed ? R.lg : undefined}>
+          <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={stageFeed ? (p.kind === 'motion' ? 500 : 440) : p.kind === 'motion' ? 420 : 340} fit alt={(p.media as any)?.[0]?.alt} radius={glassFeed ? R.lg : undefined}>
             <CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />
             {burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}
             {untouched((p as any).canvas?.stickers, (p as any).canvas?.drawing, (p as any).canvas?.caption, (p as any).edit, lensOf(p)) ? <Look360 uri={mediaUri(p.mediaUrl)} /> : null}
@@ -439,7 +440,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {hides('products') ? null : <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} by={{ id: p.by, name: c.name, mine: p.by === 'me' || !!p.mine }} />}
       {inDetail ? <OnPost post={p} mine={p.by === 'me' || !!p.mine} navigation={navigation} /> : null}{/* ideas26 #5 and #6: other voices, ask the shop (OFF) */}
       {inDetail && !(p as any).canvas?.repostOf ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', ...(lc ? { gap: tight ? S.sm : S.md, paddingHorizontal: S.md, paddingTop: S.sm, minHeight: LOOK.actionRow } : { gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', ...(lc ? { gap: tight ? S.sm : S.md, paddingHorizontal: S.md, paddingTop: S.sm, minHeight: LOOK.actionRow } : { gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.sm }) }}>
         {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => feels ? (setPick(false), st.react(p.id, mine ?? 'heart')) : setPick(!pick)} onLongPress={() => setPick(true)} {...(feels ? feelWays(() => setPick(true), mine) : null)} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, minWidth: 44, justifyContent: 'center' }}>
           <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? isFeel(mine) ? <FeelFace k={mine} size={26} /> : <VibeMoji id={reactionMoji(mine)} size={24} /> : <MarkOr id="VL_SOCIAL_LIKE" size={24} state={mine ? 'active' : undefined}><Icon name="heart" size={24} /></MarkOr>}</Fx>
           <Text style={{ fontWeight: '700', fontSize: lc ? LOOK.count + 1 : undefined, color: C.ink }}>{bare ? '' : reactionText(p, compact)}</Text>
@@ -476,14 +477,14 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {(p as any).frame ? <View accessibilityLabel={(p as any).frame.name} style={{ marginHorizontal: vsp(14), marginTop: S.sm, height: 6, borderRadius: 3, backgroundColor: (p as any).frame.colors?.accent || (p as any).frame.colors?.violet || C.tangerine }} /> : null}{p.kind !== 'thought' ? <Text selectable={copyOn} style={{ paddingHorizontal: vsp(14), paddingTop: S.sm, lineHeight: 20, color: C.ink }}><Text style={{ fontWeight: '700', color: C.ink }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text><MojiInline s={(p as any).captionShown ?? p.text ?? ''} size={18} /></Text> : null}
       {(p as any).canvas?.tripStory ? <View style={{ paddingVertical: vsp(8) }}><TripStoryView ts={(p as any).canvas.tripStory} /><TripCards ts={(p as any).canvas.tripStory} /></View> : null}
       <View style={{ paddingHorizontal: vsp(14) }}><LinkBar p={p} /></View>{/* owner 21 Dec: the website line sits under the caption, like a video description link */}
-      {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' || p.audience === 'chosen' ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingHorizontal: vsp(14), paddingTop: S.sm }}>
+      {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' || p.audience === 'chosen' || placeRow ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingHorizontal: vsp(14), paddingTop: S.xs }}>{/* owner 29 Dec: the place and OPEN MAP share this line */}
           {p.sound && !hides('sound') ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
           {p.audience === 'chosen' ? <Tag label={$t("app.screens.Social.chosen_people", "CHOSEN PEOPLE")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
           {p.audience === 'circle' ? <Tag label={$t("app.screens.Social.circle_only", "CIRCLE ONLY")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
+          {placeRow ? <PlaceStrip p={p} navigation={navigation} inline /> : null}
           {p.lat != null && p.lng != null ? <OpenMapTag lat={p.lat} lng={p.lng} navigation={navigation} /> : null}
         </View>) : null}
-      <PlaceStrip p={p} navigation={navigation} />
       {p.comments.filter(x => x.moji != null || x.mediaUrl || x.text?.trim()).slice(-2).map((x, i) => {
         // Rich Replies (#STUDIO-014): a VibeMoji or photo comment has empty text — show the moji / a photo chip instead of a bare handle
         const moji = x.moji ?? parseSticker(x.text)?.id;
@@ -626,11 +627,11 @@ export function Home({ navigation }: any) {
   const rows = showMosaic && mosaic.big.length ? list.filter(p => !mosaic.big.some(b => b.id === p.id)) : list;
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(rows, since) : -1;
   // Continuous watch (features.mediaViewer): tap a video, then keep going up and down through this feed's videos.
-  const nvOn = useViewerOn(); const [watch, setWatch] = useState<{ id: string; index: number } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
+  const nvOn = useViewerOn(); const [watch, setWatch] = useState<{ id: string; index: number; video?: boolean } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
   const hideCard = React.useCallback((p: Post, reason: string | null) => setHidden(h => hide(h, p, reason)), []);   // stable, so the rows (memo) are not redrawn
   // a page that failed to load must not swap the list under the viewer, so it keeps to what this tab has already loaded
   const stream = watch ? watchList(online() && srv.key === key && srv.items.length ? feedList(srv.items, st.posts, removedMap, st.blocked) : list, hidden, x => mediaUri(x)!) : [];
-  const openWatch = React.useCallback((p: Post, index: number) => { for (const id of seen.current) viewEnd(id); setWatch({ id: p.id, index }); }, []);   // the cards behind are not being watched
+  const openWatch = React.useCallback((p: Post, index: number) => { for (const id of seen.current) viewEnd(id); setWatch({ id: p.id, index, video: videoPost(p) }); }, []);   // the cards behind are not being watched; a video opens here whatever the viewer switch says (owner 29 Dec)
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const countVault = useVaultForCounts(); const unread = useStore(x => unreadNotices(x.notices as any, countVault));   // the same count the Notifications page shows
@@ -714,7 +715,7 @@ export function Home({ navigation }: any) {
       {live && asked && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older posts'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
-    </Screen>{watch && nvOn ? <WatchFeed list="feed" posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
+    </Screen>{watch && (nvOn || watch.video) ? <WatchFeed list="feed" posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
       who={p => ({ name: creator(p.by, p.authors).name, tag: (p as any).boosted ? (p as any).boostLabel ?? 'Boosted' : undefined })} onClose={closeWatch} onOpen={id => { closeWatch(); navigation.navigate('PostDetail', { id }); }} /> : null}</View>
   );
 }
