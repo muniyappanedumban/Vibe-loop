@@ -140,7 +140,7 @@ test('saved filters: named by their own words, no repeat for the same group, old
   assert.ok(all.length <= MAX_SAVED_FILTERS); assert.equal(withoutSaved(all, 'near:charge', { km: 5 }).some(s => s.layer === 'near:charge'), false);
   assert.deepEqual(savedFrom('nonsense'), []); assert.deepEqual(savedFrom(JSON.stringify([{ name: 'x' }, 7, { name: 'ok', layer: 'near:food', flt: { km: 2 }, at: 1 }])).map(s => s.name), ['ok']);
 });
-test('the City view shows the groups, the saved chips and the settings button only behind their switches', () => {
+test('the VibeMap shows the groups, the saved chips and the settings button only behind their switches', () => {
   const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
   for (const x of ["useSwitch('mapClusters')", "useSwitch('mapSavedFilters')", 'clustersOn && pins.length >= CLUSTER_FROM', 'savedOn ? savedFor(kept2, layer)', 'permGone ? <Btn', 'Linking.openSettings()']) assert.ok(m.includes(x), x);
 });

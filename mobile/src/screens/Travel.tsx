@@ -56,7 +56,7 @@ function TravelPlacePage({ navigation, route }: any) {
     {here ? <LiveSkyCard where="travel" title={$t('app.screens.Travel.sky_there', 'The sky there now')} at={here} /> : null}
     {v ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
-        {here && cityOn ? <Chip icon="layers" label={$t("app.screens.CityMap.title", "City view")} onPress={() => navigation.navigate('CityMap', { side, lat: here.lat, lng: here.lng })} /> : null}
+        {here && cityOn ? <Chip icon="layers" label={$t("app.screens.CityMap.title", "VibeMap")} onPress={() => navigation.navigate('CityMap', { side, lat: here.lat, lng: here.lng })} /> : null}
         {here ? <Chip icon="compass" label={$t("app.screens.Travel.directions", "Directions")} onPress={() => Linking.openURL(dirLink(here.lat, here.lng, pl?.name, Platform.OS === 'android'))} /> : null}
         {here && parts.length ? <Chip icon="pin" label={$t('app.screens.Travel.from_me', 'From me')} active={!!me} onPress={() => (me ? setMe(null) : fromMe())} /> : null}
         {v.street && here ? <Chip icon="eye" label={$t("app.screens.Travel.street_view", "Street view")} onPress={() => Linking.openURL(streetLink(here.lat, here.lng))} /> : null}

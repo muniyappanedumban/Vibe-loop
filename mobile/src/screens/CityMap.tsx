@@ -142,7 +142,7 @@ export function CityMap({ route, navigation }: any) {
     onPanResponderGrant: () => { from.current = midR.current; },
     onPanResponderMove: (_, g) => setMid(pan(from.current, zr.current, g.dx, g.dy)),
   }), []);
-  if (!open) return <TravelOff of="travelMap" side={side} title={$t("app.screens.CityMap.title", "City view")} words={$t("app.screens.CityMap.off", "The map isn't available right now.")} />;
+  if (!open) return <TravelOff of="travelMap" side={side} title={$t("app.screens.CityMap.title", "VibeMap")} words={$t("app.screens.CityMap.off", "The map isn't available right now.")} />;
   const up = tilt && !!info?.tilt; const pl = plane(w, H, up);
   const tiles = (info?.tiles || kept.length) && w ? tilesFor(mid, z, pl.w, pl.h) : []; const src = (t: { z: number; x: number; y: number; left: number; top: number }) => { const h = holderOf(kept, t); return h ? localTile(h.area, t) : info?.tiles ? tileUrl(info.tiles.url, t) : null; };
   const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const all = extra ? [...items, ...extra.pins] : items; const pins = w ? pinsIn(sel && !all.some(i => i.id === sel.id) ? [...all, sel] : all, mid, z, pl.w, pl.h) : [];
@@ -173,7 +173,7 @@ export function CityMap({ route, navigation }: any) {
   </>;
   const layerChips = layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.CityMap.title", "City view")} sub={$t("app.screens.CityMap.sub", "Public places on a map. Drag to move.")} />
+    <Header title={$t("app.screens.CityMap.title", "VibeMap")} sub={$t("app.screens.CityMap.sub", "Public places on a map. Drag to move.")} />
     <LoadState loading={!info && !err} err={err} onRetry={load} />
     {info ? <>
       {info.cities.length ? look ? layers.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>{layerChips}</View> : null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>{tools}{layerChips}</View> : null}
