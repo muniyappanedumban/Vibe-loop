@@ -23,7 +23,7 @@ for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood",
            "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelParking", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelRetiring", "travelSheet", "travelTickets", "travelPnr", "travelBooking", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere", "travelGo"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
-         "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
+         "travelMap": "VibeMap (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
          "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in another map (link)",
          "travelNearMe": "Near me: food, shops, fuel, cash, health and views around the person or the middle of the map (owner 13 Dec; open map data only)",
          "travelReviews": "Stars and a short review on a place, by LoopVib customers only (owner 13 Dec; none are copied from anywhere, so every place starts empty)",

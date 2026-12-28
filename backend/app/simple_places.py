@@ -28,7 +28,7 @@ ITEMS: dict[str, tuple[str, str, str | None]] = {
     "earnings": ("Earnings", "CashFlow", "money"),
     "insights": ("Insights", "Growth", None),
     "travel": ("Area guide", "TravelGuide", "travelGuide"),
-    "map": ("City view", "CityMap", "travelMap"),
+    "map": ("VibeMap", "CityMap", "travelMap"),
     "trips": ("Trips", "Trips", "travelTrips"),
     "camera": ("Live camera", "LiveCamera", "liveCamera"),
     "lessons": ("Lessons", "Learn", None),

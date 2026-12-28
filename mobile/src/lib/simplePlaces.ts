@@ -7,7 +7,7 @@ export const SIMPLE_ITEMS: Record<string, SimpleItem> = {
   shop: { title: 'Shop', route: 'VibeMarket', icon: 'shop' }, creator: { title: 'Creator tools', route: 'CreatorHub', icon: 'wand' },
   business: { title: 'Business', route: 'GlowBusiness', icon: 'shop' }, earnings: { title: 'Earnings', route: 'CashFlow', icon: 'cash' },
   insights: { title: 'Insights', route: 'Growth', icon: 'chart' }, travel: { title: 'Area guide', route: 'TravelGuide', icon: 'compass' },
-  map: { title: 'City view', route: 'CityMap', icon: 'layers' }, trips: { title: 'Trips', route: 'Trips', icon: 'pin' },
+  map: { title: 'VibeMap', route: 'CityMap', icon: 'layers' }, trips: { title: 'Trips', route: 'Trips', icon: 'pin' },
   camera: { title: 'Live camera', route: 'LiveCamera', icon: 'camera' }, lessons: { title: 'Lessons', route: 'Learn', icon: 'book' },
 };
 export const PLACED_ROUTES = new Set(Object.values(SIMPLE_ITEMS).map(x => x.route));

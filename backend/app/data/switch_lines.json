@@ -2869,7 +2869,7 @@
   },
   "travelMap": {
     "name": "City map",
-    "line": "People get a City view page that shows public places on a map."
+    "line": "People get a VibeMap page that shows public places on a map."
   },
   "travelMetro": {
     "name": "Metro on map",
