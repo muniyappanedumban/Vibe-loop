@@ -33,11 +33,12 @@ export const TextLink = ({ on, children, style, lines }: { on: () => void; child
 export const word = (k = '') => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 
 /** On a post: one line that opens its place. */
-export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: string | null }; navigation: any; light?: boolean }) {
+/** `inline`: one line beside the post's tags (owner 29 Dec: the place and OPEN MAP on one line), no outer margins, 36 tall. */
+export function PlaceStrip({ p, navigation, light, inline }: { p: { id: string; place?: string | null }; navigation: any; light?: boolean; inline?: boolean }) {
   const on = useTravelOn('travel', 'glow'); if (!on || !p.place) return null;
   const c = light ? '#fff' : linkInk();
   return <Pressable onPress={() => navigation.navigate('TravelPlace', { post: p.id, name: p.place })} accessibilityRole="button" accessibilityLabel={`About ${p.place} and what is near`}
-    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: light ? 0 : 14, marginTop: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.sm, backgroundColor: light ? 'rgba(0,0,0,0.4)' : C.violet + '12' }}>
+    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: light || inline ? 0 : 14, marginTop: inline ? 0 : S.sm, minHeight: inline ? 36 : 44, paddingHorizontal: inline ? S.sm : S.md, borderRadius: R.sm, backgroundColor: light ? 'rgba(0,0,0,0.4)' : C.violet + '12', ...(inline ? { flex: 1, minWidth: 150 } : null) }}>
     <Icon name="pin" size={16} color={c} /><Text style={{ flex: 1, color: light ? '#fff' : C.ink, fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.place}</Text><Text style={{ color: c, fontWeight: '700', fontSize: vfs(13) }}>{$t("app.screens.Travel.what_s_near", "What’s near")}</Text><Icon name="chevron" size={14} color={c} /></Pressable>;
 }
 
