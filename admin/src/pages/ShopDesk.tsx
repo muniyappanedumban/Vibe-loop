@@ -18,7 +18,7 @@ import { Off, Quiet  } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { whoLine, type Row } from '../newParts';
 import { codeWord } from '../plainWords';
-import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, rowTime, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
+import { barAt, cellText, changes, filledIn, opensAtOnce, indiaDay, isVideo, marks, nextRule, NOT_SET, rowTime, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
 import { SavedFilterBar } from './SavedFilterBar';
 import { Many, Pick, PickAll, useChosen } from './BulkBar';
@@ -59,8 +59,8 @@ const PAPERS = ['papers', 'sellers', 'drivers', 'lift-vehicles'];      // desks 
 type One = { title: string; link?: { page: string; name: string }; tags?: string[]; pictures?: string[]; files?: { name: string; path: string }[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; seen?: string; fields?: (Field & { must?: boolean })[] }[] };
 function OneCard({ desk, id, close, changed }: { desk: string; id: string; close: () => void; changed: () => void }) {
   const { Card, Gate } = KIT; const path = `/admin/shop/desks/${desk}/${encodeURIComponent(id)}`; const r = useApi<One>(path); const s = useSave(); const [ask, setAsk] = useState<string | null>(null); const [typed, setTyped] = useState<Record<string, string | boolean>>({});
-  const now = r.data?.actions?.find(a => a.key === ask); const filled = filledIn(now?.fields ?? [], typed);
-  const go = (a: { key: string; name: string; seen?: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, async reason => { if (PAPERS.includes(desk) && !await named()) throw new Error('write your name first'); return api(path, { method: 'POST', body: { action: a.key, reason, values: a.seen ? { ...values, seen: a.seen } : values } }); }, () => { setAsk(null); r.reload(); changed(); });
+  const only = opensAtOnce(id, r.data?.actions); const now = r.data?.actions?.find(a => a.key === (ask ?? only)); const filled = filledIn(now?.fields ?? [], typed);
+  const go = (a: { key: string; name: string; seen?: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, async reason => { if (PAPERS.includes(desk) && !await named()) throw new Error('write your name first'); return api(path, { method: 'POST', body: { action: a.key, reason, values: a.seen ? { ...values, seen: a.seen } : values } }); }, () => { setAsk(null); setTyped({}); r.reload(); changed(); });
   const top = useRef<HTMLDivElement>(null); useEffect(() => { if (r.data) top.current?.scrollIntoView({ block: 'nearest' }); }, [!r.data]);
   return <Gate rs={[r]}>{() => { const d = r.data!; return <div ref={top} style={{ scrollMarginTop: 90 }}><Card title={d.title} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     <Said msg={s.msg} />
@@ -70,7 +70,7 @@ function OneCard({ desk, id, close, changed }: { desk: string; id: string; close
     {d.files?.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}>{d.files.map(f => <button key={f.path} className="btn sm ghost" disabled={s.busy} onClick={() => s.save(`Open ${f.name}.`, reason => postDownload(f.path, { reason }, f.name), () => undefined)}>Open {f.name}</button>)}</div> : null}
     {d.table ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.table.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{d.table.rows.map((x, i) => <tr key={i}>{x.map((c, j) => <td key={j}><Show c={c} /></td>)}</tr>)}</tbody></table></div> : null}
     {d.facts?.length ? <table className="tbl"><tbody>{d.facts.map(([n, note, v]) => <tr key={n}><td><b>{n}</b>{note ? <><br /><span className="muted small">{note}</span></> : null}</td><td style={{ whiteSpace: 'pre-wrap' }}><Show c={v} /></td></tr>)}</tbody></table> : null}
-    {d.actions?.length ? <div className="row mt" style={{ flexWrap: 'wrap' }}>{d.actions.map(a => <button key={a.key} className={a.danger ? 'btn danger' : 'btn'} aria-expanded={a.fields?.length ? ask === a.key : undefined} disabled={s.busy} onClick={() => a.fields?.length ? (setTyped({}), setAsk(ask === a.key ? null : a.key)) : go(a, {})}>{a.name}</button>)}</div> : null}
+    {d.actions?.length && !only ? <div className="row mt" style={{ flexWrap: 'wrap' }}>{d.actions.map(a => <button key={a.key} className={a.danger ? 'btn danger' : 'btn'} aria-expanded={a.fields?.length ? ask === a.key : undefined} disabled={s.busy} onClick={() => a.fields?.length ? (setTyped({}), setAsk(ask === a.key ? null : a.key)) : go(a, {})}>{a.name}</button>)}</div> : null}
     {now?.fields ? <div className="mt"><table className="tbl"><tbody>{now.fields.map(f => <Line key={f.key} f={f} v={typed[f.key] ?? typedOf({ ...f, value: f.value ?? null })} off={s.busy} put={x => setTyped({ ...typed, [f.key]: x })} />)}</tbody></table>
       {filled.problem && Object.keys(typed).length ? <p className="small" style={{ color: 'var(--danger)' }}>{filled.problem}</p> : null}<button className={now.danger ? 'btn danger' : 'btn'} disabled={s.busy || !!filled.problem} onClick={() => go(now, filled.values)}>{now.name}</button></div> : null}
   </Card>{PAPERS.includes(desk) ? <PaperHistory of={id} /> : null}</div>; }}</Gate>;

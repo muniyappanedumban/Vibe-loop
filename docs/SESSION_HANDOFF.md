@@ -2,6 +2,15 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-12-29: faults in the admin panel
+- `after_restore --check --sign-out` signed everybody out for real and kept what it had only looked at: `end()` commits. Looking now changes nothing and says `signInsToEnd`.
+- Joining and fees, "More settings": the panel stopped at the eight Catering kinds that `catering_money.py` adds to `join_fee.CODE`. A kind the panel doesn't know keeps the server's name (`joinModel.kindWords`).
+- Shop desks: "Add a fee" and "Add a plan" show their fields at once (`shopDesk.opensAtOnce`). They were behind a second press of the same button.
+- Price limits (owner, 29 Dec): `jobs.professional_verification_review` up to ₹49 (`CODE_RANGE`), smallest campaign ₹100 and CPM ₹150 beside the old amounts (`OWNER_ALSO`). No live price changes by itself: two people still publish.
+- All prices shows the section "sites". RAJI plans: `saved` and "Keep these prices", because the sample prices count as missing until somebody saves them.
+- No migration, no new switch. Tests: `test_owner_prices_dec29.py`, `test_after_restore.py`, admin `workPricing`, `joiningFees`, `shopDesk`.
+- Next: set the new prices only after this version is live: older code lowers ₹49 to ₹9 again.
+
 ## 2026-12-26 — vibeloop4 (chat "vl4b"): Handy answers, the 240 small answers the owner approved on 26 Dec
 - What it is: 240 answers in 24 parts. 148 are pages people open (Me > Handy answers, or a small row on twenty pages), 62 work by themselves inside the pages, 30 are for staff. All sums are done on the phone; nothing a person types is sent.
 - Ref: refs/keep/vl4b-eng-1 (all parts and the first repairs; one commit for each part). No migration: rules in KV `appcfg handy`, a person's choices in KV `handyme`.

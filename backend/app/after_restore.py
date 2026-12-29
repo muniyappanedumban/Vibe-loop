@@ -3,14 +3,14 @@
 Outside the database (the private media bucket, or MEDIA_DIR) lies one small list, renewed every minute: ids of accounts erased in the last 60 days, ids and dates of those waiting for it. No names.
 It belongs to one database, by a random number kept in both. A list newer than its database knows = the database is an older copy: no background job starts until this has run:
 
-    python -m app.after_restore --check        what it would do
+    python -m app.after_restore --check        what it would do; changes nothing, also together with --sign-out
     python -m app.after_restore --accounts N   does it (safe to run again). N is the number of accounts --check shows: an erasure can't be undone, so somebody must have seen it
     ... --list FILE                            a backup from before this existed knows no list: the name of the newest leavers-….json in the bucket
     ... --sign-out                             also ends every sign-in: one that was ended after the backup is valid again otherwise
 
 A restore to a point in time (RDS) loses minutes; a nightly dump loses up to a day of everything, also blocks and privacy settings: take the dump only when the other isn't possible."""
 import argparse, json, logging, os, re, secrets, threading
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from . import models as M
@@ -240,10 +240,11 @@ def run(check: bool = False, sign_out: bool = False, accounts: int | None = None
         out["payoutsToCheck"] = len(db.scalars(select(M.Payout.id).where(M.Payout.status.not_in(("paid", "rejected", "failed"))).limit(10_000)).all())
         kv_put(db, "money", "livePayouts", {"on": False})      # a payout made since is unknown here and would be paid again: the owner allows it again after comparing with the provider
         out["livePayouts"] = "off, until the owner allows them again"
-        if sign_out: out["signInsEnded"] = end()
         out["backupFrom"] = since
+        if check and sign_out: out["signInsToEnd"] = db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.revoked_at.is_(None)))
         if check or n["failed"]:
             db.rollback(); out["done"] = False; return out      # an account that failed: run it again, the jobs keep waiting
+        if sign_out: out["signInsEnded"] = end()      # after the look: end() commits, so with --check it signed everybody out
         _own(db, v); out["done"] = True
     return out
 
