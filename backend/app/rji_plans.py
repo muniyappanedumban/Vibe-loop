@@ -222,8 +222,13 @@ class PlanIn(BaseModel):
     name: str | None = Field(default=None, max_length=40); month: int | None = Field(default=None, ge=0, le=100_000_000); quarter: int | None = Field(default=None, ge=0, le=300_000_000); year: int | None = Field(default=None, ge=0, le=1_000_000_000)
     trialDays: int | None = Field(default=None, ge=0, le=90); on: bool | None = None; blurb: str | None = Field(default=None, max_length=200)
 
+def _desk(db: Session) -> dict:
+    """saved: somebody saved a price of this tier. Until then its numbers are the samples above, and the Payments page says "Price missing" (pay_open.priced)."""
+    r = db.get(M.KV, (NS, "plans")); own = (r.value if r else None) or {}
+    return {t: {**p, "saved": any((own.get(t) or {}).get(k) for k in PERIOD_MS)} for t, p in plans(db).items()}
+
 @router.get("/admin/rji/plans")
-def admin_plans(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return plans(db)
+def admin_plans(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return _desk(db)
 
 @router.put("/admin/rji/plans")
 def put_plans(b: dict[str, PlanIn], a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -233,4 +238,4 @@ def put_plans(b: dict[str, PlanIn], a: M.User = Depends(FIN), db: Session = Depe
     row = kv_lock(db, NS, "plans", {}); cur = dict(row.value or {})
     for t, x in b.items(): cur[t] = {**(cur.get(t) or {}), **x.model_dump(exclude_none=True)}
     row.value = cur; audit(db, a.handle, "rji.plans", ",".join(sorted(b))); db.commit()
-    return plans(db)
+    return _desk(db)

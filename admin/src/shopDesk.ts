@@ -45,6 +45,8 @@ export function changes(fields: Field[], typed: Record<string, string | boolean>
 }
 
 /** The extra answers of one action (a warning's text, an amount), as the server gets them; a must-have one that is empty stops it. */
+/** "Add a fee", "Add a plan": the card has one thing to do, so its fields are open at once. Behind one more button it looked like an empty form. */
+export const opensAtOnce = (id: string, actions?: { key: string; fields?: unknown[] }[]): string | null => id === 'new' && actions?.length === 1 && actions[0].fields?.length ? actions[0].key : null;
 export function filledIn(fields: (Field & { must?: boolean })[], typed: Record<string, string | boolean>): { values: Record<string, string | number | boolean | null>; problem: string | null } {
   const values: Record<string, string | number | boolean | null> = {}; let problem: string | null = null;
   for (const f of fields) { const r = fieldValue(f, typed[f.key] ?? typedOf({ ...f, value: f.value ?? null })); if (r.problem) problem ??= r.problem; else if (f.must && r.value === null) problem ??= `${f.name}: please fill this in`; else values[f.key] = r.value!; }

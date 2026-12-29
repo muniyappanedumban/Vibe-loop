@@ -121,3 +121,13 @@ def test_signing_everybody_out_also_when_nothing_else_is_to_do(db, riya):
     live = lambda: db.query(M.AuthSession).filter(M.AuthSession.revoked_at.is_(None)).count()      # noqa: E731
     R.save(db); assert live() and "signInsEnded" not in R.run(check=True, sign_out=True) and live()
     db.rollback(); assert R.run(sign_out=True)["signInsEnded"] and not live()
+
+
+def test_a_look_with_sign_out_signs_nobody_out(db, riya):
+    from app.campaigns import Campaign
+    now = M.now_ms(); live = lambda: db.query(M.AuthSession).filter(M.AuthSession.revoked_at.is_(None)).count()      # noqa: E731
+    db.add(Campaign(id="ar_look", title="t", body="b", status="scheduled", send_at=now - 1000, created_by="x", created_handle="x")); db.commit()
+    R._write(L, now, {}, {}); back(db); had = live(); out = R.run(check=True, sign_out=True)
+    db.rollback(); db.expire_all(); assert had and live() == had and out["signInsToEnd"] == had and "signInsEnded" not in out and not out["done"], out
+    assert db.get(Campaign, "ar_look").status == "scheduled" and R.older(db)      # nothing at all was kept, and the jobs still wait
+    db.rollback(); assert R.run(sign_out=True, accounts=0)["signInsEnded"] == had and not live()

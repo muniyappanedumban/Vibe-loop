@@ -5,7 +5,7 @@ import { KIT } from '../App';
 import { api, useApi, useSettingsChanged } from '../api';
 import { Off } from '../TurnOn';
 import { ask } from '../Ask';
-import { LISTS, nowWords, placeWords, rupee, toPaise, troubles, type Health, type Kind, type Msg, type Places } from '../joinModel';
+import { kindWords, LISTS, nowWords, placeWords, rupee, toPaise, troubles, type Health, type Kind, type Msg, type Places } from '../joinModel';
 import { DailyChecks } from './PayWays';
 import { FinanceNext } from './FinanceNext';
 import { MoneyPauses } from './RefundRequests';
@@ -17,7 +17,6 @@ type Settings = { store: boolean; minors: boolean; refund: { days: number; perce
 type Person = { id: string; handle: string; state: string; why: string | null; kind: string; place: string | null; orderId: string | null; at: number; openAt?: number | null };
 type Row = { id: string; name: string; starts: string; opens: string[]; ends: string; on: boolean; page: string };
 type Base = { features?: Record<string, boolean> } & Record<string, unknown>;
-const NAME: Record<Kind['kind'], [string, string]> = { join: ['First account', 'Once, before the home page'], second: ['Another account', 'Once, for each next account of the same person'], creator: ['Creator edition', 'For each period of the level'], brand: ['Brand edition', 'For each period, after a staff yes'] };
 const TEXT: Record<string, string> = { 'subscription-policy': 'Plans and fees', 'refund-policy': 'Refund policy', 'creator-agreement': 'Creator agreement', 'brand-agreement': 'Brand collaborator agreement' };
 const WHY: Record<string, string> = { old: 'was here before', paid: 'paid', free: 'free', minor: 'under 18', store: 'app store version', staff: 'opened by staff', off: 'switch was off' };
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -49,7 +48,7 @@ function Fees({ j, may, reload }: { j: Join; may: string[]; reload: () => void }
   const coupons = base?.features?.joinCoupons === true;
   return <><Card title="What an account costs"><p className="muted small">The joining fee, the verification check, a plan and single tools stay apart: paying for one never buys another. Accounts that were here before the switch went on pay nothing.</p>{msg ? <p className="small" role="status">{msg}</p> : null}
     {j.missing.length ? <div className="state" role="note"><b>No fee is taken yet, whatever a switch says.</b> These texts must be ready first:<ul className="small">{j.missing.map(m => <li key={m.slug}>{(m.words || `${m.slug} is not ready`).replace(m.slug, TEXT[m.slug] ?? (m.title || m.slug))}</li>)}</ul><a className="btn sm ghost mb" href="#/legaldesk">Open the legal texts</a></div> : null}
-    <table className="tbl stack"><thead><tr><th>For</th><th>Asked for</th><th>Now</th><th>Amount, GST inside</th><th /></tr></thead><tbody>{j.kinds.map(k => { const [name, how] = NAME[k.kind]; const v = typed[k.code] ?? ''; const p = toPaise(v);
+    <table className="tbl stack"><thead><tr><th>For</th><th>Asked for</th><th>Now</th><th>Amount, GST inside</th><th /></tr></thead><tbody>{j.kinds.map(k => { const [name, how] = kindWords(k); const v = typed[k.code] ?? ''; const p = toPaise(v);
       return <tr key={k.kind}><td><b>{name}</b><div className="small muted">{how}</div></td>
         <td><Toggle label={`${name}: paid`} on={k.on} disabled={busy || !base || (!k.on && j.missing.length > 0)} onClick={() => void flip(k.switch, k.on, name)} /></td>
         <td className="small">{nowWords(k)}{k.rules ? <div className="muted">{k.rules === 1 ? '1 price for a place or person' : `${k.rules} prices for places or persons`}</div> : null}{k.draft ? <div><Pill tone="amber">draft: {k.draft.active === false ? 'free' : k.draft.price != null ? rupee(k.draft.price) : 'changed'}</Pill></div> : null}</td>

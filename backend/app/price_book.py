@@ -110,6 +110,11 @@ HISTORICAL = {"installs", "company_installs", "lead_packs"}
 PROPOSED = {"ads", "downloads", "badges", "trust", "stickers"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
 RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900), "joining": (100, 10_000_000), "site_download": (100, 1_000_000)}
+# Owner, 29 Dec 2026: one line of the ₹1–₹9 services costs LoopVib more than ₹9 each time, because a person checks the papers.
+CODE_RANGE = {"jobs.professional_verification_review": (100, 4900)}
+def live_range(section: str, code: str) -> tuple[int, int] | None:
+    """The lowest and highest amount this line may have, in paise; None: no approved range for this kind of fee yet."""
+    return CODE_RANGE.get(code) or RANGE.get(META[section]["feeType"])
 
 
 def graduated(tiers: list[dict], qty: int) -> dict:
@@ -153,15 +158,18 @@ OWNER_APPROVED: dict[str, int] = {f"ads.{k}": v for k, v in {
     "campaign_setup": 500, "optional_creative_review": 0, "minimum_campaign_budget": 5000,
     "cpm_per_1000_valid_impressions": 2000, "cpc_per_valid_click": 200, "cpv_per_qualified_view": 100,
     "cpi_per_attributed_valid_install": 500, "cpa_per_approved_conversion": 1000, "fixed_placement_per_day": 9900}.items()}
+# Owner, 29 Dec 2026: these amounts too. Only a second yes: the live price stays until two people publish the new one.
+OWNER_ALSO: dict[str, tuple[int, ...]] = {"ads.minimum_campaign_budget": (10000,), "ads.cpm_per_1000_valid_impressions": (15000,)}
+def approved_amounts(code: str) -> tuple[int, ...]: return (OWNER_APPROVED[code], *OWNER_ALSO.get(code, ()))
 
 def status_of(section: str, code: str | None = None) -> str:
     if code in OWNER_APPROVED: return "approved"
     return "historical" if section in HISTORICAL else "proposed" if section in PROPOSED else "approved"
 
 def _in_range(section: str, code: str, price: int) -> bool:
-    if code in OWNER_APPROVED: return price == OWNER_APPROVED[code]
-    ft = META[section]["feeType"]
-    return ft in RANGE and RANGE[ft][0] <= price <= RANGE[ft][1]
+    if code in OWNER_APPROVED: return price in approved_amounts(code)
+    r = live_range(section, code)
+    return r is not None and r[0] <= price <= r[1]
 
 def check_live(section: str, code: str, price: int, active: bool, slab: dict | None = None):
     """Refuse any state that would put an unapproved amount live (the base price and every unit price of its slab)."""
@@ -177,10 +185,10 @@ def check_live(section: str, code: str, price: int, active: bool, slab: dict | N
     st = status_of(section, code)
     if st != "approved": raise HTTPException(409, f"{code}: {st} line — reference only, cannot be activated")
     if code in OWNER_APPROVED:
-        if price != OWNER_APPROVED[code]: raise HTTPException(409, f"{code}: the owner approved ₹{OWNER_APPROVED[code] / 100:g}; a different amount needs a new approval")
+        if price not in approved_amounts(code): raise HTTPException(409, f"{code}: the owner approved {' or '.join(f'₹{x / 100:g}' for x in approved_amounts(code))}; a different amount needs a new approval")
         return
-    if META[section]["feeType"] not in RANGE: raise HTTPException(409, f"{code}: no owner-approved price range for this fee type yet")
-    lo, hi = RANGE[META[section]["feeType"]]
+    if (r := live_range(section, code)) is None: raise HTTPException(409, f"{code}: no owner-approved price range for this fee type yet")
+    lo, hi = r
     if not lo <= price <= hi: raise HTTPException(409, f"{code}: ₹{price / 100:g} is outside the approved range ₹{lo / 100:g}–₹{hi / 100:g}")
 NOTE = {"downloads": "One photo or video, no watermark. The creator chooses whether buyers get the private original or a clean copy of the public post; a clean copy is not exclusive",
         "installs": "Historical reference only — not sold; installs are never guaranteed", "company_installs": "Historical reference only — not sold; installs are never guaranteed",
@@ -299,7 +307,7 @@ def _reconcile(db: Session, v: int) -> int:
     for i in bad:
         ok = None
         if i.code in OWNER_APPROVED: ok = OWNER_APPROVED[i.code]
-        elif status_of(i.section, i.code) == "approved" and META[i.section]["feeType"] in RANGE: ok = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
+        elif status_of(i.section, i.code) == "approved" and (r := live_range(i.section, i.code)): ok = max(r[0], min(i.price, r[1]))
         was = i.price
         # This runs when a page is read, with nobody approving: it may lower a price or switch a line off, never raise one or switch one on.
         if ok is not None and ok < i.price: i.price = ok

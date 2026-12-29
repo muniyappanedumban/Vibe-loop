@@ -1,6 +1,9 @@
 // Joining and fees: the pure part, for node tests.
 export const rupee = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-export type Kind = { kind: 'join' | 'second' | 'creator' | 'brand'; switch: string; on: boolean; code: string; price: number; active: boolean; draft: { price?: number; active?: boolean } | null; rules: number };
+export type Kind = { kind: string; name?: string; switch: string; on: boolean; code: string; price: number; active: boolean; draft: { price?: number; active?: boolean } | null; rules: number };
+const NAME: Record<string, [string, string]> = { join: ['First account', 'Once, before the home page'], second: ['Another account', 'Once, for each next account of the same person'], creator: ['Creator edition', 'For each period of the level'], brand: ['Brand edition', 'For each period, after a staff yes'] };
+/** What it is called and when it is paid. Other parts of the server add kinds of their own (Catering has eight): one this list doesn't know keeps the server's name, and never closes the page. */
+export const kindWords = (k: Pick<Kind, 'kind' | 'name' | 'code'>): [string, string] => NAME[k.kind] ?? [k.name || k.code, k.kind.startsWith('cater_') ? 'Catering and events. One switch for all of these' : 'Set by another part of LoopVib'];
 /** Rupees as typed to paise; null when it isn't an amount between ₹1 and ₹1,00,000. */
 export const toPaise = (s: string): number | null => { if (!/^\d{1,6}(\.\d{1,2})?$/.test(s.trim())) return null; const p = Math.round(Number(s) * 100); return p >= 100 && p <= 10_000_000 ? p : null; };
 /** What a person pays now, in words. */

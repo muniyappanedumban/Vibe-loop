@@ -22,15 +22,18 @@ type Ver = { version: number; note: string; by: string; at: number; items: numbe
 export const WORK_SECTIONS: [string, string][] = [
   ['jobs', 'Professional job & service posts'], ['meetings', 'Professional meetings'], ['verification', 'Company verification'],
   ['company_jobs', 'Employer job posts'], ['company_meetings', 'Employer meetings & interviews'], ['leads', 'Lead forms & campaigns'], ['lead_packs', 'Lead bundles'],
+  ['sites', 'LoopVib Sites: downloads'],
 ];
 const SERVICE = new Set(['jobs', 'meetings', 'company_jobs', 'company_meetings', 'leads']);
 const REFERENCE_ONLY = new Set(['lead_packs', 'installs', 'company_installs']);  // §12: reference only, always disabled
 
 /** Why a price can't be live under the approved ranges, or null when it can. Paise in. */
-export function outOfRange(section: string, paise: number): string | null {
+export function outOfRange(section: string, paise: number, code = ''): string | null {
   if (REFERENCE_ONLY.has(section)) return 'Reference only (§12): keep disabled';
   if (section === 'verification') return paise === 4900 ? null : 'Company review must be ₹49';
   if (section === 'credit_packs') return paise >= 1000 && paise <= 100000 ? null : 'Packs must be ₹10–₹1,000';
+  if (code === 'jobs.professional_verification_review') return paise >= 100 && paise <= 4900 ? null : 'This check must be ₹1–₹49';      // owner, 29 Dec 2026 (price_book.py CODE_RANGE)
+  if (section === 'sites') return paise >= 100 && paise <= 1000000 ? null : 'A site download must be ₹1–₹10,000';
   if (SERVICE.has(section)) return paise >= 100 && paise <= 900 ? null : 'Service fees must be ₹1–₹9';
   return 'Not an approved amount: keep disabled';
 }
@@ -56,7 +59,7 @@ export function WorkPricing() {
   const rows = useMemo(() => (book?.items ?? []).filter(i => WORK_SECTIONS.some(([s]) => s === i.section)), [book]);
   // what would be live after publishing: the draft over the current value
   const eff = (i: PriceRow) => ({ price: i.draft?.price ?? i.price, active: i.draft?.active ?? i.active });
-  const bad = rows.filter(i => eff(i).active && outOfRange(i.section, eff(i).price));
+  const bad = rows.filter(i => eff(i).active && outOfRange(i.section, eff(i).price, i.code));
   const draft = (code: string, body: object) => run(() => api(`/admin/prices/${encodeURIComponent(code)}`, { method: 'PUT', body }), 'Draft saved — publish to apply');
 
   if (missing) return <Card title="Work pricing"><p className="muted">The price book isn't on this server yet, so there is nothing to edit. Candidate fees are always ₹0.</p></Card>;
@@ -80,9 +83,9 @@ export function WorkPricing() {
         const list = rows.filter(i => i.section === s); if (!list.length) return null;
         return <Card key={s} title={title} extra={REFERENCE_ONLY.has(s) ? <Pill tone="gray">reference only</Pill> : undefined}>
           <Many ids={list.map(i => i.code)} name={id => list.find(i => i.code === id)?.name ?? id} done={() => { void load(); setPub(n => n + 1); }} acts={[
-            ...([[false, 'Draft: disable'], [true, 'Draft: enable']] as const).map(([v, n]) => ({ key: String(v), name: n, plain: true, note: 'Drafts only. Nothing is live before a second person says yes.', no: (id: string) => { const i = list.find(x => x.code === id)!; return eff(i).active === v ? 'Already so' : v ? outOfRange(i.section, eff(i).price) || null : null; }, each: (id: string) => api(`/admin/prices/${encodeURIComponent(id)}`, { method: 'PUT', body: { active: v } }) })),
+            ...([[false, 'Draft: disable'], [true, 'Draft: enable']] as const).map(([v, n]) => ({ key: String(v), name: n, plain: true, note: 'Drafts only. Nothing is live before a second person says yes.', no: (id: string) => { const i = list.find(x => x.code === id)!; return eff(i).active === v ? 'Already so' : v ? outOfRange(i.section, eff(i).price, i.code) || null : null; }, each: (id: string) => api(`/admin/prices/${encodeURIComponent(id)}`, { method: 'PUT', body: { active: v } }) })),
             { key: 'drop', name: 'Drop drafts', danger: true, plain: true, note: 'The live prices stay as they are.', no: id => (list.find(x => x.code === id)?.draft ? null : 'It has no draft'), each: id => api(`/admin/prices/${encodeURIComponent(id)}/draft`, { method: 'DELETE' }) }]}>{pk => <table><thead><tr><PickAll p={pk} /><th>Item</th><th>Payer</th><th>Live</th><th>Draft</th><th>Status</th><th /></tr></thead><tbody>
-            {list.map(i => { const e = eff(i); const why = outOfRange(i.section, e.price); const v = edit[i.code];
+            {list.map(i => { const e = eff(i); const why = outOfRange(i.section, e.price, i.code); const v = edit[i.code];
               return <Fragment key={i.code}><tr><Pick p={pk} id={i.code} name={i.name ?? i.code} />
                 <td>{i.name}{i.refundable ? <> <Pill tone="mint">refundable</Pill></> : null}</td>
                 <td>{i.audience}</td>
