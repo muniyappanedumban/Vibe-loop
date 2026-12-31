@@ -9,7 +9,7 @@ import { Crumbs } from '../components/ui';
 import { COMPANY, GRIEVANCE } from '../content/company';
 import { analyticsAvailable, getConsent, setConsent, type Consent } from '../lib/analytics';
 
-export const LEGAL_UPDATED = '3 December 2026';   // covers the R138/R123 sections (LoopVib ID, Emergency info, Verification documents)   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
+export const LEGAL_UPDATED = '1 January 2027';   // covers the R138/R123 sections (LoopVib ID, Emergency info, Verification documents)   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
 
 function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: { title: string; crumb: string; intro: string; updated?: string; children: React.ReactNode }) {
   return (
@@ -219,7 +219,7 @@ export function Terms() {
       <p>If LoopVib offers paid features, prices and terms will be shown before you pay. Payments are processed by our payment providers; we do not store card details. Cancellations and refunds are covered by the <Link to="/refund">refund and cancellation policy</Link>; paid features are digital and nothing is shipped (see <Link to="/shipping">delivery</Link>).</p>
 
       <h2>7. Advertising</h2>
-      <p>The first version of the LoopVib app doesn't show ads. If that changes, we'll update these terms first, and ads will be clearly labelled. Ads are never placed inside Hush conversations or calls or in Vault, and are never targeted at people under 18 or based on sensitive traits.</p>
+      <p>The LoopVib app shows ads and promotions, including for our own apps such as Dendo and Nxa Ride. They are clearly labelled. Ads are never placed inside Hush conversations or calls or in Vault, and are never targeted at people under 18 or based on sensitive traits.</p>
 
       <h2>8. Ending your account</h2>
       <p>You can delete your account at any time from your account settings. Deletion has a grace period in which you can change your mind.</p>
